@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.PlayerSetupTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:47:28.512Z" hostname="runnervmr193z" time="0.02">
+  <properties/>
+  <testcase name="playbackRowsAdaptToTheBox" classname="com.prismtv.core.play.PlayerSetupTest" time="0.004"/>
+  <testcase name="subtitleStyleComesFromItsRows" classname="com.prismtv.core.play.PlayerSetupTest" time="0.001"/>
+  <testcase name="theSummarySaysWhatTheTvAndBoxCanDo" classname="com.prismtv.core.play.PlayerSetupTest" time="0.001"/>
+  <testcase name="autoPlaysDolbyVisionOnlyWhereTheTvShowsIt" classname="com.prismtv.core.play.PlayerSetupTest" time="0.002"/>
+  <testcase name="stereoMixesEveryLayoutWithoutClipping" classname="com.prismtv.core.play.PlayerSetupTest" time="0.003"/>
+  <testcase name="theFrameRateFitsTheFilm" classname="com.prismtv.core.play.PlayerSetupTest" time="0.002"/>
+  <testcase name="theDefaultsAreMedia3sOwn" classname="com.prismtv.core.play.PlayerSetupTest" time="0.002"/>
+  <testcase name="matchResolutionPicksTheSmallestModeThatHoldsThePicture" classname="com.prismtv.core.play.PlayerSetupTest" time="0.002"/>
+  <testcase name="settingsBecomeThePlayersSetup" classname="com.prismtv.core.play.PlayerSetupTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

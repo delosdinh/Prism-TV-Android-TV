@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sources.SourcesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:47:28.690Z" hostname="runnervmr193z" time="0.035">
+  <properties/>
+  <testcase name="theSameAddonFromTwoPlacesIsAskedOnce" classname="com.prismtv.core.sources.SourcesTest" time="0.003"/>
+  <testcase name="keepsThePlaceAndResumesOnlyInTheMiddle" classname="com.prismtv.core.sources.SourcesTest" time="0.006"/>
+  <testcase name="arrangesTheBestFirstAndCamsAndNoticesLast" classname="com.prismtv.core.sources.SourcesTest" time="0.005"/>
+  <testcase name="notCachedIsNotReady" classname="com.prismtv.core.sources.SourcesTest" time="0.001"/>
+  <testcase name="asksEveryAddonForTheEpisodeAndSkipsOnesThatDoNotGiveStreams" classname="com.prismtv.core.sources.SourcesTest" time="0.007"/>
+  <testcase name="scrobblesOnlyToTheAccountsSentTo" classname="com.prismtv.core.sources.SourcesTest" time="0.003"/>
+  <testcase name="describesWhatTheSourceListShows" classname="com.prismtv.core.sources.SourcesTest" time="0.008"/>
+  <testcase name="cleansSymbolsATvFontMayNotDraw" classname="com.prismtv.core.sources.SourcesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

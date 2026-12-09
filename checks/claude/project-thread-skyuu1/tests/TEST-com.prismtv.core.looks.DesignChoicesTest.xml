@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.looks.DesignChoicesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:47:28.332Z" hostname="runnervmr193z" time="0.032">
+  <properties/>
+  <testcase name="theLaunchersFrostAndOpaque" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.006"/>
+  <testcase name="theLaunchersLiquidTint" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.001"/>
+  <testcase name="everyChoiceIsASettingInTheMenu" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.023"/>
+  <testcase name="storedSidesAreRead" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.0"/>
+  <testcase name="hisAnswerOf9December" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
