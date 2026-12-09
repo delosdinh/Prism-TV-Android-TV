@@ -264,6 +264,9 @@ robolectric-android15 = { group = "org.robolectric", name = "android-all-instrum
    lint.unused-resources.exclude-tests =true.
    ,
 
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/FolderScreen.kt:116: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+    Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
+                                ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:79: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(x = LIST_X + CARD_X + scroll, y = 33.dp)) {
                      ~~~~~~
@@ -382,4 +385,4 @@ robolectric-android15 = { group = "org.robolectric", name = "android-all-instrum
    </lint>
    ```
 
-3 errors, 54 warnings
+3 errors, 55 warnings

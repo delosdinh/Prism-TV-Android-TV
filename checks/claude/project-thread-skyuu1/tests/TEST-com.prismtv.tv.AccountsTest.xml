@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.AccountsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-09T09:43:54.547Z" hostname="ip-10-0-141-86" time="0.069">
+<testsuite name="com.prismtv.tv.AccountsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-09T09:46:31.675Z" hostname="ip-10-0-129-40" time="0.065">
   <properties/>
-  <testcase name="theKeyboardGoesToTheNearestKeyAndShiftsOnce" classname="com.prismtv.tv.AccountsTest" time="0.053"/>
-  <testcase name="backOnTheKeyboardKeepsNothingAndSignInsSayTheyComeLater" classname="com.prismtv.tv.AccountsTest" time="0.013"/>
-  <testcase name="aTmdbKeyIsTypedSavedAndCheckedAndCanBeRemoved" classname="com.prismtv.tv.AccountsTest" time="0.002"/>
-  <testcase name="theCardsGoFourToARowUnderSyncAndAllAccounts" classname="com.prismtv.tv.AccountsTest" time="0.001"/>
+  <testcase name="theKeyboardGoesToTheNearestKeyAndShiftsOnce" classname="com.prismtv.tv.AccountsTest" time="0.05"/>
+  <testcase name="backOnTheKeyboardKeepsNothingAndSignInsSayTheyComeLater" classname="com.prismtv.tv.AccountsTest" time="0.012"/>
+  <testcase name="aTmdbKeyIsTypedSavedAndCheckedAndCanBeRemoved" classname="com.prismtv.tv.AccountsTest" time="0.003"/>
+  <testcase name="theCardsGoFourToARowUnderSyncAndAllAccounts" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
