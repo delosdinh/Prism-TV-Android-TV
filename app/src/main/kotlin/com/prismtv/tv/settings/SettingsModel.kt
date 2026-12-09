@@ -295,7 +295,7 @@ class SettingsModel(
 
     /** The switches of a menu that show now: a switch whose parent is off hides. */
     fun switchesOf(p: Page.Switches) = AndroidCatalogue.switchMenus[p.menu]?.switches.orEmpty()
-        .filter { s -> s.parent == null || value(s.parent) == "true" }
+        .filter { s -> s.parent.let { it == null || value(it) == "true" } }
 
     private fun switches(k: Nav, p: Page.Switches) {
         val list = switchesOf(p)

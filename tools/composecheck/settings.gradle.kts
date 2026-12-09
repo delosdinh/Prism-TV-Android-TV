@@ -12,3 +12,7 @@ dependencyResolutionManagement {
     versionCatalogs { create("libs") { from(files("../../gradle/libs.versions.toml")) } }
 }
 rootProject.name = "composecheck"
+// The same module borders as the real build (a smart cast across modules fails there, not in one module).
+include(":core", ":design")
+project(":core").projectDir = file("../../core")
+project(":design").projectDir = file("design")

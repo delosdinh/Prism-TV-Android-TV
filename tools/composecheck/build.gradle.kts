@@ -17,12 +17,7 @@ kotlin {
 val root = rootDir.resolve("../..")
 sourceSets {
     main {
-        kotlin.srcDirs(
-            root.resolve("core/src/main/kotlin"),
-            root.resolve("design/src/main/kotlin"),
-            root.resolve("app/src/main/kotlin"),
-            file("stubs"),
-        )
+        kotlin.srcDirs(root.resolve("app/src/main/kotlin"))
         kotlin.exclude("**/*Android.kt")
     }
     test {
@@ -42,6 +37,8 @@ configurations.matching { it.name.startsWith("test") && it.name.endsWith("Classp
 // Compose Multiplatform 1.7.3 = Jetpack Compose 1.7 (the BOM's line).
 val cmp = "1.7.3"
 dependencies {
+    implementation(project(":core"))
+    implementation(project(":design"))
     implementation("org.jetbrains.compose.runtime:runtime:$cmp")
     implementation("org.jetbrains.compose.ui:ui:$cmp")
     implementation("org.jetbrains.compose.foundation:foundation:$cmp")
