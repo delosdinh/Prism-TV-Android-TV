@@ -157,12 +157,15 @@ class KeyboardModel(private val motion: FocusMotion) {
                 row = row.coerceAtMost(rows.size - 1)
                 col = col.coerceAtMost(rows[row].size - 1)
             }
-            KeyKind.DONE -> {
-                val a = ask ?: return
-                if (!a.stays) close()
-                a.done(text.trim())
-            }
+            KeyKind.DONE -> submit()
         }
+    }
+
+    /** The blue key: the text is handed over (also Enter or Done typed from a phone). */
+    fun submit() {
+        val a = ask ?: return
+        if (!a.stays) close()
+        a.done(text.trim())
     }
 
     companion object {

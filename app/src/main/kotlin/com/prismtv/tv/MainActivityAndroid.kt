@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalEnv provides env) { PrismRoot(graph) }
         }
+        // an Android text box behind the keyboard, so the Google Home app's remote or a phone can type
+        TextBridge(this, graph).start(lifecycleScope)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 graph.autoCheck()
@@ -145,6 +147,9 @@ class MainActivity : ComponentActivity() {
         }
         return true
     }
+
+    /** A key Prism TV moves and chooses with (arrows, OK, Back, Menu, Play/Pause). */
+    fun isNavKey(code: Int): Boolean = navOf(code) != null
 
     private fun navOf(code: Int): Nav? = when (code) {
         KeyEvent.KEYCODE_DPAD_UP -> Nav.UP

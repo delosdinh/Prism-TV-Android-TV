@@ -215,6 +215,14 @@ class AppGraph(
     /** The keyboard, over whichever page asked for text. */
     val keyboard = KeyboardModel(motion)
 
+    /** The keyboard text goes into now (the one over a page, or Search's own), for Android's text box behind it. */
+    val typing: KeyboardModel?
+        get() = when {
+            keyboard.isOpen -> keyboard
+            screen == Screen.SEARCH && search.keys.isOpen -> search.keys
+            else -> null
+        }
+
     /** Settings › Accounts › Accounts and sync: the add-on's Accounts page. Back returns to Settings. */
     val accounts = AccountsModel(
         store,

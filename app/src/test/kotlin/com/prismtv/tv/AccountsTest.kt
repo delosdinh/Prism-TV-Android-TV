@@ -69,6 +69,19 @@ class AccountsTest {
     }
 
     @Test
+    fun textTypedFromAPhoneGoesIntoTheOpenKeyboardAndDoneHandsItOver() {
+        model.open()
+        keys(Nav.DOWN, Nav.RIGHT, Nav.OK, Nav.OK)
+        assertTrue(keyboard.isOpen)
+        // Android's text box behind the keyboard: the phone's whole text, then its Done
+        keyboard.replace("abc123")
+        assertEquals("abc123", keyboard.text)
+        keyboard.submit()
+        assertFalse(keyboard.isOpen)
+        assertEquals("abc123", store["tmdb_api_key"])
+    }
+
+    @Test
     fun backOnTheKeyboardKeepsNothingAndSignInsSayTheyComeLater() {
         model.open()
         keys(Nav.RIGHT, Nav.RIGHT, Nav.OK)
