@@ -44,6 +44,8 @@ data class GlassTrim(
 object GlassRecipes {
     const val LIQUID_FULL = 1.5f
     private val FULL_FROSTED = mapOf(GlassLook.LIGHT to 0.82f, GlassLook.BALANCED to 0.80f, GlassLook.DARK to 0.80f, GlassLook.CLEAR to 0.40f)
+    /** The launcher's Clear stop of a glass keeps 70 % of its tint (Theme.keep): Clear Frosted in Clear Glass. */
+    private const val CLEAR_FROSTED_IN_CLEAR = 0.40f * 0.7f
     private val FULL_OPAQUE = mapOf(GlassLook.LIGHT to 0.95f, GlassLook.BALANCED to 0.94f, GlassLook.DARK to 0.94f, GlassLook.CLEAR to 0.55f)
 
     /** design.py GLASS[look]: (bar_tint, ctl_tint, ctl_pale) as (RRGGBB, alpha of 255). */
@@ -67,7 +69,11 @@ object GlassRecipes {
         GlassLook.LIGHT to FrostedTokens(bar = Tint(0xE8EAF6, 0.62f), control = Tint(0x6E7488, 0.62f), pale = Tint(0xE8EAF6, 0.62f)),
         GlassLook.BALANCED to FrostedTokens(bar = Tint(0x666D94, 0.60f), control = Tint(0x666D94, 0.60f), pale = Tint(0x666D94, 0.60f)),
         GlassLook.DARK to FrostedTokens(bar = Tint(0x30343D, 0.62f), control = Tint(0x30343D, 0.62f), pale = Tint(0x30343D, 0.62f)),
-        GlassLook.CLEAR to FrostedTokens(bar = Tint(0xFFFFFF, 0.15f), control = Tint(0xFFFFFF, 0.15f), pale = Tint(0xFFFFFF, 0.15f)),
+        // Clear glass in Clear Frosted follows the launcher (Trung, 9 Dec 2026, on a card: "Follow the launcher"):
+        // Frosted's own dark frost with 30 % less of it (the launcher's keep(0.7, ...)): 30343D at 28 %, so the steps
+        // read clear to opaque. The skin has white at 15 % here.
+        GlassLook.CLEAR to FrostedTokens(bar = Tint(0x30343D, CLEAR_FROSTED_IN_CLEAR), control = Tint(0x30343D, CLEAR_FROSTED_IN_CLEAR),
+            pale = Tint(0x30343D, CLEAR_FROSTED_IN_CLEAR)),
     )
 
     /** design.py GLASS[look]['edge']: the Liquid edge colour, also the Frosted ring's. */
