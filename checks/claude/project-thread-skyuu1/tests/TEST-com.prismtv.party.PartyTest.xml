@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.party.PartyTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:27:16.833Z" hostname="runnervm5g69j" time="0.141">
+<testsuite name="com.prismtv.party.PartyTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:32:03.161Z" hostname="ip-10-0-128-144" time="0.15">
   <properties/>
-  <testcase name="aGuestMayPauseForEveryoneWhenTheHostAllowsIt" classname="com.prismtv.party.PartyTest" time="0.031"/>
+  <testcase name="aGuestMayPauseForEveryoneWhenTheHostAllowsIt" classname="com.prismtv.party.PartyTest" time="0.043"/>
   <testcase name="expectedPositionUsesTheRelaysClockAndThisBoxsStopwatch" classname="com.prismtv.party.PartyTest" time="0.0"/>
-  <testcase name="clientCallsAndTheTokenOnlyInTheHeader" classname="com.prismtv.party.PartyTest" time="0.072"/>
+  <testcase name="clientCallsAndTheTokenOnlyInTheHeader" classname="com.prismtv.party.PartyTest" time="0.082"/>
   <testcase name="clientSaysWhyACallFailed" classname="com.prismtv.party.PartyTest" time="0.003"/>
-  <testcase name="hostOnlyAGuestsPauseIsTheirOwnAndResumeCatchesUp" classname="com.prismtv.party.PartyTest" time="0.001"/>
+  <testcase name="hostOnlyAGuestsPauseIsTheirOwnAndResumeCatchesUp" classname="com.prismtv.party.PartyTest" time="0.0"/>
   <testcase name="theHostSwitchIsToldToGuests" classname="com.prismtv.party.PartyTest" time="0.0"/>
-  <testcase name="theHostSaysWhereItReallyIsAFewSecondsAfterFollowingAJump" classname="com.prismtv.party.PartyTest" time="0.004"/>
-  <testcase name="relayAddressesAsTypedOrPasted" classname="com.prismtv.party.PartyTest" time="0.004"/>
+  <testcase name="theHostSaysWhereItReallyIsAFewSecondsAfterFollowingAJump" classname="com.prismtv.party.PartyTest" time="0.003"/>
+  <testcase name="relayAddressesAsTypedOrPasted" classname="com.prismtv.party.PartyTest" time="0.003"/>
   <testcase name="aGuestOpensTheTitleOnceThenLinesUpWhenItRuns" classname="com.prismtv.party.PartyTest" time="0.001"/>
   <testcase name="aGuestWhoPlaysSomethingElseLeavesAndATrailerChangesNothing" classname="com.prismtv.party.PartyTest" time="0.0"/>
   <testcase name="aGuestWhoStopsIsNotDraggedBackUntilTheNextStart" classname="com.prismtv.party.PartyTest" time="0.0"/>
   <testcase name="aGuestWhoBecomesHostIsToldAndOneWhoWasDroppedJoinsAgain" classname="com.prismtv.party.PartyTest" time="0.001"/>
-  <testcase name="bannersForPeopleAndTheEnd" classname="com.prismtv.party.PartyTest" time="0.0"/>
-  <testcase name="nothingIsEverOpenedOnTheHostsBox" classname="com.prismtv.party.PartyTest" time="0.001"/>
+  <testcase name="bannersForPeopleAndTheEnd" classname="com.prismtv.party.PartyTest" time="0.001"/>
+  <testcase name="nothingIsEverOpenedOnTheHostsBox" classname="com.prismtv.party.PartyTest" time="0.0"/>
   <testcase name="theHostFollowsAGuestsPauseAndSkip" classname="com.prismtv.party.PartyTest" time="0.001"/>
-  <testcase name="theHostsPausePausesTheGuestOnTheSameFrame" classname="com.prismtv.party.PartyTest" time="0.002"/>
+  <testcase name="theHostsPausePausesTheGuestOnTheSameFrame" classname="com.prismtv.party.PartyTest" time="0.001"/>
   <testcase name="aGuestIsLeftAloneInsideTwoSecondsAndMovedBeyond" classname="com.prismtv.party.PartyTest" time="0.0"/>
   <testcase name="codesAsTyped" classname="com.prismtv.party.PartyTest" time="0.001"/>
-  <testcase name="aPauseAndASkipRightAfterItAreBothSent" classname="com.prismtv.party.PartyTest" time="0.0"/>
-  <testcase name="theHostSendsStartPauseResumeSeekStopAndATick" classname="com.prismtv.party.PartyTest" time="0.001"/>
-  <testcase name="titlesHoldNumbersAndANameOnly" classname="com.prismtv.party.PartyTest" time="0.006"/>
+  <testcase name="aPauseAndASkipRightAfterItAreBothSent" classname="com.prismtv.party.PartyTest" time="0.001"/>
+  <testcase name="theHostSendsStartPauseResumeSeekStopAndATick" classname="com.prismtv.party.PartyTest" time="0.0"/>
+  <testcase name="titlesHoldNumbersAndANameOnly" classname="com.prismtv.party.PartyTest" time="0.004"/>
   <testcase name="aCorrectionThatLandsLateAimsFurtherAheadNextTime" classname="com.prismtv.party.PartyTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
