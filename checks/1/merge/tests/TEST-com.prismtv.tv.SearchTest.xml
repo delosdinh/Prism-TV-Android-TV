@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SearchTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-09T09:47:02.298Z" hostname="runnervm5g69j" time="0.014">
+<testsuite name="com.prismtv.tv.SearchTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-09T10:12:19.831Z" hostname="runnervm5g69j" time="0.018">
   <properties/>
-  <testcase name="resultsComeAsYouTypeAndSearchOpensTheResultsPage" classname="com.prismtv.tv.SearchTest" time="0.011"/>
+  <testcase name="resultsComeAsYouTypeAndSearchOpensTheResultsPage" classname="com.prismtv.tv.SearchTest" time="0.015"/>
   <testcase name="suggestionsOverTheTextSearchForATitleOrOpenAPerson" classname="com.prismtv.tv.SearchTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
