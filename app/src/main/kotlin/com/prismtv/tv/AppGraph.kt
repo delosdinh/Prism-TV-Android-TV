@@ -31,7 +31,11 @@ import com.prismtv.tv.accounts.AccountsModel
 import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.cc.ControlCentreModel
 import com.prismtv.tv.keyboard.KeyboardModel
+import com.prismtv.tv.title.TitleActions
 import com.prismtv.tv.title.TitleModel
+import com.prismtv.core.sync.LibraryCard
+import com.prismtv.core.sync.SyncWrites
+import com.prismtv.core.sync.WriteRef
 import com.prismtv.core.play.AddonSubtitles
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.Engine
@@ -239,6 +243,7 @@ class AppGraph(
     val title: TitleModel = TitleModel(
         motion, say = ::show, feed = ::feed, close = ::browseBack, openPerson = { openTitle(it) }, play = { p, list -> play(p, list) },
         watchParty = { party.start() },
+        actions = titleActions(),
     )
 
     /** A browse page: a genre's, a streaming service's, a collection's or a person's. */
@@ -400,6 +405,109 @@ class AppGraph(
     )
 
     private fun imdbToTmdb(imdb: String): Int? = tmdb?.findImdb(imdb)?.second
+
+    /** Writes to your accounts: watched marks, the watchlist, your rating (the add-on's SyncHub writes). */
+    private val writes = SyncWrites(accountsData, toTmdb = ::imdbToTmdb, toImdb = { kind, id ->
+        browse?.let { b -> kotlinx.coroutines.runBlocking { runCatching { b.details(if (kind == "movie") Kind.MOVIE else Kind.TV, id)?.imdb }.getOrNull() } }
+    }, clock = clockMs)
+
+    /** What's on the watchlist ("movie:603", "tv:1399"), as last read; read again when over half an hour old. */
+    private var watchlistKeys by mutableStateOf<Set<String>>(emptySet())
+    private var watchlistRead = Long.MIN_VALUE / 2
+
+    private fun refreshWatchlist(force: Boolean = false) {
+        if (!force && clockMs() - watchlistRead < WATCHLIST_TTL) return
+        if (writes.watchlistTargets().isEmpty()) return
+        watchlistRead = clockMs()
+        background {
+            val keys = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { writes.readWatchlist() }.getOrNull() }
+            if (keys != null) watchlistKeys = keys
+        }
+    }
+
+    private fun writeRef(t: Title) = WriteRef(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb, t.imdb, title = t.title)
+
+    private fun names(ids: List<String>) = ids.sorted().joinToString(", ") { SyncWrites.NAMES[it] ?: it }
+
+    /** The title page's Add to Watchlist, Rate and Mark as watched (watchlist.change, ratings_mine, actions.mark). */
+    private fun titleActions() = object : TitleActions {
+        override fun listed(t: Title) = SyncWrites.key(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb) in watchlistKeys
+
+        override fun list(t: Title, on: Boolean) {
+            val targets = writes.watchlistTargets()
+            if (targets.isEmpty()) {
+                show("Sign in to Trakt, Simkl, MDBList or Nuvio and send to it (Settings › Accounts › Sync) to keep a watchlist.")
+                return
+            }
+            val key = SyncWrites.key(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb)
+            val before = watchlistKeys
+            watchlistKeys = if (on) before + key else before - key
+            background {
+                val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    writes.watchlist(writeRef(t), on, LibraryCard(t.title, t.poster, t.fanart, t.plot, t.year, t.genres))
+                }
+                if (failed.size == targets.size) {
+                    watchlistKeys = before
+                    show("Watchlist not changed (${names(failed)} didn’t answer).")
+                } else {
+                    show((if (on) "Added to Watchlist" else "Removed from Watchlist") + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
+                    home.reload()
+                }
+            }
+        }
+
+        override fun canRate() = writes.ratingTargets().isNotEmpty()
+
+        override fun rating(t: Title): Int = accountsData.keep.json(MY_RATINGS)[SyncWrites.key(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb)].str.toIntOrNull() ?: 0
+
+        override fun rate(t: Title, rating: Int) {
+            val targets = writes.ratingTargets()
+            if (targets.isEmpty()) {
+                show("Sign in to Trakt, Simkl or MDBList to rate.")
+                return
+            }
+            background {
+                val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.rate(writeRef(t), rating.takeIf { it > 0 }) }
+                val went = targets - failed.toSet()
+                if (went.isEmpty()) {
+                    show("The rating couldn’t be sent (${names(failed)}).")
+                    return@background
+                }
+                val key = SyncWrites.key(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb)
+                val all = accountsData.keep.json(MY_RATINGS).mapValues { it.value.str }.toMutableMap<String, Any?>()
+                if (rating > 0) all[key] = rating.toString() else all.remove(key)
+                accountsData.keep.putJson(MY_RATINGS, all)
+                val to = went.sorted().joinToString(" and ") { SyncWrites.NAMES[it] ?: it }
+                show((if (rating > 0) "Rated $rating on $to" else "Rating removed from $to") + if (failed.isNotEmpty()) " (not ${names(failed)})" else "")
+                title.refresh()
+            }
+        }
+
+        override fun seen(t: Title, answer: (Boolean) -> Unit) {
+            refreshWatchlist()
+            if (watchData.source == null) return
+            background {
+                val seen = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { watchData.watched().has(com.prismtv.core.sync.MediaRef.movie(mapOf("tmdb" to t.tmdb))!!) }.getOrDefault(false)
+                }
+                answer(seen)
+            }
+        }
+
+        override fun markWatched(t: Title, on: Boolean) {
+            val targets = writes.targets()
+            if (targets.isEmpty()) {
+                show("Choose an account to send to first (Settings › Accounts › Sync).")
+                return
+            }
+            background {
+                val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.watched(listOf(writeRef(t)), on) }
+                if (on) watchData.stopped(com.prismtv.core.sync.MediaRef.movie(mapOf("tmdb" to t.tmdb)), 100.0)
+                show((if (on) "Marked as watched" else "Marked as unwatched") + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
+                home.refresh()
+            }
+        }
+    }
 
     /** Continue Watching, Next Episodes and Recently Watched, as Home's rows take them. */
     private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it) }
@@ -1014,6 +1122,12 @@ class AppGraph(
 
     private companion object {
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
+
+        /** The watchlist as last read is read again after this long (watchlist.TTL). */
+        const val WATCHLIST_TTL = 30L * 60 * 1000
+
+        /** Your ratings as given here ("movie:603" -> "9"), so the Rate button shows them (ratings_mine's file). */
+        const val MY_RATINGS = "my_ratings"
 
         /** How often the launcher's cards are handed over again while the app is open. */
         const val PUBLISH_MS = 15L * 60 * 1000

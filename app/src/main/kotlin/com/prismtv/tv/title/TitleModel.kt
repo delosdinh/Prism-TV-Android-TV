@@ -24,6 +24,30 @@ enum class TitleButton(val label: String) {
 }
 
 /**
+ * What the title page's account buttons ask of your accounts (the add-on's watchlist.py, ratings_mine.py and
+ * actions.mark): the watchlist, your rating and, for a film, watched. Each goes to every signed-in account the Sync
+ * page sends to.
+ */
+interface TitleActions {
+    /** On the watchlist as last read (no network). */
+    fun listed(t: Title): Boolean = false
+    fun list(t: Title, on: Boolean) = Unit
+
+    /** An account that takes ratings is signed in and sent to (the Rate button is there then). */
+    fun canRate(): Boolean = false
+
+    /** Your rating as given here (0: none). */
+    fun rating(t: Title): Int = 0
+
+    /** Sends [rating] (1 to 10; 0 takes it away). */
+    fun rate(t: Title, rating: Int) = Unit
+
+    /** Watched (a film): looked up behind the page, [answer] on the main thread. */
+    fun seen(t: Title, answer: (Boolean) -> Unit) = Unit
+    fun markWatched(t: Title, on: Boolean) = Unit
+}
+
+/**
  * A title's page (the add-on's TitleWindow): its picture, words and buttons, then for a show its seasons and
  * episodes, the cast and crew, More Like This and the facts. Down goes part by part, Left and Right along a row;
  * Left and Right on the seasons change the season. OK on More Like This opens that title's page over this one; Back
@@ -40,7 +64,54 @@ class TitleModel(
     private val play: (PlayItem, Boolean) -> Unit = { _, _ -> },
     /** Watch Party: a party (whatever plays next is what the room watches), or the party's page while in one. */
     private val watchParty: () -> Unit = {},
+    private val actions: TitleActions = object : TitleActions {},
 ) {
+    /** The film has been watched (Mark as watched shows "Mark as unwatched" then). */
+    var watched by mutableStateOf(false)
+        private set
+
+    /** The list of ten ratings (ratings_mine.ask), and the row in focus. */
+    var rateMenu by mutableStateOf(false)
+        private set
+    var rateAt by mutableIntStateOf(0)
+        private set
+
+    /** The rating list's rows: 10 · Masterpiece down to 1 · Unwatchable, then Remove my rating when there is one. */
+    val rateRows: List<String>
+        get() = (10 downTo 1).map { "$it · ${RATE_WORDS.getValue(it)}" } +
+            listOfNotNull("Remove my rating".takeIf { (title?.let(actions::rating) ?: 0) > 0 })
+
+    /** Changes when a rating was sent (the Rate button's star and words follow). */
+    private var stamp by mutableIntStateOf(0)
+
+    fun refresh() {
+        stamp++
+    }
+
+    /** What the button in focus says under the row. */
+    fun labelOf(b: TitleButton): String {
+        stamp
+        val t = title
+        return when (b) {
+            TitleButton.WATCHLIST -> if (t != null && actions.listed(t)) "Remove from Watchlist" else "Add to Watchlist"
+            TitleButton.RATE -> t?.let(actions::rating)?.takeIf { it > 0 }?.let { "Your rating: $it · Change" } ?: "Rate"
+            TitleButton.WATCHED -> if (watched) "Mark as unwatched" else "Mark as watched"
+            else -> b.label
+        }
+    }
+
+    /** The button's state for its symbol: on the watchlist, rated, watched. */
+    fun isOn(b: TitleButton): Boolean {
+        stamp
+        val t = title ?: return false
+        return when (b) {
+            TitleButton.WATCHLIST -> actions.listed(t)
+            TitleButton.RATE -> actions.rating(t) > 0
+            TitleButton.WATCHED -> watched
+            else -> false
+        }
+    }
+
     /** The titles opened, the one on show last (More Like This opens one over another). */
     private val stack = mutableListOf<Title>()
 
@@ -89,6 +160,9 @@ class TitleModel(
         season = 1
         wantedSeason = null
         seasonMenu = false
+        rateMenu = false
+        watched = false
+        if (t.kind == Kind.MOVIE) actions.seen(t) { seen -> if (title === t) watched = seen }
         opened++
     }
 
@@ -101,6 +175,20 @@ class TitleModel(
         private set
     var seasonMenuAt by mutableIntStateOf(0)
         private set
+
+    private fun rateKey(k: Nav) {
+        val rows = rateRows
+        when (k) {
+            Nav.UP -> if (rateAt > 0) rateAt-- else motion.bumped(0f, -1f)
+            Nav.DOWN -> if (rateAt < rows.size - 1) rateAt++ else motion.bumped(0f, 1f)
+            Nav.OK -> {
+                rateMenu = false
+                title?.let { actions.rate(it, if (rateAt >= 10) 0 else 10 - rateAt) }
+            }
+            Nav.BACK, Nav.MENU, Nav.LEFT -> rateMenu = false
+            else -> Unit
+        }
+    }
 
     private fun seasonMenuKey(k: Nav) {
         val n = title?.seasonList?.size ?: 0
@@ -191,7 +279,14 @@ class TitleModel(
     var wantedSeason by mutableStateOf<Int?>(null)
 
     val buttons: List<TitleButton>
-        get() = TitleButton.entries.filter { it != TitleButton.WATCHED || title?.kind == Kind.MOVIE }
+        get() = TitleButton.entries.filter {
+            when (it) {
+                TitleButton.WATCHED -> title?.kind == Kind.MOVIE
+                // the Rate button: there when an account that takes ratings is signed in (windows._rate_state)
+                TitleButton.RATE -> actions.canRate()
+                else -> true
+            }
+        }
 
     /**
      * The rows this title has, top to bottom (Trung, 9 Dec 2026: "Information first then cast and crew then more
@@ -236,6 +331,10 @@ class TitleModel(
     fun onKey(k: Nav): Boolean {
         if (seasonMenu) {
             seasonMenuKey(k)
+            return true
+        }
+        if (rateMenu) {
+            rateKey(k)
             return true
         }
         val list = parts
@@ -298,7 +397,16 @@ class TitleModel(
                 TitleButton.PLAY -> playTitle(list = false)
                 TitleButton.SOURCES -> playTitle(list = true)
                 TitleButton.TRAILER -> say("Trailers come in a later step.")
-                TitleButton.WATCHLIST, TitleButton.RATE, TitleButton.WATCHED -> say("This comes with the sign-ins (Trakt, Simkl and the rest).")
+                TitleButton.WATCHLIST -> actions.list(t, !actions.listed(t))
+                TitleButton.RATE -> {
+                    val now = actions.rating(t)
+                    rateAt = if (now > 0) 10 - now else 0
+                    rateMenu = true
+                }
+                TitleButton.WATCHED -> {
+                    actions.markWatched(t, !watched)
+                    watched = !watched
+                }
                 TitleButton.PARTY -> watchParty()
             }
             TitlePart.EPISODES -> playEpisode()
@@ -357,3 +465,9 @@ class TitleModel(
             return "Play S$s E1"
         }
 }
+
+/** The words beside each rating (the add-on's ratings_mine.WORDS). */
+private val RATE_WORDS = mapOf(
+    10 to "Masterpiece", 9 to "Superb", 8 to "Great", 7 to "Good", 6 to "Fine", 5 to "So-so", 4 to "Poor", 3 to "Bad",
+    2 to "Terrible", 1 to "Unwatchable",
+)

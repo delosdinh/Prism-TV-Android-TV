@@ -35,6 +35,9 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.StarOutline
+import com.prismtv.tv.accounts.CardAction
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -110,7 +113,7 @@ fun TitleScreen(model: TitleModel) {
     val picture = rememberPicture(t.fanart.ifEmpty { t.landscape }, 1920)
     // the seasons' side bar sees the page really behind it
     GlassOver(
-        open = model.seasonMenu,
+        open = model.seasonMenu || model.rateMenu,
         page = {
             Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
                 PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
@@ -135,6 +138,9 @@ fun TitleScreen(model: TitleModel) {
                 enter = fadeIn(tween(200)) + slideInHorizontally(tween(320, easing = Ease)) { it / 4 },
                 exit = fadeOut(tween(160)) + slideOutHorizontally(tween(240)) { it / 4 },
             ) { SeasonMenu(model, t) }
+            AnimatedVisibility(model.rateMenu, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+                CardMenu("Rate ${t.title}", "", model.rateRows.map { CardAction(it) {} }, model.rateAt)
+            }
         },
     )
 }
@@ -167,23 +173,24 @@ private fun TitleWords(t: Title, model: TitleModel) {
                 if (b == TitleButton.PLAY) {
                     GlassButton(model.playLabel, Icons.Rounded.PlayArrow, on, Modifier.widthIn(min = 100.dp), height = 36.dp, textSize = 13.5.sp)
                 } else {
-                    GlassButton(null, iconOf(b), on, Modifier.size(36.dp), height = 36.dp)
+                    GlassButton(null, iconOf(b, model.isOn(b)), on, Modifier.size(36.dp), height = 36.dp)
                 }
             }
         }
         if (model.part == TitlePart.BUTTONS && model.buttonAt > 0) {
-            PText(model.buttons[model.buttonAt].label, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(y = BUTTONS_TOP + 44.dp), shadow = true)
+            PText(model.labelOf(model.buttons[model.buttonAt]), 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(y = BUTTONS_TOP + 44.dp), shadow = true)
         }
     }
 }
 
-private fun iconOf(b: TitleButton) = when (b) {
+private fun iconOf(b: TitleButton, on: Boolean) = when (b) {
     TitleButton.PLAY -> Icons.Rounded.PlayArrow
     TitleButton.SOURCES -> Icons.AutoMirrored.Rounded.List
     TitleButton.TRAILER -> Icons.Rounded.Movie
-    TitleButton.WATCHLIST -> Icons.Rounded.Add
-    TitleButton.RATE -> Icons.Rounded.StarOutline
-    TitleButton.WATCHED -> Icons.Rounded.Check
+    // on the watchlist: a tick in place of the plus; rated: the star filled; watched: the tick in its circle
+    TitleButton.WATCHLIST -> if (on) Icons.Rounded.Check else Icons.Rounded.Add
+    TitleButton.RATE -> if (on) Icons.Rounded.Star else Icons.Rounded.StarOutline
+    TitleButton.WATCHED -> if (on) Icons.Rounded.CheckCircle else Icons.Rounded.Check
     TitleButton.PARTY -> Icons.Rounded.Groups
 }
 
