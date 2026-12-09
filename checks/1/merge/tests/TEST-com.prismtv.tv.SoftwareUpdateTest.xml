@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SoftwareUpdateTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-09T17:29:52.174Z" hostname="ip-10-0-140-180" time="0.036">
+<testsuite name="com.prismtv.tv.SoftwareUpdateTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-09T17:59:38.621Z" hostname="runnervm5g69j" time="0.058">
   <properties/>
-  <testcase name="afterAnUpdatePrismTvSaysOnceWhichVersionItIs" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.029"/>
-  <testcase name="theRowShowsTheVersionThenWhatALookFound" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.0"/>
-  <testcase name="thePlayEditionHasNoUpdateRowsAndNeverLooks" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.003"/>
+  <testcase name="afterAnUpdatePrismTvSaysOnceWhichVersionItIs" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.05"/>
+  <testcase name="theRowShowsTheVersionThenWhatALookFound" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
+  <testcase name="thePlayEditionHasNoUpdateRowsAndNeverLooks" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.002"/>
   <testcase name="anUpdateFoundOnItsOwnWaitsForHomeAndNotNowIsRemembered" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
-  <testcase name="checkAutomaticallyOffLooksOnlyWhenAsked" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.0"/>
-  <testcase name="checkForUpdatesOffersAFoundVersionAndOkInstalls" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
+  <testcase name="checkAutomaticallyOffLooksOnlyWhenAsked" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
+  <testcase name="checkForUpdatesOffersAFoundVersionAndOkInstalls" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.002"/>
   <testcase name="theAutomaticLookRunsAtMostEverySixHours" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
