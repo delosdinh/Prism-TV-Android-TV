@@ -290,7 +290,7 @@ class AppGraph(
         motion,
         gather = { upcomingCards() },
         openTitle = { openTitle(it) },
-        dayList = { heading, rows -> pop.show(rows.map { (words, run) -> PopRow.of(words, run) }, heading = heading) },
+        dayList = { heading, rows -> pop.show(rows.map { (words, run) -> PopRow.of(words, run) }, heading = heading, wide = true) },
         close = { screen = Screen.HOME },
         background = background,
     )

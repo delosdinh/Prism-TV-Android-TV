@@ -73,7 +73,7 @@ fun PopMenuView(model: PopMenuModel) {
     val first = (model.at - shown + 1).coerceAtLeast(0).coerceAtMost((rows.size - shown).coerceAtLeast(0))
     val head = if (model.heading.isNotEmpty()) HEAD_H else 0f
     val note = model.note
-    val wide = if (note.isNotEmpty()) NOTE_W else MenuPlace.MENU_W
+    val wide = if (note.isNotEmpty()) NOTE_W else if (model.wide) LIST_W else MenuPlace.MENU_W
     val tall = MenuPlace.height(rows.size) + head
     val place = model.place
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f))) {
@@ -137,6 +137,9 @@ fun PopMenuView(model: PopMenuModel) {
 
 private const val HEAD_H = 32f
 private const val NOTE_W = 440f
+
+/** A list of long lines (an Upcoming day's titles). */
+private const val LIST_W = 360f
 private val RED = Color(0xFFFF453A)
 
 /** The nearest of Google's Material Symbols that Compose ships, by the add-on's symbol names. */

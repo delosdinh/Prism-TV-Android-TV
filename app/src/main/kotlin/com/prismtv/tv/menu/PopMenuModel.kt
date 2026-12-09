@@ -61,12 +61,17 @@ class PopMenuModel(private val motion: FocusMotion) {
     var isOpen by mutableStateOf(false)
         private set
 
-    fun show(rows: List<PopRow>, place: MenuPlace? = null, heading: String = "", at: Int = 0, note: String = "") {
+    /** A list of long lines in the middle (the skin's select list, as an Upcoming day's), not a card's menu. */
+    var wide by mutableStateOf(false)
+        private set
+
+    fun show(rows: List<PopRow>, place: MenuPlace? = null, heading: String = "", at: Int = 0, note: String = "", wide: Boolean = false) {
         if (rows.isEmpty()) return
         this.rows = rows
         this.heading = heading
         this.note = note
-        this.place = if (note.isEmpty()) place else null
+        this.wide = wide
+        this.place = if (note.isEmpty() && !wide) place else null
         this.at = at.coerceIn(0, rows.size - 1)
         isOpen = true
     }

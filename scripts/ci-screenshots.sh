@@ -188,8 +188,11 @@ sleep 2
 shot "person"
 # OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
 for look in dark:dark light:light; do
-  fresh --es prism.sample on --es prism.set.appearance "${look%%:*}" --es prism.action home --es prism.keys down,down,right
-  sleep 1
+  # keys only once Home has its rows (sent with the start, they came before the rows and moved the bar)
+  fresh --es prism.sample on --es prism.set.appearance "${look%%:*}" --es prism.action home
+  again --es prism.keys down
+  again --es prism.keys down,right
+  sleep 1.5
   again --es prism.keys hold
   sleep 0.6
   shot "menu-card-${look##*:}"
