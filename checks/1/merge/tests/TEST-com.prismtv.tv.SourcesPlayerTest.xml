@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SourcesPlayerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T13:58:37.073Z" hostname="runnervm5g69j" time="0.117">
+<testsuite name="com.prismtv.tv.SourcesPlayerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T14:02:45.355Z" hostname="runnervm5g69j" time="0.134">
   <properties/>
-  <testcase name="aSourceThatDoesNotPlayGoesBackToTheListOnTheNextOne" classname="com.prismtv.tv.SourcesPlayerTest" time="0.059"/>
-  <testcase name="theListShowsTheBestFirstWithTabsPerAddonAndFilters" classname="com.prismtv.tv.SourcesPlayerTest" time="0.023"/>
+  <testcase name="aSourceThatDoesNotPlayGoesBackToTheListOnTheNextOne" classname="com.prismtv.tv.SourcesPlayerTest" time="0.067"/>
+  <testcase name="theListShowsTheBestFirstWithTabsPerAddonAndFilters" classname="com.prismtv.tv.SourcesPlayerTest" time="0.029"/>
   <testcase name="playOnATitleOpensTheListAndATitleWithoutAnImdbIdSaysSo" classname="com.prismtv.tv.SourcesPlayerTest" time="0.004"/>
-  <testcase name="okPlaysTheSourceAndBackKeepsThePlace" classname="com.prismtv.tv.SourcesPlayerTest" time="0.026"/>
-  <testcase name="tabNamesAreShortened" classname="com.prismtv.tv.SourcesPlayerTest" time="0.001"/>
+  <testcase name="okPlaysTheSourceAndBackKeepsThePlace" classname="com.prismtv.tv.SourcesPlayerTest" time="0.03"/>
+  <testcase name="tabNamesAreShortened" classname="com.prismtv.tv.SourcesPlayerTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

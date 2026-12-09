@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sources.SourcesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T13:58:16.548Z" hostname="runnervm5g69j" time="0.094">
+<testsuite name="com.prismtv.core.sources.SourcesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T14:02:23.222Z" hostname="runnervm5g69j" time="0.071">
   <properties/>
-  <testcase name="theSameAddonFromTwoPlacesIsAskedOnce" classname="com.prismtv.core.sources.SourcesTest" time="0.008"/>
-  <testcase name="keepsThePlaceAndResumesOnlyInTheMiddle" classname="com.prismtv.core.sources.SourcesTest" time="0.01"/>
+  <testcase name="theSameAddonFromTwoPlacesIsAskedOnce" classname="com.prismtv.core.sources.SourcesTest" time="0.006"/>
+  <testcase name="keepsThePlaceAndResumesOnlyInTheMiddle" classname="com.prismtv.core.sources.SourcesTest" time="0.012"/>
   <testcase name="arrangesTheBestFirstAndCamsAndNoticesLast" classname="com.prismtv.core.sources.SourcesTest" time="0.011"/>
-  <testcase name="notCachedIsNotReady" classname="com.prismtv.core.sources.SourcesTest" time="0.002"/>
-  <testcase name="asksEveryAddonForTheEpisodeAndSkipsOnesThatDoNotGiveStreams" classname="com.prismtv.core.sources.SourcesTest" time="0.044"/>
-  <testcase name="scrobblesOnlyToTheAccountsSentTo" classname="com.prismtv.core.sources.SourcesTest" time="0.002"/>
-  <testcase name="describesWhatTheSourceListShows" classname="com.prismtv.core.sources.SourcesTest" time="0.011"/>
+  <testcase name="notCachedIsNotReady" classname="com.prismtv.core.sources.SourcesTest" time="0.006"/>
+  <testcase name="asksEveryAddonForTheEpisodeAndSkipsOnesThatDoNotGiveStreams" classname="com.prismtv.core.sources.SourcesTest" time="0.017"/>
+  <testcase name="scrobblesOnlyToTheAccountsSentTo" classname="com.prismtv.core.sources.SourcesTest" time="0.004"/>
+  <testcase name="describesWhatTheSourceListShows" classname="com.prismtv.core.sources.SourcesTest" time="0.008"/>
   <testcase name="cleansSymbolsATvFontMayNotDraw" classname="com.prismtv.core.sources.SourcesTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
