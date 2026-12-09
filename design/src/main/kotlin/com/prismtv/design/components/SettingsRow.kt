@@ -27,7 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.Appearance
+import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.settings.Glyph
+import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
 
 /** One row of a Settings-type page, as the page shows it. */
@@ -73,10 +75,14 @@ fun SettingsRowView(
     row: RowLook,
     focused: Boolean,
     modifier: Modifier = Modifier,
-    style: RowStyle = RowStyle.SKIN,
-    switchStyle: SwitchStyle = SwitchStyle.SKIN,
+    /** Null: as the look's design choices say ([DesignChoice.ROW_IDLE], [DesignChoice.SWITCH]). */
+    rowStyle: RowStyle? = null,
+    switchStyle: SwitchStyle? = null,
 ) {
     val p = LocalPalette.current
+    val choices = LocalLook.current.choices
+    val style = rowStyle ?: if (choices.launcher(DesignChoice.ROW_IDLE)) RowStyle.LAUNCHER else RowStyle.SKIN
+    val switchNow = switchStyle ?: if (choices.launcher(DesignChoice.SWITCH)) SwitchStyle.LAUNCHER else SwitchStyle.SKIN
     val scale by animateFloatAsState(if (focused) 1.035f else 1f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "row")
     val fg = if (focused) p.focusText else p.text
     val surface = when {
@@ -109,7 +115,7 @@ fun SettingsRowView(
         val toggle = row.toggle
         val value = row.value
         if (toggle != null) {
-            PrismSwitch(toggle, focused, style = switchStyle)
+            PrismSwitch(toggle, focused, style = switchNow)
         } else if (value != null) {
             PText(value, 14.sp, FontWeight.Normal, if (focused) p.focusText.copy(alpha = 0.55f) else p.textSecondary)
         }

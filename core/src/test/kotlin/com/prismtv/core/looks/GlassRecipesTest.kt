@@ -62,11 +62,16 @@ class GlassRecipesTest {
 
     @Test
     fun theFrostedStepsTakeTheLaunchersRim() {
-        // his card, 9 Dec 2026: "Use the launcher's rim" (Opaque and the Liquid steps keep theirs)
+        // his card, 9 Dec 2026: "Use the launcher's rim" (Opaque keeps the skin's; the Liquid steps have drawn the
+        // launcher's Liquid rim from the start)
         assertTrue(GlassRecipes.launcherRim(MaterialDesign.CLEAR_FROSTED))
         assertTrue(GlassRecipes.launcherRim(MaterialDesign.FROSTED))
         assertFalse(GlassRecipes.launcherRim(MaterialDesign.OPAQUE))
-        assertFalse(GlassRecipes.launcherRim(MaterialDesign.LIQUID))
+        assertTrue(GlassRecipes.launcherRim(MaterialDesign.LIQUID))
+        // the B side: the skin's rims
+        val skin = DesignChoices.DEFAULT.with(DesignChoice.FROSTED_RIM, Side.SKIN).with(DesignChoice.LIQUID_RIM, Side.SKIN)
+        assertFalse(GlassRecipes.launcherRim(MaterialDesign.FROSTED, skin))
+        assertFalse(GlassRecipes.launcherRim(MaterialDesign.CLEAR_LIQUID, skin))
         assertEquals(0.16f, GlassRecipes.LAUNCHER_EDGE_START, 0f)
         assertEquals(0.06f, GlassRecipes.LAUNCHER_EDGE_END, 0f)
         assertEquals(1f, GlassRecipes.LAUNCHER_EDGE_DP, 0f)

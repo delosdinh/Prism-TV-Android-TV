@@ -258,7 +258,7 @@ private fun LauncherStructure() {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             PText("Settings", 30.sp, FontWeight.Bold, p.text, Modifier.padding(bottom = 14.dp))
             AndroidCatalogue.tabs.forEachIndexed { i, t ->
-                SettingsRowView(RowLook(t.name, t.name, chevron = true, glyph = TAB_GLYPHS[i % TAB_GLYPHS.size]), i == 1, Modifier.width(420.dp), style = RowStyle.LAUNCHER, switchStyle = SwitchStyle.LAUNCHER)
+                SettingsRowView(RowLook(t.name, t.name, chevron = true, glyph = TAB_GLYPHS[i % TAB_GLYPHS.size]), i == 1, Modifier.width(420.dp), rowStyle = RowStyle.LAUNCHER, switchStyle = SwitchStyle.LAUNCHER)
             }
         }
     }

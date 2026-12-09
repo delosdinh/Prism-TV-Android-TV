@@ -91,7 +91,7 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
     }
     val spot = model.spotlight[model.spotAt]
     Box(Modifier.fillMaxSize()) {
-        PicturePage(backdrop, env.backdrops.getOrNull(spot.picture), moving = active && look.backdropMotion && !look.lite)
+        PicturePage(backdrop, env.backdrops.getOrNull(model.pinnedPicture ?: spot.picture), moving = active && look.backdropMotion && !look.lite)
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
             // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
             // open: its own line (time, date, Settings, profile) takes the capsule's place

@@ -150,8 +150,8 @@ private val SAMPLE_ROWS = listOf(
 @Composable
 fun MiniSettings(
     modifier: Modifier = Modifier,
-    rowStyle: RowStyle = RowStyle.SKIN,
-    switchStyle: SwitchStyle = SwitchStyle.SKIN,
+    rowStyle: RowStyle? = null,
+    switchStyle: SwitchStyle? = null,
     rowWidth: Dp = 330.dp,
     tile: Dp = 104.dp,
     gap: Dp = 40.dp,
@@ -162,7 +162,7 @@ fun MiniSettings(
         Spacer(Modifier.width(gap))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SAMPLE_ROWS.forEachIndexed { i, r ->
-                SettingsRowView(r, focused = i == 1, modifier = Modifier.width(rowWidth), style = rowStyle, switchStyle = switchStyle)
+                SettingsRowView(r, focused = i == 1, modifier = Modifier.width(rowWidth), rowStyle = rowStyle, switchStyle = switchStyle)
             }
         }
     }

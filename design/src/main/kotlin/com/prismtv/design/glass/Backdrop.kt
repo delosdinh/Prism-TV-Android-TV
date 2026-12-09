@@ -27,6 +27,9 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import com.prismtv.core.looks.BlurLevel
+import com.prismtv.core.looks.DesignChoice
+import com.prismtv.core.looks.LookState
+import com.prismtv.design.theme.LocalLook
 
 /**
  * What glass stands on: the page's picture with its shades, as the page draws it ([backdropSource]), and two
@@ -75,6 +78,14 @@ const val LIQUID_SIGMA_DP = 10f
 /** And lifts its colour this much (lens.py SATURATE). */
 const val LIQUID_SATURATION = 1.22f
 
+/** Prism TV Launcher's Liquid Glass lifts colour more (its glass/Glass.kt LiquidSaturation): the A side of the lens. */
+const val LAUNCHER_LIQUID_SATURATION = 1.45f
+val LauncherLiquidSaturation: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(LAUNCHER_LIQUID_SATURATION) })
+
+/** The colour lift of Liquid Glass's blurred copy, as the look's lens choice says ([DesignChoice.LIQUID_LENS]). */
+fun liquidSaturation(look: LookState): Float =
+    if (look.choices.launcher(DesignChoice.LIQUID_LENS)) LAUNCHER_LIQUID_SATURATION else LIQUID_SATURATION
+
 /**
  * Android's blur takes a radius and turns it into a Gaussian's sigma as `0.57735 r + 0.5` (Skia's
  * ConvertRadiusToSigma): the radius that gives [sigmaPx].
@@ -110,11 +121,12 @@ fun rememberBackdrop(level: BlurLevel): Backdrop {
     val frosted = rememberGraphicsLayer()
     val backdrop = remember(sharp, liquid, frosted) { Backdrop(sharp, liquid, frosted) }
     val density = LocalDensity.current.density
+    val deepLens = LocalLook.current.choices.launcher(DesignChoice.LIQUID_LENS)
     SideEffect {
         if (GlassPlatform.liveBlur) {
             val rl = blurRadiusFor(LIQUID_SIGMA_DP * density)
             liquid.renderEffect = BlurEffect(rl, rl, TileMode.Clamp)
-            liquid.colorFilter = pillowSaturation(LIQUID_SATURATION)
+            liquid.colorFilter = if (deepLens) LauncherLiquidSaturation else pillowSaturation(LIQUID_SATURATION)
             val rf = blurRadiusFor(level.sigmaDp * density)
             frosted.renderEffect = BlurEffect(rf, rf, TileMode.Clamp)
             frosted.colorFilter = if (level.saturation != 1f) pillowSaturation(level.saturation) else null

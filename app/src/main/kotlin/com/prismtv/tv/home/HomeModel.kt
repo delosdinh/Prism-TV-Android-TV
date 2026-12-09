@@ -57,6 +57,9 @@ class HomeModel(
     var lastMove = 0L
         private set
 
+    /** Debug builds (CI's pictures): one picture held behind Home whatever the Spotlight shows; null: its own. */
+    var pinnedPicture by mutableStateOf<Int?>(null)
+
     val spotlight = listOf(
         SpotTitle("Northern Lights", "Sample title  ·  2026  ·  Documentary", 2),
         SpotTitle("The Coast Road", "Sample title  ·  2025  ·  Drama", 1),

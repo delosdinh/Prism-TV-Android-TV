@@ -1,5 +1,7 @@
 package com.prismtv.core.settings
 
+import com.prismtv.core.looks.DesignChoice
+import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
 
 /**
@@ -85,11 +87,22 @@ object AndroidCatalogue {
     /** The launcher-or-skin samples (build step 1, until Trung has chosen). */
     const val DESIGN_SAMPLES = "design_samples"
 
+    /** The menu of [DesignChoice]s: each difference the app can draw either way, A (launcher) or B (Kodi skin). */
+    const val DESIGN_CHOICES = "design_choices"
+
+    private val DESIGN_CHOICES_MENU = SubMenu(
+        "Design choices",
+        DesignChoice.entries.map { c ->
+            SubMenuItem.Pick(c.id, c.title, c.default.stored, Side.entries.map { Choice(it.stored, it.title) })
+        },
+    )
+
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
             Row.Action("android_settings", "Android TV settings", "Opens the box’s own settings: display, sound, network and apps.", null),
             Row.Action(DESIGN_SAMPLES, "Design samples…", "Where Prism TV Launcher and the Kodi skin look different: both versions side by side, to choose one.", null),
+            Row.SubMenu(DESIGN_CHOICES, "Design choices…", "Where Prism TV Launcher (A) and the Kodi skin (B) draw the same thing differently: pick a side for each and see it at once.", null),
         ),
     )
 
@@ -108,7 +121,7 @@ object AndroidCatalogue {
     }
 
     /** The menus of rows. */
-    val subMenus: Map<String, SubMenu> = Catalogue.subMenus - "youtube"
+    val subMenus: Map<String, SubMenu> = Catalogue.subMenus - "youtube" + (DESIGN_CHOICES to DESIGN_CHOICES_MENU)
 
     /** Every stored setting: id -> default, the menus' switches and rows included. */
     val defaults: Map<String, String> = buildMap {
@@ -127,6 +140,7 @@ object AndroidCatalogue {
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
+        DesignChoice.entries.forEach { put(it.id, it.default.stored) }
     }
 
     /** Every stored setting's row (for its choices and range), by id. */
@@ -142,6 +156,7 @@ object AndroidCatalogue {
         "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x3D9BFF, 0x0A5FE0),
         UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
+        "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),

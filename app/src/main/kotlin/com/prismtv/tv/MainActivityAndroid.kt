@@ -50,7 +50,9 @@ class MainActivity : ComponentActivity() {
         graph = AppGraph(app.store, AndroidPlatform())
         handle(intent)
         setContent {
-            val pictures = listOf(R.drawable.backdrop_dusk, R.drawable.backdrop_coast, R.drawable.backdrop_aurora)
+            // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)
+            val detail = if (BuildConfig.DEBUG) resources.getIdentifier("backdrop_detail", "drawable", packageName) else 0
+            val pictures = (listOf(R.drawable.backdrop_dusk, R.drawable.backdrop_coast, R.drawable.backdrop_aurora) + listOfNotNull(detail.takeIf { it != 0 }))
                 .map { ImageBitmap.imageResource(it) }
             val env = remember(pictures) {
                 Env(
@@ -96,7 +98,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * `prism.action`: `settings` (with `prism.tab`, the tab's name, and `prism.steps`, a slider page), `cc` (the
-     * Control Centre), `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list).
+     * Control Centre), `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list),
+     * `prism.picture` (an int) holds one picture behind Home.
      */
     private fun handle(intent: Intent?) {
         val extras = intent?.extras ?: return
@@ -120,6 +123,8 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) {
             extras.getString("prism.keys")?.split(',')?.mapNotNull { k -> Nav.entries.firstOrNull { it.name.equals(k.trim(), ignoreCase = true) } }
                 ?.forEach { graph.onKey(it) }
+            // prism.picture: the picture held behind Home (3: the test picture); -1 lets the Spotlight choose again
+            if (extras.containsKey("prism.picture")) graph.home.pinnedPicture = extras.getInt("prism.picture").takeIf { it >= 0 }
         }
     }
 

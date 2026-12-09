@@ -19,6 +19,8 @@ data class LookState(
     val cardRing: Boolean = false,
     val focusSway: Boolean = true,
     val backdropMotion: Boolean = true,
+    /** Where the launcher and the Kodi skin differ: which side each takes now. */
+    val choices: DesignChoices = DesignChoices.DEFAULT,
 ) {
     /** Balanced counts as dark everywhere (white words). */
     val isDark: Boolean get() = appearance != Appearance.LIGHT
@@ -38,7 +40,7 @@ data class LookState(
 
     /** The glass, given what it is and whether it is over a film (then Light's glass is smoky, under white words). */
     fun glassFill(role: GlassRole, overVideo: Boolean = false): Tint =
-        GlassRecipes.fill(glassLook, material, role, pale = !overVideo || role == GlassRole.BAR)
+        GlassRecipes.fill(glassLook, material, role, pale = !overVideo || role == GlassRole.BAR, choices = choices, system = appearance)
 
     fun glassTrim(role: GlassRole, overVideo: Boolean = false): GlassTrim =
         GlassRecipes.trim(glassLook, material, smoky = GlassRecipes.isSmoky(glassLook, role, pale = !overVideo))
@@ -81,6 +83,7 @@ data class LookState(
                 cardRing = value("card_ring") == "true",
                 focusSway = value("focus_sway") == "true",
                 backdropMotion = value("backdrop_motion") == "true",
+                choices = DesignChoices.of(value),
             )
         }
     }

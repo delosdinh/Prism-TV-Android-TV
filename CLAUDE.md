@@ -21,6 +21,10 @@ what could not be checked. Plain words, sentence case, British spelling.
 - The launcher's design language (palettes, focus, rows) with the Kodi skin's layouts. Where the launcher and
   the skin differ, Trung chooses from samples side by side (Settings › System › Design samples; CI pictures them).
   Until he chooses, the skin's version is used. His choices go in the project memory and here.
+- Every difference the app can draw either way is a `DesignChoice` (`core/.../looks/DesignChoices.kt`; Settings ›
+  System › Design choices, A = launcher, B = skin): the skin's side until he picks, unless noted there. CI pictures
+  both sides over the debug build's test picture (`choice-*-launcher.png` / `-skin.png`; `scripts/make-test-backdrop.py`).
+  His picks change the defaults there.
 - Port the Liquid and Frosted glass values exactly; never retune them without his yes.
 - His choices so far: Clear Frosted in Clear Glass follows the launcher: Frosted's dark frost at 70 % of its
   strength, 30343D at 28 % (the skin: white 15 %; his card "Follow the launcher", 9 Dec 2026).

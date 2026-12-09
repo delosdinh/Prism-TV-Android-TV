@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.GlassLook
 import com.prismtv.core.looks.GlassRecipes
 import com.prismtv.core.looks.GlassRole
@@ -42,7 +43,7 @@ import kotlin.math.roundToInt
 
 /**
  * What Liquid Glass shows inside it. The Kodi skin blurs it (0.99.92 on, prismtv/lens.py); the launcher keeps it
- * sharp, bending it only at the rim. A design choice still open with Trung (9 Dec 2026): the sample sheet shows both.
+ * sharp, bending it only at the rim. A design choice still open with Trung ([DesignChoice.LIQUID_INSIDE]).
  */
 enum class LiquidInside { BLURRED, SHARP }
 
@@ -54,8 +55,12 @@ enum class LiquidInside { BLURRED, SHARP }
  *     the rim like thick glass (Android 13 and later: the launcher's lens shader; before: a band of the backdrop
  *     drawn larger at the rim); Frosted steps blur it at the blur level, flat;
  *  2. the step's tint ([GlassRecipes.fill]);
- *  3. its rim: Liquid steps the launcher's edge light and specular; the Frosted family the skin's ring and sheen
- *     ([GlassRecipes.trim]).
+ *  3. its rim: the launcher's (Liquid: its edge light and specular; Frosted: its 1 dp edge and specular) or the
+ *     skin's ring, sheen and shade ([GlassRecipes.trim]), as the look's design choices say
+ *     ([GlassRecipes.launcherRim]).
+ *
+ * How far Liquid Glass bends, and how much it lifts colours, also follows a design choice
+ * ([DesignChoice.LIQUID_LENS]): the skin's shallow lens (prismtv/lens.py) or the launcher's deep one.
  *
  * Over a playing film, or where the page has no picture, the glass is tinted only. [material] overrides the
  * look's Material design (Settings-type pages and pop-ups always use the Frosted recipes).
@@ -65,7 +70,8 @@ fun Modifier.glass(
     role: GlassRole = GlassRole.CONTROL,
     material: MaterialDesign? = null,
     shadow: Boolean = false,
-    inside: LiquidInside = LiquidInside.BLURRED,
+    /** Null: as the look's design choice says ([DesignChoice.LIQUID_INSIDE]). */
+    inside: LiquidInside? = null,
     /** A tint of its own in place of the recipe's (the long-press menu's cells, [com.prismtv.core.looks.MenuCell]). */
     tint: Color? = null,
     /**
@@ -80,7 +86,10 @@ fun Modifier.glass(
     val over = backdrop?.overVideo == true
     val glassLook = look.glassLook
     val pale = !over || role == GlassRole.BAR
-    val fill = tint ?: GlassRecipes.fill(glassLook, step, role, pale).color()
+    val choices = look.choices
+    val fill = tint ?: GlassRecipes.fill(glassLook, step, role, pale, choices, look.appearance).color()
+    val insideNow = inside ?: if (choices.launcher(DesignChoice.LIQUID_INSIDE)) LiquidInside.SHARP else LiquidInside.BLURRED
+    val deepLens = choices.launcher(DesignChoice.LIQUID_LENS)
     val trim = GlassRecipes.trim(glassLook, step, smoky = GlassRecipes.isSmoky(glassLook, role, pale))
     val edge = tint(GlassRecipes.edge(glassLook), 1f)
     val lightGlass = glassLook == GlassLook.LIGHT && pale
@@ -106,8 +115,9 @@ fun Modifier.glass(
             }
             val minSide = minOf(size.width, size.height)
             // The Kodi skin's lens (prismtv/lens.py): the bevel 0.19 of the height, the bend reaching 0.235 of it.
-            val bevel = minSide * 0.19f
-            val reach = minSide * 0.235f
+            // The launcher's (its glass/Glass.kt): bevel min(16 dp, 0.42 of the side), strength min(22 dp, half of it).
+            val bevel = if (deepLens) minOf(16.dp.toPx(), minSide * 0.42f) else minSide * 0.19f
+            val reach = if (deepLens) minOf(22.dp.toPx(), minSide * 0.5f) else minSide * 0.235f
             val margin = reach + 4.dp.toPx()
             val radius = (outline as? Outline.Rounded)?.roundRect?.topLeftCornerRadius?.x ?: 0f
             val lens = if (see && liquid) {
@@ -141,8 +151,8 @@ fun Modifier.glass(
                 listOf(ringColour.copy(alpha = trim.edgeTop), ringColour.copy(alpha = trim.edgeBottom)),
                 startY = 0f, endY = size.height,
             )
-            // Clear Frosted and Frosted: the launcher's frosted edge (GlassRecipes.launcherRim)
-            val launcherRim = !liquid && GlassRecipes.launcherRim(step)
+            // The launcher's rim or the skin's (GlassRecipes.launcherRim): Liquid's edge light, Frosted's 1 dp edge
+            val launcherRim = GlassRecipes.launcherRim(step, choices)
             val launcherEdge = Brush.linearGradient(
                 listOf(Color.White.copy(alpha = GlassRecipes.LAUNCHER_EDGE_START), Color.White.copy(alpha = GlassRecipes.LAUNCHER_EDGE_END)),
                 start = Offset.Zero, end = Offset(size.width, size.height),
@@ -187,9 +197,12 @@ fun Modifier.glass(
                     }
                 }
                 if (see) {
-                    val blurredInside = !liquid || inside == LiquidInside.BLURRED
+                    val blurredInside = !liquid || insideNow == LiquidInside.BLURRED
                     if (liquid && lens != null) {
                         lensLayer.renderEffect = lens
+                        // the launcher lifts the colour of what its lens shows (LiquidSaturation, x 1.45); the
+                        // blurred copy already carries the lift its lens choice gives it (rememberBackdrop)
+                        lensLayer.colorFilter = if (deepLens && !blurredInside) LauncherLiquidSaturation else null
                         lensLayer.record(size = layerSize) {
                             translate(-at.x + margin, -at.y + margin) { source(blurredInside, true) }
                         }
@@ -208,7 +221,7 @@ fun Modifier.glass(
                 }
                 if (see && veil != null) drawPath(clip, veil)
                 drawPath(clip, fill)
-                if (liquid) {
+                if (liquid && launcherRim) {
                     clipPath(clip) { drawRect(specular) }
                     drawOutline(outline, liquidEdge, style = Stroke(1.3.dp.toPx()))
                 } else if (launcherRim) {

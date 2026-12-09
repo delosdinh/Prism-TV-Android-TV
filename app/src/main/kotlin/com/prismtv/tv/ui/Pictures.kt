@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.design.glass.Backdrop
-import com.prismtv.design.glass.LIQUID_SATURATION
+import com.prismtv.design.glass.liquidSaturation
 import com.prismtv.design.glass.LIQUID_SIGMA_DP
 import com.prismtv.design.glass.backdropSource
 import com.prismtv.design.theme.LocalLook
@@ -85,16 +85,17 @@ fun StillsFor(backdrop: Backdrop, picture: ImageBitmap?, level: BlurLevel) {
     val env = LocalEnv.current
     val blur = env.still ?: return
     val made = remember { mutableStateMapOf<Pair<ImageBitmap, String>, ImageBitmap>() }
-    LaunchedEffect(picture, level) {
+    val saturation = liquidSaturation(LocalLook.current)
+    LaunchedEffect(picture, level, saturation) {
         if (picture == null) {
             backdrop.stillLiquid = null
             backdrop.stillFrosted = null
             return@LaunchedEffect
         }
         // Liquid Glass's blur: 10 dp = 20 px at 1080p = 5 px at 480; the Frosted steps' at the blur level
-        val liquid = made[picture to "liquid"] ?: withContext(Dispatchers.Default) {
-            blur(picture, LIQUID_SIGMA_DP * 2f / 4f, LIQUID_SATURATION)
-        }.also { made[picture to "liquid"] = it }
+        val liquid = made[picture to "liquid$saturation"] ?: withContext(Dispatchers.Default) {
+            blur(picture, LIQUID_SIGMA_DP * 2f / 4f, saturation)
+        }.also { made[picture to "liquid$saturation"] = it }
         val frosted = made[picture to level.stored] ?: withContext(Dispatchers.Default) {
             blur(picture, level.sigmaAt480, level.saturation)
         }.also { made[picture to level.stored] = it }
