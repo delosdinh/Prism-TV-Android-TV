@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
         hideSystemBars()
         val app = application as PrismTvApp
         graph = AppGraph(app.store, AndroidPlatform(), web = app.web, background = { f -> lifecycleScope.launch { f() } }, nuvioKey = Nuvio.PUBLISHED_KEY)
-        handle(intent)
+        handle(intent, fresh = savedInstanceState == null)
         setContent {
             // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)
             val detail = if (BuildConfig.DEBUG) resources.getIdentifier("backdrop_detail", "drawable", packageName) else 0
@@ -129,6 +129,8 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // the app left the screen (Home pressed, the box asleep): the film pauses and its place is kept
         graph.player.paused()
+        // and the launcher's cards are brought up to date for when it shows
+        graph.publishCards()
     }
 
     override fun onDestroy() {
@@ -180,7 +182,9 @@ class MainActivity : ComponentActivity() {
      * Control Centre), `accounts`, `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list),
      * `prism.picture` (an int) holds one picture behind Home, `prism.sample` (`on`/`off`) Home's made-up titles, `prism.type` text typed into the keyboard on show, `prism.done` its blue key.
      */
-    private fun handle(intent: Intent?) {
+    private fun handle(intent: Intent?, fresh: Boolean = true) {
+        // a card in the launcher's widgets or Spotlight: play it, or open its page
+        if (fresh && intent?.data?.scheme == com.prismtv.core.browse.Link.SCHEME && graph.openLink(intent.dataString)) return
         val extras = intent?.extras ?: return
         if (BuildConfig.DEBUG) {
             extras.keySet().filter { it.startsWith(SET) }.forEach { key ->
@@ -248,6 +252,10 @@ class MainActivity : ComponentActivity() {
     private inner class AndroidPlatform : Platform {
         override val play: Boolean = BuildConfig.PLAY
         override val engine: Engine get() = this@MainActivity.engine
+
+        private val cards by lazy { com.prismtv.tv.launcher.TvCards(applicationContext) }
+
+        override fun publishCards(cards: com.prismtv.tv.LauncherCards) = this.cards.publish(cards)
 
         override fun openAndroidSettings(): Boolean = start(Intent(Settings.ACTION_SETTINGS))
 

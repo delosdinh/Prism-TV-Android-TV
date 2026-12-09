@@ -43,6 +43,7 @@ import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import com.prismtv.tv.sources.SourcesModel
 import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.Link
 import com.prismtv.core.net.str
 import com.prismtv.core.browse.Title
 import com.prismtv.tv.home.HomeModel
@@ -74,7 +75,16 @@ interface Platform : ControlCentreModel.Asks {
 
     /** The box's video player (none in tests: nothing plays). */
     val engine: Engine? get() = null
+
+    /**
+     * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
+     * the launcher's widgets and Spotlight read. Blocking: called off the main thread.
+     */
+    fun publishCards(cards: LauncherCards) = Unit
 }
+
+/** What the launcher's widgets and Spotlight show from Prism TV. */
+data class LauncherCards(val continuing: List<Title>, val next: List<Title>, val recommended: List<Title>)
 
 /** The box's way to the web: requests, and where answers are kept. */
 class Web(val http: Http, val cache: Cache)
@@ -367,11 +377,78 @@ class AppGraph(
     init {
         tmdbFeed?.own = { id -> watchRows?.load(id) }
         // an account brought news behind a kept copy, or something stopped playing here: the rows load again in place
-        watchData.onRefreshed = { background { home.refresh() } }
+        watchData.onRefreshed = {
+            background { home.refresh() }
+            publishCards()
+        }
         progress.stopped = { p, percent ->
             watchData.stopped(p.ref, percent)
             background { home.refresh() }
+            publishCards()
         }
+    }
+
+    private var lastPublish = Long.MIN_VALUE / 2
+    private val publishing = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Continue Watching, Next Episodes and Recommended for the launcher (his ask, 9 Dec 2026: Prism TV in the
+     * launcher's widgets and Spotlight): when what you watch changes, when the app leaves the screen, and every
+     * quarter of an hour while it is open. Recommended is "because you watched", else what's trending.
+     */
+    fun publishCards() {
+        val rows = watchRows ?: return
+        val b = browse ?: return
+        if (sampleTitles || tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return
+        if (!publishing.compareAndSet(false, true)) return
+        lastPublish = clockMs()
+        background {
+            try {
+                val cards = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    LauncherCards(
+                        continuing = runCatching { rows.continueAll() }.getOrDefault(emptyList()),
+                        next = runCatching { rows.nextUp() }.getOrDefault(emptyList()),
+                        recommended = runCatching { rows.recommended(limit = 20).ifEmpty { b.trending("all").take(20) } }.getOrDefault(emptyList()),
+                    )
+                }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { platform.publishCards(cards) } }
+            } finally {
+                publishing.set(false)
+            }
+        }
+    }
+
+    /**
+     * A Prism TV link from the launcher's cards: plays a film or an episode from where it was stopped, or opens a
+     * title's page. False when it isn't one.
+     */
+    fun openLink(text: String?): Boolean {
+        val link = Link.parse(text) ?: return false
+        val b = browse ?: return false
+        background {
+            val page = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                b.details(if (link.kind == Kind.MOVIE) Kind.MOVIE else Kind.TV, link.tmdb)
+            }
+            if (page == null) {
+                show("Couldn’t open that title. Check the TMDb key in Settings › Accounts.")
+                return@background
+            }
+            if (player.item != null) player.stopAndClose(keepPlace = true)
+            screen = Screen.HOME
+            when {
+                !link.play -> openTitle(page)
+                link.kind == Kind.MOVIE -> {
+                    leaving()
+                    play(PlayItem(page, resumePercent = link.percent), list = false)
+                }
+                else -> {
+                    val ep = b.episodes(page, link.season ?: 1).firstOrNull { it.episode == link.episode }
+                    leaving()
+                    play(PlayItem(page, link.season, link.episode, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = link.percent), list = false)
+                }
+            }
+        }
+        return true
     }
 
     /**
@@ -725,10 +802,14 @@ class AppGraph(
         if (screen == Screen.HOME && home.trouble == TmdbTrouble.OFFLINE) home.reload()
         autoCheck()
         offerWaiting()
+        if (clockMs() - lastPublish > PUBLISH_MS) publishCards()
     }
 
     private companion object {
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
+
+        /** How often the launcher's cards are handed over again while the app is open. */
+        const val PUBLISH_MS = 15L * 60 * 1000
 
         /** Pages kept to come back to; past this the oldest is let go (Back then ends at Home or Search sooner). */
         const val MAX_TRAIL = 24

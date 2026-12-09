@@ -6,6 +6,7 @@ import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.Titles
 import com.prismtv.core.browse.parallel
 import com.prismtv.core.net.int
+import com.prismtv.core.net.obj
 import com.prismtv.core.net.objs
 import com.prismtv.core.net.str
 import java.time.LocalDate
@@ -54,6 +55,17 @@ class WatchRows(private val data: WatchData, private val browse: Browse, private
             t ?: return@mapNotNull null
             val left = Titles.remainingText(t.runtime, p.percent.toInt())
             t.copy(progress = p.percent.toInt(), subtitle = "S${t.season} E${t.episode}" + if (left.isNotEmpty()) " · $left" else "")
+        }
+    }
+
+    /** Films and episodes together (the newest of each show), most recently stopped first: the launcher's Continue Watching. */
+    fun continueAll(limit: Int = 20): List<Title> {
+        val seen = HashSet<String>()
+        val picked = data.playback().filter { it.percent >= 2 && it.percent < 95 }.sortedByDescending { it.pausedAt }
+            .filter { it.ref.film || seen.add(it.ref.showKey().orEmpty()) }.take(limit)
+        return picked.mapNotNull { p ->
+            val t = runCatching { if (p.ref.film) film(p.ref.ids) else episode(p.ref.showIds, p.ref.season!!, p.ref.episode!!) }.getOrNull() ?: return@mapNotNull null
+            t.copy(progress = p.percent.toInt())
         }
     }
 
@@ -128,6 +140,45 @@ class WatchRows(private val data: WatchData, private val browse: Browse, private
         return parallel(order) { k -> show(ids[k].orEmpty()) }.filterNotNull().distinctBy { it.key }
     }
 
+    /**
+     * "Because you watched" for your latest films and shows (four of each), taking turns so one title doesn't fill
+     * the row, and leaving out what you've watched (library.recommended). [kind]: Kind.MOVIE or Kind.TV for one kind.
+     */
+    fun recommended(kind: Kind? = null, limit: Int = 30): List<Title> {
+        val watched = data.watched()
+        val seeds = buildList {
+            if (kind == null || kind == Kind.MOVIE) watched.recentMovies(4).forEach { add(Kind.MOVIE to it.ids) }
+            if (kind == null || kind == Kind.TV) watched.recentShows(4).forEach { add(Kind.TV to it) }
+        }
+        val pools = seeds.mapNotNull { (k, ids) ->
+            val id = tmdbId(k, ids) ?: return@mapNotNull null
+            val details = (if (k == Kind.MOVIE) browse.tmdb.movie(id) else browse.tmdb.tv(id)) ?: return@mapNotNull null
+            ArrayDeque(details["recommendations"].obj?.get("results").objs.map { k to it })
+        }.toMutableList()
+        val seen = HashSet<Pair<Kind, Int>>()
+        watched.movies.values.forEach { (r, _) -> r.ids["tmdb"]?.toIntOrNull()?.let { seen += Kind.MOVIE to it } }
+        watched.showIds.values.forEach { ids -> ids["tmdb"]?.toIntOrNull()?.let { seen += Kind.TV to it } }
+        val out = ArrayList<Title>()
+        while (pools.isNotEmpty() && out.size < limit) {
+            val it = pools.iterator()
+            while (it.hasNext() && out.size < limit) {
+                val pool = it.next()
+                val next = pool.removeFirstOrNull()
+                if (next == null) {
+                    it.remove()
+                    continue
+                }
+                val (k, r) = next
+                val id = r["id"].int ?: continue
+                if (!seen.add(k to id)) continue
+                val t = if (k == Kind.MOVIE) Titles.movie(r, browse.genreMap(Kind.MOVIE), browse.tmdb.backdropSize)
+                else Titles.show(r, browse.genreMap(Kind.TV), browse.tmdb.backdropSize, today())
+                if (Titles.pictured(t)) out += t
+            }
+        }
+        return out
+    }
+
     /** A row's titles by its id (on an IO thread: the account may be asked); null for a row that isn't one of these. */
     suspend fun load(id: String): List<Title>? = if (id !in IDS) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         when (id) {
@@ -135,11 +186,14 @@ class WatchRows(private val data: WatchData, private val browse: Browse, private
             "continue_episodes" -> continueEpisodes()
             "next_up" -> nextUp()
             "recent_movies" -> recentMovies()
-            else -> recentShows()
+            "recent_shows" -> recentShows()
+            "recommended" -> browse.addLogos(recommended())
+            "recommended_movies" -> browse.addLogos(recommended(Kind.MOVIE))
+            else -> browse.addLogos(recommended(Kind.TV))
         }
     }
 
     companion object {
-        val IDS = setOf("continue_movies", "continue_episodes", "next_up", "recent_movies", "recent_shows")
+        val IDS = setOf("continue_movies", "continue_episodes", "next_up", "recent_movies", "recent_shows", "recommended", "recommended_movies", "recommended_shows")
     }
 }

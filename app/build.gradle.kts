@@ -136,6 +136,7 @@ dependencies {
     implementation(project(":probe"))
     implementation(project(":player"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.tvprovider)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)

@@ -42,6 +42,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Prism TV's own links (prismtv://play/..., prismtv://title/...), which its cards in the launcher's
+                 widgets and Spotlight open (Android TV's Watch Next and Prism TV's channel). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="prismtv" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

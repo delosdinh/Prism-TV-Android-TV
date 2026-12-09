@@ -252,3 +252,20 @@ class SyncTest {
         assertEquals(listOf(60.0 to "nuvio"), data.playback().map { it.percent to it.source })
     }
 }
+
+class LinkTest {
+    @Test
+    fun linksForTheLaunchersCardsGoThereAndBack() {
+        val film = com.prismtv.core.browse.Title(com.prismtv.core.browse.Kind.MOVIE, 603, "The Matrix", progress = 40)
+        val ep = com.prismtv.core.browse.Title(com.prismtv.core.browse.Kind.EPISODE, 1396, "Grilled", season = 2, episode = 2, progress = 12)
+        assertEquals("prismtv://play/movie/603?pct=40.0", com.prismtv.core.browse.Link.play(film)!!.text)
+        assertEquals("prismtv://play/episode/1396/2/2?pct=12.0", com.prismtv.core.browse.Link.play(ep)!!.text)
+        assertEquals("prismtv://title/tv/1396", com.prismtv.core.browse.Link.page(ep)!!.text)
+        val back = com.prismtv.core.browse.Link.parse("prismtv://play/episode/1396/2/2?pct=12.0")!!
+        assertEquals(listOf<Any?>(true, com.prismtv.core.browse.Kind.EPISODE, 1396, 2, 2, 12.0), listOf(back.play, back.kind, back.tmdb, back.season, back.episode, back.percent))
+        assertEquals(com.prismtv.core.browse.Link(false, com.prismtv.core.browse.Kind.MOVIE, 603), com.prismtv.core.browse.Link.parse("prismtv://title/movie/603"))
+        assertEquals(null, com.prismtv.core.browse.Link.parse("https://example.com/play/movie/603"))
+        assertEquals(null, com.prismtv.core.browse.Link.parse("prismtv://play/tv/1396"))
+        assertEquals(null, com.prismtv.core.browse.Link.parse("prismtv://play/movie/abc"))
+    }
+}

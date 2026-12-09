@@ -14,6 +14,8 @@ profileinstaller = "1.4.1"
 zxing = "3.5.3"
 # the player (Apache 2.0); the launcher's version, so both apps build the same way
 media3 = "1.5.1"
+# Android TV's Watch Next and channels, which the launcher's widgets and Spotlight read (Apache 2.0)
+tvprovider = "1.1.0"
 annotation = "1.9.1"
 junit = "4.13.2"
 robolectric = "4.14.1"
@@ -21,6 +23,7 @@ testCore = "1.6.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-tvprovider = { group = "androidx.tvprovider", name = "tvprovider", version.ref = "tvprovider" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
