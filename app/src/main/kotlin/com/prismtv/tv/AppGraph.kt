@@ -234,6 +234,7 @@ class AppGraph(
         openTitle = { openTitle(it) },
         openSearch = { openSearch() },
         playCard = ::playCard,
+        playSpot = { playSpot(it) },
     )
 
     /** Search, from the bar's last tab. Back returns to Home. */
@@ -686,6 +687,42 @@ class AppGraph(
         }
         if (screen != Screen.TITLE) leaving()
         play(item, list)
+    }
+
+    /**
+     * Spotlight's Play, as Play on the title's page (TitleWindow._setup_movie / _setup_show): a film from where it was
+     * stopped; a show's part-watched episode, else the next after the last watched, else S1 E1.
+     */
+    private fun playSpot(t: Title) {
+        if (t.kind != Kind.MOVIE && t.kind != Kind.TV) {
+            openTitle(t)
+            return
+        }
+        val rows = watchRows
+        background {
+            val aim = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    when {
+                        rows == null || t.tmdb == 0 -> null
+                        t.kind == Kind.MOVIE -> rows.movieTarget(t.tmdb)
+                        else -> rows.showTarget(t.tmdb)
+                    }
+                }.getOrNull()
+            }
+            val plain = t.copy(progress = 0, subtitle = "", hide = null)
+            if (t.kind == Kind.MOVIE) {
+                leaving()
+                play(PlayItem(plain, resumePercent = aim?.percent ?: 0.0), false)
+                return@background
+            }
+            val s = aim?.season ?: 1
+            val n = aim?.episode ?: 1
+            val ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { feed().episodes(plain, s).firstOrNull { it.episode == n } }.getOrNull()
+            }
+            leaving()
+            play(PlayItem(plain, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = aim?.percent ?: 0.0), false)
+        }
     }
 
     /** The list of ten ratings for a film or a show (ratings_mine.ask), Remove my rating last when there is one. */
@@ -1164,7 +1201,23 @@ class AppGraph(
         openSettings = { openSettings() },
         watchParty = { party.join(done = { if (screen == Screen.CONTROL_CENTRE) screen = Screen.HOME }) },
         partyLine = { party.pillLine },
+        refreshRows = ::refreshRows,
     )
+
+    /**
+     * The Control Centre's Refresh (actions.refresh_rows): what you watch read again from the accounts now, the
+     * watchlist too, then every row loaded again in place.
+     */
+    private fun refreshRows() {
+        show("Refreshing the rows…")
+        background {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { watchData.refresh(force = true) } }
+            refreshWatchlist(force = true)
+            home.refresh()
+            publishCards()
+            show("Rows refreshed")
+        }
+    }
 
     fun show(text: String) {
         notice = text

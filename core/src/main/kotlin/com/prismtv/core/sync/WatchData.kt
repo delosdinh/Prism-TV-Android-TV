@@ -164,17 +164,17 @@ class WatchData(
         }
     }
 
-    /** Up to date now (blocking): true when something new came. */
-    fun refresh(): Boolean {
+    /** Up to date now (blocking): true when something new came. [force]: asked again even when the kept copy is fresh. */
+    fun refresh(force: Boolean = false): Boolean {
         if (source == null) return false
         var changed = false
         val p = cache.read(k("playback"))
-        if (p == null || p.until <= clock()) {
+        if (force || p == null || p.until <= clock()) {
             val before = p?.body
             fetchPlayback()?.let { changed = changed || Position.listToJson(it) != before }
         }
         val w = cache.read(k("watched"))
-        if (w == null || w.until <= clock()) {
+        if (force || w == null || w.until <= clock()) {
             val before = w?.body
             fetchWatched()
             changed = changed || cache.read(k("watched"))?.body != before

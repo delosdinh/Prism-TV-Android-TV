@@ -59,6 +59,8 @@ class ControlCentreModel(
     private val watchParty: () -> Unit = {},
     /** In a Watch Party: its code and how many watch ("KMT QXR  ·  3 watching"); null in none. */
     private val partyLine: () -> String? = { null },
+    /** The first circle: every row loads again now (actions.refresh_rows). */
+    private val refreshRows: () -> Unit = {},
 ) {
     /** What the Control Centre asks of the box. */
     interface Asks {
@@ -158,7 +160,7 @@ class ControlCentreModel(
             CcItem.DND -> store[DND_ID] = (!dnd).toString()
             CcItem.PHONE -> say("The phone remote comes in a later step.")
             CcItem.SLEEP -> stepSleep()
-            CcItem.REFRESH -> say("Home’s rows come in a later step.")
+            CcItem.REFRESH -> refreshRows()
             CcItem.SOUNDS -> store[SOUNDS_ID] = (!sounds).toString()
             CcItem.SAVER -> {
                 close()

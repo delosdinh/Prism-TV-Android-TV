@@ -52,6 +52,8 @@ class HomeModel(
      * was stopped. False when it can't be played from here (the title's page opens instead).
      */
     private val playCard: (Title) -> Boolean = { false },
+    /** Spotlight's Play: as Play on the title's page (Resume where it was stopped; a show's next episode). */
+    private val playSpot: (Title) -> Unit = { openTitle(it) },
 ) {
     /** The hub bar: Watch Now, the hubs switched on in Settings › Home › Hubs and pages (the skin's order), Search. */
     val hubs: List<Hub>
@@ -298,8 +300,8 @@ class HomeModel(
                 motion.moved(0f, -1f)
             }
             Nav.DOWN -> if (rows.isNotEmpty()) toRows(0) else motion.bumped(0f, 1f)
-            Nav.PLAY_PAUSE -> say("Playing comes in a later step.")
-            Nav.OK -> if (buttonAt == 0) say("Playing comes in a later step.") else spotTitle?.let(openTitle)
+            Nav.PLAY_PAUSE -> spotTitle?.let(playSpot)
+            Nav.OK -> if (buttonAt == 0) spotTitle?.let(playSpot) else spotTitle?.let(openTitle)
             else -> Unit
         }
     }
