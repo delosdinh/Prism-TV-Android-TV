@@ -23,6 +23,8 @@ data class BoxCaps(
     val passthrough: List<String> = emptyList(),
     /** The most memory the app may use (MB), for the buffer's size. */
     val heapMb: Int = 256,
+    /** Every mode the TV offers (resolution and refresh rate), for Match resolution. */
+    val modes: List<ScreenMode> = emptyList(),
 ) {
     enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
 
@@ -34,6 +36,9 @@ data class BoxCaps(
     /** More than one refresh rate at this resolution: the frame rate can be matched. */
     val rateSwitching: Boolean get() = refreshRates.distinctBy { (it * 100).roundToInt() }.size > 1
 
+    /** More than one resolution: the video's own can be asked for (Match resolution). */
+    val resolutionSwitching: Boolean get() = modes.map { it.width to it.height }.distinct().size > 1
+
     /**
      * The answers the Playback rows' "shown only when" ask, by made-up setting ids that are never stored ("cap.*"):
      * the catalogue's conditions read them as they read settings.
@@ -43,6 +48,8 @@ data class BoxCaps(
         RATE_SWITCHING -> rateSwitching.toString()
         TUNNELLING -> tunnelling.toString()
         PASSTHROUGH -> passthrough.isNotEmpty().toString()
+        RESOLUTION_SWITCHING -> resolutionSwitching.toString()
+        SWITCHING -> (rateSwitching || resolutionSwitching).toString()
         else -> null
     }
 
@@ -74,6 +81,10 @@ data class BoxCaps(
         const val RATE_SWITCHING = "cap.rate_switching"
         const val TUNNELLING = "cap.tunnelling"
         const val PASSTHROUGH = "cap.passthrough"
+        const val RESOLUTION_SWITCHING = "cap.resolution_switching"
+
+        /** The TV offers more than one rate or more than one resolution. */
+        const val SWITCHING = "cap.mode_switching"
 
         /**
          * The refresh rate to ask of the TV for a video of [fps] frames a second, among [rates]: the same rate, else
@@ -88,6 +99,115 @@ data class BoxCaps(
             }.minWithOrNull(compareBy<Pair<Int, Float>>({ it.first }, { abs(it.second - fps * it.first) }))?.second
             return pick(0.01f) ?: pick(0.06f)
         }
+
+        /**
+         * The mode to ask of the TV for a video of [fps] frames a second and [width] x [height] pixels, from [now]:
+         * with [matchSize] the smallest resolution that holds the picture (a 1080p film on a 4K TV: 1080p, so the TV
+         * does the upscaling; a scope film 1920 x 800: 1080p too), else the one it is on; with [matchRate] the rate
+         * [rateFor] picks at that resolution, else the rate nearest the one it is on. Null: nothing to change.
+         */
+        fun pickMode(
+            modes: List<ScreenMode>, now: ScreenMode, fps: Float?, width: Int, height: Int,
+            matchRate: Boolean, matchSize: Boolean,
+        ): ScreenMode? {
+            val sizes = modes.map { it.width to it.height }.distinct()
+            fun area(s: Pair<Int, Int>) = s.first.toLong() * s.second
+            val size = if (matchSize && width > 0 && height > 0) {
+                sizes.filter { (w, h) -> w >= width * 0.9 && h >= height * 0.9 }.minByOrNull(::area) ?: sizes.maxByOrNull(::area)
+            } else {
+                null
+            } ?: (now.width to now.height)
+            val same = modes.filter { it.width == size.first && it.height == size.second }
+            if (same.isEmpty()) return null
+            val rate = (if (matchRate && fps != null) rateFor(fps, same.map { it.rate }) else null)
+                ?: same.minByOrNull { abs(it.rate - now.rate) }!!.rate
+            val mode = same.firstOrNull { it.rate == rate } ?: return null
+            return mode.takeIf { it.id != now.id }
+        }
+    }
+}
+
+/** A mode the TV offers: its resolution and refresh rate (Android's Display.Mode, without Android). */
+data class ScreenMode(val id: Int, val width: Int, val height: Int, val rate: Float)
+
+/** Match resolution (Settings › Playback › Video): the TV switches to the video's own resolution. */
+object ResolutionMatch {
+    const val ID = "match_resolution"
+}
+
+/**
+ * How subtitles look (Settings › Playback › Subtitle style; Kodi's own subtitle settings don't come across, and
+ * Nuvio has the same set). Subtitles that carry their own look (ASS, styled SRT) keep it when [ownStyles] is on.
+ */
+data class SubtitleStyle(
+    /** Text height as a share of the picture's height. */
+    val size: Float = 0.0533f,
+    /** ARGB. */
+    val colour: Int = WHITE,
+    val edge: Edge = Edge.OUTLINE,
+    val background: Back = Back.NONE,
+    /** The lowest line's distance from the foot of the picture, as a share of its height. */
+    val bottom: Float = 0.08f,
+    val bold: Boolean = false,
+    val ownStyles: Boolean = true,
+) {
+    enum class Edge(val stored: String, val title: String) {
+        OUTLINE("outline", "Outline"),
+        SHADOW("shadow", "Drop shadow"),
+        RAISED("raised", "Raised"),
+        SUNKEN("sunken", "Sunken"),
+        NONE("none", "None"),
+    }
+
+    enum class Back(val stored: String, val title: String, val argb: Int) {
+        NONE("none", "None", 0),
+        SHADED("shaded", "See-through box", 0x99000000.toInt()),
+        SOLID("solid", "Solid box", 0xFF000000.toInt()),
+    }
+
+    /** A choice of a pick row: stored value, its words, and what it sets. */
+    data class Option<T>(val stored: String, val title: String, val value: T)
+
+    companion object {
+        const val SIZE = "sub_size"
+        const val COLOUR = "sub_colour"
+        const val EDGE = "sub_edge"
+        const val BACKGROUND = "sub_background"
+        const val POSITION = "sub_position"
+        const val BOLD = "sub_bold"
+        const val OWN = "sub_own_style"
+
+        const val WHITE = 0xFFFFFFFF.toInt()
+
+        val SIZES = listOf(
+            Option("small", "Small", 0.045f),
+            Option("medium", "Medium", 0.0533f),
+            Option("large", "Large", 0.065f),
+            Option("huge", "Extra large", 0.08f),
+        )
+        val COLOURS = listOf(
+            Option("white", "White", WHITE),
+            Option("yellow", "Yellow", 0xFFFFE600.toInt()),
+            Option("grey", "Light grey", 0xFFD2D2D7.toInt()),
+            Option("cyan", "Cyan", 0xFF64D2FF.toInt()),
+            Option("green", "Green", 0xFF4CD964.toInt()),
+        )
+        val POSITIONS = listOf(
+            Option("low", "Lower", 0.04f),
+            Option("normal", "Normal", 0.08f),
+            Option("raised", "Higher", 0.14f),
+            Option("high", "Highest", 0.22f),
+        )
+
+        fun from(values: (String) -> String) = SubtitleStyle(
+            size = SIZES.firstOrNull { it.stored == values(SIZE) }?.value ?: SIZES[1].value,
+            colour = COLOURS.firstOrNull { it.stored == values(COLOUR) }?.value ?: WHITE,
+            edge = Edge.entries.firstOrNull { it.stored == values(EDGE) } ?: Edge.OUTLINE,
+            background = Back.entries.firstOrNull { it.stored == values(BACKGROUND) } ?: Back.NONE,
+            bottom = POSITIONS.firstOrNull { it.stored == values(POSITION) }?.value ?: POSITIONS[1].value,
+            bold = values(BOLD) == "true",
+            ownStyles = values(OWN) != "false",
+        )
     }
 }
 
@@ -172,6 +292,8 @@ data class PlayerSetup(
     val subtitles: String = "auto",
     /** Your languages, for subtitles and to tell whether the audio is in one of them. */
     val myLanguages: List<String> = listOf("en"),
+    /** How subtitles look. */
+    val subtitleStyle: SubtitleStyle = SubtitleStyle(),
 ) {
     /** The parts that need the player made again (Media3 fixes them when it is built). */
     fun buildKey(): List<Any> = listOf(passthrough, downmix, buffer)
@@ -223,6 +345,7 @@ data class PlayerSetup(
                 audioLanguages = audio,
                 subtitles = values("subtitle_mode").ifEmpty { "auto" },
                 myLanguages = mine,
+                subtitleStyle = SubtitleStyle.from(values),
             )
         }
     }

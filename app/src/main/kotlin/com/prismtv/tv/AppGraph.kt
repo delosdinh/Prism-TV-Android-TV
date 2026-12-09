@@ -36,6 +36,7 @@ import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.RateMatch
+import com.prismtv.core.play.ResolutionMatch
 import com.prismtv.core.play.Segments
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.AddonLinks
@@ -84,10 +85,11 @@ interface Platform : ControlCentreModel.Asks {
     val caps: BoxCaps get() = BoxCaps()
 
     /**
-     * Match frame rate: asks the TV for the refresh rate that suits [fps] ([mode] says when); null as a video stops,
-     * when the rate goes back if the setting says so.
+     * Match frame rate and Match resolution: asks the TV for the mode that suits the video ([rate] says when, [size]
+     * whether its resolution too); null as a video stops, when the mode goes back if the settings say so. True: the
+     * TV is switching.
      */
-    fun frameRate(fps: Float?, mode: RateMatch) = Unit
+    fun screenFor(shape: Engine.Shape?, rate: RateMatch, size: Boolean): Boolean = false
 
     /**
      * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
@@ -572,7 +574,7 @@ class AppGraph(
         played = ::rememberSource,
         notReady = ::sourceNotReady,
         setup = { p -> PlayerSetup.from(store.reader(), platform.caps, p.title.language) },
-        frameRate = { fps -> platform.frameRate(fps, RateMatch.of(store[RateMatch.ID])) },
+        screen = { shape -> platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         streams = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
             sources.reopenAt(s)

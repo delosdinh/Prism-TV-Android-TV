@@ -10,6 +10,8 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import com.prismtv.core.play.BoxCaps
+import com.prismtv.core.play.Engine
+import com.prismtv.core.play.ScreenMode
 
 /**
  * What this box and its TV can do, as Android reports it (Settings › Playback shows only what can be used; the
@@ -24,6 +26,7 @@ object BoxCapsReader {
             dvProfiles = dolbyProfiles(decoders),
             tvHdr = display?.let(::tvHdr),
             refreshRates = display?.let(::rates).orEmpty(),
+            modes = display?.let { d -> runCatching { d.supportedModes.map(::screenMode) }.getOrDefault(emptyList()) }.orEmpty(),
             tunnelling = decoders.any { info ->
                 listOf("video/hevc", "video/avc").any { mime ->
                     mime in info.supportedTypes.map { it.lowercase() } &&
@@ -81,15 +84,17 @@ object BoxCapsReader {
         ).filter { (enc, _) -> caps.supportsEncoding(enc) }.map { it.second }
     }
 
+    private fun screenMode(m: Display.Mode) = ScreenMode(m.modeId, m.physicalWidth, m.physicalHeight, m.refreshRate)
+
     /**
-     * The display mode to ask for, for a video of [fps] frames a second (the same resolution, the refresh rate
-     * [BoxCaps.rateFor] picks), or null when none fits or the TV is on it already.
+     * The display mode to ask for, for a video of [shape] ([BoxCaps.pickMode]: its rate with [matchRate], its
+     * resolution with [matchSize]), or null when none fits or the TV is on it already.
      */
-    fun modeFor(display: Display, fps: Float): Display.Mode? {
-        val now = display.mode
-        val same = display.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
-        val rate = BoxCaps.rateFor(fps, same.map { it.refreshRate }) ?: return null
-        val mode = same.firstOrNull { it.refreshRate == rate } ?: return null
-        return mode.takeIf { it.modeId != now.modeId }
+    fun modeFor(display: Display, shape: Engine.Shape, matchRate: Boolean, matchSize: Boolean): Display.Mode? {
+        val modes = display.supportedModes.toList()
+        val pick = BoxCaps.pickMode(
+            modes.map(::screenMode), screenMode(display.mode), shape.fps, shape.width, shape.height, matchRate, matchSize,
+        ) ?: return null
+        return modes.firstOrNull { it.modeId == pick.id }
     }
 }

@@ -14,7 +14,6 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.KeyEvent
-import android.view.SurfaceView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -122,12 +121,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The video's surface: a SurfaceView (HDR and Dolby Vision need one), given to the player while it is shown. */
+    /**
+     * The video: a SurfaceView (HDR and Dolby Vision need one) kept to the film's own shape, with its subtitles over
+     * it, given to the player while it is shown.
+     */
     @Composable
     private fun VideoSurface(modifier: Modifier) {
         val e = engine
-        AndroidView(factory = { SurfaceView(it).also { v -> e.attach(v) } }, modifier = modifier)
-        DisposableEffect(e) { onDispose { e.attach(null) } }
+        AndroidView(factory = { e.videoView(it) }, modifier = modifier)
+        DisposableEffect(e) { onDispose { e.detachVideo() } }
     }
 
     override fun onStop() {
@@ -165,8 +167,8 @@ class MainActivity : ComponentActivity() {
 
     private fun readCaps(): BoxCaps = BoxCapsReader.read(applicationContext, runCatching { display }.getOrNull())
 
-    /** Match frame rate changed the TV's mode (and Prism TV's window asks for it until set back). */
-    private var rateChanged = false
+    /** Match frame rate or resolution changed the TV's mode (and Prism TV's window asks for it until set back). */
+    private var modeChanged = false
 
     /**
      * Full screen with no system bars, as the launcher does it: boxes with tablet-style Android (the Ugoos AM9 Pro's
@@ -273,20 +275,22 @@ class MainActivity : ComponentActivity() {
         override val caps: BoxCaps get() = boxCaps ?: readCaps().also { boxCaps = it }
 
         /**
-         * Match frame rate: Prism TV's window asks the TV for the mode at the video's rate (same resolution). When it
-         * starts and stops: the window's wish is dropped as the video ends, and the TV goes back to its own mode.
+         * Match frame rate and Match resolution: Prism TV's window asks the TV for the mode that suits the video. As it
+         * ends the window's wish is dropped and the TV goes back to its own mode, unless Match frame rate says "When a
+         * video starts" (the TV then stays as it is, as on Apple TV).
          */
-        override fun frameRate(fps: Float?, mode: RateMatch) {
-            if (fps == null) {
-                if (rateChanged && mode != RateMatch.START) preferMode(0)
-                rateChanged = rateChanged && mode == RateMatch.START
-                return
+        override fun screenFor(shape: Engine.Shape?, rate: RateMatch, size: Boolean): Boolean {
+            if (shape == null) {
+                if (modeChanged && rate != RateMatch.START) preferMode(0)
+                modeChanged = modeChanged && rate == RateMatch.START
+                return false
             }
-            if (mode == RateMatch.OFF) return
-            val d = runCatching { display }.getOrNull() ?: return
-            val m = BoxCapsReader.modeFor(d, fps) ?: return
+            if (rate == RateMatch.OFF && !size) return false
+            val d = runCatching { display }.getOrNull() ?: return false
+            val m = BoxCapsReader.modeFor(d, shape, rate != RateMatch.OFF, size) ?: return false
             preferMode(m.modeId)
-            rateChanged = true
+            modeChanged = true
+            return true
         }
 
         private fun preferMode(id: Int) {

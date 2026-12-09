@@ -19,5 +19,7 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)
+    // the subtitles' drawing and the frame that keeps a film's shape (not its player screen: Prism TV draws its own)
+    implementation(libs.media3.ui)
     implementation(libs.androidx.annotation)
 }

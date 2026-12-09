@@ -9,6 +9,8 @@ import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.DvMode
 import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.RateMatch
+import com.prismtv.core.play.ResolutionMatch
+import com.prismtv.core.play.SubtitleStyle
 
 /**
  * Settings as the Android app shows them: the Kodi add-on's catalogue ([Catalogue], generated) with what differs on
@@ -118,6 +120,12 @@ object AndroidCatalogue {
         RateMatch.OFF.stored, RateMatch.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.RATE_SWITCHING), true,
     )
 
+    private val RESOLUTION_ROW = Row.Toggle(
+        ResolutionMatch.ID, "Match resolution",
+        "Recommended for high-end TVs. The TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay.",
+        false, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
+    )
+
     private val TUNNEL_ROW = Row.Toggle(
         PlayerSetup.TUNNELLING, "Tunnelled playback",
         "The box’s hardware keeps the picture and the sound in step by itself. It can help a box that drops frames; on others it brings stutters. Leave it off unless a video stutters.",
@@ -152,14 +160,28 @@ object AndroidCatalogue {
         Row.Pick(PlayerSetup.BUF_MEMORY, "Memory for the buffer", "Auto: a share of the memory the box gives Prism TV. More holds more of a large 4K file ahead; too much can make the box close Prism TV, so sizes above what the box allows are cut to it.", "auto", listOf(Choice("auto", "Auto"), Choice("64", "64 MB"), Choice("128", "128 MB"), Choice("256", "256 MB"), Choice("384", "384 MB")), null, true),
     )
 
+    private fun <T> picks(options: List<SubtitleStyle.Option<T>>) = options.map { Choice(it.stored, it.title) }
+
+    /** How subtitles look: Kodi's own subtitle settings don't come across (Trung, 9 Dec 2026); Nuvio has the same set. */
+    private val SUBTITLE_STYLE_ROWS = listOf(
+        Row.Pick(SubtitleStyle.SIZE, "Text size", "How big subtitles are, as a share of the picture’s height.", "medium", picks(SubtitleStyle.SIZES), null, true),
+        Row.Pick(SubtitleStyle.COLOUR, "Text colour", "The colour of the words.", "white", picks(SubtitleStyle.COLOURS), null, true),
+        Row.Pick(SubtitleStyle.EDGE, "Edge", "What keeps the words readable on a bright picture: an outline round each letter, a shadow, or none.", "outline", SubtitleStyle.Edge.entries.map { Choice(it.stored, it.title) }, null, true),
+        Row.Pick(SubtitleStyle.BACKGROUND, "Background", "A dark box behind the words: none, see-through, or solid.", "none", SubtitleStyle.Back.entries.map { Choice(it.stored, it.title) }, null, true),
+        Row.Pick(SubtitleStyle.POSITION, "Position", "How far up from the foot of the picture the subtitles sit.", "normal", picks(SubtitleStyle.POSITIONS), null, true),
+        Row.Toggle(SubtitleStyle.BOLD, "Bold", "Thicker letters, easier to read from across the room.", false, null, true),
+        Row.Toggle(SubtitleStyle.OWN, "The subtitles’ own style", "Subtitles that carry their own colours, sizes and places (anime’s ASS subtitles, styled SRT) keep them. Off: they all look as set above.", true, null, true),
+    )
+
     private val PLAYER_GROUPS = listOf(
+        Group("Subtitle style", SUBTITLE_STYLE_ROWS),
         Group(
             "Dolby Vision and HDR", listOf(
                 Row.Action(DISPLAY_CAPS, "This TV and box", "What the TV shows and what the box decodes, as Android reports them. The rows here show only what can be used with them.", null),
                 DV_ROW,
             ),
         ),
-        Group("Video", listOf(RATE_ROW, TUNNEL_ROW)),
+        Group("Video", listOf(RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
         Group("Audio", listOf(PASSTHROUGH_ROW, DOWNMIX_ROW, SILENCE_ROW)),
         Group("Buffer", BUFFER_ROWS),
     )
@@ -260,6 +282,14 @@ object AndroidCatalogue {
         "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         RateMatch.ID to Glyph("slow_motion_video", 0x5AC8FA, 0x0A84FF),
+        ResolutionMatch.ID to Glyph("hd", 0x5AC8FA, 0x0A84FF),
+        SubtitleStyle.SIZE to Glyph("format_size", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.COLOUR to Glyph("format_color_fill", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.EDGE to Glyph("gradient", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.BACKGROUND to Glyph("opacity", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.POSITION to Glyph("swap_vert", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.BOLD to Glyph("text_fields", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.OWN to Glyph("palette", 0x5AC8FA, 0x0A6CFF),
         PlayerSetup.TUNNELLING to Glyph("settings_input_hdmi", 0x9C9CA3, 0x5E5E64),
         PlayerSetup.PASSTHROUGH to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         PlayerSetup.DOWNMIX to Glyph("speaker", 0xFF9F0A, 0xE06A00),

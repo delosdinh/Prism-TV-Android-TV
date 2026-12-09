@@ -26,17 +26,22 @@ class UpNextTest {
         override var durationMs = 0L
         override val bufferedMs: Long get() = positionMs
         var playing = false
+        var shape: Engine.Shape? = null
+        val calls = mutableListOf<String>()
         override fun open(url: String, headers: Map<String, String>, startMs: Long) {
             positionMs = startMs
             durationMs = 2_700_000
+            shape?.let { listener?.videoShape(it) }
             playing = true
             listener?.state(playing = true, buffering = false, ended = false)
         }
         override fun play() {
+            calls += "play"
             playing = true
             listener?.state(true, false, false)
         }
         override fun pause() {
+            calls += "pause"
             playing = false
             listener?.state(false, false, false)
         }
@@ -174,5 +179,22 @@ class UpNextTest {
         assertEquals("Next episode", model.hint)
         model.onKey(Nav.OK)
         assertEquals(listOf(next), played)
+    }
+
+    @Test
+    fun theVideoWaitsWhileTheTvSwitchesItsMode() {
+        val asked = mutableListOf<Engine.Shape?>()
+        val m = PlayerModel(
+            worker, engine = { video }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
+            clock = { now }, screen = { asked += it; it != null },
+        )
+        video.shape = Engine.Shape(23.976f, 1920, 1080)
+        m.start(episode, SampleSources.sources(), 0, fallBack = false)
+        assertEquals(listOf<Engine.Shape?>(Engine.Shape(23.976f, 1920, 1080)), asked)
+        // paused for the switch, then on by itself
+        assertEquals(listOf("pause", "play"), video.calls)
+        m.stopAndClose()
+        // the video ended: the TV may go back
+        assertNull(asked.last())
     }
 }

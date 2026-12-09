@@ -72,8 +72,11 @@ class PlayerModel(
     private val silent: (Source) -> Unit = {},
     /** The Playback settings for [PlayItem] as they are now (read again for every video). */
     private val setup: (PlayItem) -> PlayerSetup = { PlayerSetup() },
-    /** Match frame rate: the video's rate once known; null as the video stops (the TV's rate goes back if set so). */
-    private val frameRate: (Float?) -> Unit = {},
+    /**
+     * Match frame rate and Match resolution: the video's rate and size once known, null as the video stops (the TV's
+     * mode goes back if set so). True: the TV is switching (the video waits for it).
+     */
+    private val screen: (Engine.Shape?) -> Boolean = { false },
     /** The Streams button: the source list, on the source playing (its place is kept first). */
     private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
     /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
@@ -249,7 +252,9 @@ class PlayerModel(
                 if (unreachable) source?.let(silent)
                 didNotPlay(why)
             }
-            override fun frameRate(fps: Float) = this@PlayerModel.frameRate(fps)
+            override fun videoShape(shape: Engine.Shape) {
+                if (screen(shape)) settle(e)
+            }
         }
         item?.let { e.setup(setup(it)) }
         e.open(s.stream.url, s.stream.headers, startMs)
@@ -313,7 +318,7 @@ class PlayerModel(
         }
         say(why)
         engine()?.stop()
-        frameRate(null)
+        screen(null)
         item = null
         source = null
         status = ""
@@ -549,7 +554,34 @@ class PlayerModel(
     }
 
     private fun toggle(e: Engine?) {
-        if (e != null) if (playing) e.pause() else e.play()
+        if (e == null) return
+        if (settling) {
+            // paused while the TV switched: it stays paused
+            settling = false
+            return
+        }
+        if (playing) e.pause() else e.play()
+    }
+
+    /** The TV is changing its mode for the video: it waits, paused, until the TV shows pictures again. */
+    private var settling = false
+
+    /**
+     * The video waits while the TV switches (the screen goes black for a moment and the sound with it), as Kodi
+     * pauses during a refresh rate change; then it goes on, unless paused meanwhile.
+     */
+    private fun settle(e: Engine) {
+        val was = item
+        settling = true
+        e.pause()
+        if (!started) status = "Matching the TV to the video…"
+        worker.launch {
+            pause(SETTLE_MS)
+            if (settling && item === was && item != null) {
+                settling = false
+                e.play()
+            }
+        }
     }
 
     private fun seekBy(e: Engine?, by: Long) = seekTo(e, (e?.positionMs ?: positionMs) + by)
@@ -633,7 +665,7 @@ class PlayerModel(
         }
         e?.listener = null
         e?.stop()
-        frameRate(null)
+        screen(null)
         item = null
         source = null
         playing = false
@@ -657,6 +689,8 @@ class PlayerModel(
     }
 
     companion object {
+        /** How long a video waits for the TV to switch its mode (most TVs take one to three seconds). */
+        const val SETTLE_MS = 3_000L
         const val SEEK_MS = 10_000L
         const val CONTROLS_MS = 4_000L
 

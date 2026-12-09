@@ -116,9 +116,13 @@ class PlayerSetupTest {
         assertTrue(PlayerSetup.DOWNMIX in plain)
         // stereo on: surround "as it is" can't apply, so its row goes
         assertFalse(PlayerSetup.PASSTHROUGH in shownIds(shield, mapOf(PlayerSetup.DOWNMIX to "true")))
-        // the groups sit after Languages and subtitles, before Trailers
+        // one resolution: no Match resolution
+        assertFalse(ResolutionMatch.ID in plain)
+        assertTrue(ResolutionMatch.ID in shownIds(shield.copy(modes = listOf(ScreenMode(1, 1920, 1080, 60f), ScreenMode(2, 3840, 2160, 60f)))))
+        // the groups sit after Languages and subtitles (subtitle style first), before Trailers
         val groups = tab.groups.map { it.label }
-        assertEquals(groups.indexOf("Languages and subtitles") + 1, groups.indexOf("Dolby Vision and HDR"))
+        assertEquals(groups.indexOf("Languages and subtitles") + 1, groups.indexOf("Subtitle style"))
+        assertEquals(groups.indexOf("Subtitle style") + 1, groups.indexOf("Dolby Vision and HDR"))
         assertTrue(groups.indexOf("Buffer") < groups.indexOf("Trailers"))
     }
 
@@ -127,5 +131,45 @@ class PlayerSetupTest {
         assertEquals("Dolby Vision · HDR10 · HLG", shield.shortHdr())
         assertTrue(shield.summary().startsWith("The TV shows Dolby Vision, HDR10, HLG. The box decodes Dolby Vision profiles 4, 5, 7, 8."))
         assertEquals("Not reported", BoxCaps().shortHdr())
+    }
+
+    @Test
+    fun matchResolutionPicksTheSmallestModeThatHoldsThePicture() {
+        var id = 0
+        val modes = listOf(1280 to 720, 1920 to 1080, 3840 to 2160).flatMap { (w, h) ->
+            listOf(23.976f, 24f, 50f, 59.94f, 60f).map { ScreenMode(++id, w, h, it) }
+        }
+        val uhd60 = modes.first { it.height == 2160 && it.rate == 60f }
+        // a 1080p film at 23.976 on a 4K TV at 60 Hz: 1080p at 23.976
+        val m = BoxCaps.pickMode(modes, uhd60, 23.976f, 1920, 1080, matchRate = true, matchSize = true)!!
+        assertEquals(1920 to 1080, m.width to m.height)
+        assertEquals(23.976f, m.rate)
+        // a scope film (1920 x 800): 1080p, not 720p
+        assertEquals(1080, BoxCaps.pickMode(modes, uhd60, 24f, 1920, 800, true, true)!!.height)
+        // resolution only: the rate stays the nearest to the one the TV is on
+        val res = BoxCaps.pickMode(modes, uhd60, 23.976f, 1280, 720, matchRate = false, matchSize = true)!!
+        assertEquals(720 to 60f, res.height to res.rate)
+        // rate only: the resolution stays
+        assertEquals(2160, BoxCaps.pickMode(modes, uhd60, 24f, 1920, 1080, matchRate = true, matchSize = false)!!.height)
+        // a 4K film on a 4K TV at 60 with rate off: nothing to change
+        assertNull(BoxCaps.pickMode(modes, uhd60, 24f, 3840, 2160, matchRate = false, matchSize = true))
+        // bigger than any mode (8K): the largest
+        assertEquals(2160, BoxCaps.pickMode(modes, modes.first(), null, 7680, 4320, false, true)!!.height)
+        assertTrue(BoxCaps(modes = modes).resolutionSwitching)
+        assertFalse(BoxCaps(modes = modes.filter { it.height == 1080 }).resolutionSwitching)
+    }
+
+    @Test
+    fun subtitleStyleComesFromItsRows() {
+        val values = mapOf("sub_size" to "large", "sub_colour" to "yellow", "sub_edge" to "shadow", "sub_background" to "shaded", "sub_position" to "raised", "sub_bold" to "true", "sub_own_style" to "false")
+        val st = SubtitleStyle.from { values[it].orEmpty() }
+        assertEquals(0.065f, st.size)
+        assertEquals(SubtitleStyle.Edge.SHADOW, st.edge)
+        assertEquals(SubtitleStyle.Back.SHADED, st.background)
+        assertEquals(0.14f, st.bottom)
+        assertTrue(st.bold)
+        assertFalse(st.ownStyles)
+        // nothing stored: the defaults, the same as the rows'
+        assertEquals(SubtitleStyle(), SubtitleStyle.from { AndroidCatalogue.defaults[it].orEmpty() })
     }
 }

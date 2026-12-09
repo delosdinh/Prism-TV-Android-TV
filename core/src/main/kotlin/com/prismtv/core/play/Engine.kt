@@ -46,7 +46,16 @@ interface Engine {
         /** The video could not be played: what went wrong, in words; [unreachable]: its server didn't answer. */
         fun failed(why: String, unreachable: Boolean = false)
 
-        /** The video's own frame rate, once known (Match frame rate). */
-        fun frameRate(fps: Float) = Unit
+        /** The video's frame rate and size, once known (Match frame rate, Match resolution); once a video. */
+        fun videoShape(shape: Shape) = Unit
     }
+
+    /** A video's frame rate (null: not said) and its largest picture size in pixels (0: not known). */
+    data class Shape(val fps: Float?, val width: Int, val height: Int)
+
+    /** Subtitles from outside the video (an add-on's): where they are, their language (ISO 639-1) and name. */
+    data class OutsideSubtitle(val url: String, val language: String, val label: String)
+
+    /** Subtitles from add-ons for the next video [open]ed (they join its own in the Subtitles list). */
+    fun addSubtitles(list: List<OutsideSubtitle>) = Unit
 }

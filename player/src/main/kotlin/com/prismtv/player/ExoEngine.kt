@@ -1,7 +1,14 @@
 package com.prismtv.player
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.view.Gravity
 import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -12,10 +19,13 @@ import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
@@ -28,10 +38,14 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.SubtitleView
 import com.prismtv.core.play.Downmix
 import com.prismtv.core.play.DvRoute
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.SubtitleStyle
 import java.util.Locale
 
 /**
@@ -57,6 +71,18 @@ class ExoEngine(private val context: Context) : Engine {
         .setConnectTimeoutMs(15_000)
         .setReadTimeoutMs(30_000)
         .setAllowCrossProtocolRedirects(true)
+
+    /** The stream's headers (an add-on's), sent with every request but a subtitle add-on's (its server isn't theirs). */
+    @Volatile private var streamHeaders: Map<String, String> = emptyMap()
+    @Volatile private var subtitleLinks: Set<String> = emptySet()
+
+    private val sources = ResolvingDataSource.Factory(web) { spec ->
+        val h = streamHeaders
+        if (h.isNotEmpty() && spec.uri.toString() !in subtitleLinks) spec.withAdditionalHeaders(h) else spec
+    }
+
+    /** Add-on subtitles for the next video opened. */
+    private var outside: List<Engine.OutsideSubtitle> = emptyList()
 
     /**
      * Profile 5 found on the plain HEVC decoder of a box that has a Dolby Vision one: played again with the Dolby
@@ -93,6 +119,16 @@ class ExoEngine(private val context: Context) : Engine {
     /** The surface the video is drawn on, kept to give to a player made again. */
     private var surface: SurfaceView? = null
 
+    /** The frame that keeps the picture to the film's shape, and the subtitles drawn over it. */
+    private var frame: AspectRatioFrameLayout? = null
+    private var subtitleView: SubtitleView? = null
+
+    /** The picture's width over its height (0: not known yet). */
+    private var aspect = 0f
+
+    /** The video's rate and size have been told (once a video: Match frame rate and resolution). */
+    private var shapeTold = false
+
     /** Subtitles › Auto: whether this video's audio language has been looked at yet. */
     private var subtitlesChecked = false
 
@@ -109,7 +145,7 @@ class ExoEngine(private val context: Context) : Engine {
         return ExoPlayer.Builder(context, renderers)
             .setTrackSelector(tracks)
             .setLoadControl(load)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(web))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .build()
@@ -163,7 +199,7 @@ class ExoEngine(private val context: Context) : Engine {
         p.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
                 videoFormat = format
-                if (format.frameRate > 0) listener?.frameRate(format.frameRate)
+                tellShape(format)
                 checkDolbyVision()
             }
 
@@ -184,6 +220,13 @@ class ExoEngine(private val context: Context) : Engine {
             override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
             override fun onPlaybackStateChanged(playbackState: Int) = tell()
             override fun onTracksChanged(tracks: Tracks) = subtitlesForAudio(tracks)
+            override fun onCues(cueGroup: CueGroup) {
+                subtitleView?.setCues(cueGroup.cues)
+            }
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                aspect = if (videoSize.width > 0 && videoSize.height > 0) videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height else 0f
+                frame?.setAspectRatio(aspect)
+            }
             override fun onPlayerError(error: PlaybackException) {
                 val unreachable = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
@@ -203,6 +246,79 @@ class ExoEngine(private val context: Context) : Engine {
         if (view == null) player.clearVideoSurface() else player.setVideoSurfaceView(view)
     }
 
+    /**
+     * The video as the player screen shows it: black all round, the picture in the middle at the film's own shape (a
+     * scope film keeps its bars; nothing is stretched), the subtitles at the foot of the picture, as Kodi's "bottom of
+     * the video".
+     */
+    fun videoView(context: Context): View {
+        val outer = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
+        val box = AspectRatioFrameLayout(context).apply { setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+        val view = SurfaceView(context)
+        val subs = SubtitleView(context)
+        val fill = ViewGroup.LayoutParams.MATCH_PARENT
+        box.addView(view, FrameLayout.LayoutParams(fill, fill))
+        box.addView(subs, FrameLayout.LayoutParams(fill, fill))
+        outer.addView(box, FrameLayout.LayoutParams(fill, fill, Gravity.CENTER))
+        frame = box
+        subtitleView = subs
+        if (aspect > 0f) box.setAspectRatio(aspect)
+        style(subs, current.subtitleStyle)
+        attach(view)
+        return outer
+    }
+
+    /** The player screen went: the surface and the subtitles let go. */
+    fun detachVideo() {
+        attach(null)
+        subtitleView = null
+        frame = null
+    }
+
+    /** Settings › Playback › Subtitle style on the subtitles drawn. */
+    private fun style(v: SubtitleView, st: SubtitleStyle) {
+        val edge = when (st.edge) {
+            SubtitleStyle.Edge.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+            SubtitleStyle.Edge.SHADOW -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+            SubtitleStyle.Edge.RAISED -> CaptionStyleCompat.EDGE_TYPE_RAISED
+            SubtitleStyle.Edge.SUNKEN -> CaptionStyleCompat.EDGE_TYPE_DEPRESSED
+            SubtitleStyle.Edge.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
+        }
+        val face = Typeface.create(Typeface.SANS_SERIF, if (st.bold) Typeface.BOLD else Typeface.NORMAL)
+        v.setStyle(CaptionStyleCompat(st.colour, st.background.argb, Color.TRANSPARENT, edge, Color.BLACK, face))
+        v.setFractionalTextSize(st.size)
+        v.setBottomPaddingFraction(st.bottom)
+        v.setApplyEmbeddedStyles(st.ownStyles)
+        v.setApplyEmbeddedFontSizes(st.ownStyles)
+    }
+
+    /** The video's rate and its largest size (an adaptive stream starts small), told once a video. */
+    private fun tellShape(format: Format) {
+        if (shapeTold) return
+        shapeTold = true
+        val sizes = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) } } + format
+        val big = sizes.maxByOrNull { it.width.coerceAtLeast(0).toLong() * it.height.coerceAtLeast(0) } ?: format
+        listener?.videoShape(
+            Engine.Shape(format.frameRate.takeIf { it > 0f }, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0)),
+        )
+    }
+
+    override fun addSubtitles(list: List<Engine.OutsideSubtitle>) {
+        outside = list
+    }
+
+    /** An add-on subtitle's kind, by its address (most are SRT, and their addresses often name none). */
+    private fun subtitleMime(url: String): String {
+        val path = Uri.parse(url).path.orEmpty().lowercase()
+        return when {
+            path.endsWith(".vtt") -> MimeTypes.TEXT_VTT
+            path.endsWith(".ass") || path.endsWith(".ssa") -> MimeTypes.TEXT_SSA
+            path.endsWith(".ttml") || path.endsWith(".dfxp") -> MimeTypes.APPLICATION_TTML
+            else -> MimeTypes.APPLICATION_SUBRIP
+        }
+    }
+
     override fun setup(s: PlayerSetup) {
         current = s
         if (s.buildKey() != madeWith) {
@@ -212,6 +328,7 @@ class ExoEngine(private val context: Context) : Engine {
             madeWith = s.buildKey()
             surface?.let { player.setVideoSurfaceView(it) }
         }
+        subtitleView?.let { style(it, s.subtitleStyle) }
         tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling))
         player.skipSilenceEnabled = s.skipSilence
         val p = player.trackSelectionParameters.buildUpon()
@@ -279,8 +396,21 @@ class ExoEngine(private val context: Context) : Engine {
         subtitlesChecked = false
         audioDecoder = ""
         dropped = 0
-        web.setDefaultRequestProperties(headers)
-        player.setMediaItem(MediaItem.fromUri(url), startMs.coerceAtLeast(0))
+        shapeTold = false
+        aspect = 0f
+        subtitleView?.setCues(emptyList())
+        streamHeaders = headers
+        subtitleLinks = outside.map { it.url }.toSet()
+        val subs = outside.map { o ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(o.url))
+                .setMimeType(subtitleMime(o.url))
+                .setLanguage(o.language.ifEmpty { null })
+                .setLabel(o.label)
+                .build()
+        }
+        outside = emptyList()
+        val item = MediaItem.Builder().setUri(url).setSubtitleConfigurations(subs).build()
+        player.setMediaItem(item, startMs.coerceAtLeast(0))
         player.prepare()
         player.playWhenReady = true
     }
