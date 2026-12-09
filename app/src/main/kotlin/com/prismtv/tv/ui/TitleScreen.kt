@@ -47,6 +47,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -176,9 +178,21 @@ private fun TitleWords(t: Title, model: TitleModel) {
                     GlassButton(null, iconOf(b, model.isOn(b)), on, Modifier.size(36.dp), height = 36.dp)
                 }
             }
+            // how long is left, beside the buttons while Play resumes (the skin's playhint)
+            val hint = model.playHint
+            if (hint.isNotEmpty()) PText(hint, 12.5.sp, FontWeight.Medium, Color(0xD9E6EBF5), Modifier.padding(start = 4.dp), shadow = true)
+        }
+        // the bar under the buttons: how far Play's title or episode was watched (the skin's 190, 300 x 6 px)
+        val pct = model.playPercent
+        if (pct > 0) {
+            Canvas(Modifier.offset(y = BUTTONS_TOP + 41.dp).size(150.dp, 3.dp)) {
+                val r = CornerRadius(size.height / 2)
+                drawRoundRect(Color.White.copy(alpha = 0.33f), cornerRadius = r)
+                drawRoundRect(Color.White, size = Size(size.width * pct / 100f, size.height), cornerRadius = r)
+            }
         }
         if (model.part == TitlePart.BUTTONS && model.buttonAt > 0) {
-            PText(model.labelOf(model.buttons[model.buttonAt]), 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(y = BUTTONS_TOP + 44.dp), shadow = true)
+            PText(model.labelOf(model.buttons[model.buttonAt]), 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(y = BUTTONS_TOP + 44.dp + if (pct > 0) 6.dp else 0.dp), shadow = true)
         }
     }
 }
@@ -271,13 +285,17 @@ private fun Episodes(model: TitleModel, lit: Boolean) {
     val scroll by animateDpAsState(-(EP_STEP * first), tween(260, easing = Ease), label = "episodes")
     Box(Modifier.fillMaxWidth().offset(x = X + scroll, y = 10.dp)) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(eps.size - 1, first + 5)) key(i) {
-            EpisodeCard(eps[i], focused = lit && i == at, chosen = i == at, Modifier.offset(x = EP_STEP * i))
+            val mark = (eps[i].season ?: 0) to (eps[i].episode ?: 0)
+            EpisodeCard(
+                eps[i], focused = lit && i == at, chosen = i == at, Modifier.offset(x = EP_STEP * i),
+                watched = mark in model.marks.watched, part = model.marks.part[mark] ?: 0,
+            )
         }
     }
 }
 
 @Composable
-private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: Modifier) {
+private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: Modifier, watched: Boolean = false, part: Int = 0) {
     val look = LocalLook.current
     val sway = look.focusSway && !look.lite
     val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, sway), label = "epGrow")
@@ -321,6 +339,16 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
                 Row(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon(Icons.Rounded.PlayArrow, Color.White.copy(alpha = if (focused) 1f else 0.95f), 12.dp)
                     PText(mins, 11.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.95f), Modifier.padding(start = 4.dp), shadow = true)
+                }
+            }
+            // watched: the skin's tick top right (44 px at 394, 32 on the 420 px still)
+            if (watched) PIcon(Icons.Rounded.Check, Color.White.copy(alpha = 0.9f), 22.dp, Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
+            // stopped part-way: the skin's bar along the foot (380 x 6 px at 50, 240)
+            if (part > 0) {
+                Canvas(Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 5.dp).size(EP_W - 20.dp, 3.dp)) {
+                    val r = CornerRadius(size.height / 2)
+                    drawRoundRect(Color.White.copy(alpha = 0.33f), cornerRadius = r)
+                    drawRoundRect(Color.White, size = Size(size.width * part / 100f, size.height), cornerRadius = r)
                 }
             }
         }

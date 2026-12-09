@@ -503,6 +503,20 @@ class AppGraph(
             }
         }
 
+        override fun target(t: Title, answer: (com.prismtv.core.sync.PlayTarget?, com.prismtv.core.sync.EpisodeMarks) -> Unit) {
+            val rows = watchRows ?: return
+            if (t.tmdb == 0 || t.kind !in setOf(Kind.MOVIE, Kind.TV)) return
+            background {
+                val (aim, marks) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        if (t.kind == Kind.MOVIE) rows.movieTarget(t.tmdb) to com.prismtv.core.sync.EpisodeMarks()
+                        else rows.showTarget(t.tmdb) to rows.episodeMarks(t.tmdb)
+                    }.getOrDefault(null to com.prismtv.core.sync.EpisodeMarks())
+                }
+                answer(aim, marks)
+            }
+        }
+
         override fun markWatched(t: Title, on: Boolean) {
             val targets = writes.targets()
             if (targets.isEmpty()) {
@@ -513,6 +527,7 @@ class AppGraph(
                 val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.watched(listOf(writeRef(t)), on) }
                 listOfNotNull(MediaRef.movie(mapOf("tmdb" to t.tmdb))).let { watchData.marked(it, on) }
                 show((if (on) "Marked as watched" else "Marked as unwatched") + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
+                title.refreshTarget()
                 home.refresh()
             }
         }
@@ -676,7 +691,10 @@ class AppGraph(
             watchData.marked(titles.mapNotNull(::refOf), on)
             val words = done ?: if (on) "Marked as watched" else "Marked as unwatched"
             show(words + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
-            if (screen == Screen.TITLE) title.refresh()
+            if (screen == Screen.TITLE) {
+                title.refresh()
+                title.refreshTarget()
+            }
             home.refresh()
             publishCards()
         }

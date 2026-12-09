@@ -227,6 +227,50 @@ class SyncTest {
     }
 
     @Test
+    fun playTargetsMarksAndHiddenCards() = runBlocking {
+        kept[Sync.MAIN] = "trakt"
+        val sync = Sync(keep) { it == "trakt" }
+        val history = Watched().apply {
+            addEpisode(mapOf("tmdb" to 1396), 1, 1, "2026-11-01T00:00:00Z")
+            addEpisode(mapOf("tmdb" to 1396), 1, 2, "2026-11-02T00:00:00Z")
+        }
+        val trakt = Fake(
+            "trakt",
+            listOf(
+                pos(mapOf("tmdb" to 603), 40.0, "2026-11-06T00:00:00Z", "trakt"),
+                pos(null, 30.0, "2026-11-05T00:00:00Z", "trakt", show = mapOf("tmdb" to 1399), season = 1, episode = 2),
+            ),
+            history,
+        )
+        val data = WatchData(sync, mapOf("trakt" to trakt), MemoryCache(), background = { it() })
+        val hidden = HiddenRows(keep)
+        val rows = WatchRows(data, Browse(Tmdb(tmdbWeb, { TmdbKey(apiKey = "k") }, MemoryCache())), today = { LocalDate.parse("2026-12-09") }, hidden = { hidden.snapshot() })
+
+        // a film stopped at 40 %: Resume; a show stopped part-way: Resume S1 E2; a show watched to S1 E2: Play S2 E1
+        assertEquals(40.0, rows.movieTarget(603).percent, 0.1)
+        assertEquals(PlayTarget(1, 2, 30.0), rows.showTarget(1399))
+        assertEquals(PlayTarget(2, 1), rows.showTarget(1396))
+        assertEquals(null, rows.showTarget(1))
+        assertEquals(setOf(1 to 1, 1 to 2), rows.episodeMarks(1396).watched)
+        assertEquals(mapOf((1 to 2) to 30), rows.episodeMarks(1399).part)
+
+        // Remove from Continue Watching: gone until it is stopped somewhere else
+        val film = rows.continueMovies().single()
+        hidden.hide(film.hide!!)
+        assertEquals(emptyList<String>(), rows.continueMovies().map { it.title })
+        // Remove from Next Episodes: Breaking Bad's S2 E1 stays away
+        val next = rows.nextUp().single()
+        assertEquals("next_up", next.hide?.row)
+        hidden.hide(next.hide!!)
+        assertEquals(emptyList<String>(), rows.nextUp().map { it.title })
+
+        // marked unwatched: out of the kept history at once
+        data.watched()
+        data.marked(listOf(MediaRef.ep(mapOf("tmdb" to 1396), 1, 2)!!), false)
+        assertEquals(setOf(1 to 1), data.keptWatched().episodes.getValue("show:tmdb:1396").keys)
+    }
+
+    @Test
     fun theBoxsOwnPlacesCountWithNoAccount() = runBlocking {
         val sync = Sync(keep) { false }
         val data = WatchData(sync, emptyMap(), MemoryCache(), local = { listOf(pos(mapOf("tmdb" to 603), 25.0, "2026-11-06T00:00:00Z", "box")) }, background = { it() })

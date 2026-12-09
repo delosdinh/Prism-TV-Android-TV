@@ -140,6 +140,40 @@ class WatchRows(
         return null
     }
 
+    /** Where a film's Play starts (TitleWindow._setup_movie): where it was stopped, 2 to 95 %; else from the start. */
+    fun movieTarget(tmdb: Int): PlayTarget {
+        val key = MediaRef.movie(mapOf("tmdb" to tmdb))?.key() ?: return PlayTarget()
+        val p = data.playback().firstOrNull { it.ref.film && it.ref.key() == key && it.percent >= 2 && it.percent < 95 }
+        return PlayTarget(percent = p?.percent ?: 0.0)
+    }
+
+    /**
+     * Where a show's Play starts (TitleWindow._setup_show): the episode stopped part-way most recently ("Resume S2 E4"),
+     * else the one after the last watched, aired ("Play S2 E5"); null for neither (Play S1 E1). Blocking.
+     */
+    fun showTarget(tmdb: Int): PlayTarget? {
+        val showKey = MediaRef.ep(mapOf("tmdb" to tmdb), 1, 1)?.showKey() ?: return null
+        val part = data.playback().filter { !it.ref.film && it.ref.showKey() == showKey && it.percent >= 2 && it.percent < 95 }
+            .maxByOrNull { it.pausedAt }
+        if (part != null) return PlayTarget(part.ref.season, part.ref.episode, part.percent)
+        val watched = data.watched()
+        val regular = watched.episodes[showKey].orEmpty().keys.filter { it.first > 0 }
+        if (regular.isEmpty()) return null
+        val last = regular.maxWith(compareBy<Pair<Int, Int>>({ it.first }, { it.second }))
+        if (watched.showIds[showKey] == null) watched.showIds[showKey] = mapOf("tmdb" to tmdb.toString())
+        val next = nextEpisode(watched, showKey, last, today().toString()) ?: return null
+        return PlayTarget(next.season, next.episode)
+    }
+
+    /** A show's episodes as watched here: those finished, and those stopped part-way with how far (episode cards). */
+    fun episodeMarks(tmdb: Int): EpisodeMarks {
+        val showKey = MediaRef.ep(mapOf("tmdb" to tmdb), 1, 1)?.showKey() ?: return EpisodeMarks()
+        val done = data.watched().episodes[showKey].orEmpty().keys
+        val part = data.playback().filter { !it.ref.film && it.ref.showKey() == showKey && it.percent >= 2 && it.percent < 95 }
+            .associate { (it.ref.season!! to it.ref.episode!!) to it.percent.toInt() }
+        return EpisodeMarks(done.toSet(), part)
+    }
+
     /** Films in the order last watched. */
     suspend fun recentMovies(limit: Int = 20): List<Title> {
         val refs = data.watched().recentMovies(limit)
@@ -225,3 +259,9 @@ class WatchRows(
         val IDS = setOf("continue_movies", "continue_episodes", "next_up", "recent_movies", "recent_shows", "recommended", "recommended_movies", "recommended_shows")
     }
 }
+
+/** Where a title's Play starts: an episode ([season], [episode]) for a show, and where it was stopped ([percent], 0 for none). */
+data class PlayTarget(val season: Int? = null, val episode: Int? = null, val percent: Double = 0.0)
+
+/** A show's episodes as watched: (season, episode) finished, and those stopped part-way with their per cent. */
+data class EpisodeMarks(val watched: Set<Pair<Int, Int>> = emptySet(), val part: Map<Pair<Int, Int>, Int> = emptyMap())

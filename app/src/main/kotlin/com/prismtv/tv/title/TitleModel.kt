@@ -8,6 +8,9 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Title
+import com.prismtv.core.browse.Titles
+import com.prismtv.core.sync.EpisodeMarks
+import com.prismtv.core.sync.PlayTarget
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
 import com.prismtv.tv.sources.PlayItem
@@ -45,6 +48,12 @@ interface TitleActions {
     /** Watched (a film): looked up behind the page, [answer] on the main thread. */
     fun seen(t: Title, answer: (Boolean) -> Unit) = Unit
     fun markWatched(t: Title, on: Boolean) = Unit
+
+    /**
+     * Where Play starts and how far each episode was watched (TitleWindow._setup_movie / _setup_show): looked up
+     * behind the page, [answer] on the main thread.
+     */
+    fun target(t: Title, answer: (PlayTarget?, EpisodeMarks) -> Unit) = Unit
 }
 
 /**
@@ -66,6 +75,14 @@ class TitleModel(
     private val watchParty: () -> Unit = {},
     private val actions: TitleActions = object : TitleActions {},
 ) {
+    /** Where Play starts (Resume, or a show's next episode); null: from the start (a show: S1 E1). */
+    var target by mutableStateOf<PlayTarget?>(null)
+        private set
+
+    /** The show's episodes as watched (a tick on the card, a bar for those stopped part-way). */
+    var marks by mutableStateOf(EpisodeMarks())
+        private set
+
     /** The film has been watched (Mark as watched shows "Mark as unwatched" then). */
     var watched by mutableStateOf(false)
         private set
@@ -162,8 +179,43 @@ class TitleModel(
         seasonMenu = false
         rateMenu = false
         watched = false
-        if (t.kind == Kind.MOVIE) actions.seen(t) { seen -> if (title === t) watched = seen }
+        target = null
+        marks = EpisodeMarks()
+        if (t.kind == Kind.MOVIE) actions.seen(t) { seen -> if (title?.key == t.key) watched = seen }
+        lookUp(t)
         opened++
+    }
+
+    /** Where Play starts and the episodes' marks; a show then opens on the season of the episode Play names. */
+    private fun lookUp(t: Title) {
+        actions.target(t) { found, m ->
+            if (title?.key != t.key) return@target
+            target = found
+            marks = m
+            val s = found?.season ?: return@target
+            if (part == TitlePart.BUTTONS && s != season && title?.seasonList?.any { it.number == s } == true) {
+                startEpisode = found.episode
+                wantedSeason = s
+            } else if (s == season) {
+                focusEpisode(found.episode)
+            }
+        }
+    }
+
+    /** After a mark or a rating: the page asks again where Play starts. */
+    fun refreshTarget() {
+        title?.let(::lookUp)
+    }
+
+    /** The episode to focus once its season is in (Play's episode). */
+    private var startEpisode: Int? = null
+
+    private fun focusEpisode(n: Int?) {
+        val i = episodes.indexOfFirst { it.episode == n }
+        if (i < 0) return
+        at[TitlePart.EPISODES] = i
+        first[TitlePart.EPISODES] = (i - 1).coerceAtLeast(0)
+        title?.seasonList?.indexOfFirst { it.number == season }?.takeIf { it >= 0 }?.let { at[TitlePart.SEASONS] = it }
     }
 
     /**
@@ -246,6 +298,10 @@ class TitleModel(
         season = k.season
         episodes = k.episodes
         wantedSeason = k.wantedSeason
+        // another title's page may have been open in between: where Play starts is asked again
+        target = null
+        marks = EpisodeMarks()
+        k.title?.let(::lookUp)
     }
 
     /** The full details of the title on show, and for a show its first season's episodes. */
@@ -258,7 +314,8 @@ class TitleModel(
         title = d
         full = true
         if (d.kind == Kind.TV) {
-            val start = d.seasonList.firstOrNull { it.number >= 1 }?.number ?: d.seasonList.firstOrNull()?.number ?: return
+            val wanted = target?.season?.takeIf { s -> d.seasonList.any { it.number == s } }
+            val start = wanted ?: d.seasonList.firstOrNull { it.number >= 1 }?.number ?: d.seasonList.firstOrNull()?.number ?: return
             loadSeason(start)
         }
     }
@@ -272,6 +329,9 @@ class TitleModel(
             episodes = got
             at[TitlePart.EPISODES] = 0
             first[TitlePart.EPISODES] = 0
+            val start = startEpisode ?: target?.takeIf { it.season == n }?.episode
+            startEpisode = null
+            if (start != null) focusEpisode(start)
         }
     }
 
@@ -439,13 +499,15 @@ class TitleModel(
     /** Play on a film plays it; on a show, the first episode of its first season (the one Play's words name). */
     private fun playTitle(list: Boolean) {
         val t = title ?: return
+        val aim = target
         if (t.kind != Kind.TV) {
-            play(PlayItem(t), list)
+            play(PlayItem(t, resumePercent = aim?.percent ?: 0.0), list)
             return
         }
-        val s = t.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
-        val ep = episodes.firstOrNull { it.season == s && it.episode == 1 }
-        play(PlayItem(t, s, 1, ep?.title.orEmpty(), ep?.still.orEmpty()), list)
+        val s = aim?.season ?: t.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
+        val n = aim?.episode ?: 1
+        val ep = episodes.firstOrNull { it.season == s && it.episode == n }
+        play(PlayItem(t, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = aim?.percent ?: 0.0), list)
     }
 
     private fun playEpisode() {
@@ -475,14 +537,30 @@ class TitleModel(
         fun rateWords(n: Int): String = RATE_WORDS[n].orEmpty()
     }
 
-    /** Play's words: Play, or for a show the first episode of its first season. */
+    /** Play's words: Play or Resume; for a show the episode it plays ("Resume S2 E4", "Play S2 E5", "Play S1 E1"). */
     val playLabel: String
         get() {
             val t = title ?: return "Play"
-            if (t.kind != Kind.TV) return "Play"
+            val aim = target
+            val resume = (aim?.percent ?: 0.0) > 0
+            if (t.kind != Kind.TV) return if (resume) "Resume" else "Play"
+            if (aim?.season != null && aim.episode != null) return (if (resume) "Resume" else "Play") + " S${aim.season} E${aim.episode}"
             val s = t.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
             return "Play S$s E1"
         }
+
+    /** Beside the buttons while Play resumes: how long is left ("42 min left"). */
+    val playHint: String
+        get() {
+            val t = title ?: return ""
+            val pct = target?.percent ?: 0.0
+            if (pct <= 0) return ""
+            val runtime = if (t.kind == Kind.TV) episodes.firstOrNull { it.season == target?.season && it.episode == target?.episode }?.runtime ?: t.runtime else t.runtime
+            return Titles.remainingText(runtime, pct.toInt())
+        }
+
+    /** How far Play's title or episode was watched, per cent (the bar under the buttons); 0 for none. */
+    val playPercent: Int get() = (target?.percent ?: 0.0).toInt()
 }
 
 /** The words beside each rating (the add-on's ratings_mine.WORDS). */
