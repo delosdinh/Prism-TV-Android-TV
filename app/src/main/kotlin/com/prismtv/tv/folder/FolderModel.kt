@@ -65,6 +65,9 @@ class FolderModel(
 
     val focused: Title? get() = shown.getOrNull(if (onTabs) 0 else at)
 
+    /** The card in focus, for its long-press menu; null on the tabs. */
+    fun held(): Title? = if (onTabs) null else shown.getOrNull(at)
+
     fun open(t: Title) {
         tile = t
         line = ""

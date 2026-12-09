@@ -68,7 +68,7 @@ class WatchData(
             }
         }
         val just = justKeys()
-        val history = keptWatched()
+        val history = keptCopy()
         val all = Merge.playback(listOf(rows, local()))
         return Merge.dropFinished(all, history).filter { p ->
             val done = just[p.ref.key()] ?: return@filter true
@@ -92,13 +92,19 @@ class WatchData(
     private var parsed: Pair<Kept, Watched>? = null
 
     /** The kept history as it is (no asking), parsed once per copy. */
-    private fun keptWatched(): Watched {
+    private fun keptCopy(): Watched {
         val kept = cache.read(k("watched")) ?: return Watched()
         parsed?.let { (k0, w) -> if (k0 === kept || k0.body == kept.body) return w }
         val w = Watched.fromJson(kept.body) ?: Watched()
         parsed = kept to w
         return w
     }
+
+    /**
+     * The history as kept here now, never asking the account (a menu opening must not wait): empty when nothing is
+     * kept yet, with what was finished on this box in the last hour.
+     */
+    fun keptWatched(): Watched = if (source == null) withJust(Watched()) else withJust(keptCopy().copyOf())
 
     /** The account's watch history as kept here, with what was finished on this box in the last hour. */
     fun watched(): Watched {
@@ -108,7 +114,7 @@ class WatchData(
             fetchWatched() ?: Watched()
         } else {
             if (kept.until <= clock()) refreshLater()
-            keptWatched()
+            keptCopy()
         }
         return withJust(state.copyOf())
     }
@@ -120,7 +126,7 @@ class WatchData(
     private fun fetchWatched(): Watched? = synchronized(lock) {
         val key = k("watched")
         val kept = cache.read(key)
-        if (kept != null && kept.until > clock()) return keptWatched()      // fetched by the caller this one waited for
+        if (kept != null && kept.until > clock()) return keptCopy()      // fetched by the caller this one waited for
         val main = main() ?: return null
         val now = clock()
         try {
@@ -131,7 +137,7 @@ class WatchData(
                 cache.write(k("activity"), Kept(marker, now + MONTH))
                 if (kept != null && old == marker) {
                     cache.write(key, Kept(kept.body, now + ACTIVITY_CHECK))
-                    return keptWatched()
+                    return keptCopy()
                 }
             }
             val state = main.watched()
@@ -139,7 +145,7 @@ class WatchData(
             if (took > 20_000) log("watch history from ${main.name} took ${took / 1000} s")
             cache.write(key, Kept(state.toJson(), clock() + if (marks != null) ACTIVITY_CHECK else WATCHED_TTL))
             parsed = null
-            keptWatched()
+            keptCopy()
         } catch (e: Exception) {
             log("${main.name} history failed: ${e.javaClass.simpleName}")
             null

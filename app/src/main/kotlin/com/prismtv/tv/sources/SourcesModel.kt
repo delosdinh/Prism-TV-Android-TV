@@ -26,6 +26,8 @@ data class PlayItem(
     val still: String = "",
     /** Where an account says it was stopped (a Continue Watching card), per cent; this box's own place comes first. */
     val resumePercent: Double = 0.0,
+    /** Play from the beginning (a card's menu): no place, this box's or an account's, is gone back to. */
+    val fromStart: Boolean = false,
 ) {
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"

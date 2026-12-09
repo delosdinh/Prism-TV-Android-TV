@@ -58,9 +58,18 @@ import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import com.prismtv.tv.sources.SourcesModel
 import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.CardMenus
+import com.prismtv.core.browse.CardState
+import com.prismtv.core.browse.MenuDo
+import com.prismtv.core.browse.MenuRow
+import com.prismtv.core.browse.Title
+import com.prismtv.core.sync.HiddenRows
+import com.prismtv.core.sync.MediaRef
+import com.prismtv.tv.menu.CardSpot
+import com.prismtv.tv.menu.PopMenuModel
+import com.prismtv.tv.menu.PopRow
 import com.prismtv.core.browse.Link
 import com.prismtv.core.net.str
-import com.prismtv.core.browse.Title
 import com.prismtv.tv.home.HomeModel
 import com.prismtv.tv.looks.LooksModel
 import com.prismtv.tv.samples.SamplesModel
@@ -502,15 +511,182 @@ class AppGraph(
             }
             background {
                 val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.watched(listOf(writeRef(t)), on) }
-                if (on) watchData.stopped(com.prismtv.core.sync.MediaRef.movie(mapOf("tmdb" to t.tmdb)), 100.0)
+                listOfNotNull(MediaRef.movie(mapOf("tmdb" to t.tmdb))).let { watchData.marked(it, on) }
                 show((if (on) "Marked as watched" else "Marked as unwatched") + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
                 home.refresh()
             }
         }
     }
 
+    // ------------------------------------------------------------------------------------------- card menus
+
+    /** Prism TV's own menus: a card's long-press menu and the short lists it leads to. */
+    val pop = PopMenuModel(motion)
+
+    /** Where the focused card is on the screen (the cards say as they are laid out), for its menu to open by it. */
+    val cardSpot = CardSpot()
+
+    /** Title page's and the menus' writes to the accounts. */
+    private val cardActions: TitleActions by lazy { titleActions() }
+
+    /** The card in focus that a long press of OK would open a menu for, and whether it is a page's (a title's). */
+    private fun heldCard(): Pair<Title, Boolean>? = when (screen) {
+        Screen.HOME -> home.held()?.let { it to false }
+        Screen.FOLDER -> folder.held()?.let { it to false }
+        Screen.SEARCH -> search.held()?.let { it to false }
+        Screen.TITLE -> title.held()?.let { it to true }
+        else -> null
+    }?.takeIf { (t, _) -> t.kind == Kind.MOVIE || t.kind == Kind.TV || t.kind == Kind.EPISODE }
+
+    /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
+    fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen && heldCard() != null
+
+    /**
+     * OK held (550 ms, the launcher's long press): the card's menu, as the add-on's (kodi_items.py on Home's and the
+     * browse pages' cards, windows.card_menu on a title's episodes and More Like This). False when nothing in focus has
+     * one: OK then does what it always does.
+     */
+    fun onHold(): Boolean {
+        val (t, page) = heldCard() ?: return false
+        val state = cardState(t)
+        val rows = if (page) {
+            CardMenus.page(t, state, synopsis = t.kind == Kind.EPISODE && t.plot.length > SYNOPSIS_CUT)
+        } else {
+            CardMenus.home(t, state)
+        }
+        if (rows.isEmpty()) return false
+        pop.show(rows.map { r -> PopRow(r.words, r.symbol, r.red) { runCardRow(t, r, page) } }, cardSpot.place(rows.size))
+        return true
+    }
+
+    /** What a card's menu needs to know: watched (the kept history), on the watchlist, rated. */
+    private fun cardState(t: Title): CardState {
+        val ratingOf = if (t.kind == Kind.EPISODE) t.copy(kind = Kind.TV) else t
+        val watched = runCatching {
+            val ref = refOf(t) ?: return@runCatching false
+            watchData.keptWatched().has(ref)
+        }.getOrDefault(false)
+        return CardState(
+            watched = watched,
+            listed = t.kind != Kind.EPISODE && cardActions.listed(t),
+            canRate = cardActions.canRate(),
+            rating = cardActions.rating(ratingOf),
+        )
+    }
+
+    /** A film's or an episode's place in the watch history. */
+    private fun refOf(t: Title): MediaRef? = when (t.kind) {
+        Kind.MOVIE -> MediaRef.movie(mapOf("tmdb" to t.tmdb))
+        Kind.EPISODE -> MediaRef.ep(mapOf("tmdb" to t.tmdb), t.season, t.episode)
+        else -> null
+    }
+
+    /** The show an episode belongs to, as a title's page and the writes take it. */
+    private fun showOf(t: Title): Title =
+        if (t.kind != Kind.EPISODE) t else t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = "", hide = null)
+
+    private fun runCardRow(t: Title, r: MenuRow, page: Boolean) {
+        when (r.does) {
+            MenuDo.PLAY -> cardPlay(t, list = false, fromStart = false)
+            MenuDo.RESUME -> cardPlay(t, list = false, fromStart = false)
+            MenuDo.CHOOSE -> cardPlay(t, list = true, fromStart = false)
+            MenuDo.RESTART -> cardPlay(t, list = false, fromStart = true)
+            MenuDo.DETAILS, MenuDo.GO_TO_SHOW -> if (page && t.kind != Kind.EPISODE) title.open(t, over = true) else openTitle(t)
+            MenuDo.SYNOPSIS -> pop.show(listOf(PopRow("Done") {}), heading = "E${t.episode} · ${t.title}", note = t.plot)
+            MenuDo.TRAILER -> show("Trailers come in a later step.")
+            MenuDo.WATCHLIST_ADD -> cardActions.list(t, true)
+            MenuDo.WATCHLIST_REMOVE -> cardActions.list(t, false)
+            MenuDo.RATE -> rateMenu(showOf(t))
+            MenuDo.WATCHED -> markMany(listOf(t), true)
+            MenuDo.UNWATCHED -> markMany(listOf(t), false)
+            MenuDo.SEASON_WATCHED -> seasonOf(t, page) { eps -> markMany(CardMenus.aired(eps, today()), true, "Season ${t.season} marked as watched") }
+            MenuDo.EARLIER_WATCHED -> markMany(CardMenus.aired(title.episodesBefore(), today()), true, "Earlier episodes marked as watched")
+            MenuDo.HIDE -> t.hide?.let { h ->
+                hiddenRows.hide(h)
+                show(if (h.row == "continue") "Removed from Continue Watching" else "Removed from Next Episodes")
+                background { home.refresh() }
+                publishCards()
+            }
+        }
+    }
+
+    private fun today(): String = java.time.LocalDate.now().toString()
+
+    /**
+     * Play from a card's menu: as Play on its page (the source list, or the first source as Settings › Playback says),
+     * from where it was stopped unless [fromStart]; [list]: Choose a source.
+     */
+    private fun cardPlay(t: Title, list: Boolean, fromStart: Boolean) {
+        val resume = if (fromStart) 0.0 else t.progress.toDouble()
+        val item = when (t.kind) {
+            Kind.EPISODE -> PlayItem(showOf(t), season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = resume, fromStart = fromStart)
+            Kind.MOVIE -> PlayItem(t.copy(progress = 0, subtitle = "", hide = null), resumePercent = resume, fromStart = fromStart)
+            else -> return
+        }
+        if (screen != Screen.TITLE) leaving()
+        play(item, list)
+    }
+
+    /** The list of ten ratings for a film or a show (ratings_mine.ask), Remove my rating last when there is one. */
+    private fun rateMenu(t: Title) {
+        val now = cardActions.rating(t)
+        val rows = (10 downTo 1).map { n -> PopRow("$n · ${TitleModel.rateWords(n)}", if (n == now) "check_circle" else null) { cardActions.rate(t, n) } } +
+            listOfNotNull(PopRow.of("Remove my rating") { cardActions.rate(t, 0) }.takeIf { now > 0 })
+        pop.show(rows, heading = "Rate ${t.title}", at = if (now > 0) 10 - now else 0)
+    }
+
+    /** An episode's season (on its page, the episodes on show; elsewhere asked of TMDb), then [then] with them. */
+    private fun seasonOf(t: Title, page: Boolean, then: (List<Title>) -> Unit) {
+        val s = t.season ?: return
+        if (page && title.season == s && title.episodes.isNotEmpty()) {
+            then(title.episodes)
+            return
+        }
+        background {
+            val eps = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { feed().episodes(showOf(t), s) }.getOrDefault(emptyList())
+            }
+            if (eps.isEmpty()) show("Season $s couldn’t be read.") else then(eps)
+        }
+    }
+
+    /**
+     * Mark films or episodes watched or unwatched (actions.mark and mark_many): to every account the Sync page sends to,
+     * and at once in the kept history; Home's rows follow.
+     */
+    private fun markMany(titles: List<Title>, on: Boolean, done: String? = null) {
+        if (titles.isEmpty()) {
+            show("Nothing to mark: none of those episodes has aired yet.")
+            return
+        }
+        val targets = writes.targets()
+        if (targets.isEmpty()) {
+            show("Choose an account to send to first (Settings › Accounts › Sync).")
+            return
+        }
+        val refs = titles.map { t ->
+            if (t.kind == Kind.EPISODE) WriteRef("episode", t.tmdb, t.imdb, t.season, t.episode, t.showTitle.ifEmpty { t.title }) else writeRef(t)
+        }
+        background {
+            val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.watched(refs, on) }
+            if (failed.size == targets.size) {
+                show("Not marked (${names(failed)} didn’t answer).")
+                return@background
+            }
+            watchData.marked(titles.mapNotNull(::refOf), on)
+            val words = done ?: if (on) "Marked as watched" else "Marked as unwatched"
+            show(words + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
+            if (screen == Screen.TITLE) title.refresh()
+            home.refresh()
+            publishCards()
+        }
+    }
+
+    /** Titles removed by hand from Continue Watching and Next Episodes (a card's menu). */
+    private val hiddenRows = HiddenRows(accountsData.keep)
+
     /** Continue Watching, Next Episodes and Recently Watched, as Home's rows take them. */
-    private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it) }
+    private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it, hidden = { hiddenRows.snapshot() }) }
 
     /** What the watch rows depend on (the main source, who is signed in): when it changes, Home's rows follow. */
     private fun watchStamp(): String = watchData.source + "|" + accountsData.sync.rows().joinToString(",") { "${it.id}:${it.read}" }
@@ -981,6 +1157,7 @@ class AppGraph(
         }
         val used = when {
             keyboard.isOpen -> keyboard.onKey(k)
+            pop.isOpen -> pop.onKey(k)
             else -> onScreenKey(k)
         }
         // a setting may have changed: the look follows at once (a LookState equal to the last changes nothing)
@@ -1128,6 +1305,9 @@ class AppGraph(
 
         /** Your ratings as given here ("movie:603" -> "9"), so the Rate button shows them (ratings_mine's file). */
         const val MY_RATINGS = "my_ratings"
+
+        /** An episode's plot longer than its card's three lines: its menu offers the full synopsis. */
+        const val SYNOPSIS_CUT = 140
 
         /** How often the launcher's cards are handed over again while the app is open. */
         const val PUBLISH_MS = 15L * 60 * 1000

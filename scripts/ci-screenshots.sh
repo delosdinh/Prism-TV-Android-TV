@@ -167,6 +167,11 @@ shot "title-seasons"
 again --es prism.keys down,right
 sleep 1.5
 shot "title-episodes"
+# OK held on an episode: its menu (windows.card_menu), by the card
+again --es prism.keys hold
+sleep 0.6
+shot "menu-episode"
+again --es prism.keys back
 again --es prism.keys up
 sleep 1
 # OK on a season: the side bar of every season with its episodes
@@ -181,6 +186,14 @@ shot "title-cast"
 again --es prism.keys ok
 sleep 2
 shot "person"
+# OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
+for look in dark:dark light:light; do
+  fresh --es prism.sample on --es prism.set.appearance "${look%%:*}" --es prism.action home --es prism.keys down,down,right
+  sleep 1
+  again --es prism.keys hold
+  sleep 0.6
+  shot "menu-card-${look##*:}"
+done
 # The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
 fresh --es prism.sample on --es prism.action sources
 sleep 1.5

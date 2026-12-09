@@ -361,6 +361,9 @@ class HomeModel(
         }
     }
 
+    /** The card in focus in the rows, for its long-press menu; null off the rows. */
+    fun held(): Title? = if (area == HomeArea.ROWS) rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt)) else null
+
     /** The Spotlight's clock: turns to the next title when [TURN_MS] have passed since the last turn or move. */
     fun turn(now: Long, since: Long): Boolean {
         if (now - maxOf(since, lastMove) < TURN_MS) return false

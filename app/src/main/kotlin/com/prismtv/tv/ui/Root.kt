@@ -52,7 +52,7 @@ import kotlin.math.min
 fun PrismRoot(graph: AppGraph) = DesignCanvas {
     val look = graph.looks.look
     PrismTheme(look) {
-        CompositionLocalProvider(LocalFocusMotion provides graph.motion) {
+        CompositionLocalProvider(LocalFocusMotion provides graph.motion, LocalCardSpot provides graph.cardSpot) {
             val home = rememberBackdrop(look.blurLevel)
             var noticeShown by remember { mutableStateOf(false) }
             LaunchedEffect(graph.noticeTick) {
@@ -65,7 +65,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
             // The Control Centre, the keyboard, the notice and the pop-up see the page really behind them, blurred.
             Box(Modifier.fillMaxSize()) {
                 GlassOver(
-                    open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null,
+                    open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null || graph.pop.isOpen,
                     page = {
                         HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc, party = graph.party.room?.members?.size ?: 0)
                         AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
@@ -96,6 +96,10 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                     over = {
                         AnimatedVisibility(cc, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {
                             ControlCentreScreen(graph.cc, LocalEnv.current.clock)
+                        }
+                        // a card's long-press menu, and the lists it leads to (the skin's: it fades in and out in place)
+                        AnimatedVisibility(graph.pop.isOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
+                            PopMenuView(graph.pop)
                         }
                         AnimatedVisibility(graph.keyboard.isOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
                             KeyboardOverlay(graph.keyboard)

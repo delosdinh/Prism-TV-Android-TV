@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +30,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -44,6 +48,7 @@ import com.prismtv.design.motion.growSpec
 import com.prismtv.design.motion.rememberWobble
 import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.LocalLook
+import com.prismtv.tv.menu.CardSpot
 import com.prismtv.tv.pictures.rememberPicture
 
 /**
@@ -101,6 +106,21 @@ internal fun HomeRow(
     }
 }
 
+/** Where the focused card is, for its long-press menu to open by it ([CardSpot]); Root provides it. */
+internal val LocalCardSpot = staticCompositionLocalOf<CardSpot?> { null }
+
+/** The focused card tells [LocalCardSpot] where its picture is (its size at rest: [high] dp tall, its words left out). */
+@Composable
+internal fun spotOf(focused: Boolean, high: Dp): Modifier {
+    val spot = LocalCardSpot.current ?: return Modifier
+    if (!focused) return Modifier
+    val d = LocalDensity.current.density
+    return Modifier.onGloballyPositioned { c ->
+        val p = c.positionInRoot()
+        spot.set(p.x / d, p.y / d, c.size.width / d, high.value)
+    }
+}
+
 /** Never more cards drawn on the screen than a row of posters holds (the rest are composed only when near). */
 private const val HOME_FULL_MAX = 10
 
@@ -123,7 +143,7 @@ internal fun Card(
     val picture = rememberPicture(url, if (shape == Shape.LANDSCAPE || size.w > 90.dp) 400 else if (shape == Shape.BIG) 640 else 240)
     val logo = if (shape == Shape.LANDSCAPE || rank > 0) rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 400) else null
     val round = RoundedCornerShape(size.corner)
-    Box(modifier.size(size.w, size.h + 30.dp)) {
+    Box(modifier.size(size.w, size.h + 30.dp).then(spotOf(focused, size.h))) {
         Box(
             Modifier
                 .size(size.w, size.h)

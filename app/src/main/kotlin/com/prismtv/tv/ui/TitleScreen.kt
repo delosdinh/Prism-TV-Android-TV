@@ -287,7 +287,7 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
     val raised by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "epWords")
     val picture = rememberPicture(e.still.ifEmpty { e.landscape }, 400)
     val mins = Titles.runtimeText(e.runtime)
-    Box(modifier.width(EP_W).height(240.dp)) {
+    Box(modifier.width(EP_W).height(240.dp).then(spotOf(focused, 233.dp))) {
         if (chosen && raised > 0.01f) {
             // the frosted plate under the focused card (epi_glass: white 26 %, a 12 dp corner, a light rim)
             Box(

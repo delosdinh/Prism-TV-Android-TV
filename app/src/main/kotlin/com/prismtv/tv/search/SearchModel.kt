@@ -54,6 +54,9 @@ class SearchModel(
     var inResults by mutableStateOf(false)
         private set
 
+    /** The result in focus, for its long-press menu; null off the results. */
+    fun held(): Title? = if (inResults) results.getOrNull(at) else null
+
     var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
         private set
 

@@ -242,8 +242,14 @@ class MainActivity : ComponentActivity() {
             "search" -> graph.openSearch()
         }
         if (BuildConfig.DEBUG) {
-            extras.getString("prism.keys")?.split(',')?.mapNotNull { k -> Nav.entries.firstOrNull { it.name.equals(k.trim(), ignoreCase = true) } }
-                ?.forEach { graph.onKey(it) }
+            // prism.keys: keys in order; "hold" is OK held (a card's menu)
+            extras.getString("prism.keys")?.split(',')?.forEach { k ->
+                if (k.trim().equals("hold", ignoreCase = true)) {
+                    graph.onHold()
+                } else {
+                    Nav.entries.firstOrNull { it.name.equals(k.trim(), ignoreCase = true) }?.let { graph.onKey(it) }
+                }
+            }
             // prism.picture: the picture held behind Home (3: the test picture); -1 lets the Spotlight choose again
             // prism.type: text typed into the keyboard on show (Search's own, or the one over a page)
             extras.getString("prism.type")?.let { t -> (if (graph.screen == Screen.SEARCH) graph.search.keys else graph.keyboard).type(t) }
@@ -253,8 +259,44 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * OK held for [LONG_PRESS_MS] on a card opens its menu (the launcher's long press). Where a card is in focus, OK
+     * waits for its key to come up: let go sooner, it is a plain OK; held, the menu opens and the key coming up does
+     * nothing more. Everywhere else OK goes at once, as before.
+     */
+    private val holdHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var okDown = false
+    private var holdFired = false
+    private val holdRun = Runnable {
+        if (!okDown) return@Runnable
+        okDown = false
+        holdFired = true
+        if (!graph.onHold()) graph.onKey(Nav.OK)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
+        if (nav == Nav.OK) {
+            val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+            if (okDown || holdFired || (first && graph.canHold())) {
+                when (event.action) {
+                    KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) {
+                        okDown = true
+                        holdFired = false
+                        holdHandler.removeCallbacks(holdRun)
+                        holdHandler.postDelayed(holdRun, LONG_PRESS_MS)
+                    }
+                    KeyEvent.ACTION_UP -> {
+                        holdHandler.removeCallbacks(holdRun)
+                        val plain = okDown
+                        okDown = false
+                        holdFired = false
+                        if (plain) graph.onKey(Nav.OK)
+                    }
+                }
+                return true
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN) {
             // Back and Menu once per press; the arrows repeat while held
             if (event.repeatCount > 0 && (nav == Nav.BACK || nav == Nav.MENU || nav == Nav.OK)) return true
@@ -419,6 +461,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        /** The launcher's long press (MainActivity.handleSelect). */
+        const val LONG_PRESS_MS = 550L
         const val SET = "prism.set."
         val LAUNCHERS = listOf("com.prismtv.launcher", "com.prismtv.launcher.play")
         const val PERMISSION = "com.prismtv.permission.ACTIONS"

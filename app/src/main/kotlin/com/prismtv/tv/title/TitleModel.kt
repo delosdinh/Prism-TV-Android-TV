@@ -422,6 +422,20 @@ class TitleModel(
         }
     }
 
+    /** The card in focus for its long-press menu: an episode (with its show's numbers) or a More Like This title. */
+    fun held(): Title? {
+        if (seasonMenu || rateMenu) return null
+        val t = title ?: return null
+        return when (part) {
+            TitlePart.EPISODES -> episodes.getOrNull(at(TitlePart.EPISODES))
+            TitlePart.MORE -> t.recommendations.getOrNull(at(TitlePart.MORE))
+            else -> null
+        }
+    }
+
+    /** The episodes of the season on show before the one in focus (Mark earlier episodes as watched). */
+    fun episodesBefore(): List<Title> = episodes.take(at(TitlePart.EPISODES).coerceIn(0, episodes.size))
+
     /** Play on a film plays it; on a show, the first episode of its first season (the one Play's words name). */
     private fun playTitle(list: Boolean) {
         val t = title ?: return
@@ -454,6 +468,11 @@ class TitleModel(
             title = null
             close()
         }
+    }
+
+    companion object {
+        /** The words beside a rating of [n] (ratings_mine.WORDS). */
+        fun rateWords(n: Int): String = RATE_WORDS[n].orEmpty()
     }
 
     /** Play's words: Play, or for a show the first episode of its first season. */

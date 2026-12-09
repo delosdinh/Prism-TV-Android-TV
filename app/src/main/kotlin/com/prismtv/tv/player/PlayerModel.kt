@@ -268,9 +268,9 @@ class PlayerModel(
         handled.clear()
         nextUp = null
         outside = null
-        val here = progress().resumeAt(p.playing)
+        val here = if (p.fromStart) 0L else progress().resumeAt(p.playing)
         // this box's own place first; else where the account says it was stopped (a Continue Watching card)
-        resumePercent = if (here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
+        resumePercent = if (!p.fromStart && here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
         openCurrent(here)
     }
 
