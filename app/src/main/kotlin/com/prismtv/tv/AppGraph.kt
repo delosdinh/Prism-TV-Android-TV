@@ -142,10 +142,22 @@ class AppGraph(
         say = ::show,
         feed = ::feed,
         openTitle = { openTitle(it) },
+        openSearch = { openSearch() },
     )
 
+    /** Search, from the bar's last tab. Back returns to Home. */
+    val search = com.prismtv.tv.search.SearchModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = { screen = Screen.HOME })
+
+    fun openSearch() {
+        search.open()
+        screen = Screen.SEARCH
+    }
+
     /** A title's page, over Home. */
-    val title = TitleModel(motion, say = ::show, feed = ::feed, close = { screen = Screen.HOME })
+    val title = TitleModel(motion, say = ::show, feed = ::feed, close = { screen = titleFrom })
+
+    /** Where Back from a title's page goes: Home, or Search when it was opened from there. */
+    private var titleFrom = Screen.HOME
 
     /** OK on a card or More Info: a film's or a show's page (an episode opens its show's). */
     fun openTitle(t: Title) {
@@ -158,6 +170,7 @@ class AppGraph(
             show("Genre, service and collection pages come next.")
             return
         }
+        titleFrom = if (screen == Screen.SEARCH) Screen.SEARCH else Screen.HOME
         title.open(page)
         screen = Screen.TITLE
     }
@@ -272,6 +285,7 @@ class AppGraph(
         val used = when (screen) {
             Screen.ACCOUNTS -> accounts.onKey(k)
             Screen.TITLE -> title.onKey(k)
+            Screen.SEARCH -> search.onKey(k)
             Screen.HOME -> home.onKey(k)
             Screen.SETTINGS -> settings.onKey(k)
             Screen.SAMPLES -> samples.onKey(k)

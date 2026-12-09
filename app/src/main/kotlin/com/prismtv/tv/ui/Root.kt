@@ -63,6 +63,9 @@ fun PrismRoot(graph: AppGraph) {
                 AnimatedVisibility(graph.screen == Screen.SAMPLES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                     SamplesScreen(graph.samples)
                 }
+                AnimatedVisibility(graph.screen == Screen.SEARCH, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+                    SearchScreen(graph.search, home)
+                }
                 AnimatedVisibility(graph.screen == Screen.TITLE, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
                     TitleScreen(graph.title)
                 }
@@ -73,7 +76,7 @@ fun PrismRoot(graph: AppGraph) {
                 // blurred Settings background; over a Plain one or the samples they are tinted only.
                 val behind = when (graph.screen) {
                     Screen.HOME, Screen.CONTROL_CENTRE -> home
-                    Screen.SETTINGS, Screen.ACCOUNTS -> home.takeIf { look.settingsBackground != SettingsBackground.PLAIN }
+                    Screen.SETTINGS, Screen.ACCOUNTS, Screen.SEARCH -> home.takeIf { look.settingsBackground != SettingsBackground.PLAIN }
                     else -> null
                 }
                 CompositionLocalProvider(LocalBackdrop provides behind) {

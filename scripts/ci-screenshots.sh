@@ -147,6 +147,15 @@ shot "title-seasons"
 again --es prism.keys down,down
 sleep 1
 shot "title-cast"
+# Search (made-up titles): the keyboard, then results for what was typed, then the results focused
+fresh --es prism.sample on --es prism.action search
+shot "search-empty"
+again --es prism.type "or"
+sleep 2
+shot "search-results"
+again --es prism.keys up,up,up,up,right
+sleep 1
+shot "search-results-focus"
 # Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
 fresh --es prism.action home
 shot "home-nokey"

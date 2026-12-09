@@ -22,6 +22,17 @@ interface Feed {
 
     /** A season of a show, its episodes. */
     suspend fun episodes(show: Title, season: Int): List<Title> = emptyList()
+
+    /** Films and shows whose names match [text], the best first, films and shows taking turns (the add-on's mix). */
+    suspend fun search(text: String): List<Title> = emptyList()
+}
+
+/** Lists taken in turn (films and shows side by side), each title once. */
+fun mix(vararg lists: List<Title>): List<Title> {
+    val out = LinkedHashMap<String, Title>()
+    val longest = lists.maxOfOrNull { it.size } ?: 0
+    for (i in 0 until longest) for (l in lists) l.getOrNull(i)?.let { out.putIfAbsent(it.key, it) }
+    return out.values.toList()
 }
 
 /**
@@ -59,6 +70,12 @@ class TmdbFeed(
     override suspend fun details(t: Title): Title? = if (t.tmdb > 0) browse.details(t.kind, t.tmdb) else null
 
     override suspend fun episodes(show: Title, season: Int): List<Title> = browse.episodes(show, season)
+
+    override suspend fun search(text: String): List<Title> {
+        if (text.isBlank()) return emptyList()
+        val (movies, shows, _) = browse.searchAll(text.trim())
+        return mix(movies, shows)
+    }
 
     /** The row that feeds this hub's Spotlight ("off" for none): a hub's own pick, or Watch Now's ("main"). */
     fun spotlightSource(hub: String): String {

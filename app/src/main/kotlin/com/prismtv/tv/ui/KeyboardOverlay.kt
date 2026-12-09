@@ -73,13 +73,16 @@ private val DIGIT_H = 36.dp
 private val KEY_H = 44.dp
 private val UNIT = (PANEL_W - PAD * 2 - GAP * 9) / 10
 
-/** The keyboard over the page: its title, the text in a round field, and the keys. */
+/**
+ * The keyboard over the page: its title, the text in a round field, and the keys. [dim]: the page under it is
+ * darkened (not on the search page, whose results show above it). [lit]: the keys have the focus.
+ */
 @Composable
-fun KeyboardOverlay(kb: KeyboardModel) {
+fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true) {
     val ask = kb.ask ?: return
     val look = LocalLook.current
     val c = keyColours(look.glassLook)
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
+    Box(Modifier.fillMaxSize().then(if (dim) Modifier.background(Color.Black.copy(alpha = 0.35f)) else Modifier)) {
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).width(PANEL_W)) {
             PText(ask.title, 17.sp, FontWeight.Bold, Color.White, Modifier.padding(start = 6.dp), shadow = true)
             Spacer(Modifier.height(8.dp))
@@ -107,7 +110,7 @@ fun KeyboardOverlay(kb: KeyboardModel) {
                     Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
                         keys.forEachIndexed { i, k ->
                             if (k.inset > 0f) Spacer(Modifier.width(UNIT * k.inset - GAP / 2))
-                            KeyCap(kb, k, r == kb.row && i == kb.col, c, if (r == 0) DIGIT_H else KEY_H)
+                            KeyCap(kb, k, lit && r == kb.row && i == kb.col, c, if (r == 0) DIGIT_H else KEY_H, ask.doneLabel)
                         }
                     }
                 }
@@ -118,7 +121,7 @@ fun KeyboardOverlay(kb: KeyboardModel) {
 
 /** A key: its cap in its colour (the letters', the function keys' or Done's blue); white and grown while focused. */
 @Composable
-private fun KeyCap(kb: KeyboardModel, k: Key, focused: Boolean, c: KeyColours, h: Dp) {
+private fun KeyCap(kb: KeyboardModel, k: Key, focused: Boolean, c: KeyColours, h: Dp, doneLabel: String) {
     val grow by animateFloatAsState(if (focused) 1.14f else 1f, tween(140), label = "key")
     val w = UNIT * k.units + GAP * (k.units - 1f).coerceAtLeast(0f)
     val lit = k.kind == KeyKind.SHIFT && (kb.shift || kb.capsLock)
@@ -146,6 +149,7 @@ private fun KeyCap(kb: KeyboardModel, k: Key, focused: Boolean, c: KeyColours, h
             KeyKind.DELETE -> PIcon(Icons.AutoMirrored.Rounded.Backspace, ink, 20.dp)
             KeyKind.SHIFT -> PIcon(Icons.Rounded.KeyboardCapslock, ink, 21.dp)
             KeyKind.SPACE -> PText("space", 14.sp, FontWeight.Medium, ink)
+            KeyKind.DONE -> PText(doneLabel, 14.sp, FontWeight.SemiBold, ink, align = TextAlign.Center, scaled = false)
             else -> PText(kb.shown(k), if (k.kind == KeyKind.CHAR) 19.sp else 14.sp, if (k.kind == KeyKind.CHAR) FontWeight.Medium else FontWeight.SemiBold, ink, align = TextAlign.Center, scaled = false)
         }
     }

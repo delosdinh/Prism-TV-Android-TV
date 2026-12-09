@@ -54,6 +54,9 @@ object SampleFeed : Feed {
         return HubFeed(if (id == "watch" || id == "discover") (0 until 6).map { title(it) } else (3 until 9).map { title(it) }, rows)
     }
 
+    override suspend fun search(text: String): List<Title> =
+        if (text.isBlank()) emptyList() else (0 until 24).map { title(it) }.filter { it.title.contains(text.trim(), ignoreCase = true) }.distinctBy { it.title }
+
     private val PEOPLE = listOf("Ada North", "Sam Reyes", "June Park", "Theo Hale", "Mira Stone", "Oli Grant", "Bea Lowe", "Kit Moran")
 
     override suspend fun details(t: Title): Title {

@@ -14,7 +14,16 @@ enum class KeyKind { CHAR, SHIFT, DELETE, LAYER, SPACE, CLEAR, DONE }
 data class Key(val label: String, val kind: KeyKind = KeyKind.CHAR, val units: Float = 1f, val inset: Float = 0f)
 
 /** A request for text: the field's title, what is in it to start, and what to do with the text on Done. */
-data class TextAsk(val title: String, val text: String = "", val hint: String = "", val done: (String) -> Unit)
+data class TextAsk(
+    val title: String,
+    val text: String = "",
+    val hint: String = "",
+    /** The blue key's word (Search on the search page). */
+    val doneLabel: String = "Done",
+    /** The keyboard stays after the blue key (the search page's own keyboard). */
+    val stays: Boolean = false,
+    val done: (String) -> Unit,
+)
 
 /**
  * Prism TV's keyboard (the Kodi skin's, gen_keyboard.py, which follows the launcher's bottom keyboard): a row of
@@ -61,6 +70,11 @@ class KeyboardModel(private val motion: FocusMotion) {
 
     fun close() {
         ask = null
+    }
+
+    /** Text typed some other way (debug builds' `prism.type`, for CI's pictures). */
+    fun type(more: String) {
+        text += more
     }
 
     val rows: List<List<Key>>
@@ -140,7 +154,7 @@ class KeyboardModel(private val motion: FocusMotion) {
             }
             KeyKind.DONE -> {
                 val a = ask ?: return
-                close()
+                if (!a.stays) close()
                 a.done(text.trim())
             }
         }

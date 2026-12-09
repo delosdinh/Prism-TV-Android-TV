@@ -66,11 +66,11 @@ private val CARD_X = 15.dp
  * focused card stays on the screen as a Kodi list does (260 ms, cubic out). [lit]: the row has the focus.
  */
 @Composable
-internal fun HomeRow(row: FilledRow, cardAt: Int, firstAt: Int, lit: Boolean, modifier: Modifier = Modifier) {
+internal fun HomeRow(row: FilledRow, cardAt: Int, firstAt: Int, lit: Boolean, modifier: Modifier = Modifier, name: String = row.spec.title) {
     val size = cardSize(row.spec.shape)
     val scroll by animateDpAsState(-(size.step * firstAt), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "rowScroll")
     Box(modifier.fillMaxWidth()) {
-        PText(row.spec.title, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = HERO_X), shadow = true)
+        PText(name, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = HERO_X), shadow = true)
         Box(Modifier.offset(x = LIST_X + CARD_X + scroll, y = 33.dp)) {
             val from = (firstAt - 1).coerceAtLeast(0)
             val to = minOf(row.titles.size - 1, firstAt + HOME_FULL_MAX + 1)
