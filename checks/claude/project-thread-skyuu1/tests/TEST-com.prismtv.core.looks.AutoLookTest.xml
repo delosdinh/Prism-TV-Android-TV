@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.AutoLookTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-09T05:02:09.378Z" hostname="runnervm5g69j" time="0.031">
+<testsuite name="com.prismtv.core.looks.AutoLookTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-09T05:08:15.807Z" hostname="runnervm5g69j" time="0.028">
   <properties/>
-  <testcase name="theClockTimesTheWeatherTellsAreRead" classname="com.prismtv.core.looks.AutoLookTest" time="0.026"/>
+  <testcase name="theClockTimesTheWeatherTellsAreRead" classname="com.prismtv.core.looks.AutoLookTest" time="0.022"/>
   <testcase name="sunriseAndSunsetComeFromTheWeatherOrAreSevenAndSeven" classname="com.prismtv.core.looks.AutoLookTest" time="0.001"/>
   <testcase name="automaticIsLightFromSunriseToSunsetAndDarkOutside" classname="com.prismtv.core.looks.AutoLookTest" time="0.001"/>
-  <testcase name="theClockChangesTheColourOnlyAtAQuietMoment" classname="com.prismtv.core.looks.AutoLookTest" time="0.0"/>
+  <testcase name="theClockChangesTheColourOnlyAtAQuietMoment" classname="com.prismtv.core.looks.AutoLookTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
