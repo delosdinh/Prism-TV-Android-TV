@@ -31,12 +31,12 @@ def font(weight, size):
 
 
 # 1080p boxes on the emulator's pictures, and how much each is enlarged
-BAR_MID = ((330, 66, 790, 176), 2.0)      # Movies, TV Shows, Discover on the hub bar, over the test city
+BAR_MID = ((366, 66, 826, 176), 2.0)      # Movies, TV Shows, Discover on the hub bar, over the test city
 BAR_END = ((136, 68, 436, 174), 3.0)      # the bar's rounded left end
 ROWS = ((900, 236, 1840, 700), 0.96)      # a Settings page's rows (System tab)
 SWITCH = ((1560, 350, 1840, 570), 2.5)    # two switches: on (focused row) and off
-PANEL_A = ((90, 256, 930, 728), 1.07)     # a design sample's A panel
-PANEL_B = ((990, 256, 1830, 728), 1.07)   # and its B panel
+PANEL_A = ((94, 260, 926, 724), 1.08)     # a design sample's A panel (inside its frame)
+PANEL_B = ((994, 260, 1826, 724), 1.08)   # and its B panel
 
 # (number, title, app now ('A' / 'B' / 'A, your pick'), A line, B line, rows)
 # a row: (label or None, A picture, B picture, box)  -- pictures are file names without .png
@@ -132,7 +132,7 @@ LATER = [
      'Menu colour of its own; A: wider rows and a bright focused row with dark words.'),
     ('Pop-ups', 'B: a panel 92.5 % filled (over Home, on the menu\'s glass); A: frosted at 60 to 68 % over the Home '
      'picture blurred. Same size and corners. The update box today is a stand-in for both.'),
-    ('Keyboards, banners, the side menu', 'The same in both (Kodi copied the launcher\'s), so nothing to choose.'),
+    ('Keyboards and banners', 'The same in both (Kodi copied the launcher\'s), so nothing to choose.'),
 ]
 
 
@@ -211,7 +211,7 @@ def cover(items):
     lines = wrap(tmp, intro, f_s, W - 2 * SIDE)
     later_lines = []
     for t, text in LATER:
-        later_lines.append((t, wrap(tmp, text, f_r, W - 2 * SIDE - 330)))
+        later_lines.append((t, wrap(tmp, text, f_r, W - 2 * SIDE - 380)))
     h = 60 + 80 + 42 * len(lines) + 40 + 48 * len(items) + 90 + sum(42 * len(ls) + 16 for _, ls in later_lines) + 60
     img = Image.new('RGB', (W, h), BG)
     d = ImageDraw.Draw(img)
@@ -233,7 +233,7 @@ def cover(items):
     for t, ls in later_lines:
         d.text((SIDE, y), t, font=f_n, fill=INK)
         for i, line in enumerate(ls):
-            d.text((SIDE + 330, y + 42 * i), line, font=f_r, fill=SOFT)
+            d.text((SIDE + 380, y + 42 * i), line, font=f_r, fill=SOFT)
         y += 42 * len(ls) + 16
     return img
 
