@@ -67,7 +67,9 @@ object GlassRecipes {
         GlassLook.LIGHT to FrostedTokens(bar = Tint(0xE8EAF6, 0.62f), control = Tint(0x6E7488, 0.62f), pale = Tint(0xE8EAF6, 0.62f)),
         GlassLook.BALANCED to FrostedTokens(bar = Tint(0x666D94, 0.60f), control = Tint(0x666D94, 0.60f), pale = Tint(0x666D94, 0.60f)),
         GlassLook.DARK to FrostedTokens(bar = Tint(0x30343D, 0.62f), control = Tint(0x30343D, 0.62f), pale = Tint(0x30343D, 0.62f)),
-        GlassLook.CLEAR to FrostedTokens(bar = Tint(0xFFFFFF, 0.15f), control = Tint(0xFFFFFF, 0.15f), pale = Tint(0xFFFFFF, 0.15f)),
+        // Clear glass in Clear Frosted (Trung, 9 Dec 2026, on a card: "Make Clear Frosted a thin dark frost"): Frosted's
+        // dark frost at half its strength, so the steps read clear to opaque. The skin has white at 15 % here.
+        GlassLook.CLEAR to FrostedTokens(bar = Tint(0x30343D, 0.20f), control = Tint(0x30343D, 0.20f), pale = Tint(0x30343D, 0.20f)),
     )
 
     /** design.py GLASS[look]['edge']: the Liquid edge colour, also the Frosted ring's. */
