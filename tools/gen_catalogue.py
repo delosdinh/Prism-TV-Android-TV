@@ -106,6 +106,8 @@ def row_key(r):
     return r[1]
 
 
+# Symbols of the rows that exist only on Android (core's AndroidCatalogue.ANDROID_GLYPHS)
+ANDROID_ICONS = {'settings', 'badge', 'format_size', 'system_update'}
 ICONS_OUT = os.path.join(HERE, 'design', 'src', 'main', 'kotlin', 'com', 'prismtv', 'design', 'components', 'GlyphIcons.kt')
 
 
@@ -214,7 +216,7 @@ def main():
     top, bottom = SI.PAIRS[SI.DEFAULT[1]]
     out.append('    val defaultGlyph = Glyph(%s, 0x%s, 0x%s)' % (kt(SI.DEFAULT[0]), top, bottom))
     out.append('}')
-    icons = sorted({ic for ic, _p in seen.values()} | {ic for ic, _p in SI.GROUPS.values()} | {SI.DEFAULT[0]})
+    icons = sorted({ic for ic, _p in seen.values()} | {ic for ic, _p in SI.GROUPS.values()} | {SI.DEFAULT[0]} | ANDROID_ICONS)
     write_icons(icons)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w', encoding='utf-8') as fh:

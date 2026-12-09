@@ -38,21 +38,31 @@ object AndroidCatalogue {
         TextSize.entries.map { Choice(it.stored, it.title) }, visible = null, listed = false,
     )
 
+    /** Help lines that say something else on Android (Kodi reloads its skin for these; Android does not). */
+    private val ANDROID_HELP = mapOf(
+        "textsize" to "Makes the text in Prism TV smaller or larger, like Text Size on Apple TV.",
+    )
+
     /** Kodi's "Profile name and picture (Kodi: Profiles)" opens Prism TV's own profile editor here. */
     private fun adapt(row: Row): Row? = when (row) {
         is Row.Action -> when {
             row.action in KODI_ONLY -> null
             row.action == "kodi:ActivateWindow(profiles)" -> row.copy(action = "profiles", label = "Profile name and picture")
+            row.action in ANDROID_HELP -> row.copy(help = ANDROID_HELP.getValue(row.action))
             else -> row
         }
         is Row.Stored -> if (row.id in LATER_SETTINGS) null else row
         else -> row
     }
 
+    /** The GitHub edition's own updates (the Play edition hides this row: Google Play updates it). */
+    const val SOFTWARE_UPDATE = "software_update"
+
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
             Row.Action("android_settings", "Android TV settings", "Opens the box’s own settings: display, sound, network and apps.", null),
+            Row.Action(SOFTWARE_UPDATE, "Software update…", "Looks for a newer Prism TV and installs it after asking. Prism TV updates from its own page on GitHub.", null),
         ),
     )
 
@@ -69,6 +79,9 @@ object AndroidCatalogue {
     val switchMenus: Map<String, SwitchMenu> = Catalogue.switchMenus.mapValues { (_, m) ->
         m.copy(switches = m.switches.filter { it.id !in LEFT_OUT_SWITCHES })
     }
+
+    /** The menus of rows. */
+    val subMenus: Map<String, SubMenu> = Catalogue.subMenus - "youtube"
 
     /** Every stored setting: id -> default, the menus' switches and rows included. */
     val defaults: Map<String, String> = buildMap {
@@ -95,6 +108,7 @@ object AndroidCatalogue {
     /** Tiles for the rows that exist only on Android. */
     private val ANDROID_GLYPHS = mapOf(
         "action:android_settings" to Glyph("settings", 0x9C9CA3, 0x5E5E64),
+        "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x9C9CA3, 0x5E5E64),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),

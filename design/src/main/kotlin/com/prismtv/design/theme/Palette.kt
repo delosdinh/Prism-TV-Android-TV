@@ -1,0 +1,97 @@
+package com.prismtv.design.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import com.prismtv.core.looks.Appearance
+
+/**
+ * The colours of one System colour (Light, Balanced, Dark): Settings, pop-ups, keyboards, the source list. Values
+ * from the Kodi skin's design system (tools/design.py APPEARANCE, CLASSIC, GLASS; 0.99.112), which match the
+ * launcher's palettes where both have the token. Balanced counts as dark (white words).
+ */
+@Immutable
+data class PrismPalette(
+    val appearance: Appearance,
+    /** The page's own colour and the accent of its soft splashes. */
+    val background: Color,
+    val accent: Color,
+    /** A pop-up's panel: top and bottom of its faint gradient, at [panelAlpha]. */
+    val panelTop: Color,
+    val panelBottom: Color,
+    val panelAlpha: Float,
+    /** How much the screen behind a pop-up is dimmed. */
+    val dim: Float,
+    val text: Color,
+    val textSecondary: Color,
+    /** The open hub and a selection only; never a focus colour. */
+    val selection: Color,
+    /** A Settings row at rest (with its alpha). */
+    val rowIdle: Color,
+    /** The focused surface (top to bottom) and its words. */
+    val focusTop: Color,
+    val focusBottom: Color,
+    val focusText: Color,
+    /** A selected pill that is not focused, and its words. */
+    val selected: Color,
+    val selectedText: Color,
+    /** A switch: on (top to bottom), off, and off on a focused row. */
+    val switchOnTop: Color,
+    val switchOnBottom: Color,
+    val switchOff: Color,
+    val switchOffFocused: Color,
+    /** The edge light of glass in this look (the launcher's liquidEdge). */
+    val edge: Color,
+) {
+    val isDark: Boolean get() = appearance != Appearance.LIGHT
+}
+
+private fun c(rgb: Long, alpha: Float = 1f): Color = Color(0xFF000000L or rgb).copy(alpha = alpha)
+
+object Palettes {
+    val Light = PrismPalette(
+        appearance = Appearance.LIGHT,
+        background = c(0xD6D9E8), accent = c(0xB8C5E3),
+        panelTop = c(0xE9ECF3), panelBottom = c(0xDFE2EB), panelAlpha = 0.925f, dim = 0.30f,
+        text = c(0x161923), textSecondary = c(0x626879), selection = c(0x007AFF),
+        rowIdle = c(0xF5F6FA, 0.50f),
+        focusTop = c(0xFFFFFF), focusBottom = c(0xF5F6FA), focusText = c(0x11131A),
+        selected = c(0xFFFFFF, 0.62f), selectedText = c(0x161923),
+        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x8E96AC, 0.46f), switchOffFocused = c(0x7C8296, 0.42f),
+        edge = c(0xFFFFFF),
+    )
+
+    val Balanced = PrismPalette(
+        appearance = Appearance.BALANCED,
+        background = c(0x454B76), accent = c(0x71628E),
+        panelTop = c(0x7E82AC), panelBottom = c(0x70749E), panelAlpha = 0.925f, dim = 0.35f,
+        text = c(0xF4F4FA), textSecondary = c(0xC4C7DE), selection = c(0x0A84FF),
+        rowIdle = c(0x8A90BC, 0.42f),
+        focusTop = c(0xF2F2F7), focusBottom = c(0xDADCF0), focusText = c(0x181B30),
+        selected = c(0xDADCF0, 0.34f), selectedText = c(0xF4F4FA),
+        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x4E5378, 0.70f), switchOffFocused = c(0x7C8296, 0.42f),
+        edge = c(0xD8D9F5),
+    )
+
+    val Dark = PrismPalette(
+        appearance = Appearance.DARK,
+        background = c(0x101319), accent = c(0x292E39),
+        panelTop = c(0x353942), panelBottom = c(0x2B2F38), panelAlpha = 0.925f, dim = 0.45f,
+        text = c(0xF5F5F7), textSecondary = c(0xA1A5AF), selection = c(0x0A84FF),
+        rowIdle = c(0x454951, 0.50f),
+        focusTop = c(0xF2F2F7), focusBottom = c(0xE4E5E9), focusText = c(0x111318),
+        selected = c(0xE4E5E9, 0.26f), selectedText = c(0xF5F5F7),
+        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x3A3D45, 0.85f), switchOffFocused = c(0x7C8296, 0.42f),
+        edge = c(0xA5AEC8),
+    )
+
+    fun of(a: Appearance): PrismPalette = when (a) {
+        Appearance.LIGHT -> Light
+        Appearance.BALANCED -> Balanced
+        Appearance.DARK -> Dark
+    }
+}
+
+/** A colour from the core's 0xRRGGBB and alpha. */
+fun tint(rgb: Int, alpha: Float): Color = Color(0xFF000000.toInt() or rgb).copy(alpha = alpha.coerceIn(0f, 1f))
+
+fun com.prismtv.core.looks.Tint.color(): Color = tint(rgb, alpha)

@@ -1,0 +1,344 @@
+package com.prismtv.tv.settings
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.looks.MaterialColour
+import com.prismtv.core.looks.MaterialDesign
+import com.prismtv.core.looks.MenuColour
+import com.prismtv.core.looks.SettingsBackground
+import com.prismtv.core.looks.SystemColour
+import com.prismtv.core.looks.TextSize
+import com.prismtv.core.settings.AndroidCatalogue
+import com.prismtv.core.settings.Choice
+import com.prismtv.core.settings.Glyph
+import com.prismtv.core.settings.Group
+import com.prismtv.core.settings.Row
+import com.prismtv.core.settings.SettingsStore
+import com.prismtv.core.settings.SubMenuItem
+import com.prismtv.tv.Nav
+
+/** One step of a slider page: its stored value, name and the line under the preview. */
+data class StepItem(val stored: String, val title: String, val note: String)
+
+/**
+ * The slider pages with a preview (the Kodi add-on's prismtv/steps.py and textsize.py): Left and Right move the
+ * knob, OK or Back keep the step it is on. Here the step applies as the knob moves, so the page and its preview
+ * show it at once.
+ */
+enum class StepsKind(val title: String, val blurb: String, val first: String, val last: String) {
+    COLOUR("System colour", "The colour of Settings, pop-ups, the source list and the keyboard.", "Light", "Automatic"),
+    MATERIAL("Material design", "How see-through the bar, the buttons and the pills are.", "Clear", "Opaque"),
+    MATCOLOUR("Material colour", "The colour of the bar, the buttons and the pills.", "System", "Clear"),
+    BACKDROP("Settings background", "What Settings and the pages like it stand on.", "Plain", "See-through"),
+    MENUCOLOUR("Menu colour", "The colour of the menu a long press opens.", "System", "Clear"),
+    TEXTSIZE("Text size", "Prism TV will adjust its text to the size you choose below.", "A", "A");
+
+    val items: List<StepItem>
+        get() = when (this) {
+            COLOUR -> SystemColour.entries.map { StepItem(it.stored, it.title, it.note) }
+            MATERIAL -> MaterialDesign.entries.map { StepItem(it.stored, it.title, it.note) }
+            MATCOLOUR -> MaterialColour.entries.map { StepItem(it.stored, it.title, it.note) }
+            BACKDROP -> SettingsBackground.entries.map { StepItem(it.stored, it.title, it.note) }
+            MENUCOLOUR -> MenuColour.STEPS.map { StepItem(it.stored, it.title, it.note) }
+            TEXTSIZE -> TextSize.entries.map { StepItem(it.stored, it.title, "") }
+        }
+
+    companion object {
+        /** The add-on's actions that open these pages. */
+        fun forAction(action: String): StepsKind? = when (action) {
+            "colour_page" -> COLOUR
+            "material_page" -> MATERIAL
+            "matcolour_page" -> MATCOLOUR
+            "backdrop_page" -> BACKDROP
+            "menucolour_page" -> MENUCOLOUR
+            "textsize" -> TEXTSIZE
+            else -> null
+        }
+    }
+}
+
+/** What Settings shows: the tabs and their rows, or a page opened from a row. */
+sealed interface Page {
+    data object Main : Page
+
+    /** A list of choices for a row (a list setting, or a number's values); the chosen one has a tick. */
+    data class Choices(val id: String, val title: String, val choices: List<Choice>) : Page
+
+    /** A menu of switches (Hubs and pages, Spotlight titles...). */
+    data class Switches(val menu: String) : Page
+
+    /** A menu of rows. */
+    data class Sub(val menu: String) : Page
+
+    data class Steps(val kind: StepsKind) : Page
+}
+
+/** A row on the Main page, with the group it is in (the heading above it when it is the group's first). */
+data class Entry(val row: Row, val group: Group, val headed: Boolean)
+
+/**
+ * Settings, tvOS 27's layout as the Kodi skin has it: tabs along the top, the focused row's tile and what it does on
+ * the left, the rows on the right. Lists wrap; Back on a row goes to the tabs; Back on the tabs closes Settings.
+ * Settings reopens on the page it was on. Keys come in through [onKey]; nothing here draws.
+ */
+class SettingsModel(
+    private val store: SettingsStore,
+    /** Runs an action Settings does not handle itself; returns false where it is not built yet. */
+    private val runAction: (String) -> Boolean,
+    private val close: () -> Unit,
+    /** Actions this edition leaves out (the Play edition: Software update). */
+    private val hiddenActions: Set<String> = emptySet(),
+) {
+    val tabs = AndroidCatalogue.tabs
+
+    var tab by mutableIntStateOf(0)
+        private set
+
+    /** Focus on the tabs (true) or on the rows. */
+    var onTabs by mutableStateOf(true)
+        private set
+
+    private val rowAt = mutableStateMapOf<Int, Int>()
+    val stack = mutableStateListOf<Page>(Page.Main)
+
+    /** Focus on a list page (choices, switches, a menu). */
+    var listAt by mutableIntStateOf(0)
+        private set
+
+    /** The step a slider page's knob is on. */
+    var stepAt by mutableIntStateOf(0)
+        private set
+
+    /** A line shown for a moment at the bottom (something not built yet, typing that needs the keyboard). */
+    var notice by mutableStateOf<String?>(null)
+
+    /** Bumped on every notice, so the same line shown twice still stays its full time. */
+    var noticeTick by mutableIntStateOf(0)
+        private set
+
+    val page: Page get() = stack.last()
+
+    private fun value(id: String) = store[id]
+
+    /** The rows of a tab that show now, with their groups. */
+    fun entries(t: Int = tab): List<Entry> =
+        AndroidCatalogue.shown(tabs[t], store.reader()).flatMap { (group, rows) ->
+            rows.filter { (it as? Row.Action)?.action !in hiddenActions }
+                .mapIndexed { i, r -> Entry(r, group, headed = i == 0) }
+        }
+
+    fun rowFocus(): Int = (rowAt[tab] ?: 0).coerceIn(0, (entries().size - 1).coerceAtLeast(0))
+
+    fun focusedEntry(): Entry? = if (onTabs) null else entries().getOrNull(rowFocus())
+
+    fun glyphOf(e: Entry): Glyph = AndroidCatalogue.glyph(e.row, e.group.label)
+
+    /** What a row shows on its right. */
+    fun valueOf(row: Row): String? = when (row) {
+        is Row.Pick -> row.nameOf(value(row.id))
+        is Row.Number -> value(row.id)
+        is Row.Text -> when {
+            value(row.id).isEmpty() -> "Not set"
+            row.secret -> "Set"
+            else -> value(row.id)
+        }
+        else -> null
+    }
+
+    fun toggleOf(row: Row): Boolean? = (row as? Row.Toggle)?.let { value(it.id) == "true" }
+
+    fun opensPage(row: Row): Boolean = row is Row.SwitchMenu || row is Row.SubMenu ||
+        (row is Row.Action && row.label.endsWith("…"))
+
+    // ---------------------------------------------------------------------------------------------- keys
+
+    fun onKey(k: Nav): Boolean {
+        when (val p = page) {
+            Page.Main -> main(k)
+            is Page.Choices -> choices(k, p)
+            is Page.Switches -> switches(k, p)
+            is Page.Sub -> sub(k, p)
+            is Page.Steps -> steps(k, p)
+        }
+        return true
+    }
+
+    private fun main(k: Nav) {
+        if (onTabs) {
+            when (k) {
+                Nav.LEFT -> tab = (tab - 1 + tabs.size) % tabs.size
+                Nav.RIGHT -> tab = (tab + 1) % tabs.size
+                Nav.DOWN, Nav.OK -> if (entries().isNotEmpty()) onTabs = false
+                Nav.BACK -> close()
+                else -> Unit
+            }
+            return
+        }
+        val list = entries()
+        if (list.isEmpty()) {
+            onTabs = true
+            return
+        }
+        val at = rowFocus()
+        when (k) {
+            Nav.UP -> rowAt[tab] = (at - 1 + list.size) % list.size
+            Nav.DOWN -> rowAt[tab] = (at + 1) % list.size
+            Nav.OK -> activate(list[at].row)
+            Nav.BACK -> onTabs = true
+            else -> Unit
+        }
+    }
+
+    private fun push(p: Page, focus: Int = 0) {
+        stack.add(p)
+        listAt = focus
+    }
+
+    private fun pop() {
+        if (stack.size > 1) stack.removeAt(stack.size - 1)
+        listAt = 0
+    }
+
+    fun show(text: String) {
+        notice = text
+        noticeTick++
+    }
+
+    private fun activate(row: Row) {
+        when (row) {
+            is Row.Toggle -> store.set(row.id, value(row.id) != "true")
+            is Row.Pick -> push(Page.Choices(row.id, row.label, row.choices), row.choices.indexOfFirst { it.value == value(row.id) }.coerceAtLeast(0))
+            is Row.Number -> {
+                val values = (row.min..row.max step row.step.coerceAtLeast(1)).map { Choice(it.toString(), it.toString()) }
+                push(Page.Choices(row.id, row.label, values), values.indexOfFirst { it.value == value(row.id) }.coerceAtLeast(0))
+            }
+            is Row.Text -> show("Typing comes with Prism TV’s keyboard, in a later step.")
+            is Row.SwitchMenu -> push(Page.Switches(row.menu))
+            is Row.SubMenu -> push(Page.Sub(row.menu))
+            is Row.Action -> action(row.action)
+            is Row.Status -> Unit
+        }
+    }
+
+    private fun action(name: String) {
+        val kind = StepsKind.forAction(name)
+        if (kind != null) {
+            openSteps(kind)
+            return
+        }
+        if (!runAction(name)) show("This part of Prism TV comes in a later step.")
+    }
+
+    fun openSteps(kind: StepsKind) {
+        stack.add(Page.Steps(kind))
+        val stored = when (kind) {
+            StepsKind.COLOUR -> value(SystemColour.ID)
+            StepsKind.MATERIAL -> value(MaterialDesign.ID)
+            StepsKind.MATCOLOUR -> value(MaterialColour.ID)
+            StepsKind.BACKDROP -> value(SettingsBackground.ID)
+            StepsKind.MENUCOLOUR -> MenuColour.stepFor(MenuColour.of(value(MenuColour.ID)), MaterialColour.of(value(MaterialColour.ID))).stored
+            StepsKind.TEXTSIZE -> value(TextSize.ID)
+        }
+        stepAt = kind.items.indexOfFirst { it.stored == stored }.coerceAtLeast(0)
+    }
+
+    private fun applyStep(kind: StepsKind, item: StepItem) {
+        when (kind) {
+            StepsKind.COLOUR -> store[SystemColour.ID] = item.stored
+            StepsKind.MATERIAL -> store[MaterialDesign.ID] = item.stored
+            StepsKind.MATCOLOUR -> store[MaterialColour.ID] = item.stored
+            StepsKind.BACKDROP -> store.setSettingsBackground(item.stored)
+            StepsKind.MENUCOLOUR -> store[MenuColour.ID] = item.stored
+            StepsKind.TEXTSIZE -> store[TextSize.ID] = item.stored
+        }
+    }
+
+    private fun steps(k: Nav, p: Page.Steps) {
+        val items = p.kind.items
+        when (k) {
+            Nav.LEFT, Nav.RIGHT -> {
+                val next = (stepAt + if (k == Nav.LEFT) -1 else 1).coerceIn(0, items.size - 1)
+                if (next != stepAt) {
+                    stepAt = next
+                    applyStep(p.kind, items[next])
+                }
+            }
+            Nav.OK, Nav.BACK -> pop()
+            else -> Unit
+        }
+    }
+
+    private fun choices(k: Nav, p: Page.Choices) {
+        val n = p.choices.size
+        when (k) {
+            Nav.UP -> listAt = (listAt - 1 + n) % n
+            Nav.DOWN -> listAt = (listAt + 1) % n
+            Nav.OK -> {
+                store[p.id] = p.choices[listAt].value
+                pop()
+            }
+            Nav.BACK -> pop()
+            else -> Unit
+        }
+    }
+
+    /** The switches of a menu that show now: a switch whose parent is off hides. */
+    fun switchesOf(p: Page.Switches) = AndroidCatalogue.switchMenus[p.menu]?.switches.orEmpty()
+        .filter { s -> s.parent == null || value(s.parent) == "true" }
+
+    private fun switches(k: Nav, p: Page.Switches) {
+        val list = switchesOf(p)
+        if (list.isEmpty()) {
+            if (k == Nav.BACK || k == Nav.OK) pop()
+            return
+        }
+        val n = list.size
+        when (k) {
+            Nav.UP -> listAt = (listAt - 1 + n) % n
+            Nav.DOWN -> listAt = (listAt + 1) % n
+            Nav.OK -> {
+                val s = list[listAt.coerceIn(0, n - 1)]
+                store.set(s.id, value(s.id) != "true")
+                listAt = listAt.coerceIn(0, switchesOf(p).size - 1)
+            }
+            Nav.BACK -> pop()
+            else -> Unit
+        }
+    }
+
+    fun itemsOf(p: Page.Sub): List<SubMenuItem> = AndroidCatalogue.subMenus[p.menu]?.items.orEmpty()
+
+    private fun sub(k: Nav, p: Page.Sub) {
+        val list = itemsOf(p)
+        if (list.isEmpty()) {
+            if (k == Nav.BACK || k == Nav.OK) pop()
+            return
+        }
+        val n = list.size
+        when (k) {
+            Nav.UP -> listAt = (listAt - 1 + n) % n
+            Nav.DOWN -> listAt = (listAt + 1) % n
+            Nav.OK -> when (val item = list[listAt]) {
+                is SubMenuItem.Pick -> push(Page.Choices(item.id, item.label, item.choices), item.choices.indexOfFirst { it.value == value(item.id) }.coerceAtLeast(0))
+                is SubMenuItem.Switch -> store.set(item.id, value(item.id) != "true")
+                is SubMenuItem.Action -> action(item.action)
+            }
+            Nav.BACK -> pop()
+            else -> Unit
+        }
+    }
+
+    /** Opens Settings on a tab or a slider page (from the launcher's Control Centre, or CI's pictures). */
+    fun openAt(tabName: String?, steps: StepsKind?) {
+        tabName?.let { name -> tabs.indexOfFirst { it.name.equals(name, ignoreCase = true) }.takeIf { it >= 0 }?.let { tab = it } }
+        if (steps != null) {
+            while (stack.size > 1) stack.removeAt(stack.size - 1)
+            onTabs = false
+            openSteps(steps)
+        }
+    }
+}

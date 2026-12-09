@@ -96,6 +96,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "subtitles" -> Icons.Rounded.Subtitles
     "swap_vert" -> Icons.Rounded.SwapVert
     "sync" -> Icons.Rounded.Sync
+    "system_update" -> Icons.Rounded.SystemUpdate
     "text_fields" -> Icons.Rounded.TextFields
     "timelapse" -> Icons.Rounded.Timelapse
     "timer" -> Icons.Rounded.Timer
