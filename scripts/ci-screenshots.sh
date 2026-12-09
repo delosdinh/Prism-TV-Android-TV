@@ -194,6 +194,18 @@ for look in dark:dark light:light; do
   sleep 0.6
   shot "menu-card-${look##*:}"
 done
+# The Upcoming calendar (made-up titles): the days in Dark and Light, a day's "+N more" focused, its whole-day list
+for look in dark:dark light:light; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.sample on --es prism.action upcoming
+  sleep 2
+  shot "upcoming-${look##*:}"
+done
+again --es prism.keys right,right,down,down,down
+sleep 0.6
+shot "upcoming-more"
+again --es prism.keys ok
+sleep 0.6
+shot "upcoming-day"
 # The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
 fresh --es prism.sample on --es prism.action sources
 sleep 1.5

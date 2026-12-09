@@ -47,6 +47,8 @@ class HomeModel(
     private val openTitle: (Title) -> Unit = { say("Title pages come next.") },
     /** OK on Search. */
     private val openSearch: () -> Unit = { say("Search comes next.") },
+    /** OK (or Down) on a tab that is a page, not rows (Upcoming): opens it and answers true. */
+    private val openPage: (String) -> Boolean = { false },
     /**
      * Play (or OK on a card of Continue Watching or an episode, as the add-on's cards do): plays it, from where it
      * was stopped. False when it can't be played from here (the title's page opens instead).
@@ -248,8 +250,8 @@ class HomeModel(
                 area = HomeArea.CAPSULE
                 motion.moved(1f, 0f)
             }
-            Nav.DOWN -> down()
-            Nav.OK -> if (hubs[barAt].id == SEARCH) openSearch() else down()
+            Nav.DOWN -> if (!openPage(hubs[barAt].id)) down()
+            Nav.OK -> if (hubs[barAt].id == SEARCH) openSearch() else if (!openPage(hubs[barAt].id)) down()
             Nav.BACK -> back()
             else -> Unit
         }

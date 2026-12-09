@@ -236,6 +236,7 @@ class AppGraph(
         feed = ::feed,
         openTitle = { openTitle(it) },
         openSearch = { openSearch() },
+        openPage = ::openPage,
         playCard = ::playCard,
         playSpot = { playSpot(it) },
     )
@@ -250,6 +251,22 @@ class AppGraph(
         },
     )
 
+    /**
+     * OK on a bar tab that is a page, not rows: Upcoming opens its calendar. The hubs not built yet in the app say so.
+     * False for a tab with rows.
+     */
+    private fun openPage(id: String): Boolean = when (id) {
+        "upcoming" -> {
+            openUpcoming()
+            true
+        }
+        in LATER_HUBS -> {
+            show("${LATER_HUBS[id]} comes in a later step.")
+            true
+        }
+        else -> false
+    }
+
     fun openSearch() {
         search.open()
         screen = Screen.SEARCH
@@ -262,6 +279,45 @@ class AppGraph(
         actions = titleActions(),
         trailer = { playTrailer(it) },
     )
+
+    /** The Upcoming calendar (the bar's Upcoming tab): Back returns to Home, Back from a title's page to the calendar. */
+    val upcoming = com.prismtv.tv.upcoming.UpcomingModel(
+        motion,
+        gather = { upcomingCards() },
+        openTitle = { openTitle(it) },
+        dayList = { heading, rows -> pop.show(rows.map { (words, run) -> PopRow.of(words, run) }, heading = heading) },
+        close = { screen = Screen.HOME },
+        background = background,
+    )
+
+    fun openUpcoming() {
+        trail.clear()
+        browseFrom = Screen.HOME
+        upcoming.open()
+        screen = Screen.UPCOMING
+    }
+
+    /**
+     * The calendar's titles (upcoming.gather): the made-up ones in debug pictures; nothing without a TMDb key; else
+     * the shows you watch and the watchlist, asked of TMDb.
+     */
+    private suspend fun upcomingCards(): List<com.prismtv.core.sync.UpcomingCard> {
+        if (sampleTitles) return sampleUpcoming()
+        val b = browse ?: return emptyList()
+        if (tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return emptyList()
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.prismtv.core.sync.Upcoming(watchData, b, watchlist = { runCatching { writes.readWatchlist() }.getOrNull() ?: watchlistKeys }).gather()
+        }
+    }
+
+    private fun sampleUpcoming(): List<com.prismtv.core.sync.UpcomingCard> {
+        val day = java.time.LocalDate.now()
+        val airs = listOf("S2 E5", "S1 E1 · Coming Soon", "Film", "S4 E1 · New Season", "S3 E9", "Film", "S1 E3", "S2 E2", "Film", "S5 E6", "S1 E8", "S2 E1 · New Season")
+        val gaps = listOf(0L, 0L, 1L, 2L, 2L, 2L, 2L, 3L, 6L, 9L, 15L, 34L)
+        return com.prismtv.core.sync.UpcomingCalendar.sorted(
+            gaps.mapIndexed { i, g -> com.prismtv.core.sync.UpcomingCard(SampleFeed.title(i), day.plusDays(g).toString(), airs[i]) },
+        )
+    }
 
     /** A browse page: a genre's, a streaming service's, a collection's or a person's. */
     val folder = com.prismtv.tv.folder.FolderModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = ::browseBack)
@@ -279,6 +335,7 @@ class AppGraph(
         when (screen) {
             Screen.TITLE -> title.keep().let { k -> trail += { title.restore(k); screen = Screen.TITLE } }
             Screen.FOLDER -> folder.keep().let { k -> trail += { folder.restore(k); screen = Screen.FOLDER } }
+            Screen.UPCOMING -> trail += { screen = Screen.UPCOMING }
             else -> {
                 trail.clear()
                 browseFrom = if (screen == Screen.SEARCH) Screen.SEARCH else Screen.HOME
@@ -1327,6 +1384,7 @@ class AppGraph(
             Screen.SOURCES -> sources.onKey(k)
             Screen.PLAYER -> player.onKey(k)
             Screen.PARTY -> party.onKey(k)
+            Screen.UPCOMING -> upcoming.onKey(k)
         }
         return used
     }
@@ -1471,6 +1529,9 @@ class AppGraph(
         const val MY_RATINGS = "my_ratings"
 
         /** An episode's plot longer than its card's three lines: its menu offers the full synopsis. */
+        /** Hubs the app does not fill yet (the add-on's Music, Servers, IPTV and Photos pages). */
+        private val LATER_HUBS = mapOf("music" to "Music", "servers" to "Servers", "iptv" to "IPTV", "photos" to "Photos")
+
         const val SYNOPSIS_CUT = 140
 
         /** How often the launcher's cards are handed over again while the app is open. */

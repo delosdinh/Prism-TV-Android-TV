@@ -240,6 +240,7 @@ class MainActivity : ComponentActivity() {
             "cc" -> graph.openControlCentre()
             "accounts" -> graph.openAccounts()
             "search" -> graph.openSearch()
+            "upcoming" -> graph.openUpcoming()
         }
         if (BuildConfig.DEBUG) {
             // prism.keys: keys in order; "hold" is OK held (a card's menu)
