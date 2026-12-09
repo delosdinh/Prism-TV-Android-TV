@@ -1,0 +1,1312 @@
+--------- beginning of main
+12-09 03:38:00.751 W/Role    (  860): Cannot get ApplicationInfo for default holder: com.android.messaging
+12-09 03:38:00.753 W/VerdictProvider( 1129): response is invalid 4 [CONTEXT service_id=257 ]
+--------- beginning of system
+12-09 03:38:00.754 W/TextServicesManagerService(  487): no available spell checker services found
+12-09 03:38:00.756 W/Searchables(  487): No web search activity found
+12-09 03:38:00.760 W/Role    (  860): Cannot get ApplicationInfo for default holder: com.google.android.gms.supervision
+12-09 03:38:00.774 W/Role    (  860): Cannot get ApplicationInfo for default holder: com.android.gallery3d
+12-09 03:38:00.792 W/katniss_search_SearchServiceCore( 1830): Abort, client detached.
+12-09 03:38:00.815 E/SettingsToPropertiesMapper(  487): key=persist.device_config.storage_native_boot.transcode_compat_manifest value=com.yelp.android,0,com.yy.biu,0,com.groupme.android,0,air.tv.douyu.android,0,com.baidu.mbaby,0,com.vlocker.locker,0,com.znxh.hyhuo,0,com.yixia.xiaokaxiu,0 exceeds system property max length.
+12-09 03:38:00.833 E/BackupHelper(  860): Could not parse delayed permissions
+12-09 03:38:00.833 E/BackupHelper(  860): java.io.FileNotFoundException: /data/user_de/0/com.google.android.permissioncontroller/files/delayed_restore_permissions.xml: open failed: ENOENT (No such file or directory)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at libcore.io.IoBridge.open(IoBridge.java:574)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at java.io.FileInputStream.<init>(FileInputStream.java:160)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at android.app.ContextImpl.openFileInput(ContextImpl.java:745)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at com.android.permissioncontroller.permission.service.BackupHelper.restoreDelayedState(BackupHelper.java:409)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.onRestoreDelayedRuntimePermissionsBackup(PermissionControllerServiceImpl.java:426)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.lambda$onApplyStagedRuntimePermissionBackup$4(PermissionControllerServiceImpl.java:420)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl.$r8$lambda$tLRxnveBSElsWBMXSZfvxMhS6zQ(PermissionControllerServiceImpl.java:0)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at com.android.permissioncontroller.permission.service.PermissionControllerServiceImpl$$ExternalSyntheticLambda10.run(R8$$SyntheticClass:0)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at android.os.AsyncTask$SerialExecutor$1.run(AsyncTask.java:305)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:00.833 E/BackupHelper(  860): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at libcore.io.Linux.open(Native Method)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:274)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at libcore.io.ForwardingOs.open(ForwardingOs.java:563)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at android.app.ActivityThread$AndroidOs.open(ActivityThread.java:8063)
+12-09 03:38:00.833 E/BackupHelper(  860): 	at libcore.io.IoBridge.open(IoBridge.java:560)
+12-09 03:38:00.833 E/BackupHelper(  860): 	... 11 more
+12-09 03:38:00.883 E/libprocessgroup(  487): No such cgroup attribute: /sys/fs/cgroup/uid_10122/cgroup.freeze
+12-09 03:38:00.883 W/libprocessgroup(  487): Failed to apply Frozen process profile: No such file or directory
+12-09 03:38:00.889 W/Finsky  ( 2662): [2] qyv.a(70): SU: Ignoring dms [isDmEnabled=false, isDmThrottled=false]
+12-09 03:38:00.890 E/libprocessgroup(  487): No such cgroup attribute: /sys/fs/cgroup/uid_10122/cgroup.freeze
+12-09 03:38:00.890 W/libprocessgroup(  487): Failed to apply Unfrozen process profile: No such file or directory
+12-09 03:38:00.938 E/libprocessgroup(  487): No such cgroup attribute: /sys/fs/cgroup/uid_4294877418/cgroup.freeze
+12-09 03:38:00.938 W/libprocessgroup(  487): Failed to apply Frozen process profile: No such file or directory
+12-09 03:38:00.939 E/libprocessgroup(  487): No such cgroup attribute: /sys/fs/cgroup/uid_4294877418/cgroup.freeze
+12-09 03:38:00.939 W/libprocessgroup(  487): Failed to apply Unfrozen process profile: No such file or directory
+12-09 03:38:00.974 W/Finsky  ( 2662): [2] pti.q(133): Clipping override deadline to PT168H from PT806400H
+12-09 03:38:00.974 W/Finsky  ( 2662): [2] pti.q(133): Clipping override deadline to PT168H from PT806400H
+12-09 03:38:00.978 W/SystemServiceRegistry( 1129): No service published for: contexthub
+12-09 03:38:00.994 W/JobScheduler(  487): Job didn't exist in JobStore: fbaa8cd #u0a82/-43 com.google.android.katniss/com.google.android.apps.gsa.tasks.BackgroundTasksJobService
+12-09 03:38:01.058 W/ActivityTaskManager(  487): callingPackage for (uid=2000, pid=3155) has no WPC
+12-09 03:38:01.067 E/CellBroadcastUtils(  487): getDefaultCellBroadcastReceiverPackageName: no package found
+12-09 03:38:01.094 W/System  (  487): A resource failed to call close. 
+12-09 03:38:01.153 W/ActivityManager(  487): Slow operation: 75ms so far, now at startProcess: returned from zygote!
+12-09 03:38:01.167 W/ActivityManager(  487): Slow operation: 89ms so far, now at startProcess: done updating battery stats
+12-09 03:38:01.167 W/ActivityManager(  487): Slow operation: 89ms so far, now at startProcess: building log message
+12-09 03:38:01.167 W/ActivityManager(  487): Slow operation: 89ms so far, now at startProcess: starting to update pids map
+12-09 03:38:01.167 W/ActivityManager(  487): Slow operation: 89ms so far, now at startProcess: done updating pids map
+12-09 03:38:01.302 W/SystemServiceRegistry( 2799): No service published for: persistent_data_block
+12-09 03:38:01.323 W/ng:quick_launch( 3168): Unexpected CPU variant for x86: x86.
+12-09 03:38:01.323 W/ng:quick_launch( 3168): Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-09 03:38:01.301 W/binder:2799_3( 2799): type=1400 audit(0.0:18): avc:  denied  { read } for  name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=292 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-09 03:38:01.331 W/com.prismtv.tv( 3169): Unexpected CPU variant for x86: x86.
+12-09 03:38:01.331 W/com.prismtv.tv( 3169): Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-09 03:38:01.337 E/ng:quick_launch( 3168): Not starting debugger since process cannot load the jdwp agent.
+12-09 03:38:01.349 W/SystemServiceRegistry( 1830): No service published for: hdmi_control
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:2)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:01.363 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:7)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:01.369 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at llj.d(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at llf.a(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at llf.k(PG:1)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:20)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:01.374 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:01.388 W/libc    ( 2799): Access denied finding property "persist.adb.tls_server.enable"
+12-09 03:38:01.385 W/binder:2799_3( 2799): type=1400 audit(0.0:19): avc:  denied  { read } for  name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=59 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-09 03:38:01.398 E/WorkSourceUtil( 1479): Could not find package: com.google.android.gms.westworld
+12-09 03:38:01.402 W/libc    ( 2799): Access denied finding property "service.adb.tls.port"
+12-09 03:38:01.441 W/Looper  (  487): Slow dispatch took 154ms main h=android.os.Handler c=com.android.server.PackageWatchdog$$ExternalSyntheticLambda2@e91b323 m=0
+12-09 03:38:01.461 W/TextServicesManagerService(  487): no available spell checker services found
+12-09 03:38:01.461 W/Searchables(  487): No web search activity found
+12-09 03:38:01.490 W/ziparchive( 3169): Unable to open '/data/app/~~CfWJRJyUbKsY2QVYVJDpog==/com.prismtv.tv-fypCotBN6ThD9nCuQ6vQxg==/base.dm': No such file or directory
+12-09 03:38:01.490 W/ziparchive( 3169): Unable to open '/data/app/~~CfWJRJyUbKsY2QVYVJDpog==/com.prismtv.tv-fypCotBN6ThD9nCuQ6vQxg==/base.dm': No such file or directory
+12-09 03:38:01.499 E/AppOps  (  487): Bad call made by uid 1000. Package "android" does not belong to uid 10103.
+12-09 03:38:01.500 E/AppOps  (  487): Cannot noteOperation
+12-09 03:38:01.500 E/AppOps  (  487): java.lang.SecurityException: Specified package "android" under uid 10103 but it is not
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3886)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3746)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperationUnchecked(AppOpsService.java:2629)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperationImpl(AppOpsService.java:2617)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.-$$Nest$mnoteOperationImpl(AppOpsService.java:0)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.$r8$lambda$-zO2p3wazaltMFolMcvKOcU7eN4(AppOpsService.java:0)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher$$ExternalSyntheticLambda3.apply(R8$$SyntheticClass:0)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.policy.AppOpsPolicy.noteOperation(AppOpsPolicy.java:235)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.noteOperation(AppOpsService.java:6434)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperation(AppOpsService.java:2598)
+12-09 03:38:01.500 E/AppOps  (  487): 	at android.app.AppOpsManager.noteOpNoThrow(AppOpsManager.java:8420)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.wm.ActivityTaskManagerService.hasSystemAlertWindowPermission(ActivityTaskManagerService.java:1077)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.wm.ActivityTaskManagerService$LocalService.hasSystemAlertWindowPermission(ActivityTaskManagerService.java:7000)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundNoBindingCheckLocked(ActiveServices.java:7910)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundWithBindingCheckLocked(ActiveServices.java:7795)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.setFgsRestrictionLocked(ActiveServices.java:7474)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.bindServiceLocked(ActiveServices.java:3744)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13424)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13388)
+12-09 03:38:01.500 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceCommon(ContextImpl.java:2127)
+12-09 03:38:01.500 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceAsUser(ContextImpl.java:2040)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.bindService(ExplicitHealthCheckController.java:345)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.prepareServiceLocked(ExplicitHealthCheckController.java:450)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.getRequestedPackages(ExplicitHealthCheckController.java:268)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$syncRequests$3(ExplicitHealthCheckController.java:153)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$e0trryK6lMIa0Oyq_R_L8I9fbPU(ExplicitHealthCheckController.java:0)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda0.accept(R8$$SyntheticClass:0)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$getSupportedPackages$4(ExplicitHealthCheckController.java:251)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$SRa9fw8RTJfzefVJ1-zsa9_9yG0(ExplicitHealthCheckController.java:0)
+12-09 03:38:01.500 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda1.onResult(R8$$SyntheticClass:0)
+12-09 03:38:01.500 E/AppOps  (  487): 	at android.os.RemoteCallback.sendResult(RemoteCallback.java:75)
+12-09 03:38:01.500 E/AppOps  (  487): 	at android.os.RemoteCallback$1.sendResult(RemoteCallback.java:52)
+12-09 03:38:01.500 E/AppOps  (  487): 	at android.os.IRemoteCallback$Stub.onTransact(IRemoteCallback.java:87)
+12-09 03:38:01.500 E/AppOps  (  487): 	at android.os.Binder.execTransactInternal(Binder.java:1344)
+12-09 03:38:01.500 E/AppOps  (  487): 	at android.os.Binder.execTransact(Binder.java:1275)
+12-09 03:38:01.512 W/Searchables(  487): No web search activity found
+12-09 03:38:01.564 W/katniss_search_HomeGraphUpdateJobServicePeer( 1830): FCM Registration Token Empty. Kicking off FCM Registration.
+12-09 03:38:01.579 W/Conscrypt( 1479): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:01.579 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:01.579 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:01.602 W/Finsky  ( 2662): [2] qze.g(248): SU: Cannot patch com.android.vending:83942508, bad base file hash, expect uOG9dUvOnoHylT2nO9UIxdHlCGY actual lzxqWm1xUkPY_qn0T-1DGKDCBoo
+12-09 03:38:01.642 W/Conscrypt( 1479): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:01.642 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:01.642 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:01.703 W/Conscrypt( 1479): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:01.714 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:01.719 W/Role    (  860): Cannot get ApplicationInfo for default holder: com.android.messaging
+12-09 03:38:01.733 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:01.739 W/Conscrypt( 1479): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:01.739 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:01.739 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:01.745 W/Conscrypt( 1479): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:01.745 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:01.745 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:01.757 W/Role    (  860): Cannot get ApplicationInfo for default holder: com.google.android.gms.supervision
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): UID for network attribution might be misset for tag 805307399 [CONTEXT service_id=39 ]
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): bhss: FULL
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at a.G(:com.google.android.gms@233515114@23.35.15 (180706-565551795):9)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at vpl.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):148)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at xsg.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):119)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at xrw.d(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at xsb.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at xrw.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):86)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at xrw.execute(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at xrw.execute(:com.google.android.gms@233515114@23.35.15 (180706-565551795):5)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at wvr.h(:com.google.android.gms@233515114@23.35.15 (180706-565551795):514)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at wvm.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:01.758 E/GmsConnectionFactory( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:01.786 W/Conscrypt( 1479): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:01.786 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:01.786 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:01.827 E/PlayCommon( 2829): [49] zke.<init>(83): Failed to restore PlayMetalog
+12-09 03:38:01.827 E/PlayCommon( 2829): [49] zke.<init>(119): Failed to restore LogsUploadAttempt
+12-09 03:38:01.829 W/Role    (  860): Cannot get ApplicationInfo for default holder: com.android.gallery3d
+12-09 03:38:01.847 W/Conscrypt( 1129): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:01.847 W/Conscrypt( 1129): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:01.847 W/Conscrypt( 1129): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:01.870 W/Conscrypt( 1129): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:01.871 W/Conscrypt( 1129): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:01.871 W/Conscrypt( 1129): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:02.009 W/OpenGLRenderer( 3169): Unknown dataspace 0
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:2)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:02.023 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:7)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:02.041 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at llj.d(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at llf.a(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at llf.k(PG:1)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:20)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:02.044 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:02.124 W/Settings( 2662): Setting install_non_market_apps has moved from android.provider.Settings.Global to android.provider.Settings.Secure, returning read-only value.
+12-09 03:38:02.124 W/Settings( 2662): Setting download_manager_max_bytes_over_mobile has moved from android.provider.Settings.Secure to android.provider.Settings.Global.
+12-09 03:38:02.290 E/AutofillManagerServiceImpl(  487): Bad service name: com.google.android.gms/.autofill.service.AutofillService
+12-09 03:38:02.380 W/View    ( 1616): requestLayout() improperly called by android.support.v7.widget.AppCompatTextView{31a136 V.ED..... ..S...ID 0,108-192,140 #7f0b0078 app:id/app_title} during layout: running second layout pass
+12-09 03:38:02.411 W/View    ( 1616): requestLayout() improperly called by android.support.v7.widget.AppCompatTextView{31a136 V.ED..... ..S..... 0,108-192,140 #7f0b0078 app:id/app_title} during second layout pass: posting in next frame
+12-09 03:38:02.618 W/Searchables(  487): No web search activity found
+12-09 03:38:02.630 W/ServiceManagerCppClient(  385): Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10122 pid=0
+12-09 03:38:02.632 W/ServiceManagerCppClient(  385): Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10122 pid=3169
+12-09 03:38:02.632 W/ServiceManagerCppClient(  385): Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10122 pid=0
+12-09 03:38:02.632 W/ServiceManagerCppClient(  385): Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10122 pid=3169
+12-09 03:38:02.632 W/ServiceManagerCppClient(  385): Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10122 pid=0
+12-09 03:38:02.632 W/ServiceManagerCppClient(  385): Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10122 pid=3169
+12-09 03:38:02.662 W/OpenGLRenderer( 3169): Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-09 03:38:02.669 W/PlayCommon( 2662): [57] zkl.l(11): No account for auth token provided
+12-09 03:38:02.783 W/System  ( 1012): A resource failed to call close. 
+12-09 03:38:02.796 W/Searchables(  487): No web search activity found
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:2)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:02.826 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:7)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llj.d(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llf.a(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llf.k(PG:1)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:20)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:02.835 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:02.899 W/GalProviderController( 1479): Should not enable GmsCore GAL on unsupported devices
+12-09 03:38:02.899 W/PeopleGalProvider( 1479): Not support GmsCore GAL because of GAL1 non-existence
+12-09 03:38:02.936 E/AutofillManagerServiceImpl(  487): Bad service name: com.google.android.gms/.autofill.service.AutofillService
+12-09 03:38:03.275 W/OverlayManager(  487): service 'idmap' died
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:2)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:03.364 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:7)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:03.381 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): Source not found for package: com.netflix.ninja
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): android.content.pm.PackageManager$NameNotFoundException: com.netflix.ninja
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfoAsUser(ApplicationPackageManager.java:256)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:216)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ApplicationPackageManager.getPackageInfo(ApplicationPackageManager.java:210)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at llh.a(PG:4)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at ante.next(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:2)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.a(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at ansg.hasNext(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at antb.f(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at antb.b(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at llj.o(PG:3)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at llj.d(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at llf.a(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at llf.k(PG:1)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at llj.n(PG:20)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at kne.handleMessage(PG:132)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loopOnce(Looper.java:205)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at android.os.Looper.loop(Looper.java:294)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at android.app.ActivityThread.main(ActivityThread.java:8177)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at java.lang.reflect.Method.invoke(Native Method)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-09 03:38:03.401 W/katniss_search_CloudSearchableSources( 1830): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:971)
+12-09 03:38:03.657 W/Looper  (  487): Slow dispatch took 165ms main h=android.os.Handler c=com.android.server.PackageWatchdog$$ExternalSyntheticLambda2@e91b323 m=0
+12-09 03:38:03.730 W/GmsTaskScheduler( 1479): ScheduledCheckinGmsTaskService is not available. This may cause the task to be lost.
+12-09 03:38:03.780 E/SurfaceSyncGroup( 3169): Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[MainActivity]#0) as ready
+12-09 03:38:03.780 E/SurfaceSyncGroup( 3169): Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[MainActivity]#1) as ready
+12-09 03:38:03.783 W/ServiceManagerCppClient(  487): Permission failure: android.permission.ROTATE_SURFACE_FLINGER from uid=10122 pid=0
+12-09 03:38:03.783 W/ServiceManagerCppClient(  487): Permission failure: android.permission.INTERNAL_SYSTEM_WINDOW from uid=10122 pid=0
+12-09 03:38:03.783 W/ServiceManagerCppClient(  487): Permission failure: android.permission.ACCESS_SURFACE_FLINGER from uid=10122 pid=0
+12-09 03:38:03.924 W/ziparchive(  487): Unable to open '/data/app/~~CfWJRJyUbKsY2QVYVJDpog==/com.prismtv.tv-fypCotBN6ThD9nCuQ6vQxg==/base.dm': No such file or directory
+12-09 03:38:03.977 W/Looper  (  487): Slow dispatch took 140ms android.fg h=android.os.Handler c=com.android.server.wm.ActivityMetricsLogger$$ExternalSyntheticLambda0@d87faad m=0
+12-09 03:38:04.026 W/PlayCommon( 2829): [67] zkl.l(11): No account for auth token provided
+12-09 03:38:04.343 W/ProcessStats(  487): Tracking association SourceState{622c4de com.google.android.katniss:interactor/10082 BTop #2883} whose proc state 2 is better than process ProcessState{daee266 com.google.android.katniss:search/10082 pkg=com.google.android.katniss} proc state 4 (43712 skipped)
+12-09 03:38:04.349 W/System  ( 2662): A resource failed to call close. 
+12-09 03:38:04.350 W/oid.tv.settings( 1038): Cleared Reference was only reachable from finalizer (only reported once)
+12-09 03:38:04.476 E/TaskPersister(  487): File error accessing recents directory (directory doesn't exist?).
+12-09 03:38:04.502 W/RkpdSystemInterface( 2428): HAL returned a batch size that's too small (20), defaulting to 20
+12-09 03:38:04.571 E/RkpdServerInterface( 2428): Server connection failed for url: https://remoteprovisioning.googleapis.com/v1:signCertificates?challenge=AAABoljhN-ABILStY9VUbY7FWl78i5_5DpOwx0Y=&request_id=36b303a1-3ab0-4815-b190-d1daab68e247, response code: 400
+12-09 03:38:04.571 E/RkpdServerInterface( 2428): Repeated failure count: 1
+12-09 03:38:04.571 E/RkpdServerInterface( 2428): {
+12-09 03:38:04.571 E/RkpdServerInterface( 2428):   "error": {
+12-09 03:38:04.571 E/RkpdServerInterface( 2428):     "code": 400,
+12-09 03:38:04.571 E/RkpdServerInterface( 2428):     "message": "Invalid request payload: vendor_patch_level`0` should be in the format YYYYMMDD or YYYYMM if present.\nRequestId: 36b303a1-3ab0-4815-b190-d1daab68e247",
+12-09 03:38:04.571 E/RkpdServerInterface( 2428):     "status": "INVALID_ARGUMENT"
+12-09 03:38:04.571 E/RkpdServerInterface( 2428):   }
+12-09 03:38:04.571 E/RkpdServerInterface( 2428): }
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): RKPD failed to provision keys
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestData(ServerInterface.java:341)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.connectAndGetData(ServerInterface.java:287)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestSignedCertificates(ServerInterface.java:121)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.batchProvision(Provisioner.java:157)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.fetchCertificates(Provisioner.java:136)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.provisionKeys(Provisioner.java:89)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.fetchGeekAndProvisionKeys(RegistrationBinder.java:151)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyWorker(RegistrationBinder.java:117)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyThreadWorker(RegistrationBinder.java:235)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.lambda$getKey$3(RegistrationBinder.java:223)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.$r8$lambda$TliFA5y2_wUzHwCyn77kum7XL5E(RegistrationBinder.java:0)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder$$ExternalSyntheticLambda9.run(R8$$SyntheticClass:0)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:04.601 E/RkpdRegistrationBinder( 2428): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:04.608 E/RemoteProvisionSysSvc(  487): RKP error fetching key for client 79568597: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:04.608 E/keystore2(  154): system/security/keystore2/src/rkpd_client.rs:172 - IGetKeyCallback failed: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:04.608 W/keystore2(  154): system/security/keystore2/src/remote_provisioning.rs:102 - Error occurred: system/security/keystore2/src/rkpd_client.rs:187: GetKeyCallback failed: r#ERROR_UNKNOWN "ERROR_UNKNOWN: HTTP error status encountered: 400"
+12-09 03:38:04.608 W/keystore2(  154): 
+12-09 03:38:04.608 W/keystore2(  154): Caused by:
+12-09 03:38:04.608 W/keystore2(  154):     Error::Rc(r#OUT_OF_KEYS_TRANSIENT_ERROR)
+12-09 03:38:04.713 E/apaa    ( 1129): Phenotype API error. Event # btuz@2e750b5a, EventCode: 42 [CONTEXT service_id=51 ]
+12-09 03:38:04.713 E/apaa    ( 1129): aoyo: 29514: tryCreateStorageInfoInTransaction() is not enabled yet.
+12-09 03:38:04.713 E/apaa    ( 1129): 	at apck.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):431)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at apbe.g(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at apaa.e(:com.google.android.gms@233515114@23.35.15 (180706-565551795):18)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at apaa.f(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at abzz.ea(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at acak.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):100)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):97)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:04.713 E/apaa    ( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:04.713 W/AsyncOperation( 1129): operation=GetStorageInfoGmsOperation, opStatusCode=29514 [CONTEXT service_id=51 ]
+12-09 03:38:04.713 W/AsyncOperation( 1129): OperationException[Status{statusCode=tryCreateStorageInfoInTransaction() is not enabled yet., resolution=null}]
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at apaa.e(:com.google.android.gms@233515114@23.35.15 (180706-565551795):67)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at apaa.f(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at abzz.ea(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at acak.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):100)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):97)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:04.713 W/AsyncOperation( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:04.945 W/RkpdSystemInterface( 2428): HAL returned a batch size that's too small (20), defaulting to 20
+12-09 03:38:05.042 E/RkpdServerInterface( 2428): Server connection failed for url: https://remoteprovisioning.googleapis.com/v1:signCertificates?challenge=AAABoljhOaMBILStY5SNvs8TYKrIzNsTF1CRJb8=&request_id=0e27c739-a0b1-4a2c-92dc-7d0684e31fd3, response code: 400
+12-09 03:38:05.042 E/RkpdServerInterface( 2428): Repeated failure count: 1
+12-09 03:38:05.042 E/RkpdServerInterface( 2428): {
+12-09 03:38:05.042 E/RkpdServerInterface( 2428):   "error": {
+12-09 03:38:05.042 E/RkpdServerInterface( 2428):     "code": 400,
+12-09 03:38:05.042 E/RkpdServerInterface( 2428):     "message": "Invalid request payload: vendor_patch_level`0` should be in the format YYYYMMDD or YYYYMM if present.\nRequestId: 0e27c739-a0b1-4a2c-92dc-7d0684e31fd3",
+12-09 03:38:05.042 E/RkpdServerInterface( 2428):     "status": "INVALID_ARGUMENT"
+12-09 03:38:05.042 E/RkpdServerInterface( 2428):   }
+12-09 03:38:05.042 E/RkpdServerInterface( 2428): }
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): RKPD failed to provision keys
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestData(ServerInterface.java:341)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.connectAndGetData(ServerInterface.java:287)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestSignedCertificates(ServerInterface.java:121)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.batchProvision(Provisioner.java:157)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.fetchCertificates(Provisioner.java:136)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.provisionKeys(Provisioner.java:89)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.fetchGeekAndProvisionKeys(RegistrationBinder.java:151)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyWorker(RegistrationBinder.java:117)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyThreadWorker(RegistrationBinder.java:235)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.lambda$getKey$3(RegistrationBinder.java:223)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.$r8$lambda$TliFA5y2_wUzHwCyn77kum7XL5E(RegistrationBinder.java:0)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder$$ExternalSyntheticLambda9.run(R8$$SyntheticClass:0)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:05.053 E/RkpdRegistrationBinder( 2428): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:05.055 E/RemoteProvisionSysSvc(  487): RKP error fetching key for client 129200714: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:05.056 E/keystore2(  154): system/security/keystore2/src/rkpd_client.rs:172 - IGetKeyCallback failed: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:05.056 W/keystore2(  154): system/security/keystore2/src/remote_provisioning.rs:102 - Error occurred: system/security/keystore2/src/rkpd_client.rs:187: GetKeyCallback failed: r#ERROR_UNKNOWN "ERROR_UNKNOWN: HTTP error status encountered: 400"
+12-09 03:38:05.056 W/keystore2(  154): 
+12-09 03:38:05.056 W/keystore2(  154): Caused by:
+12-09 03:38:05.056 W/keystore2(  154):     Error::Rc(r#OUT_OF_KEYS_TRANSIENT_ERROR)
+12-09 03:38:05.141 W/.katniss:search( 1830): ApkAssets: Deleting an ApkAssets object '<empty> and /data/app/~~CfWJRJyUbKsY2QVYVJDpog==/com.prismtv.tv-fypCotBN6ThD9nCuQ6vQxg==/base.apk' with 1 weak references
+12-09 03:38:05.421 E/PlayCommon( 3168): [56] zke.<init>(83): Failed to restore PlayMetalog
+12-09 03:38:05.554 E/PlayCommon( 3168): [56] zke.<init>(119): Failed to restore LogsUploadAttempt
+12-09 03:38:05.677 W/SystemServiceRegistry( 2799): No service published for: persistent_data_block
+12-09 03:38:06.124 E/PlayCommon( 2662): [61] zke.<init>(83): Failed to restore PlayMetalog
+12-09 03:38:06.124 E/PlayCommon( 2662): [61] zke.<init>(119): Failed to restore LogsUploadAttempt
+12-09 03:38:06.233 W/GCM     ( 1129): Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package: flg=0x4000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-09 03:38:06.249 W/GCM     ( 1129): Unexpected forwarded intent: Intent { act=android.intent.action.PACKAGE_ADDED dat=package: flg=0x4000010 pkg=com.google.android.gms cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) }
+12-09 03:38:06.692 E/Finsky  ( 2662): [2] rie.get(65): Logging context should not be null here
+12-09 03:38:06.693 E/Finsky  ( 2662): [2] jdi.get(44): Early update wasn't run
+12-09 03:38:06.716 E/apaa    ( 1129): Phenotype API error. Event # btuz@fba5b938, EventCode: 42 [CONTEXT service_id=51 ]
+12-09 03:38:06.716 E/apaa    ( 1129): aoyo: 29514: tryCreateStorageInfoInTransaction() is not enabled yet.
+12-09 03:38:06.716 E/apaa    ( 1129): 	at apck.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):431)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at apbe.g(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at apaa.e(:com.google.android.gms@233515114@23.35.15 (180706-565551795):18)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at apaa.f(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at abzz.ea(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at acak.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):100)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:06.716 E/apaa    ( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:06.719 W/AsyncOperation( 1129): operation=GetStorageInfoGmsOperation, opStatusCode=29514 [CONTEXT service_id=51 ]
+12-09 03:38:06.719 W/AsyncOperation( 1129): OperationException[Status{statusCode=tryCreateStorageInfoInTransaction() is not enabled yet., resolution=null}]
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at apaa.e(:com.google.android.gms@233515114@23.35.15 (180706-565551795):67)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at apaa.f(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at abzz.ea(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at acak.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):100)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:06.719 W/AsyncOperation( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:07.540 W/Looper  (  487): Slow dispatch took 146ms main h=android.os.Handler c=com.android.server.PackageWatchdog$$ExternalSyntheticLambda2@e91b323 m=0
+12-09 03:38:07.577 E/AppOps  (  487): Bad call made by uid 1000. Package "android" does not belong to uid 10103.
+12-09 03:38:07.584 E/AppOps  (  487): Cannot noteOperation
+12-09 03:38:07.584 E/AppOps  (  487): java.lang.SecurityException: Specified package "android" under uid 10103 but it is not
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3886)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3746)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperationUnchecked(AppOpsService.java:2629)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperationImpl(AppOpsService.java:2617)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.-$$Nest$mnoteOperationImpl(AppOpsService.java:0)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.$r8$lambda$-zO2p3wazaltMFolMcvKOcU7eN4(AppOpsService.java:0)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher$$ExternalSyntheticLambda3.apply(R8$$SyntheticClass:0)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.policy.AppOpsPolicy.noteOperation(AppOpsPolicy.java:235)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.noteOperation(AppOpsService.java:6434)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperation(AppOpsService.java:2598)
+12-09 03:38:07.584 E/AppOps  (  487): 	at android.app.AppOpsManager.noteOpNoThrow(AppOpsManager.java:8420)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.wm.ActivityTaskManagerService.hasSystemAlertWindowPermission(ActivityTaskManagerService.java:1077)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.wm.ActivityTaskManagerService$LocalService.hasSystemAlertWindowPermission(ActivityTaskManagerService.java:7000)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundNoBindingCheckLocked(ActiveServices.java:7910)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundWithBindingCheckLocked(ActiveServices.java:7795)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.setFgsRestrictionLocked(ActiveServices.java:7474)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.bindServiceLocked(ActiveServices.java:3744)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13424)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13388)
+12-09 03:38:07.584 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceCommon(ContextImpl.java:2127)
+12-09 03:38:07.584 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceAsUser(ContextImpl.java:2040)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.bindService(ExplicitHealthCheckController.java:345)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.prepareServiceLocked(ExplicitHealthCheckController.java:450)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.getRequestedPackages(ExplicitHealthCheckController.java:268)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$syncRequests$3(ExplicitHealthCheckController.java:153)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$e0trryK6lMIa0Oyq_R_L8I9fbPU(ExplicitHealthCheckController.java:0)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda0.accept(R8$$SyntheticClass:0)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$getSupportedPackages$4(ExplicitHealthCheckController.java:251)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$SRa9fw8RTJfzefVJ1-zsa9_9yG0(ExplicitHealthCheckController.java:0)
+12-09 03:38:07.584 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda1.onResult(R8$$SyntheticClass:0)
+12-09 03:38:07.584 E/AppOps  (  487): 	at android.os.RemoteCallback.sendResult(RemoteCallback.java:75)
+12-09 03:38:07.584 E/AppOps  (  487): 	at android.os.RemoteCallback$1.sendResult(RemoteCallback.java:52)
+12-09 03:38:07.584 E/AppOps  (  487): 	at android.os.IRemoteCallback$Stub.onTransact(IRemoteCallback.java:87)
+12-09 03:38:07.584 E/AppOps  (  487): 	at android.os.Binder.execTransactInternal(Binder.java:1344)
+12-09 03:38:07.584 E/AppOps  (  487): 	at android.os.Binder.execTransact(Binder.java:1275)
+12-09 03:38:08.045 W/SystemServiceRegistry( 2799): No service published for: persistent_data_block
+12-09 03:38:08.050 W/libc    ( 2799): Access denied finding property "persist.adb.tls_server.enable"
+12-09 03:38:08.059 W/libc    ( 2799): Access denied finding property "service.adb.tls.port"
+12-09 03:38:08.049 W/binder:2799_2( 2799): type=1400 audit(0.0:20): avc:  denied  { read } for  name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=292 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-09 03:38:08.049 W/binder:2799_2( 2799): type=1400 audit(0.0:21): avc:  denied  { read } for  name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=59 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-09 03:38:08.349 W/libc    ( 2799): Access denied finding property "persist.adb.tls_server.enable"
+12-09 03:38:08.349 W/libc    ( 2799): Access denied finding property "service.adb.tls.port"
+12-09 03:38:08.380 W/RkpdSystemInterface( 2428): HAL returned a batch size that's too small (20), defaulting to 20
+12-09 03:38:08.333 W/binder:2799_6( 2799): type=1400 audit(0.0:22): avc:  denied  { read } for  name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=292 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-09 03:38:08.385 W/PackageParser( 1479): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-09 03:38:08.426 E/RkpdServerInterface( 2428): Server connection failed for url: https://remoteprovisioning.googleapis.com/v1:signCertificates?challenge=AAABoljhRv8BILStY4tp_CWOQD4hQHfx8k2xPIw=&request_id=638759cd-6138-4161-aa15-557e186e6816, response code: 400
+12-09 03:38:08.426 E/RkpdServerInterface( 2428): Repeated failure count: 1
+12-09 03:38:08.430 E/RkpdServerInterface( 2428): {
+12-09 03:38:08.430 E/RkpdServerInterface( 2428):   "error": {
+12-09 03:38:08.430 E/RkpdServerInterface( 2428):     "code": 400,
+12-09 03:38:08.430 E/RkpdServerInterface( 2428):     "message": "Invalid request payload: vendor_patch_level`0` should be in the format YYYYMMDD or YYYYMM if present.\nRequestId: 638759cd-6138-4161-aa15-557e186e6816",
+12-09 03:38:08.430 E/RkpdServerInterface( 2428):     "status": "INVALID_ARGUMENT"
+12-09 03:38:08.430 E/RkpdServerInterface( 2428):   }
+12-09 03:38:08.430 E/RkpdServerInterface( 2428): }
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): RKPD failed to provision keys
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestData(ServerInterface.java:341)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.connectAndGetData(ServerInterface.java:287)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestSignedCertificates(ServerInterface.java:121)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.batchProvision(Provisioner.java:157)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.fetchCertificates(Provisioner.java:136)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.provisionKeys(Provisioner.java:89)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.fetchGeekAndProvisionKeys(RegistrationBinder.java:151)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyWorker(RegistrationBinder.java:117)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyThreadWorker(RegistrationBinder.java:235)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.lambda$getKey$3(RegistrationBinder.java:223)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.$r8$lambda$TliFA5y2_wUzHwCyn77kum7XL5E(RegistrationBinder.java:0)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder$$ExternalSyntheticLambda9.run(R8$$SyntheticClass:0)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:08.441 E/RkpdRegistrationBinder( 2428): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:08.349 W/binder:2799_6( 2799): type=1400 audit(0.0:23): avc:  denied  { read } for  name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=59 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-09 03:38:08.443 E/RemoteProvisionSysSvc(  487): RKP error fetching key for client 139429239: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:08.443 E/keystore2(  154): system/security/keystore2/src/rkpd_client.rs:172 - IGetKeyCallback failed: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:08.444 W/keystore2(  154): system/security/keystore2/src/remote_provisioning.rs:102 - Error occurred: system/security/keystore2/src/rkpd_client.rs:187: GetKeyCallback failed: r#ERROR_UNKNOWN "ERROR_UNKNOWN: HTTP error status encountered: 400"
+12-09 03:38:08.444 W/keystore2(  154): 
+12-09 03:38:08.444 W/keystore2(  154): Caused by:
+12-09 03:38:08.444 W/keystore2(  154):     Error::Rc(r#OUT_OF_KEYS_TRANSIENT_ERROR)
+12-09 03:38:08.447 W/ziparchive( 2662): Unable to open '/data/user/0/com.android.vending/app_dg_cache/2F5F94426C2B002E72270CD44C6B72A28AB84605/the.dm': No such file or directory
+12-09 03:38:08.470 W/BpBinder( 3372): Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-09 03:38:08.470 W/ProcessState( 3372): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-09 03:38:08.481 W/ServiceManagerCppClient(  385): Permission failure: android.permission.CAPTURE_BLACKOUT_CONTENT from uid=2000 pid=3372
+12-09 03:38:08.738 W/PackageParser( 1479): Unknown element under <manifest>: queries at /data/user_de/0/com.google.android.gms/app_chimera/m/00000000/AdsDynamite.apk Binary XML file line #15
+12-09 03:38:08.808 W/libc    ( 2799): Access denied finding property "persist.adb.tls_server.enable"
+12-09 03:38:08.808 W/libc    ( 2799): Access denied finding property "service.adb.tls.port"
+12-09 03:38:08.805 W/binder:2799_2( 2799): type=1400 audit(0.0:24): avc:  denied  { read } for  name="u:object_r:system_adbd_prop:s0" dev="tmpfs" ino=292 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:system_adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-09 03:38:08.805 W/binder:2799_2( 2799): type=1400 audit(0.0:25): avc:  denied  { read } for  name="u:object_r:adbd_prop:s0" dev="tmpfs" ino=59 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:adbd_prop:s0 tclass=file permissive=0 app=com.google.android.gms
+12-09 03:38:09.501 W/System  ( 1129): A resource failed to call end. 
+12-09 03:38:09.502 W/.gms.persistent( 1129): ApkAssets: Deleting an ApkAssets object '<empty> and /product/priv-app/Tubesky/Tubesky.apk' with 1 weak references
+12-09 03:38:09.812 E/MDM     ( 1479): [214] aeor.a: No Google accounts; deferring server state update.
+12-09 03:38:10.181 W/SystemServiceRegistry( 2799): No service published for: persistent_data_block
+12-09 03:38:10.470 W/Looper  (  487): Slow dispatch took 128ms main h=android.os.Handler c=com.android.server.PackageWatchdog$$ExternalSyntheticLambda2@e91b323 m=0
+12-09 03:38:10.493 E/AppOps  (  487): Bad call made by uid 1000. Package "android" does not belong to uid 10103.
+12-09 03:38:10.493 E/AppOps  (  487): Cannot noteOperation
+12-09 03:38:10.493 E/AppOps  (  487): java.lang.SecurityException: Specified package "android" under uid 10103 but it is not
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3886)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3746)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperationUnchecked(AppOpsService.java:2629)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperationImpl(AppOpsService.java:2617)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.-$$Nest$mnoteOperationImpl(AppOpsService.java:0)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.$r8$lambda$-zO2p3wazaltMFolMcvKOcU7eN4(AppOpsService.java:0)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher$$ExternalSyntheticLambda3.apply(R8$$SyntheticClass:0)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.policy.AppOpsPolicy.noteOperation(AppOpsPolicy.java:235)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.noteOperation(AppOpsService.java:6434)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.noteOperation(AppOpsService.java:2598)
+12-09 03:38:10.493 E/AppOps  (  487): 	at android.app.AppOpsManager.noteOpNoThrow(AppOpsManager.java:8420)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.wm.ActivityTaskManagerService.hasSystemAlertWindowPermission(ActivityTaskManagerService.java:1077)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.wm.ActivityTaskManagerService$LocalService.hasSystemAlertWindowPermission(ActivityTaskManagerService.java:7000)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundNoBindingCheckLocked(ActiveServices.java:7910)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundWithBindingCheckLocked(ActiveServices.java:7795)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.setFgsRestrictionLocked(ActiveServices.java:7474)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.bindServiceLocked(ActiveServices.java:3744)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13424)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13388)
+12-09 03:38:10.493 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceCommon(ContextImpl.java:2127)
+12-09 03:38:10.493 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceAsUser(ContextImpl.java:2040)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.bindService(ExplicitHealthCheckController.java:345)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.prepareServiceLocked(ExplicitHealthCheckController.java:450)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.getRequestedPackages(ExplicitHealthCheckController.java:268)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$syncRequests$3(ExplicitHealthCheckController.java:153)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$e0trryK6lMIa0Oyq_R_L8I9fbPU(ExplicitHealthCheckController.java:0)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda0.accept(R8$$SyntheticClass:0)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$getSupportedPackages$4(ExplicitHealthCheckController.java:251)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$SRa9fw8RTJfzefVJ1-zsa9_9yG0(ExplicitHealthCheckController.java:0)
+12-09 03:38:10.493 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda1.onResult(R8$$SyntheticClass:0)
+12-09 03:38:10.493 E/AppOps  (  487): 	at android.os.RemoteCallback.sendResult(RemoteCallback.java:75)
+12-09 03:38:10.493 E/AppOps  (  487): 	at android.os.RemoteCallback$1.sendResult(RemoteCallback.java:52)
+12-09 03:38:10.493 E/AppOps  (  487): 	at android.os.IRemoteCallback$Stub.onTransact(IRemoteCallback.java:87)
+12-09 03:38:10.493 E/AppOps  (  487): 	at android.os.Binder.execTransactInternal(Binder.java:1344)
+12-09 03:38:10.493 E/AppOps  (  487): 	at android.os.Binder.execTransact(Binder.java:1275)
+12-09 03:38:10.493 E/AppOps  (  487): Bad call made by uid 1000. Package "android" does not belong to uid 10103.
+12-09 03:38:10.561 E/Finsky  ( 2662): [59] jda.apply(1666): CONPRF: Failed to refresh connectivity profile metrics. Reset metrics.
+12-09 03:38:10.607 E/AppOps  (  487): Cannot checkOperation
+12-09 03:38:10.607 E/AppOps  (  487): java.lang.SecurityException: Specified package "android" under uid 10103 but it is not
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3886)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3746)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3738)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperationUnchecked(AppOpsService.java:2417)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperationImpl(AppOpsService.java:2400)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.-$$Nest$mcheckOperationImpl(AppOpsService.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.$r8$lambda$fx57Sum-uA3sXo7NCFwrI3iq4WM(AppOpsService.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher$$ExternalSyntheticLambda9.apply(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.policy.AppOpsPolicy.checkOperation(AppOpsPolicy.java:221)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.checkOperation(AppOpsService.java:6389)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperation(AppOpsService.java:2385)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.AppOpsManager.checkOpNoThrow(AppOpsManager.java:8681)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundNoBindingCheckLocked(ActiveServices.java:7965)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundWithBindingCheckLocked(ActiveServices.java:7795)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.setFgsRestrictionLocked(ActiveServices.java:7474)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.bindServiceLocked(ActiveServices.java:3744)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13424)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13388)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceCommon(ContextImpl.java:2127)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceAsUser(ContextImpl.java:2040)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.bindService(ExplicitHealthCheckController.java:345)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.prepareServiceLocked(ExplicitHealthCheckController.java:450)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.getRequestedPackages(ExplicitHealthCheckController.java:268)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$syncRequests$3(ExplicitHealthCheckController.java:153)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$e0trryK6lMIa0Oyq_R_L8I9fbPU(ExplicitHealthCheckController.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda0.accept(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$getSupportedPackages$4(ExplicitHealthCheckController.java:251)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$SRa9fw8RTJfzefVJ1-zsa9_9yG0(ExplicitHealthCheckController.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda1.onResult(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.RemoteCallback.sendResult(RemoteCallback.java:75)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.RemoteCallback$1.sendResult(RemoteCallback.java:52)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.IRemoteCallback$Stub.onTransact(IRemoteCallback.java:87)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.Binder.execTransactInternal(Binder.java:1344)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.Binder.execTransact(Binder.java:1275)
+12-09 03:38:10.607 E/AppOps  (  487): Bad call made by uid 1000. Package "android" does not belong to uid 10103.
+12-09 03:38:10.607 E/AppOps  (  487): Cannot checkOperation
+12-09 03:38:10.607 E/AppOps  (  487): java.lang.SecurityException: Specified package "android" under uid 10103 but it is not
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3886)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3746)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3738)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperationUnchecked(AppOpsService.java:2417)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperationImpl(AppOpsService.java:2400)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.-$$Nest$mcheckOperationImpl(AppOpsService.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.$r8$lambda$fx57Sum-uA3sXo7NCFwrI3iq4WM(AppOpsService.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher$$ExternalSyntheticLambda9.apply(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.policy.AppOpsPolicy.checkOperation(AppOpsPolicy.java:221)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.checkOperation(AppOpsService.java:6389)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperation(AppOpsService.java:2385)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.AppOpsManager.checkOpNoThrow(AppOpsManager.java:8681)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundNoBindingCheckLocked(ActiveServices.java:7974)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundWithBindingCheckLocked(ActiveServices.java:7795)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.setFgsRestrictionLocked(ActiveServices.java:7474)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.bindServiceLocked(ActiveServices.java:3744)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13424)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13388)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceCommon(ContextImpl.java:2127)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceAsUser(ContextImpl.java:2040)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.bindService(ExplicitHealthCheckController.java:345)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.prepareServiceLocked(ExplicitHealthCheckController.java:450)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.getRequestedPackages(ExplicitHealthCheckController.java:268)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$syncRequests$3(ExplicitHealthCheckController.java:153)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$e0trryK6lMIa0Oyq_R_L8I9fbPU(ExplicitHealthCheckController.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda0.accept(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$getSupportedPackages$4(ExplicitHealthCheckController.java:251)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$SRa9fw8RTJfzefVJ1-zsa9_9yG0(ExplicitHealthCheckController.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda1.onResult(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.RemoteCallback.sendResult(RemoteCallback.java:75)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.RemoteCallback$1.sendResult(RemoteCallback.java:52)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.IRemoteCallback$Stub.onTransact(IRemoteCallback.java:87)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.Binder.execTransactInternal(Binder.java:1344)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.Binder.execTransact(Binder.java:1275)
+12-09 03:38:10.607 E/AppOps  (  487): Bad call made by uid 1000. Package "android" does not belong to uid 10103.
+12-09 03:38:10.607 E/AppOps  (  487): Cannot checkOperation
+12-09 03:38:10.607 E/AppOps  (  487): java.lang.SecurityException: Specified package "android" under uid 10103 but it is not
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3886)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3746)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.verifyAndGetBypass(AppOpsService.java:3738)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperationUnchecked(AppOpsService.java:2417)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperationImpl(AppOpsService.java:2400)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.-$$Nest$mcheckOperationImpl(AppOpsService.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.$r8$lambda$fx57Sum-uA3sXo7NCFwrI3iq4WM(AppOpsService.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher$$ExternalSyntheticLambda9.apply(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.policy.AppOpsPolicy.checkOperation(AppOpsPolicy.java:221)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService$CheckOpsDelegateDispatcher.checkOperation(AppOpsService.java:6389)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.appop.AppOpsService.checkOperation(AppOpsService.java:2385)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.AppOpsManager.checkOpNoThrow(AppOpsManager.java:8681)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundNoBindingCheckLocked(ActiveServices.java:7977)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.shouldAllowFgsStartForegroundWithBindingCheckLocked(ActiveServices.java:7795)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.setFgsRestrictionLocked(ActiveServices.java:7474)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActiveServices.bindServiceLocked(ActiveServices.java:3744)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13424)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.am.ActivityManagerService.bindServiceInstance(ActivityManagerService.java:13388)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceCommon(ContextImpl.java:2127)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.app.ContextImpl.bindServiceAsUser(ContextImpl.java:2040)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.bindService(ExplicitHealthCheckController.java:345)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.prepareServiceLocked(ExplicitHealthCheckController.java:450)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.getRequestedPackages(ExplicitHealthCheckController.java:268)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$syncRequests$3(ExplicitHealthCheckController.java:153)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$e0trryK6lMIa0Oyq_R_L8I9fbPU(ExplicitHealthCheckController.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda0.accept(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.lambda$getSupportedPackages$4(ExplicitHealthCheckController.java:251)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController.$r8$lambda$SRa9fw8RTJfzefVJ1-zsa9_9yG0(ExplicitHealthCheckController.java:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at com.android.server.ExplicitHealthCheckController$$ExternalSyntheticLambda1.onResult(R8$$SyntheticClass:0)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.RemoteCallback.sendResult(RemoteCallback.java:75)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.RemoteCallback$1.sendResult(RemoteCallback.java:52)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.IRemoteCallback$Stub.onTransact(IRemoteCallback.java:87)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.Binder.execTransactInternal(Binder.java:1344)
+12-09 03:38:10.607 E/AppOps  (  487): 	at android.os.Binder.execTransact(Binder.java:1275)
+12-09 03:38:10.959 W/CCTFlatFileLogStore( 1129): Excessive logging: 256 events, 114527 bytes from log source PHENOTYPE last 17s
+12-09 03:38:10.975 W/Conscrypt( 1479): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:10.984 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:10.984 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:11.078 W/ActivityTaskManager(  487): Launch timeout has expired, giving up wake lock!
+12-09 03:38:11.132 W/Conscrypt( 1479): Could not set socket write timeout: java.net.SocketException: Socket closed
+12-09 03:38:11.132 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.Platform.setSocketWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):226)
+12-09 03:38:11.132 W/Conscrypt( 1479): 	at com.google.android.gms.org.conscrypt.ConscryptFileDescriptorSocket.setSoWriteTimeout(:com.google.android.gms@233515114@23.35.15 (180706-565551795):4)
+12-09 03:38:11.208 W/Finsky  ( 2662): [61] jfx.call(750): Phonesky doesn't have read phone state permission
+12-09 03:38:11.585 W/BrightnessThrottler(  487): DeviceConfig ThermalBrightnessThrottlingData is null
+12-09 03:38:11.612 W/ActivityTaskManager(  487): callingPackage for (uid=2000, pid=3397) has no WPC
+12-09 03:38:11.688 E/Finsky  ( 2662): [156] prl.apply(87): Error identifying PlayCore event type with value 5.
+12-09 03:38:11.726 E/CellBroadcastUtils(  487): getDefaultCellBroadcastReceiverPackageName: no package found
+12-09 03:38:12.018 E/AutofillManagerServiceImpl(  487): Bad service name: com.google.android.gms/.autofill.service.AutofillService
+12-09 03:38:12.018 E/AutofillManagerServiceImpl(  487): Bad service name: com.google.android.gms/.autofill.service.AutofillService
+12-09 03:38:12.179 W/Looper  (  487): Slow dispatch took 154ms main h=android.os.Handler c=<recycled PooledLambda@eb1203> m=1
+12-09 03:38:12.490 W/JobScheduler(  487): Job didn't exist in JobStore: b16e40b #u0a77/1 com.google.android.configupdater/.MainJobService
+12-09 03:38:12.497 W/System  (  487): A resource failed to call release. 
+12-09 03:38:12.689 W/Zygote  (  323): forkRepeatedly terminated due to non-simple command
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): Unable to locate brotli_native in dalvik.system.PathClassLoader[DexPathList[[zip file "/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCorePano.apk"],nativeLibraryDirectories=[/product/priv-app/PrebuiltGmsCore/lib/x86, /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCorePano.apk!/lib/x86, /system/lib, /system_ext/lib]]]
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): java.lang.UnsatisfiedLinkError: dlopen failed: library "libbrotli_native.so" not found
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Runtime.loadLibrary0(Runtime.java:1082)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Runtime.loadLibrary0(Runtime.java:1003)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at java.lang.System.loadLibrary(System.java:1661)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at qto.g(:com.google.android.gms@233515114@23.35.15 (180706-565551795):22)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at aacl.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):88)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at aacl.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):49)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at acff.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):113)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at acfp.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):5)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at vpv.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at acfp.o(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at apdk.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):290)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at apdg.H(:com.google.android.gms@233515114@23.35.15 (180706-565551795):234)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at apdg.q(:com.google.android.gms@233515114@23.35.15 (180706-565551795):884)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at apdg.z(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at apdg.p(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.d(:com.google.android.gms@233515114@23.35.15 (180706-565551795):246)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.fi(:com.google.android.gms@233515114@23.35.15 (180706-565551795):96)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at acim.call(:com.google.android.gms@233515114@23.35.15 (180706-565551795):32)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:12.892 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): Unable to locate brotli_native in dalvik.system.PathClassLoader[DexPathList[[zip file "/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCorePano.apk"],nativeLibraryDirectories=[/product/priv-app/PrebuiltGmsCore/lib/x86, /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCorePano.apk!/lib/x86, /system/lib, /system_ext/lib]]]
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): java.lang.UnsatisfiedLinkError: dlopen failed: library "libbrotli_native.so" not found
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Runtime.loadLibrary0(Runtime.java:1082)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Runtime.loadLibrary0(Runtime.java:1003)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at java.lang.System.loadLibrary(System.java:1661)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at qto.g(:com.google.android.gms@233515114@23.35.15 (180706-565551795):296)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at aacl.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):88)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at aacl.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):49)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at acff.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):113)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at acfp.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):5)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at vpv.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at acfp.o(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at apdk.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):290)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at apdg.H(:com.google.android.gms@233515114@23.35.15 (180706-565551795):234)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at apdg.q(:com.google.android.gms@233515114@23.35.15 (180706-565551795):884)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at apdg.z(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at apdg.p(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.d(:com.google.android.gms@233515114@23.35.15 (180706-565551795):246)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.fi(:com.google.android.gms@233515114@23.35.15 (180706-565551795):96)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at acim.call(:com.google.android.gms@233515114@23.35.15 (180706-565551795):32)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:12.901 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:12.906 E/Finsky  ( 2662): [58] tls.accept(235): Encountered error moving file to backup location.
+12-09 03:38:12.910 E/Finsky  ( 2662): [59] tls.accept(275): Encountered error moving file to backup location.
+12-09 03:38:12.947 W/RkpdSystemInterface( 2428): HAL returned a batch size that's too small (20), defaulting to 20
+12-09 03:38:12.950 E/Finsky  ( 2662): [59] tls.accept(195): Encountered error moving file to backup location.
+12-09 03:38:12.991 E/RkpdServerInterface( 2428): Server connection failed for url: https://remoteprovisioning.googleapis.com/v1:signCertificates?challenge=AAABoljhWN4BILStYyr9kceEU2O_2ntrrSMB8nI=&request_id=c684385c-9cab-4db7-9e07-cb28ea77f933, response code: 400
+12-09 03:38:12.991 E/RkpdServerInterface( 2428): Repeated failure count: 1
+12-09 03:38:12.991 E/RkpdServerInterface( 2428): {
+12-09 03:38:12.991 E/RkpdServerInterface( 2428):   "error": {
+12-09 03:38:12.991 E/RkpdServerInterface( 2428):     "code": 400,
+12-09 03:38:12.991 E/RkpdServerInterface( 2428):     "message": "Invalid request payload: vendor_patch_level`0` should be in the format YYYYMMDD or YYYYMM if present.\nRequestId: c684385c-9cab-4db7-9e07-cb28ea77f933",
+12-09 03:38:12.991 E/RkpdServerInterface( 2428):     "status": "INVALID_ARGUMENT"
+12-09 03:38:12.991 E/RkpdServerInterface( 2428):   }
+12-09 03:38:12.991 E/RkpdServerInterface( 2428): }
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): RKPD failed to provision keys
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestData(ServerInterface.java:341)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.connectAndGetData(ServerInterface.java:287)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestSignedCertificates(ServerInterface.java:121)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.batchProvision(Provisioner.java:157)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.fetchCertificates(Provisioner.java:136)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.provisionKeys(Provisioner.java:89)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.fetchGeekAndProvisionKeys(RegistrationBinder.java:151)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyWorker(RegistrationBinder.java:117)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyThreadWorker(RegistrationBinder.java:235)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.lambda$getKey$3(RegistrationBinder.java:223)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.$r8$lambda$TliFA5y2_wUzHwCyn77kum7XL5E(RegistrationBinder.java:0)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder$$ExternalSyntheticLambda9.run(R8$$SyntheticClass:0)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:12.999 E/RkpdRegistrationBinder( 2428): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:13.001 E/RemoteProvisionSysSvc(  487): RKP error fetching key for client 85903704: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:13.001 E/keystore2(  154): system/security/keystore2/src/rkpd_client.rs:172 - IGetKeyCallback failed: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:13.001 W/keystore2(  154): system/security/keystore2/src/remote_provisioning.rs:102 - Error occurred: system/security/keystore2/src/rkpd_client.rs:187: GetKeyCallback failed: r#ERROR_UNKNOWN "ERROR_UNKNOWN: HTTP error status encountered: 400"
+12-09 03:38:13.001 W/keystore2(  154): 
+12-09 03:38:13.001 W/keystore2(  154): Caused by:
+12-09 03:38:13.001 W/keystore2(  154):     Error::Rc(r#OUT_OF_KEYS_TRANSIENT_ERROR)
+12-09 03:38:13.003 E/keystore2(  154): system/security/keystore2/src/error.rs:180 - system/security/keystore2/src/security_level.rs:622
+12-09 03:38:13.003 E/keystore2(  154): 
+12-09 03:38:13.003 E/keystore2(  154): Caused by:
+12-09 03:38:13.003 E/keystore2(  154):     0: system/security/keystore2/src/security_level.rs:620: While generating Key without explicit attestation key.
+12-09 03:38:13.003 E/keystore2(  154):     1: Error::Km(r#CANNOT_ATTEST_IDS)
+12-09 03:38:13.144 W/RkpdSystemInterface( 2428): HAL returned a batch size that's too small (20), defaulting to 20
+12-09 03:38:13.224 E/RkpdServerInterface( 2428): Server connection failed for url: https://remoteprovisioning.googleapis.com/v1:signCertificates?challenge=AAABoljhWZwBILStYwqtuDaex9pQy3YXTKPXN9Y=&request_id=565527fa-9f3e-4410-8f0b-488a7972aa61, response code: 400
+12-09 03:38:13.224 E/RkpdServerInterface( 2428): Repeated failure count: 1
+12-09 03:38:13.224 E/RkpdServerInterface( 2428): {
+12-09 03:38:13.224 E/RkpdServerInterface( 2428):   "error": {
+12-09 03:38:13.224 E/RkpdServerInterface( 2428):     "code": 400,
+12-09 03:38:13.224 E/RkpdServerInterface( 2428):     "message": "Invalid request payload: vendor_patch_level`0` should be in the format YYYYMMDD or YYYYMM if present.\nRequestId: 565527fa-9f3e-4410-8f0b-488a7972aa61",
+12-09 03:38:13.224 E/RkpdServerInterface( 2428):     "status": "INVALID_ARGUMENT"
+12-09 03:38:13.224 E/RkpdServerInterface( 2428):   }
+12-09 03:38:13.224 E/RkpdServerInterface( 2428): }
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): RKPD failed to provision keys
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestData(ServerInterface.java:341)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.connectAndGetData(ServerInterface.java:287)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestSignedCertificates(ServerInterface.java:121)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.batchProvision(Provisioner.java:157)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.fetchCertificates(Provisioner.java:136)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.provisionKeys(Provisioner.java:89)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.fetchGeekAndProvisionKeys(RegistrationBinder.java:151)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyWorker(RegistrationBinder.java:117)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyThreadWorker(RegistrationBinder.java:235)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.lambda$getKey$3(RegistrationBinder.java:223)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.$r8$lambda$TliFA5y2_wUzHwCyn77kum7XL5E(RegistrationBinder.java:0)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder$$ExternalSyntheticLambda9.run(R8$$SyntheticClass:0)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:13.234 E/RkpdRegistrationBinder( 2428): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:13.244 E/RemoteProvisionSysSvc(  487): RKP error fetching key for client 154046624: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:13.244 E/keystore2(  154): system/security/keystore2/src/rkpd_client.rs:172 - IGetKeyCallback failed: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:13.244 W/keystore2(  154): system/security/keystore2/src/remote_provisioning.rs:102 - Error occurred: system/security/keystore2/src/rkpd_client.rs:187: GetKeyCallback failed: r#ERROR_UNKNOWN "ERROR_UNKNOWN: HTTP error status encountered: 400"
+12-09 03:38:13.244 W/keystore2(  154): 
+12-09 03:38:13.244 W/keystore2(  154): Caused by:
+12-09 03:38:13.244 W/keystore2(  154):     Error::Rc(r#OUT_OF_KEYS_TRANSIENT_ERROR)
+12-09 03:38:13.246 E/keystore2(  154): system/security/keystore2/src/error.rs:180 - system/security/keystore2/src/security_level.rs:622
+12-09 03:38:13.246 E/keystore2(  154): 
+12-09 03:38:13.246 E/keystore2(  154): Caused by:
+12-09 03:38:13.246 E/keystore2(  154):     0: system/security/keystore2/src/security_level.rs:620: While generating Key without explicit attestation key.
+12-09 03:38:13.246 E/keystore2(  154):     1: Error::Km(r#CANNOT_ATTEST_IDS)
+12-09 03:38:13.338 W/RkpdSystemInterface( 2428): HAL returned a batch size that's too small (20), defaulting to 20
+12-09 03:38:13.431 E/RkpdServerInterface( 2428): Server connection failed for url: https://remoteprovisioning.googleapis.com/v1:signCertificates?challenge=AAABoljhWnYBILStY8FrVh93na8yiylkbL1jyAY=&request_id=a8e9aae3-23a7-44cb-be91-11d68e5db4d6, response code: 400
+12-09 03:38:13.431 E/RkpdServerInterface( 2428): Repeated failure count: 1
+12-09 03:38:13.431 E/RkpdServerInterface( 2428): {
+12-09 03:38:13.431 E/RkpdServerInterface( 2428):   "error": {
+12-09 03:38:13.431 E/RkpdServerInterface( 2428):     "code": 400,
+12-09 03:38:13.431 E/RkpdServerInterface( 2428):     "message": "Invalid request payload: vendor_patch_level`0` should be in the format YYYYMMDD or YYYYMM if present.\nRequestId: a8e9aae3-23a7-44cb-be91-11d68e5db4d6",
+12-09 03:38:13.431 E/RkpdServerInterface( 2428):     "status": "INVALID_ARGUMENT"
+12-09 03:38:13.431 E/RkpdServerInterface( 2428):   }
+12-09 03:38:13.431 E/RkpdServerInterface( 2428): }
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): RKPD failed to provision keys
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): com.android.rkpdapp.RkpdException: HTTP error status encountered: 400
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestData(ServerInterface.java:341)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.connectAndGetData(ServerInterface.java:287)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.interfaces.ServerInterface.requestSignedCertificates(ServerInterface.java:121)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.batchProvision(Provisioner.java:157)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.fetchCertificates(Provisioner.java:136)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.provisioner.Provisioner.provisionKeys(Provisioner.java:89)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.fetchGeekAndProvisionKeys(RegistrationBinder.java:151)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyWorker(RegistrationBinder.java:117)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.getKeyThreadWorker(RegistrationBinder.java:235)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.lambda$getKey$3(RegistrationBinder.java:223)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder.$r8$lambda$TliFA5y2_wUzHwCyn77kum7XL5E(RegistrationBinder.java:0)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at com.android.rkpdapp.service.RegistrationBinder$$ExternalSyntheticLambda9.run(R8$$SyntheticClass:0)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:13.452 E/RkpdRegistrationBinder( 2428): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:13.452 E/RemoteProvisionSysSvc(  487): RKP error fetching key for client 176893331: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:13.453 E/keystore2(  154): system/security/keystore2/src/rkpd_client.rs:172 - IGetKeyCallback failed: ERROR_UNKNOWN: HTTP error status encountered: 400
+12-09 03:38:13.453 W/keystore2(  154): system/security/keystore2/src/remote_provisioning.rs:102 - Error occurred: system/security/keystore2/src/rkpd_client.rs:187: GetKeyCallback failed: r#ERROR_UNKNOWN "ERROR_UNKNOWN: HTTP error status encountered: 400"
+12-09 03:38:13.453 W/keystore2(  154): 
+12-09 03:38:13.453 W/keystore2(  154): Caused by:
+12-09 03:38:13.453 W/keystore2(  154):     Error::Rc(r#OUT_OF_KEYS_TRANSIENT_ERROR)
+12-09 03:38:13.456 E/keystore2(  154): system/security/keystore2/src/error.rs:180 - system/security/keystore2/src/security_level.rs:622
+12-09 03:38:13.456 E/keystore2(  154): 
+12-09 03:38:13.456 E/keystore2(  154): Caused by:
+12-09 03:38:13.456 E/keystore2(  154):     0: system/security/keystore2/src/security_level.rs:620: While generating Key without explicit attestation key.
+12-09 03:38:13.456 E/keystore2(  154):     1: Error::Km(r#CANNOT_ATTEST_IDS)
+12-09 03:38:13.488 W/BatteryStatsImpl(  487): Unexpected per uid modem model name ()
+12-09 03:38:13.901 E/apaa    ( 1129): Phenotype API error. Event # btuz@255fc9c0, EventCode: 5 [CONTEXT service_id=51 ]
+12-09 03:38:13.901 E/apaa    ( 1129): aoyp: 29501: Stale snapshot for com.google.android.gms.settings.platform(change count changed - expected 3  but was 2)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at apaf.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):873)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at apad.g(:com.google.android.gms@233515114@23.35.15 (180706-565551795):3)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at apaa.e(:com.google.android.gms@233515114@23.35.15 (180706-565551795):18)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at apaa.f(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at abzz.ea(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at acak.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):100)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:13.901 E/apaa    ( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:13.901 W/AsyncOperation( 1129): operation=CommitToConfigurationOperationCall, opStatusCode=29501 [CONTEXT service_id=51 ]
+12-09 03:38:13.901 W/AsyncOperation( 1129): OperationException[Status{statusCode=Stale snapshot for com.google.android.gms.settings.platform(change count changed - expected 3  but was 2), resolution=null}]
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at apaa.e(:com.google.android.gms@233515114@23.35.15 (180706-565551795):55)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at apaa.f(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at abzz.ea(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at acak.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):100)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:13.901 W/AsyncOperation( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:13.902 W/apec    ( 1129): Committing snapshot for com.google.android.gms.settings.platform failed [CONTEXT service_id=204 ]
+12-09 03:38:13.902 W/apec    ( 1129): java.util.concurrent.ExecutionException: per: 29501: Stale snapshot for com.google.android.gms.settings.platform(change count changed - expected 3  but was 2)
+12-09 03:38:13.902 W/apec    ( 1129): 	at aufa.o(:com.google.android.gms@233515114@23.35.15 (180706-565551795):28)
+12-09 03:38:13.902 W/apec    ( 1129): 	at aufa.n(:com.google.android.gms@233515114@23.35.15 (180706-565551795):39)
+12-09 03:38:13.902 W/apec    ( 1129): 	at apec.d(:com.google.android.gms@233515114@23.35.15 (180706-565551795):17)
+12-09 03:38:13.902 W/apec    ( 1129): 	at apec.n(:com.google.android.gms@233515114@23.35.15 (180706-565551795):15)
+12-09 03:38:13.902 W/apec    ( 1129): 	at apec.e(:com.google.android.gms@233515114@23.35.15 (180706-565551795):67)
+12-09 03:38:13.902 W/apec    ( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):179)
+12-09 03:38:13.902 W/apec    ( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):170)
+12-09 03:38:13.902 W/apec    ( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):278)
+12-09 03:38:13.902 W/apec    ( 1129): 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):2)
+12-09 03:38:13.902 W/apec    ( 1129): 	at oah.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:13.902 W/apec    ( 1129): 	at emi.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:13.902 W/apec    ( 1129): 	at emh.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):152)
+12-09 03:38:13.902 W/apec    ( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:13.902 W/apec    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:13.902 W/apec    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:13.902 W/apec    ( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:13.902 W/apec    ( 1129): Caused by: per: 29501: Stale snapshot for com.google.android.gms.settings.platform(change count changed - expected 3  but was 2)
+12-09 03:38:13.902 W/apec    ( 1129): 	at qac.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):15)
+12-09 03:38:13.902 W/apec    ( 1129): 	at pkg.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:13.902 W/apec    ( 1129): 	at pkg.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):2)
+12-09 03:38:13.902 W/apec    ( 1129): 	at aozj.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):3)
+12-09 03:38:13.902 W/apec    ( 1129): 	at apad.j(:com.google.android.gms@233515114@23.35.15 (180706-565551795):3)
+12-09 03:38:13.902 W/apec    ( 1129): 	at abzz.ea(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:13.902 W/apec    ( 1129): 	at acak.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):100)
+12-09 03:38:13.902 W/apec    ( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:13.902 W/apec    ( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:13.902 W/apec    ( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:13.902 W/apec    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:13.902 W/apec    ( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:13.902 W/apec    ( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:13.902 W/apec    ( 1129): 	... 1 more
+12-09 03:38:14.509 W/ProcessStats(  487): Tracking association SourceState{d3f16d1 com.google.android.gms.persistent/10085 Fgs #3611} whose proc state 3 is better than process ProcessState{c136ac6 com.google.android.gms/10085 pkg=com.google.android.gms} proc state 4 (5482 skipped)
+12-09 03:38:14.620 W/Looper  (  487): Slow dispatch took 272ms main h=android.os.Handler c=com.android.server.PackageWatchdog$$ExternalSyntheticLambda2@e91b323 m=0
+12-09 03:38:14.620 W/Looper  (  487): Slow delivery took 264ms main h=com.android.server.alarm.AlarmManagerService$AlarmHandler c=null m=7
+12-09 03:38:14.645 W/Looper  (  487): Drained
+12-09 03:38:14.724 W/BpBinder( 3478): Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-09 03:38:14.724 W/ProcessState( 3478): Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): Failed to get current location
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): anzh: Timed out waiting for 30000 ms
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at anzi.run(PG:12)
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at abky.run(PG:1)
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at rah.run(PG:2)
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:15.043 W/katniss_interactor_LocationStartupTask( 1313): 	at rbj.run(PG:5)
+12-09 03:38:15.242 W/katniss_interactor_LocationStartupTask( 1313): Last location isn't available
+12-09 03:38:15.339 E/katniss_search_WorkerLoader( 1830): No worker found for Worker ID [microdetection].
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_birthdaydoodle_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_call_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_canvas_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_chkpkg_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_crashtest_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_dining_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_doodle_notifications_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_imageviewer_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_ipa_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_jslocation_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_localintent_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_messaging_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_nativesrp_activity_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_nativesrp_presenter_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_nowcontent_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_recents_activity_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_save_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_searchresults_activity_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_test_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag AndroidGsaVelourJars__velour_weather_jar__name to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag bindle_flags__bloblobber_blob to integer.
+12-09 03:38:15.907 W/katniss_search_PhenotypeToGsaConfigs( 1830): Can't format flag bindle_flags__velour_jar to integer.
+12-09 03:38:15.921 W/CCTFlatFileLogStore( 1129): Excessive logging: 512 events, 363821 bytes from log source PHENOTYPE last 22s
+12-09 03:38:16.132 W/katniss_search_SearchServiceCore( 1830): Abort, client detached.
+12-09 03:38:16.243 W/JobScheduler(  487): Job didn't exist in JobStore: fdae6b8 #u0a82/-43 com.google.android.katniss/com.google.android.apps.gsa.tasks.BackgroundTasksJobService
+12-09 03:38:16.710 W/marvin.talkback( 1224): Accessing hidden field Ljava/util/Collections$SynchronizedCollection;->mutex:Ljava/lang/Object; (max-target-o, reflection, denied)
+12-09 03:38:16.710 W/marvin.talkback( 1224): Accessing hidden method Ljava/util/Collections$SynchronizedSet;-><init>(Ljava/util/Set;Ljava/lang/Object;)V (max-target-o, reflection, denied)
+12-09 03:38:16.710 W/marvin.talkback( 1224): Accessing hidden method Ljava/util/Collections$SynchronizedCollection;-><init>(Ljava/util/Collection;Ljava/lang/Object;)V (max-target-o, reflection, denied)
+12-09 03:38:16.985 W/ssioncontroller(  860): ApkAssets: Deleting an ApkAssets object '<empty> and /product/priv-app/Katniss/Katniss.apk' with 1 weak references
+12-09 03:38:17.563 E/DeviceConfig(  487): Parsing int failed for location_mode
+12-09 03:38:17.992 W/DynamiteModule( 1134): Local module descriptor class for com.google.android.gms.googlecertificates not found.
+12-09 03:38:18.114 W/ziparchive( 1134): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-09 03:38:18.114 W/ziparchive( 1134): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-09 03:38:18.212 W/ActivityTaskManager(  487): callingPackage for (uid=2000, pid=3506) has no WPC
+12-09 03:38:18.213 E/CellBroadcastUtils(  487): getDefaultCellBroadcastReceiverPackageName: no package found
+12-09 03:38:18.274 W/ziparchive( 1134): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.dm': No such file or directory
+12-09 03:38:18.274 W/ziparchive( 1134): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.dm': No such file or directory
+12-09 03:38:18.332 W/DynamiteModule( 1082): Local module descriptor class for com.google.android.gms.googlecertificates not found.
+12-09 03:38:18.336 W/ziparchive( 1082): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-09 03:38:18.336 W/ziparchive( 1082): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.dm': No such file or directory
+12-09 03:38:18.379 W/ziparchive( 1082): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.dm': No such file or directory
+12-09 03:38:18.379 W/ziparchive( 1082): Unable to open '/data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.dm': No such file or directory
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): Unable to locate brotli_native in dalvik.system.PathClassLoader[DexPathList[[zip file "/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCorePano.apk"],nativeLibraryDirectories=[/product/priv-app/PrebuiltGmsCore/lib/x86, /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCorePano.apk!/lib/x86, /system/lib, /system_ext/lib]]]
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): java.lang.UnsatisfiedLinkError: dlopen failed: library "libbrotli_native.so" not found
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Runtime.loadLibrary0(Runtime.java:1082)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Runtime.loadLibrary0(Runtime.java:1003)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at java.lang.System.loadLibrary(System.java:1661)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at qto.g(:com.google.android.gms@233515114@23.35.15 (180706-565551795):22)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at aacl.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):88)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at aacl.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):49)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at acff.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):113)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at acfp.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):5)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at vpv.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at acfp.o(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at apdk.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):290)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at apdg.H(:com.google.android.gms@233515114@23.35.15 (180706-565551795):234)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at apdg.q(:com.google.android.gms@233515114@23.35.15 (180706-565551795):884)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at apdg.z(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at apdg.p(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.d(:com.google.android.gms@233515114@23.35.15 (180706-565551795):246)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.fi(:com.google.android.gms@233515114@23.35.15 (180706-565551795):96)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at acim.call(:com.google.android.gms@233515114@23.35.15 (180706-565551795):32)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:18.483 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:18.513 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.519 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): Unable to locate brotli_native in dalvik.system.PathClassLoader[DexPathList[[zip file "/product/priv-app/PrebuiltGmsCore/PrebuiltGmsCorePano.apk"],nativeLibraryDirectories=[/product/priv-app/PrebuiltGmsCore/lib/x86, /product/priv-app/PrebuiltGmsCore/PrebuiltGmsCorePano.apk!/lib/x86, /system/lib, /system_ext/lib]]]
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): java.lang.UnsatisfiedLinkError: dlopen failed: library "libbrotli_native.so" not found
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Runtime.loadLibrary0(Runtime.java:1082)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Runtime.loadLibrary0(Runtime.java:1003)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at java.lang.System.loadLibrary(System.java:1661)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at qto.g(:com.google.android.gms@233515114@23.35.15 (180706-565551795):296)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at aacl.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):88)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at aacl.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):49)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at acff.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):113)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at acfp.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):5)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at vpv.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at acfp.o(:com.google.android.gms@233515114@23.35.15 (180706-565551795):1)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at apdk.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):290)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at apdg.H(:com.google.android.gms@233515114@23.35.15 (180706-565551795):234)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at apdg.q(:com.google.android.gms@233515114@23.35.15 (180706-565551795):884)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at apdg.z(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at apdg.p(:com.google.android.gms@233515114@23.35.15 (180706-565551795):11)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.d(:com.google.android.gms@233515114@23.35.15 (180706-565551795):246)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at com.google.android.gms.phenotype.sync.HeterodyneSyncTaskChimeraService.fi(:com.google.android.gms@233515114@23.35.15 (180706-565551795):96)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at acim.call(:com.google.android.gms@233515114@23.35.15 (180706-565551795):32)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at qqx.c(:com.google.android.gms@233515114@23.35.15 (180706-565551795):50)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at qqx.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):76)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at qvz.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):8)
+12-09 03:38:18.562 E/GmsNativeLibraryLoader( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:18.575 E/PhenotypeModule( 1134): PhenotypeModule.handlePhenotypeConfigurationUpdates():282 Get empty configurations.
+12-09 03:38:18.594 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.650 W/ChimeraUtils( 1479): Module com.google.android.gms.people missing resource null(0)
+12-09 03:38:18.707 W/SQLiteLog( 2829): (28) double-quoted string literal: "play-pass"
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): Update for unknown DeviceConfig package com.google.android.gms.castauth#com.google.android.gms [CONTEXT service_id=204 ]
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): apei: No package exists for config package: com.google.android.gms.castauth#com.google.android.gms
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at apej.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):6)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):170)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):278)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):2)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at oah.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at emi.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at emh.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):152)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:18.855 W/PhenotypeConfigurationU( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:18.862 W/ModernMediaScanner( 1318): Failed to visit /data/data/com.android.providers.downloads/cache/08202014-metadata.txt: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/08202014-metadata.txt
+12-09 03:38:18.875 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.875 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.876 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): Update for unknown DeviceConfig package com.google.android.gms.auth_api_proxy [CONTEXT service_id=204 ]
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): apei: No package exists for config package: com.google.android.gms.auth_api_proxy
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at apej.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):6)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):170)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):278)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):2)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at oah.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at emi.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at emh.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):152)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:18.922 W/PhenotypeConfigurationU( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): Update for unknown DeviceConfig package com.google.android.client_error_logging [CONTEXT service_id=204 ]
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): apei: No package exists for config package: com.google.android.client_error_logging
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at apej.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):6)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):170)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):278)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):2)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at oah.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at emi.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at emh.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):152)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:18.966 W/PhenotypeConfigurationU( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:18.973 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.973 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.976 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:18.978 W/System  ( 2662): A resource failed to call close. 
+12-09 03:38:19.017 W/ModernMediaScanner( 1318): Failed to visit /data/data/com.android.providers.downloads/cache/08202014-pins.txt: java.nio.file.NoSuchFileException: /data/data/com.android.providers.downloads/cache/08202014-pins.txt
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): Update for unknown DeviceConfig package com.google.android.gms.romanesco [CONTEXT service_id=204 ]
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): apei: No package exists for config package: com.google.android.gms.romanesco
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at apej.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.b(:com.google.android.gms@233515114@23.35.15 (180706-565551795):6)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.a(:com.google.android.gms@233515114@23.35.15 (180706-565551795):170)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at com.google.android.gms.platformconfigurator.PhenotypeConfigurationUpdateListener.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):278)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at com.google.android.chimera.IntentOperation.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):2)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at oah.onHandleIntent(:com.google.android.gms@233515114@23.35.15 (180706-565551795):10)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at emi.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):70)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at emh.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):152)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at bgit.run(:com.google.android.gms@233515114@23.35.15 (180706-565551795):13)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-09 03:38:19.026 W/PhenotypeConfigurationU( 1129): 	at java.lang.Thread.run(Thread.java:1012)
+12-09 03:38:19.044 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:19.044 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
+12-09 03:38:19.045 W/ModuleInitIntentOp( 1479): Dropping unexpected action com.google.android.gms.phenotype.COMMITTED
