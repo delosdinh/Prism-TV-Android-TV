@@ -107,6 +107,16 @@ class SoftwareUpdateTest {
     }
 
     @Test
+    fun afterAnUpdatePrismTvSaysOnceWhichVersionItIs() {
+        assertNull(graph.notice)            // the first start says nothing
+        assertEquals("0.1.40", store[AndroidCatalogue.VERSION_SEEN])
+        store[AndroidCatalogue.VERSION_SEEN] = "0.1.39"
+        val updated = AppGraph(store, platform, clockMs = { now })
+        assertEquals("Prism TV is now version 0.1.40.", updated.notice)
+        assertNull(AppGraph(store, platform, clockMs = { now }).notice)
+    }
+
+    @Test
     fun thePlayEditionHasNoUpdateRowsAndNeverLooks() {
         val play = FakePlatform(play = true)
         val g = AppGraph(store, play, clockMs = { now })

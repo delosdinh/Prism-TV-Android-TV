@@ -102,6 +102,9 @@ for look in light:light middle:balanced dark:dark; do
   shot "settings-blurred-$name"
   again --es prism.action settings --es prism.tab System --es prism.keys down
   shot "settings-system-$name"
+  # the end of a long tab (Up on the first row goes round to the last): rows past the first screenful must draw
+  fresh --es prism.set.appearance "$val" --es prism.action settings --es prism.tab Playback --es prism.keys down,up
+  shot "settings-end-$name"
 done
 
 # The Control Centre over Home (Back on the bar opens it): Power in focus, then a circle, in the three looks

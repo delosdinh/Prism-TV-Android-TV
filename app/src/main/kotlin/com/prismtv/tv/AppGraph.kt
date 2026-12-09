@@ -114,6 +114,17 @@ class AppGraph(
         noticeTick++
     }
 
+    init {
+        // After an update, say once which app it was: both apps are called Prism TV, and Android closes an app
+        // that updates itself, which leaves the launcher on the screen (Trung, 9 Dec 2026: "the current update
+        // updated the launcher I think")
+        val seen = store[AndroidCatalogue.VERSION_SEEN]
+        if (seen != platform.versionName) {
+            store[AndroidCatalogue.VERSION_SEEN] = platform.versionName
+            if (seen.isNotBlank()) show("Prism TV is now version ${platform.versionName}.")
+        }
+    }
+
     fun openSettings(tab: String? = null, steps: StepsKind? = null) {
         settings.openAt(tab, steps)
         screen = Screen.SETTINGS

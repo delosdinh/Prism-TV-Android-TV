@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -230,7 +231,14 @@ private fun RowList(lines: List<Line>, focus: Int) {
             .size(ROWS_W + 40.dp, room + 28.dp)
             .clipToBounds(),
     ) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp).graphicsLayer { translationY = -scroll }) {
+        // unbounded: a Column gives each row only the height left in its parent, so the rows past the first
+        // screenful were measured 0 high and stayed empty when scrolled into view (only the big tile showed)
+        Column(
+            Modifier
+                .wrapContentHeight(Alignment.Top, unbounded = true)
+                .padding(horizontal = 20.dp, vertical = 14.dp)
+                .graphicsLayer { translationY = -scroll },
+        ) {
             lines.forEachIndexed { i, line ->
                 when (line) {
                     is Line.Head -> SectionHeader(line.title)

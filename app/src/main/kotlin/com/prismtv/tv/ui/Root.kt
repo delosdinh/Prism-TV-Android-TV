@@ -122,6 +122,9 @@ private fun UpdatePopup(offer: UpdateOffer) {
             }
             Spacer(Modifier.height(14.dp))
             PText("OK to install  ·  Back for not now", 13.sp, FontWeight.Medium, p.text, align = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            // Android closes an app that updates itself: the launcher shows until Prism TV is opened again
+            PText("Prism TV closes while it installs. Open it again from Home.", 12.sp, FontWeight.Normal, p.textSecondary, align = TextAlign.Center, maxLines = 2)
         }
     }
 }

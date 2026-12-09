@@ -67,6 +67,9 @@ object AndroidCatalogue {
     /** The version (its code) answered "not now" when offered: not offered on its own again. */
     const val UPDATE_SKIPPED = "update_skipped"
 
+    /** The version Prism TV last started as: a newer one says once that it has updated. */
+    const val VERSION_SEEN = "version_seen"
+
     val UPDATE_AUTO_ROW = Row.Toggle(
         UPDATE_AUTO, "Check automatically",
         "Looks for a newer Prism TV when it starts and every six hours, and asks before installing it.", true, null, true,
@@ -123,6 +126,7 @@ object AndroidCatalogue {
         put(TEXT_SIZE.id, TEXT_SIZE.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
         put(UPDATE_SKIPPED, "0")
+        put(VERSION_SEEN, "")
     }
 
     /** Every stored setting's row (for its choices and range), by id. */
