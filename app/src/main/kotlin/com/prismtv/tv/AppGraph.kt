@@ -74,10 +74,10 @@ class AppGraph(
         store,
         motion,
         openSettings = { openSettings() },
-        // Back on the bar: the launcher's Control Centre, or out of Prism TV without the launcher; OK on the right
-        // capsule: the Control Centre, or Prism TV's Settings without the launcher
-        back = { if (!platform.openControlCentre()) platform.leave() },
-        capsule = { if (!platform.openControlCentre()) openSettings() },
+        // Trung (9 Dec 2026): the Control Centre opens inside Prism TV, never by leaving for the launcher. Until
+        // Prism TV's own is in, OK on the right capsule opens Prism TV's Settings and Back on the bar leaves.
+        back = { platform.leave() },
+        capsule = { openSettings() },
         say = ::show,
     )
 
