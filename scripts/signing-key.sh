@@ -21,10 +21,21 @@ if [ -z "${PRISM_KEYSTORE_B64:-}" ] || [ -z "${PRISM_KEYSTORE_PASSWORD:-}" ]; th
   exit 0
 fi
 
+# The launcher's certificate (public: anyone can read it from an APK). Prism TV is signed with the same key, so a
+# key that isn't this one was put in the secrets by mistake: nothing is signed or published with it.
+EXPECTED_SHA256="5dd96cd5903db218a6473a973a59a6fb47650ba876bd9216c0c2d087217512be"
+
 echo "::add-mask::$PRISM_KEYSTORE_PASSWORD"
 echo "$PRISM_KEYSTORE_B64" | base64 -d > "$KS"
 keytool -list -storetype PKCS12 -keystore "$KS" -storepass "$PRISM_KEYSTORE_PASSWORD" -alias prism >/dev/null
 SHA="$(keytool -list -v -storetype PKCS12 -keystore "$KS" -storepass "$PRISM_KEYSTORE_PASSWORD" -alias prism | sed -n 's/^.*SHA256: *//p' | head -1)"
+GOT="$(echo "$SHA" | tr -d ':' | tr 'A-F' 'a-f')"
+if [ "$GOT" != "$EXPECTED_SHA256" ]; then
+  rm -f "$KS"
+  echo "PRISM_SIGNED=false" >> "$GITHUB_ENV"
+  echo "::error title=Signing::The key in the secrets isn't Prism TV's permanent key (the launcher's): certificate SHA-256 $SHA. A test build only, never published."
+  exit 0
+fi
 {
   echo "PRISM_KEYSTORE=$KS"
   echo "PRISM_KEYSTORE_PASSWORD=$PRISM_KEYSTORE_PASSWORD"

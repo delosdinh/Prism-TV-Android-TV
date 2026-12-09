@@ -35,7 +35,9 @@ Keep them private. Anyone with both can sign apps as Prism TV.
 
 Open **Actions**, the next run of **Android CI** (or **Run workflow**). In **Build APKs and Play bundle**, the
 **Signing key** step says `Permanent Prism TV key from the repository secrets, certificate SHA-256 …`: the same
-fingerprint the launcher's runs show. The **Publish preview release** job then puts the build up.
+fingerprint the launcher's runs show. `scripts/signing-key.sh` checks that itself: a key whose certificate is not
+the launcher's (`5dd96cd5…7512be`, public, as any APK shows it) is refused with an error, and the build stays a
+test build. The **Publish preview release** job then puts the build up.
 
 Then delete the downloaded files (keep your safe copy).
 
