@@ -80,6 +80,9 @@ object SampleFeed : Feed {
     override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> =
         if (page > 3) emptyList() else (0 until 20).map { title((page - 1) * 20 + it + (if (sort == null) 0 else if (sort == "top") 7 else 13)) }
 
+    override suspend fun person(p: Title): PersonPage =
+        PersonPage(p.title, "Acting  ·  Born 1984", (0 until 14).map { title(it * 3, Kind.MOVIE) }, (0 until 6).map { title(it * 3 + 1, Kind.TV) })
+
     private val PEOPLE = listOf("Ada North", "Sam Reyes", "June Park", "Theo Hale", "Mira Stone", "Oli Grant", "Bea Lowe", "Kit Moran")
 
     override suspend fun details(t: Title): Title {

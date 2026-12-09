@@ -1,5 +1,7 @@
 package com.prismtv.core.browse
 
+import com.prismtv.core.net.arr
+import com.prismtv.core.net.double
 import com.prismtv.core.net.int
 import com.prismtv.core.net.obj
 import com.prismtv.core.net.objs
@@ -182,6 +184,29 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
         val shows = async { wrap(io { tmdb.searchKind(Kind.TV, text) }, Kind.TV, logos = false) }
         val people = async { io { tmdb.searchPeople(text).filter { it["profile_path"].str.isNotEmpty() }.map { Titles.person(it) } } }
         Triple(movies.await(), shows.await(), people.await())
+    }
+
+    /**
+     * A person's page (the add-on's catalogs.person): their films and shows, most popular first, without news,
+     * reality and talk-show appearances, only work with a picture; the line under the name is what they are known
+     * for and the year they were born.
+     */
+    suspend fun person(id: Int): PersonPage? {
+        val data = io { tmdb.person(id) } ?: return null
+        val credits = data["combined_credits"].obj
+        val skip = setOf(10763, 10764, 10767)
+        val seen = HashSet<String>()
+        val movies = ArrayList<JsonObject>()
+        val shows = ArrayList<JsonObject>()
+        for (c in (credits?.get("cast").objs + credits?.get("crew").objs).sortedByDescending { it["popularity"].double ?: 0.0 }) {
+            val key = c["media_type"].str + "/" + c["id"].str
+            if (key in seen || c["backdrop_path"].str.isEmpty() || c["genre_ids"].arr.any { it.int in skip }) continue
+            seen += key
+            if (c["media_type"].str == "movie") movies += c else shows += c
+        }
+        val born = data["birthday"].str.take(4)
+        val line = listOf(data["known_for_department"].str, if (born.isNotEmpty()) "Born $born" else "").filter { it.isNotEmpty() }.joinToString("  ·  ")
+        return PersonPage(data["name"].str, line, wrap(movies.take(40), Kind.MOVIE), wrap(shows.take(40), Kind.TV))
     }
 
     // -------------------------------------------------------------------------------------------------- tiles

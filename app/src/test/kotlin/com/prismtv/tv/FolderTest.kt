@@ -32,7 +32,7 @@ class FolderTest {
         val before = model.wanted
         repeat(14) { model.onKey(Nav.RIGHT) }
         assertTrue("more is wanted near the end", model.wanted > before)
-        assertEquals(15 - 9 + 1, model.first)
+        assertEquals(15 - 8 + 1, model.first)
         runBlocking { model.more() }
         assertEquals(40, model.shown.size)
         model.onKey(Nav.OK)

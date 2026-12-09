@@ -37,12 +37,15 @@ import com.prismtv.design.theme.LocalLook
 import com.prismtv.tv.folder.FolderModel
 import com.prismtv.tv.pictures.rememberPicture
 
-/** A genre's, a service's or a collection's page: its name, its tabs, one row of posters; the focused title's picture and words. */
+/**
+ * A browse page (the skin's prismtv-rows.xml): its name and line at the top left, the focused title's picture and words
+ * (10 dp lower than Home's), the tabs, one row of posters at the page's size. A person's page is the same.
+ */
 @Composable
 fun FolderScreen(model: FolderModel) {
     val tile = model.tile ?: return
     val look = LocalLook.current
-    LaunchedEffect(model.wanted) { model.more() }
+    LaunchedEffect(model.wanted) { model.fill() }
     val backdrop = rememberBackdrop(look.blurLevel)
     val wanted = rememberPicture(model.focused?.fanart, 1920)
     var picture by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -50,17 +53,24 @@ fun FolderScreen(model: FolderModel) {
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
         PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
-            PText(tile.title, 26.sp, FontWeight.Bold, Color.White, Modifier.padding(start = HERO_X, top = 34.dp).widthIn(max = 600.dp), shadow = true)
-            model.focused?.let { Hero(it, Modifier, turning = false) }
+            // the page's name (pt_small, 70 % white) and its line (pt_tiny, 50 %), at 112, 84 and 120 px
+            PText(tile.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.padding(start = 56.dp, top = 42.dp).widthIn(max = 440.dp), shadow = true)
+            if (model.line.isNotEmpty()) {
+                PText(model.line, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), Modifier.padding(start = 56.dp, top = 60.dp).widthIn(max = 440.dp), shadow = true)
+            }
+            model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = false) }
+            if (model.empty.isNotEmpty()) {
+                PText(model.empty, 15.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), Modifier.padding(start = HERO_X).offset(y = 240.dp), shadow = true)
+            }
             val f = glassFocus(look.glassLook)
-            Row(Modifier.padding(start = HERO_X).offset(y = 318.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.padding(start = HERO_X).offset(y = 325.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 model.tabs.forEachIndexed { i, tab ->
                     val focused = model.onTabs && i == model.tabAt
                     val active = i == model.tabAt
                     Box(
-                        Modifier.height(26.dp)
+                        Modifier.height(32.dp).widthIn(min = 66.dp)
                             .then(if (focused) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom)), RoundedCornerShape(50)) else if (active) Modifier.background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(50)) else Modifier)
-                            .padding(horizontal = 14.dp),
+                            .padding(horizontal = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         PText(tab.name, 13.5.sp, FontWeight.SemiBold, if (focused) f.text else if (active) AppleBlue.Dark else Color.White.copy(alpha = 0.75f), shadow = !focused)
@@ -68,7 +78,11 @@ fun FolderScreen(model: FolderModel) {
                 }
             }
             if (model.shown.isNotEmpty()) {
-                HomeRow(FilledRow(RowSpec("folder", Shape.POSTER), model.shown), model.at, model.first, lit = !model.onTabs, Modifier.offset(y = 344.dp), name = "")
+                // the posters' tops at 740 px (the row puts its cards 33 dp under its own top)
+                HomeRow(
+                    FilledRow(RowSpec("folder", Shape.POSTER), model.shown), model.at, model.first, lit = !model.onTabs,
+                    Modifier.offset(y = 337.dp), name = "", size = PAGE_POSTER, captions = false,
+                )
             }
         }
     }

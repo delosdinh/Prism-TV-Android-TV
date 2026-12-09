@@ -153,37 +153,52 @@ class AppGraph(
         screen = Screen.SEARCH
     }
 
-    /** A title's page, over Home. */
-    val title = TitleModel(motion, say = ::show, feed = ::feed, close = { screen = titleFrom })
+    /** A title's page, over Home, Search or a browse page. */
+    val title = TitleModel(motion, say = ::show, feed = ::feed, close = ::browseBack, openPerson = { openTitle(it) })
 
-    /** Where Back from a title's page goes: Home, or Search or a folder's page when it was opened from there. */
-    private var titleFrom = Screen.HOME
+    /** A browse page: a genre's, a streaming service's, a collection's or a person's. */
+    val folder = com.prismtv.tv.folder.FolderModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = ::browseBack)
 
-    /** A genre's, a streaming service's or a collection's page. */
-    val folder = com.prismtv.tv.folder.FolderModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = { screen = folderFrom })
-    private var folderFrom = Screen.HOME
+    /**
+     * The pages to come back to, last first: a title's page and the browse pages open one another (a film's cast
+     * opens a person, a person's film its page, and so on), and Back walks back along them to where it began.
+     */
+    private val trail = ArrayList<() -> Unit>()
 
-    /** OK on a card or More Info: a film's or a show's page (an episode opens its show's). */
+    /** Where the trail began: Home or Search. */
+    private var browseFrom = Screen.HOME
+
+    private fun leaving() {
+        when (screen) {
+            Screen.TITLE -> title.keep().let { k -> trail += { title.restore(k); screen = Screen.TITLE } }
+            Screen.FOLDER -> folder.keep().let { k -> trail += { folder.restore(k); screen = Screen.FOLDER } }
+            else -> {
+                trail.clear()
+                browseFrom = if (screen == Screen.SEARCH) Screen.SEARCH else Screen.HOME
+            }
+        }
+        if (trail.size > MAX_TRAIL) trail.removeAt(0)
+    }
+
+    private fun browseBack() {
+        if (trail.isEmpty()) screen = browseFrom else trail.removeAt(trail.size - 1)()
+    }
+
+    /** OK on a card or More Info: a film's or a show's page (an episode opens its show's), a browse page or a person's. */
     fun openTitle(t: Title) {
         val page = when (t.kind) {
             Kind.MOVIE, Kind.TV -> t
             Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
             else -> null
         }
-        if (t.kind == Kind.FOLDER && t.folder != null) {
-            folderFrom = if (screen == Screen.SEARCH) Screen.SEARCH else Screen.HOME
+        if ((t.kind == Kind.FOLDER && t.folder != null) || (t.kind == Kind.PERSON && t.tmdb != 0)) {
+            leaving()
             folder.open(t)
             screen = Screen.FOLDER
             return
         }
-        if (page == null) {
-            show("People’s pages come with the next part of Search.")
-            return
-        }
-        titleFrom = when (screen) {
-            Screen.SEARCH, Screen.FOLDER -> screen
-            else -> Screen.HOME
-        }
+        if (page == null) return
+        leaving()
         title.open(page)
         screen = Screen.TITLE
     }
@@ -404,6 +419,9 @@ class AppGraph(
 
     private companion object {
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
+
+        /** Pages kept to come back to; past this the oldest is let go (Back then ends at Home or Search sooner). */
+        const val MAX_TRAIL = 24
 
         /** The settings that change Home's titles besides the key. */
         val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count")

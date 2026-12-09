@@ -33,6 +33,8 @@ class TitleModel(
     private val say: (String) -> Unit,
     private val feed: () -> Feed,
     private val close: () -> Unit,
+    /** A person's page, opened from the cast and crew (over this page: Back comes back here). */
+    private val openPerson: (Title) -> Unit = {},
 ) {
     /** The titles opened, the one on show last (More Like This opens one over another). */
     private val stack = mutableListOf<Title>()
@@ -80,12 +82,38 @@ class TitleModel(
         first.clear()
         episodes = emptyList()
         season = 1
+        wantedSeason = null
         opened++
+    }
+
+    /** The page as it stands, to come back to after a page opened from it (a person's, from the cast). */
+    class Kept internal constructor(
+        val stack: List<Title>, val title: Title?, val full: Boolean, val part: TitlePart, val buttonAt: Int,
+        val at: Map<TitlePart, Int>, val first: Map<TitlePart, Int>, val season: Int, val episodes: List<Title>, val wantedSeason: Int?,
+    )
+
+    fun keep() = Kept(stack.toList(), title, full, part, buttonAt, at.toMap(), first.toMap(), season, episodes, wantedSeason)
+
+    fun restore(k: Kept) {
+        stack.clear()
+        stack += k.stack
+        title = k.title
+        full = k.full
+        part = k.part
+        buttonAt = k.buttonAt
+        at.clear()
+        at.putAll(k.at)
+        first.clear()
+        first.putAll(k.first)
+        season = k.season
+        episodes = k.episodes
+        wantedSeason = k.wantedSeason
     }
 
     /** The full details of the title on show, and for a show its first season's episodes. */
     suspend fun load() {
         val t = title ?: return
+        if (full) return    // already in (the page shown again after a person's page)
         val source = feed()
         val d = withContext(Dispatchers.IO) { runCatching { source.details(t) }.getOrNull() } ?: return
         if (title?.key != t.key) return
@@ -99,6 +127,7 @@ class TitleModel(
 
     suspend fun loadSeason(n: Int) {
         val t = title ?: return
+        if (season == n && episodes.isNotEmpty()) return
         season = n
         val got = withContext(Dispatchers.IO) { runCatching { feed().episodes(t, n) }.getOrDefault(emptyList()) }
         if (title?.key == t.key && season == n) {
@@ -216,7 +245,9 @@ class TitleModel(
                 TitleButton.PARTY -> say("Watch Party comes in a later step.")
             }
             TitlePart.EPISODES -> say("Playing comes in a later step.")
-            TitlePart.CAST -> say("People’s pages come with Search.")
+            TitlePart.CAST -> (t.cast + t.crew).getOrNull(at(TitlePart.CAST))?.let { c ->
+                openPerson(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, poster = c.thumb))
+            }
             TitlePart.MORE -> t.recommendations.getOrNull(at(TitlePart.MORE))?.let { open(it, over = true) }
             else -> Unit
         }

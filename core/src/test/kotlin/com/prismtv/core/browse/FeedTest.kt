@@ -58,4 +58,25 @@ class FeedTest {
         val genres = hub.rows.first { it.spec.id == "genres_movie" }.titles
         assertTrue(genres.all { it.kind == Kind.FOLDER && it.folder?.target == "genre" && it.landscape.isNotEmpty() })
     }
+
+    @Test
+    fun aPersonsPageIsTheirWorkMostPopularFirstWithoutTalkShows() {
+        val credits = """{"id": 7, "name": "Ada North", "known_for_department": "Acting", "birthday": "1984-05-02",
+            "combined_credits": {"cast": [
+              {"id": 1, "media_type": "movie", "title": "Small", "popularity": 3, "poster_path": "/a.jpg", "backdrop_path": "/a.jpg"},
+              {"id": 2, "media_type": "movie", "title": "Big", "popularity": 90, "poster_path": "/b.jpg", "backdrop_path": "/b.jpg"},
+              {"id": 3, "media_type": "tv", "name": "Talk Tonight", "popularity": 99, "genre_ids": [10767], "poster_path": "/c.jpg", "backdrop_path": "/c.jpg"},
+              {"id": 4, "media_type": "tv", "name": "The Show", "popularity": 50, "poster_path": "/d.jpg", "backdrop_path": "/d.jpg"},
+              {"id": 5, "media_type": "movie", "title": "No Picture", "popularity": 80, "poster_path": "/e.jpg"}
+            ], "crew": [
+              {"id": 2, "media_type": "movie", "title": "Big", "popularity": 90, "poster_path": "/b.jpg", "backdrop_path": "/b.jpg"}
+            ]}}"""
+        val web = FakeWeb { url -> if ("/person/7" in url) HttpAnswer(200, credits) else HttpAnswer(200, """{"results": []}""") }
+        val f = TmdbFeed(Browse(Tmdb(web, { TmdbKey(apiKey = "k") }))) { "" }
+        val page = runBlocking { f.person(Title(kind = Kind.PERSON, tmdb = 7, title = "Ada North")) }!!
+        assertEquals("Ada North", page.name)
+        assertEquals("Acting  ·  Born 1984", page.line)
+        assertEquals(listOf("Big", "Small"), page.movies.map { it.title })
+        assertEquals(listOf("The Show"), page.shows.map { it.title })
+    }
 }

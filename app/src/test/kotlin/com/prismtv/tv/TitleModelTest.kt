@@ -66,4 +66,37 @@ class TitleModelTest {
         keys(Nav.OK)
         assertEquals("Playing comes in a later step.", graph.notice)
     }
+
+    @Test
+    fun theCastOpensAPersonsPageAndBackWalksBackAlongTheTrail() {
+        graph.openTitle(SampleFeed.title(0))
+        runBlocking { model.load() }
+        assertEquals(listOf(TitlePart.BUTTONS, TitlePart.CAST, TitlePart.MORE, TitlePart.FACTS), model.parts)
+        keys(Nav.DOWN, Nav.RIGHT, Nav.RIGHT)
+        val person = model.title!!.cast[2]
+        keys(Nav.OK)
+        assertEquals(Screen.FOLDER, graph.screen)
+        val page = graph.folder
+        assertEquals(person.name, page.tile?.title)
+        runBlocking { page.fill() }
+        assertEquals(listOf("Movies", "TV Shows"), page.tabs.map { it.name })
+        assertEquals("Acting  ·  Born 1984", page.line)
+        // one of their films, then Back to their page as it was, then Back to the first film at its cast
+        keys(Nav.DOWN, Nav.RIGHT, Nav.OK)
+        assertEquals(Screen.TITLE, graph.screen)
+        val film = page.shown[1].title
+        assertEquals(film, model.title?.title)
+        keys(Nav.BACK)
+        assertEquals(Screen.FOLDER, graph.screen)
+        assertEquals(1, page.at)
+        assertEquals(person.name, page.tile?.title)
+        keys(Nav.BACK, Nav.BACK)
+        assertEquals(Screen.TITLE, graph.screen)
+        assertEquals(SampleFeed.title(0).title, model.title?.title)
+        assertEquals(TitlePart.CAST, model.part)
+        assertEquals(2, model.at(TitlePart.CAST))
+        assertTrue(model.full)
+        keys(Nav.BACK, Nav.BACK)
+        assertEquals(Screen.HOME, graph.screen)
+    }
 }

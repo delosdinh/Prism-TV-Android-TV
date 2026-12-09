@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Title
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
@@ -16,10 +17,10 @@ import kotlinx.coroutines.withContext
 data class FolderTab(val name: String, val sort: String?)
 
 /**
- * A genre's, a streaming service's or a collection's page (the add-on's folder(): "tabs over one row of posters,
- * more as you scroll"). The tabs on top, Down to the posters, more loaded as the focus nears the end; the picture
- * and words are the focused title's, as on Home. OK on a poster opens its page; Back from the posters goes to the
- * tabs, from the tabs out.
+ * A browse page (the add-on's RowsWindow: "tabs over one row of posters, more as you scroll"): a genre's, a streaming
+ * service's or a collection's titles, or a person's films and shows. The tabs on top, Down to the posters, more
+ * loaded as the focus nears the end; the picture and words are the focused title's, as on Home. OK on a poster opens
+ * its page; Back from the posters goes to the tabs, from the tabs out.
  */
 class FolderModel(
     private val motion: FocusMotion,
@@ -28,6 +29,14 @@ class FolderModel(
     private val close: () -> Unit,
 ) {
     var tile by mutableStateOf<Title?>(null)
+        private set
+
+    /** The line under the page's name (a person's: what they are known for, the year they were born). */
+    var line by mutableStateOf("")
+        private set
+
+    /** Set when the page has nothing to show (a person with no films or shows with pictures). */
+    var empty by mutableStateOf("")
         private set
     var tabs by mutableStateOf<List<FolderTab>>(emptyList())
         private set
@@ -54,8 +63,14 @@ class FolderModel(
 
     fun open(t: Title) {
         tile = t
-        tabs = if (t.folder?.target == "collection") listOf(FolderTab("All", null))
-        else listOf(FolderTab("Popular", null), FolderTab("Top Rated", "top"), FolderTab("New", "new"))
+        line = ""
+        empty = ""
+        tabs = when {
+            t.kind == Kind.PERSON -> emptyList()
+            t.folder?.target == "collection" -> listOf(FolderTab("All", null))
+            else -> listOf(FolderTab("Popular", null), FolderTab("Top Rated", "top"), FolderTab("New", "new"))
+        }
+        served = -1
         tabAt = 0
         onTabs = true
         titles.clear()
@@ -66,9 +81,29 @@ class FolderModel(
         wanted++
     }
 
-    /** The next page of the tab on show, unless it has ended. */
+    /** The page's own look for more, once for each time more is [wanted] (not again when the page is shown again). */
+    suspend fun fill() {
+        if (served == wanted) return
+        served = wanted
+        more()
+    }
+    private var served = -1
+
+    /** The next page of the tab on show, unless it has ended; a person's films and shows all at once. */
     suspend fun more() {
-        val f = tile?.folder ?: return
+        val t = tile ?: return
+        if (t.kind == Kind.PERSON) {
+            if (titles.isNotEmpty() || empty.isNotEmpty()) return
+            val page = withContext(Dispatchers.IO) { runCatching { feed().person(t) }.getOrNull() }
+            if (tile != t) return
+            line = page?.line.orEmpty()
+            val kinds = listOf("Movies" to page?.movies.orEmpty(), "TV Shows" to page?.shows.orEmpty()).filter { it.second.isNotEmpty() }
+            tabs = kinds.map { FolderTab(it.first, null) }
+            kinds.forEachIndexed { i, k -> titles[i] = k.second; ended += i }
+            if (kinds.isEmpty()) empty = if (page == null) "Couldn’t load this person." else "Nothing found for this person."
+            return
+        }
+        val f = t.folder ?: return
         val tab = tabAt
         if (tab in ended) return
         val page = (pages[tab] ?: 0) + 1
@@ -131,8 +166,34 @@ class FolderModel(
         return true
     }
 
+    /** The page as it stands, to come back to after a page opened from it. */
+    class Kept internal constructor(
+        val tile: Title?, val line: String, val empty: String, val tabs: List<FolderTab>, val tabAt: Int, val onTabs: Boolean,
+        val titles: Map<Int, List<Title>>, val pages: Map<Int, Int>, val ended: Set<Int>, val at: Int, val first: Int,
+    )
+
+    fun keep() = Kept(tile, line, empty, tabs, tabAt, onTabs, titles.toMap(), pages.toMap(), ended.toSet(), at, first)
+
+    fun restore(k: Kept) {
+        tile = k.tile
+        line = k.line
+        empty = k.empty
+        tabs = k.tabs
+        tabAt = k.tabAt
+        onTabs = k.onTabs
+        titles.clear()
+        titles.putAll(k.titles)
+        pages.clear()
+        pages.putAll(k.pages)
+        ended.clear()
+        ended.addAll(k.ended)
+        at = k.at
+        first = k.first
+        served = wanted
+    }
+
     private companion object {
-        /** Posters wholly on the screen. */
-        const val FULL = 9
+        /** Posters wholly on the screen (eight, 226 px apart from 110 px). */
+        const val FULL = 8
     }
 }

@@ -52,6 +52,9 @@ internal fun cardSize(shape: Shape): CardSize = when (shape) {
     Shape.BIG -> CardSize(258.dp, 330.dp, 271.dp, 1.06f, 0.dp, 12.dp)
 }
 
+/** A browse page's posters (a genre's, a service's, a person's: gen_rows_xml.poster, 200 x 300 px, 226 px apart). */
+internal val PAGE_POSTER = CardSize(100.dp, 150.dp, 113.dp, 1.15f, 0.dp, 8.75.dp)
+
 /** The skin's grow (345 ms, "back" easing out: a little past, then settles) and shrink (250 ms). */
 private val BackOut = CubicBezierEasing(0.34f, 1.45f, 0.64f, 1f)
 private const val GROW_MS = 345
@@ -66,8 +69,10 @@ private val CARD_X = 15.dp
  * focused card stays on the screen as a Kodi list does (260 ms, cubic out). [lit]: the row has the focus.
  */
 @Composable
-internal fun HomeRow(row: FilledRow, cardAt: Int, firstAt: Int, lit: Boolean, modifier: Modifier = Modifier, name: String = row.spec.title) {
-    val size = cardSize(row.spec.shape)
+internal fun HomeRow(
+    row: FilledRow, cardAt: Int, firstAt: Int, lit: Boolean, modifier: Modifier = Modifier, name: String = row.spec.title,
+    size: CardSize = cardSize(row.spec.shape), captions: Boolean = true,
+) {
     val scroll by animateDpAsState(-(size.step * firstAt), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "rowScroll")
     Box(modifier.fillMaxWidth()) {
         PText(name, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = HERO_X), shadow = true)
@@ -82,7 +87,7 @@ internal fun HomeRow(row: FilledRow, cardAt: Int, firstAt: Int, lit: Boolean, mo
                 val shift by animateDpAsState(aside, tween(if (lit) GROW_MS else SHRINK_MS), label = "room")
                 Card(
                     t, row.spec.shape, if (row.spec.top10) i + 1 else 0, focused, lit,
-                    Modifier.offset(x = size.step * i + shift),
+                    Modifier.offset(x = size.step * i + shift), size, captions,
                 )
             }
         }
@@ -94,9 +99,11 @@ private const val HOME_FULL_MAX = 10
 
 /** A title's card: its picture with the skin's rounded corners, and while focused the grow, shadow, rim and sheen. */
 @Composable
-internal fun Card(t: Title, shape: Shape, rank: Int, focused: Boolean, rowLit: Boolean, modifier: Modifier = Modifier) {
+internal fun Card(
+    t: Title, shape: Shape, rank: Int, focused: Boolean, rowLit: Boolean, modifier: Modifier = Modifier,
+    size: CardSize = cardSize(shape), caption: Boolean = true,
+) {
     val look = LocalLook.current
-    val size = cardSize(shape)
     val grow by animateFloatAsState(
         if (focused) size.grow else 1f,
         if (focused) tween(GROW_MS, easing = BackOut) else tween(SHRINK_MS, easing = CubicBezierEasing(0.5f, 1f, 0.89f, 1f)),
@@ -108,7 +115,7 @@ internal fun Card(t: Title, shape: Shape, rank: Int, focused: Boolean, rowLit: B
         Shape.LANDSCAPE -> t.landscape.ifEmpty { t.fanart }
         else -> t.poster
     }
-    val picture = rememberPicture(url, if (shape == Shape.LANDSCAPE) 400 else if (shape == Shape.BIG) 640 else 240)
+    val picture = rememberPicture(url, if (shape == Shape.LANDSCAPE || size.w > 90.dp) 400 else if (shape == Shape.BIG) 640 else 240)
     val logo = if (shape == Shape.LANDSCAPE && rank == 0) rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 400) else null
     val round = RoundedCornerShape(size.corner)
     Box(modifier.size(size.w, size.h + 30.dp)) {
@@ -149,7 +156,9 @@ internal fun Card(t: Title, shape: Shape, rank: Int, focused: Boolean, rowLit: B
             }
         }
         // the poster's name under it (a Top 10 poster carries its number instead); it rides down as the card grows
-        if (shape == Shape.POSTER && rank == 0) {
+        if (!caption) {
+            // a browse page's posters have no names under them (the page's top shows the focused one's)
+        } else if (shape == Shape.POSTER && rank == 0) {
             val ride = size.h * (grow - 1f) / 2f
             PText(
                 t.title, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else if (rowLit) 0.7f else 0.6f),

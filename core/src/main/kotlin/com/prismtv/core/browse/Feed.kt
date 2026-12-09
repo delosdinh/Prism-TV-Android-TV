@@ -10,6 +10,9 @@ import kotlinx.coroutines.sync.withPermit
 /** A hub's Home: the Spotlight's titles and the rows under it (rows with nothing in them are left out, as in Kodi). */
 data class HubFeed(val spotlight: List<Title>, val rows: List<FilledRow>)
 
+/** A person's page: their name, what they are known for (and the year they were born), their films and shows. */
+data class PersonPage(val name: String, val line: String, val movies: List<Title>, val shows: List<Title>)
+
 /** Where Home's titles come from: TMDb ([TmdbFeed]), or made-up titles for the debug build's pictures ([SampleFeed]). */
 interface Feed {
     suspend fun hub(id: String): HubFeed
@@ -28,6 +31,9 @@ interface Feed {
 
     /** A genre's, a streaming service's or a collection's titles, a page at a time ([sort]: null, "top" or "new"). */
     suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = emptyList()
+
+    /** A person's page (a [Kind.PERSON] title, from a cast row or the search); null when it cannot be had. */
+    suspend fun person(p: Title): PersonPage? = null
 }
 
 /** Lists taken in turn (films and shows side by side), each title once. */
@@ -75,6 +81,8 @@ class TmdbFeed(
     override suspend fun episodes(show: Title, season: Int): List<Title> = browse.episodes(show, season)
 
     override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = browse.open(f, page, sort)
+
+    override suspend fun person(p: Title): PersonPage? = if (p.tmdb > 0) browse.person(p.tmdb) else null
 
     override suspend fun search(text: String): List<Title> {
         if (text.isBlank()) return emptyList()
