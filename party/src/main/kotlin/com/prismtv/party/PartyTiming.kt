@@ -2,7 +2,7 @@ package com.prismtv.party
 
 /**
  * The Watch Party's timing, matched to the Kodi add-on's prismtv/party_core.py so both apps behave alike in one room
- * (relay/PROTOCOL.md, version 1). The client itself comes in build step 6.
+ * (relay/PROTOCOL.md, version 1). The rules themselves: Party.kt.
  */
 object PartyTiming {
     const val PROTOCOL_VERSION = 1

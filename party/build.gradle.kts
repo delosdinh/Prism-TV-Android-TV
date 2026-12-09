@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Watch Party client: plain Kotlin, so its sync rules are tested on the JVM (build order, step 6).
+// Watch Party client: plain Kotlin, so its sync rules are tested on the JVM (PartyTest = the add-on's test_party.py).
 plugins {
     alias(libs.plugins.kotlin.jvm)
 }
@@ -15,6 +15,7 @@ kotlin {
 }
 
 dependencies {
+    api(project(":core"))
     implementation(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
 }
