@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.TitleModelTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:18:55.277Z" hostname="runnervm5g69j" time="0.019">
+<testsuite name="com.prismtv.tv.TitleModelTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:51:00.315Z" hostname="ip-10-0-129-37" time="0.019">
   <properties/>
-  <testcase name="theCastOpensAPersonsPageAndBackWalksBackAlongTheTrail" classname="com.prismtv.tv.TitleModelTest" time="0.009"/>
+  <testcase name="theCastOpensAPersonsPageAndBackWalksBackAlongTheTrail" classname="com.prismtv.tv.TitleModelTest" time="0.01"/>
   <testcase name="aShowsPageHasItsSeasonsEpisodesCastMoreAndFacts" classname="com.prismtv.tv.TitleModelTest" time="0.008"/>
   <testcase name="aFilmHasNoSeasonsAndItsButtonsSayWhatComesLater" classname="com.prismtv.tv.TitleModelTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
