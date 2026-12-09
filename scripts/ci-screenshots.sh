@@ -140,11 +140,14 @@ done
 # The design choices (Settings › System › Design choices): each place where the launcher and the Kodi skin differ,
 # drawn both ways, A (launcher) and B (skin), on Home over the debug build's test picture (prism.picture 3: a made-up
 # city full of edges), with the slow movement off so A and B line up to the pixel. Balanced throughout.
+# front: Prism TV is the window in front (a slow start can leave the TV's home showing when the picture is taken)
+front() { timeout 15 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; }
 choice() {  # choice <picture name> <setting id> <extras...>
   local name="$1" id="$2"; shift 2
   for side in launcher skin; do
     # Down: the focus to the Spotlight, so no lit tab covers the bar's glass
     fresh --es prism.set.backdrop_motion false --es "prism.set.$id" "$side" "$@" --ei prism.picture 3 --es prism.action home --es prism.keys down
+    front || { sleep 4; fresh --es prism.set.backdrop_motion false --es "prism.set.$id" "$side" "$@" --ei prism.picture 3 --es prism.action home --es prism.keys down; }
     shot "choice-$name-$side"
   done
 }
@@ -158,15 +161,18 @@ for mc in clear bal; do
   choice "opaque-$mc" ds_opaque --es prism.set.control_style solid --es prism.set.nav_classic_bar "$mc"
 done
 choice "liquid-inside" ds_liquid_inside --es prism.set.control_style glass
-choice "liquid-lens" ds_liquid_lens --es prism.set.control_style glass
+# the bend shows through sharp glass: both sides with the inside sharp
+choice "liquid-lens" ds_liquid_lens --es prism.set.control_style glass --es prism.set.ds_liquid_inside launcher
 choice "liquid-rim" ds_liquid_rim --es prism.set.control_style glass
 choice "frosted-rim" ds_frosted_rim --es prism.set.control_style classic --es prism.set.nav_classic_bar bal
-# switches and rows at rest on a real Settings page (System: Software update's two rows on top)
+# switches, then rows at rest, each on its own, on a real Settings page (System: Software update's rows on top)
 for look in middle:balanced light:light; do
-  for side in launcher skin; do
-    fresh --es prism.set.appearance "${look%%:*}" --es prism.set.ds_switch "$side" --es prism.set.ds_row_idle "$side" \
-      --es prism.action settings --es prism.tab System --es prism.keys down
-    shot "choice-settings-${look##*:}-$side"
+  for id in switch row_idle; do
+    for side in launcher skin; do
+      fresh --es prism.set.appearance "${look%%:*}" --es "prism.set.ds_$id" "$side" --es prism.action settings --es prism.tab System --es prism.keys down
+      front || { sleep 4; fresh --es prism.set.appearance "${look%%:*}" --es "prism.set.ds_$id" "$side" --es prism.action settings --es prism.tab System --es prism.keys down; }
+      shot "choice-settings-$id-${look##*:}-$side"
+    done
   done
 done
 
