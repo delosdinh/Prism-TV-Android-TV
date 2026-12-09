@@ -83,6 +83,11 @@ import com.prismtv.design.components.PText
 import com.prismtv.tv.pictures.rememberPicture
 import com.prismtv.tv.player.PlayerModel
 import kotlinx.coroutines.delay
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 
 /**
  * The player: the video full screen (the box's own surface, under the app's drawing), and over it the Kodi skin's
@@ -121,11 +126,16 @@ fun PlayerScreen(model: PlayerModel) {
         }
         val loading = model.status.isNotEmpty()
         if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
-        AnimatedVisibility(shown && item != null && !loading, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
+        val panel = model.panel
+        AnimatedVisibility(shown && item != null && !loading && !panel, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
             if (item != null) Controls(model)
         }
-        AnimatedVisibility(shown && model.buttonsOpen && !loading, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+        AnimatedVisibility(shown && model.buttonsOpen && !loading && !panel, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             Buttons(model)
+        }
+        // Settings › Playback › Player controls › Glass panel (the skin's 0.99.107 layout)
+        AnimatedVisibility(shown && item != null && !loading && panel, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+            if (item != null) GlassPanel(model)
         }
         model.menu?.let { TrackList(it) }
         model.info?.let { StreamInfo(it) }
@@ -202,6 +212,100 @@ private fun Controls(model: PlayerModel) {
     }
 }
 
+/**
+ * The glass panel (gen_player.seek_panel and osd_panel, on Kodi's 1920 x 1080; halved here): one glass panel across
+ * the bottom (56, 788, 1808 x 244, corners 64) in the player buttons' glass, pale with dark ink in Light; the title
+ * line with its tags, the bar 24 px below it, the times under the bar, and the row of buttons 20 px off the panel's
+ * foot with Play / Pause, a size up, in the exact middle. The title's logo sits over the panel's top-left corner. With
+ * the bar alone (the row closed) the panel is 154 high on the same foot, its contents slid down. The time and when
+ * the title ends sit top right.
+ */
+@Composable
+private fun GlassPanel(model: PlayerModel) {
+    val item = model.item ?: return
+    val env = LocalEnv.current
+    val ink = glassText()
+    val soft = ink.copy(alpha = 0.72f)
+    val open = model.buttonsOpen
+    val drop by animateDpAsState(if (open) 0.dp else P_DROP, tween(240, easing = FastOutSlowInEasing), label = "panel")
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.offset(y = 310.dp).fillMaxWidth().height(230.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.7f)))))
+        // the time, and when the title ends (the skin's clock pill)
+        val left = (model.durationMs - model.positionMs).coerceAtLeast(0)
+        val clock = env.clock() + if (model.durationMs > 0) "  ·  Ends at " + env.timeAt(System.currentTimeMillis() + left) else ""
+        Box(Modifier.fillMaxWidth().padding(top = 28.dp, end = 28.dp), contentAlignment = Alignment.TopEnd) {
+            Box(Modifier.height(30.dp).glass(RoundedCornerShape(50)).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                PText(clock, 13.sp, FontWeight.SemiBold, ink)
+            }
+        }
+        // the glass: full with the row open, short for the bar alone (the same foot)
+        Box(
+            Modifier
+                .offset(x = 28.dp, y = P_TOP + drop)
+                .size(904.dp, P_H - drop)
+                .glass(RoundedCornerShape(32.dp)),
+        )
+        Box(Modifier.offset(y = drop).fillMaxSize()) {
+            val logo = rememberPicture(item.title.logo.takeIf { it.isNotEmpty() }, 600)
+            if (logo != null && model.playing) {
+                Canvas(Modifier.offset(x = 56.dp, y = P_TOP - 8.dp - 60.dp).size(260.dp, 60.dp)) { drawLogo(logo, size) }
+            }
+            Row(Modifier.offset(x = 56.dp, y = 404.dp).width(560.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (logo == null) {
+                    PText(item.heading, 17.sp, FontWeight.Bold, ink, Modifier.widthIn(max = 380.dp), maxLines = 1)
+                    Spacer(Modifier.width(9.dp))
+                }
+                PText(item.line, 13.sp, FontWeight.Medium, soft, maxLines = 1)
+            }
+            Row(Modifier.offset(x = 344.dp, y = 406.dp).width(560.dp), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End)) {
+                model.chips.forEach { c ->
+                    Box(Modifier.height(18.dp).border(1.dp, ink, RoundedCornerShape(50)).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                        PText(c, 10.sp, FontWeight.Bold, ink, maxLines = 1)
+                    }
+                }
+            }
+            val d = model.durationMs.coerceAtLeast(1)
+            val played = (model.positionMs.toFloat() / d).coerceIn(0f, 1f)
+            val loaded = (model.bufferedMs.toFloat() / d).coerceIn(0f, 1f)
+            Canvas(Modifier.offset(x = 56.dp, y = 438.dp).size(848.dp, 4.dp)) {
+                val r = CornerRadius(size.height / 2)
+                drawRoundRect(ink.copy(alpha = 0.22f), cornerRadius = r)
+                if (model.durationMs > 0) {
+                    drawRoundRect(ink.copy(alpha = 0.22f), size = Size(size.width * loaded, size.height), cornerRadius = r)
+                    drawRoundRect(ink, size = Size(size.width * played, size.height), cornerRadius = r)
+                    if (open && model.onBar) drawCircle(ink, 9.dp.toPx(), Offset(size.width * played, size.height / 2))
+                }
+            }
+            PText(PlayerModel.time(model.positionMs), 11.sp, FontWeight.Medium, ink, Modifier.offset(x = 56.dp, y = 443.dp).width(250.dp))
+            if (model.durationMs > 0) {
+                PText("-" + PlayerModel.time(model.durationMs - model.positionMs), 11.sp, FontWeight.Medium, ink, Modifier.offset(x = 654.dp, y = 443.dp).width(250.dp), align = TextAlign.End)
+            }
+            val centre = if (open) model.hint else if (!model.playing) "Paused" else ""
+            if (centre.isNotEmpty()) {
+                PText(centre, 12.sp, FontWeight.Medium, soft, Modifier.offset(x = 330.dp, y = 443.dp).width(300.dp), align = TextAlign.Center)
+            }
+        }
+        if (open) {
+            val list = model.buttons
+            val focus = if (model.onBar) -1 else model.buttonAt
+            val play = list.indexOf(PlayerButton.PLAY)
+            Row(Modifier.offset(x = 56.dp, y = 468.dp).width(391.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+                list.withIndex().filter { it.index < play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus) }
+            }
+            Box(Modifier.offset(x = 459.dp, y = 464.dp)) {
+                RoundButton(iconOf(PlayerButton.PLAY, model.playing), play == focus, size = 42.dp, glyph = 21.dp)
+            }
+            Row(Modifier.offset(x = 513.dp, y = 468.dp).width(391.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                list.withIndex().filter { it.index > play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus) }
+            }
+        }
+    }
+}
+
+private val P_TOP = 394.dp
+private val P_H = 122.dp
+private val P_DROP = 45.dp
+
 /** The row of round buttons (the skin's 201 and 202: 68 px buttons at 834 px, the hint 44 px above). */
 @Composable
 private fun Buttons(model: PlayerModel) {
@@ -245,19 +349,19 @@ private fun iconOf(b: PlayerButton, playing: Boolean): ImageVector = when (b) {
 
 /** One round button: glass at rest with its glyph; focused, the bright circle with a blue glyph, a little larger. */
 @Composable
-private fun RoundButton(icon: ImageVector, focused: Boolean) {
+private fun RoundButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, glyph: Dp = 18.dp) {
     val f = glassFocus(LocalLook.current.glassLook)
     val grow by animateFloatAsState(if (focused) 1.08f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "osd")
     Box(
         Modifier
-            .size(34.dp)
+            .size(size)
             .graphicsLayer { scaleX = grow; scaleY = grow }
             .then(if (focused) Modifier.shadow(8.dp, CircleShape, clip = false) else Modifier)
             .glass(CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         if (focused) Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(f.top, f.bottom)), CircleShape))
-        PIcon(icon, if (focused) LocalPalette.current.selection else glassText(), 18.dp)
+        PIcon(icon, if (focused) LocalPalette.current.selection else glassText(), glyph)
     }
 }
 

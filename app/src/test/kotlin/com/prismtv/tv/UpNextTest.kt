@@ -197,4 +197,23 @@ class UpNextTest {
         // the video ended: the TV may go back
         assertNull(asked.last())
     }
+
+    @Test
+    fun theGlassPanelHasItsOwnRowWithTheBarAbove() {
+        settings["osd_layout"] = "panel"
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        model.onKey(Nav.UP)
+        assertEquals(PlayerModel.PANEL_ORDER, model.buttons)
+        assertEquals(PlayerButton.PLAY, model.buttons[model.buttonAt])
+        // Stop is three presses right of Play, as on the floating row
+        repeat(3) { model.onKey(Nav.RIGHT) }
+        assertEquals(PlayerButton.STOP, model.buttons[model.buttonAt])
+        // the bar is above the panel's row: Up to it, Down back
+        model.onKey(Nav.UP)
+        assertEquals(true, model.onBar)
+        model.onKey(Nav.DOWN)
+        assertEquals(false, model.onBar)
+        assertEquals(listOf("4K", "DOLBY VISION", "ATMOS"), PlayerModel.chipsOf("3840×2160 · Dolby Vision profile 8 · DD+ Atmos 7.1"))
+        assertEquals(listOf("1080p", "HDR10", "5.1"), PlayerModel.chipsOf("1920×800 · Dolby Vision profile 7, played as HDR10 · DTS-HD 5.1"))
+    }
 }

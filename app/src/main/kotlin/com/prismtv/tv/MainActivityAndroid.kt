@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
                     backdrops = own,
                     pictures = AppPictures(own, app.pictures),
                     clock = ::clock,
+                    timeAt = ::timeAt,
                     version = BuildConfig.VERSION_NAME,
                     video = { m -> VideoSurface(m) },
                 )
@@ -189,9 +190,11 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    private fun clock(): String {
+    private fun clock(): String = timeAt(System.currentTimeMillis())
+
+    private fun timeAt(ms: Long): String {
         val pattern = if (DateFormat.is24HourFormat(this)) "H:mm" else "h:mm"
-        return SimpleDateFormat(pattern, Locale.getDefault()).format(Date())
+        return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(ms))
     }
 
     /**

@@ -14,6 +14,8 @@ class Env(
     val backdrops: List<ImageBitmap> = emptyList(),
     /** The time as the box shows it (12 or 24 hours, its own setting). */
     val clock: () -> String = { "" },
+    /** A time ([Long]: ms since 1970) in the box's words, as [clock] (the player's "Ends at"). */
+    val timeAt: (Long) -> String = { "" },
     /** This build's version, for the samples page and Software update. */
     val version: String = "",
     /** Every picture by its address: the app's own, the made-up titles' and TMDb's. */

@@ -224,6 +224,14 @@ shot "player-upnext"
 player --es prism.set.appearance light --es prism.at 600
 again --es prism.keys up
 shot "player-buttons-light"
+# the glass panel layout (Settings › Playback › Player controls): the bar alone, then the row open
+player --es prism.set.osd_layout panel --es prism.at 600
+shot "player-panel-bar"
+again --es prism.keys up
+shot "player-panel"
+player --es prism.set.osd_layout panel --es prism.set.appearance light --es prism.at 600
+again --es prism.keys up
+shot "player-panel-light"
 # Search (made-up titles): the keyboard, then results for what was typed, then the results focused
 fresh --es prism.sample on --es prism.action search
 shot "search-empty"

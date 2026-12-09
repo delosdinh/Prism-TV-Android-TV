@@ -173,9 +173,18 @@ class PlayerModel(
 
     val controls: Boolean get() = controlsUntil > clock() || !playing || menu != null || info != null
 
+    /**
+     * Settings › Playback › Player controls: the glass panel (the skin's 0.99.107 layout, his pick from its sample) or
+     * the floating buttons.
+     */
+    val panel: Boolean get() = setting(LAYOUT) == "panel"
+
+    /** The tags on the glass panel's title line: the picture's size, its HDR and the sound (4K, DOLBY VISION, ATMOS). */
+    val chips: List<String> get() = chipsOf(about)
+
     /** The buttons shown now (the seeking ones only when the video's length is known). */
     val buttons: List<PlayerButton>
-        get() = PlayerButton.entries.filter { b ->
+        get() = (if (panel) PANEL_ORDER else PlayerButton.entries).filter { b ->
             when (b) {
                 PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10 -> durationMs > 0
                 PlayerButton.SKIP -> durationMs > 0 || nextUp != null
@@ -542,10 +551,12 @@ class PlayerModel(
                 Nav.LEFT -> buttonAt = (buttonAt - 1).coerceAtLeast(0)
                 Nav.RIGHT -> buttonAt = (buttonAt + 1).coerceAtMost(list.size - 1)
                 Nav.OK -> list.getOrNull(buttonAt)?.let { press(it, e) }
-                Nav.DOWN -> if (durationMs > 0) onBar = true
+                // the bar: below the floating buttons, above the glass panel's row
+                Nav.DOWN -> if (durationMs > 0 && !panel) onBar = true
                 Nav.PLAY_PAUSE -> toggle(e)
                 Nav.BACK -> closeButtons()
-                Nav.UP, Nav.MENU -> Unit
+                Nav.UP -> if (durationMs > 0 && panel) onBar = true
+                Nav.MENU -> Unit
             }
             if (item != null) show()
             return true
@@ -553,8 +564,10 @@ class PlayerModel(
         when (k) {
             Nav.OK, Nav.PLAY_PAUSE -> toggle(e)
             Nav.LEFT, Nav.RIGHT -> seekBy(e, if (k == Nav.LEFT) -SEEK_MS else SEEK_MS)
-            Nav.UP -> if (buttonsOpen) onBar = false else openButtons()
-            Nav.DOWN, Nav.MENU -> if (!buttonsOpen) openButtons()
+            // on the bar: back to the row (Up to the floating buttons, Down to the glass panel's)
+            Nav.UP -> if (!buttonsOpen) openButtons() else if (!panel) onBar = false
+            Nav.DOWN -> if (!buttonsOpen) openButtons() else if (panel) onBar = false
+            Nav.MENU -> if (!buttonsOpen) openButtons()
             Nav.BACK -> when {
                 buttonsOpen -> closeButtons()
                 controls && playing -> {
@@ -718,6 +731,47 @@ class PlayerModel(
     }
 
     companion object {
+        const val LAYOUT = "osd_layout"
+
+        /**
+         * The glass panel's row, left to right (gen_player.osd_panel): Streams, Audio, Subtitles, Start over, Back 10 |
+         * Play | Forward 10, Next, Stop, Stream info. Stop is three presses right of Play, as on the floating row.
+         */
+        val PANEL_ORDER = listOf(
+            PlayerButton.STREAMS, PlayerButton.AUDIO, PlayerButton.SUBTITLES, PlayerButton.START_OVER, PlayerButton.BACK10,
+            PlayerButton.PLAY, PlayerButton.FWD10, PlayerButton.SKIP, PlayerButton.STOP, PlayerButton.INFO,
+        )
+
+        /** The panel's tags from what plays ("3840×2160 · Dolby Vision profile 8 · DD+ Atmos 7.1"). */
+        fun chipsOf(about: String): List<String> {
+            if (about.isEmpty()) return emptyList()
+            val size = Regex("(\\d+)×(\\d+)").find(about)?.let { m ->
+                val w = m.groupValues[1].toInt()
+                val h = m.groupValues[2].toInt()
+                when {
+                    w >= 3000 || h >= 1600 -> "4K"
+                    w >= 1800 || h >= 1000 -> "1080p"
+                    w >= 1200 || h >= 700 -> "720p"
+                    else -> "SD"
+                }
+            }
+            val hdr = when {
+                "Dolby Vision" in about && "played as HDR10" !in about -> "DOLBY VISION"
+                "HDR10+" in about -> "HDR10+"
+                "HDR10" in about -> "HDR10"
+                "HLG" in about -> "HLG"
+                else -> null
+            }
+            val sound = when {
+                "Atmos" in about -> "ATMOS"
+                "DTS:X" in about -> "DTS:X"
+                "7.1" in about -> "7.1"
+                "5.1" in about -> "5.1"
+                else -> null
+            }
+            return listOfNotNull(size, hdr, sound)
+        }
+
         /** How long a video waits for the TV to switch its mode (most TVs take one to three seconds). */
         const val SETTLE_MS = 3_000L
         const val SEEK_MS = 10_000L
