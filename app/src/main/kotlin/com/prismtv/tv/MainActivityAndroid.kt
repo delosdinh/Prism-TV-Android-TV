@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.prismtv.design.glass.GlassPlatform
 import com.prismtv.tv.cc.NetState
+import com.prismtv.tv.pictures.AppPictures
 import com.prismtv.tv.settings.StepsKind
 import com.prismtv.tv.ui.Env
 import com.prismtv.tv.ui.LocalEnv
@@ -47,16 +48,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as PrismTvApp
-        graph = AppGraph(app.store, AndroidPlatform())
+        graph = AppGraph(app.store, AndroidPlatform(), web = app.web)
         handle(intent)
         setContent {
             // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)
             val detail = if (BuildConfig.DEBUG) resources.getIdentifier("backdrop_detail", "drawable", packageName) else 0
-            val pictures = (listOf(R.drawable.backdrop_dusk, R.drawable.backdrop_coast, R.drawable.backdrop_aurora) + listOfNotNull(detail.takeIf { it != 0 }))
+            val own = (listOf(R.drawable.backdrop_dusk, R.drawable.backdrop_coast, R.drawable.backdrop_aurora) + listOfNotNull(detail.takeIf { it != 0 }))
                 .map { ImageBitmap.imageResource(it) }
-            val env = remember(pictures) {
+            val env = remember(own) {
                 Env(
-                    backdrops = pictures,
+                    backdrops = own,
+                    pictures = AppPictures(own, app.pictures),
                     clock = ::clock,
                     still = if (GlassPlatform.liveBlur) null else Stills::blur,
                     version = BuildConfig.VERSION_NAME,
@@ -99,7 +101,7 @@ class MainActivity : ComponentActivity() {
     /**
      * `prism.action`: `settings` (with `prism.tab`, a section's name or `root` for the list of sections, and `prism.steps`, a slider page), `cc` (the
      * Control Centre), `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list),
-     * `prism.picture` (an int) holds one picture behind Home.
+     * `prism.picture` (an int) holds one picture behind Home, `prism.sample` (`on`/`off`) Home's made-up titles.
      */
     private fun handle(intent: Intent?) {
         val extras = intent?.extras ?: return
@@ -109,7 +111,9 @@ class MainActivity : ComponentActivity() {
                 val value = extras.getString(key) ?: return@forEach
                 if (id == "settings_bg") graph.store.setSettingsBackground(value) else graph.store[id] = value
             }
-            graph.looks.changed()
+            // prism.sample: Home's made-up titles (CI has no TMDb key)
+            if (extras.containsKey("prism.sample")) graph.sampleTitles = extras.getString("prism.sample") != "off"
+            graph.settingsChanged()
         }
         when (extras.getString("prism.action")) {
             "settings" -> graph.openSettings(

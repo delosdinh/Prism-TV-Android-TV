@@ -1,0 +1,179 @@
+package com.prismtv.tv.ui
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.prismtv.core.browse.FilledRow
+import com.prismtv.core.browse.Shape
+import com.prismtv.core.browse.Title
+import com.prismtv.design.components.PText
+import com.prismtv.design.motion.rememberWobble
+import com.prismtv.design.motion.wobble
+import com.prismtv.design.theme.LocalLook
+import com.prismtv.tv.pictures.rememberPicture
+
+/**
+ * A Home row's cards at the Kodi skin's sizes (gen_pages.CARDS, halved into dp): the picture, the step to the next
+ * card, how much the focused one grows (gen_skin.FOCUS_GROW) and the room its neighbours make (ROOM).
+ */
+internal data class CardSize(val w: Dp, val h: Dp, val step: Dp, val grow: Float, val room: Dp, val corner: Dp)
+
+internal fun cardSize(shape: Shape): CardSize = when (shape) {
+    Shape.POSTER -> CardSize(80.dp, 120.dp, 93.dp, 1.15f, 0.dp, 7.dp)
+    Shape.LANDSCAPE -> CardSize(150.dp, 84.5.dp, 163.dp, 1.20f, 9.dp, 8.dp)
+    Shape.BIG -> CardSize(258.dp, 330.dp, 271.dp, 1.06f, 0.dp, 12.dp)
+}
+
+/** The skin's grow (345 ms, "back" easing out: a little past, then settles) and shrink (250 ms). */
+private val BackOut = CubicBezierEasing(0.34f, 1.45f, 0.64f, 1f)
+private const val GROW_MS = 345
+private const val SHRINK_MS = 250
+
+/** The row list's left edge (80 px) and the first card's place in it (30 px). */
+private val LIST_X = 40.dp
+private val CARD_X = 15.dp
+
+/**
+ * One row: its name (only the focused row shows it while the rows have the focus) and its cards, scrolled so the
+ * focused card stays on the screen as a Kodi list does (260 ms, cubic out). [lit]: the row has the focus.
+ */
+@Composable
+internal fun HomeRow(row: FilledRow, cardAt: Int, firstAt: Int, lit: Boolean, modifier: Modifier = Modifier) {
+    val size = cardSize(row.spec.shape)
+    val scroll by animateDpAsState(-(size.step * firstAt), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "rowScroll")
+    Box(modifier.fillMaxWidth()) {
+        PText(row.spec.title, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = HERO_X), shadow = true)
+        Box(Modifier.offset(x = LIST_X + CARD_X + scroll, y = 33.dp)) {
+            val from = (firstAt - 1).coerceAtLeast(0)
+            val to = minOf(row.titles.size - 1, firstAt + HOME_FULL_MAX + 1)
+            for (i in from..to) {
+                val t = row.titles[i]
+                val focused = lit && i == cardAt
+                // the cards beside a grown wide card stand aside for it (gen_skin.ROOM)
+                val aside = if (lit && size.room > 0.dp && i != cardAt) (if (i < cardAt) -size.room else size.room) else 0.dp
+                val shift by animateDpAsState(aside, tween(if (lit) GROW_MS else SHRINK_MS), label = "room")
+                Card(
+                    t, row.spec.shape, if (row.spec.top10) i + 1 else 0, focused, lit,
+                    Modifier.offset(x = size.step * i + shift),
+                )
+            }
+        }
+    }
+}
+
+/** Never more cards drawn on the screen than a row of posters holds (the rest are composed only when near). */
+private const val HOME_FULL_MAX = 10
+
+/** A title's card: its picture with the skin's rounded corners, and while focused the grow, shadow, rim and sheen. */
+@Composable
+internal fun Card(t: Title, shape: Shape, rank: Int, focused: Boolean, rowLit: Boolean, modifier: Modifier = Modifier) {
+    val look = LocalLook.current
+    val size = cardSize(shape)
+    val grow by animateFloatAsState(
+        if (focused) size.grow else 1f,
+        if (focused) tween(GROW_MS, easing = BackOut) else tween(SHRINK_MS, easing = CubicBezierEasing(0.5f, 1f, 0.89f, 1f)),
+        label = "cardGrow",
+    )
+    val lift = ((grow - 1f) / (size.grow - 1f)).coerceIn(0f, 1f)
+    val w = rememberWobble(focused, look.focusSway && !look.lite)
+    val url = when (shape) {
+        Shape.LANDSCAPE -> t.landscape.ifEmpty { t.fanart }
+        else -> t.poster
+    }
+    val picture = rememberPicture(url, if (shape == Shape.LANDSCAPE) 400 else if (shape == Shape.BIG) 640 else 240)
+    val logo = if (shape == Shape.LANDSCAPE && rank == 0) rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 400) else null
+    val round = RoundedCornerShape(size.corner)
+    Box(modifier.size(size.w, size.h + 30.dp)) {
+        Box(
+            Modifier
+                .size(size.w, size.h)
+                .wobble(w, shift = 5f, tilt = 6f, bump = 7f)
+                .graphicsLayer {
+                    scaleX = grow
+                    scaleY = grow
+                    shadowElevation = (3f + 22f * lift).dp.toPx()
+                    this.shape = round
+                    clip = false
+                }
+                .then(if (focused && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), round) else Modifier)
+                .clip(round)
+                .background(Color(0xFF1A2233))
+                .drawWithContent {
+                    drawContent()
+                    if (lift > 0.01f && !look.lite) {
+                        // light catches the top of the focused card (the skin's sheen; the launcher's lift)
+                        drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
+                    }
+                },
+        ) {
+            if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
+            if (picture == null || shape == Shape.LANDSCAPE) {
+                // a wide card's logo or name over a shade at its foot (the poster carries its own words)
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.33f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.62f))))
+                if (logo != null) {
+                    Canvas(Modifier.align(Alignment.BottomStart).padding(start = 9.dp, bottom = 10.dp).size(95.dp, 35.dp)) { drawLogo(logo, this.size) }
+                } else {
+                    PText(t.title, 11.5.sp, FontWeight.SemiBold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), maxLines = 2, shadow = true)
+                }
+            }
+            if (rank > 0) {
+                PText("$rank", if (shape == Shape.LANDSCAPE) 34.sp else 40.sp, FontWeight.Black, Color.White, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 0.dp), shadow = true, scaled = false)
+            }
+        }
+        // the poster's name under it (a Top 10 poster carries its number instead); it rides down as the card grows
+        if (shape == Shape.POSTER && rank == 0) {
+            val ride = size.h * (grow - 1f) / 2f
+            PText(
+                t.title, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else if (rowLit) 0.7f else 0.6f),
+                Modifier.width(size.w).offset(y = size.h + 4.dp + ride), shadow = true,
+            )
+        } else if (shape == Shape.LANDSCAPE && rank == 0 && t.subtitle.isNotEmpty()) {
+            val ride = size.h * (grow - 1f) / 2f
+            PText(
+                t.subtitle, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f),
+                Modifier.width(size.w).offset(y = size.h + 4.dp + ride), shadow = true,
+            )
+        }
+    }
+}
+
+/** A picture covering the box, cropped (Kodi's "scale"). */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCover(picture: ImageBitmap, box: Size) {
+    drawPicture(picture, coverRect(IntSize(picture.width, picture.height), box))
+}
+
+/** A logo kept whole inside the box, at its bottom left (Kodi's "keep", aligned left and bottom). */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(logo: ImageBitmap, box: Size) {
+    val k = minOf(box.width / logo.width, box.height / logo.height)
+    val w = logo.width * k
+    val h = logo.height * k
+    drawPicture(logo, androidx.compose.ui.geometry.Rect(0f, box.height - h, w, box.height))
+}

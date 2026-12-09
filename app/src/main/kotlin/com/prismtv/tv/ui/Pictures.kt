@@ -38,6 +38,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
+/** The Spotlight's turn (gen_skin SWEEP_MS) and how far the old picture drifts under the new (200 of 1920 px). */
+private const val SWEEP_MS = 650
+private const val SWEEP_DRIFT = 200f / 1920f
+private val EaseOutCubic = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
+
 /** Where a picture covering [box] (its 16:9 frame cropped, as Kodi's "scale" does) and zoomed by [scale] is drawn. */
 fun coverRect(picture: IntSize, box: Size, scale: Float = 1f): Rect {
     val k = maxOf(box.width / picture.width, box.height / picture.height) * scale
@@ -118,18 +123,26 @@ fun PicturePage(
     empty: DrawScope.() -> Unit = { drawRect(Color(0xFF14161C)) },
     /** Drawn over the picture and its shades as part of the page (glass sees it live; a still has only the picture). */
     over: (DrawScope.(Size) -> Unit)? = null,
+    /**
+     * How a new picture comes in: 0 a cross-fade; 1 or -1 the Spotlight's turn (the skin's SWEEP_MS): it pushes in
+     * from that side over 650 ms, easing out, while the one before drifts a little the other way under it.
+     */
+    way: Int = 0,
 ) {
     val look = LocalLook.current
     var shown by remember { mutableStateOf(picture) }
     var before by remember { mutableStateOf<ImageBitmap?>(null) }
     val fade = remember { Animatable(1f) }
+    var sweep by remember { mutableStateOf(0) }
     LaunchedEffect(picture) {
         if (picture == shown) return@LaunchedEffect
         before = shown
         shown = picture
+        sweep = if (before != null && picture != null && !look.lite) way else 0
         fade.snapTo(0f)
-        fade.animateTo(1f, tween(650))
+        fade.animateTo(1f, if (sweep != 0) tween(SWEEP_MS, easing = EaseOutCubic) else tween(650))
         before = null
+        sweep = 0
     }
     StillsFor(backdrop, shown, look.blurLevel)
     val has = shown != null
@@ -148,9 +161,16 @@ fun PicturePage(
         if (now == null) {
             empty()
         } else {
-            before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale)) }
+            val t = fade.value
             val rect = coverRect(IntSize(now.width, now.height), size, scale)
-            drawPicture(now, rect, alpha = if (before != null) fade.value else 1f)
+            if (sweep != 0) {
+                // the turn: the old picture drifts under, the new one pushes in from the side, both opaque
+                before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).translate(-sweep * size.width * SWEEP_DRIFT * t, 0f)) }
+                drawPicture(now, rect.translate(sweep * size.width * (1f - t), 0f))
+            } else {
+                before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale)) }
+                drawPicture(now, rect, alpha = if (before != null) t else 1f)
+            }
             backdrop.stillRect = rect
         }
         shades?.invoke(this, size)

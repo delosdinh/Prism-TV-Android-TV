@@ -1,5 +1,21 @@
 package com.prismtv.tv.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.Shape
+import com.prismtv.core.browse.Title
+import com.prismtv.core.browse.Titles
+import com.prismtv.core.browse.TmdbTrouble
+import com.prismtv.tv.pictures.rememberPicture
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -64,8 +80,11 @@ import com.prismtv.tv.home.HomeModel
 import kotlinx.coroutines.delay
 
 // The Kodi skin's Home at 1080p, halved into dp (gen_skin.py): the bar 86 px down, 64 high, its tabs 50 high and
-// 4 apart, centred 96 px left of the middle; the right capsule ends 60 px from the right; the Spotlight's words
-// 110 px in, its buttons 766 px down, 60 high, 16 apart.
+// 4 apart, centred 96 px left of the middle; the right capsule ends 60 px from the right; the words 110 px in.
+// Over the rows (ROWS_DOWN 24): the logo's box 254 px down (640 x 134), the line under the name 396, the facts 430,
+// the synopsis 482 (820 wide, three lines); the row's name 708 and its cards 774. While the bar or the Spotlight
+// has the focus the words sit 176 px lower (SPOT_DROP), the buttons 766 px down, and the first row peeks in 232 px
+// lower (PEEK). A row of big posters rises 480 px (BIG_UP) and the words step aside.
 private val BAR_TOP = 43.dp
 private val BAR_H = 32.dp
 private val BAR_PAD = 3.5.dp
@@ -73,15 +92,29 @@ private val TAB_H = 25.dp
 private val TAB_GAP = 2.dp
 private val BAR_SHIFT = (-48).dp
 private val CAPSULE_RIGHT = 30.dp
-private val HERO_X = 55.dp
+internal val HERO_X = 55.dp
+private val LOGO_TOP = 127.dp
+private val NAME_TOP = 142.dp
+private val LINE_TOP = 198.dp
+private val FACTS_TOP = 215.dp
+private val PLOT_TOP = 241.dp
+private val SPOT_DROP = 88.dp
 private val BUTTONS_TOP = 383.dp
 private val BUTTON_H = 30.dp
+private val ROWS_TOP = 354.dp
+private val PEEK = 116.dp
+private val BIG_UP = 240.dp
+private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
-/** Home (build step 1): the picture with its shades, the hub bar, the right capsule and the Spotlight. */
+/** Home: the picture with its shades, the hub bar, the right capsule, the Spotlight or the focused title's words, the rows. */
 @Composable
 fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false) {
     val env = LocalEnv.current
     val look = LocalLook.current
+    // the hub on show is loaded (again after a new key)
+    LaunchedEffect(model.shownHub, model.epoch) {
+        if (model.loaded == null) runCatching { model.load(model.shownHub) }
+    }
     // the Spotlight turns every 9 s while Home is in front; any move restarts the wait
     LaunchedEffect(active) {
         if (!active) return@LaunchedEffect
@@ -91,10 +124,25 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
             if (model.turn(FocusMotion.now(), since)) since = FocusMotion.now()
         }
     }
-    val spot = model.spotlight[model.spotAt]
+    // the picture: the one asked for once it has come, the one before until then
+    val wanted = rememberPicture(model.backdrop, 1920)
+    var picture by remember { mutableStateOf<ImageBitmap?>(null) }
+    if (wanted != null) picture = wanted else if (model.backdrop == null) picture = null
     Box(Modifier.fillMaxSize()) {
-        PicturePage(backdrop, env.backdrops.getOrNull(model.pinnedPicture ?: spot.picture), moving = active && look.backdropMotion && !look.lite)
+        PicturePage(backdrop, picture, moving = active && look.backdropMotion && !look.lite, way = model.turnWay)
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
+            val inRows = model.area == HomeArea.ROWS
+            val bigRow = inRows && model.rows.getOrNull(model.rowAt)?.spec?.shape == Shape.BIG
+            val drop by animateDpAsState(if (inRows) 0.dp else SPOT_DROP, tween(360, easing = Drop), label = "drop")
+            val words by animateFloatAsState(if (bigRow) 0f else 1f, tween(200), label = "words")
+            val title = model.focused
+            if (title != null && words > 0.01f) {
+                Hero(title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0)
+            } else if (title == null) {
+                model.trouble?.let { Trouble(it) }
+            }
+            if (!inRows && model.spotlight.isNotEmpty()) Spotlight(model)
+            Rows(model, inRows, bigRow)
             // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
             // open: its own line (time, date, Settings, profile) takes the capsule's place
             val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
@@ -102,8 +150,96 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
                 HubBar(model, ccOpen)
                 RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock)
             }
-            Spotlight(model)
         }
+    }
+}
+
+/**
+ * The focused title's words: its logo (or name), the line under it, its facts with its state and tag pills, and
+ * three lines of synopsis. A turn takes the words away at once; they come back as the new picture lands.
+ */
+@Composable
+private fun Hero(t: Title, modifier: Modifier, turning: Boolean) {
+    val shown = remember(t.key) { Animatable(0f) }
+    LaunchedEffect(t.key) {
+        if (turning) delay(500)
+        shown.animateTo(1f, tween(if (turning) 150 else 220))
+    }
+    val logo = rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 640)
+    Box(modifier.fillMaxSize().padding(start = HERO_X).alpha(shown.value)) {
+        if (logo != null) {
+            Canvas(Modifier.offset(y = LOGO_TOP).size(320.dp, 67.dp)) { drawLogo(logo, size) }
+        } else {
+            PText(t.title, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = NAME_TOP).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
+        }
+        val line = t.subtitle.ifEmpty { if (t.kind == Kind.EPISODE) t.showTitle else "" }
+        if (line.isNotEmpty()) PText(line, 15.5.sp, FontWeight.Medium, Color.White, Modifier.offset(y = LINE_TOP), shadow = true)
+        Row(Modifier.offset(y = FACTS_TOP).height(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xE6DCE3EE), shadow = true)
+            t.state?.let { Pill(it.label, Color(it.colour), Color.White) }
+            if (t.tag.isNotEmpty()) {
+                val (bg, ink) = Titles.tagPill(t.tag)
+                Pill(t.tag, Color(bg), Color(ink))
+            }
+        }
+        if (t.plot.isNotEmpty()) {
+            PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = PLOT_TOP).width(410.dp), maxLines = 3, lineHeight = 16.sp, shadow = true)
+        }
+    }
+}
+
+/** A state or tag in its colour (the skin's pill_tag, 30 px high, capitals). */
+@Composable
+private fun Pill(text: String, bg: Color, ink: Color) {
+    Box(Modifier.height(15.dp).background(bg, RoundedCornerShape(50)).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+        PText(text.uppercase(), 10.sp, FontWeight.Bold, ink, letterSpacing = 0.4.sp)
+    }
+}
+
+/** Nothing to show and why: no key, a refused key, or no network. */
+@Composable
+private fun Trouble(trouble: TmdbTrouble) {
+    val (head, line) = when (trouble) {
+        TmdbTrouble.NO_KEY -> "Add your TMDb key" to "Titles, pictures and rows come from TMDb. Add your own key in Settings › Accounts."
+        TmdbTrouble.KEY_REFUSED -> "TMDb didn’t accept the key" to "Check the TMDb key in Settings › Accounts."
+        TmdbTrouble.OFFLINE -> "Couldn’t reach TMDb" to "Check the box’s network. Home tries again when you come back to it."
+    }
+    Column(Modifier.padding(start = HERO_X).offset(y = NAME_TOP + SPOT_DROP)) {
+        PText(head, 32.sp, FontWeight.Bold, Color.White, shadow = true)
+        Spacer(Modifier.height(8.dp))
+        PText(line, 13.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.width(460.dp), maxLines = 3, shadow = true)
+    }
+}
+
+/**
+ * The rows: one at a time while they have the focus (the next row's name stays off the screen, his ask), sliding
+ * up or down a row; the first one peeking in at the foot while the bar or the Spotlight has the focus.
+ */
+@Composable
+private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean) {
+    val rows = model.rows
+    if (rows.isEmpty()) return
+    val top by animateDpAsState(
+        when {
+            !inRows -> ROWS_TOP + PEEK
+            bigRow -> ROWS_TOP - BIG_UP
+            else -> ROWS_TOP
+        },
+        tween(360, easing = Drop), label = "rowsTop",
+    )
+    val at = if (inRows) model.rowAt.coerceIn(0, rows.size - 1) else 0
+    AnimatedContent(
+        targetState = at,
+        modifier = Modifier.fillMaxSize().offset(y = top),
+        transitionSpec = {
+            val down = targetState > initialState
+            (slideInVertically(tween(320, easing = Drop)) { h -> if (down) h / 3 else -h / 3 } + fadeIn(tween(220))) togetherWith
+                (slideOutVertically(tween(260, easing = Drop)) { h -> if (down) -h / 3 else h / 3 } + fadeOut(tween(160)))
+        },
+        label = "row",
+    ) { r ->
+        val row = rows.getOrNull(r) ?: return@AnimatedContent
+        HomeRow(row, model.cardAt(r), model.firstAt(r), lit = inRows && r == model.rowAt)
     }
 }
 
@@ -217,22 +353,11 @@ private fun RightCapsule(focused: Boolean, clock: () -> String) {
     }
 }
 
+/** The Spotlight's buttons and page dots (its words are the [Hero]'s). */
 @Composable
 private fun Spotlight(model: HomeModel) {
-    val spot = model.spotlight[model.spotAt]
     val on = model.area == HomeArea.SPOTLIGHT
     Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .padding(start = HERO_X)
-                .align(Alignment.TopStart)
-                .offset(y = BUTTONS_TOP - 118.dp)
-                .widthIn(max = 520.dp),
-        ) {
-            PText(spot.title, 48.sp, FontWeight.Bold, Color.White, shadow = true, letterSpacing = (-0.5).sp)
-            Spacer(Modifier.height(6.dp))
-            PText(spot.line, 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.82f), shadow = true)
-        }
         Row(
             Modifier.padding(start = HERO_X, top = BUTTONS_TOP),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -241,8 +366,11 @@ private fun Spotlight(model: HomeModel) {
             GlassButton("Play", Icons.Rounded.PlayArrow, on && model.buttonAt == 0, Modifier.widthIn(min = 85.dp), height = BUTTON_H, textSize = 13.5.sp)
             GlassButton("More Info", Icons.Rounded.Info, on && model.buttonAt == 1, Modifier.widthIn(min = 93.dp), height = BUTTON_H, textSize = 13.5.sp)
         }
-        if (model.spotlight.size > 1) {
+        if (model.spotlight.size > 1 && model.rows.isEmpty()) {
             PageDots(model.spotlight.size, model.spotAt, Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp))
+        } else if (model.spotlight.size > 1) {
+            // over the peeking row: the dots sit under the buttons, as the skin's (DOTS_Y 874 px)
+            PageDots(model.spotlight.size, model.spotAt, Modifier.align(Alignment.TopCenter).padding(top = 440.dp))
         }
     }
 }

@@ -4,6 +4,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.Browse
+import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.browse.Tmdb
+import com.prismtv.core.browse.TmdbFeed
+import com.prismtv.core.browse.TmdbKey
+import com.prismtv.core.browse.TmdbTrouble
+import com.prismtv.core.net.Cache
+import com.prismtv.core.net.Http
 import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
@@ -36,6 +45,9 @@ interface Platform : ControlCentreModel.Asks {
     fun leave()
 }
 
+/** The box's way to the web: requests, and where answers are kept. */
+class Web(val http: Http, val cache: Cache)
+
 /** A newer version, waiting for a yes. */
 data class UpdateOffer(val versionName: String, val notes: String, val versionCode: Int = 0)
 
@@ -48,6 +60,8 @@ class AppGraph(
     val platform: Platform,
     minutesNow: () -> Int = { LocalTime.now().let { it.hour * 60 + it.minute } },
     private val clockMs: () -> Long = System::currentTimeMillis,
+    /** Null (tests): Home shows the made-up titles. */
+    web: Web? = null,
 ) {
     val looks = LooksModel(store, minutesNow)
     val motion = FocusMotion()
@@ -87,6 +101,29 @@ class AppGraph(
         actionValue = { if (it == AndroidCatalogue.SOFTWARE_UPDATE) updateStatus ?: "Version ${platform.versionName}" else null },
     )
 
+    /**
+     * TMDb with the key of the profile in use (each person adds their own in Settings › Accounts; Trung, 9 Dec 2026:
+     * never one built into the app, and each profile its own). Until profiles come, the one profile's.
+     */
+    val tmdb: Tmdb? = web?.let { Tmdb(it.http, ::tmdbKey, it.cache) }
+    private val tmdbFeed: TmdbFeed? = tmdb?.let { TmdbFeed(Browse(it)) { id -> store[id] } }
+
+    /** Debug builds (CI's pictures, `prism.sample`): the made-up titles whatever the key. */
+    var sampleTitles = false
+        set(value) {
+            if (field == value) return
+            field = value
+            home.reload()
+        }
+
+    fun tmdbKey(): TmdbKey = TmdbKey(store[AndroidCatalogue.TMDB_KEY], store[AndroidCatalogue.TMDB_TOKEN]).normal()
+
+    private fun feed(): Feed = if (sampleTitles) SampleFeed else tmdbFeed ?: SampleFeed
+
+    /** What Home's titles depend on: when it changes, Home loads them again. */
+    private fun feedStamp(): String = (listOf(AndroidCatalogue.TMDB_KEY, AndroidCatalogue.TMDB_TOKEN) + FEED_SETTINGS).joinToString("|") { store[it] }
+    private var lastFeedStamp = ""
+
     val home = HomeModel(
         store,
         motion,
@@ -96,6 +133,7 @@ class AppGraph(
         back = { openControlCentre() },
         capsule = { openControlCentre() },
         say = ::show,
+        feed = ::feed,
     )
 
     val samples = SamplesModel(close = { screen = Screen.HOME })
@@ -115,6 +153,7 @@ class AppGraph(
     }
 
     init {
+        lastFeedStamp = feedStamp()
         // After an update, say once which app it was: both apps are called Prism TV, and Android closes an app
         // that updates itself, which leaves the launcher on the screen (Trung, 9 Dec 2026: "the current update
         // updated the launcher I think")
@@ -168,12 +207,22 @@ class AppGraph(
             Screen.CONTROL_CENTRE -> cc.onKey(k)
         }
         // a setting may have changed: the look follows at once (a LookState equal to the last changes nothing)
-        looks.changed()
+        settingsChanged()
         settings.notice?.let {
             show(it)
             settings.notice = null
         }
         return used
+    }
+
+    /** After settings change (a key, the look, what Home shows): everything that depends on them follows. */
+    fun settingsChanged() {
+        looks.changed()
+        val stamp = feedStamp()
+        if (stamp != lastFeedStamp) {
+            lastFeedStamp = stamp
+            home.reload()
+        }
     }
 
     /** Settings' actions that reach outside Settings. */
@@ -250,11 +299,16 @@ class AppGraph(
     fun tick() {
         cc.tick()
         looks.tick(quiet = quiet)
+        // no network a moment ago: Home looks again while it is in front
+        if (screen == Screen.HOME && home.trouble == TmdbTrouble.OFFLINE) home.reload()
         autoCheck()
         offerWaiting()
     }
 
     private companion object {
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
+
+        /** The settings that change Home's titles besides the key. */
+        val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count")
     }
 }

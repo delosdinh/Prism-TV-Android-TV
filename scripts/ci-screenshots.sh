@@ -87,10 +87,14 @@ fi
 for look in light:light middle:balanced dark:dark; do
   val="${look%%:*}"
   name="${look##*:}"
-  fresh --es prism.set.appearance "$val" --es prism.action home
+  # Home with the made-up titles (CI has no TMDb key): the bar, the Spotlight's buttons, then the rows
+  fresh --es prism.set.appearance "$val" --es prism.sample on --es prism.action home
   shot "home-bar-$name"
   again --es prism.keys down
   shot "home-spotlight-$name"
+  again --es prism.keys down,right,right
+  sleep 1.5
+  shot "home-rows-$name"
   # Settings opens on the list of its sections (the launcher's way); a section's page opens on its first row
   again --es prism.action settings --es prism.tab root
   shot "settings-sections-$name"
@@ -116,6 +120,16 @@ for look in light:light middle:balanced dark:dark; do
 done
 again --es prism.keys down,down,right
 shot "cc-circle-dark"
+# Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
+fresh --es prism.action home
+shot "home-nokey"
+fresh --es prism.sample on --es prism.action home --es prism.keys right,right,right
+again --es prism.keys down,down
+sleep 1.5
+shot "home-top10"
+again --es prism.keys down,down,down,down,right
+sleep 1.5
+shot "home-rows-next"
 
 for m in glass_clear glass classic_clear classic solid; do
   fresh --es prism.set.control_style "$m" --es prism.action home

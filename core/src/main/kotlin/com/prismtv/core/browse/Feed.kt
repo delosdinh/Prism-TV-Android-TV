@@ -1,0 +1,73 @@
+package com.prismtv.core.browse
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+/** A hub's Home: the Spotlight's titles and the rows under it (rows with nothing in them are left out, as in Kodi). */
+data class HubFeed(val spotlight: List<Title>, val rows: List<FilledRow>)
+
+/** Where Home's titles come from: TMDb ([TmdbFeed]), or made-up titles for the debug build's pictures ([SampleFeed]). */
+interface Feed {
+    suspend fun hub(id: String): HubFeed
+
+    /** What went wrong on the last look (no key, a refused key, no network); null when all was well. */
+    val trouble: TmdbTrouble? get() = null
+}
+
+/**
+ * Home from TMDb, as the add-on fills it (actions.py spotlight, rows.py): each hub's rows in his default order, and
+ * the Spotlight from the row its setting names (kodi_env.spotlight_source).
+ */
+class TmdbFeed(
+    private val browse: Browse,
+    /** A setting's value (the settings store's reader). */
+    private val setting: (String) -> String,
+) : Feed {
+    override val trouble: TmdbTrouble? get() = browse.tmdb.trouble
+
+    override suspend fun hub(id: String): HubFeed = coroutineScope {
+        val spot = async { spotlight(id) }
+        val specs = Rows.DEFAULTS[id].orEmpty().filter { !it.hidden }
+        val gate = Semaphore(4)
+        val filled = specs.map { spec ->
+            async {
+                gate.withPermit {
+                    try {
+                        Rows.load(browse, spec)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                }
+            }
+        }.awaitAll()
+        val rows = specs.zip(filled).mapNotNull { (spec, titles) -> titles.takeIf { it.isNotEmpty() }?.let { FilledRow(spec, it) } }
+        HubFeed(spot.await(), rows)
+    }
+
+    /** The row that feeds this hub's Spotlight ("off" for none): a hub's own pick, or Watch Now's ("main"). */
+    fun spotlightSource(hub: String): String {
+        val main = setting("spotlight_row").ifEmpty { "trending_all" }
+        val own = Rows.spotlightSetting(hub)?.takeIf { hub != "watch" } ?: return main
+        val pick = setting(own)
+        return if (pick.isEmpty() || pick == "main") main else pick
+    }
+
+    /**
+     * The Spotlight's titles: those of its row that have a backdrop, as many as Settings › Home › Number of titles,
+     * an even number when more than two (the skin's turn takes sides by odd and even places).
+     */
+    suspend fun spotlight(hub: String): List<Title> {
+        val source = spotlightSource(hub)
+        if (source == "off") return emptyList()
+        val count = setting("spotlight_count").toIntOrNull() ?: 10
+        val items = runCatching { Rows.load(browse, RowSpec(source, Shape.LANDSCAPE)) }.getOrDefault(emptyList())
+            .filter { it.fanart.isNotEmpty() }.take(count)
+        return if (items.size > 2 && items.size % 2 == 1) items.dropLast(1) else items
+    }
+}

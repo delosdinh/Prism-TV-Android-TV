@@ -36,6 +36,13 @@ object AndroidCatalogue {
     /** Settings left out for now: Inter is the only font until the owner's own font files can be loaded. */
     private val LATER_SETTINGS = setOf("font_family")
 
+    /**
+     * The TMDb key, as the add-on keeps it (the token or the short key). Each person adds their own (Trung, 9 Dec
+     * 2026); with profiles (build step 7) each profile keeps its own, as every account's keys and sign-ins.
+     */
+    const val TMDB_TOKEN = "tmdb_token"
+    const val TMDB_KEY = "tmdb_api_key"
+
     /** Android-only settings, with their defaults. */
     val TEXT_SIZE = Row.Pick(
         TextSize.ID, "Text size", "How large the words are everywhere in Prism TV.", TextSize.DEFAULT.stored,
