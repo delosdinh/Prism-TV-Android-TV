@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.TmdbTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-09T12:14:08.198Z" hostname="runnervm5g69j" time="0.06">
+<testsuite name="com.prismtv.core.browse.TmdbTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-09T12:29:36.017Z" hostname="runnervm5g69j" time="0.086">
   <properties/>
   <testcase name="aFreshAnswerIsKeptAndAStaleOneStandsInWhenOffline" classname="com.prismtv.core.browse.TmdbTest" time="0.004"/>
   <testcase name="aTokenGoesInTheHeaderAndAKeyInTheLinkButNeitherIsKeptInTheCachesName" classname="com.prismtv.core.browse.TmdbTest" time="0.001"/>
-  <testcase name="rowsComeFromTheirListsAndTopTenTakesTenCleanPosters" classname="com.prismtv.core.browse.TmdbTest" time="0.022"/>
-  <testcase name="theDiskKeepsAnswersBetweenStartsAndTidies" classname="com.prismtv.core.browse.TmdbTest" time="0.029"/>
+  <testcase name="rowsComeFromTheirListsAndTopTenTakesTenCleanPosters" classname="com.prismtv.core.browse.TmdbTest" time="0.03"/>
+  <testcase name="theDiskKeepsAnswersBetweenStartsAndTidies" classname="com.prismtv.core.browse.TmdbTest" time="0.04"/>
   <testcase name="noKeyAsksNothingAndARefusedKeyIsSaid" classname="com.prismtv.core.browse.TmdbTest" time="0.001"/>
-  <testcase name="checkingTheKeyAsksPastTheKeptAnswers" classname="com.prismtv.core.browse.TmdbTest" time="0.001"/>
+  <testcase name="checkingTheKeyAsksPastTheKeptAnswers" classname="com.prismtv.core.browse.TmdbTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
