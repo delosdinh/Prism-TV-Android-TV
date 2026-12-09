@@ -1,1 +1,1 @@
-emulator stopped answering at: settings-tabs-light
+emulator stopped answering at: probe 1: Settings with Opaque controls (no glass)
