@@ -20,8 +20,14 @@ interface Platform : ControlCentreModel.Asks {
     /** The Play edition: no Software update. */
     val play: Boolean
 
-    /** Looks for a newer Prism TV (GitHub edition); the answer comes back through [AppGraph.offer]. */
-    fun checkForUpdate(): Boolean
+    /** The version installed (Settings › System › Check for updates shows it). */
+    val versionName: String
+
+    /**
+     * Looks for a newer Prism TV (GitHub edition); the answer comes back through [AppGraph.updateFound]. False when it
+     * does not look: the Play edition, or [automatic] on a test emulator (an offer would cover CI's pictures).
+     */
+    fun checkForUpdate(automatic: Boolean = false): Boolean
 
     /** Installs the update just offered. */
     fun installUpdate()
@@ -31,7 +37,7 @@ interface Platform : ControlCentreModel.Asks {
 }
 
 /** A newer version, waiting for a yes. */
-data class UpdateOffer(val versionName: String, val notes: String)
+data class UpdateOffer(val versionName: String, val notes: String, val versionCode: Int = 0)
 
 /**
  * Prism TV's parts, made once for the app's life: the settings, the look, and one small model per screen. Keys come
@@ -41,6 +47,7 @@ class AppGraph(
     val store: SettingsStore,
     val platform: Platform,
     minutesNow: () -> Int = { LocalTime.now().let { it.hour * 60 + it.minute } },
+    private val clockMs: () -> Long = System::currentTimeMillis,
 ) {
     val looks = LooksModel(store, minutesNow)
     val motion = FocusMotion()
@@ -58,11 +65,26 @@ class AppGraph(
     var offer by mutableStateOf<UpdateOffer?>(null)
         private set
 
+    /** What Check for updates shows on its right after a look: checking, up to date, a version ready, or no answer. */
+    var updateStatus by mutableStateOf<String?>(null)
+        private set
+
+    /** The newer version last found (Check for updates offers it again without looking). */
+    private var found: UpdateOffer? = null
+
+    /** A newer version found by the automatic look, waiting for a quiet moment on Home. */
+    private var waiting: UpdateOffer? = null
+
+    /** The look in progress is the automatic one (it says nothing unless it finds something). */
+    private var automatic = false
+    private var lastAutoCheck = Long.MIN_VALUE
+
     val settings = SettingsModel(
         store,
         runAction = ::runAction,
         close = { screen = Screen.HOME },
-        hiddenActions = if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE) else emptySet(),
+        hiddenRows = if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO) else emptySet(),
+        actionValue = { if (it == AndroidCatalogue.SOFTWARE_UPDATE) updateStatus ?: "Version ${platform.versionName}" else null },
     )
 
     val home = HomeModel(
@@ -119,7 +141,11 @@ class AppGraph(
                     show("Downloading Prism TV ${it.versionName}…")
                     platform.installUpdate()
                 }
-                Nav.BACK -> offer = null
+                Nav.BACK -> {
+                    offer = null
+                    // not offered on its own again (Check for updates still offers it)
+                    store[AndroidCatalogue.UPDATE_SKIPPED] = it.versionCode.toString()
+                }
                 else -> Unit
             }
             return true
@@ -142,7 +168,10 @@ class AppGraph(
     /** Settings' actions that reach outside Settings. */
     private fun runAction(name: String): Boolean = when (name) {
         "android_settings" -> platform.openAndroidSettings()
-        AndroidCatalogue.SOFTWARE_UPDATE -> platform.checkForUpdate().also { if (it) show("Looking for a newer Prism TV…") }
+        AndroidCatalogue.SOFTWARE_UPDATE -> found?.let {
+            offer = it
+            true
+        } ?: lookForUpdate(automatic = false)
         AndroidCatalogue.DESIGN_SAMPLES -> {
             openSamples()
             true
@@ -150,18 +179,71 @@ class AppGraph(
         else -> false
     }
 
+    private fun lookForUpdate(automatic: Boolean): Boolean {
+        if (!platform.checkForUpdate(automatic)) return false
+        this.automatic = automatic
+        updateStatus = "Checking…"
+        if (!automatic) show("Looking for a newer Prism TV…")
+        return true
+    }
+
+    /**
+     * Check automatically (on by default, GitHub edition): when Prism TV starts or comes back, and every six hours
+     * while it is open, as the launcher does.
+     */
+    fun autoCheck() {
+        if (platform.play || !store.bool(AndroidCatalogue.UPDATE_AUTO)) return
+        val now = clockMs()
+        if (lastAutoCheck != Long.MIN_VALUE && now - lastAutoCheck < AUTO_CHECK_MS) return
+        lastAutoCheck = now
+        lookForUpdate(automatic = true)
+    }
+
     /** Software update's answer. */
     fun updateFound(offer: UpdateOffer?, failed: String? = null, current: String = "") {
+        val asked = !automatic
+        automatic = false
         when {
-            failed != null -> show(failed)
-            offer == null -> show("Prism TV is up to date ($current).")
-            else -> this.offer = offer
+            failed != null -> {
+                updateStatus = "Couldn’t check"
+                if (asked) show(failed)
+            }
+            offer == null -> {
+                found = null
+                updateStatus = "Up to date"
+                if (asked) show("Prism TV is up to date ($current).")
+            }
+            else -> {
+                found = offer
+                updateStatus = "${offer.versionName} ready"
+                when {
+                    asked -> this.offer = offer
+                    offer.versionCode.toString() != store[AndroidCatalogue.UPDATE_SKIPPED] -> waiting = offer
+                }
+            }
         }
+        offerWaiting()
+    }
+
+    private val quiet: Boolean get() = screen == Screen.HOME && offer == null && home.quiet
+
+    /** An update found on its own is offered on Home with nothing open, never over Settings or a film. */
+    private fun offerWaiting() {
+        val w = waiting ?: return
+        if (!quiet) return
+        waiting = null
+        offer = w
     }
 
     /** Every half minute: Automatic follows the sun at a quiet moment (Home showing, nothing open). */
     fun tick() {
         cc.tick()
-        looks.tick(quiet = screen == Screen.HOME && offer == null && home.quiet)
+        looks.tick(quiet = quiet)
+        autoCheck()
+        offerWaiting()
+    }
+
+    private companion object {
+        const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
     }
 }

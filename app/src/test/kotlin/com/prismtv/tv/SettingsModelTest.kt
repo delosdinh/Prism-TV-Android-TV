@@ -141,10 +141,25 @@ class SettingsModelTest {
 
     @Test
     fun theSoftwareUpdateRowHidesInThePlayEdition() {
-        val play = SettingsModel(store, { false }, {}, hiddenActions = setOf("software_update"))
+        val play = SettingsModel(store, { false }, {}, hiddenRows = setOf("software_update", "update_auto"))
         val system = play.tabs.indexOfFirst { it.name == "System" }
         val rows = play.entries(system).map { it.row }
         assertFalse(rows.any { it is Row.Action && it.action == "software_update" })
+        assertFalse(rows.any { it is Row.Toggle && it.id == "update_auto" })
+        assertFalse(play.entries(system).any { it.group.label == "Software update" })
         assertTrue(model.entries(system).any { it.row.let { r -> r is Row.Action && r.action == "software_update" } })
+    }
+
+    @Test
+    fun softwareUpdateIsTheFirstGroupOfSystem() {
+        val system = model.tabs.indexOfFirst { it.name == "System" }
+        val first = model.entries(system).take(2)
+        assertEquals("Software update", first[0].group.label)
+        assertEquals("software_update", (first[0].row as Row.Action).action)
+        assertEquals("update_auto", (first[1].row as Row.Toggle).id)
+        assertEquals("true", store["update_auto"])
+        assertEquals(null, model.valueOf(first[1].row))
+        val shown = SettingsModel(store, { true }, {}, actionValue = { if (it == "software_update") "Version 1.2" else null })
+        assertEquals("Version 1.2", shown.valueOf(first[0].row))
     }
 }

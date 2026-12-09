@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -63,6 +64,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                graph.autoCheck()
                 while (true) {
                     delay(30_000)
                     graph.tick()
@@ -193,13 +195,20 @@ class MainActivity : ComponentActivity() {
             there && runCatching { sendBroadcast(i, PERMISSION) }.isSuccess
         }
 
-        override fun checkForUpdate(): Boolean {
+        private val isEmulator: Boolean = Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") ||
+            Build.FINGERPRINT.startsWith("generic")
+
+        override val versionName: String get() = BuildConfig.VERSION_NAME
+
+        override fun checkForUpdate(automatic: Boolean): Boolean {
             if (BuildConfig.PLAY) return false
+            // CI's Android TV emulators never look on their own: an offer would cover the pictures
+            if (automatic && isEmulator) return false
             lifecycleScope.launch {
                 Updater.check().fold(
                     onSuccess = { info ->
                         pendingUpdate = info
-                        graph.updateFound(info?.let { UpdateOffer(it.versionName, it.notes) }, current = BuildConfig.VERSION_NAME)
+                        graph.updateFound(info?.let { UpdateOffer(it.versionName, it.notes, it.versionCode) }, current = BuildConfig.VERSION_NAME)
                     },
                     onFailure = { graph.updateFound(null, failed = "Couldn’t reach GitHub. Check the box’s network and try again.") },
                 )
@@ -211,7 +220,7 @@ class MainActivity : ComponentActivity() {
             val info = pendingUpdate ?: return
             val ctx = this@MainActivity
             if (!Updater.canInstall(ctx)) {
-                graph.show("Allow Prism TV to install apps, then choose Software update again.")
+                graph.show("Allow Prism TV to install apps, then choose Check for updates again (Settings › System).")
                 start(Updater.permissionIntent(ctx))
                 return
             }

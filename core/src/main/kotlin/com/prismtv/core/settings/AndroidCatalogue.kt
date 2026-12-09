@@ -55,8 +55,29 @@ object AndroidCatalogue {
         else -> row
     }
 
-    /** The GitHub edition's own updates (the Play edition hides this row: Google Play updates it). */
+    /**
+     * The GitHub edition's own updates, first on the System tab (Trung, 9 Dec 2026: "Add an update setting in the app
+     * settings"; it was the last row of System). The Play edition hides the group: Google Play updates it.
+     */
     const val SOFTWARE_UPDATE = "software_update"
+
+    /** Software update › Check automatically: look when Prism TV starts and every six hours, and offer what is found. */
+    const val UPDATE_AUTO = "update_auto"
+
+    /** The version (its code) answered "not now" when offered: not offered on its own again. */
+    const val UPDATE_SKIPPED = "update_skipped"
+
+    val UPDATE_AUTO_ROW = Row.Toggle(
+        UPDATE_AUTO, "Check automatically",
+        "Looks for a newer Prism TV when it starts and every six hours, and asks before installing it.", true, null, true,
+    )
+
+    private val UPDATE_GROUP = Group(
+        "Software update", listOf(
+            Row.Action(SOFTWARE_UPDATE, "Check for updates", "Looks for a newer Prism TV on its own page on GitHub and installs it after asking. On the right: the version you have, or the one that is ready.", null),
+            UPDATE_AUTO_ROW,
+        ),
+    )
 
     /** The launcher-or-skin samples (build step 1, until Trung has chosen). */
     const val DESIGN_SAMPLES = "design_samples"
@@ -65,7 +86,6 @@ object AndroidCatalogue {
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
             Row.Action("android_settings", "Android TV settings", "Opens the box’s own settings: display, sound, network and apps.", null),
-            Row.Action(SOFTWARE_UPDATE, "Software update…", "Looks for a newer Prism TV and installs it after asking. Prism TV updates from its own page on GitHub.", null),
             Row.Action(DESIGN_SAMPLES, "Design samples…", "Where Prism TV Launcher and the Kodi skin look different: both versions side by side, to choose one.", null),
         ),
     )
@@ -76,7 +96,7 @@ object AndroidCatalogue {
             val rows = g.rows.mapNotNull(::adapt)
             if (rows.isEmpty()) null else g.copy(rows = rows)
         }
-        tab.copy(groups = groups)
+        tab.copy(groups = if (tab.name == "System") listOf(UPDATE_GROUP) + groups else groups)
     }
 
     /** The menus of switches (the hubs' menu without the hubs left out). */
@@ -101,18 +121,22 @@ object AndroidCatalogue {
             }
         }
         put(TEXT_SIZE.id, TEXT_SIZE.default)
+        put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
+        put(UPDATE_SKIPPED, "0")
     }
 
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {
         Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it) } } }
         put(TEXT_SIZE.id, TEXT_SIZE)
+        put(UPDATE_AUTO, UPDATE_AUTO_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
     private val ANDROID_GLYPHS = mapOf(
         "action:android_settings" to Glyph("settings", 0x9C9CA3, 0x5E5E64),
-        "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x9C9CA3, 0x5E5E64),
+        "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x3D9BFF, 0x0A5FE0),
+        UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),

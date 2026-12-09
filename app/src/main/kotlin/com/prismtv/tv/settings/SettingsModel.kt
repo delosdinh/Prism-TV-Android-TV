@@ -90,8 +90,10 @@ class SettingsModel(
     /** Runs an action Settings does not handle itself; returns false where it is not built yet. */
     private val runAction: (String) -> Boolean,
     private val close: () -> Unit,
-    /** Actions this edition leaves out (the Play edition: Software update). */
-    private val hiddenActions: Set<String> = emptySet(),
+    /** Rows this edition leaves out, by action name or setting id (the Play edition: Software update's rows). */
+    private val hiddenRows: Set<String> = emptySet(),
+    /** What an action's row shows on its right (Check for updates: the version you have, or the one ready). */
+    private val actionValue: (String) -> String? = { null },
 ) {
     val tabs = AndroidCatalogue.tabs
 
@@ -134,7 +136,7 @@ class SettingsModel(
     /** The rows of a tab that show now, with their groups. */
     fun entries(t: Int = tab): List<Entry> =
         AndroidCatalogue.shown(tabs[t], store.reader()).flatMap { (group, rows) ->
-            rows.filter { (it as? Row.Action)?.action !in hiddenActions }
+            rows.filter { r -> ((r as? Row.Action)?.action ?: (r as? Row.Stored)?.id) !in hiddenRows }
                 .mapIndexed { i, r -> Entry(r, group, headed = i == 0) }
         }
 
@@ -153,6 +155,7 @@ class SettingsModel(
             row.secret -> "Set"
             else -> value(row.id)
         }
+        is Row.Action -> actionValue(row.action)
         else -> null
     }
 
