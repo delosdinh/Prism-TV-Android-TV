@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.AddonSubtitlesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:57:56.656Z" hostname="runnervm5g69j" time="0.039">
+<testsuite name="com.prismtv.core.play.AddonSubtitlesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:28:03.440Z" hostname="runnervm5g69j" time="0.032">
   <properties/>
-  <testcase name="theBestInEachOfYourLanguagesFromTheAddonsThatOfferSubtitles" classname="com.prismtv.core.play.AddonSubtitlesTest" time="0.037"/>
+  <testcase name="theBestInEachOfYourLanguagesFromTheAddonsThatOfferSubtitles" classname="com.prismtv.core.play.AddonSubtitlesTest" time="0.032"/>
   <testcase name="onlyRealSubtitlesAreKept" classname="com.prismtv.core.play.AddonSubtitlesTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
