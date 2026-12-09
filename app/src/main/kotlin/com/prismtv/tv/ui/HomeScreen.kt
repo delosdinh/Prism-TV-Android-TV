@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.prismtv.core.looks.GlassLook
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.design.components.GlassButton
 import com.prismtv.design.components.PIcon
@@ -133,7 +134,13 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean) {
     val f = glassFocus(look.glassLook)
     val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "tab")
     val w = rememberWobble(focused, look.focusSway)
-    val ink = if (focused) f.text else glassText(GlassRole.BAR)
+    // The skin (PTNavCol): focused, the appearance's focused text on the bright pill; the open hub, blue (Apple's
+    // 007AFF on light glass, 0A84FF on the rest; Trung, 9 Dec 2026: "the text of the selected tab" blue, as in Kodi)
+    val ink = when {
+        focused -> f.text
+        active -> if (look.glassLook == GlassLook.LIGHT) Color(0xFF007AFF) else Color(0xFF0A84FF)
+        else -> glassText(GlassRole.BAR)
+    }
     val shape = RoundedCornerShape(TAB_H / 2)
     Box(
         Modifier
