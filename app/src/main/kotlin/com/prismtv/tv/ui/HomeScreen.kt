@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
@@ -111,7 +112,7 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** Home: the picture with its shades, the hub bar, the right capsule, the Spotlight or the focused title's words, the rows. */
 @Composable
-fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false) {
+fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0) {
     val env = LocalEnv.current
     val look = LocalLook.current
     // the hub on show is loaded (again after a new key)
@@ -160,7 +161,7 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
             val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
             if (shown > 0.01f) Box(Modifier.alpha(shown)) {
                 HubBar(model, ccOpen)
-                RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock)
+                RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party)
             }
         }
     }
@@ -321,7 +322,7 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean) {
 
 /** The right capsule: the time, the alerts bell and the profile picture. On Kodi it is where the Control Centre opens. */
 @Composable
-private fun RightCapsule(focused: Boolean, clock: () -> String) {
+private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0) {
     val look = LocalLook.current
     val p = LocalPalette.current
     val f = glassFocus(look.glassLook)
@@ -348,6 +349,13 @@ private fun RightCapsule(focused: Boolean, clock: () -> String) {
                 Box(Modifier.matchParentSize().alpha(lit).background(Brush.verticalGradient(listOf(f.top, f.bottom)), shape))
             }
             Row(Modifier.padding(start = 10.dp, end = 4.5.dp), verticalAlignment = Alignment.CenterVertically) {
+                // in a Watch Party the capsule grows at its left (the skin's party_mark, 83 px): Google's "groups", how
+                // many are watching, and a hairline before the time
+                if (party > 0) {
+                    PIcon(Icons.Rounded.Groups, ink, 15.dp)
+                    PText("$party", 13.5.sp, FontWeight.Medium, ink, Modifier.padding(start = 2.dp).width(15.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
+                    Box(Modifier.padding(start = 3.5.dp, end = 5.dp).size(1.dp, 13.dp).background(ink.copy(alpha = 0.3f)))
+                }
                 PText(time, 13.5.sp, FontWeight.Medium, ink, Modifier.widthIn(min = 52.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
                 Spacer(Modifier.width(9.dp))
                 PIcon(Icons.Rounded.Notifications, ink, 15.dp)

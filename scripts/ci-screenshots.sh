@@ -237,6 +237,8 @@ shot "player-panel-light"
 fresh --es prism.action party
 sleep 1
 shot "party-page"
+again --es prism.keys back
+shot "home-party"
 fresh --es prism.set.appearance light --es prism.action party
 sleep 1
 shot "party-page-light"
