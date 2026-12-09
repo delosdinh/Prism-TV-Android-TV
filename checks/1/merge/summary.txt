@@ -1,7 +1,31 @@
-BUILD SUCCESSFUL in 44s
-83 actionable tasks: 41 executed, 42 from cache
+> Task :player:compileDebugKotlin FAILED
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/BoxCapsReader.kt:51:22 Unresolved reference 'mapNotNull'.
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/BoxCapsReader.kt:52:19 Unresolved reference 'it'.
+
+> Task :core:compileTestKotlin
+
+--
+* What went wrong:
+Execution failed for task ':player:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+--
+BUILD FAILED in 1m 16s
+68 actionable tasks: 56 executed, 12 from cache
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 --
-BUILD SUCCESSFUL in 45s
-147 actionable tasks: 63 executed, 14 from cache, 70 up-to-date
+> Task :player:compileDebugKotlin FAILED
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/BoxCapsReader.kt:51:22 Unresolved reference 'mapNotNull'.
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/BoxCapsReader.kt:52:19 Unresolved reference 'it'.
+
+> Task :design:lintAnalyzeDebugUnitTest
+> Task :probe:lintAnalyzeDebug
+--
+* What went wrong:
+Execution failed for task ':player:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+--
+BUILD FAILED in 48s
+110 actionable tasks: 46 executed, 4 from cache, 60 up-to-date
