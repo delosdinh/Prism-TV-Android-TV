@@ -30,7 +30,12 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import com.prismtv.design.components.GlassButton
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.prismtv.core.looks.GlassRole
@@ -117,6 +122,16 @@ fun PlayerScreen(model: PlayerModel) {
         }
         model.menu?.let { TrackList(it) }
         model.info?.let { StreamInfo(it) }
+        // the next-episode card slides in from the right (the add-on's prismtv-upnext.xml)
+        var lastCard by remember { mutableStateOf(model.upNext) }
+        model.upNext?.let { lastCard = it }
+        AnimatedVisibility(
+            model.upNext != null,
+            enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
+            exit = slideOutHorizontally(tween(240)) { it } + fadeOut(tween(240)),
+        ) {
+            lastCard?.let { UpNextPanel(it, model) }
+        }
         // the skin's loading page while the sources are found and the chosen one starts; it fades as the video shows
         AnimatedVisibility(loading, enter = fadeIn(tween(300)), exit = fadeOut(tween(400))) {
             lastItem?.let { LoadingPage(it, model.status.ifEmpty { "Starting…" }) }
@@ -274,6 +289,47 @@ private fun StreamInfo(lines: List<Pair<String, String>>) {
                     PText(name, 13.sp, FontWeight.Medium, ink.copy(alpha = 0.65f), Modifier.width(130.dp))
                     PText(value, 13.sp, FontWeight.Medium, ink, maxLines = 2)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The next-episode card (prismtv-upnext.xml, 1080p px / 2): a 270 x 200 glass panel at 650, 310 over the foot's
+ * fall-off; the countdown, the episode's still, "S1 E2 · its name", Play Now and Keep Watching.
+ */
+@Composable
+private fun UpNextPanel(card: com.prismtv.tv.player.UpNextCard, model: PlayerModel) {
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(card) {
+        while (true) {
+            delay(250)
+            tick++
+        }
+    }
+    val line = remember(tick, card) { model.upNextLine }
+    val ink = glassText(GlassRole.BAR)
+    val still = rememberPicture(card.next.still.ifEmpty { card.next.title.landscape }, 480)
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.offset(y = 290.dp).fillMaxWidth().height(250.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
+        Column(
+            Modifier
+                .offset(x = 650.dp, y = 310.dp)
+                .size(270.dp, 200.dp)
+                .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                .padding(start = 15.dp, end = 15.dp, top = 11.dp),
+        ) {
+            PText(line, 13.sp, FontWeight.Medium, ink.copy(alpha = 0.8f), Modifier.height(17.dp))
+            Box(
+                Modifier.padding(top = 5.dp).size(240.dp, 98.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1A2233)),
+            ) {
+                if (still != null) Canvas(Modifier.fillMaxSize()) { drawCover(still, size) }
+            }
+            val ep = card.next
+            PText("S${ep.season} E${ep.episode}  ·  ${ep.episodeName}", 15.sp, FontWeight.SemiBold, ink, Modifier.padding(top = 4.dp).height(20.dp), maxLines = 1)
+            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                GlassButton("Play Now", null, card.at == 0, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
+                GlassButton("Keep Watching", null, card.at == 1, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
             }
         }
     }

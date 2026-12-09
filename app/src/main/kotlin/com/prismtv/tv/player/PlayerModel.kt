@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.UpNext
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sources.Sources
@@ -31,6 +32,12 @@ enum class PlayerButton(val label: String) {
     /** In the middle group (the transport) or the right-hand one. */
     val transport: Boolean get() = ordinal <= SKIP.ordinal
 }
+
+/**
+ * The next-episode card (the add-on's prismtv-upnext.xml): the episode, the seconds left of its countdown (counted to
+ * [endsAt]), whether it then plays by itself, and the pill in focus (0 Play Now, 1 Keep Watching).
+ */
+data class UpNextCard(val next: PlayItem, val endsAt: Long, val autoplay: Boolean, val at: Int = 0)
 
 /** The Audio or Subtitles list over the player: its tracks (Subtitles: "Off" first), the one in focus. */
 data class TrackMenu(val title: String, val subtitles: Boolean, val tracks: List<Engine.Track>, val at: Int)
@@ -67,6 +74,12 @@ class PlayerModel(
     private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
     /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
     private val hideAfterMs: () -> Long = { CONTROLS_MS },
+    /** A setting's value (Next episode's: autoplay_next, upnext_when, upnext_percent, upnext_seconds). */
+    private val setting: (String) -> String = { "" },
+    /** The episode after [PlayItem]'s, aired by today, or null (off the main thread). */
+    private val nextEpisode: suspend (PlayItem) -> PlayItem? = { null },
+    /** Plays the next episode (its first source, as Play the first source does). */
+    private val playNext: (PlayItem) -> Unit = {},
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -119,6 +132,13 @@ class PlayerModel(
     var menu by mutableStateOf<TrackMenu?>(null)
         private set
 
+    /** The next-episode card, while up. */
+    var upNext by mutableStateOf<UpNextCard?>(null)
+        private set
+
+    /** The card has come up (or was asked for) for this video: not again. */
+    private var upNextAsked = false
+
     /** Stream info, while open: its lines. */
     var info by mutableStateOf<List<Pair<String, String>>?>(null)
         private set
@@ -170,6 +190,8 @@ class PlayerModel(
         index = at
         tryNext = fallBack
         tried = 0
+        upNext = null
+        upNextAsked = false
         val here = progress().resumeAt(p.playing)
         // this box's own place first; else where the account says it was stopped (a Continue Watching card)
         resumePercent = if (here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
@@ -241,7 +263,14 @@ class PlayerModel(
         if (ended) {
             tell("stop", 100.0)
             item?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
-            stopAndClose(keepPlace = false)
+            val card = upNext
+            if (card != null && card.autoplay) {
+                upNext = null
+                stopAndClose(keepPlace = false, leave = false)
+                playNext(card.next)
+            } else {
+                stopAndClose(keepPlace = false)
+            }
         }
     }
 
@@ -264,12 +293,63 @@ class PlayerModel(
         failed(p, list, s)
     }
 
-    /** Every half second while playing: the bar's times, and the place kept every ten seconds. */
+    /** Every half second while playing: the bar's times, the place kept every ten seconds, and Up Next. */
     fun tick() {
         val e = engine() ?: return
         if (item == null || source == null) return
         read(e)
         keep(force = false)
+        upNextTick()
+    }
+
+    /** Seconds left on the next-episode card's countdown. */
+    val upNextSeconds: Int get() = upNext?.let { ((it.endsAt - clock() + 999) / 1000).toInt().coerceAtLeast(0) } ?: 0
+
+    /** The card's top line: "Next episode in 12", or "Up next" when it won't play by itself. */
+    val upNextLine: String get() = upNext?.let { if (it.autoplay) "Next episode in $upNextSeconds" else "Up next" }.orEmpty()
+
+    private fun upNextTick() {
+        val p = item ?: return
+        val card = upNext
+        if (card != null) {
+            if (clock() >= card.endsAt) {
+                if (card.autoplay) goNext(card.next) else upNext = null
+            }
+            return
+        }
+        if (!p.isEpisode || upNextAsked || !started || durationMs <= 0) return
+        val countdown = setting("upnext_seconds").toIntOrNull() ?: 20
+        val due = UpNext.due(
+            setting("upnext_when").ifEmpty { "credits" }, positionMs / 1000.0, durationMs / 1000.0, creditsAt = null,
+            percent = setting("upnext_percent").toIntOrNull() ?: 99, countdown = countdown,
+        )
+        if (!due.now) return
+        upNextAsked = true
+        val seconds = UpNext.seconds(countdown, positionMs / 1000.0, durationMs / 1000.0, due.atCredits)
+        val autoplay = setting("autoplay_next") != "false"
+        worker.launch {
+            val next = runCatching { nextEpisode(p) }.getOrNull() ?: return@launch
+            // still the same episode playing
+            if (item !== p) return@launch
+            upNext = UpNextCard(next, clock() + seconds * 1000L, autoplay)
+        }
+    }
+
+    /** Play Now, the countdown's end, or the episode's end with the card up: the next episode. */
+    private fun goNext(next: PlayItem) {
+        upNext = null
+        stopAndClose(keepPlace = true, leave = false)
+        playNext(next)
+    }
+
+    private fun upNextKey(card: UpNextCard, k: Nav) {
+        when (k) {
+            Nav.LEFT, Nav.RIGHT -> upNext = card.copy(at = 1 - card.at)
+            Nav.OK -> if (card.at == 0) goNext(card.next) else upNext = null
+            Nav.BACK -> upNext = null
+            Nav.PLAY_PAUSE -> toggle(engine())
+            Nav.UP, Nav.DOWN, Nav.MENU -> Unit
+        }
     }
 
     private fun read(e: Engine) {
@@ -309,6 +389,10 @@ class PlayerModel(
         if (source == null || status.isNotEmpty()) {
             // the loading page: Back leaves (and stops a source that is starting), the rest waits
             if (k == Nav.BACK) stopAndClose(keepPlace = false)
+            return true
+        }
+        upNext?.let {
+            upNextKey(it, k)
             return true
         }
         menu?.let {
@@ -466,6 +550,7 @@ class PlayerModel(
         status = ""
         menu = null
         info = null
+        upNext = null
         closeButtons()
         if (leave) close()
     }

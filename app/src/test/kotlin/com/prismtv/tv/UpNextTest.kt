@@ -1,0 +1,124 @@
+package com.prismtv.tv
+
+import com.prismtv.core.accounts.Accounts
+import com.prismtv.core.accounts.Keep
+import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.net.HttpAnswer
+import com.prismtv.core.play.Engine
+import com.prismtv.core.play.Progress
+import com.prismtv.core.settings.MemoryBackend
+import com.prismtv.core.settings.SettingsStore
+import com.prismtv.tv.accounts.Worker
+import com.prismtv.tv.player.PlayerModel
+import com.prismtv.tv.sources.PlayItem
+import com.prismtv.tv.sources.SampleSources
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class UpNextTest {
+    private class Video : Engine {
+        override var listener: Engine.Listener? = null
+        override var positionMs = 0L
+        override var durationMs = 0L
+        override val bufferedMs: Long get() = positionMs
+        var playing = false
+        override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+            positionMs = startMs
+            durationMs = 2_700_000
+            playing = true
+            listener?.state(playing = true, buffering = false, ended = false)
+        }
+        override fun play() {
+            playing = true
+            listener?.state(true, false, false)
+        }
+        override fun pause() {
+            playing = false
+            listener?.state(false, false, false)
+        }
+        override fun seekTo(ms: Long) {
+            positionMs = ms
+        }
+        override fun stop() {
+            playing = false
+        }
+    }
+
+    private val worker = object : Worker {
+        override fun launch(block: suspend Worker.() -> Unit) = kotlinx.coroutines.runBlocking { block() }
+        override suspend fun <T> io(job: () -> T): T = job()
+        override suspend fun pause(ms: Long) = Unit
+    }
+
+    private var now = 1_000_000L
+    private val video = Video()
+    private val settings = mutableMapOf("upnext_when" to "credits", "upnext_percent" to "95", "upnext_seconds" to "20", "autoplay_next" to "true")
+    private val played = mutableListOf<PlayItem>()
+    private val show = SampleFeed.title(1).copy(imdb = "tt0000001")
+    private val episode = PlayItem(show, 1, 4, "Four")
+    private val next = PlayItem(show, 1, 5, "Five")
+    private var closed = 0
+    private val store = SettingsStore(MemoryBackend())
+    private val keep = Keep({ store[it] }, { id, v -> store[id] = v })
+    private val progress = Progress(keep, Accounts(object : com.prismtv.core.net.Http {
+        override fun get(url: String, headers: Map<String, String>) = HttpAnswer(0, "")
+    }, keep))
+    private val model = PlayerModel(
+        worker, engine = { video }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = { closed++ },
+        clock = { now }, setting = { settings[it].orEmpty() }, nextEpisode = { if (it == episode) next else null },
+        playNext = { played += it },
+    )
+
+    @Test
+    fun theCardComesUpNearTheEndAndCountsDownToTheNextEpisode() {
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_500_000
+        model.tick()
+        assertNull(model.upNext)
+        // 95 % watched (no credits known): the card, counting down 20 s
+        video.positionMs = 2_570_000
+        model.tick()
+        assertEquals(next, model.upNext!!.next)
+        assertEquals("Next episode in 20", model.upNextLine)
+        now += 12_000
+        assertEquals("Next episode in 8", model.upNextLine)
+        now += 8_000
+        model.tick()
+        assertNull(model.upNext)
+        assertEquals(listOf(next), played)
+        // the player didn't close to the page it came from: the next episode takes its place
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce() {
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_600_000
+        model.tick()
+        assertNotNull(model.upNext)
+        model.onKey(Nav.RIGHT)
+        model.onKey(Nav.OK)
+        assertNull(model.upNext)
+        now += 30_000
+        model.tick()
+        assertEquals(emptyList<PlayItem>(), played)
+        // a film never asks; nor does a second card come for the same episode
+        model.start(episode.copy(season = null, episode = null), SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_690_000
+        model.tick()
+        assertNull(model.upNext)
+    }
+
+    @Test
+    fun withoutAutoplayTheCardSaysUpNextAndGoes() {
+        settings["autoplay_next"] = "false"
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_600_000
+        model.tick()
+        assertEquals("Up next", model.upNextLine)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(next), played)
+    }
+}

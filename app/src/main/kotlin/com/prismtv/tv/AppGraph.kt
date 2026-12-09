@@ -576,6 +576,9 @@ class AppGraph(
             screen = Screen.SOURCES
         },
         hideAfterMs = { (store["osd_hide_secs"].toLongOrNull() ?: 5L) * 1000 },
+        setting = { store[it] },
+        nextEpisode = ::nextEpisode,
+        playNext = { next -> play(next, list = false, auto = true) },
         silent = ::sourceSilent,
     )
 
@@ -585,15 +588,17 @@ class AppGraph(
      * Play on a title's page or an episode: the source list, or (Settings › Playback › When you press Play: Play the
      * first source) the best source straight away, the next one tried if it does not play.
      */
-    fun play(p: PlayItem, list: Boolean) {
+    fun play(p: PlayItem, list: Boolean, auto: Boolean = false) {
         if (screen != Screen.SOURCES && screen != Screen.PLAYER) sourcesFrom = screen
-        if (list || store["playback_method"] != "first" || p.title.imdb.isEmpty()) {
+        // Up Next (auto) always plays the first source, as the add-on's player.play(auto=True)
+        if (list || (!auto && store["playback_method"] != "first") || p.title.imdb.isEmpty()) {
             sources.open(p)
             screen = Screen.SOURCES
             return
         }
         val ask = ++playAsk
-        val from = screen
+        // from the player (the next episode): Back still goes where the first one came from
+        val from = if (screen == Screen.PLAYER) playerFrom else screen
         // the skin's loading page while the add-ons are asked (Back there goes back to the page)
         playerFrom = from
         player.finding(p)
@@ -612,6 +617,22 @@ class AppGraph(
                 startPlaying(p, found, 0, fallBack = true, from = from)
             }
         }
+    }
+
+    /**
+     * The episode after [p]'s (the add-on's service_main._next_episode): the next in its season, else the first of the
+     * next season, aired by today; null for none, or without TMDb.
+     */
+    private suspend fun nextEpisode(p: PlayItem): PlayItem? {
+        val b = browse ?: return null
+        val season = p.season ?: return null
+        val number = p.episode ?: return null
+        val today = java.time.LocalDate.now().toString()
+        for ((s, n) in listOf(season to number + 1, season + 1 to 1)) {
+            val ep = runCatching { b.episodes(p.title, s) }.getOrNull()?.firstOrNull { it.episode == n } ?: continue
+            if (ep.airDate.isNotEmpty() && ep.airDate.take(10) <= today) return PlayItem(p.title, s, n, ep.title, ep.still)
+        }
+        return null
     }
 
     private fun startPlaying(p: PlayItem, list: List<Source>, at: Int, fallBack: Boolean, from: Screen) {
