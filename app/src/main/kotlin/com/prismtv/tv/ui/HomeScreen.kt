@@ -84,7 +84,9 @@ import kotlinx.coroutines.delay
 // Over the rows (ROWS_DOWN 24): the logo's box 254 px down (640 x 134), the line under the name 396, the facts 430,
 // the synopsis 482 (820 wide, three lines); the row's name 708 and its cards 774. While the bar or the Spotlight
 // has the focus the words sit 176 px lower (SPOT_DROP), the buttons 766 px down, and the first row peeks in 232 px
-// lower (PEEK). A row of big posters rises 480 px (BIG_UP) and the words step aside.
+// lower (PEEK). A row of big posters rises 480 px (BIG_UP) and the words step aside. A row of wide cards, and the
+// words over it, sit 71 px lower (gen_pages.WIDE_DOWN = 240 - 169): a wide card's foot is where a poster's is, with
+// no gap under it (Trung, 9 Dec 2026: the row heights should follow the card, wide or poster, as in Kodi).
 private val BAR_TOP = 43.dp
 private val BAR_H = 32.dp
 private val BAR_PAD = 3.5.dp
@@ -104,6 +106,7 @@ private val BUTTON_H = 30.dp
 private val ROWS_TOP = 354.dp
 private val PEEK = 116.dp
 private val BIG_UP = 240.dp
+private val WIDE_DOWN = 35.5.dp
 private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** Home: the picture with its shades, the hub bar, the right capsule, the Spotlight or the focused title's words, the rows. */
@@ -132,8 +135,17 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
         PicturePage(backdrop, picture, moving = active && look.backdropMotion && !look.lite, way = model.turnWay)
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
             val inRows = model.area == HomeArea.ROWS
-            val bigRow = inRows && model.rows.getOrNull(model.rowAt)?.spec?.shape == Shape.BIG
-            val drop by animateDpAsState(if (inRows) 0.dp else SPOT_DROP, tween(360, easing = Drop), label = "drop")
+            val rowShape = model.rows.getOrNull(model.rowAt)?.spec?.shape
+            val bigRow = inRows && rowShape == Shape.BIG
+            val wideRow = inRows && rowShape == Shape.LANDSCAPE
+            val drop by animateDpAsState(
+                when {
+                    !inRows -> SPOT_DROP
+                    wideRow -> WIDE_DOWN
+                    else -> 0.dp
+                },
+                tween(if (inRows) 320 else 360, easing = Drop), label = "drop",
+            )
             val words by animateFloatAsState(if (bigRow) 0f else 1f, tween(200), label = "words")
             val title = model.focused
             if (title != null && words > 0.01f) {
@@ -142,7 +154,7 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
                 model.trouble?.let { Trouble(it) }
             }
             if (!inRows && model.spotlight.isNotEmpty()) Spotlight(model)
-            Rows(model, inRows, bigRow)
+            Rows(model, inRows, bigRow, wideRow)
             // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
             // open: its own line (time, date, Settings, profile) takes the capsule's place
             val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
@@ -216,13 +228,14 @@ private fun Trouble(trouble: TmdbTrouble) {
  * up or down a row; the first one peeking in at the foot while the bar or the Spotlight has the focus.
  */
 @Composable
-private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean) {
+private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean, wideRow: Boolean) {
     val rows = model.rows
     if (rows.isEmpty()) return
     val top by animateDpAsState(
         when {
             !inRows -> ROWS_TOP + PEEK
             bigRow -> ROWS_TOP - BIG_UP
+            wideRow -> ROWS_TOP + WIDE_DOWN
             else -> ROWS_TOP
         },
         tween(360, easing = Drop), label = "rowsTop",

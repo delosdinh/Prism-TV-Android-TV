@@ -8,8 +8,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -35,6 +38,7 @@ import com.prismtv.core.browse.FilledRow
 import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
 import com.prismtv.design.components.PText
+import com.prismtv.design.components.RankNumber
 import com.prismtv.design.motion.rememberWobble
 import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.LocalLook
@@ -116,7 +120,7 @@ internal fun Card(
         else -> t.poster
     }
     val picture = rememberPicture(url, if (shape == Shape.LANDSCAPE || size.w > 90.dp) 400 else if (shape == Shape.BIG) 640 else 240)
-    val logo = if (shape == Shape.LANDSCAPE && rank == 0) rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 400) else null
+    val logo = if (shape == Shape.LANDSCAPE || rank > 0) rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 400) else null
     val round = RoundedCornerShape(size.corner)
     Box(modifier.size(size.w, size.h + 30.dp)) {
         Box(
@@ -142,7 +146,9 @@ internal fun Card(
                 },
         ) {
             if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
-            if (picture == null || shape == Shape.LANDSCAPE) {
+            if (rank > 0 && shape == Shape.POSTER) {
+                TopTenPoster(t, rank, logo)
+            } else if (picture == null || shape == Shape.LANDSCAPE) {
                 // a wide card's logo or name over a shade at its foot (the poster carries its own words)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.33f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.62f))))
                 if (logo != null) {
@@ -151,8 +157,10 @@ internal fun Card(
                     PText(t.title, 11.5.sp, FontWeight.SemiBold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), maxLines = 2, shadow = true)
                 }
             }
-            if (rank > 0) {
-                PText("$rank", if (shape == Shape.LANDSCAPE) 34.sp else 40.sp, FontWeight.Black, Color.White, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 0.dp), shadow = true, scaled = false)
+            if (rank > 0 && shape == Shape.LANDSCAPE) {
+                // a wide Top 10 (gen_skin.top10_wide_marks): a soft shade at the top and the rank at the top right
+                Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
+                RankNumber(rank, 23.dp, end = true, Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 7.dp).size(80.dp, 23.dp))
             }
         }
         // the poster's name under it (a Top 10 poster carries its number instead); it rides down as the card grows
@@ -172,6 +180,37 @@ internal fun Card(
             )
         }
     }
+}
+
+/**
+ * What a Top 10 poster carries on its picture (gen_skin.top10_marks, after his photos of the Apple TV app): a soft
+ * shade at the top and the foot, the rank at the top left, and the title's logo low in the middle (its name when it
+ * has none). Nothing stands beside or under the poster.
+ */
+@Composable
+private fun TopTenPoster(t: Title, rank: Int, logo: ImageBitmap?) {
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f)))))
+        RankNumber(rank, 28.dp, end = false, Modifier.padding(start = 6.dp, top = 5.dp).size(70.dp, 28.dp))
+        if (logo != null) {
+            Canvas(Modifier.align(Alignment.BottomCenter).padding(start = 8.dp, end = 8.dp, bottom = 8.dp).fillMaxWidth().height(25.dp)) { drawLogoCentred(logo, this.size) }
+        } else {
+            PText(
+                t.title, 11.5.sp, FontWeight.SemiBold, Color.White,
+                Modifier.align(Alignment.BottomCenter).padding(start = 6.dp, end = 6.dp, bottom = 8.dp).fillMaxWidth(),
+                maxLines = 3, align = TextAlign.Center, shadow = true,
+            )
+        }
+    }
+}
+
+/** A logo as large as fits the box, in the middle of its foot. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogoCentred(logo: ImageBitmap, box: Size) {
+    val k = minOf(box.width / logo.width, box.height / logo.height)
+    val w = logo.width * k
+    val h = logo.height * k
+    drawPicture(logo, androidx.compose.ui.geometry.Rect((box.width - w) / 2f, box.height - h, (box.width + w) / 2f, box.height))
 }
 
 /** A picture covering the box, cropped (Kodi's "scale"). */

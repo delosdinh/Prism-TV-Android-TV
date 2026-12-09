@@ -33,19 +33,19 @@ class TitleModelTest {
     private fun keys(vararg k: Nav) = k.forEach { graph.onKey(it) }
 
     @Test
-    fun aShowsPageHasItsSeasonsEpisodesCastMoreAndFacts() {
+    fun aShowsPageHasItsSeasonsEpisodesFactsCastAndMore() {
         graph.openTitle(SampleFeed.title(1))
         assertEquals(Screen.TITLE, graph.screen)
         runBlocking { model.load() }
         assertEquals(Kind.TV, model.title?.kind)
-        assertEquals(listOf(TitlePart.BUTTONS, TitlePart.SEASONS, TitlePart.EPISODES, TitlePart.CAST, TitlePart.MORE, TitlePart.FACTS), model.parts)
+        assertEquals(listOf(TitlePart.BUTTONS, TitlePart.SEASONS, TitlePart.EPISODES, TitlePart.FACTS, TitlePart.CAST, TitlePart.MORE), model.parts)
         assertEquals(8, model.episodes.size)
         assertEquals("Play S1 E1", model.playLabel)
         keys(Nav.DOWN, Nav.RIGHT)
         assertEquals(2, model.wantedSeason)
         runBlocking { model.loadSeason(2) }
         assertEquals(2, model.episodes.first().season)
-        keys(Nav.DOWN, Nav.DOWN, Nav.DOWN)
+        keys(Nav.DOWN, Nav.DOWN, Nav.DOWN, Nav.DOWN)
         assertEquals(TitlePart.MORE, model.part)
         val next = model.title!!.recommendations[0]
         keys(Nav.OK)
@@ -71,8 +71,8 @@ class TitleModelTest {
     fun theCastOpensAPersonsPageAndBackWalksBackAlongTheTrail() {
         graph.openTitle(SampleFeed.title(0))
         runBlocking { model.load() }
-        assertEquals(listOf(TitlePart.BUTTONS, TitlePart.CAST, TitlePart.MORE, TitlePart.FACTS), model.parts)
-        keys(Nav.DOWN, Nav.RIGHT, Nav.RIGHT)
+        assertEquals(listOf(TitlePart.BUTTONS, TitlePart.FACTS, TitlePart.CAST, TitlePart.MORE), model.parts)
+        keys(Nav.DOWN, Nav.DOWN, Nav.RIGHT, Nav.RIGHT)
         val person = model.title!!.cast[2]
         keys(Nav.OK)
         assertEquals(Screen.FOLDER, graph.screen)

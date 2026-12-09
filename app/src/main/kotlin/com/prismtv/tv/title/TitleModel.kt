@@ -143,7 +143,10 @@ class TitleModel(
     val buttons: List<TitleButton>
         get() = TitleButton.entries.filter { it != TitleButton.WATCHED || title?.kind == Kind.MOVIE }
 
-    /** The rows this title has, top to bottom. */
+    /**
+     * The rows this title has, top to bottom (Trung, 9 Dec 2026: "Information first then cast and crew then more
+     * like this. Tv shows get episodes before information").
+     */
     val parts: List<TitlePart>
         get() {
             val t = title ?: return listOf(TitlePart.BUTTONS)
@@ -153,9 +156,9 @@ class TitleModel(
                     add(TitlePart.SEASONS)
                     add(TitlePart.EPISODES)
                 }
+                if (t.facts.isNotEmpty()) add(TitlePart.FACTS)
                 if (t.cast.isNotEmpty() || t.crew.isNotEmpty()) add(TitlePart.CAST)
                 if (t.recommendations.isNotEmpty()) add(TitlePart.MORE)
-                if (t.facts.isNotEmpty()) add(TitlePart.FACTS)
             }
         }
 
