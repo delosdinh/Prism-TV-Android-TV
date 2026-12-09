@@ -32,6 +32,9 @@ import com.prismtv.core.accounts.Nuvio
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.ShrinkBlur
 import com.prismtv.core.play.Engine
+import com.prismtv.core.play.BoxCaps
+import com.prismtv.core.play.RateMatch
+import com.prismtv.player.BoxCapsReader
 import com.prismtv.player.ExoEngine
 import com.prismtv.design.glass.GlassPlatform
 import com.prismtv.design.glass.LIQUID_SIGMA_DP
@@ -151,7 +154,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         hideSystemBars()
+        // what the box and TV can do, read again (another TV, another mode), off the main thread
+        lifecycleScope.launch(Dispatchers.Default) { boxCaps = readCaps() }
     }
+
+    /** What this box and its TV can do (Settings › Playback, the player's Auto); read on resume. */
+    @Volatile private var boxCaps: BoxCaps? = null
+
+    private fun readCaps(): BoxCaps = BoxCapsReader.read(applicationContext, runCatching { display }.getOrNull())
+
+    /** Match frame rate changed the TV's mode (and Prism TV's window asks for it until set back). */
+    private var rateChanged = false
 
     /**
      * Full screen with no system bars, as the launcher does it: boxes with tablet-style Android (the Ugoos AM9 Pro's
@@ -254,6 +267,29 @@ class MainActivity : ComponentActivity() {
         override val engine: Engine get() = this@MainActivity.engine
 
         private val cards by lazy { com.prismtv.tv.launcher.TvCards(applicationContext) }
+
+        override val caps: BoxCaps get() = boxCaps ?: readCaps().also { boxCaps = it }
+
+        /**
+         * Match frame rate: Prism TV's window asks the TV for the mode at the video's rate (same resolution). When it
+         * starts and stops: the window's wish is dropped as the video ends, and the TV goes back to its own mode.
+         */
+        override fun frameRate(fps: Float?, mode: RateMatch) {
+            if (fps == null) {
+                if (rateChanged && mode != RateMatch.START) preferMode(0)
+                rateChanged = rateChanged && mode == RateMatch.START
+                return
+            }
+            if (mode == RateMatch.OFF) return
+            val d = runCatching { display }.getOrNull() ?: return
+            val m = BoxCapsReader.modeFor(d, fps) ?: return
+            preferMode(m.modeId)
+            rateChanged = true
+        }
+
+        private fun preferMode(id: Int) {
+            window.attributes = window.attributes.also { it.preferredDisplayModeId = id }
+        }
 
         override fun publishCards(cards: com.prismtv.tv.LauncherCards) = this.cards.publish(cards)
 

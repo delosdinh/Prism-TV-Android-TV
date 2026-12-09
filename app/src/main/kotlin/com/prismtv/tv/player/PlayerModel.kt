@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.play.Engine
+import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sources.Sources
@@ -35,6 +36,10 @@ class PlayerModel(
     private val notReady: (Source) -> Unit = {},
     /** The source's server didn't answer. */
     private val silent: (Source) -> Unit = {},
+    /** The Playback settings for [PlayItem] as they are now (read again for every video). */
+    private val setup: (PlayItem) -> PlayerSetup = { PlayerSetup() },
+    /** Match frame rate: the video's rate once known; null as the video stops (the TV's rate goes back if set so). */
+    private val frameRate: (Float?) -> Unit = {},
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -130,7 +135,9 @@ class PlayerModel(
                 if (unreachable) source?.let(silent)
                 didNotPlay(why)
             }
+            override fun frameRate(fps: Float) = this@PlayerModel.frameRate(fps)
         }
+        item?.let { e.setup(setup(it)) }
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
     }
@@ -184,6 +191,7 @@ class PlayerModel(
         }
         say(why)
         engine()?.stop()
+        frameRate(null)
         item = null
         source = null
         status = ""
@@ -267,6 +275,7 @@ class PlayerModel(
         }
         e?.listener = null
         e?.stop()
+        frameRate(null)
         item = null
         source = null
         playing = false

@@ -113,6 +113,14 @@ for look in light:light middle:balanced dark:dark; do
   shot "settings-end-$name"
 done
 
+# Settings › Playback's own player rows (Nuvio's set), as the emulator's box and TV allow them: This TV and box
+# (13 rows down), then the Buffer group (17: a section opens on its first row)
+downs() { printf 'down%.0s,' $(seq 1 "$1") | sed 's/,$//'; }
+fresh --es prism.set.appearance middle --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 13)"
+shot "settings-playback-player"
+again --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 17)"
+shot "settings-playback-buffer"
+
 # The Control Centre over Home (Back on the bar opens it): Power in focus, then a circle, in the three looks
 for look in light:light middle:balanced dark:dark; do
   fresh --es prism.set.appearance "${look%%:*}" --es prism.action home --es prism.keys back

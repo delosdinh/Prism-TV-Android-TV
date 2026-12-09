@@ -32,7 +32,10 @@ import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.cc.ControlCentreModel
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.title.TitleModel
+import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.Engine
+import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.RateMatch
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.AddonLinks
 import com.prismtv.core.sources.Source
@@ -75,6 +78,15 @@ interface Platform : ControlCentreModel.Asks {
 
     /** The box's video player (none in tests: nothing plays). */
     val engine: Engine? get() = null
+
+    /** What this box and its TV can do (Settings › Playback adapts to it; the player's Auto choices follow it). */
+    val caps: BoxCaps get() = BoxCaps()
+
+    /**
+     * Match frame rate: asks the TV for the refresh rate that suits [fps] ([mode] says when); null as a video stops,
+     * when the rate goes back if the setting says so.
+     */
+    fun frameRate(fps: Float?, mode: RateMatch) = Unit
 
     /**
      * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
@@ -150,7 +162,14 @@ class AppGraph(
         runAction = ::runAction,
         close = { screen = Screen.HOME },
         hiddenRows = if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO) else emptySet(),
-        actionValue = { if (it == AndroidCatalogue.SOFTWARE_UPDATE) updateStatus ?: "Version ${platform.versionName}" else null },
+        actionValue = {
+            when (it) {
+                AndroidCatalogue.SOFTWARE_UPDATE -> updateStatus ?: "Version ${platform.versionName}"
+                AndroidCatalogue.DISPLAY_CAPS -> platform.caps.shortHdr()
+                else -> null
+            }
+        },
+        caps = { platform.caps.answer(it) },
     )
 
     /**
@@ -548,6 +567,8 @@ class AppGraph(
         clock = clockMs,
         played = ::rememberSource,
         notReady = ::sourceNotReady,
+        setup = { p -> PlayerSetup.from(store.reader(), platform.caps, p.title.language) },
+        frameRate = { fps -> platform.frameRate(fps, RateMatch.of(store[RateMatch.ID])) },
         silent = ::sourceSilent,
     )
 
@@ -733,6 +754,10 @@ class AppGraph(
         }
         "accounts" -> {
             openAccounts()
+            true
+        }
+        AndroidCatalogue.DISPLAY_CAPS -> {
+            show(platform.caps.summary())
             true
         }
         else -> false

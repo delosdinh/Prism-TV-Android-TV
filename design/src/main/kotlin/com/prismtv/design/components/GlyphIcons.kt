@@ -56,6 +56,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "link" -> Icons.Rounded.Link
     "live_tv" -> Icons.Rounded.LiveTv
     "manage_accounts" -> Icons.Rounded.ManageAccounts
+    "memory" -> Icons.Rounded.Memory
     "more_time" -> Icons.Rounded.MoreTime
     "movie" -> Icons.Rounded.Movie
     "music_note" -> Icons.Rounded.MusicNote
@@ -81,6 +82,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "search" -> Icons.Rounded.Search
     "settings" -> Icons.Rounded.Settings
     "settings_backup_restore" -> Icons.Rounded.SettingsBackupRestore
+    "settings_input_hdmi" -> Icons.Rounded.SettingsInputHdmi
     "short_text" -> Icons.Rounded.ShortText
     "skip_next" -> Icons.Rounded.SkipNext
     "slideshow" -> Icons.Rounded.Slideshow
@@ -89,11 +91,13 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "sort" -> Icons.Rounded.Sort
     "sort_by_alpha" -> Icons.Rounded.SortByAlpha
     "source" -> Icons.Rounded.Source
+    "speaker" -> Icons.Rounded.Speaker
     "speed" -> Icons.Rounded.Speed
     "spellcheck" -> Icons.Rounded.Spellcheck
     "star" -> Icons.Rounded.Star
     "subject" -> Icons.Rounded.Subject
     "subtitles" -> Icons.Rounded.Subtitles
+    "surround_sound" -> Icons.Rounded.SurroundSound
     "swap_vert" -> Icons.Rounded.SwapVert
     "sync" -> Icons.Rounded.Sync
     "system_update" -> Icons.Rounded.SystemUpdate

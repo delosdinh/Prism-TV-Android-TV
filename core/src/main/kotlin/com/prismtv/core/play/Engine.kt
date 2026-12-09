@@ -5,6 +5,9 @@ package com.prismtv.core.play
  * listener is called there too. A link and its headers can hold a key: neither is ever logged.
  */
 interface Engine {
+    /** The Playback settings for the videos opened after it (some make the player again before the next one). */
+    fun setup(s: PlayerSetup) = Unit
+
     fun open(url: String, headers: Map<String, String>, startMs: Long)
     fun play()
     fun pause()
@@ -27,5 +30,8 @@ interface Engine {
 
         /** The video could not be played: what went wrong, in words; [unreachable]: its server didn't answer. */
         fun failed(why: String, unreachable: Boolean = false)
+
+        /** The video's own frame rate, once known (Match frame rate). */
+        fun frameRate(fps: Float) = Unit
     }
 }

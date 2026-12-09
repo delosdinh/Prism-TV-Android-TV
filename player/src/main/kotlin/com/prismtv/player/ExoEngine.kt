@@ -10,16 +10,27 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Tracks
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.prismtv.core.play.Downmix
+import com.prismtv.core.play.DvRoute
 import com.prismtv.core.play.Engine
+import com.prismtv.core.play.PlayerSetup
 
 /**
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
@@ -31,9 +42,14 @@ import com.prismtv.core.play.Engine
  * profile, profiles 7 (UHD Blu-ray remuxes) and 8 play their HDR10 base layer on the box's HEVC decoder, as Kodi does
  * on the Shield. Profile 5 has no HDR10 picture inside: it always goes to a Dolby Vision decoder; on a box with none
  * the colours would be wrong (green and purple), so it is refused in plain words.
+ *
+ * Settings › Playback ([PlayerSetup], read again for every video): Dolby Vision's way (the HDR10 picture first when the
+ * TV says it can't show Dolby Vision, or when chosen), tunnelled playback, surround sound as it is or decoded on the
+ * box, stereo sound, skip silence, the buffer, and the audio and subtitle languages. The sound and buffer settings
+ * are fixed when Media3's player is made, so a change to them makes it again before the next video.
  */
 @OptIn(markerClass = [UnstableApi::class])
-class ExoEngine(context: Context) : Engine {
+class ExoEngine(private val context: Context) : Engine {
     private val web = DefaultHttpDataSource.Factory()
         .setUserAgent("PrismTV-Android")
         .setConnectTimeoutMs(15_000)
@@ -47,25 +63,84 @@ class ExoEngine(context: Context) : Engine {
      */
     @Volatile private var dolbyOnly = false
 
-    /** The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8). */
+    /** The Playback settings in use, and the ones Media3's player was made with. */
+    @Volatile private var setup = PlayerSetup()
+    private var madeWith: List<Any> = setup.buildKey()
+
+    /**
+     * The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8); the HEVC
+     * ones first when the HDR10 picture is wanted (Settings › Playback › Dolby Vision, or Auto with a TV that says it
+     * can't show Dolby Vision). Profile 5 then lands on HEVC and is moved to the Dolby Vision decoder (checkDolbyVision).
+     */
     private val selector = MediaCodecSelector { mime, secure, tunnel ->
         val own = MediaCodecUtil.getDecoderInfos(mime, secure, tunnel)
         if (mime != MimeTypes.VIDEO_DOLBY_VISION || (dolbyOnly && own.isNotEmpty())) {
             own
         } else {
             val names = own.map { it.name }.toSet()
-            own + MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_H265, secure, tunnel).filter { it.name !in names }
+            val hevc = MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_H265, secure, tunnel).filter { it.name !in names }
+            if (setup.dv == DvRoute.HDR10_FIRST) hevc + own else own + hevc
         }
     }
 
-    private val player: ExoPlayer = ExoPlayer.Builder(
-        context,
-        DefaultRenderersFactory(context).setEnableDecoderFallback(true).setMediaCodecSelector(selector),
-    )
-        .setMediaSourceFactory(DefaultMediaSourceFactory(web))
-        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
-        .setHandleAudioBecomingNoisy(true)
-        .build()
+    /** Media3's track chooser (one per player: made again with it). */
+    private lateinit var tracks: DefaultTrackSelector
+
+    private var player: ExoPlayer = make(setup)
+
+    /** The surface the video is drawn on, kept to give to a player made again. */
+    private var surface: SurfaceView? = null
+
+    /** Subtitles › Auto: whether this video's audio language has been looked at yet. */
+    private var subtitlesChecked = false
+
+    private fun make(s: PlayerSetup): ExoPlayer {
+        val b = s.buffer
+        val ahead = b.minAheadMs.coerceAtLeast(15_000)
+        val load = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(ahead, b.maxAheadMs.coerceAtLeast(ahead), b.startMs.coerceIn(500, ahead), b.afterStallMs.coerceIn(500, ahead))
+            .setBackBuffer(b.behindMs, true)
+            .setTargetBufferBytes(if (b.bytes > 0) b.bytes else C.LENGTH_UNSET)
+            .build()
+        val renderers = Renderers(context, s).setEnableDecoderFallback(true).setMediaCodecSelector(selector)
+        tracks = DefaultTrackSelector(context)
+        return ExoPlayer.Builder(context, renderers)
+            .setTrackSelector(tracks)
+            .setLoadControl(load)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(web))
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .also { listen(it) }
+    }
+
+    /**
+     * Media3's renderers, with the sound settings: stereo sound mixes every channel count down to two; with surround
+     * sound off (or stereo on), Dolby and DTS are never sent as they are, so the box's own decoders take them.
+     */
+    private class Renderers(context: Context, private val s: PlayerSetup) : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
+            val b = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            if (s.downmix) {
+                val mix = ChannelMixingAudioProcessor()
+                Downmix.counts.forEach { n -> mix.putChannelMixingMatrix(ChannelMixingMatrix(n, 2, Downmix.toStereo(n))) }
+                b.setAudioProcessors(arrayOf(mix))
+            }
+            val sink = b.build()
+            return if (s.passthrough) sink else PcmOnly(sink)
+        }
+    }
+
+    /** A sound output that takes decoded sound only (no Dolby or DTS sent as it is). */
+    private class PcmOnly(sink: AudioSink) : ForwardingAudioSink(sink) {
+        override fun supportsFormat(format: Format): Boolean =
+            format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(format)
+
+        override fun getFormatSupport(format: Format): Int =
+            if (format.sampleMimeType == MimeTypes.AUDIO_RAW) super.getFormatSupport(format) else AudioSink.SINK_FORMAT_UNSUPPORTED
+    }
 
     override var listener: Engine.Listener? = null
 
@@ -78,10 +153,11 @@ class ExoEngine(context: Context) : Engine {
         runCatching { MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, false, false).map { it.name }.toSet() }.getOrDefault(emptySet())
     }
 
-    init {
-        player.addAnalyticsListener(object : AnalyticsListener {
+    private fun listen(p: ExoPlayer) {
+        p.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
                 videoFormat = format
+                if (format.frameRate > 0) listener?.frameRate(format.frameRate)
                 checkDolbyVision()
             }
 
@@ -90,9 +166,10 @@ class ExoEngine(context: Context) : Engine {
                 checkDolbyVision()
             }
         })
-        player.addListener(object : Player.Listener {
+        p.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
             override fun onPlaybackStateChanged(playbackState: Int) = tell()
+            override fun onTracksChanged(tracks: Tracks) = subtitlesForAudio(tracks)
             override fun onPlayerError(error: PlaybackException) {
                 val unreachable = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
@@ -108,7 +185,48 @@ class ExoEngine(context: Context) : Engine {
 
     /** The surface the video is drawn on (a SurfaceView: HDR and Dolby Vision need one), or none. */
     fun attach(view: SurfaceView?) {
+        surface = view
         if (view == null) player.clearVideoSurface() else player.setVideoSurfaceView(view)
+    }
+
+    override fun setup(s: PlayerSetup) {
+        setup = s
+        if (s.buildKey() != madeWith) {
+            // the sound and buffer settings are fixed when the player is made: made again, on the same surface
+            player.release()
+            player = make(s)
+            madeWith = s.buildKey()
+            surface?.let { player.setVideoSurfaceView(it) }
+        }
+        tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling))
+        player.skipSilenceEnabled = s.skipSilence
+        val p = player.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguages(*s.audioLanguages.toTypedArray())
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, s.subtitles == "off")
+        if (s.subtitles == "always") {
+            // subtitles in your languages; a track marked as the film's default counts too
+            p.setPreferredTextLanguages(*s.myLanguages.toTypedArray()).setIgnoredTextSelectionFlags(0)
+        } else {
+            // forced subtitles only (the parts spoken in another language); Auto adds yours once the audio is known
+            p.setPreferredTextLanguages().setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+        }
+        player.trackSelectionParameters = p.build()
+    }
+
+    /**
+     * Subtitles › Auto: when the audio playing isn't in one of your languages, subtitles in your language come on
+     * (looked at once a video, when its tracks are first known).
+     */
+    private fun subtitlesForAudio(t: Tracks) {
+        if (setup.subtitles != "auto" || subtitlesChecked) return
+        val audio = t.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return
+        subtitlesChecked = true
+        val lang = (0 until audio.length).firstOrNull { audio.isTrackSelected(it) }?.let { audio.getTrackFormat(it).language }
+            ?.substringBefore('-')?.lowercase()
+        if (lang.isNullOrEmpty() || lang == "und" || lang in setup.myLanguages) return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguages(*setup.myLanguages.toTypedArray())
+            .build()
     }
 
     /** Dolby Vision's profile (5, 7, 8...), or null when the video is not Dolby Vision. */
@@ -143,6 +261,7 @@ class ExoEngine(context: Context) : Engine {
         videoFormat = null
         decoder = ""
         dolbyOnly = false
+        subtitlesChecked = false
         web.setDefaultRequestProperties(headers)
         player.setMediaItem(MediaItem.fromUri(url), startMs.coerceAtLeast(0))
         player.prepare()

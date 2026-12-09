@@ -5,6 +5,10 @@ import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
+import com.prismtv.core.play.BoxCaps
+import com.prismtv.core.play.DvMode
+import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.RateMatch
 
 /**
  * Settings as the Android app shows them: the Kodi add-on's catalogue ([Catalogue], generated) with what differs on
@@ -93,6 +97,76 @@ object AndroidCatalogue {
         ),
     )
 
+    /**
+     * The player's own settings, Nuvio's set (Trung, 9 Dec 2026: "Should have the playback settings like Nuvio"),
+     * each added when it works. They adapt to the box (his word, same day): a row shows only where this box and TV
+     * can use it ([BoxCaps.answer] answers the "cap.*" conditions).
+     */
+    const val DISPLAY_CAPS = "display_caps"
+
+    private fun shownWhen(cap: String) = Visible.All(listOf(Cond(cap, "true")))
+
+    private val DV_ROW = Row.Pick(
+        DvMode.ID, "Dolby Vision",
+        "Auto: Dolby Vision when the TV shows it; when it says it doesn’t, the HDR10 picture inside the video (profiles 7 and 8), so the colours stay right. HDR10 picture: always that. As it is: always the box’s Dolby Vision decoder. Profile 5 has no HDR10 picture inside, so it always goes to the Dolby Vision decoder.",
+        DvMode.AUTO.stored, DvMode.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.DOLBY_DECODER), true,
+    )
+
+    private val RATE_ROW = Row.Pick(
+        RateMatch.ID, "Match frame rate",
+        "The TV switches to the video’s own frame rate (24 frames a second for most films), so motion is smooth, as Match Frame Rate on Apple TV. The screen goes black for a moment while it switches. When a video starts: the TV stays on that rate after. When it starts and stops: it goes back as the video ends.",
+        RateMatch.OFF.stored, RateMatch.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.RATE_SWITCHING), true,
+    )
+
+    private val TUNNEL_ROW = Row.Toggle(
+        PlayerSetup.TUNNELLING, "Tunnelled playback",
+        "The box’s hardware keeps the picture and the sound in step by itself. It can help a box that drops frames; on others it brings stutters. Leave it off unless a video stutters.",
+        false, shownWhen(BoxCaps.TUNNELLING), true,
+    )
+
+    private val PASSTHROUGH_ROW = Row.Toggle(
+        PlayerSetup.PASSTHROUGH, "Surround sound as it is",
+        "Dolby (Atmos included) and DTS sound go to the TV or the amplifier as they are, when it takes them. Off: the box decodes the sound itself; sound it can’t decode (often Dolby TrueHD and DTS) then plays from another of the video’s sound tracks.",
+        true, Visible.All(listOf(Cond(BoxCaps.PASSTHROUGH, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))), true,
+    )
+
+    private val DOWNMIX_ROW = Row.Toggle(
+        PlayerSetup.DOWNMIX, "Stereo sound",
+        "Surround sound is mixed down to two channels, for TV speakers or headphones. The sound then no longer goes to an amplifier as it is.",
+        false, null, true,
+    )
+
+    private val SILENCE_ROW = Row.Toggle(
+        PlayerSetup.SKIP_SILENCE, "Skip silence",
+        "Jumps over silent stretches. Meant for talks and podcasts more than films.",
+        false, null, true,
+    )
+
+    private fun seconds(vararg s: String) = s.map { Choice(it, if (it == "0") "None" else "$it s") }
+
+    private val BUFFER_ROWS = listOf(
+        Row.Number(PlayerSetup.BUF_AHEAD, "Load ahead (s)", "How many seconds of the video are loaded ahead of the picture, as far as the memory below allows. More rides out a slow connection.", 50, 15, 5, 300, null, true),
+        Row.Pick(PlayerSetup.BUF_START, "Load before starting", "How much is loaded before a video starts. Less starts sooner; more starts smoother on a slow connection.", "2.5", seconds("1", "2.5", "5", "10", "15"), null, true),
+        Row.Pick(PlayerSetup.BUF_STALL, "Load after a stall", "When the video ran out of loaded picture: how much is loaded again before it goes on.", "5", seconds("2.5", "5", "10", "15", "30"), null, true),
+        Row.Pick(PlayerSetup.BUF_BEHIND, "Keep behind", "How much of what has played stays loaded, so going back a little doesn’t load it again. It takes memory from the buffer.", "0", seconds("0", "10", "30", "60", "120"), null, true),
+        Row.Pick(PlayerSetup.BUF_MEMORY, "Memory for the buffer", "Auto: a share of the memory the box gives Prism TV. More holds more of a large 4K file ahead; too much can make the box close Prism TV, so sizes above what the box allows are cut to it.", "auto", listOf(Choice("auto", "Auto"), Choice("64", "64 MB"), Choice("128", "128 MB"), Choice("256", "256 MB"), Choice("384", "384 MB")), null, true),
+    )
+
+    private val PLAYER_GROUPS = listOf(
+        Group(
+            "Dolby Vision and HDR", listOf(
+                Row.Action(DISPLAY_CAPS, "This TV and box", "What the TV shows and what the box decodes, as Android reports them. The rows here show only what can be used with them.", null),
+                DV_ROW,
+            ),
+        ),
+        Group("Video", listOf(RATE_ROW, TUNNEL_ROW)),
+        Group("Audio", listOf(PASSTHROUGH_ROW, DOWNMIX_ROW, SILENCE_ROW)),
+        Group("Buffer", BUFFER_ROWS),
+    )
+
+    /** The player's own rows, after "Languages and subtitles" on the Playback page. */
+    private val PLAYER_ROWS: List<Row.Stored> = PLAYER_GROUPS.flatMap { g -> g.rows.filterIsInstance<Row.Stored>() }
+
     /** The launcher-or-skin samples (build step 1, until Trung has chosen). */
     const val DESIGN_SAMPLES = "design_samples"
 
@@ -121,7 +195,14 @@ object AndroidCatalogue {
             val rows = g.rows.mapNotNull(::adapt)
             if (rows.isEmpty()) null else g.copy(rows = rows)
         }
-        tab.copy(groups = if (tab.name == "System") listOf(UPDATE_GROUP) + groups else groups)
+        val placed = when (tab.name) {
+            "System" -> listOf(UPDATE_GROUP) + groups
+            "Playback" -> groups.indexOfFirst { it.label == "Languages and subtitles" }.let { at ->
+                if (at < 0) groups + PLAYER_GROUPS else groups.take(at + 1) + PLAYER_GROUPS + groups.drop(at + 1)
+            }
+            else -> groups
+        }
+        tab.copy(groups = placed)
     }
 
     /** The menus of switches (the hubs' menu without the hubs left out). */
@@ -147,6 +228,7 @@ object AndroidCatalogue {
         }
         put(TEXT_SIZE.id, TEXT_SIZE.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
+        PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
         DesignChoice.entries.forEach { put(it.id, it.default.stored) }
@@ -162,6 +244,7 @@ object AndroidCatalogue {
         Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it) } } }
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
+        PLAYER_ROWS.forEach { put(it.id, it) }
     }
 
     /** Tiles for the rows that exist only on Android. */
@@ -174,6 +257,18 @@ object AndroidCatalogue {
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
+        "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),
+        DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
+        RateMatch.ID to Glyph("slow_motion_video", 0x5AC8FA, 0x0A84FF),
+        PlayerSetup.TUNNELLING to Glyph("settings_input_hdmi", 0x9C9CA3, 0x5E5E64),
+        PlayerSetup.PASSTHROUGH to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
+        PlayerSetup.DOWNMIX to Glyph("speaker", 0xFF9F0A, 0xE06A00),
+        PlayerSetup.SKIP_SILENCE to Glyph("fast_forward", 0x4CD964, 0x239B3E),
+        PlayerSetup.BUF_AHEAD to Glyph("cloud_download", 0x3D9BFF, 0x0A5FE0),
+        PlayerSetup.BUF_START to Glyph("hourglass_bottom", 0x3D9BFF, 0x0A5FE0),
+        PlayerSetup.BUF_STALL to Glyph("timelapse", 0x3D9BFF, 0x0A5FE0),
+        PlayerSetup.BUF_BEHIND to Glyph("history", 0x3D9BFF, 0x0A5FE0),
+        PlayerSetup.BUF_MEMORY to Glyph("memory", 0x9C9CA3, 0x5E5E64),
     )
 
     /**
@@ -183,7 +278,7 @@ object AndroidCatalogue {
     private val SECTIONS: Map<String, Pair<Glyph, String>> = mapOf(
         "Home" to (Glyph("dashboard", 0x3D9BFF, 0x0A5FE0) to "The hub bar, rows and cards, the featured banner and spoilers."),
         "Appearance" to (Glyph("palette", 0x7D7AFF, 0x4B48D6) to "Colour and material, focus and motion, text, the keyboard and sounds."),
-        "Playback" to (Glyph("play_circle", 0x5AC8FA, 0x0A84FF) to "Starting a title, the player, the next episode, languages and subtitles, and trailers."),
+        "Playback" to (Glyph("play_circle", 0x5AC8FA, 0x0A84FF) to "Starting a title, the player, the next episode, languages and subtitles, Dolby Vision, sound, the buffer and trailers."),
         "Sources" to (Glyph("extension", 0xFF9F0A, 0xE06A00) to "Add-ons, quality, and the info and artwork titles show."),
         "Media" to (Glyph("live_tv", 0xFF6961, 0xD63A31) to "Live TV, music and photos."),
         "Accounts" to (Glyph("manage_accounts", 0x5AC8FA, 0x0A6CFF) to "Accounts and sync, profiles, the phone app, your viewing stats and Watch Party."),

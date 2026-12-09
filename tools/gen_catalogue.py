@@ -107,7 +107,7 @@ def row_key(r):
 
 
 # Symbols of the rows that exist only on Android (core's AndroidCatalogue.ANDROID_GLYPHS)
-ANDROID_ICONS = {'settings', 'badge', 'format_size', 'system_update'}
+ANDROID_ICONS = {'settings', 'badge', 'format_size', 'system_update', 'memory', 'surround_sound', 'settings_input_hdmi', 'speaker'}
 ICONS_OUT = os.path.join(HERE, 'design', 'src', 'main', 'kotlin', 'com', 'prismtv', 'design', 'components', 'GlyphIcons.kt')
 
 

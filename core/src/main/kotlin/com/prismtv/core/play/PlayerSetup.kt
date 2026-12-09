@@ -1,0 +1,282 @@
+package com.prismtv.core.play
+
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * What this box and the TV on its HDMI can do, read once when Prism TV starts (and again when the TV changes):
+ * the Playback settings show only what can be used here (Trung, 9 Dec 2026: "app should recognise this"), and the
+ * player's Auto choices follow it.
+ *
+ * [tvHdr] is null when Android does not say (some boxes answer nothing at all): then nothing is held back for it.
+ */
+data class BoxCaps(
+    /** Dolby Vision profiles the box's decoders list (5, 7, 8...); empty: no Dolby Vision decoder. */
+    val dvProfiles: Set<Int> = emptySet(),
+    /** HDR kinds the TV shows, as Android reports them; null when it reports nothing. */
+    val tvHdr: Set<Hdr>? = null,
+    /** Refresh rates the TV offers at the resolution it is on now (Hz). */
+    val refreshRates: List<Float> = emptyList(),
+    /** A decoder for HEVC or AVC can play tunnelled (picture and sound timed together by the box's hardware). */
+    val tunnelling: Boolean = false,
+    /** Surround kinds the HDMI end takes as they are ("Dolby Digital", "Dolby Digital Plus", "DTS", "Dolby TrueHD"...). */
+    val passthrough: List<String> = emptyList(),
+    /** The most memory the app may use (MB), for the buffer's size. */
+    val heapMb: Int = 256,
+) {
+    enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
+
+    val dolbyDecoder: Boolean get() = dvProfiles.isNotEmpty()
+
+    /** The TV shows Dolby Vision: true, false, or null when Android doesn't say. */
+    val tvDolby: Boolean? get() = tvHdr?.let { Hdr.DOLBY_VISION in it }
+
+    /** More than one refresh rate at this resolution: the frame rate can be matched. */
+    val rateSwitching: Boolean get() = refreshRates.distinctBy { (it * 100).roundToInt() }.size > 1
+
+    /**
+     * The answers the Playback rows' "shown only when" ask, by made-up setting ids that are never stored ("cap.*"):
+     * the catalogue's conditions read them as they read settings.
+     */
+    fun answer(id: String): String? = when (id) {
+        DOLBY_DECODER -> dolbyDecoder.toString()
+        RATE_SWITCHING -> rateSwitching.toString()
+        TUNNELLING -> tunnelling.toString()
+        PASSTHROUGH -> passthrough.isNotEmpty().toString()
+        else -> null
+    }
+
+    /** One line on what the TV shows and the box decodes, for Settings › Playback. */
+    fun summary(): String {
+        val tv = when {
+            tvHdr == null -> "The TV doesn’t say which HDR it shows."
+            tvHdr.isEmpty() -> "The TV shows no HDR."
+            else -> "The TV shows " + Hdr.entries.filter { it in tvHdr }.joinToString(", ") { it.title } + "."
+        }
+        val box = if (dvProfiles.isEmpty()) {
+            "The box has no Dolby Vision decoder."
+        } else {
+            "The box decodes Dolby Vision profile" + (if (dvProfiles.size > 1) "s " else " ") + dvProfiles.sorted().joinToString(", ") + "."
+        }
+        val sound = if (passthrough.isEmpty()) "" else " Sound sent as it is: " + passthrough.joinToString(", ") + "."
+        return "$tv $box$sound"
+    }
+
+    /** The short value on the row's right: what the TV shows. */
+    fun shortHdr(): String = when {
+        tvHdr == null -> "Not reported"
+        tvHdr.isEmpty() -> "SDR"
+        else -> Hdr.entries.filter { it in tvHdr }.joinToString(" · ") { it.title }
+    }
+
+    companion object {
+        const val DOLBY_DECODER = "cap.dolby_decoder"
+        const val RATE_SWITCHING = "cap.rate_switching"
+        const val TUNNELLING = "cap.tunnelling"
+        const val PASSTHROUGH = "cap.passthrough"
+
+        /**
+         * The refresh rate to ask of the TV for a video of [fps] frames a second, among [rates]: the same rate, else
+         * the lowest whole multiple of it (24 fps on 48 Hz rather than 72), else null (no rate fits: left as it is).
+         * 23.976 and 24 are told apart (a 24 Hz TV mode for a 23.976 film drops a frame every 42 seconds).
+         */
+        fun rateFor(fps: Float, rates: List<Float>): Float? {
+            if (fps <= 0f) return null
+            fun pick(tolerance: Float): Float? = rates.mapNotNull { r ->
+                val n = (r / fps).roundToInt()
+                if (n in 1..4 && abs(r - fps * n) <= tolerance * n) n to r else null
+            }.minWithOrNull(compareBy<Pair<Int, Float>>({ it.first }, { abs(it.second - fps * it.first) }))?.second
+            return pick(0.01f) ?: pick(0.06f)
+        }
+    }
+}
+
+/** How Dolby Vision is played (Settings › Playback › Dolby Vision; Nuvio's "Dolby Vision handling"). */
+enum class DvMode(val stored: String, val title: String) {
+    /** The box's Dolby Vision decoder when the TV shows Dolby Vision, else the HDR10 picture inside (profiles 7, 8). */
+    AUTO("auto", "Auto (recommended)"),
+
+    /** Always the HDR10 picture inside (profiles 7 and 8), on the box's HEVC decoder. Profile 5 has none. */
+    HDR10("hdr10", "HDR10 picture"),
+
+    /** Always the box's Dolby Vision decoder, as it is. */
+    NATIVE("native", "Dolby Vision as it is");
+
+    companion object {
+        const val ID = "dv_mode"
+        fun of(stored: String): DvMode = entries.firstOrNull { it.stored == stored } ?: AUTO
+    }
+}
+
+/**
+ * Which decoders a Dolby Vision video is offered to first. Profile 5 has no HDR10 picture inside, so it always goes to
+ * a Dolby Vision decoder when there is one (the player checks it after the decoder is chosen).
+ */
+enum class DvRoute { DOLBY_FIRST, HDR10_FIRST }
+
+object DvPlan {
+    /**
+     * Auto: the Dolby Vision decoder first when the TV shows Dolby Vision or doesn't say; when it says it doesn't,
+     * the HDR10 picture first, so the box doesn't hand the TV a picture it can't show. (Profile conversions, such as
+     * 7 to 8.1, come into this ladder when they are built.)
+     */
+    fun route(mode: DvMode, caps: BoxCaps): DvRoute = when (mode) {
+        DvMode.HDR10 -> DvRoute.HDR10_FIRST
+        DvMode.NATIVE -> DvRoute.DOLBY_FIRST
+        DvMode.AUTO -> if (caps.tvDolby == false) DvRoute.HDR10_FIRST else DvRoute.DOLBY_FIRST
+    }
+}
+
+/** When the TV's refresh rate is changed to the video's (Nuvio's "Refresh rate switching"). */
+enum class RateMatch(val stored: String, val title: String) {
+    OFF("off", "Off"),
+    START("start", "When a video starts"),
+    START_STOP("start_stop", "When it starts and stops");
+
+    companion object {
+        const val ID = "frame_rate"
+        fun of(stored: String): RateMatch = entries.firstOrNull { it.stored == stored } ?: OFF
+    }
+}
+
+/** The buffer: how much of the video is loaded ahead, how much before it starts, and what is kept behind. */
+data class BufferSetup(
+    val minAheadMs: Int = 50_000,
+    val maxAheadMs: Int = 50_000,
+    val startMs: Int = 2_500,
+    val afterStallMs: Int = 5_000,
+    val behindMs: Int = 0,
+    /** The most memory the buffer takes (bytes); 0: Media3 works it out from the tracks (about 130 MB for video). */
+    val bytes: Int = 0,
+) {
+    companion object {
+        /** "Auto" memory: a share of what the app may use, kept clear of the pictures' own memory. */
+        fun autoBytes(heapMb: Int): Int = (heapMb * 0.4).toInt().coerceIn(64, 400) * 1024 * 1024
+    }
+}
+
+/**
+ * The player's settings at the moment a video starts (Settings › Playback), with what the box can do. Read from the
+ * settings each time, so a change applies to the next video.
+ */
+data class PlayerSetup(
+    val dv: DvRoute = DvRoute.DOLBY_FIRST,
+    val tunnelling: Boolean = false,
+    val passthrough: Boolean = true,
+    val downmix: Boolean = false,
+    val skipSilence: Boolean = false,
+    val buffer: BufferSetup = BufferSetup(),
+    /** Audio languages in the order wanted (ISO 639-1). */
+    val audioLanguages: List<String> = listOf("en"),
+    /** Subtitles: auto, forced, always, off (the add-on's subtitle_mode). */
+    val subtitles: String = "auto",
+    /** Your languages, for subtitles and to tell whether the audio is in one of them. */
+    val myLanguages: List<String> = listOf("en"),
+) {
+    /** The parts that need the player made again (Media3 fixes them when it is built). */
+    fun buildKey(): List<Any> = listOf(passthrough, downmix, buffer)
+
+    companion object {
+        const val TUNNELLING = "tunnelling"
+        const val PASSTHROUGH = "passthrough"
+        const val DOWNMIX = "downmix"
+        const val SKIP_SILENCE = "skip_silence"
+        const val BUF_AHEAD = "buf_ahead"
+        const val BUF_START = "buf_start"
+        const val BUF_STALL = "buf_stall"
+        const val BUF_BEHIND = "buf_behind"
+        const val BUF_MEMORY = "buf_memory"
+
+        /**
+         * From the settings ([values]: id -> stored text) and the box. [original] is the language the title was made
+         * in (TMDb's original_language), for Audio language › Original first.
+         */
+        fun from(values: (String) -> String, caps: BoxCaps, original: String? = null): PlayerSetup {
+            val main = values("lang_main").ifEmpty { "en" }
+            val second = values("lang_second").takeIf { it.isNotEmpty() && it != "none" }
+            val mine = listOfNotNull(main, second).distinct()
+            val audio = if (values("audio_order") == "original" && !original.isNullOrEmpty()) {
+                (listOf(original) + mine).distinct()
+            } else {
+                mine
+            }
+            val ahead = values(BUF_AHEAD).toIntOrNull()?.coerceIn(15, 600) ?: 50
+            val memory = values(BUF_MEMORY)
+            val bytes = when {
+                memory == "auto" || memory.isEmpty() -> BufferSetup.autoBytes(caps.heapMb)
+                else -> (memory.toIntOrNull() ?: 0).coerceAtMost((caps.heapMb * 0.6).toInt()).coerceAtLeast(32) * 1024 * 1024
+            }
+            return PlayerSetup(
+                dv = DvPlan.route(DvMode.of(values(DvMode.ID)), caps),
+                tunnelling = caps.tunnelling && values(TUNNELLING) == "true",
+                passthrough = values(PASSTHROUGH) != "false" && values(DOWNMIX) != "true",
+                downmix = values(DOWNMIX) == "true",
+                skipSilence = values(SKIP_SILENCE) == "true",
+                buffer = BufferSetup(
+                    minAheadMs = ahead * 1000,
+                    maxAheadMs = ahead * 1000,
+                    startMs = ((values(BUF_START).toDoubleOrNull() ?: 2.5) * 1000).toInt().coerceIn(500, 30_000),
+                    afterStallMs = ((values(BUF_STALL).toDoubleOrNull() ?: 5.0) * 1000).toInt().coerceIn(1_000, 60_000),
+                    behindMs = (values(BUF_BEHIND).toIntOrNull() ?: 0).coerceIn(0, 300) * 1000,
+                    bytes = bytes,
+                ),
+                audioLanguages = audio,
+                subtitles = values("subtitle_mode").ifEmpty { "auto" },
+                myLanguages = mine,
+            )
+        }
+    }
+}
+
+/**
+ * Stereo sound: how each of a video's channels goes into left and right (ITU-R BS.775: centre and surrounds at
+ * -3 dB, the bass channel left out), scaled so a loud moment on every channel at once can't clip. Android's channel
+ * order for each count: 1 C; 2 L R; 3 L R C; 4 L R BL BR; 5 L R C BL BR; 6 L R C LFE BL BR; 7 L R C LFE BL BR BC;
+ * 8 L R C LFE BL BR SL SR.
+ */
+object Downmix {
+    private const val L = 0
+    private const val R = 1
+    private const val C = 2
+    private const val LFE = 3
+    private const val BL = 4
+    private const val BR = 5
+    private const val BC = 6
+    private const val SL = 7
+    private const val SR = 8
+
+    private val LAYOUTS = mapOf(
+        1 to listOf(C), 2 to listOf(L, R), 3 to listOf(L, R, C), 4 to listOf(L, R, BL, BR), 5 to listOf(L, R, C, BL, BR),
+        6 to listOf(L, R, C, LFE, BL, BR), 7 to listOf(L, R, C, LFE, BL, BR, BC), 8 to listOf(L, R, C, LFE, BL, BR, SL, SR),
+    )
+
+    private const val MINUS_3DB = 0.7071f
+
+    /** Input channel counts there is a mix for. */
+    val counts: Set<Int> get() = LAYOUTS.keys
+
+    /**
+     * The mix for [channels] channels, row by row (each input channel: its share of left, then of right), as Media3's
+     * ChannelMixingMatrix takes it.
+     */
+    fun toStereo(channels: Int): FloatArray {
+        val layout = LAYOUTS[channels] ?: error("no stereo mix for $channels channels")
+        if (channels == 1) return floatArrayOf(1f, 1f)
+        if (channels == 2) return floatArrayOf(1f, 0f, 0f, 1f)
+        val rows = layout.map { ch ->
+            when (ch) {
+                L -> 1f to 0f
+                R -> 0f to 1f
+                C -> MINUS_3DB to MINUS_3DB
+                LFE -> 0f to 0f
+                BL, SL -> MINUS_3DB to 0f
+                BR, SR -> 0f to MINUS_3DB
+                BC -> 0.5f to 0.5f
+                else -> 0f to 0f
+            }
+        }
+        val loudest = maxOf(rows.sumOf { it.first.toDouble() }, rows.sumOf { it.second.toDouble() }).toFloat()
+        val scale = if (loudest > 1f) 1f / loudest else 1f
+        return rows.flatMap { listOf(it.first * scale, it.second * scale) }.toFloatArray()
+    }
+}

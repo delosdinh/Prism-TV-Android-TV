@@ -96,6 +96,8 @@ class SettingsModel(
     private val hiddenRows: Set<String> = emptySet(),
     /** What an action's row shows on its right (Check for updates: the version you have, or the one ready). */
     private val actionValue: (String) -> String? = { null },
+    /** What the box and TV can do, for rows shown only where they can be used ("cap.*" ids; null: not one). */
+    private val caps: (String) -> String? = { null },
 ) {
     /** The sections (the add-on's tabs). */
     val tabs = AndroidCatalogue.tabs
@@ -139,7 +141,7 @@ class SettingsModel(
 
     /** The rows of a tab that show now, with their groups. */
     fun entries(t: Int = tab): List<Entry> =
-        AndroidCatalogue.shown(tabs[t], store.reader()).flatMap { (group, rows) ->
+        AndroidCatalogue.shown(tabs[t], store.reader().let { read -> { id: String -> caps(id) ?: read(id) } }).flatMap { (group, rows) ->
             rows.filter { r -> ((r as? Row.Action)?.action ?: (r as? Row.Stored)?.id) !in hiddenRows }
                 .mapIndexed { i, r -> Entry(r, group, headed = i == 0) }
         }

@@ -272,7 +272,7 @@ object Titles {
             imdb = data["external_ids"].obj?.get("imdb_id").str.ifEmpty { data["imdb_id"].str },
             logo = logo(data["images"].obj), cert = certMovie(data),
             studios = data["production_companies"].objs.map { it["name"].str }.take(2),
-            tagline = data["tagline"].str.trim(),
+            tagline = data["tagline"].str.trim(), language = data["original_language"].str,
         )
         if (credits == null) return base
         return base.copy(
@@ -299,7 +299,7 @@ object Titles {
             logo = logo(data["images"].obj), cert = certTv(data),
             studios = data["networks"].objs.map { it["name"].str }.take(2),
             runtime = data["episode_run_time"].arr.firstOrNull()?.int ?: 0,
-            tagline = data["tagline"].str.trim(),
+            tagline = data["tagline"].str.trim(), language = data["original_language"].str,
             seasonList = data["seasons"].objs.filter { (it["season_number"].int ?: 0) > 0 }.map {
                 SeasonInfo(it["season_number"].int ?: 0, it["name"].str, it["episode_count"].int ?: 0, it["air_date"].str,
                     TmdbImages.url(it["poster_path"].str, "w342"))
