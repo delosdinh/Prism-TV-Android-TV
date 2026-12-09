@@ -294,7 +294,9 @@ jobs:
           profile: tv_1080p
           disable-animations: false
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          # API 34's emulator went away as soon as Prism TV drew Settings with SwiftShader's GL (probes, 9 Dec 2026);
+          # it gets ANGLE over SwiftShader's Vulkan instead.
+          emulator-options: -no-window -gpu ${{ matrix.api >= 33 && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: bash scripts/ci-screenshots.sh apks/github/debug/app-github-debug.apk shots apks/github/release/app-github-release.apk
 
       - name: Publish pictures

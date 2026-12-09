@@ -93,10 +93,11 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
     Box(Modifier.fillMaxSize()) {
         PicturePage(backdrop, env.backdrops.getOrNull(spot.picture), moving = active && look.backdropMotion && !look.lite)
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
-            HubBar(model, ccOpen)
-            // the capsule makes way for the Control Centre's line (time, date, Settings, profile) on the same place
-            val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(if (ccOpen) 160 else 240), label = "capsuleShown")
+            // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
+            // open: its own line (time, date, Settings, profile) takes the capsule's place
+            val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
             if (shown > 0.01f) Box(Modifier.alpha(shown)) {
+                HubBar(model, ccOpen)
                 RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock)
             }
             Spotlight(model)

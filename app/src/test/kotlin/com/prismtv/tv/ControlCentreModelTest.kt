@@ -91,7 +91,7 @@ class ControlCentreModelTest {
         keys(Nav.LEFT, Nav.DOWN, Nav.DOWN, Nav.RIGHT, Nav.OK)
         assertEquals(CcItem.SOUNDS, model.focus)
         assertFalse(model.sounds)
-        assertEquals("Interface Sounds Off", model.hint)
+        assertEquals("Interface sounds: Off", model.hint)
     }
 
     @Test

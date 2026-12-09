@@ -101,10 +101,10 @@ class ControlCentreModel(
     /** The circles' caption under them (the skin's PTCCHint), for the circle in focus. */
     val hint: String?
         get() = when (focus) {
-            CcItem.REFRESH -> "Refresh Home"
-            CcItem.SOUNDS -> if (sounds) "Interface Sounds" else "Interface Sounds Off"
-            CcItem.SAVER -> "Screen Saver"
-            CcItem.ANDROID -> "Android TV Settings"
+            CcItem.REFRESH -> "Refresh the rows"
+            CcItem.SOUNDS -> if (sounds) "Interface sounds: On" else "Interface sounds: Off"
+            CcItem.SAVER -> "Screensaver"
+            CcItem.ANDROID -> "Android settings"
             else -> null
         }
 
