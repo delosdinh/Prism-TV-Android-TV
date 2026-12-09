@@ -48,11 +48,10 @@ class GlassRecipesTest {
 
     @Test
     fun materialColourClear() {
-        // nothing under Liquid's rim, 30343D at 20 % in Clear Frosted (his choice, 9 Dec 2026; the skin: white 15 %),
-        // 40 % in Frosted and 55 % in Opaque
+        // "nothing under Liquid's rim, white 15 % in Clear Frosted, 30343D at 40 % in Frosted and 55 % in Opaque"
         assertEquals(0f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.LIQUID, GlassRole.BAR).alpha, 0f)
         assertEquals(0f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_LIQUID, GlassRole.CONTROL).alpha, 0f)
-        assertTint(0x30343D, 0.20f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR))
+        assertTint(0xFFFFFF, 0.15f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR))
         assertTint(0x30343D, 0.40f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.FROSTED, GlassRole.BAR))
         assertTint(0x30343D, 0.55f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.OPAQUE, GlassRole.CONTROL))
     }

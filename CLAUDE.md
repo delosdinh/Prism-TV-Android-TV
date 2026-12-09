@@ -22,8 +22,8 @@ what could not be checked. Plain words, sentence case, British spelling.
   the skin differ, Trung chooses from samples side by side (Settings › System › Design samples; CI pictures them).
   Until he chooses, the skin's version is used. His choices go in the project memory and here.
 - Port the Liquid and Frosted glass values exactly; never retune them without his yes.
-- His choices so far: Clear Frosted in Clear Glass is Frosted's dark frost at 20 % (the skin: white 15 %), so the
-  steps read clear to opaque (9 Dec 2026).
+- His choices so far: Clear Frosted in Clear Glass stays the skin's white frost at 15 % (he first chose a thin dark
+  frost, then "Actually never keep Kodi", 9 Dec 2026).
 - Skin geometry: 1080p px / 2 = dp; Kodi font px / 2 = sp.
 
 ## Licences
