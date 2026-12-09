@@ -71,12 +71,12 @@ ITEMS = [
      'The launcher\'s frost: its glass colour at 55 % on the bar (72 % on buttons); Clear Frosted keeps 70 % of it, '
      'and Clear Glass 72 % again.',
      'The skin\'s frost: our colours at 80 %; Clear Frosted at about 60 %. With Clear Glass, Clear Frosted is the dark '
-     '28 % you chose this morning.',
+     '28 % you chose today.',
      [('Clear Frosted Glass, Clear Glass', 'choice-frosted-tint-classic_clear-clear-launcher', 'choice-frosted-tint-classic_clear-clear-skin', BAR_MID),
       ('Frosted Glass, Clear Glass', 'choice-frosted-tint-classic-clear-launcher', 'choice-frosted-tint-classic-clear-skin', BAR_MID),
       ('Clear Frosted Glass, Balanced', 'choice-frosted-tint-classic_clear-bal-launcher', 'choice-frosted-tint-classic_clear-bal-skin', BAR_MID),
       ('Frosted Glass, Balanced', 'choice-frosted-tint-classic-bal-launcher', 'choice-frosted-tint-classic-bal-skin', BAR_MID)]),
-    (6, 'Frosted Glass rim', 'A (your pick this morning)',
+    (6, 'Frosted Glass rim', 'A (your pick today)',
      'A 1 dp white edge, 16 % at the top left fading to 6 %, and a sheen over the top.',
      'The skin\'s ring: a firmer edge in the glass\'s edge colour, brightest along the top, and a soft sheen.',
      [('Frosted Glass, Balanced: the bar\'s end, closer', 'choice-frosted-rim-launcher', 'choice-frosted-rim-skin', BAR_END),
