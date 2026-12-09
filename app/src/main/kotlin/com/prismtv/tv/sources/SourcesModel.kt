@@ -18,7 +18,15 @@ import com.prismtv.tv.accounts.Worker
 /**
  * What Play is for: a film, or one episode of a show ([title] is the film or the show, with its pictures).
  */
-data class PlayItem(val title: Title, val season: Int? = null, val episode: Int? = null, val episodeName: String = "", val still: String = "") {
+data class PlayItem(
+    val title: Title,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val episodeName: String = "",
+    val still: String = "",
+    /** Where an account says it was stopped (a Continue Watching card), per cent; this box's own place comes first. */
+    val resumePercent: Double = 0.0,
+) {
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"
     val playing: Playing get() = Playing(title.tmdb, title.imdb, season, episode)

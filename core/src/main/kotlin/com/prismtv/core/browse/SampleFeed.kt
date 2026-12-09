@@ -49,7 +49,12 @@ object SampleFeed : Feed {
         val specs = Rows.DEFAULTS[id].orEmpty().filter { !it.hidden }
         val rows = specs.mapIndexed { r, spec ->
             val start = r * 5
-            FilledRow(spec, tiles(spec.id) ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) })
+            val made = tiles(spec.id) ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) }
+            // Continue Watching: how far each was watched, as the line on the card and the words under it
+            FilledRow(spec, if (!spec.id.startsWith("continue_")) made else made.mapIndexed { i, t ->
+                val pct = 12 + (i * 23) % 80
+                t.copy(progress = pct, subtitle = Titles.remainingText(t.runtime.takeIf { it > 0 } ?: 100, pct))
+            })
         }
         return HubFeed(if (id == "watch" || id == "discover") (0 until 6).map { title(it) } else (3 until 9).map { title(it) }, rows)
     }

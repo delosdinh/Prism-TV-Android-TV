@@ -165,6 +165,7 @@ internal fun Card(
                 Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
                 RankNumber(rank, 23.dp, end = true, Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 7.dp).size(80.dp, 23.dp))
             }
+            if (t.progress > 0) WatchedLine(t.progress, poster = shape != Shape.LANDSCAPE)
         }
         // the poster's name under it (a Top 10 poster carries its number instead); it rides down as the card grows
         if (!caption) {
@@ -205,6 +206,22 @@ private fun TopTenPoster(t: Title, rank: Int, logo: ImageBitmap?) {
                 maxLines = 3, align = TextAlign.Center, shadow = true,
             )
         }
+    }
+}
+
+/**
+ * How far a title was watched, along the card's foot (gen_skin.progress_line): a white line on a faint track, inset
+ * 8 dp on a wide card and 6 dp on a poster, 4 dp up; a poster gets a soft shade under it.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.WatchedLine(percent: Int, poster: Boolean) {
+    if (poster) {
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
+    }
+    val inset = if (poster) 6.dp else 8.dp
+    val bar = RoundedCornerShape(1.5.dp)
+    Box(Modifier.align(Alignment.BottomStart).padding(start = inset, end = inset, bottom = 4.dp).fillMaxWidth().height(3.dp).clip(bar).background(Color.White.copy(alpha = 0.33f))) {
+        Box(Modifier.fillMaxWidth((percent / 100f).coerceIn(0.02f, 1f)).fillMaxHeight().clip(bar).background(Color.White))
     }
 }
 

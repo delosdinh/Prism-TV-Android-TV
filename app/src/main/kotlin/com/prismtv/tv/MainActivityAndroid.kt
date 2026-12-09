@@ -7,6 +7,9 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.provider.Settings
 import android.text.format.DateFormat
 import android.util.Log
@@ -64,6 +67,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hideSystemBars()
         val app = application as PrismTvApp
         graph = AppGraph(app.store, AndroidPlatform(), web = app.web, background = { f -> lifecycleScope.launch { f() } }, nuvioKey = Nuvio.PUBLISHED_KEY)
         handle(intent)
@@ -136,7 +140,28 @@ class MainActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) bridge?.windowFocused()
+        if (hasFocus) {
+            hideSystemBars()
+            bridge?.windowFocused()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars()
+    }
+
+    /**
+     * Full screen with no system bars, as the launcher does it: boxes with tablet-style Android (the Ugoos AM9 Pro's
+     * Android side) otherwise keep a navigation bar across the foot of the TV (his photo, 9 Dec 2026). A swipe or a
+     * system key shows them for a moment.
+     */
+    private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

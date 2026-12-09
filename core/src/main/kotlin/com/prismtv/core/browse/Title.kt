@@ -75,6 +75,8 @@ data class Title(
     // a folder tile's own
     val folder: Folder? = null,
     val subtitle: String = "",
+    /** How far it was watched, per cent (Continue Watching's line on the card); 0 for none. */
+    val progress: Int = 0,
     // the page's extras
     val tagline: String = "",
     val cast: List<Credit> = emptyList(),

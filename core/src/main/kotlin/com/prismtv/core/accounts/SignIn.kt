@@ -56,6 +56,7 @@ private fun element(v: Any?): JsonElement = when (v) {
     is Number -> JsonPrimitive(v)
     is Boolean -> JsonPrimitive(v)
     is Map<*, *> -> JsonObject(v.entries.filter { it.value != null }.associate { (k, x) -> k.toString() to element(x) })
+    is Iterable<*> -> kotlinx.serialization.json.JsonArray(v.map { if (it == null) kotlinx.serialization.json.JsonNull else element(it) })
     else -> JsonPrimitive(v.toString())
 }
 

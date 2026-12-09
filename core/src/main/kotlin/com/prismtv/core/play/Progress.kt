@@ -2,11 +2,18 @@ package com.prismtv.core.play
 
 import com.prismtv.core.accounts.Accounts
 import com.prismtv.core.accounts.Keep
+import com.prismtv.core.accounts.KeyCheck
+import com.prismtv.core.accounts.Nuvio
 import com.prismtv.core.accounts.Simkl
 import com.prismtv.core.accounts.Trakt
 import com.prismtv.core.accounts.body
 import com.prismtv.core.net.invoke
 import com.prismtv.core.net.long
+import com.prismtv.core.net.str
+import com.prismtv.core.sync.MdblistSource
+import com.prismtv.core.sync.MediaRef
+import com.prismtv.core.sync.Position
+import com.prismtv.core.sync.isoOfMs
 import com.prismtv.core.net.withQuery
 import kotlinx.serialization.json.JsonObject
 
@@ -16,6 +23,16 @@ data class Playing(val tmdb: Int, val imdb: String, val season: Int? = null, val
 
     /** Where its place is kept on the box. */
     val key: String get() = if (film) "movie:$tmdb" else "tv:$tmdb:$season:$episode"
+
+    /** The same title as the accounts name it. */
+    val ref: MediaRef?
+        get() {
+            val ids = buildMap<String, Any?> {
+                if (tmdb != 0) put("tmdb", tmdb)
+                if (imdb.isNotEmpty()) put("imdb", imdb)
+            }
+            return if (film) MediaRef.movie(ids) else MediaRef.ep(ids, season, episode)
+        }
 
     /** Trakt's and Simkl's scrobble body (sync/base.scrobble_body). */
     fun scrobble(percent: Double): String {
@@ -57,8 +74,31 @@ class Progress(private val keep: Keep, private val accounts: Accounts, private v
         keep.putJson(KEPT, out)
     }
 
-    /** Tells the trackers being sent to (network: call off the main thread). [what]: start, pause or stop. */
-    fun scrobble(p: Playing, what: String, percent: Double) {
+    /** This box's own places (2 to 92 %), as the watch rows take them: newest first. */
+    fun places(): List<Position> = keep.json(KEPT).mapNotNull { (key, v) ->
+        val row = v as? JsonObject ?: return@mapNotNull null
+        val at = row("at").long ?: 0
+        val of = row("of").long ?: 0
+        if (of <= 0 || at <= of * 2 / 100 || at >= of * 92 / 100) return@mapNotNull null
+        val p = key.split(':')
+        val tmdb = p.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+        val ref = when {
+            p[0] == "movie" -> MediaRef.movie(mapOf("tmdb" to tmdb))
+            p[0] == "tv" && p.size == 4 -> MediaRef.ep(mapOf("tmdb" to tmdb), p[2].toIntOrNull(), p[3].toIntOrNull())
+            else -> null
+        } ?: return@mapNotNull null
+        Position(ref, at * 100.0 / of, isoOfMs(row("when").long), "box")
+    }.sortedByDescending { it.pausedAt }
+
+    /** Told when something stops playing (Back, or the end), with how far it got: the watch rows follow at once. */
+    @Volatile var stopped: (Playing, Double) -> Unit = { _, _ -> }
+
+    /**
+     * Tells the accounts being sent to (network: call off the main thread). [what]: start, pause or stop; [times]:
+     * the place and the length in seconds, which Nuvio needs.
+     */
+    fun scrobble(p: Playing, what: String, percent: Double, times: Pair<Double, Double>? = null) {
+        if (what == "stop") runCatching { stopped(p, percent) }
         val text = p.scrobble(percent)
         val rows = accounts.sync.rows()
         for (r in rows.filter { it.send }) {
@@ -69,10 +109,64 @@ class Progress(private val keep: Keep, private val accounts: Accounts, private v
                         withQuery("${Simkl.API}/scrobble/$what", mapOf("client_id" to accounts.simkl.clientId, "app-name" to Simkl.APP_NAME, "app-version" to Simkl.APP_VERSION)),
                         text, accounts.simkl.headers(),
                     )
-                    else -> Unit       // Nuvio, Stremio and MDBList keep progress their own ways: a later step
+                    "mdblist" -> mdblist(p, what, percent)
+                    "nuvio" -> nuvio(p, what, percent, times)
+                    else -> Unit       // Stremio keeps its places in its library items: a later step
                 }
             }
         }
+    }
+
+    /** MDBList's scrobble (sync/mdblist.scrobble): an episode nests under its show and season. */
+    private fun mdblist(p: Playing, what: String, percent: Double) {
+        val key = accounts.keep[KeyCheck.MDBLIST].trim()
+        if (key.isEmpty()) return
+        val pct = Math.round(percent.coerceIn(0.0, 100.0) * 100) / 100.0
+        val ids = buildMap<String, Any?> {
+            if (p.tmdb != 0) put("tmdb", p.tmdb)
+            if (p.imdb.isNotEmpty()) put("imdb", p.imdb)
+        }
+        val text = if (p.film) body(mapOf("movie" to mapOf("ids" to ids), "progress" to pct))
+        else body(mapOf("show" to mapOf("ids" to ids, "season" to mapOf("number" to p.season, "episode" to mapOf("number" to p.episode))), "progress" to pct))
+        accounts.http.post(withQuery("${MdblistSource.API}/scrobble/$what", mapOf("apikey" to key)), text)
+    }
+
+    /**
+     * Nuvio's place (sync/nuvio.scrobble, the calls Nuvio's apps make): kept with real times; a stop past 90 % marks
+     * it watched there and takes the place away.
+     */
+    private fun nuvio(p: Playing, what: String, percent: Double, times: Pair<Double, Double>?) {
+        val cid = p.imdb.takeIf { it.startsWith("tt") } ?: return
+        val h = accounts.nuvio.headers() ?: return
+        val url = accounts.nuvio.url + "/rest/v1/rpc/"
+        val origin = accounts.keep.json(Nuvio.TOKEN)("client_id").str
+        val key = if (p.film) cid else "${cid}_s${p.season}e${p.episode}"
+        if (what == "stop" && percent >= 90) {
+            val item = mapOf(
+                "content_id" to cid, "content_type" to if (p.film) "movie" else "series", "title" to "",
+                "season" to p.season, "episode" to p.episode, "watched_at" to clock(),
+            )
+            accounts.http.post(url + "sync_push_watched_items", body(mapOf("p_items" to listOf(item), "p_profile_id" to 1, "p_origin_client_id" to origin)), h)
+            accounts.http.post(url + "sync_delete_watch_progress", body(mapOf("p_keys" to listOf(key), "p_profile_id" to 1, "p_origin_client_id" to origin)), h)
+            return
+        }
+        val (position, duration) = times ?: return
+        val durationMs = (duration * 1000).toLong()
+        if (durationMs <= 0) return     // Nuvio needs real times; without them the entry would show nonsense
+        val entry = buildMap<String, Any?> {
+            put("content_id", cid)
+            put("content_type", if (p.film) "movie" else "series")
+            put("video_id", if (p.film) cid else "$cid:${p.season}:${p.episode}")
+            put("position", (position * 1000).toLong())
+            put("duration", durationMs)
+            put("last_watched", clock())
+            put("progress_key", key)
+            if (!p.film) {
+                put("season", p.season)
+                put("episode", p.episode)
+            }
+        }
+        accounts.http.post(url + "sync_push_watch_progress", body(mapOf("p_entries" to listOf(entry), "p_profile_id" to 1, "p_origin_client_id" to origin)), h)
     }
 
     companion object {

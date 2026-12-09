@@ -99,8 +99,14 @@ class PlayerModel(
         index = at
         tryNext = fallBack
         tried = 0
-        openCurrent(progress().resumeAt(p.playing))
+        val here = progress().resumeAt(p.playing)
+        // this box's own place first; else where the account says it was stopped (a Continue Watching card)
+        resumePercent = if (here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
+        openCurrent(here)
     }
+
+    /** Where to go once the length is known (an account's place, in per cent); 0 for none. */
+    private var resumePercent = 0.0
 
     private fun openCurrent(startMs: Long) {
         val s = list.getOrNull(index) ?: return
@@ -144,6 +150,13 @@ class PlayerModel(
                 didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
                 return
             }
+            if (resumePercent > 0 && durationMs > 0 && positionMs < 5_000) {
+                val to = (durationMs * resumePercent / 100).toLong()
+                e.seekTo(to)
+                positionMs = to
+                say("Resuming at ${time(to)}.")
+            }
+            resumePercent = 0.0
             started = true
             status = ""
             if (p != null && s != null) played(p, s)
@@ -206,7 +219,9 @@ class PlayerModel(
     private fun tell(what: String, pct: Double = percent) {
         val p = item?.playing ?: return
         val pr = progress()
-        worker.launch { io { pr.scrobble(p, what, pct) } }
+        // the place and the length in seconds (Nuvio keeps real times)
+        val times = if (durationMs > 0) (if (what == "stop" && pct >= 100.0) durationMs else positionMs) / 1000.0 to durationMs / 1000.0 else null
+        worker.launch { io { pr.scrobble(p, what, pct, times) } }
     }
 
     private fun show() {

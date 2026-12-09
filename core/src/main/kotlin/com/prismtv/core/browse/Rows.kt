@@ -71,8 +71,13 @@ object Rows {
         else -> null
     }
 
-    /** A row's titles from TMDb; empty for the rows whose build step has not come yet. */
-    suspend fun load(browse: Browse, spec: RowSpec): List<Title> {
+    /**
+     * A row's titles from TMDb, or from [own] for the rows that follow what you watch (Continue Watching, Next
+     * Episodes, Recently Watched: [own] answers null for the others); empty for the rows whose build step has not
+     * come yet.
+     */
+    suspend fun load(browse: Browse, spec: RowSpec, own: (suspend (String) -> List<Title>?)? = null): List<Title> {
+        own?.invoke(spec.id)?.let { return if (spec.top10) browse.cleanPosters(it.take(10)) else it }
         val titles = when (spec.id) {
             "trending_all" -> browse.trending("all")
             "trending_movies" -> browse.trending("movie")

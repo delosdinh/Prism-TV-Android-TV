@@ -61,6 +61,18 @@ class StremioAccount(private val http: Http, private val keep: Keep) {
         }
     }
 
+    /**
+     * Every title in the account's library (datastoreGet of `libraryItem`, as Stremio's apps read it): what was
+     * played, where it was stopped, which episodes are watched. Null when Stremio did not answer. Network.
+     */
+    fun library(): List<JsonObject>? {
+        if (!ready()) return emptyList()
+        val a = http.post(API + "datastoreGet", body(withKey(mapOf("collection" to "libraryItem", "ids" to emptyList<String>(), "all" to true))))
+        val d = parseJson(a.body) as? JsonObject
+        if (!a.ok || d == null || d["error"] != null && d["error"].toString() != "null") return null
+        return d("result").objs.filter { it("_id").str.isNotEmpty() }
+    }
+
     fun check(): Check {
         if (!ready()) return Check(false, "Not signed in")
         val a = http.post(API + "getUser", body(withKey(mapOf("type" to "GetUser"))))

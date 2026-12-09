@@ -18,6 +18,14 @@ import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.core.accounts.Accounts
 import com.prismtv.core.accounts.Keep
+import com.prismtv.core.accounts.KeyCheck
+import com.prismtv.core.sync.MdblistSource
+import com.prismtv.core.sync.NuvioSource
+import com.prismtv.core.sync.SimklSource
+import com.prismtv.core.sync.StremioSource
+import com.prismtv.core.sync.TraktSource
+import com.prismtv.core.sync.WatchData
+import com.prismtv.core.sync.WatchRows
 import com.prismtv.core.net.HttpAnswer
 import com.prismtv.tv.accounts.AccountsModel
 import com.prismtv.tv.accounts.Worker
@@ -140,7 +148,8 @@ class AppGraph(
      * never one built into the app, and each profile its own). Until profiles come, the one profile's.
      */
     val tmdb: Tmdb? = web?.let { Tmdb(it.http, ::tmdbKey, it.cache) }
-    private val tmdbFeed: TmdbFeed? = tmdb?.let { TmdbFeed(Browse(it)) { id -> store[id] } }
+    private val browse: Browse? = tmdb?.let { Browse(it) }
+    private val tmdbFeed: TmdbFeed? = browse?.let { TmdbFeed(it) { id -> store[id] } }
 
     /** Debug builds (CI's pictures, `prism.sample`): the made-up titles whatever the key. */
     var sampleTitles = false
@@ -170,6 +179,7 @@ class AppGraph(
         feed = ::feed,
         openTitle = { openTitle(it) },
         openSearch = { openSearch() },
+        playCard = ::playCard,
     )
 
     /** Search, from the bar's last tab. Back returns to Home. */
@@ -216,6 +226,27 @@ class AppGraph(
 
     private fun browseBack() {
         if (trail.isEmpty()) screen = browseFrom else trail.removeAt(trail.size - 1)()
+    }
+
+    /**
+     * Play from a Home card: a film, or an episode (Continue Watching and Next Episodes), from where it was stopped
+     * (the add-on's play link with resume). Needs the title's IMDb id (the add-ons ask by it): a card without one
+     * opens its page instead.
+     */
+    private fun playCard(t: Title): Boolean {
+        if (t.imdb.isEmpty() || t.kind !in setOf(Kind.MOVIE, Kind.EPISODE)) return false
+        val item = if (t.kind == Kind.EPISODE) {
+            PlayItem(
+                t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = ""),
+                season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = t.progress.toDouble(),
+            )
+        } else {
+            PlayItem(t.copy(progress = 0, subtitle = ""), resumePercent = t.progress.toDouble())
+        }
+        if (!item.isEpisode && t.kind == Kind.EPISODE) return false
+        leaving()
+        play(item, list = false)
+        return true
     }
 
     /** OK on a card or More Info: a film's or a show's page (an episode opens its show's), a browse page or a person's. */
@@ -307,6 +338,43 @@ class AppGraph(
     private val http: Http = web?.http ?: NoWeb
 
     /**
+     * What was watched and where things were stopped (the add-on's library.py): from the Sync page's main source,
+     * one account or every signed-in one combined (Trakt, Simkl, Nuvio, MDBList, Stremio), and this box's own places.
+     */
+    val watchData = WatchData(
+        accountsData.sync,
+        mapOf(
+            "trakt" to TraktSource(http, accountsData.trakt),
+            "simkl" to SimklSource(http, accountsData.simkl),
+            "mdblist" to MdblistSource(http) { accountsData.keep[KeyCheck.MDBLIST] },
+            "nuvio" to NuvioSource(http, accountsData.nuvio, ::imdbToTmdb),
+            "stremio" to StremioSource(http, accountsData.stremio, ::imdbToTmdb, web?.cache),
+        ),
+        web?.cache ?: com.prismtv.core.net.MemoryCache(),
+        local = progress::places,
+        clock = clockMs,
+    )
+
+    private fun imdbToTmdb(imdb: String): Int? = tmdb?.findImdb(imdb)?.second
+
+    /** Continue Watching, Next Episodes and Recently Watched, as Home's rows take them. */
+    private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it) }
+
+    /** What the watch rows depend on (the main source, who is signed in): when it changes, Home's rows follow. */
+    private fun watchStamp(): String = watchData.source + "|" + accountsData.sync.rows().joinToString(",") { "${it.id}:${it.read}" }
+    private var lastWatchStamp = ""
+
+    init {
+        tmdbFeed?.own = { id -> watchRows?.load(id) }
+        // an account brought news behind a kept copy, or something stopped playing here: the rows load again in place
+        watchData.onRefreshed = { background { home.refresh() } }
+        progress.stopped = { p, percent ->
+            watchData.stopped(p.ref, percent)
+            background { home.refresh() }
+        }
+    }
+
+    /**
      * The add-ons' answers, without what Settings › Sources leaves out: cinema recordings (Hide cinema recordings),
      * Dolby Vision (Hide Dolby Vision sources: a TV that can't show it) and sources under the Minimum quality.
      */
@@ -377,11 +445,14 @@ class AppGraph(
         links = { addonLinks.forStreams() },
         find = ::findSources,
         play = { p, list, at -> startPlaying(p, list, at, fallBack = false, from = Screen.SOURCES) },
-        close = { screen = Screen.TITLE },
+        close = { screen = sourcesFrom },
         order = ::orderSources,
         sort = { store["source_sort"].ifEmpty { "recommended" } },
         setSort = { store["source_sort"] = it },
     )
+
+    /** Where Back from the source list goes: the title's page, or Home (a Continue Watching card). */
+    private var sourcesFrom = Screen.TITLE
 
     /** Where Back from the player goes: the source list, or the title's page (Play the first source). */
     private var playerFrom = Screen.TITLE
@@ -410,6 +481,7 @@ class AppGraph(
      * first source) the best source straight away, the next one tried if it does not play.
      */
     fun play(p: PlayItem, list: Boolean) {
+        if (screen != Screen.SOURCES && screen != Screen.PLAYER) sourcesFrom = screen
         if (list || store["playback_method"] != "first" || p.title.imdb.isEmpty()) {
             sources.open(p)
             screen = Screen.SOURCES
@@ -559,7 +631,15 @@ class AppGraph(
         val stamp = feedStamp()
         if (stamp != lastFeedStamp) {
             lastFeedStamp = stamp
+            lastWatchStamp = watchStamp()
             home.reload()
+            return
+        }
+        val watch = watchStamp()
+        if (watch != lastWatchStamp) {
+            val first = lastWatchStamp.isEmpty()
+            lastWatchStamp = watch
+            if (!first) background { home.refresh() }
         }
     }
 

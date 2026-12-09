@@ -66,6 +66,9 @@ class TmdbFeed(
     /** A setting's value (the settings store's reader). */
     private val setting: (String) -> String,
 ) : Feed {
+    /** The rows that follow what you watch (Continue Watching, Next Episodes, Recently Watched): their titles by row id. */
+    @Volatile var own: (suspend (String) -> List<Title>?)? = null
+
     override val trouble: TmdbTrouble? get() = browse.tmdb.trouble
 
     override suspend fun hub(id: String): HubFeed = coroutineScope {
@@ -76,7 +79,7 @@ class TmdbFeed(
             async {
                 gate.withPermit {
                     try {
-                        Rows.load(browse, spec)
+                        Rows.load(browse, spec, own)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -119,7 +122,7 @@ class TmdbFeed(
         val source = spotlightSource(hub)
         if (source == "off") return emptyList()
         val count = setting("spotlight_count").toIntOrNull() ?: 10
-        val items = runCatching { Rows.load(browse, RowSpec(source, Shape.LANDSCAPE)) }.getOrDefault(emptyList())
+        val items = runCatching { Rows.load(browse, RowSpec(source, Shape.LANDSCAPE), own) }.getOrDefault(emptyList())
             .filter { it.fanart.isNotEmpty() }.take(count)
         return if (items.size > 2 && items.size % 2 == 1) items.dropLast(1) else items
     }

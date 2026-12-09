@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.FilledRow
 import com.prismtv.core.browse.HubFeed
+import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.SampleFeed
 import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
@@ -46,6 +47,11 @@ class HomeModel(
     private val openTitle: (Title) -> Unit = { say("Title pages come next.") },
     /** OK on Search. */
     private val openSearch: () -> Unit = { say("Search comes next.") },
+    /**
+     * Play (or OK on a card of Continue Watching or an episode, as the add-on's cards do): plays it, from where it
+     * was stopped. False when it can't be played from here (the title's page opens instead).
+     */
+    private val playCard: (Title) -> Boolean = { false },
 ) {
     /** The hub bar: Watch Now, the hubs switched on in Settings › Home › Hubs and pages (the skin's order), Search. */
     val hubs: List<Hub>
@@ -138,6 +144,37 @@ class HomeModel(
             if (spotAt >= spotlight.size) spotAt = 0
             if (rowAt >= rows.size) rowAt = 0
             if (area == HomeArea.ROWS && rows.isEmpty()) area = HomeArea.BAR
+        }
+    }
+
+    /**
+     * The hubs already loaded, loaded again in place (what you watch changed: something was played, or an account
+     * brought news): no empty moment, and the focus stays on the same row and card where they still are.
+     */
+    suspend fun refresh() {
+        val source = feed()
+        for (hub in feeds.keys.toList()) {
+            val keepRow = if (hub == shownHub && area == HomeArea.ROWS) rows.getOrNull(rowAt)?.spec?.id else null
+            val got = try {
+                withContext(Dispatchers.IO) { source.hub(hub) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
+            if (hub !in feeds) continue         // reloaded meanwhile (the key changed)
+            feeds[hub] = got
+            for (r in got.rows) {
+                val key = "$hub/${r.spec.id}"
+                cardAts[key]?.let { if (it >= r.titles.size) cardAts[key] = (r.titles.size - 1).coerceAtLeast(0) }
+                firsts[key]?.let { if (it >= r.titles.size) firsts[key] = 0 }
+            }
+            if (hub == shownHub) {
+                keepRow?.let { id -> rows.indexOfFirst { it.spec.id == id }.takeIf { it >= 0 }?.let { rowAt = it } }
+                if (spotAt >= spotlight.size) spotAt = 0
+                if (rowAt >= rows.size) rowAt = (rows.size - 1).coerceAtLeast(0)
+                if (area == HomeArea.ROWS && rows.isEmpty()) area = HomeArea.BAR
+            }
         }
     }
 
@@ -316,8 +353,10 @@ class HomeModel(
                 area = HomeArea.BAR
                 motion.moved(0f, -1f)
             }
-            Nav.OK -> row.titles.getOrNull(at)?.let(openTitle)
-            Nav.PLAY_PAUSE -> say("Playing comes in a later step.")
+            Nav.OK -> row.titles.getOrNull(at)?.let { t ->
+                if (!((t.progress > 0 || t.kind == Kind.EPISODE) && playCard(t))) openTitle(t)
+            }
+            Nav.PLAY_PAUSE -> row.titles.getOrNull(at)?.let { t -> if (!playCard(t)) openTitle(t) }
             else -> Unit
         }
     }
