@@ -459,22 +459,22 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/SearchScreen.kt:76: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                         Modifier.offset(x = aside, y = 46.dp),
                                  ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:126: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:128: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                     Box(Modifier.fillMaxSize().offset(y = -lift)) {
                                                ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:230: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:244: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.fillMaxWidth().padding(start = X).offset(x = scroll)) {
                                                    ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:272: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:286: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.fillMaxWidth().offset(x = X + scroll, y = 10.dp)) {
                                 ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:329: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:357: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
             Modifier.offset(x = 7.dp + 2.dp * raised, y = 134.dp + 11.dp * raised).width(EP_W - 18.dp)
                      ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:349: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:377: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(x = X + scroll, y = if (name.isEmpty()) 6.dp else 30.dp)) {
                      ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:367: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:395: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(x = X + scroll, y = 32.dp)) {
                      ~~~~~~
 
@@ -502,6 +502,12 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
 
    https://developer.android.com/guide/practices/screens_support.html
 
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:363: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            val web = android.net.Uri.parse("https://www.youtube.com/watch?v=$key")
+                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:365: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+                start(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:$key"))) ||
+                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/PrismTvAppAndroid.kt:49: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
         prefs.edit().apply { if (value == null) remove(id) else putString(id, value) }.apply()
         ~~~~~~~~~~~~
@@ -586,4 +592,4 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
    </lint>
    ```
 
-34 errors, 79 warnings
+34 errors, 81 warnings
