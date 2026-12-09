@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.TmdbTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-09T14:19:18.499Z" hostname="runnervm5g69j" time="0.069">
+<testsuite name="com.prismtv.core.browse.TmdbTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-09T14:51:27.143Z" hostname="ip-10-0-128-209" time="0.071">
   <properties/>
-  <testcase name="aFreshAnswerIsKeptAndAStaleOneStandsInWhenOffline" classname="com.prismtv.core.browse.TmdbTest" time="0.002"/>
-  <testcase name="aTokenGoesInTheHeaderAndAKeyInTheLinkButNeitherIsKeptInTheCachesName" classname="com.prismtv.core.browse.TmdbTest" time="0.002"/>
-  <testcase name="rowsComeFromTheirListsAndTopTenTakesTenCleanPosters" classname="com.prismtv.core.browse.TmdbTest" time="0.036"/>
-  <testcase name="theDiskKeepsAnswersBetweenStartsAndTidies" classname="com.prismtv.core.browse.TmdbTest" time="0.023"/>
+  <testcase name="aFreshAnswerIsKeptAndAStaleOneStandsInWhenOffline" classname="com.prismtv.core.browse.TmdbTest" time="0.003"/>
+  <testcase name="aTokenGoesInTheHeaderAndAKeyInTheLinkButNeitherIsKeptInTheCachesName" classname="com.prismtv.core.browse.TmdbTest" time="0.001"/>
+  <testcase name="rowsComeFromTheirListsAndTopTenTakesTenCleanPosters" classname="com.prismtv.core.browse.TmdbTest" time="0.024"/>
+  <testcase name="theDiskKeepsAnswersBetweenStartsAndTidies" classname="com.prismtv.core.browse.TmdbTest" time="0.031"/>
   <testcase name="noKeyAsksNothingAndARefusedKeyIsSaid" classname="com.prismtv.core.browse.TmdbTest" time="0.001"/>
   <testcase name="checkingTheKeyAsksPastTheKeptAnswers" classname="com.prismtv.core.browse.TmdbTest" time="0.004"/>
   <system-out><![CDATA[]]></system-out>
