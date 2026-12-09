@@ -53,4 +53,28 @@ object SampleFeed : Feed {
         }
         return HubFeed(if (id == "watch" || id == "discover") (0 until 6).map { title(it) } else (3 until 9).map { title(it) }, rows)
     }
+
+    private val PEOPLE = listOf("Ada North", "Sam Reyes", "June Park", "Theo Hale", "Mira Stone", "Oli Grant", "Bea Lowe", "Kit Moran")
+
+    override suspend fun details(t: Title): Title {
+        val i = t.tmdb - 900_000
+        val tv = t.kind == Kind.TV
+        return t.copy(
+            tagline = "A made-up title.",
+            cast = PEOPLE.mapIndexed { n, name -> Credit(800_000 + n, name, "Role ${n + 1}", "") },
+            crew = listOf(Credit(810_000, "Lee Ward", if (tv) "Creator" else "Director", "")),
+            directors = if (tv) emptyList() else listOf("Lee Ward"),
+            facts = listOf("Released" to "${t.year ?: 2026}", "Language" to "English", "Studio" to "Sample Pictures"),
+            seasonList = if (tv) (1..maxOf(1, t.seasons)).map { SeasonInfo(it, "Season $it", 8, "", "") } else emptyList(),
+            recommendations = (1..10).map { title(i + it * 3) },
+        )
+    }
+
+    override suspend fun episodes(show: Title, season: Int): List<Title> = (1..8).map { e ->
+        Title(
+            kind = Kind.EPISODE, tmdb = show.tmdb, title = "Episode $e", showTitle = show.title, season = season, episode = e,
+            plot = "A made-up episode.", still = "sample:landscape/${show.tmdb - 900_000 + e}", landscape = "sample:landscape/${show.tmdb - 900_000 + e}",
+            runtime = 42 + e % 3 * 5, airDate = "2025-0${1 + e % 9}-1$e",
+        )
+    }
 }

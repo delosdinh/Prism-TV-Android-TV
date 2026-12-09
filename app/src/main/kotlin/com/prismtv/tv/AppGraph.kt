@@ -19,6 +19,9 @@ import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.accounts.AccountsModel
 import com.prismtv.tv.cc.ControlCentreModel
 import com.prismtv.tv.keyboard.KeyboardModel
+import com.prismtv.tv.title.TitleModel
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.Title
 import com.prismtv.tv.home.HomeModel
 import com.prismtv.tv.looks.LooksModel
 import com.prismtv.tv.samples.SamplesModel
@@ -138,7 +141,26 @@ class AppGraph(
         capsule = { openControlCentre() },
         say = ::show,
         feed = ::feed,
+        openTitle = { openTitle(it) },
     )
+
+    /** A title's page, over Home. */
+    val title = TitleModel(motion, say = ::show, feed = ::feed, close = { screen = Screen.HOME })
+
+    /** OK on a card or More Info: a film's or a show's page (an episode opens its show's). */
+    fun openTitle(t: Title) {
+        val page = when (t.kind) {
+            Kind.MOVIE, Kind.TV -> t
+            Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
+            else -> null
+        }
+        if (page == null) {
+            show("Genre, service and collection pages come next.")
+            return
+        }
+        title.open(page)
+        screen = Screen.TITLE
+    }
 
     val samples = SamplesModel(close = { screen = Screen.HOME })
 
@@ -249,6 +271,7 @@ class AppGraph(
     private fun onScreenKey(k: Nav): Boolean {
         val used = when (screen) {
             Screen.ACCOUNTS -> accounts.onKey(k)
+            Screen.TITLE -> title.onKey(k)
             Screen.HOME -> home.onKey(k)
             Screen.SETTINGS -> settings.onKey(k)
             Screen.SAMPLES -> samples.onKey(k)

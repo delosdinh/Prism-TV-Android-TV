@@ -1,0 +1,249 @@
+package com.prismtv.tv.title
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.Title
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The parts of a title's page, top to bottom. */
+enum class TitlePart { BUTTONS, SEASONS, EPISODES, CAST, MORE, FACTS }
+
+/** The page's round buttons beside Play (the skin's: sources, trailer, watchlist, rate, watched, Watch Party). */
+enum class TitleButton(val label: String) {
+    PLAY("Play"), SOURCES("Choose a source"), TRAILER("Trailer"), WATCHLIST("Add to Watchlist"), RATE("Rate"),
+    WATCHED("Mark as watched"), PARTY("Watch Party"),
+}
+
+/**
+ * A title's page (the add-on's TitleWindow): its picture, words and buttons, then for a show its seasons and
+ * episodes, the cast and crew, More Like This and the facts. Down goes part by part, Left and Right along a row;
+ * Left and Right on the seasons change the season. OK on More Like This opens that title's page over this one; Back
+ * from a row goes to the buttons, from the buttons to the title before or out of the page.
+ */
+class TitleModel(
+    private val motion: FocusMotion,
+    private val say: (String) -> Unit,
+    private val feed: () -> Feed,
+    private val close: () -> Unit,
+) {
+    /** The titles opened, the one on show last (More Like This opens one over another). */
+    private val stack = mutableListOf<Title>()
+
+    var title by mutableStateOf<Title?>(null)
+        private set
+
+    /** True once the full details are in (the card's title shows until then). */
+    var full by mutableStateOf(false)
+        private set
+
+    var part by mutableStateOf(TitlePart.BUTTONS)
+        private set
+    var buttonAt by mutableIntStateOf(0)
+        private set
+
+    /** Per row, the focused place and the first on the screen. */
+    private val at = mutableStateMapOf<TitlePart, Int>()
+    private val first = mutableStateMapOf<TitlePart, Int>()
+
+    var season by mutableIntStateOf(1)
+        private set
+    var episodes by mutableStateOf<List<Title>>(emptyList())
+        private set
+
+    /** Changes with every title opened, so the page loads it. */
+    var opened by mutableIntStateOf(0)
+        private set
+
+    fun at(p: TitlePart): Int = at[p] ?: 0
+    fun first(p: TitlePart): Int = first[p] ?: 0
+
+    fun open(t: Title, over: Boolean = false) {
+        if (!over) stack.clear()
+        stack += t
+        show(t)
+    }
+
+    private fun show(t: Title) {
+        title = t
+        full = false
+        part = TitlePart.BUTTONS
+        buttonAt = 0
+        at.clear()
+        first.clear()
+        episodes = emptyList()
+        season = 1
+        opened++
+    }
+
+    /** The full details of the title on show, and for a show its first season's episodes. */
+    suspend fun load() {
+        val t = title ?: return
+        val source = feed()
+        val d = withContext(Dispatchers.IO) { runCatching { source.details(t) }.getOrNull() } ?: return
+        if (title?.key != t.key) return
+        title = d
+        full = true
+        if (d.kind == Kind.TV) {
+            val start = d.seasonList.firstOrNull { it.number >= 1 }?.number ?: d.seasonList.firstOrNull()?.number ?: return
+            loadSeason(start)
+        }
+    }
+
+    suspend fun loadSeason(n: Int) {
+        val t = title ?: return
+        season = n
+        val got = withContext(Dispatchers.IO) { runCatching { feed().episodes(t, n) }.getOrDefault(emptyList()) }
+        if (title?.key == t.key && season == n) {
+            episodes = got
+            at[TitlePart.EPISODES] = 0
+            first[TitlePart.EPISODES] = 0
+        }
+    }
+
+    /** The season to load next, asked for by Left and Right on the seasons (the page loads it). */
+    var wantedSeason by mutableStateOf<Int?>(null)
+
+    val buttons: List<TitleButton>
+        get() = TitleButton.entries.filter { it != TitleButton.WATCHED || title?.kind == Kind.MOVIE }
+
+    /** The rows this title has, top to bottom. */
+    val parts: List<TitlePart>
+        get() {
+            val t = title ?: return listOf(TitlePart.BUTTONS)
+            return buildList {
+                add(TitlePart.BUTTONS)
+                if (t.kind == Kind.TV && t.seasonList.isNotEmpty()) {
+                    add(TitlePart.SEASONS)
+                    add(TitlePart.EPISODES)
+                }
+                if (t.cast.isNotEmpty() || t.crew.isNotEmpty()) add(TitlePart.CAST)
+                if (t.recommendations.isNotEmpty()) add(TitlePart.MORE)
+                if (t.facts.isNotEmpty()) add(TitlePart.FACTS)
+            }
+        }
+
+    /** How many places a row has, and how many are wholly on the screen. */
+    fun size(p: TitlePart): Int {
+        val t = title ?: return 0
+        return when (p) {
+            TitlePart.BUTTONS -> buttons.size
+            TitlePart.SEASONS -> t.seasonList.size
+            TitlePart.EPISODES -> episodes.size
+            TitlePart.CAST -> (t.cast + t.crew).size
+            TitlePart.MORE -> t.recommendations.size
+            TitlePart.FACTS -> 1
+        }
+    }
+
+    private fun full(p: TitlePart): Int = when (p) {
+        TitlePart.SEASONS -> 4
+        TitlePart.EPISODES -> 5
+        TitlePart.CAST -> 9
+        TitlePart.MORE -> 9
+        else -> 99
+    }
+
+    fun onKey(k: Nav): Boolean {
+        val list = parts
+        val i = list.indexOf(part).coerceAtLeast(0)
+        when (k) {
+            Nav.UP -> if (i > 0) {
+                part = list[i - 1]
+                motion.moved(0f, -1f)
+            } else {
+                motion.bumped(0f, -1f)
+            }
+            Nav.DOWN -> if (i < list.size - 1) {
+                part = list[i + 1]
+                motion.moved(0f, 1f)
+            } else {
+                motion.bumped(0f, 1f)
+            }
+            Nav.LEFT, Nav.RIGHT -> along(if (k == Nav.LEFT) -1 else 1)
+            Nav.OK -> activate()
+            Nav.PLAY_PAUSE -> say("Playing comes in a later step.")
+            Nav.BACK -> back()
+            else -> Unit
+        }
+        return true
+    }
+
+    private fun along(way: Int) {
+        if (part == TitlePart.BUTTONS) {
+            val to = buttonAt + way
+            if (to in buttons.indices) {
+                buttonAt = to
+                motion.moved(way.toFloat(), 0f)
+            } else {
+                motion.bumped(way.toFloat(), 0f)
+            }
+            return
+        }
+        val n = size(part)
+        val to = at(part) + way
+        if (part == TitlePart.FACTS || to !in 0 until n) {
+            motion.bumped(way.toFloat(), 0f)
+            return
+        }
+        at[part] = to
+        val f = first(part)
+        val shown = full(part)
+        first[part] = when {
+            to < f -> to
+            to > f + shown - 1 -> to - shown + 1
+            else -> f
+        }
+        motion.moved(way.toFloat(), 0f)
+        if (part == TitlePart.SEASONS) title?.seasonList?.getOrNull(to)?.let { wantedSeason = it.number }
+    }
+
+    private fun activate() {
+        val t = title ?: return
+        when (part) {
+            TitlePart.BUTTONS -> when (buttons[buttonAt]) {
+                TitleButton.PLAY -> say("Playing comes in a later step.")
+                TitleButton.SOURCES -> say("Choosing a source comes with the player.")
+                TitleButton.TRAILER -> say("Trailers come in a later step.")
+                TitleButton.WATCHLIST, TitleButton.RATE, TitleButton.WATCHED -> say("This comes with the sign-ins (Trakt, Simkl and the rest).")
+                TitleButton.PARTY -> say("Watch Party comes in a later step.")
+            }
+            TitlePart.EPISODES -> say("Playing comes in a later step.")
+            TitlePart.CAST -> say("People’s pages come with Search.")
+            TitlePart.MORE -> t.recommendations.getOrNull(at(TitlePart.MORE))?.let { open(it, over = true) }
+            else -> Unit
+        }
+    }
+
+    private fun back() {
+        if (part != TitlePart.BUTTONS) {
+            part = TitlePart.BUTTONS
+            motion.moved(0f, -1f)
+            return
+        }
+        if (stack.size > 1) {
+            stack.removeAt(stack.size - 1)
+            show(stack.last())
+        } else {
+            stack.clear()
+            title = null
+            close()
+        }
+    }
+
+    /** Play's words: Play, or for a show the first episode of its first season. */
+    val playLabel: String
+        get() {
+            val t = title ?: return "Play"
+            if (t.kind != Kind.TV) return "Play"
+            val s = t.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
+            return "Play S$s E1"
+        }
+}

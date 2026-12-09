@@ -16,6 +16,12 @@ interface Feed {
 
     /** What went wrong on the last look (no key, a refused key, no network); null when all was well. */
     val trouble: TmdbTrouble? get() = null
+
+    /** A title's page: its full details (cast, crew, facts, seasons, More Like This); null when they cannot be had. */
+    suspend fun details(t: Title): Title? = null
+
+    /** A season of a show, its episodes. */
+    suspend fun episodes(show: Title, season: Int): List<Title> = emptyList()
 }
 
 /**
@@ -49,6 +55,10 @@ class TmdbFeed(
         val rows = specs.zip(filled).mapNotNull { (spec, titles) -> titles.takeIf { it.isNotEmpty() }?.let { FilledRow(spec, it) } }
         HubFeed(spot.await(), rows)
     }
+
+    override suspend fun details(t: Title): Title? = if (t.tmdb > 0) browse.details(t.kind, t.tmdb) else null
+
+    override suspend fun episodes(show: Title, season: Int): List<Title> = browse.episodes(show, season)
 
     /** The row that feeds this hub's Spotlight ("off" for none): a hub's own pick, or Watch Now's ("main"). */
     fun spotlightSource(hub: String): String {

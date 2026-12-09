@@ -1,0 +1,286 @@
+package com.prismtv.tv.ui
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.prismtv.core.browse.Credit
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.Shape
+import com.prismtv.core.browse.Title
+import com.prismtv.core.browse.Titles
+import com.prismtv.design.components.GlassButton
+import com.prismtv.design.components.PText
+import com.prismtv.design.components.glassFocus
+import com.prismtv.design.glass.LocalBackdrop
+import com.prismtv.design.glass.rememberBackdrop
+import com.prismtv.design.theme.AppleBlue
+import com.prismtv.design.theme.LocalLook
+import com.prismtv.tv.pictures.rememberPicture
+import com.prismtv.tv.title.TitleButton
+import com.prismtv.tv.title.TitleModel
+import com.prismtv.tv.title.TitlePart
+
+// The add-on's title page halved into dp (prismtv-title.xml): the words 55 in; the logo's box 105 down (300 x 85),
+// the facts 202, the synopsis 253 (400 wide), the crew 335, the buttons 366 (36 high; Play a pill, the rest round);
+// the rows start 440 down, the first peeking in; going down a row brings it up to 60 from the top.
+private val X = 55.dp
+private val LOGO_TOP = 105.dp
+private val NAME_TOP = 125.dp
+private val FACTS_TOP = 202.dp
+private val PLOT_TOP = 253.dp
+private val CREW_TOP = 335.dp
+private val BUTTONS_TOP = 366.dp
+private val PARTS_TOP = 440.dp
+private val PART_AT = 60.dp
+private val Ease = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
+
+/** Each row's height on the page. */
+private fun heightOf(p: TitlePart): Dp = when (p) {
+    TitlePart.BUTTONS -> 0.dp
+    TitlePart.SEASONS -> 40.dp
+    TitlePart.EPISODES -> 150.dp
+    TitlePart.CAST -> 150.dp
+    TitlePart.MORE -> 200.dp
+    TitlePart.FACTS -> 130.dp
+}
+
+@Composable
+fun TitleScreen(model: TitleModel) {
+    val t = model.title ?: return
+    val look = LocalLook.current
+    LaunchedEffect(model.opened) { model.load() }
+    LaunchedEffect(model.wantedSeason) { model.wantedSeason?.let { model.loadSeason(it) } }
+    val backdrop = rememberBackdrop(look.blurLevel)
+    val picture = rememberPicture(t.fanart.ifEmpty { t.landscape }, 1920)
+    Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
+        PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
+        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+            val parts = model.parts.drop(1)
+            // where each row starts, and how far the page has gone up to bring the focused one to its place
+            val tops = parts.runningFold(0.dp) { y, p -> y + heightOf(p) }
+            val at = parts.indexOf(if (model.part == TitlePart.EPISODES) TitlePart.SEASONS else model.part)
+            val lift by animateDpAsState(if (at < 0) 0.dp else PARTS_TOP + tops[at] - PART_AT, tween(380, easing = Ease), label = "lift")
+            Box(Modifier.fillMaxSize().offset(y = -lift)) {
+                TitleWords(t, model)
+                parts.forEachIndexed { i, p ->
+                    Box(Modifier.offset(y = PARTS_TOP + tops[i])) { Part(model, t, p) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TitleWords(t: Title, model: TitleModel) {
+    val logo = rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 640)
+    Box(Modifier.fillMaxSize().padding(start = X)) {
+        if (logo != null) {
+            Canvas(Modifier.offset(y = LOGO_TOP).size(300.dp, 85.dp)) { drawLogo(logo, size) }
+        } else {
+            PText(t.title, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = NAME_TOP).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
+        }
+        Row(Modifier.offset(y = FACTS_TOP).height(20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xF0E6EBF5), shadow = true)
+            t.state?.let { TagPill(it.label, Color(it.colour), Color.White) }
+            if (t.tag.isNotEmpty()) {
+                val (bg, ink) = Titles.tagPill(t.tag)
+                TagPill(t.tag, Color(bg), Color(ink))
+            }
+        }
+        if (t.plot.isNotEmpty()) {
+            PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xE6E1E7F0), Modifier.offset(y = PLOT_TOP).width(400.dp), maxLines = 4, lineHeight = 16.5.sp, shadow = true)
+        }
+        val crew = crewLine(t)
+        if (crew.isNotEmpty()) PText(crew, 12.sp, FontWeight.Normal, Color(0xCCD2D9E6), Modifier.offset(y = CREW_TOP), shadow = true)
+        Row(Modifier.offset(y = BUTTONS_TOP), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            model.buttons.forEachIndexed { i, b ->
+                val on = model.part == TitlePart.BUTTONS && i == model.buttonAt
+                if (b == TitleButton.PLAY) {
+                    GlassButton(model.playLabel, Icons.Rounded.PlayArrow, on, Modifier.widthIn(min = 100.dp), height = 36.dp, textSize = 13.5.sp)
+                } else {
+                    GlassButton(null, iconOf(b), on, Modifier.size(36.dp), height = 36.dp)
+                }
+            }
+        }
+        if (model.part == TitlePart.BUTTONS && model.buttonAt > 0) {
+            PText(model.buttons[model.buttonAt].label, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(y = BUTTONS_TOP + 44.dp), shadow = true)
+        }
+    }
+}
+
+private fun iconOf(b: TitleButton) = when (b) {
+    TitleButton.PLAY -> Icons.Rounded.PlayArrow
+    TitleButton.SOURCES -> Icons.AutoMirrored.Rounded.List
+    TitleButton.TRAILER -> Icons.Rounded.Movie
+    TitleButton.WATCHLIST -> Icons.Rounded.Add
+    TitleButton.RATE -> Icons.Rounded.StarOutline
+    TitleButton.WATCHED -> Icons.Rounded.Check
+    TitleButton.PARTY -> Icons.Rounded.Groups
+}
+
+/** The crew line: a film's director, a show's creators. */
+private fun crewLine(t: Title): String {
+    if (t.directors.isNotEmpty()) return "Directed by " + t.directors.take(2).joinToString(", ")
+    val made = t.crew.filter { it.role == "Creator" }.map { it.name }
+    return if (made.isNotEmpty()) "Created by " + made.take(2).joinToString(", ") else ""
+}
+
+@Composable
+private fun TagPill(text: String, bg: Color, ink: Color) {
+    Box(Modifier.height(15.dp).background(bg, RoundedCornerShape(50)).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+        PText(text.uppercase(), 10.sp, FontWeight.Bold, ink, letterSpacing = 0.4.sp)
+    }
+}
+
+@Composable
+private fun Part(model: TitleModel, t: Title, p: TitlePart) {
+    val lit = model.part == p
+    when (p) {
+        TitlePart.SEASONS -> Seasons(model, t, lit)
+        TitlePart.EPISODES -> CardRow(
+            "", model.episodes.map { it.copy(subtitle = listOfNotNull(it.episode?.let { e -> "E$e" }, Titles.episodeLine(it).ifEmpty { null }).joinToString(" · ")) },
+            Shape.LANDSCAPE, model.at(p), model.first(p), lit,
+        )
+        TitlePart.CAST -> People(t.cast + t.crew, model.at(p), model.first(p), lit)
+        TitlePart.MORE -> CardRow("More Like This", t.recommendations, Shape.POSTER, model.at(p), model.first(p), lit)
+        TitlePart.FACTS -> Facts(t.facts)
+        TitlePart.BUTTONS -> Unit
+    }
+}
+
+/** The seasons as tabs: the one on show in blue, the focused one white. */
+@Composable
+private fun Seasons(model: TitleModel, t: Title, lit: Boolean) {
+    val f = glassFocus(LocalLook.current.glassLook)
+    val step = 110.dp
+    val scroll by animateDpAsState(-(step * model.first(TitlePart.SEASONS)), tween(260, easing = Ease), label = "seasons")
+    Box(Modifier.fillMaxWidth().padding(start = X).offset(x = scroll)) {
+        t.seasonList.forEachIndexed { i, s ->
+            val focused = lit && i == model.at(TitlePart.SEASONS)
+            val shown = s.number == model.season
+            Box(
+                Modifier.offset(x = step * i).size(102.dp, 28.dp).clip(RoundedCornerShape(50))
+                    .then(if (focused) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom))) else if (shown) Modifier.background(Color.White.copy(alpha = 0.14f)) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                PText(
+                    "Season ${s.number}", 13.5.sp, FontWeight.SemiBold,
+                    when {
+                        focused -> f.text
+                        shown -> AppleBlue.Dark
+                        else -> Color.White.copy(alpha = 0.7f)
+                    },
+                    shadow = !focused,
+                )
+            }
+        }
+    }
+}
+
+/** A row of cards with its name (Home's cards, at Home's sizes). */
+@Composable
+private fun CardRow(name: String, titles: List<Title>, shape: Shape, at: Int, first: Int, lit: Boolean) {
+    if (titles.isEmpty()) return
+    val size = cardSize(shape)
+    val scroll by animateDpAsState(-(size.step * first), tween(260, easing = Ease), label = "cardRow")
+    Box(Modifier.fillMaxWidth()) {
+        if (name.isNotEmpty()) PText(name, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
+        Box(Modifier.offset(x = X + scroll, y = if (name.isEmpty()) 6.dp else 30.dp)) {
+            for (i in (first - 1).coerceAtLeast(0)..minOf(titles.size - 1, first + 11)) {
+                Card(titles[i], shape, 0, lit && i == at, lit, Modifier.offset(x = size.step * i))
+            }
+        }
+    }
+}
+
+/** Cast and crew: a round picture (or the initials) with the name and the part under it. */
+@Composable
+private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
+    val step = 93.dp
+    val scroll by animateDpAsState(-(step * first), tween(260, easing = Ease), label = "people")
+    Box(Modifier.fillMaxWidth()) {
+        PText("Cast & Crew", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
+        Box(Modifier.offset(x = X + scroll, y = 32.dp)) {
+            for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 11)) {
+                val c = people[i]
+                val focused = lit && i == at
+                val grow by animateFloatAsState(if (focused) 1.12f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "face")
+                val face = rememberPicture(c.thumb.takeIf { it.isNotEmpty() }, 240)
+                Column(Modifier.offset(x = step * i).width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 16.dp.toPx() else 0f; shape = CircleShape; clip = true }
+                            .size(66.dp).background(Color(0xFF3A3F4B)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (face != null) {
+                            Canvas(Modifier.fillMaxSize()) { drawCover(face, size) }
+                        } else {
+                            PText(c.name.split(' ').mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), 20.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
+                        }
+                    }
+                    PText(c.name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.85f), Modifier.padding(top = 8.dp), align = TextAlign.Center, shadow = true)
+                    PText(c.role, 11.sp, FontWeight.Normal, Color.White.copy(alpha = 0.6f), align = TextAlign.Center, shadow = true)
+                }
+            }
+        }
+    }
+}
+
+/** The facts, three to a line: what each is, and its value. */
+@Composable
+private fun Facts(facts: List<Pair<String, String>>) {
+    Column(Modifier.padding(start = X, end = X)) {
+        PText("Information", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), shadow = true)
+        facts.chunked(3).forEach { line ->
+            Row(Modifier.padding(top = 10.dp)) {
+                line.forEach { (what, value) ->
+                    Column(Modifier.width(280.dp)) {
+                        PText(what, 11.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.6f), shadow = true)
+                        PText(value, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 2, shadow = true)
+                    }
+                }
+            }
+        }
+    }
+}

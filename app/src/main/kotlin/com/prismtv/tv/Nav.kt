@@ -4,4 +4,4 @@ package com.prismtv.tv
 enum class Nav { UP, DOWN, LEFT, RIGHT, OK, BACK, MENU, PLAY_PAUSE }
 
 /** Prism TV's screens. */
-enum class Screen { HOME, SETTINGS, SAMPLES, CONTROL_CENTRE, ACCOUNTS }
+enum class Screen { HOME, SETTINGS, SAMPLES, CONTROL_CENTRE, ACCOUNTS, TITLE }

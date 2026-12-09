@@ -132,6 +132,21 @@ shot "keyboard-dark"
 fresh --es prism.action accounts --es prism.keys down,right,ok,ok
 again --es prism.keys ok,up,ok,down,down,left,left,left
 shot "keyboard-balanced"
+# A title's page (made-up titles): a film from the Spotlight's More Info, then a show, its seasons and its cast
+fresh --es prism.sample on --es prism.action home
+again --es prism.keys down,right,ok
+sleep 1.5
+shot "title-film"
+again --es prism.keys back,back
+again --es prism.keys down,right,right,ok
+sleep 1.5
+shot "title-show"
+again --es prism.keys down,right
+sleep 1.5
+shot "title-seasons"
+again --es prism.keys down,down
+sleep 1
+shot "title-cast"
 # Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
 fresh --es prism.action home
 shot "home-nokey"
