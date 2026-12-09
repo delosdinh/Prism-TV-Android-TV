@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-09T10:46:53.395Z" hostname="runnervm5g69j" time="0.007">
+<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-09T10:50:31.218Z" hostname="runnervm5g69j" time="0.008">
   <properties/>
-  <testcase name="settingsButtonOpensPrismTvSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.004"/>
+  <testcase name="settingsButtonOpensPrismTvSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.005"/>
   <testcase name="keysFollowTheSkin" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
   <testcase name="doNotDisturbAndSoundsAreSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
   <testcase name="sleepTimerStepsAndEnds" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
