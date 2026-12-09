@@ -81,17 +81,31 @@ class Tmdb(
         // the key is never part of what is kept, nor of its name
         val name = "tmdb:$path?" + q.entries.sortedBy { it.key }.joinToString("&") { "${it.key}=${it.value}" }
         val body = cache.fetch(name, ttlMs, now()) {
-            val headers = if (k.token.isNotEmpty()) mapOf("Authorization" to "Bearer ${k.token}") else emptyMap()
-            val all = if (k.token.isEmpty()) q + ("api_key" to k.apiKey) else q
-            val answer = http.get(withQuery(TMDB_API + path, all), headers)
-            trouble = when {
-                answer.status == 401 -> TmdbTrouble.KEY_REFUSED
-                answer.status == 0 -> TmdbTrouble.OFFLINE
-                else -> null
-            }
+            val answer = ask(k, path, q)
+            trouble = troubleOf(answer.status)
             if (answer.ok) answer.body else null
         }
         return parseJson(body).obj
+    }
+
+    /** One request with the key: a token in the header, else the short key in the link. */
+    private fun ask(k: TmdbKey, path: String, q: Map<String, Any?>) = http.get(
+        withQuery(TMDB_API + path, if (k.token.isEmpty()) q + ("api_key" to k.apiKey) else q),
+        if (k.token.isNotEmpty()) mapOf("Authorization" to "Bearer ${k.token}") else emptyMap(),
+    )
+
+    private fun troubleOf(status: Int): TmdbTrouble? = when (status) {
+        401 -> TmdbTrouble.KEY_REFUSED
+        0 -> TmdbTrouble.OFFLINE
+        else -> null
+    }
+
+    /** Asks TMDb once, past the kept answers, whether the key works: null when it does. */
+    fun check(): TmdbTrouble? {
+        val k = key().normal()
+        if (!k.ready) return TmdbTrouble.NO_KEY
+        val answer = ask(k, "/configuration", emptyMap())
+        return (if (answer.ok) null else troubleOf(answer.status) ?: TmdbTrouble.OFFLINE).also { trouble = it }
     }
 
     // ------------------------------------------------------------------------------------------- details

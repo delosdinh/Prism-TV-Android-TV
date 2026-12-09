@@ -16,7 +16,9 @@ import com.prismtv.core.net.Http
 import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.accounts.AccountsModel
 import com.prismtv.tv.cc.ControlCentreModel
+import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.home.HomeModel
 import com.prismtv.tv.looks.LooksModel
 import com.prismtv.tv.samples.SamplesModel
@@ -62,6 +64,8 @@ class AppGraph(
     private val clockMs: () -> Long = System::currentTimeMillis,
     /** Null (tests): Home shows the made-up titles. */
     web: Web? = null,
+    /** Runs work off the main thread and comes back to it (the activity's scope; tests run it at once). */
+    private val background: (suspend () -> Unit) -> Unit = { f -> kotlinx.coroutines.runBlocking { f() } },
 ) {
     val looks = LooksModel(store, minutesNow)
     val motion = FocusMotion()
@@ -138,6 +142,35 @@ class AppGraph(
 
     val samples = SamplesModel(close = { screen = Screen.HOME })
 
+    /** The keyboard, over whichever page asked for text. */
+    val keyboard = KeyboardModel(motion)
+
+    /** Settings › Accounts › Accounts and sync: the add-on's Accounts page. Back returns to Settings. */
+    val accounts = AccountsModel(
+        store,
+        motion,
+        say = ::show,
+        type = { keyboard.open(it) },
+        checkTmdb = { answer ->
+            val t = tmdb
+            if (t == null) {
+                answer(TmdbTrouble.OFFLINE)
+            } else {
+                background {
+                    val trouble = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.check() }
+                    answer(trouble)
+                    if (trouble == null) home.reload()
+                }
+            }
+        },
+        close = { screen = Screen.SETTINGS },
+    )
+
+    fun openAccounts() {
+        accounts.open()
+        screen = Screen.ACCOUNTS
+    }
+
     val cc = ControlCentreModel(
         store,
         motion,
@@ -200,17 +233,26 @@ class AppGraph(
             }
             return true
         }
-        val used = when (screen) {
-            Screen.HOME -> home.onKey(k)
-            Screen.SETTINGS -> settings.onKey(k)
-            Screen.SAMPLES -> samples.onKey(k)
-            Screen.CONTROL_CENTRE -> cc.onKey(k)
+        val used = when {
+            keyboard.isOpen -> keyboard.onKey(k)
+            else -> onScreenKey(k)
         }
         // a setting may have changed: the look follows at once (a LookState equal to the last changes nothing)
         settingsChanged()
         settings.notice?.let {
             show(it)
             settings.notice = null
+        }
+        return used
+    }
+
+    private fun onScreenKey(k: Nav): Boolean {
+        val used = when (screen) {
+            Screen.ACCOUNTS -> accounts.onKey(k)
+            Screen.HOME -> home.onKey(k)
+            Screen.SETTINGS -> settings.onKey(k)
+            Screen.SAMPLES -> samples.onKey(k)
+            Screen.CONTROL_CENTRE -> cc.onKey(k)
         }
         return used
     }
@@ -234,6 +276,10 @@ class AppGraph(
         } ?: lookForUpdate(automatic = false)
         AndroidCatalogue.DESIGN_SAMPLES -> {
             openSamples()
+            true
+        }
+        "accounts" -> {
+            openAccounts()
             true
         }
         else -> false

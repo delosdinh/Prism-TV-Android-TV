@@ -120,6 +120,18 @@ for look in light:light middle:balanced dark:dark; do
 done
 again --es prism.keys down,down,right
 shot "cc-circle-dark"
+# The Accounts page (Settings › Accounts), TMDb's card menu and the keyboard, in each look
+for look in light:light middle:balanced dark:dark; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.action accounts --es prism.keys down,right
+  shot "accounts-${look##*:}"
+done
+again --es prism.keys ok
+shot "accounts-menu-dark"
+again --es prism.keys ok,right,ok,ok,ok
+shot "keyboard-dark"
+fresh --es prism.action accounts --es prism.keys down,right,ok,ok
+again --es prism.keys ok,up,ok,down,down,left,left,left
+shot "keyboard-balanced"
 # Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
 fresh --es prism.action home
 shot "home-nokey"

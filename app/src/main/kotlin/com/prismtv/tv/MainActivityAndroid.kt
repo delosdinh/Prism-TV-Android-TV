@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as PrismTvApp
-        graph = AppGraph(app.store, AndroidPlatform(), web = app.web)
+        graph = AppGraph(app.store, AndroidPlatform(), web = app.web, background = { f -> lifecycleScope.launch { f() } })
         handle(intent)
         setContent {
             // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)
@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * `prism.action`: `settings` (with `prism.tab`, a section's name or `root` for the list of sections, and `prism.steps`, a slider page), `cc` (the
-     * Control Centre), `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list),
+     * Control Centre), `accounts`, `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list),
      * `prism.picture` (an int) holds one picture behind Home, `prism.sample` (`on`/`off`) Home's made-up titles.
      */
     private fun handle(intent: Intent?) {
@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
             "samples" -> graph.openSamples(extras.getInt("prism.page", 0))
             "home" -> graph.goHome()
             "cc" -> graph.openControlCentre()
+            "accounts" -> graph.openAccounts()
         }
         if (BuildConfig.DEBUG) {
             extras.getString("prism.keys")?.split(',')?.mapNotNull { k -> Nav.entries.firstOrNull { it.name.equals(k.trim(), ignoreCase = true) } }

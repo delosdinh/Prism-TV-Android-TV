@@ -114,4 +114,21 @@ class TmdbTest {
         assertTrue(Rows.load(browse, RowSpec("continue_movies", Shape.LANDSCAPE)).isEmpty())
         assertEquals(listOf("watch", "movies", "tv", "discover"), Rows.DEFAULTS.keys.toList())
     }
+
+    @Test
+    fun checkingTheKeyAsksPastTheKeptAnswers() {
+        var status = 200
+        val web = FakeWeb { HttpAnswer(status, "{}") }
+        var key = TmdbKey(apiKey = "k")
+        val tmdb = Tmdb(web, { key })
+        assertNull(tmdb.check())
+        status = 401
+        assertEquals(TmdbTrouble.KEY_REFUSED, tmdb.check())
+        status = 0
+        assertEquals(TmdbTrouble.OFFLINE, tmdb.check())
+        assertEquals(3, web.asked.size)
+        key = TmdbKey()
+        assertEquals(TmdbTrouble.NO_KEY, tmdb.check())
+        assertEquals(3, web.asked.size)
+    }
 }

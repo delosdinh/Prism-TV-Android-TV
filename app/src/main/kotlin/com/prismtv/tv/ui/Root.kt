@@ -63,14 +63,20 @@ fun PrismRoot(graph: AppGraph) {
                 AnimatedVisibility(graph.screen == Screen.SAMPLES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                     SamplesScreen(graph.samples)
                 }
+                AnimatedVisibility(graph.screen == Screen.ACCOUNTS, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+                    AccountsScreen(graph.accounts, home)
+                }
                 // The notice and the pop-up see Home's picture only where it is behind them: at Home, or under a
                 // blurred Settings background; over a Plain one or the samples they are tinted only.
                 val behind = when (graph.screen) {
                     Screen.HOME, Screen.CONTROL_CENTRE -> home
-                    Screen.SETTINGS -> home.takeIf { look.settingsBackground != SettingsBackground.PLAIN }
+                    Screen.SETTINGS, Screen.ACCOUNTS -> home.takeIf { look.settingsBackground != SettingsBackground.PLAIN }
                     else -> null
                 }
                 CompositionLocalProvider(LocalBackdrop provides behind) {
+                    AnimatedVisibility(graph.keyboard.isOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+                        KeyboardOverlay(graph.keyboard)
+                    }
                     Notice(graph.notice, graph.noticeTick)
                     graph.offer?.let { UpdatePopup(it) }
                 }
