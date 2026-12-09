@@ -65,6 +65,24 @@ shot() {
   echo "$1"
 }
 
+# API 34: the emulator went away twice when Prism TV went from Home to Settings. Narrow it down, each step checked
+# before the next: an idle emulator after start-up, Settings with no glass, Settings opened directly, then Home to
+# Settings (the step that failed). emulator-lost.txt names the first that fails.
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
+  sleep 90
+  alive || lost "probe 0: idle, 90 s after start-up"
+  fresh --es prism.set.control_style solid --es prism.action settings --es prism.tab Appearance
+  sleep 3; alive || lost "probe 1: Settings with Opaque controls (no glass)"
+  shot "probe-1-settings-solid"
+  fresh --es prism.action settings --es prism.tab Appearance
+  sleep 3; alive || lost "probe 2: Settings opened directly (glass)"
+  shot "probe-2-settings-direct"
+  fresh --es prism.action home
+  sleep 3; again --es prism.action settings --es prism.tab Appearance
+  sleep 3; alive || lost "probe 3: Home, then Settings (glass)"
+  shot "probe-3-home-then-settings"
+fi
+
 for look in light:light middle:balanced dark:dark; do
   val="${look%%:*}"
   name="${look##*:}"
