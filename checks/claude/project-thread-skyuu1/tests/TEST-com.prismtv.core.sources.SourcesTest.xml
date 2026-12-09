@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sources.SourcesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:51:24.461Z" hostname="runnervm5g69j" time="0.114">
+<testsuite name="com.prismtv.core.sources.SourcesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:55:49.073Z" hostname="runnervm5g69j" time="0.055">
   <properties/>
-  <testcase name="theSameAddonFromTwoPlacesIsAskedOnce" classname="com.prismtv.core.sources.SourcesTest" time="0.008"/>
-  <testcase name="keepsThePlaceAndResumesOnlyInTheMiddle" classname="com.prismtv.core.sources.SourcesTest" time="0.024"/>
-  <testcase name="arrangesTheBestFirstAndCamsAndNoticesLast" classname="com.prismtv.core.sources.SourcesTest" time="0.015"/>
-  <testcase name="notCachedIsNotReady" classname="com.prismtv.core.sources.SourcesTest" time="0.002"/>
-  <testcase name="asksEveryAddonForTheEpisodeAndSkipsOnesThatDoNotGiveStreams" classname="com.prismtv.core.sources.SourcesTest" time="0.028"/>
+  <testcase name="theSameAddonFromTwoPlacesIsAskedOnce" classname="com.prismtv.core.sources.SourcesTest" time="0.003"/>
+  <testcase name="keepsThePlaceAndResumesOnlyInTheMiddle" classname="com.prismtv.core.sources.SourcesTest" time="0.007"/>
+  <testcase name="arrangesTheBestFirstAndCamsAndNoticesLast" classname="com.prismtv.core.sources.SourcesTest" time="0.008"/>
+  <testcase name="notCachedIsNotReady" classname="com.prismtv.core.sources.SourcesTest" time="0.006"/>
+  <testcase name="asksEveryAddonForTheEpisodeAndSkipsOnesThatDoNotGiveStreams" classname="com.prismtv.core.sources.SourcesTest" time="0.012"/>
   <testcase name="scrobblesOnlyToTheAccountsSentTo" classname="com.prismtv.core.sources.SourcesTest" time="0.002"/>
-  <testcase name="describesWhatTheSourceListShows" classname="com.prismtv.core.sources.SourcesTest" time="0.021"/>
-  <testcase name="cleansSymbolsATvFontMayNotDraw" classname="com.prismtv.core.sources.SourcesTest" time="0.0"/>
+  <testcase name="describesWhatTheSourceListShows" classname="com.prismtv.core.sources.SourcesTest" time="0.01"/>
+  <testcase name="cleansSymbolsATvFontMayNotDraw" classname="com.prismtv.core.sources.SourcesTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

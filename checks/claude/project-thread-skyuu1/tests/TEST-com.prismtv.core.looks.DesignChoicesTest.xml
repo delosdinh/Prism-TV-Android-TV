@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.DesignChoicesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:51:23.707Z" hostname="runnervm5g69j" time="0.084">
+<testsuite name="com.prismtv.core.looks.DesignChoicesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:55:48.554Z" hostname="runnervm5g69j" time="0.054">
   <properties/>
-  <testcase name="theLaunchersFrostAndOpaque" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.021"/>
-  <testcase name="theLaunchersLiquidTint" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.0"/>
-  <testcase name="everyChoiceIsASettingInTheMenu" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.046"/>
-  <testcase name="storedSidesAreRead" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.001"/>
+  <testcase name="theLaunchersFrostAndOpaque" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.012"/>
+  <testcase name="theLaunchersLiquidTint" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.001"/>
+  <testcase name="everyChoiceIsASettingInTheMenu" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.038"/>
+  <testcase name="storedSidesAreRead" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.002"/>
   <testcase name="hisAnswerOf9December" classname="com.prismtv.core.looks.DesignChoicesTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
