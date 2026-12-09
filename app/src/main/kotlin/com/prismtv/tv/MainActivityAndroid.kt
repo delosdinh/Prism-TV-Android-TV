@@ -241,6 +241,7 @@ class MainActivity : ComponentActivity() {
             "accounts" -> graph.openAccounts()
             "search" -> graph.openSearch()
             "upcoming" -> graph.openUpcoming()
+            "edit_home" -> graph.openEditHome(extras.getString("prism.tab"))
         }
         if (BuildConfig.DEBUG) {
             // prism.keys: keys in order; "hold" is OK held (a card's menu)

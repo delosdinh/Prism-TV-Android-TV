@@ -73,7 +73,7 @@ class TmdbFeed(
 
     override suspend fun hub(id: String): HubFeed = coroutineScope {
         val spot = async { spotlight(id) }
-        val specs = Rows.DEFAULTS[id].orEmpty().filter { !it.hidden }
+        val specs = HomeLayout.read(setting(HomeLayout.ID))[id].orEmpty().filter { !it.hidden }
         val gate = Semaphore(4)
         val filled = specs.map { spec ->
             async {

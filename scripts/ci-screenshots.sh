@@ -194,6 +194,18 @@ for look in dark:dark light:light; do
   sleep 0.6
   shot "menu-card-${look##*:}"
 done
+# Edit Home: Movies' rows in Dark and Light, a row picked up and moved, a row's options (OK held)
+for look in dark:dark light:light; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.action edit_home --es prism.tab movies --es prism.keys down
+  sleep 1
+  shot "edit-home-${look##*:}"
+done
+again --es prism.keys ok,down
+sleep 0.6
+shot "edit-home-moving"
+again --es prism.keys ok,hold
+sleep 0.6
+shot "edit-home-menu"
 # The Upcoming calendar (made-up titles): the days in Dark and Light, a day's "+N more" focused, its whole-day list
 for look in dark:dark light:light; do
   fresh --es prism.set.appearance "${look%%:*}" --es prism.sample on --es prism.action upcoming

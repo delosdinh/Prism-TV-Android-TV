@@ -62,6 +62,7 @@ import com.prismtv.core.browse.CardMenus
 import com.prismtv.core.browse.CardState
 import com.prismtv.core.browse.MenuDo
 import com.prismtv.core.browse.MenuRow
+import com.prismtv.core.browse.HomeLayout
 import com.prismtv.core.browse.Title
 import com.prismtv.core.sync.HiddenRows
 import com.prismtv.core.sync.MediaRef
@@ -218,6 +219,10 @@ class AppGraph(
 
     fun tmdbKey(): TmdbKey = TmdbKey(store[AndroidCatalogue.TMDB_KEY], store[AndroidCatalogue.TMDB_TOKEN]).normal()
 
+    init {
+        SampleFeed.layoutText = { store[HomeLayout.ID] }
+    }
+
     private fun feed(): Feed = if (sampleTitles) SampleFeed else tmdbFeed ?: SampleFeed
 
     /** What Home's titles depend on: when it changes, Home loads them again. */
@@ -289,6 +294,19 @@ class AppGraph(
         close = { screen = Screen.HOME },
         background = background,
     )
+
+    /** Edit Home (Settings › Home › Edit Home rows): Back returns to Settings. */
+    val editHome = com.prismtv.tv.edit.EditHomeModel(
+        store, motion,
+        menu = { rows, heading, at -> pop.show(rows, heading = heading, at = at) },
+        changed = { settingsChanged() },
+        close = { screen = Screen.SETTINGS },
+    )
+
+    fun openEditHome(hub: String? = null) {
+        editHome.open(hub)
+        screen = Screen.EDIT_HOME
+    }
 
     fun openUpcoming() {
         trail.clear()
@@ -619,7 +637,7 @@ class AppGraph(
     }?.takeIf { (t, _) -> t.kind == Kind.MOVIE || t.kind == Kind.TV || t.kind == Kind.EPISODE }
 
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
-    fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen && heldCard() != null
+    fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null)
 
     /**
      * OK held (550 ms, the launcher's long press): the card's menu, as the add-on's (kodi_items.py on Home's and the
@@ -627,6 +645,10 @@ class AppGraph(
      * one: OK then does what it always does.
      */
     fun onHold(): Boolean {
+        if (screen == Screen.EDIT_HOME && !pop.isOpen) {
+            editHome.onHold()
+            return true
+        }
         val (t, page) = heldCard() ?: return false
         val state = cardState(t)
         val rows = if (page) {
@@ -1385,6 +1407,7 @@ class AppGraph(
             Screen.PLAYER -> player.onKey(k)
             Screen.PARTY -> party.onKey(k)
             Screen.UPCOMING -> upcoming.onKey(k)
+            Screen.EDIT_HOME -> editHome.onKey(k)
         }
         return used
     }
@@ -1429,6 +1452,10 @@ class AppGraph(
         "addon_links_menu" -> {
             openAccounts()
             accounts.openCard("addons")
+            true
+        }
+        "edit_home" -> {
+            openEditHome()
             true
         }
         "source_addons" -> {
@@ -1541,6 +1568,6 @@ class AppGraph(
         const val MAX_TRAIL = 24
 
         /** The settings that change Home's titles besides the key. */
-        val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count")
+        val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count", HomeLayout.ID)
     }
 }

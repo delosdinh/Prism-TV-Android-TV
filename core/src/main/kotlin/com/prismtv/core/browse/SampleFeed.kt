@@ -41,12 +41,15 @@ object SampleFeed : Feed {
         )
     }
 
+    /** Edit Home's layout (the app's settings store sets it; the defaults until then). */
+    @Volatile var layoutText: () -> String = { "" }
+
     /** The three titles over the app's own pictures that Home shows until a key is added. */
     val spotlight: List<Title> = (0 until 3).map { title(it) }
 
     override suspend fun hub(id: String): HubFeed {
         // every row filled, also those that need an account: the pictures show what Home will look like
-        val specs = Rows.DEFAULTS[id].orEmpty().filter { !it.hidden }
+        val specs = HomeLayout.read(layoutText())[id].orEmpty().filter { !it.hidden }
         val rows = specs.mapIndexed { r, spec ->
             val start = r * 5
             val made = tiles(spec.id) ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) }

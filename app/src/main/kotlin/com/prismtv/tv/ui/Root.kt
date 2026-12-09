@@ -89,6 +89,9 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         AnimatedVisibility(graph.screen == Screen.SOURCES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                             SourcesScreen(graph.sources, home)
                         }
+                        AnimatedVisibility(graph.screen == Screen.EDIT_HOME, enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
+                            EditHomeScreen(graph.editHome, home)
+                        }
                         AnimatedVisibility(graph.screen == Screen.UPCOMING, enter = fadeIn(tween(180)), exit = fadeOut(tween(140))) {
                             UpcomingScreen(graph.upcoming, home)
                         }
