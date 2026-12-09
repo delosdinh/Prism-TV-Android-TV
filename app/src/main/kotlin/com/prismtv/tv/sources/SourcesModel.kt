@@ -54,6 +54,11 @@ class SourcesModel(
     /** OK on a source: [list] is the sources in the order shown, [at] the one chosen. */
     private val play: (PlayItem, List<Source>, Int) -> Unit,
     private val close: () -> Unit,
+    /** The list's order (the add-on's, with what played last time and the servers that failed lately). */
+    private val order: (PlayItem, List<Source>) -> List<Source> = { _, l -> Sources.arrange(l) },
+    /** Sort by (setting source_sort): its value, and a change of it. */
+    private val sort: () -> String = { "recommended" },
+    private val setSort: (String) -> Unit = {},
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -102,7 +107,13 @@ class SourcesModel(
     val summary: String
         get() {
             val n = all.map { addonOf(it) }.distinct().size
-            return if (all.isEmpty()) "" else "$n add-on${if (n == 1) "" else "s"}  ·  ${all.size} sources  ·  best first"
+            val how = when (sort()) {
+                "size" -> "largest first"
+                "quality" -> "by quality"
+                "addon" -> "in add-on order"
+                else -> "best first"
+            }
+            return if (all.isEmpty()) "" else "$n add-on${if (n == 1) "" else "s"}  ·  ${all.size} sources  ·  $how"
         }
 
     val filterLabel: String get() = if (filter == "all") "Filters" else "Filters  ·  " + (Sources.FILTERS.toMap()[filter] ?: filter)
@@ -140,7 +151,7 @@ class SourcesModel(
                 found == null -> empty = "No add-ons to ask. Add your add-ons on the Add-ons card (Settings › Accounts › Accounts and sync), or sign in to Nuvio or Stremio."
                 found.none { it.answered } -> empty = "No add-on answered. Check the box’s network, or your add-on links."
                 else -> {
-                    fill(Sources.arrange(found.flatMap { it.sources }))
+                    fill(order(p, found.flatMap { it.sources }))
                     if (all.isEmpty()) empty = "No sources found for this."
                 }
             }
@@ -245,8 +256,19 @@ class SourcesModel(
                 zone = if (shown.isNotEmpty()) SourcesZone.LIST else SourcesZone.FILTER
             }
         }
+        // Sort by (the add-on's Filters menu): each OK moves to the next order, kept in Settings › Sources
+        val now = sort()
+        val sorts = Sources.SORTS
+        val next = sorts[(sorts.indexOfFirst { it.first == now }.coerceAtLeast(0) + 1) % sorts.size]
+        val sortRow = CardAction("Sort by: " + (sorts.toMap()[now] ?: "Recommended") + "  ›") {
+            setSort(next.first)
+            item?.let { all = order(it, all) }
+            at = 0
+            first = 0
+            zone = if (shown.isNotEmpty()) SourcesZone.LIST else SourcesZone.FILTER
+        }
         menuAt = rows.indexOfFirst { it.label.startsWith("✓") }.coerceAtLeast(0)
-        menu = rows
+        menu = rows + sortRow
     }
 
     private fun leave() {

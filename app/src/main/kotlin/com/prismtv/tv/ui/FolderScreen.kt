@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -115,7 +116,7 @@ private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
     val step = 115.dp
     val scroll by animateDpAsState(-(step * first), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "people")
     Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
-        for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) {
+        for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) key(i) {
             val p = people[i]
             val focused = lit && i == at
             val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, LocalLook.current.focusSway), label = "face")

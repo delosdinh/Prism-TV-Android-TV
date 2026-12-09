@@ -35,6 +35,7 @@ import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import com.prismtv.tv.sources.SourcesModel
 import com.prismtv.core.browse.Kind
+import com.prismtv.core.net.str
 import com.prismtv.core.browse.Title
 import com.prismtv.tv.home.HomeModel
 import com.prismtv.tv.looks.LooksModel
@@ -324,6 +325,51 @@ class AppGraph(
         }
     }
 
+    /** Servers that didn't answer lately (15 minutes) and files found not cached lately (6 hours): host or file -> until. */
+    private val silentHosts = HashMap<String, Long>()
+    private val notReady = HashMap<String, Long>()
+
+    /** Where the version played last is kept: per show (the next episode plays the same kind), or per film. */
+    private fun rememberKey(p: PlayItem) = if (p.isEpisode || p.title.kind == Kind.TV) "remember_tv_${p.title.tmdb}" else "remember_movie_${p.title.tmdb}"
+
+    private fun remembered(p: PlayItem): Sources.Remembered? {
+        val o = accountsData.keep.json(rememberKey(p))
+        if (o.isEmpty()) return null
+        val profile = o.filterKeys { it.startsWith("p_") }.map { (k, v) -> k.removePrefix("p_") to v.str }.toMap()
+        return Sources.Remembered(o["filename"].str, o["binge_group"].str, profile)
+    }
+
+    /** Kept after a source starts playing: the next episode (or the film again) prefers it. */
+    fun rememberSource(p: PlayItem, s: Source) {
+        val r = Sources.remember(s)
+        accountsData.keep.putJson(rememberKey(p), mapOf("filename" to r.filename, "binge_group" to r.bingeGroup) + r.profile.mapKeys { "p_" + it.key })
+    }
+
+    /** The second language when its sources come straight after the top pick (Settings › Languages), else null. */
+    private fun secondFirst(): String? {
+        val second = store["lang_second"]
+        return if (second.isEmpty() || second == "none" || store["lang_second_first"] == "false") null else second
+    }
+
+    /** The add-on's order (player._play): failed servers and not-ready files marked, the last version first, sorted. */
+    private fun orderSources(p: PlayItem, list: List<Source>): List<Source> {
+        val now = clockMs()
+        silentHosts.values.removeAll { it < now }
+        notReady.values.removeAll { it < now }
+        val marked = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
+        return Sources.arrange(Sources.preferRemembered(marked, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
+    }
+
+    /** A source whose server didn't answer: last in the list for 15 minutes. */
+    fun sourceSilent(s: Source) {
+        Sources.hostOf(s.stream.url).takeIf { it.isNotEmpty() }?.let { silentHosts[it] = clockMs() + 15 * 60_000L }
+    }
+
+    /** A source the debrid service hasn't got yet (its "downloading" clip played): not cached for 6 hours. */
+    fun sourceNotReady(s: Source) {
+        Sources.fileMark(s).takeIf { it.isNotEmpty() }?.let { notReady[it] = clockMs() + 6 * 3_600_000L }
+    }
+
     /** The source list, over the title's page. */
     val sources = SourcesModel(
         motion,
@@ -332,6 +378,9 @@ class AppGraph(
         find = ::findSources,
         play = { p, list, at -> startPlaying(p, list, at, fallBack = false, from = Screen.SOURCES) },
         close = { screen = Screen.TITLE },
+        order = ::orderSources,
+        sort = { store["source_sort"].ifEmpty { "recommended" } },
+        setSort = { store["source_sort"] = it },
     )
 
     /** Where Back from the player goes: the source list, or the title's page (Play the first source). */
@@ -349,6 +398,9 @@ class AppGraph(
         },
         close = { screen = playerFrom },
         clock = clockMs,
+        played = ::rememberSource,
+        notReady = ::sourceNotReady,
+        silent = ::sourceSilent,
     )
 
     private var playAsk = 0
@@ -369,7 +421,7 @@ class AppGraph(
         worker.launch {
             val found = io {
                 val l = addonLinks.forStreams()
-                if (l.isEmpty()) emptyList() else Sources.arrange(findSources(l, p).flatMap { it.sources })
+                if (l.isEmpty()) emptyList() else orderSources(p, findSources(l, p).flatMap { it.sources })
             }
             if (ask != playAsk || screen != from) return@launch
             if (found.isEmpty()) {

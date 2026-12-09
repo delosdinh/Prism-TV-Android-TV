@@ -29,8 +29,8 @@ import com.prismtv.core.play.Engine
  * Dolby Vision: the box's Dolby Vision decoder plays it when it has one for the video's profile (and Media3 already
  * plays profile 8's HDR10 picture when the TV cannot show Dolby Vision). Where the box has no decoder for the
  * profile, profiles 7 (UHD Blu-ray remuxes) and 8 play their HDR10 base layer on the box's HEVC decoder, as Kodi does
- * on the Shield. Profile 5 has no HDR10 picture inside: without a decoder for it the colours would be wrong (green and
- * purple), so it is refused in plain words.
+ * on the Shield. Profile 5 has no HDR10 picture inside: it always goes to a Dolby Vision decoder; on a box with none
+ * the colours would be wrong (green and purple), so it is refused in plain words.
  */
 @OptIn(markerClass = [UnstableApi::class])
 class ExoEngine(context: Context) : Engine {
@@ -40,10 +40,17 @@ class ExoEngine(context: Context) : Engine {
         .setReadTimeoutMs(30_000)
         .setAllowCrossProtocolRedirects(true)
 
+    /**
+     * Profile 5 found on the plain HEVC decoder of a box that has a Dolby Vision one: played again with the Dolby
+     * Vision decoders only. (Media3 ranks decoders by the levels they list, and counts any Dolby Vision as HEVC Main 10
+     * on an HEVC decoder, so a Dolby decoder that lists fewer levels can come second.)
+     */
+    @Volatile private var dolbyOnly = false
+
     /** The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8). */
     private val selector = MediaCodecSelector { mime, secure, tunnel ->
         val own = MediaCodecUtil.getDecoderInfos(mime, secure, tunnel)
-        if (mime != MimeTypes.VIDEO_DOLBY_VISION) {
+        if (mime != MimeTypes.VIDEO_DOLBY_VISION || (dolbyOnly && own.isNotEmpty())) {
             own
         } else {
             val names = own.map { it.name }.toSet()
@@ -87,7 +94,9 @@ class ExoEngine(context: Context) : Engine {
             override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
             override fun onPlaybackStateChanged(playbackState: Int) = tell()
             override fun onPlayerError(error: PlaybackException) {
-                listener?.failed(words(error))
+                val unreachable = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                listener?.failed(words(error), unreachable)
             }
         })
     }
@@ -111,17 +120,29 @@ class ExoEngine(context: Context) : Engine {
     /** Dolby Vision decoded as Dolby Vision (true), as its HDR10 base layer (false), or not known yet (null). */
     private fun dvDecoded(): Boolean? = if (decoder.isEmpty()) null else decoder in dolbyDecoders
 
-    /** Profile 5 on a decoder that is not Dolby Vision's: stopped before its wrong colours show. */
+    /**
+     * Profile 5 on a decoder that is not Dolby Vision's: played again on the box's Dolby Vision decoder when it has
+     * one, else stopped before its wrong colours show.
+     */
     private fun checkDolbyVision() {
-        if (dvProfile(videoFormat) == 5 && dvDecoded() == false) {
-            player.stop()
-            listener?.failed("This box can’t show this source’s Dolby Vision (profile 5): its colours would be wrong. Choose another source (HDR10, or Dolby Vision from a Blu-ray).")
+        if (dvProfile(videoFormat) != 5 || dvDecoded() != false) return
+        val item = player.currentMediaItem
+        if (dolbyDecoders.isNotEmpty() && !dolbyOnly && item != null) {
+            dolbyOnly = true
+            val at = player.currentPosition
+            decoder = ""
+            player.setMediaItem(item, at)
+            player.prepare()
+            return
         }
+        player.stop()
+        listener?.failed("This box has no Dolby Vision decoder for profile 5, so its colours would be wrong. Choose another source (HDR10, or Dolby Vision from a Blu-ray).")
     }
 
     override fun open(url: String, headers: Map<String, String>, startMs: Long) {
         videoFormat = null
         decoder = ""
+        dolbyOnly = false
         web.setDefaultRequestProperties(headers)
         player.setMediaItem(MediaItem.fromUri(url), startMs.coerceAtLeast(0))
         player.prepare()

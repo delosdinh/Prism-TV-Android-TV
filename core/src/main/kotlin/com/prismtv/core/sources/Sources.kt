@@ -39,6 +39,14 @@ data class Source(
     val usenet: Boolean = false,
     /** Dolby Vision profile 7 (a Blu-ray's two layers): many boxes play only its HDR10 base. */
     val dv7: Boolean = false,
+    /** A hybrid release (a Remux's picture with another's HDR): ranked as a Remux. */
+    val hybrid: Boolean = false,
+    /** The audio languages its name and description name (Languages.audioIn), in the order found. */
+    val langs: List<String> = emptyList(),
+    /** Its server didn't answer a moment ago: last, and said so. */
+    val silent: Boolean = false,
+    /** The version played last time (or the one most like it): straight after the suggestion. */
+    val remembered: Boolean = false,
 ) {
     val quality: String get() = when {
         resolution >= 2160 -> "4K"
@@ -97,10 +105,12 @@ data class Source(
     /** The suggested order, most important first (sources.score, his list of 16 Nov 2026). */
     val score: List<Double>
         get() {
+            // a direct link (no cached / not cached mark) plays now, the same as a cached one
             val direct = cached == null && stream.url.isNotEmpty()
-            val playable = if (cam) 0.0 else if (cached == true || direct) 2.0 else 0.0
-            val src = (SOURCE_RANK[source] ?: 0.0)
-            val picture = if (dv) 2.0 else if (hdr10plus) 1.5 else if (hdr) 1.0 else 0.0
+            val playable = if (cam || silent) 0.0 else if (cached == true || direct) 2.0 else if (cached == null) 1.0 else 0.0
+            val src = (SOURCE_RANK[source] ?: 0.0).let { if (hybrid) maxOf(it, 4.0) else it }
+            // Dolby Vision profile 7 first (its full enhancement layer), then other Dolby Vision, HDR10+, HDR
+            val picture = if (dv) (if (dv7) 3.0 else 2.0) else if (hdr10plus) 1.5 else if (hdr) 1.0 else 0.0
             val sound = if ("DTS:X" in audio) 2.0 else if (atmos) 1.0 else 0.0
             val ch = when (channels) {
                 "7.1" -> 2.0
@@ -110,7 +120,7 @@ data class Source(
             val gb = bytes / GB.toDouble()
             // size counts in steps of a quarter (a clearly larger file wins), then exactly as the last word
             val step = if (gb >= 1) (ln(gb) / ln(1.25)).toInt().toDouble() else -1.0
-            return listOf(playable, RES_RANK[resolution] ?: 0.0, src, step, picture, ch, sound, Math.round(gb * 100) / 100.0)
+            return listOf(playable, RES_RANK[resolution] ?: 0.0, src, step, if (imax) 1.0 else 0.0, picture, ch, sound, Math.round(gb * 100) / 100.0)
         }
 
     companion object {
@@ -177,7 +187,7 @@ object Sources {
     private val TEN_BIT = rx("""\b(10[ .-]?bit|hi10p?)\b""")
     private val IMAX = rx("""\bimax\b""")
     private val USENET = rx("""\b(usenet|nzb|easynews)\b""")
-    private val DV7 = rx("""\b(dv|dovi)[ .-]?(p|profile[ .-]?)7\b|\bprofile[ .-]?7\b|\bfel\b""")
+    private val DV7 = rx("""\b(dv|dovi|dolby[ .-]?vision)[ .-]?(p|profile[ .-]?)?0?7\b|\bdv7\b|\bp7\b|\b(fel|mel)\b""")
     private val MULTI = rx("""\b(multi(?![ .-]?sub)|dual[ .-]?audio)\b""")
 
     /** Symbols a TV font may not draw (emoji, flags, dingbats), and the separators they leave behind. */
@@ -219,12 +229,14 @@ object Sources {
         val channels = CHANNELS.findAll(text).map { it.groupValues[1] + "." + it.groupValues[2] }.maxOrNull() ?: ""
         // "not cached" has the word cached in it: the not-ready marks are looked for first
         val cached = if (UNCACHED.containsMatchIn(raw)) false else if (CACHED.containsMatchIn(raw)) true else null
-        val dv = DV.containsMatchIn(text)
+        val dv7 = DV7.containsMatchIn(text)
+        val dv = DV.containsMatchIn(text) || dv7
+        val langs = Languages.audioIn(s.name, s.description, s.filename)
         val hdr10p = HDR10P.containsMatchIn(text)
         val hybrid = HYBRID.containsMatchIn(text)
         val two = audio.take(2)
         val codec = CODEC.firstOrNull { it.second.containsMatchIn(text) }?.first ?: ""
-        val multi = MULTI.containsMatchIn(text)
+        val multi = langs.size >= 2 || MULTI.containsMatchIn(text)
         val tags = buildList {
             if (source.isNotEmpty()) add((if (hybrid) "Hybrid " else "") + SOURCE_NAMES.getValue(source))
             when {
@@ -242,8 +254,8 @@ object Sources {
             audio = two, channels = channels, atmos = two.any { "Atmos" in it || it == "DTS:X" }, codec = codec, cached = cached,
             service = SERVICES.firstOrNull { it.second.containsMatchIn(raw) }?.first ?: "", bytes = bytes, multiAudio = multi,
             release = clean(s.filename).ifEmpty { clean(s.description).substringBefore('\n') }, tags = tags,
-            tenBit = TEN_BIT.containsMatchIn(text), imax = IMAX.containsMatchIn(text), usenet = USENET.containsMatchIn(raw),
-            dv7 = dv && DV7.containsMatchIn(text),
+            tenBit = TEN_BIT.containsMatchIn(text), imax = IMAX.containsMatchIn(text), usenet = USENET.containsMatchIn(raw + " " + s.addon),
+            dv7 = dv7, hybrid = hybrid, langs = langs,
         )
     }
 
@@ -273,15 +285,130 @@ object Sources {
         a.order.compareTo(b.order)
     }
 
+    /** The Sort by choices (sources.SORTS; setting source_sort). */
+    val SORTS = listOf("recommended" to "Recommended", "size" to "Size", "quality" to "Quality", "addon" to "Add-on order")
+
+    private val BY_QUALITY = Comparator<Source> { a, b ->
+        val x = a.score
+        val y = b.score
+        for (i in 1 until x.size) {
+            val c = y[i].compareTo(x[i])
+            if (c != 0) return@Comparator c
+        }
+        0
+    }
+
     /**
-     * The list in the recommended order (sources.arrange): the best first; an entry with neither a resolution nor a
-     * size (a notice, a bare link) at the very end; a cam never ahead of a real copy.
+     * The list (sources.arrange): filtered, then sorted. Recommended: the suggested (best) source first, the one played
+     * last time straight after it, then the sources with audio in the [second] language, then the rest; an entry with
+     * neither a resolution nor a size (a notice, a bare link) at the very end, unless it has the second language.
      */
-    fun arrange(all: List<Source>, filter: String = "all"): List<Source> {
+    fun arrange(all: List<Source>, filter: String = "all", sort: String = "recommended", second: String? = null): List<Source> {
         val shown = all.filter { matches(it, filter) }
-        val vague = shown.filter { it.resolution == 0 && it.bytes == 0L }
-        val firm = if (vague.size < shown.size) shown - vague.toSet() else shown
-        return firm.sortedWith(BY_SCORE) + if (firm === shown) emptyList() else vague.sortedBy { it.order }
+        when (sort) {
+            "size" -> return shown.sortedByDescending { it.bytes }
+            "quality" -> return shown.sortedWith(BY_QUALITY)
+            "addon" -> return shown.sortedBy { it.order }
+        }
+        val vague = shown.filter { it.resolution == 0 && it.bytes == 0L && !(second != null && second in it.langs) }
+        if (vague.isNotEmpty() && vague.size < shown.size) {
+            return arrange(shown - vague.toSet(), "all", sort, second) + vague.sortedBy { it.order }
+        }
+        val byScore = shown.sortedWith(BY_SCORE)
+        val head = byScore.take(1)
+        val rest = byScore.drop(1).sortedBy { if (it.remembered) 0 else 1 }
+        if (second != null && byScore.size > 2) {
+            return head + rest.filter { second in it.langs } + rest.filter { second !in it.langs }
+        }
+        return head + rest
+    }
+
+    /**
+     * Settings-level filters (always applied: no cams unless asked, no Dolby Vision when hidden, nothing under the
+     * lowest resolution), then the recommended order (sources.apply_filters).
+     */
+    fun applyFilters(all: List<Source>, hideCam: Boolean = true, hideDv: Boolean = false, minResolution: Int = 0, second: String? = null): List<Source> =
+        arrange(
+            all.filter { !(hideCam && it.cam) && !(hideDv && it.dv) && !(it.resolution in 1 until minResolution) },
+            second = second,
+        )
+
+    /** The server a link points at ("" when it isn't a web link). */
+    fun hostOf(url: String): String = Regex("^https?://([^/|?#]+)", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)?.lowercase() ?: ""
+
+    /** What a source's file is known by between searches: its file name, else the end of its link. */
+    fun fileMark(s: Source): String = s.stream.filename.ifEmpty { s.stream.url.substringBefore('?').substringAfterLast('/') }
+
+    /** Sources on a server that just failed to answer go to the end and say so (sources.mark_silent). */
+    fun markSilent(all: List<Source>, hosts: Set<String>): List<Source> =
+        all.map { s -> (hostOf(s.stream.url) in hosts).let { if (it != s.silent) s.copy(silent = it) else s } }
+
+    /** Sources the debrid service answered with its "downloading" clip lately are not cached (sources.mark_not_ready). */
+    fun markNotReady(all: List<Source>, marks: Set<String>): List<Source> =
+        if (marks.isEmpty()) all else all.map { s -> if (fileMark(s) in marks && s.cached != false) s.copy(cached = false) else s }
+
+    /**
+     * True when what started playing is far too short to be the title: the debrid service's "not cached yet,
+     * downloading" clip. Judged only when the title's running time is known and at least 20 minutes.
+     */
+    fun isPlaceholder(totalSeconds: Double, runtimeMinutes: Int): Boolean =
+        runtimeMinutes >= 20 && totalSeconds > 0 && totalSeconds < minOf(300.0, runtimeMinutes * 60 * 0.25)
+
+    /** The release group at the end of a file name ("...H265-FRQC.mkv" -> "frqc"), or "". */
+    fun releaseGroup(s: Source): String {
+        val name = s.stream.filename.trim().replace(Regex("\\.(mkv|mp4|avi|m4v|ts|webm)$", RegexOption.IGNORE_CASE), "")
+        return Regex("-([A-Za-z0-9]{2,12})$").find(name)?.groupValues?.get(1)?.lowercase() ?: ""
+    }
+
+    /**
+     * What kind of source this is: add-on, debrid service, resolution, Remux / WEB-DL, Dolby Vision / HDR, codec,
+     * release group and main audio (sources.profile). The next episode plays from the source most like it.
+     */
+    fun profile(s: Source): Map<String, String> = mapOf(
+        "addon" to s.stream.addon, "service" to s.service, "resolution" to s.resolution.toString(), "source" to s.source,
+        "dv" to (if (s.dv) "1" else ""), "hdr" to (if (s.hdr) "1" else ""), "codec" to s.codec, "group" to releaseGroup(s),
+        "lead_audio" to s.audio.firstOrNull().orEmpty(),
+    )
+
+    /** What is kept about the source that played (sources.remember): its file, its binge group and its kind. */
+    data class Remembered(val filename: String, val bingeGroup: String, val profile: Map<String, String>)
+
+    fun remember(s: Source) = Remembered(s.stream.filename, s.stream.bingeGroup, profile(s))
+
+    private val WEIGHTS = mapOf("addon" to 2, "service" to 2, "source" to 3, "dv" to 2, "hdr" to 1, "codec" to 1, "group" to 4, "lead_audio" to 1)
+
+    /** How alike a source is to the remembered kind; 0 when it isn't the same resolution or can't play now. */
+    private fun likeness(s: Source, wanted: Map<String, String>): Int {
+        val mine = profile(s)
+        if (mine["resolution"] != wanted["resolution"] || s.cached == false || s.cam) return 0
+        return 1 + WEIGHTS.entries.sumOf { (k, w) -> if (!mine[k].isNullOrEmpty() && mine[k] == wanted[k]) w else 0 } +
+            listOf("dv", "hdr").count { mine[it].isNullOrEmpty() && wanted[it].isNullOrEmpty() }
+    }
+
+    /**
+     * The version played last time first: the same file, else the same binge group, else the source most like it (the
+     * same resolution and most of the rest) (sources.prefer_remembered).
+     */
+    fun preferRemembered(all: List<Source>, kept: Remembered?): List<Source> {
+        if (kept == null || all.isEmpty()) return all
+        for (value in listOf(kept.filename to { s: Source -> s.stream.filename }, kept.bingeGroup to { s: Source -> s.stream.bingeGroup })) {
+            if (value.first.isEmpty()) continue
+            val i = all.indexOfFirst { value.second(it) == value.first }
+            if (i >= 0) return listOf(all[i].copy(remembered = true)) + all.filterIndexed { j, _ -> j != i }
+        }
+        if (kept.profile.isEmpty()) return all
+        // the best likeness, the earliest on a tie
+        var best = -1
+        var bestScore = 0
+        all.forEachIndexed { i, s ->
+            val l = likeness(s, kept.profile)
+            if (l > bestScore) {
+                best = i
+                bestScore = l
+            }
+        }
+        if (best < 0 || bestScore < 6) return all
+        return listOf(all[best].copy(remembered = true)) + all.filterIndexed { j, _ -> j != best }
     }
 
     /** One add-on's answer: its name, its streams, and whether it answered at all. */

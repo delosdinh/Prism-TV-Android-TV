@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,7 +84,9 @@ internal fun HomeRow(
         Box(Modifier.offset(x = LIST_X + CARD_X + scroll, y = 33.dp)) {
             val from = (firstAt - 1).coerceAtLeast(0)
             val to = minOf(row.titles.size - 1, firstAt + HOME_FULL_MAX + 1)
-            for (i in from..to) {
+            // keyed by place in the row: each card keeps its own grow, shrink and tilt as the row scrolls (unkeyed, the
+            // same slot stayed focused while the row moved under it, so the card that came in never grew or leaned)
+            for (i in from..to) key(i) {
                 val t = row.titles[i]
                 val focused = lit && i == cardAt
                 // the cards beside a grown wide card stand aside for it (gen_skin.ROOM)
@@ -124,7 +127,7 @@ internal fun Card(
         Box(
             Modifier
                 .size(size.w, size.h)
-                .wobble(w, shift = 5f, tilt = 6f, bump = 7f)
+                .wobble(w)
                 .graphicsLayer {
                     scaleX = grow
                     scaleY = grow

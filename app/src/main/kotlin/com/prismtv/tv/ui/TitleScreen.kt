@@ -12,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,9 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,6 +65,9 @@ import com.prismtv.design.components.glassFocus
 import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
 import com.prismtv.design.glass.rememberBackdrop
+import com.prismtv.design.motion.growSpec
+import com.prismtv.design.motion.rememberWobble
+import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.AppleBlue
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
@@ -88,7 +94,7 @@ private val Ease = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 private fun heightOf(p: TitlePart): Dp = when (p) {
     TitlePart.BUTTONS -> 0.dp
     TitlePart.SEASONS -> 40.dp
-    TitlePart.EPISODES -> 150.dp
+    TitlePart.EPISODES -> 250.dp
     TitlePart.CAST -> 150.dp
     TitlePart.MORE -> 200.dp
     TitlePart.FACTS -> 130.dp
@@ -200,10 +206,7 @@ private fun Part(model: TitleModel, t: Title, p: TitlePart) {
     val lit = model.part == p
     when (p) {
         TitlePart.SEASONS -> Seasons(model, t, lit)
-        TitlePart.EPISODES -> CardRow(
-            "", model.episodes.map { it.copy(subtitle = listOfNotNull(it.episode?.let { e -> "E$e" }, Titles.episodeLine(it).ifEmpty { null }).joinToString(" · ")) },
-            Shape.LANDSCAPE, model.at(p), model.first(p), lit,
-        )
+        TitlePart.EPISODES -> Episodes(model, lit)
         TitlePart.CAST -> People(t.cast + t.crew, model.at(p), model.first(p), lit)
         TitlePart.MORE -> CardRow("More Like This", t.recommendations, Shape.POSTER, model.at(p), model.first(p), lit)
         TitlePart.FACTS -> Facts(t.facts)
@@ -240,6 +243,94 @@ private fun Seasons(model: TitleModel, t: Title, lit: Boolean) {
     }
 }
 
+/** The episode cards' size and spacing (prismtv-title.xml list 310: 450 px apart, the still 420 x 236 px). */
+private val EP_W = 210.dp
+private val EP_H = 118.dp
+private val EP_STEP = 225.dp
+private val EP_ROUND = RoundedCornerShape(10.dp)
+
+/**
+ * The skin's tvOS episode cards (prismtv-title.xml, list 310): the still with its running time at its foot, then
+ * EPISODE n, the name, the plot (three lines) and "42 min · 30 Sep 1984 · M". The focused card grows to 110 % with
+ * the launcher's springs and tilt, and its words sit on a frosted plate under it; while the season tabs have the
+ * focus, the chosen episode's words rest in line with the others.
+ */
+@Composable
+private fun Episodes(model: TitleModel, lit: Boolean) {
+    val eps = model.episodes
+    if (eps.isEmpty()) return
+    val at = model.at(TitlePart.EPISODES)
+    val first = model.first(TitlePart.EPISODES)
+    val scroll by animateDpAsState(-(EP_STEP * first), tween(260, easing = Ease), label = "episodes")
+    Box(Modifier.fillMaxWidth().offset(x = X + scroll, y = 10.dp)) {
+        for (i in (first - 1).coerceAtLeast(0)..minOf(eps.size - 1, first + 5)) key(i) {
+            EpisodeCard(eps[i], focused = lit && i == at, chosen = i == at, Modifier.offset(x = EP_STEP * i))
+        }
+    }
+}
+
+@Composable
+private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: Modifier) {
+    val look = LocalLook.current
+    val sway = look.focusSway && !look.lite
+    val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, sway), label = "epGrow")
+    val lift = ((grow - 1f) / 0.10f).coerceIn(0f, 1f)
+    val w = rememberWobble(focused, sway)
+    // the chosen episode's words: on their plate while the episodes have the focus, else in line (0.46.0)
+    val raised by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "epWords")
+    val picture = rememberPicture(e.still.ifEmpty { e.landscape }, 400)
+    val mins = Titles.runtimeText(e.runtime)
+    Box(modifier.width(EP_W).height(240.dp)) {
+        if (chosen && raised > 0.01f) {
+            // the frosted plate under the focused card (epi_glass: white 26 %, a 12 dp corner, a light rim)
+            Box(
+                Modifier.offset(y = 130.dp).size(EP_W, 103.dp).graphicsLayer { alpha = raised }
+                    .clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.26f))
+                    .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.08f))), RoundedCornerShape(12.dp)),
+            )
+        }
+        Box(
+            Modifier.size(EP_W, EP_H)
+                .wobble(w)
+                .graphicsLayer {
+                    scaleX = grow
+                    scaleY = grow
+                    shadowElevation = (3f + 22f * lift).dp.toPx()
+                    translationY = -3.dp.toPx() * lift
+                    shape = EP_ROUND
+                    clip = false
+                }
+                .then(if (focused && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), EP_ROUND) else Modifier)
+                .clip(EP_ROUND)
+                .background(Color(0xFF1A2233))
+                .drawWithContent {
+                    drawContent()
+                    if (lift > 0.01f && !look.lite) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
+                },
+        ) {
+            if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
+            if (mins.isNotEmpty()) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))))
+                Row(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon(Icons.Rounded.PlayArrow, Color.White.copy(alpha = if (focused) 1f else 0.95f), 12.dp)
+                    PText(mins, 11.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.95f), Modifier.padding(start = 4.dp), shadow = true)
+                }
+            }
+        }
+        // EPISODE n, the name, the plot and the line: 4 dp in and 11 dp lower on the plate while focused
+        Column(
+            Modifier.offset(x = 7.dp + 2.dp * raised, y = 134.dp + 11.dp * raised).width(EP_W - 18.dp)
+                .graphicsLayer { alpha = if (chosen) 0.72f + 0.28f * raised else 1f },
+        ) {
+            val number = e.episode?.let { (if ((e.season ?: 1) == 0) "Special $it" else "Episode $it") } ?: ""
+            PText(number.uppercase(), 10.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = if (focused) 0.65f else 0.55f), letterSpacing = 0.4.sp, shadow = !focused)
+            PText(e.title, 11.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = if (focused) 1f else 0.9f), Modifier.padding(top = 2.dp), shadow = !focused)
+            PText(e.plot, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 0.85f else 0.55f), Modifier.padding(top = 3.dp).height(46.dp), maxLines = 3, lineHeight = 15.sp, shadow = !focused)
+            PText(Titles.episodeLine(e), 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 0.65f else 0.45f), Modifier.padding(top = 2.dp), shadow = !focused)
+        }
+    }
+}
+
 /** A row of cards with its name (Home's cards, at Home's sizes). */
 @Composable
 private fun CardRow(name: String, titles: List<Title>, shape: Shape, at: Int, first: Int, lit: Boolean) {
@@ -250,7 +341,8 @@ private fun CardRow(name: String, titles: List<Title>, shape: Shape, at: Int, fi
         if (name.isNotEmpty()) PText(name, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
         Box(Modifier.offset(x = X + scroll, y = if (name.isEmpty()) 6.dp else 30.dp)) {
             for (i in (first - 1).coerceAtLeast(0)..minOf(titles.size - 1, first + 11)) {
-                Card(titles[i], shape, 0, lit && i == at, lit, Modifier.offset(x = size.step * i))
+                // keyed by place in the row, so a card keeps its own grow and tilt as the row scrolls
+                key(i) { Card(titles[i], shape, 0, lit && i == at, lit, Modifier.offset(x = size.step * i)) }
             }
         }
     }
@@ -259,19 +351,22 @@ private fun CardRow(name: String, titles: List<Title>, shape: Shape, at: Int, fi
 /** Cast and crew: a round picture (or the initials) with the name and the part under it. */
 @Composable
 private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
+    val look = LocalLook.current
+    val sway = look.focusSway && !look.lite
     val step = 93.dp
     val scroll by animateDpAsState(-(step * first), tween(260, easing = Ease), label = "people")
     Box(Modifier.fillMaxWidth()) {
         PText("Cast & Crew", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
         Box(Modifier.offset(x = X + scroll, y = 32.dp)) {
-            for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 11)) {
+            for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 11)) key(i) {
                 val c = people[i]
                 val focused = lit && i == at
-                val grow by animateFloatAsState(if (focused) 1.12f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "face")
+                val grow by animateFloatAsState(if (focused) 1.12f else 1f, growSpec(focused, sway), label = "face")
+                val w = rememberWobble(focused, sway)
                 val face = rememberPicture(c.thumb.takeIf { it.isNotEmpty() }, 240)
                 Column(Modifier.offset(x = step * i).width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 16.dp.toPx() else 0f; shape = CircleShape; clip = true }
+                        Modifier.wobble(w).graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 16.dp.toPx() else 0f; shape = CircleShape; clip = true }
                             .size(66.dp).background(Color(0xFF3A3F4B)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -317,7 +412,7 @@ private fun SeasonMenu(model: TitleModel, t: Title) {
     val first = (model.seasonMenuAt - shown / 2).coerceIn(0, (seasons.size - shown).coerceAtLeast(0))
     Box(Modifier.fillMaxSize().padding(top = 24.dp, bottom = 24.dp, end = 24.dp), contentAlignment = Alignment.CenterEnd) {
         Column(
-            Modifier.width(300.dp).glass(RoundedCornerShape(26.dp), material = MaterialDesign.FROSTED, shadow = true).padding(12.dp),
+            Modifier.width(420.dp).glass(RoundedCornerShape(26.dp), material = MaterialDesign.FROSTED, shadow = true).padding(12.dp),
         ) {
             PText("Seasons", 17.sp, FontWeight.Bold, p.text, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), align = TextAlign.Center)
             seasons.drop(first).take(shown).forEachIndexed { j, s ->
@@ -329,9 +424,10 @@ private fun SeasonMenu(model: TitleModel, t: Title) {
                         .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PText(s.name.ifEmpty { "Season ${s.number}" }, 15.sp, if (on) FontWeight.SemiBold else FontWeight.Medium, ink, Modifier.weight(1f))
-                    val count = if (s.episodes == 1) "1 episode" else "${s.episodes} episodes"
-                    if (s.episodes > 0) PText(count, 13.sp, FontWeight.Normal, if (on) f.text.copy(alpha = 0.6f) else p.textSecondary)
+                    PText(s.name.ifEmpty { "Season ${s.number}" }, 15.sp, if (on) FontWeight.SemiBold else FontWeight.Medium, ink, Modifier.weight(1f).padding(end = 12.dp))
+                    // the count in the skin's small capitals (pt_caps), apart from the season's name (his ask)
+                    val count = if (s.episodes == 1) "1 EPISODE" else "${s.episodes} EPISODES"
+                    if (s.episodes > 0) PText(count, 10.5.sp, FontWeight.SemiBold, if (on) f.text.copy(alpha = 0.55f) else p.textSecondary, letterSpacing = 0.6.sp)
                     if (s.number == model.season) {
                         Box(Modifier.width(8.dp))
                         PIcon(Icons.Rounded.Check, ink, 16.dp)

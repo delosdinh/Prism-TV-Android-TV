@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.Source
+import com.prismtv.core.sources.Sources
 import com.prismtv.tv.Nav
 import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.sources.PlayItem
@@ -28,6 +29,12 @@ class PlayerModel(
     private val failed: (PlayItem, List<Source>, Source) -> Unit,
     private val close: () -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** A source started playing (kept, so the next episode prefers the same kind). */
+    private val played: (PlayItem, Source) -> Unit = { _, _ -> },
+    /** The debrid service's "downloading" clip played instead of the title. */
+    private val notReady: (Source) -> Unit = {},
+    /** The source's server didn't answer. */
+    private val silent: (Source) -> Unit = {},
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -91,7 +98,10 @@ class PlayerModel(
         }
         e.listener = object : Engine.Listener {
             override fun state(playing: Boolean, buffering: Boolean, ended: Boolean) = changed(playing, buffering, ended)
-            override fun failed(why: String) = didNotPlay(why)
+            override fun failed(why: String, unreachable: Boolean) {
+                if (unreachable) source?.let(silent)
+                didNotPlay(why)
+            }
         }
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
@@ -104,7 +114,16 @@ class PlayerModel(
         buffering = isBuffering
         read(e)
         if (isPlaying && !started) {
+            val p = item
+            val s = source
+            // far too short to be the title: the debrid service's "not cached yet, downloading" clip (0.51.0)
+            if (p != null && s != null && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
+                notReady(s)
+                didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
+                return
+            }
             started = true
+            if (p != null && s != null) played(p, s)
             tell("start")
         } else if (was && !isPlaying && !ended && !isBuffering) {
             tell("pause")

@@ -224,8 +224,8 @@ class TitleModel(
     }
 
     private fun full(p: TitlePart): Int = when (p) {
-        TitlePart.SEASONS -> 4
-        TitlePart.EPISODES -> 5
+        TitlePart.SEASONS -> 8
+        TitlePart.EPISODES -> 4
         TitlePart.CAST -> 9
         TitlePart.MORE -> 9
         else -> 99

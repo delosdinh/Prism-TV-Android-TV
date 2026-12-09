@@ -25,7 +25,7 @@ interface Engine {
     interface Listener {
         fun state(playing: Boolean, buffering: Boolean, ended: Boolean)
 
-        /** The video could not be played: what went wrong, in words. */
-        fun failed(why: String)
+        /** The video could not be played: what went wrong, in words; [unreachable]: its server didn't answer. */
+        fun failed(why: String, unreachable: Boolean = false)
     }
 }
