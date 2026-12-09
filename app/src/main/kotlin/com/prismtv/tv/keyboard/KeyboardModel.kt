@@ -77,6 +77,11 @@ class KeyboardModel(private val motion: FocusMotion) {
         text += more
     }
 
+    /** The text put in whole (Search's suggestion chosen). */
+    fun replace(with: String) {
+        text = with
+    }
+
     val rows: List<List<Key>>
         get() = if (symbols) SYMBOLS else LETTERS
 

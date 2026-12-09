@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.Found
+import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.TmdbTrouble
 import com.prismtv.design.motion.FocusMotion
@@ -14,10 +16,15 @@ import com.prismtv.tv.keyboard.TextAsk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** A line of the suggestions over the text: a title's name ("Movie · 2020") or a person ("Person"). */
+data class Suggestion(val label: String, val extra: String, val person: Title? = null)
+
 /**
- * Search (the add-on's search_ui): the keyboard at the foot, the results above it as you type. Search (the blue key)
- * or Up from the digits goes to the results; Down from them back to the keys; OK on a result opens its page. Back
- * from the results goes to the keys, from the keys out of Search.
+ * Search (the add-on's search_ui): the keyboard at the foot, the results above it as you type, and over the text
+ * up to four suggestions (three titles, then the first person found). Up from the digits goes to the suggestions,
+ * from the top one to the results; Search (the blue key) goes straight to the results. OK on a title's suggestion
+ * searches for it, on a person's opens their page, on a result its page. Back from the results or the suggestions
+ * goes to the keys, from the keys out of Search.
  */
 class SearchModel(
     private val motion: FocusMotion,
@@ -40,15 +47,28 @@ class SearchModel(
 
     var inResults by mutableStateOf(false)
         private set
+
+    var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
+        private set
+
+    /** The focused suggestion, or -1 when the focus is elsewhere. */
+    var suggestAt by mutableIntStateOf(-1)
+        private set
+
+    /** A title's suggestion was chosen: its results get the focus as they come. */
+    private var toResultsOnFind = false
     var at by mutableIntStateOf(0)
         private set
     var first by mutableIntStateOf(0)
         private set
 
     fun open() {
-        keys.open(TextAsk("Search", hint = "Films and shows", doneLabel = "Search", stays = true) { if (results.isNotEmpty()) toResults() })
+        keys.open(TextAsk("Search", hint = "Movies, shows and people", doneLabel = "Search", stays = true) { if (results.isNotEmpty()) toResults() })
         inResults = false
         results = emptyList()
+        suggestions = emptyList()
+        suggestAt = -1
+        toResultsOnFind = false
         searched = ""
         at = 0
         first = 0
@@ -57,24 +77,77 @@ class SearchModel(
     /** Looks for [text] (the page asks a moment after the typing stops). */
     suspend fun search(text: String) {
         val source = feed()
-        val got = withContext(Dispatchers.IO) { runCatching { source.search(text) }.getOrDefault(emptyList()) }
+        val got = withContext(Dispatchers.IO) { runCatching { source.search(text) }.getOrNull() } ?: Found(emptyList(), emptyList())
         if (keys.text.trim() != text.trim()) return
-        results = got
+        results = got.titles
         searched = text
         trouble = source.trouble
         at = 0
         first = 0
-        if (got.isEmpty()) inResults = false
+        suggestions = suggest(got)
+        if (suggestAt >= suggestions.size) suggestAt = -1
+        if (got.titles.isEmpty()) inResults = false
+        if (toResultsOnFind && got.titles.isNotEmpty()) {
+            toResultsOnFind = false
+            suggestAt = -1
+            inResults = true
+        }
+    }
+
+    /** The add-on's: the first three titles, each name once ("Movie · 2020", "TV Show · 2021"), then the first person. */
+    private fun suggest(f: Found): List<Suggestion> {
+        val seen = HashSet<String>()
+        val out = ArrayList<Suggestion>()
+        for (t in f.titles) {
+            if (!seen.add(t.title.lowercase())) continue
+            val kind = if (t.kind == Kind.TV) "TV Show" else "Movie"
+            out += Suggestion(t.title, kind + (t.year?.let { " · $it" } ?: ""))
+            if (out.size == 3) break
+        }
+        f.people.firstOrNull()?.let { out += Suggestion(it.title, "Person", it) }
+        return out
     }
 
     private fun toResults() {
         inResults = true
+        suggestAt = -1
         motion.moved(0f, -1f)
     }
 
     fun onKey(k: Nav): Boolean {
+        if (suggestAt >= 0) {
+            when (k) {
+                Nav.UP -> if (suggestAt > 0) {
+                    suggestAt--
+                    motion.moved(0f, -1f)
+                } else if (results.isNotEmpty()) {
+                    toResults()
+                } else {
+                    motion.bumped(0f, -1f)
+                }
+                Nav.DOWN, Nav.BACK -> {
+                    suggestAt = if (k == Nav.DOWN && suggestAt < suggestions.size - 1) suggestAt + 1 else -1
+                    motion.moved(0f, 1f)
+                }
+                Nav.LEFT, Nav.RIGHT -> motion.bumped(if (k == Nav.LEFT) -1f else 1f, 0f)
+                Nav.OK -> suggestions.getOrNull(suggestAt)?.let { s ->
+                    if (s.person != null) {
+                        openTitle(s.person)
+                    } else {
+                        keys.replace(s.label)
+                        toResultsOnFind = true
+                    }
+                }
+                else -> Unit
+            }
+            return true
+        }
         if (!inResults) {
             when {
+                k == Nav.UP && keys.row == 0 && suggestions.isNotEmpty() -> {
+                    suggestAt = suggestions.size - 1
+                    motion.moved(0f, -1f)
+                }
                 k == Nav.UP && keys.row == 0 && results.isNotEmpty() -> toResults()
                 k == Nav.BACK -> close()
                 else -> keys.onKey(k)

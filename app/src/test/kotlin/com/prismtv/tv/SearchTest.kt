@@ -35,4 +35,32 @@ class SearchTest {
         model.onKey(Nav.BACK)
         assertEquals(1, closed)
     }
+
+    @Test
+    fun suggestionsOverTheTextSearchForATitleOrOpenAPerson() {
+        model.open()
+        model.keys.type("or")
+        runBlocking { model.search("or") }
+        assertEquals(listOf("Northern Lights", "The Orchard", "Ada North"), model.suggestions.map { it.label })
+        assertEquals(listOf("Movie · 2020", "Movie · 2022", "Person"), model.suggestions.map { it.extra })
+        // Up from the digits: the nearest suggestion (the person)
+        while (model.keys.row > 0) model.onKey(Nav.UP)
+        model.onKey(Nav.UP)
+        assertEquals(2, model.suggestAt)
+        model.onKey(Nav.OK)
+        assertEquals(listOf("Ada North"), opened)
+        // a title's suggestion searches for it, and its results take the focus
+        model.onKey(Nav.UP)
+        model.onKey(Nav.OK)
+        assertEquals("The Orchard", model.keys.text)
+        runBlocking { model.search("The Orchard") }
+        assertTrue(model.inResults)
+        assertEquals(-1, model.suggestAt)
+        // Back from the results goes to the keys; Up from the top suggestion goes to the results
+        model.onKey(Nav.BACK)
+        model.onKey(Nav.UP)
+        assertEquals(0, model.suggestAt)
+        model.onKey(Nav.UP)
+        assertTrue(model.inResults)
+    }
 }
