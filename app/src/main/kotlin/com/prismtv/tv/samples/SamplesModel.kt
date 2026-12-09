@@ -60,7 +60,7 @@ class SamplesModel(private val close: () -> Unit) {
             ),
             Sample(
                 "background", "Settings background",
-                "Always the Home picture blurred, in three strengths: High, Medium, Low.",
+                "Always the Home picture blurred: High (shown, its default), Medium or Low.",
                 "Plain by default, or the Home picture blurred in three strengths.",
             ),
             Sample(

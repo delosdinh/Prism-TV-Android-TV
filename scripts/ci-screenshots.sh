@@ -29,20 +29,39 @@ cat "$OUT/device.txt"
 
 adb install -r -g "$APK" || { echo "install failed"; exit 1; }
 adb logcat -c || true
+# Warnings and worse from the whole run (a made-up emulator: nothing private), kept if the emulator goes away.
+adb logcat -v time '*:W' > "$OUT/logcat-warnings.txt" 2>&1 &
+LOGCAT_PID=$!
 
+# The emulator can stop answering (API 34 did, after two pictures): then say where, keep what was seen, and stop
+# instead of waiting on a dead emulator until the job's time runs out.
+lost() {
+  echo "emulator stopped answering at: $1" | tee "$OUT/emulator-lost.txt"
+  kill "$LOGCAT_PID" 2>/dev/null
+  exit 1
+}
+alive() {
+  [ "$(timeout 15 adb get-state 2>/dev/null | tr -d '\r')" = "device" ] && timeout 15 adb shell true >/dev/null 2>&1
+}
 # start <extras...>: a fresh Prism TV (settings cleared), then the extras
 fresh() {
-  adb shell pm clear "$PKG" >/dev/null 2>&1
-  adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
+  timeout 60 adb shell pm clear "$PKG" >/dev/null 2>&1
+  timeout 90 adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
   sleep 4
 }
 # again <extras...>: the running Prism TV, given more extras
 again() {
-  adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
+  timeout 90 adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
   sleep 2.5
 }
 shot() {
-  adb exec-out screencap -p > "$OUT/$1.png"
+  timeout 60 adb exec-out screencap -p > "$OUT/$1.png"
+  if [ ! -s "$OUT/$1.png" ]; then
+    rm -f "$OUT/$1.png"
+    alive || lost "$1"
+    echo "$1: no picture"
+    return
+  fi
   echo "$1"
 }
 
@@ -88,7 +107,7 @@ for look in middle:balanced light:light; do
   done
 done
 
-adb logcat -d -b crash > "$OUT/debug-crash.txt" 2>&1 || true
+timeout 30 adb logcat -d -b crash > "$OUT/debug-crash.txt" 2>&1 || true
 
 if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
   # The optimised (R8) build: it must start and stay up; how long a cold start takes (emulator: compare runs only).
@@ -121,4 +140,5 @@ if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
   adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 6
   adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|99th" | sed 's/^/home: /' | tee -a "$PERF"
 fi
+kill "$LOGCAT_PID" 2>/dev/null
 echo "done"

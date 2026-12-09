@@ -118,7 +118,7 @@ private fun Panel(sample: Sample, launcher: Boolean) {
         "liquid" -> CompositionLocalProvider(LocalLook provides look.copy(material = MaterialDesign.LIQUID)) {
             MiniHome(inside = if (launcher) LiquidInside.SHARP else LiquidInside.BLURRED, posters = true)
         }
-        "background" -> BackdropPreview(level = if (launcher) SettingsBackground.MEDIUM else SettingsBackground.PLAIN)
+        "background" -> BackdropPreview(level = if (launcher) SettingsBackground.HIGH else SettingsBackground.PLAIN, small = true)
         "textsize" -> Plain(p) {
             Column(Modifier.fillMaxSize().padding(top = 44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (launcher) StepSlider(1, 9, "90 %", "140 %", track = 200.dp, ends = 70.dp)

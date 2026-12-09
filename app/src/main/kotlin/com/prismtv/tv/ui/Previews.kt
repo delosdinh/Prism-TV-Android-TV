@@ -197,7 +197,7 @@ fun ColourPreview(auto: Boolean) {
 
 /** Settings background: a little Settings page standing on Home's picture blurred at the step's level, or Plain. */
 @Composable
-fun BackdropPreview(level: SettingsBackground = LocalLook.current.settingsBackground, picture: Int = PREVIEW_PICTURE) {
+fun BackdropPreview(level: SettingsBackground = LocalLook.current.settingsBackground, picture: Int = PREVIEW_PICTURE, small: Boolean = false) {
     val env = LocalEnv.current
     val look = LocalLook.current
     val p = LocalPalette.current
@@ -205,7 +205,7 @@ fun BackdropPreview(level: SettingsBackground = LocalLook.current.settingsBackgr
     Box(Modifier.fillMaxSize()) {
         PicturePage(b, env.backdrops.getOrNull(picture), moving = false)
         SettingsBackdrop(p, level, b, Modifier.fillMaxSize())
-        MiniSettings()
+        if (small) MiniSettings(rowWidth = 300.dp, tile = 64.dp, gap = 18.dp, side = 18.dp) else MiniSettings()
     }
 }
 
