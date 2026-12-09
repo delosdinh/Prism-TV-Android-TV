@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SettingsModelTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:23:33.226Z" hostname="ip-10-0-129-148" time="0.017">
+<testsuite name="com.prismtv.tv.SettingsModelTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:51:10.576Z" hostname="ip-10-0-139-0" time="0.018">
   <properties/>
   <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.004"/>
   <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
-  <testcase name="aSwitchRowFlipsAndAListRowPicks" classname="com.prismtv.tv.SettingsModelTest" time="0.003"/>
+  <testcase name="aSwitchRowFlipsAndAListRowPicks" classname="com.prismtv.tv.SettingsModelTest" time="0.004"/>
   <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
-  <testcase name="aSliderPageAppliesAsTheKnobMovesAndOkKeepsIt" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
+  <testcase name="aSliderPageAppliesAsTheKnobMovesAndOkKeepsIt" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="openingOnASectionShowsItsPageFromTheTop" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
-  <testcase name="automaticIsTheFourthSystemColour" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
+  <testcase name="automaticIsTheFourthSystemColour" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
   <testcase name="settingsBackgroundKeepsTheOlderSettingsInStep" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
   <testcase name="theSoftwareUpdateRowHidesInThePlayEdition" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="softwareUpdateIsTheFirstGroupOfSystem" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
