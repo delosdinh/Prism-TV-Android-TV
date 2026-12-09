@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SettingsModelTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-09T12:30:03.776Z" hostname="runnervm5g69j" time="0.022">
+<testsuite name="com.prismtv.tv.SettingsModelTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-09T12:56:16.715Z" hostname="ip-10-0-140-210" time="0.019">
   <properties/>
   <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.005"/>
   <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.003"/>
   <testcase name="aSwitchRowFlipsAndAListRowPicks" classname="com.prismtv.tv.SettingsModelTest" time="0.004"/>
   <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
-  <testcase name="aSliderPageAppliesAsTheKnobMovesAndOkKeepsIt" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
+  <testcase name="aSliderPageAppliesAsTheKnobMovesAndOkKeepsIt" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="openingOnASectionShowsItsPageFromTheTop" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="automaticIsTheFourthSystemColour" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="settingsBackgroundKeepsTheOlderSettingsInStep" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
-  <testcase name="theSoftwareUpdateRowHidesInThePlayEdition" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
+  <testcase name="theSoftwareUpdateRowHidesInThePlayEdition" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="softwareUpdateIsTheFirstGroupOfSystem" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="theListOfSectionsAndTheirPagesWrapAndBackGoesToTheListThenCloses" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
