@@ -110,6 +110,9 @@ interface Platform : ControlCentreModel.Asks {
      */
     fun screenFor(shape: Engine.Shape?, rate: RateMatch, size: Boolean): Boolean = false
 
+    /** A YouTube video in the box's YouTube app (trailers from YouTube). False when no app takes it. */
+    fun openYoutube(key: String): Boolean = false
+
     /**
      * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
      * the launcher's widgets and Spotlight read. Blocking: called off the main thread.
@@ -253,6 +256,7 @@ class AppGraph(
         motion, say = ::show, feed = ::feed, close = ::browseBack, openPerson = { openTitle(it) }, play = { p, list -> play(p, list) },
         watchParty = { party.start() },
         actions = titleActions(),
+        trailer = { playTrailer(it) },
     )
 
     /** A browse page: a genre's, a streaming service's, a collection's or a person's. */
@@ -586,6 +590,7 @@ class AppGraph(
             listed = t.kind != Kind.EPISODE && cardActions.listed(t),
             canRate = cardActions.canRate(),
             rating = cardActions.rating(ratingOf),
+            trailer = t.tmdb != 0,
         )
     }
 
@@ -608,7 +613,7 @@ class AppGraph(
             MenuDo.RESTART -> cardPlay(t, list = false, fromStart = true)
             MenuDo.DETAILS, MenuDo.GO_TO_SHOW -> if (page && t.kind != Kind.EPISODE) title.open(t, over = true) else openTitle(t)
             MenuDo.SYNOPSIS -> pop.show(listOf(PopRow("Done") {}), heading = "E${t.episode} · ${t.title}", note = t.plot)
-            MenuDo.TRAILER -> show("Trailers come in a later step.")
+            MenuDo.TRAILER -> playTrailer(showOf(t))
             MenuDo.WATCHLIST_ADD -> cardActions.list(t, true)
             MenuDo.WATCHLIST_REMOVE -> cardActions.list(t, false)
             MenuDo.RATE -> rateMenu(showOf(t))
@@ -626,6 +631,47 @@ class AppGraph(
     }
 
     private fun today(): String = java.time.LocalDate.now().toString()
+
+    private val trailers by lazy { com.prismtv.core.play.TrailerFinder(web?.http ?: NoWeb) }
+    private var trailerAsk = 0
+
+    /**
+     * A title's trailer (an episode's is its show's): from IMDb in Prism TV's player, or from YouTube in the box's
+     * YouTube app, as Settings › Playback › Trailers from says (trailers.lookup).
+     */
+    fun playTrailer(t: Title) {
+        val title = showOf(t)
+        val ask = ++trailerAsk
+        val from = store["trailer_from"]
+        show("Finding the trailer…")
+        background {
+            if (com.prismtv.core.play.Trailers.fromYoutube(from)) {
+                val key = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { com.prismtv.core.play.Trailers.youtubeKey(tmdb?.videos(title.kind, title.tmdb)) }.getOrDefault("")
+                }
+                if (ask != trailerAsk) return@background
+                when {
+                    key.isEmpty() -> show("No trailer found.")
+                    !platform.openYoutube(key) -> show("Trailers from YouTube need the YouTube app on this box.")
+                }
+                return@background
+            }
+            val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val imdb = title.imdb.ifEmpty { feed().details(title)?.imdb.orEmpty() }
+                    trailers.find(imdb, com.prismtv.core.play.Trailers.maxHeight(from))
+                }.getOrNull()
+            }
+            if (ask != trailerAsk) return@background
+            if (url == null) {
+                show("No trailer found.")
+                return@background
+            }
+            playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
+            screen = Screen.PLAYER
+            player.startTrailer(PlayItem(title.copy(progress = 0, subtitle = "", hide = null)), url)
+        }
+    }
 
     /**
      * Play from a card's menu: as Play on its page (the source list, or the first source as Settings › Playback says),

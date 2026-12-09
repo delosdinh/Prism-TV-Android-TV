@@ -357,6 +357,15 @@ class MainActivity : ComponentActivity() {
 
         override fun openAndroidSettings(): Boolean = start(Intent(Settings.ACTION_SETTINGS))
 
+        /** A trailer in the box's YouTube app (the add-on's trailer_from = youtube): the TV app first. */
+        override fun openYoutube(key: String): Boolean {
+            if (key.isBlank()) return false
+            val web = android.net.Uri.parse("https://www.youtube.com/watch?v=$key")
+            return start(Intent(Intent.ACTION_VIEW, web).setPackage("com.google.android.youtube.tv")) ||
+                start(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:$key"))) ||
+                start(Intent(Intent.ACTION_VIEW, web))
+        }
+
         override fun network(): NetState {
             val cm = getSystemService(ConnectivityManager::class.java) ?: return NetState(NetState.Kind.NONE)
             val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return NetState(NetState.Kind.NONE)

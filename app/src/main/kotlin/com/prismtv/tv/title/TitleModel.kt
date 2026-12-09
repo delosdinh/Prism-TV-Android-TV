@@ -74,6 +74,8 @@ class TitleModel(
     /** Watch Party: a party (whatever plays next is what the room watches), or the party's page while in one. */
     private val watchParty: () -> Unit = {},
     private val actions: TitleActions = object : TitleActions {},
+    /** The title's trailer (Settings › Playback › Trailers from). */
+    private val trailer: (Title) -> Unit = { say("Trailers come in a later step.") },
 ) {
     /** Where Play starts (Resume, or a show's next episode); null: from the start (a show: S1 E1). */
     var target by mutableStateOf<PlayTarget?>(null)
@@ -456,7 +458,7 @@ class TitleModel(
             TitlePart.BUTTONS -> when (buttons[buttonAt]) {
                 TitleButton.PLAY -> playTitle(list = false)
                 TitleButton.SOURCES -> playTitle(list = true)
-                TitleButton.TRAILER -> say("Trailers come in a later step.")
+                TitleButton.TRAILER -> trailer(t)
                 TitleButton.WATCHLIST -> actions.list(t, !actions.listed(t))
                 TitleButton.RATE -> {
                     val now = actions.rating(t)

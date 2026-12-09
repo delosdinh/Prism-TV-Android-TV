@@ -28,6 +28,8 @@ data class PlayItem(
     val resumePercent: Double = 0.0,
     /** Play from the beginning (a card's menu): no place, this box's or an account's, is gone back to. */
     val fromStart: Boolean = false,
+    /** A trailer: from the start, no place kept, nothing sent to an account or a party, no subtitles, no Up Next. */
+    val trailer: Boolean = false,
 ) {
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"

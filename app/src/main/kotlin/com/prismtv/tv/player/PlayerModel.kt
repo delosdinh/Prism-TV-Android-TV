@@ -217,7 +217,9 @@ class PlayerModel(
                 PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10 -> durationMs > 0
                 PlayerButton.SKIP -> durationMs > 0 || nextUp != null
                 // while a title of Prism TV's plays (the skin's pt.playing.tmdb), or in a party
-                PlayerButton.PARTY -> (item?.title?.tmdb ?: 0) > 0 || party() != null
+                PlayerButton.PARTY -> !isTrailer && ((item?.title?.tmdb ?: 0) > 0 || party() != null)
+                // a trailer: the transport, Stop and Stream info only
+                PlayerButton.STREAMS, PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
                 else -> true
             }
         }
@@ -268,7 +270,7 @@ class PlayerModel(
         handled.clear()
         nextUp = null
         outside = null
-        val here = if (p.fromStart) 0L else progress().resumeAt(p.playing)
+        val here = if (p.fromStart || p.trailer) 0L else progress().resumeAt(p.playing)
         // this box's own place first; else where the account says it was stopped (a Continue Watching card)
         resumePercent = if (!p.fromStart && here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
         openCurrent(here)
@@ -308,7 +310,7 @@ class PlayerModel(
         }
         val p = item
         val subs = outside
-        if (p != null && subs == null) {
+        if (p != null && subs == null && !p.trailer) {
             // the add-ons' subtitles first (once a title, a few seconds at most): Android's player takes them as the
             // video opens
             worker.launch {
@@ -342,7 +344,7 @@ class PlayerModel(
             val p = item
             val s = source
             // far too short to be the title: the debrid service's "not cached yet, downloading" clip (0.51.0)
-            if (p != null && s != null && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
+            if (p != null && s != null && !p.trailer && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
                 notReady(s)
                 didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
                 return
@@ -357,27 +359,27 @@ class PlayerModel(
             started = true
             held = false
             status = ""
-            if (p != null && s != null) played(p, s)
+            if (p != null && s != null && !p.trailer) played(p, s)
             tell("start")
-            if (p != null) lookAhead(p)
-            events("started")
+            if (p != null && !p.trailer) lookAhead(p)
+            tellParty("started")
         } else if (was && !isPlaying && !ended && !isBuffering) {
             tell("pause")
             keep(force = true)
             // the TV switching its mode for the video is not anyone's pause
             if (!settling) {
                 held = true
-                events("paused")
+                tellParty("paused")
             }
         } else if (!was && isPlaying && started && held) {
             held = false
-            events("resumed")
+            tellParty("resumed")
         }
         if (ended) {
             endTold = true
-            events("ended")
+            tellParty("ended")
             tell("stop", 100.0)
-            item?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
+            item?.takeIf { !it.trailer }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
             val card = upNext
             if (card != null && card.autoplay) {
                 upNext = null
@@ -392,6 +394,11 @@ class PlayerModel(
     private fun didNotPlay(why: String) {
         val p = item ?: return
         val s = source ?: return
+        if (p.trailer) {
+            say("The trailer didn’t play.")
+            stopAndClose(keepPlace = false)
+            return
+        }
         if (!started && tryNext && tried < 2 && index + 1 < list.size) {
             tried++
             index++
@@ -527,7 +534,22 @@ class PlayerModel(
         if (about.isEmpty()) about = e.about
     }
 
+    /** What a trailer plays is nobody's business: no party, no account, no kept place. */
+    private val isTrailer: Boolean get() = item?.trailer == true
+
+    /** Tells the Watch Party (not for a trailer). */
+    private fun tellParty(what: String) {
+        if (!isTrailer) events(what)
+    }
+
+    /** A trailer from a title's page (Settings › Playback › Trailers from IMDb): played as it is, from the start. */
+    fun startTrailer(p: PlayItem, url: String) {
+        val stream = com.prismtv.core.stremio.Stream(url, emptyMap(), "Trailer", "", "", "", 0, "IMDb")
+        start(p.copy(trailer = true), listOf(Sources.describe(stream, 0)), 0, fallBack = false)
+    }
+
     private fun keep(force: Boolean) {
+        if (isTrailer) return
         val p = item ?: return
         if (!started || durationMs <= 0) return
         val now = clock()
@@ -539,6 +561,7 @@ class PlayerModel(
     private val percent: Double get() = if (durationMs > 0) positionMs * 100.0 / durationMs else 0.0
 
     private fun tell(what: String, pct: Double = percent) {
+        if (isTrailer) return
         val p = item?.playing ?: return
         val pr = progress()
         // the place and the length in seconds (Nuvio keeps real times)
@@ -678,7 +701,7 @@ class PlayerModel(
         val to = ms.coerceIn(0, durationMs)
         e.seekTo(to)
         positionMs = to
-        if (started) events("seeked")
+        if (started) tellParty("seeked")
     }
 
     // ---- Watch Party's hands (party.py do): said outright, never a toggle ----
@@ -778,7 +801,7 @@ class PlayerModel(
                 keep(force = true)
             }
         }
-        if (item != null && started && !endTold) events("stopped")
+        if (item != null && started && !endTold) tellParty("stopped")
         started = false
         held = false
         e?.listener = null
