@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.GlassRecipesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T12:54:49.520Z" hostname="runnervm5g69j" time="0.017">
+<testsuite name="com.prismtv.core.looks.GlassRecipesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T13:58:16.100Z" hostname="runnervm5g69j" time="0.016">
   <properties/>
-  <testcase name="clearLiquidGlassIsTheThinTint" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.004"/>
-  <testcase name="clearLiquidIsSharpInsideLiquidBlurredUnlessChosen" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.001"/>
+  <testcase name="clearLiquidGlassIsTheThinTint" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
+  <testcase name="clearLiquidIsSharpInsideLiquidBlurredUnlessChosen" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
   <testcase name="lightGlassIsPaleExceptOverAFilm" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.01"/>
-  <testcase name="trims" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.001"/>
+  <testcase name="trims" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
   <testcase name="liquidGlassIsOneAndAHalfTimesFullerNeverOver92" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
-  <testcase name="clearFrostedFrostedAndOpaque" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.001"/>
-  <testcase name="materialColourClear" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
+  <testcase name="clearFrostedFrostedAndOpaque" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
+  <testcase name="materialColourClear" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.001"/>
   <testcase name="theFrostedStepsTakeTheLaunchersRim" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
