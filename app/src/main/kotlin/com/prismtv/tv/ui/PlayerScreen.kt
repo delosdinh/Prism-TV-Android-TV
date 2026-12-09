@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,11 +66,19 @@ fun PlayerScreen(model: PlayerModel) {
         wake++
     }
     val shown = remember(wake, model.controlsUntil, model.playing) { model.controls }
+    // the last item shown, so the loading page can fade out over the video after the player lets go of it
+    var lastItem by remember { mutableStateOf(item) }
+    if (item != null) lastItem = item
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         env.video(Modifier.fillMaxSize())
-        if (model.buffering) Spinner(Modifier.align(Alignment.Center))
-        AnimatedVisibility(shown && item != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
+        val loading = model.status.isNotEmpty()
+        if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
+        AnimatedVisibility(shown && item != null && !loading, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
             if (item != null) Controls(model)
+        }
+        // the skin's loading page while the sources are found and the chosen one starts; it fades as the video shows
+        AnimatedVisibility(loading, enter = fadeIn(tween(300)), exit = fadeOut(tween(400))) {
+            lastItem?.let { LoadingPage(it, model.status.ifEmpty { "Starting…" }) }
         }
     }
 }

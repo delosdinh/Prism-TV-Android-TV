@@ -155,6 +155,12 @@ shot "title-show"
 again --es prism.keys down,right
 sleep 1.5
 shot "title-seasons"
+# the episodes: the skin's cards with the running time, number, name, plot and line; the focused one on its plate
+again --es prism.keys down,right
+sleep 1.5
+shot "title-episodes"
+again --es prism.keys up
+sleep 1
 # OK on a season: the side bar of every season with its episodes
 again --es prism.keys ok
 sleep 1
@@ -183,6 +189,10 @@ shot "sources-tab"
 fresh --es prism.sample on --es prism.set.appearance light --es prism.action sources
 sleep 1.5
 shot "sources-list-light"
+# the skin's loading page (Finding sources… / Starting…)
+fresh --es prism.sample on --es prism.action loading
+sleep 2
+shot "loading"
 # Search (made-up titles): the keyboard, then results for what was typed, then the results focused
 fresh --es prism.sample on --es prism.action search
 shot "search-empty"

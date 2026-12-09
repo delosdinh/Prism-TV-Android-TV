@@ -209,7 +209,7 @@ private fun TopTenPoster(t: Title, rank: Int, logo: ImageBitmap?) {
 }
 
 /** A logo as large as fits the box, in the middle of its foot. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogoCentred(logo: ImageBitmap, box: Size) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogoCentred(logo: ImageBitmap, box: Size) {
     val k = minOf(box.width / logo.width, box.height / logo.height)
     val w = logo.width * k
     val h = logo.height * k

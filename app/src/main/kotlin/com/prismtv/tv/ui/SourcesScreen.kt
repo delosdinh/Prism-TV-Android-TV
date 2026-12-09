@@ -66,6 +66,7 @@ fun SourcesScreen(model: SourcesModel, home: Backdrop?) {
     val look = LocalLook.current
     val p = LocalPalette.current
     val item = model.item ?: return
+    Box(Modifier.fillMaxSize()) {
     GlassOver(
         open = model.menu != null,
         page = {
@@ -84,6 +85,11 @@ fun SourcesScreen(model: SourcesModel, home: Backdrop?) {
             }
         },
     )
+    // the skin's loading page while the add-ons are asked; the list shows through as it fades
+    AnimatedVisibility(model.searching, enter = fadeIn(tween(1)), exit = fadeOut(tween(350))) {
+        LoadingPage(item, "Finding sources…")
+    }
+    }
 }
 
 /** The add-on tabs (All, then each add-on that answered) in a glass capsule centred under the heading. */

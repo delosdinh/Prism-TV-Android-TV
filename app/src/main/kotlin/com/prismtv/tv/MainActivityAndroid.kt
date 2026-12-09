@@ -175,6 +175,7 @@ class MainActivity : ComponentActivity() {
             "samples" -> graph.openSamples(extras.getInt("prism.page", 0))
             // the source list with made-up sources (debug builds: CI has no add-ons)
             "sources" -> if (BuildConfig.DEBUG) graph.openSampleSources()
+            "loading" -> if (BuildConfig.DEBUG) graph.openSampleLoading()
             "home" -> graph.goHome()
             "cc" -> graph.openControlCentre()
             "accounts" -> graph.openAccounts()

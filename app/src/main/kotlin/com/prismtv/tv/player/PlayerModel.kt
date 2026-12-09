@@ -53,6 +53,10 @@ class PlayerModel(
     var about by mutableStateOf("")
         private set
 
+    /** The loading page's words while nothing plays yet: "Finding sources…", "Starting…"; "" once the video shows. */
+    var status by mutableStateOf("")
+        private set
+
     /** The controls are up until this time (ms); 0: hidden. */
     var controlsUntil by mutableLongStateOf(0L)
         private set
@@ -70,6 +74,23 @@ class PlayerModel(
     private var lastKept = 0L
 
     val controls: Boolean get() = controlsUntil > clock() || !playing
+
+    /** The loading page while the add-ons are asked for [p] (Play the first source); Back leaves. */
+    fun finding(p: PlayItem) {
+        engine()?.let {
+            it.listener = null
+            it.stop()
+        }
+        item = p
+        source = null
+        started = false
+        playing = false
+        buffering = false
+        positionMs = 0
+        durationMs = 0
+        about = ""
+        status = "Finding sources…"
+    }
 
     /** Plays [list] from [at]; [fallBack]: on failure the next source is tried (Play the first source). */
     fun start(p: PlayItem, list: List<Source>, at: Int, fallBack: Boolean) {
@@ -91,6 +112,7 @@ class PlayerModel(
         positionMs = startMs
         durationMs = 0
         about = ""
+        status = "Starting…"
         show()
         if (e == null) {
             say("This box has no player.")
@@ -123,6 +145,7 @@ class PlayerModel(
                 return
             }
             started = true
+            status = ""
             if (p != null && s != null) played(p, s)
             tell("start")
         } else if (was && !isPlaying && !ended && !isBuffering) {
@@ -150,13 +173,14 @@ class PlayerModel(
         engine()?.stop()
         item = null
         source = null
+        status = ""
         failed(p, list, s)
     }
 
     /** Every half second while playing: the bar's times, and the place kept every ten seconds. */
     fun tick() {
         val e = engine() ?: return
-        if (item == null) return
+        if (item == null || source == null) return
         read(e)
         keep(force = false)
     }
@@ -192,6 +216,11 @@ class PlayerModel(
 
     fun onKey(k: Nav): Boolean {
         val e = engine()
+        if (source == null || status.isNotEmpty()) {
+            // the loading page: Back leaves (and stops a source that is starting), the rest waits
+            if (k == Nav.BACK) stopAndClose(keepPlace = false)
+            return true
+        }
         when (k) {
             Nav.OK, Nav.PLAY_PAUSE -> {
                 if (e != null) if (playing) e.pause() else e.play()
@@ -226,6 +255,7 @@ class PlayerModel(
         item = null
         source = null
         playing = false
+        status = ""
         close()
     }
 

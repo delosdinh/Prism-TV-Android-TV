@@ -415,16 +415,20 @@ class AppGraph(
             screen = Screen.SOURCES
             return
         }
-        show("Looking for sources…")
         val ask = ++playAsk
         val from = screen
+        // the skin's loading page while the add-ons are asked (Back there goes back to the page)
+        playerFrom = from
+        player.finding(p)
+        screen = Screen.PLAYER
         worker.launch {
             val found = io {
                 val l = addonLinks.forStreams()
                 if (l.isEmpty()) emptyList() else orderSources(p, findSources(l, p).flatMap { it.sources })
             }
-            if (ask != playAsk || screen != from) return@launch
+            if (ask != playAsk || screen != Screen.PLAYER || player.item != p || player.source != null) return@launch
             if (found.isEmpty()) {
+                player.stopAndClose(keepPlace = false)
                 sources.open(p, given = emptyList())
                 screen = Screen.SOURCES
             } else {
@@ -444,6 +448,13 @@ class AppGraph(
     fun openSampleSources() {
         sources.open(SampleSources.item, given = Sources.arrange(SampleSources.sources()))
         screen = Screen.SOURCES
+    }
+
+    /** Debug builds (CI's pictures): the loading page, as while the add-ons are asked for a made-up film. */
+    fun openSampleLoading() {
+        playerFrom = screen
+        player.finding(SampleSources.item)
+        screen = Screen.PLAYER
     }
 
     fun openAccounts() {
