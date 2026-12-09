@@ -104,6 +104,14 @@ for look in light:light middle:balanced dark:dark; do
   shot "settings-system-$name"
 done
 
+# The Control Centre over Home (Back on the bar opens it): Power in focus, then a circle, in the three looks
+for look in light:light middle:balanced dark:dark; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.action home --es prism.keys back
+  shot "cc-${look##*:}"
+done
+again --es prism.keys down,down,right
+shot "cc-circle-dark"
+
 for m in glass_clear glass classic_clear classic solid; do
   fresh --es prism.set.control_style "$m" --es prism.action home
   shot "home-material-$m"

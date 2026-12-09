@@ -20,8 +20,8 @@ data class SpotTitle(val title: String, val line: String, val picture: Int)
 /**
  * Home in build step 1: the hub bar, the right capsule and a Spotlight of made-up titles over three made-up
  * pictures. The Kodi skin's keys: Left and Right along the bar, Right past Search to the right capsule, Down to the
- * Spotlight, Back on the Spotlight to the bar, Back on the bar to the Control Centre (the launcher's: Trung, 9 Dec
- * 2026, "control centre stays with launcher but can be accessible in the app"). Menu opens Prism TV's Settings.
+ * Spotlight, Back on the Spotlight to the bar, Back on the bar (or OK on the right capsule) to the Control Centre,
+ * Prism TV's own over Home (Trung, 9 Dec 2026: "it should open within the app"). Menu opens Prism TV's Settings.
  */
 class HomeModel(
     private val store: SettingsStore,

@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.cc.ControlCentreModel
 import com.prismtv.tv.home.HomeModel
 import com.prismtv.tv.looks.LooksModel
 import com.prismtv.tv.samples.SamplesModel
@@ -15,15 +16,9 @@ import com.prismtv.tv.settings.StepsKind
 import java.time.LocalTime
 
 /** What Prism TV asks of the box (the activity gives it; tests give a stand-in). */
-interface Platform {
+interface Platform : ControlCentreModel.Asks {
     /** The Play edition: no Software update. */
     val play: Boolean
-
-    /** The box's own settings. */
-    fun openAndroidSettings(): Boolean
-
-    /** The launcher's Control Centre; false when Prism TV Launcher is not installed. */
-    fun openControlCentre(): Boolean
 
     /** Looks for a newer Prism TV (GitHub edition); the answer comes back through [AppGraph.offer]. */
     fun checkForUpdate(): Boolean
@@ -74,14 +69,23 @@ class AppGraph(
         store,
         motion,
         openSettings = { openSettings() },
-        // Trung (9 Dec 2026): the Control Centre opens inside Prism TV, never by leaving for the launcher. Until
-        // Prism TV's own is in, OK on the right capsule opens Prism TV's Settings and Back on the bar leaves.
-        back = { platform.leave() },
-        capsule = { openSettings() },
+        // Back on the bar and OK on the right capsule: Prism TV's own Control Centre, over Home (Trung, 9 Dec 2026:
+        // "it should open within the app", not the launcher's)
+        back = { openControlCentre() },
+        capsule = { openControlCentre() },
         say = ::show,
     )
 
     val samples = SamplesModel(close = { screen = Screen.HOME })
+
+    val cc = ControlCentreModel(
+        store,
+        motion,
+        ask = platform,
+        say = ::show,
+        close = { screen = Screen.HOME },
+        openSettings = { openSettings() },
+    )
 
     fun show(text: String) {
         notice = text
@@ -95,6 +99,11 @@ class AppGraph(
 
     fun goHome() {
         screen = Screen.HOME
+    }
+
+    fun openControlCentre() {
+        cc.open()
+        screen = Screen.CONTROL_CENTRE
     }
 
     fun openSamples(page: Int = 0) {
@@ -119,6 +128,7 @@ class AppGraph(
             Screen.HOME -> home.onKey(k)
             Screen.SETTINGS -> settings.onKey(k)
             Screen.SAMPLES -> samples.onKey(k)
+            Screen.CONTROL_CENTRE -> cc.onKey(k)
         }
         // a setting may have changed: the look follows at once (a LookState equal to the last changes nothing)
         looks.changed()
@@ -151,6 +161,7 @@ class AppGraph(
 
     /** Every half minute: Automatic follows the sun at a quiet moment (Home showing, nothing open). */
     fun tick() {
+        cc.tick()
         looks.tick(quiet = screen == Screen.HOME && offer == null && home.quiet)
     }
 }

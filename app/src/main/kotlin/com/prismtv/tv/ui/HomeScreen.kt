@@ -2,6 +2,7 @@ package com.prismtv.tv.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,7 +77,7 @@ private val BUTTON_H = 30.dp
 
 /** Home (build step 1): the picture with its shades, the hub bar, the right capsule and the Spotlight. */
 @Composable
-fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop) {
+fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false) {
     val env = LocalEnv.current
     val look = LocalLook.current
     // the Spotlight turns every 9 s while Home is in front; any move restarts the wait
@@ -92,17 +93,21 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop) {
     Box(Modifier.fillMaxSize()) {
         PicturePage(backdrop, env.backdrops.getOrNull(spot.picture), moving = active && look.backdropMotion && !look.lite)
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
-            HubBar(model)
-            RightCapsule(focused = model.area == HomeArea.CAPSULE, clock = env.clock)
+            HubBar(model, ccOpen)
+            // the capsule makes way for the Control Centre's line (time, date, Settings, profile) on the same place
+            val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(if (ccOpen) 160 else 240), label = "capsuleShown")
+            if (shown > 0.01f) Box(Modifier.alpha(shown)) {
+                RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock)
+            }
             Spotlight(model)
         }
     }
 }
 
 @Composable
-private fun HubBar(model: HomeModel) {
+private fun HubBar(model: HomeModel, ccOpen: Boolean) {
     val hubs = model.hubs
-    val onBar = model.area == HomeArea.BAR
+    val onBar = model.area == HomeArea.BAR && !ccOpen
     Box(Modifier.fillMaxWidth().padding(top = BAR_TOP), contentAlignment = Alignment.TopCenter) {
         Row(
             Modifier

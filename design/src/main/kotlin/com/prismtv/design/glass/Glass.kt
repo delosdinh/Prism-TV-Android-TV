@@ -68,6 +68,11 @@ fun Modifier.glass(
     inside: LiquidInside = LiquidInside.BLURRED,
     /** A tint of its own in place of the recipe's (the long-press menu's cells, [com.prismtv.core.looks.MenuCell]). */
     tint: Color? = null,
+    /**
+     * A shade over the picture seen through it, under the tint: the dim a page lays over the screen, which the
+     * glass on that page sees too (the Control Centre's: the skin darkens its pieces as it darkens the screen).
+     */
+    veil: Color? = null,
 ): Modifier = composed {
     val look = LocalLook.current
     val backdrop = LocalBackdrop.current
@@ -195,6 +200,7 @@ fun Modifier.glass(
                         clipPath(frostClip) { under(0f, blurred = true, forLiquid = false) }
                     }
                 }
+                if (see && veil != null) drawPath(clip, veil)
                 drawPath(clip, fill)
                 if (liquid) {
                     clipPath(clip) { drawRect(specular) }

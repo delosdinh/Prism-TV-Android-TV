@@ -4,4 +4,4 @@ package com.prismtv.tv
 enum class Nav { UP, DOWN, LEFT, RIGHT, OK, BACK, MENU, PLAY_PAUSE }
 
 /** The screens of build step 1. */
-enum class Screen { HOME, SETTINGS, SAMPLES }
+enum class Screen { HOME, SETTINGS, SAMPLES, CONTROL_CENTRE }

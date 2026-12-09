@@ -3,6 +3,8 @@ package com.prismtv.tv
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -18,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.prismtv.design.glass.GlassPlatform
+import com.prismtv.tv.cc.NetState
 import com.prismtv.tv.settings.StepsKind
 import com.prismtv.tv.ui.Env
 import com.prismtv.tv.ui.LocalEnv
@@ -33,8 +36,8 @@ import java.util.Locale
 
 /**
  * Prism TV's one activity. Every key goes to [AppGraph.onKey] (no Android focus system: each screen's model keeps
- * its own focus, as the Kodi skin's windows do). Intents can open Settings on a page (the launcher's Control
- * Centre will) or the design samples; debug builds also take settings and keys (CI's pictures).
+ * its own focus, as the Kodi skin's windows do). Intents can open Settings on a page, the Control Centre or the
+ * design samples; debug builds also take settings and keys (CI's pictures).
  */
 class MainActivity : ComponentActivity() {
     private lateinit var graph: AppGraph
@@ -90,8 +93,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * `prism.action`: `settings` (with `prism.tab`, the tab's name, and `prism.steps`, a slider page) or `samples`
-     * (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list).
+     * `prism.action`: `settings` (with `prism.tab`, the tab's name, and `prism.steps`, a slider page), `cc` (the
+     * Control Centre), `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list).
      */
     private fun handle(intent: Intent?) {
         val extras = intent?.extras ?: return
@@ -110,6 +113,7 @@ class MainActivity : ComponentActivity() {
             )
             "samples" -> graph.openSamples(extras.getInt("prism.page", 0))
             "home" -> graph.goHome()
+            "cc" -> graph.openControlCentre()
         }
         if (BuildConfig.DEBUG) {
             extras.getString("prism.keys")?.split(',')?.mapNotNull { k -> Nav.entries.firstOrNull { it.name.equals(k.trim(), ignoreCase = true) } }
@@ -145,10 +149,48 @@ class MainActivity : ComponentActivity() {
 
         override fun openAndroidSettings(): Boolean = start(Intent(Settings.ACTION_SETTINGS))
 
-        /** The launcher's Control Centre: its MainActivity with `prism.action=cc` (the launcher already takes it). */
-        override fun openControlCentre(): Boolean = LAUNCHERS.any { pkg ->
+        override fun network(): NetState {
+            val cm = getSystemService(ConnectivityManager::class.java) ?: return NetState(NetState.Kind.NONE)
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return NetState(NetState.Kind.NONE)
+            return when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetState(NetState.Kind.ETHERNET)
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> {
+                    // the signal as the launcher's time pill draws it: 1 to 3 arcs (3 when Android doesn't say)
+                    val rssi = caps.signalStrength
+                    val bars = when {
+                        rssi == NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED -> 3
+                        rssi >= -60 -> 3
+                        rssi >= -72 -> 2
+                        else -> 1
+                    }
+                    NetState(NetState.Kind.WIFI, bars)
+                }
+                else -> NetState(NetState.Kind.ETHERNET)
+            }
+        }
+
+        override fun openNetworkSettings(): Boolean =
+            start(Intent(Settings.ACTION_WIFI_SETTINGS)) || start(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+
+        /** The launcher's power menu, asked for without bringing the launcher forward (its accessibility service). */
+        override fun powerMenu(): Boolean = askLauncher(ACTION_POWER_MENU)
+
+        override fun sleep(): Boolean = askLauncher(ACTION_SLEEP) || startScreensaver()
+
+        /** The launcher's screensaver (it takes `prism.action=screensaver`), else Android's own. */
+        override fun startScreensaver(): Boolean = LAUNCHERS.any { pkg ->
             packageManager.getLaunchIntentForPackage(pkg) != null &&
-                start(Intent().setComponent(ComponentName(pkg, "com.prismtv.launcher.MainActivity")).putExtra("prism.action", "cc"))
+                start(Intent().setComponent(ComponentName(pkg, "com.prismtv.launcher.MainActivity")).putExtra("prism.action", "screensaver"))
+        } || start(Intent().setComponent(ComponentName("com.android.systemui", "com.android.systemui.Somnambulator")))
+
+        /**
+         * A broadcast to the launcher's receiver for [action], only to the Prism TV apps (signature permission
+         * [PERMISSION], declared by both); false when no installed launcher has that receiver yet.
+         */
+        private fun askLauncher(action: String): Boolean = LAUNCHERS.any { pkg ->
+            val i = Intent(action).setPackage(pkg)
+            val there = runCatching { packageManager.queryBroadcastReceivers(i, 0).isNotEmpty() }.getOrDefault(false)
+            there && runCatching { sendBroadcast(i, PERMISSION) }.isSuccess
         }
 
         override fun checkForUpdate(): Boolean {
@@ -206,5 +248,8 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val SET = "prism.set."
         val LAUNCHERS = listOf("com.prismtv.launcher", "com.prismtv.launcher.play")
+        const val PERMISSION = "com.prismtv.permission.ACTIONS"
+        const val ACTION_POWER_MENU = "com.prismtv.launcher.action.POWER_MENU"
+        const val ACTION_SLEEP = "com.prismtv.launcher.action.SLEEP"
     }
 }

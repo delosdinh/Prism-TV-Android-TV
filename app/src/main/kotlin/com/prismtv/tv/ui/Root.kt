@@ -53,7 +53,10 @@ fun PrismRoot(graph: AppGraph) {
         CompositionLocalProvider(LocalFocusMotion provides graph.motion) {
             val home = rememberBackdrop(look.blurLevel)
             Box(Modifier.fillMaxSize()) {
-                HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home)
+                HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = graph.screen == Screen.CONTROL_CENTRE)
+                AnimatedVisibility(graph.screen == Screen.CONTROL_CENTRE, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {
+                    ControlCentreScreen(graph.cc, home, LocalEnv.current.clock)
+                }
                 AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                     SettingsScreen(graph.settings, home)
                 }
@@ -63,7 +66,7 @@ fun PrismRoot(graph: AppGraph) {
                 // The notice and the pop-up see Home's picture only where it is behind them: at Home, or under a
                 // blurred Settings background; over a Plain one or the samples they are tinted only.
                 val behind = when (graph.screen) {
-                    Screen.HOME -> home
+                    Screen.HOME, Screen.CONTROL_CENTRE -> home
                     Screen.SETTINGS -> home.takeIf { look.settingsBackground != SettingsBackground.PLAIN }
                     else -> null
                 }
