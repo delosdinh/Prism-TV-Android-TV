@@ -48,7 +48,7 @@ object BoxCapsReader {
     private fun tvHdr(display: Display): Set<BoxCaps.Hdr>? {
         val types = runCatching { display.hdrCapabilities?.supportedHdrTypes }.getOrNull() ?: return null
         if (types.isEmpty()) return null
-        return types.mapNotNull {
+        return types.toList().mapNotNull {
             when (it) {
                 Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> BoxCaps.Hdr.DOLBY_VISION
                 Display.HdrCapabilities.HDR_TYPE_HDR10 -> BoxCaps.Hdr.HDR10
