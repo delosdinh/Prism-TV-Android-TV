@@ -101,13 +101,13 @@ lifecycle = "2.8.7"
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:8: Warning: A newer version of androidx.lifecycle:lifecycle-viewmodel-compose than 2.8.7 is available: 2.11.1 [GradleDependency]
 lifecycle = "2.8.7"
             ~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:15: Warning: A newer version of androidx.test:core than 1.6.1 is available: 1.7.0 [GradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:17: Warning: A newer version of androidx.test:core than 1.6.1 is available: 1.7.0 [GradleDependency]
 testCore = "1.6.1"
            ~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:15: Warning: A newer version of androidx.test:core than 1.6.1 is available: 1.7.0 [GradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:17: Warning: A newer version of androidx.test:core than 1.6.1 is available: 1.7.0 [GradleDependency]
 testCore = "1.6.1"
            ~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:15: Warning: A newer version of androidx.test:core than 1.6.1 is available: 1.7.0 [GradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:17: Warning: A newer version of androidx.test:core than 1.6.1 is available: 1.7.0 [GradleDependency]
 testCore = "1.6.1"
            ~~~~~~~
 
@@ -139,22 +139,22 @@ testCore = "1.6.1"
 
    You can add your own API restrictions with the @RestrictTo annotation.
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:37: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:40: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:37: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:40: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:37: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:40: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:38: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:41: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:38: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:41: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:38: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:41: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -198,7 +198,7 @@ robolectric-android15 = { group = "org.robolectric", name = "android-all-instrum
    Identifier: androidx.compose.runtime
    Feedback: https://issuetracker.google.com/issues/new?component=612128
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/AndroidManifest.xml:37: Warning: Should not restrict activity to fixed orientation. This may not be suitable for different form factors, causing the app to be letterboxed. [DiscouragedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/AndroidManifest.xml:38: Warning: Should not restrict activity to fixed orientation. This may not be suitable for different form factors, causing the app to be letterboxed. [DiscouragedApi]
             android:screenOrientation="landscape"
             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:60: Warning: Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. R.foo.bar) than by name (e.g. getIdentifier("bar", "foo", null)). [DiscouragedApi]

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.FeedTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:50:44.239Z" hostname="ip-10-0-129-37" time="0.311">
+<testsuite name="com.prismtv.core.browse.FeedTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T12:14:07.975Z" hostname="runnervm5g69j" time="0.169">
   <properties/>
-  <testcase name="aPersonsPageIsTheirWorkMostPopularFirstWithoutTalkShows" classname="com.prismtv.core.browse.FeedTest" time="0.201"/>
-  <testcase name="myCollectionsIsLeftOutWhenNothingCanBeFetched" classname="com.prismtv.core.browse.FeedTest" time="0.027"/>
-  <testcase name="emptyRowsAreLeftOutAndTheRestKeepTheirOrder" classname="com.prismtv.core.browse.FeedTest" time="0.058"/>
-  <testcase name="theSpotlightFollowsEachHubsSettingAndKeepsAnEvenNumberWithPictures" classname="com.prismtv.core.browse.FeedTest" time="0.017"/>
+  <testcase name="aPersonsPageIsTheirWorkMostPopularFirstWithoutTalkShows" classname="com.prismtv.core.browse.FeedTest" time="0.081"/>
+  <testcase name="myCollectionsIsLeftOutWhenNothingCanBeFetched" classname="com.prismtv.core.browse.FeedTest" time="0.023"/>
+  <testcase name="emptyRowsAreLeftOutAndTheRestKeepTheirOrder" classname="com.prismtv.core.browse.FeedTest" time="0.046"/>
+  <testcase name="theSpotlightFollowsEachHubsSettingAndKeepsAnEvenNumberWithPictures" classname="com.prismtv.core.browse.FeedTest" time="0.013"/>
   <testcase name="theSampleFeedFillsEveryRowWithItsOwnPictures" classname="com.prismtv.core.browse.FeedTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
