@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.HomeModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T14:55:35.739Z" hostname="runnervm5g69j" time="0.014">
+<testsuite name="com.prismtv.tv.HomeModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:23:33.195Z" hostname="ip-10-0-129-148" time="0.015">
   <properties/>
-  <testcase name="aRowScrollsOnlyWhenTheFocusWouldLeaveTheScreenAndRemembersItsPlace" classname="com.prismtv.tv.HomeModelTest" time="0.008"/>
+  <testcase name="aRowScrollsOnlyWhenTheFocusWouldLeaveTheScreenAndRemembersItsPlace" classname="com.prismtv.tv.HomeModelTest" time="0.009"/>
   <testcase name="downGoesFromTheBarToTheSpotlightThenTheRowsOneAtATime" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
   <testcase name="leftOnPlayAndRightOnMoreInfoTurnTheSpotlightRoundItsEnds" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
   <testcase name="withoutAKeyTheSpotlightShowsTheMadeUpTitlesAndTheRowsStayEmpty" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
