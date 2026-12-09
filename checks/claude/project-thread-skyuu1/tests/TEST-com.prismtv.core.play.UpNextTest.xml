@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.UpNextTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:55:48.878Z" hostname="runnervm5g69j" time="0.001">
+<testsuite name="com.prismtv.core.play.UpNextTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:27:18.804Z" hostname="runnervm5g69j" time="0.001">
   <properties/>
   <testcase name="theCardComesUpAsTheSettingSays" classname="com.prismtv.core.play.UpNextTest" time="0.001"/>
   <testcase name="theCountdownNeverRunsPastTheEnd" classname="com.prismtv.core.play.UpNextTest" time="0.0"/>
