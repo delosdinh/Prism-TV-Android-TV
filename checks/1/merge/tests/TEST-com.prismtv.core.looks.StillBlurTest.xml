@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.StillBlurTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T07:43:30.569Z" hostname="runnervm5g69j" time="0.013">
+<testsuite name="com.prismtv.core.looks.StillBlurTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T09:05:40.269Z" hostname="runnervm5g69j" time="0.02">
   <properties/>
-  <testcase name="aHardEdgeBecomesSoftAndKeepsItsMiddle" classname="com.prismtv.core.looks.StillBlurTest" time="0.007"/>
+  <testcase name="aHardEdgeBecomesSoftAndKeepsItsMiddle" classname="com.prismtv.core.looks.StillBlurTest" time="0.006"/>
   <testcase name="saturationLiftsAsPillowDoes" classname="com.prismtv.core.looks.StillBlurTest" time="0.0"/>
   <testcase name="greyStaysGreyWhateverTheSaturation" classname="com.prismtv.core.looks.StillBlurTest" time="0.0"/>
-  <testcase name="aFlatColourStaysFlat" classname="com.prismtv.core.looks.StillBlurTest" time="0.004"/>
-  <testcase name="theKernelAddsUpToOne" classname="com.prismtv.core.looks.StillBlurTest" time="0.0"/>
+  <testcase name="aFlatColourStaysFlat" classname="com.prismtv.core.looks.StillBlurTest" time="0.012"/>
+  <testcase name="theKernelAddsUpToOne" classname="com.prismtv.core.looks.StillBlurTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
