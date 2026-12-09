@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Landscape
 import androidx.compose.material.icons.rounded.NetworkWifi1Bar
 import androidx.compose.material.icons.rounded.NetworkWifi3Bar
@@ -87,6 +88,9 @@ private val FACE = 30.dp
 private val CC_TOP = BANNER_TOP + FACE + GAP
 private val SECOND_TOP = CC_TOP + BIG + GAP
 private val CIRCLES_TOP = SECOND_TOP + ROW + GAP
+
+/** Watch Party's wide pill under the circles and their caption (the skin's circles block, 126 px, then 20 px). */
+private val PARTY_TOP = CIRCLES_TOP + 63.dp + GAP
 
 /** The skin's colours for a thing that is on: blue; Do Not Disturb purple, Sleep Timer orange (0.99.19). */
 private val BLUE = Color(0xFF3088FF)
@@ -235,6 +239,12 @@ private fun Grid(model: ControlCentreModel, dim: Color, minute: Int) {
         Modifier.offset(CC_X, CIRCLES_TOP + CIRCLE + 4.dp).width(CC_W).alpha(if (hint != null) 1f else 0f),
         align = TextAlign.Center, shadow = true,
     )
+    // Watch Party: its symbol blue and its second line the code and how many watch while a party is on
+    val party = model.party
+    Pill(
+        model.focus == CcItem.PARTY, CC_X, PARTY_TOP, dim, Icons.Rounded.Groups, party != null, BLUE,
+        "Watch Party", party ?: "Join with a code", width = CC_W,
+    )
 }
 
 /** Dark words on the bright focus, the glass's ink at rest. */
@@ -257,8 +267,9 @@ private fun Pill(
     line1: String,
     line2: String,
     both: Boolean = false,
+    width: Dp = COL,
 ) {
-    Lit(focused, Modifier.offset(x, y).size(COL, ROW), RoundedCornerShape(18.dp), dim) { f ->
+    Lit(focused, Modifier.offset(x, y).size(width, ROW), RoundedCornerShape(18.dp), dim) { f ->
         val ink = inkOf(f)
         Box(Modifier.fillMaxSize()) {
             if (f && on) Box(Modifier.offset(7.dp, 10.dp).size(26.dp).clip(CircleShape).background(tint))
@@ -272,8 +283,8 @@ private fun Pill(
                 20.dp, Modifier.offset(10.dp, 13.dp),
             )
             val soft = if (both) ink else ink.copy(alpha = if (f) 0.60f else 0.70f)
-            PText(line1, 12.sp, FontWeight.Medium, ink, Modifier.offset(38.dp, 7.5.dp).width(COL - 43.dp).height(16.dp))
-            PText(line2, if (both) 12.sp else 11.sp, FontWeight.Medium, soft, Modifier.offset(38.dp, 23.dp).width(COL - 43.dp).height(16.dp))
+            PText(line1, 12.sp, FontWeight.Medium, ink, Modifier.offset(38.dp, 7.5.dp).width(width - 43.dp).height(16.dp))
+            PText(line2, if (both) 12.sp else 11.sp, FontWeight.Medium, soft, Modifier.offset(38.dp, 23.dp).width(width - 43.dp).height(16.dp))
         }
     }
 }

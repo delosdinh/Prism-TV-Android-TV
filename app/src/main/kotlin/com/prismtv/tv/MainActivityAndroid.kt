@@ -227,6 +227,15 @@ class MainActivity : ComponentActivity() {
             "loading" -> if (BuildConfig.DEBUG) graph.openSampleLoading()
             // the player on a made-up episode (debug builds: CI has no video); prism.at: where it is, in seconds
             "player" -> if (BuildConfig.DEBUG) graph.openSamplePlayer((extras.getString("prism.at")?.toLongOrNull() ?: 600L) * 1000)
+            // Watch Party's page with a made-up room of three (debug builds: CI has no relay)
+            // prism.party: relay (the page that says one is needed), setup (Settings' menu)
+            "party" -> if (BuildConfig.DEBUG) {
+                when (extras.getString("prism.party")) {
+                    "relay" -> graph.party.start()
+                    "setup" -> graph.party.setup()
+                    else -> graph.openSampleParty()
+                }
+            }
             "home" -> graph.goHome()
             "cc" -> graph.openControlCentre()
             "accounts" -> graph.openAccounts()

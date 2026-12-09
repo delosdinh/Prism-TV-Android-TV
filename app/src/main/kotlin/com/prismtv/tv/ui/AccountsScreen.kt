@@ -172,7 +172,7 @@ private fun SyncPage(model: AccountsModel) {
 // the steps, the code, the status), the buttons right under them (320 x 40, 7 apart); the code's white tile 320 dp
 // at 560, 92 down, its QR code 280 inside, "Scan with your phone camera" under it.
 @Composable
-private fun SignInView(page: SignInPage, at: Int) {
+internal fun SignInView(page: SignInPage, at: Int) {
     val p = LocalPalette.current
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.padding(start = 52.dp, top = 75.dp).width(380.dp)) {

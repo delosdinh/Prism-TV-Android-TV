@@ -28,7 +28,10 @@ enum class PlayerButton(val label: String) {
     SUBTITLES("Subtitles"),
     AUDIO("Audio"),
     INFO("Stream info"),
-    STREAMS("Streams");
+    STREAMS("Streams"),
+
+    /** Watch Party (gen_player.party_button): a party with what plays, or the party's page while in one. */
+    PARTY("Watch Party");
 
     /** In the middle group (the transport) or the right-hand one. */
     val transport: Boolean get() = ordinal <= SKIP.ordinal
@@ -91,6 +94,12 @@ class PlayerModel(
     private val subtitlesFor: suspend (PlayItem) -> List<Engine.OutsideSubtitle> = { emptyList() },
     /** TheIntroDB's intro, recap and credits times for [PlayItem] of this length (s) (off the main thread). */
     private val segmentsOf: suspend (PlayItem, Double) -> Map<String, List<Segments.Span>> = { _, _ -> emptyMap() },
+    /** Watch Party hears the player: "started", "paused", "resumed", "seeked", "stopped", "ended" (party.py event). */
+    private val events: (String) -> Unit = {},
+    /** In a Watch Party: who is watching ("3 watching: Mia, Alex, Sam"); null in none. */
+    private val party: () -> String? = { null },
+    /** The Watch Party button: a party with what plays, or the party's page. */
+    private val watchParty: () -> Unit = {},
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -131,6 +140,25 @@ class PlayerModel(
     private var tryNext = false
     private var tried = 0
     private var started = false
+
+    /**
+     * Paused by the viewer or the party, not waiting for the stream (party.py's own "paused", kept true by the
+     * player's events): what Watch Party calls playing or paused.
+     */
+    var held by mutableStateOf(false)
+        private set
+
+    /** This box is in a Watch Party (its button's symbol is blue). */
+    val inParty: Boolean get() = party() != null
+
+    /** The video has started and still plays or is paused (not loading, not stopped). */
+    val running: Boolean get() = started && source != null && item != null
+
+    /** Where the video is now, in seconds (asked of the player, not the bar's last look). */
+    fun positionNowS(): Double = (engine()?.positionMs ?: positionMs) / 1000.0
+
+    /** The video ended by itself: its stop is not told to the party twice. */
+    private var endTold = false
     private var lastKept = 0L
 
     /** The row of round buttons is open (Up or Down), and which one is in focus. */
@@ -188,6 +216,8 @@ class PlayerModel(
             when (b) {
                 PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10 -> durationMs > 0
                 PlayerButton.SKIP -> durationMs > 0 || nextUp != null
+                // while a title of Prism TV's plays (the skin's pt.playing.tmdb), or in a party
+                PlayerButton.PARTY -> (item?.title?.tmdb ?: 0) > 0 || party() != null
                 else -> true
             }
         }
@@ -200,6 +230,7 @@ class PlayerModel(
             else -> when (val b = buttons.getOrNull(buttonAt.coerceIn(0, (buttons.size - 1).coerceAtLeast(0)))) {
                 PlayerButton.PLAY -> if (playing) "Pause" else "Play"
                 PlayerButton.SKIP -> if (nextUp != null) "Next episode" else b.label
+                PlayerButton.PARTY -> party()?.let { "Watch Party  ·  $it" } ?: "Start a Watch Party"
                 null -> ""
                 else -> b.label
             }
@@ -251,6 +282,8 @@ class PlayerModel(
         val e = engine()
         source = s
         started = false
+        held = false
+        endTold = false
         playing = false
         buffering = true
         positionMs = startMs
@@ -322,15 +355,27 @@ class PlayerModel(
             }
             resumePercent = 0.0
             started = true
+            held = false
             status = ""
             if (p != null && s != null) played(p, s)
             tell("start")
             if (p != null) lookAhead(p)
+            events("started")
         } else if (was && !isPlaying && !ended && !isBuffering) {
             tell("pause")
             keep(force = true)
+            // the TV switching its mode for the video is not anyone's pause
+            if (!settling) {
+                held = true
+                events("paused")
+            }
+        } else if (!was && isPlaying && started && held) {
+            held = false
+            events("resumed")
         }
         if (ended) {
+            endTold = true
+            events("ended")
             tell("stop", 100.0)
             item?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
             val card = upNext
@@ -633,6 +678,33 @@ class PlayerModel(
         val to = ms.coerceIn(0, durationMs)
         e.seekTo(to)
         positionMs = to
+        if (started) events("seeked")
+    }
+
+    // ---- Watch Party's hands (party.py do): said outright, never a toggle ----
+
+    fun partyPause() {
+        val e = engine() ?: return
+        if (!running || held) return
+        held = true
+        settling = false
+        e.pause()
+    }
+
+    fun partyResume() {
+        val e = engine() ?: return
+        if (!running || !held) return
+        held = false
+        e.play()
+    }
+
+    fun partySeek(seconds: Double) {
+        val e = engine() ?: return
+        if (!running) return
+        val ms = (seconds * 1000).toLong().coerceAtLeast(0)
+        val to = if (durationMs > 0) ms.coerceAtMost(durationMs) else ms
+        e.seekTo(to)
+        positionMs = to
     }
 
     private fun press(b: PlayerButton, e: Engine?) {
@@ -656,6 +728,7 @@ class PlayerModel(
                 }
             }
             PlayerButton.INFO -> info = (e?.details.orEmpty() + sourceLines()).ifEmpty { listOf("Video" to "Not known yet") }
+            PlayerButton.PARTY -> watchParty()
             PlayerButton.STREAMS -> {
                 val p = item ?: return
                 val s = source ?: return
@@ -705,6 +778,9 @@ class PlayerModel(
                 keep(force = true)
             }
         }
+        if (item != null && started && !endTold) events("stopped")
+        started = false
+        held = false
         e?.listener = null
         e?.stop()
         screen(null)
@@ -735,11 +811,11 @@ class PlayerModel(
 
         /**
          * The glass panel's row, left to right (gen_player.osd_panel): Streams, Audio, Subtitles, Start over, Back 10 |
-         * Play | Forward 10, Next, Stop, Stream info. Stop is three presses right of Play, as on the floating row.
+         * Play | Forward 10, Next, Stop, Stream info, Watch Party. Stop is three presses right of Play, as on the floating row.
          */
         val PANEL_ORDER = listOf(
             PlayerButton.STREAMS, PlayerButton.AUDIO, PlayerButton.SUBTITLES, PlayerButton.START_OVER, PlayerButton.BACK10,
-            PlayerButton.PLAY, PlayerButton.FWD10, PlayerButton.SKIP, PlayerButton.STOP, PlayerButton.INFO,
+            PlayerButton.PLAY, PlayerButton.FWD10, PlayerButton.SKIP, PlayerButton.STOP, PlayerButton.INFO, PlayerButton.PARTY,
         )
 
         /** The panel's tags from what plays ("3840×2160 · Dolby Vision profile 8 · DD+ Atmos 7.1"). */

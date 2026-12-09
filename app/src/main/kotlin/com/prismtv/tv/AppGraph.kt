@@ -46,6 +46,10 @@ import com.prismtv.core.sources.Sources
 import com.prismtv.core.stremio.Addon
 import com.prismtv.tv.player.PlayerModel
 import com.prismtv.tv.player.SampleEngine
+import com.prismtv.party.Local
+import com.prismtv.party.PartyTitle
+import com.prismtv.tv.party.PartyModel
+import com.prismtv.tv.party.PartyPage
 import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import com.prismtv.tv.sources.SourcesModel
@@ -232,7 +236,10 @@ class AppGraph(
     }
 
     /** A title's page, over Home, Search or a browse page. */
-    val title = TitleModel(motion, say = ::show, feed = ::feed, close = ::browseBack, openPerson = { openTitle(it) }, play = { p, list -> play(p, list) })
+    val title: TitleModel = TitleModel(
+        motion, say = ::show, feed = ::feed, close = ::browseBack, openPerson = { openTitle(it) }, play = { p, list -> play(p, list) },
+        watchParty = { party.start() },
+    )
 
     /** A browse page: a genre's, a streaming service's, a collection's or a person's. */
     val folder = com.prismtv.tv.folder.FolderModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = ::browseBack)
@@ -561,7 +568,7 @@ class AppGraph(
     /** Where Back from the player goes: the source list, or the title's page (Play the first source). */
     private var playerFrom = Screen.TITLE
 
-    val player = PlayerModel(
+    val player: PlayerModel = PlayerModel(
         worker,
         engine = { sampleEngine ?: platform.engine },
         progress = { progress },
@@ -602,7 +609,94 @@ class AppGraph(
             }
         },
         silent = ::sourceSilent,
+        events = { party.event(it) },
+        party = { party.people },
+        watchParty = { party.start() },
     )
+
+    /**
+     * Watch Party (the add-on's party.py): friends watch one title together, each on their own TV, kept in step by a
+     * relay of their own. Its page shows over the page it was opened from (over the player, the video plays on).
+     */
+    val party: PartyModel = PartyModel(
+        store,
+        worker,
+        say = ::show,
+        type = { keyboard.open(it) },
+        local = ::partyLocal,
+        hands = object : PartyModel.Hands {
+            override fun pause() = player.partyPause()
+            override fun resume() = player.partyResume()
+            override fun seek(seconds: Double) = player.partySeek(seconds)
+            override fun open(title: PartyTitle) = partyOpen(title)
+        },
+        showPage = { page ->
+            if (page == PartyPage.NONE) {
+                if (screen == Screen.PARTY) screen = partyFrom
+            } else {
+                if (screen != Screen.PARTY) partyFrom = screen
+                screen = Screen.PARTY
+            }
+        },
+    )
+
+    /** Where Back from Watch Party's page goes. */
+    private var partyFrom = Screen.HOME
+
+    /** Watch Party's page is over the player (the video plays on under it). */
+    val partyOverPlayer: Boolean get() = screen == Screen.PARTY && partyFrom == Screen.PLAYER && player.item != null
+
+    /** The title as a Watch Party holds it (numbers and a name), for a film or an episode. */
+    private fun partyTitle(p: PlayItem): PartyTitle? = if (p.isEpisode) {
+        PartyTitle.make("episode", p.title.tmdb, p.title.imdb, p.title.title, p.title.year, p.season, p.episode)
+    } else {
+        PartyTitle.make("movie", p.title.tmdb, p.title.imdb, p.title.title, p.title.year)
+    }
+
+    /** What the player plays, for Watch Party: a title of Prism TV's that has started, playing or paused, and where. */
+    private fun partyLocal(): Local? {
+        val p = player.item ?: return null
+        if (!player.running || sampleEngine != null) return null
+        val info = partyTitle(p) ?: return null
+        return Local.of(info, playing = !player.held, position = player.positionNowS())
+    }
+
+    /**
+     * The room's title on a guest's box (the add-on's RunPlugin action=play): its details from TMDb, then Play as
+     * Settings › Playback › When you press Play says (the source list, or its first source).
+     */
+    private fun partyOpen(t: PartyTitle) {
+        show("Watch Party: opening ${t.name.ifEmpty { "the title" }}")
+        val b = browse
+        if (b == null) {
+            show("Watch Party needs your TMDb key (Settings › Accounts) to open what the room watches.")
+            return
+        }
+        background {
+            val page = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { b.details(if (t.type == "movie") Kind.MOVIE else Kind.TV, t.tmdb) }.getOrNull()
+            }
+            if (page == null) {
+                show("Watch Party: couldn’t open ${t.name.ifEmpty { "the title" }}.")
+                return@background
+            }
+            if (player.item != null) player.stopAndClose(keepPlace = true, leave = false)
+            screen = Screen.HOME
+            leaving()
+            if (t.type == "movie") {
+                play(PlayItem(page), list = false)
+            } else {
+                val s = t.season ?: 1
+                val ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { b.episodes(page, s) }.getOrNull()?.firstOrNull { it.episode == t.episode }
+                }
+                play(PlayItem(page, s, t.episode, ep?.title.orEmpty(), ep?.still.orEmpty()), list = false)
+            }
+        }
+    }
+
+    /** Debug builds (CI's pictures): Watch Party's page with a made-up room. */
+    fun openSampleParty() = party.showSample()
 
     private var playAsk = 0
 
@@ -720,6 +814,8 @@ class AppGraph(
         say = ::show,
         close = { screen = Screen.HOME },
         openSettings = { openSettings() },
+        watchParty = { party.join(done = { if (screen == Screen.CONTROL_CENTRE) screen = Screen.HOME }) },
+        partyLine = { party.pillLine },
     )
 
     fun show(text: String) {
@@ -800,6 +896,7 @@ class AppGraph(
             Screen.CONTROL_CENTRE -> cc.onKey(k)
             Screen.SOURCES -> sources.onKey(k)
             Screen.PLAYER -> player.onKey(k)
+            Screen.PARTY -> party.onKey(k)
         }
         return used
     }
@@ -835,6 +932,10 @@ class AppGraph(
         }
         "accounts" -> {
             openAccounts()
+            true
+        }
+        "party_setup" -> {
+            party.setup()
             true
         }
         AndroidCatalogue.DISPLAY_CAPS -> {

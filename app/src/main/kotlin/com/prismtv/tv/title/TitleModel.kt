@@ -38,6 +38,8 @@ class TitleModel(
     private val openPerson: (Title) -> Unit = {},
     /** Play (list = false: as Settings › Playback › When you press Play says) or Choose a source (list = true). */
     private val play: (PlayItem, Boolean) -> Unit = { _, _ -> },
+    /** Watch Party: a party (whatever plays next is what the room watches), or the party's page while in one. */
+    private val watchParty: () -> Unit = {},
 ) {
     /** The titles opened, the one on show last (More Like This opens one over another). */
     private val stack = mutableListOf<Title>()
@@ -297,7 +299,7 @@ class TitleModel(
                 TitleButton.SOURCES -> playTitle(list = true)
                 TitleButton.TRAILER -> say("Trailers come in a later step.")
                 TitleButton.WATCHLIST, TitleButton.RATE, TitleButton.WATCHED -> say("This comes with the sign-ins (Trakt, Simkl and the rest).")
-                TitleButton.PARTY -> say("Watch Party comes in a later step.")
+                TitleButton.PARTY -> watchParty()
             }
             TitlePart.EPISODES -> playEpisode()
             TitlePart.SEASONS -> if (t.seasonList.isNotEmpty()) {

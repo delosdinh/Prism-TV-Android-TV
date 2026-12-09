@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Pause
@@ -290,13 +291,13 @@ private fun GlassPanel(model: PlayerModel) {
             val focus = if (model.onBar) -1 else model.buttonAt
             val play = list.indexOf(PlayerButton.PLAY)
             Row(Modifier.offset(x = 56.dp, y = 468.dp).width(391.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-                list.withIndex().filter { it.index < play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus) }
+                list.withIndex().filter { it.index < play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, tint = tintOf(b, model)) }
             }
             Box(Modifier.offset(x = 459.dp, y = 464.dp)) {
                 RoundButton(iconOf(PlayerButton.PLAY, model.playing), play == focus, size = 42.dp, glyph = 21.dp)
             }
             Row(Modifier.offset(x = 513.dp, y = 468.dp).width(391.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                list.withIndex().filter { it.index > play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus) }
+                list.withIndex().filter { it.index > play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, tint = tintOf(b, model)) }
             }
         }
     }
@@ -315,10 +316,10 @@ private fun Buttons(model: PlayerModel) {
         val transport = list.withIndex().filter { it.value.transport }
         val right = list.withIndex().filter { !it.value.transport }
         Row(Modifier.offset(x = 280.dp, y = ROW_Y).width(400.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-            transport.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus) }
+            transport.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, tint = tintOf(b, model)) }
         }
         Row(Modifier.offset(x = 612.dp, y = ROW_Y).width(300.dp), horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.End)) {
-            right.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus) }
+            right.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, tint = tintOf(b, model)) }
         }
         val hint = model.hint
         if (hint.isNotEmpty()) {
@@ -345,11 +346,12 @@ private fun iconOf(b: PlayerButton, playing: Boolean): ImageVector = when (b) {
     PlayerButton.AUDIO -> Icons.Rounded.Audiotrack
     PlayerButton.INFO -> Icons.Rounded.Info
     PlayerButton.STREAMS -> Icons.Rounded.Layers
+    PlayerButton.PARTY -> Icons.Rounded.Groups
 }
 
 /** One round button: glass at rest with its glyph; focused, the bright circle with a blue glyph, a little larger. */
 @Composable
-private fun RoundButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, glyph: Dp = 18.dp) {
+private fun RoundButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, glyph: Dp = 18.dp, tint: Color? = null) {
     val f = glassFocus(LocalLook.current.glassLook)
     val grow by animateFloatAsState(if (focused) 1.08f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "osd")
     Box(
@@ -361,9 +363,14 @@ private fun RoundButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, g
         contentAlignment = Alignment.Center,
     ) {
         if (focused) Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(f.top, f.bottom)), CircleShape))
-        PIcon(icon, if (focused) LocalPalette.current.selection else glassText(), glyph)
+        PIcon(icon, if (focused) LocalPalette.current.selection else tint ?: glassText(), glyph)
     }
 }
+
+/** Watch Party's symbol is blue while this box is in a party (the skin's PARTY_ON). */
+private fun tintOf(b: PlayerButton, model: PlayerModel): Color? = if (b == PlayerButton.PARTY && model.inParty) PARTY_BLUE else null
+
+private val PARTY_BLUE = Color(0xFF3088FF)
 
 /** The Audio or Subtitles list: a glass panel over the right-hand buttons, the playing track ticked. */
 @Composable

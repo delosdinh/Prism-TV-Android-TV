@@ -13,6 +13,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "composecheck"
 // The same module borders as the real build (a smart cast across modules fails there, not in one module).
-include(":core", ":design")
+include(":core", ":design", ":party")
 project(":core").projectDir = file("../../core")
+project(":party").projectDir = file("../../party")
 project(":design").projectDir = file("design")

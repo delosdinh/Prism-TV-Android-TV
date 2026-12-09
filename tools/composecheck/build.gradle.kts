@@ -38,6 +38,7 @@ configurations.matching { it.name.startsWith("test") && it.name.endsWith("Classp
 val cmp = "1.7.3"
 dependencies {
     implementation(project(":core"))
+    implementation(project(":party"))
     implementation(project(":design"))
     implementation("org.jetbrains.compose.runtime:runtime:$cmp")
     implementation("org.jetbrains.compose.ui:ui:$cmp")

@@ -34,7 +34,10 @@ enum class CcItem {
     PHONE, SLEEP,
 
     /** The four circles: refresh, interface sounds, the screensaver, Android's settings. */
-    REFRESH, SOUNDS, SAVER, ANDROID;
+    REFRESH, SOUNDS, SAVER, ANDROID,
+
+    /** Watch Party, a wide pill under the circles (the skin's 9247: join with a code, or the party's page). */
+    PARTY;
 
     val circle: Boolean get() = this == REFRESH || this == SOUNDS || this == SAVER || this == ANDROID
 }
@@ -52,6 +55,10 @@ class ControlCentreModel(
     private val say: (String) -> Unit,
     private val close: () -> Unit,
     private val openSettings: () -> Unit,
+    /** The Watch Party pill: join a party with its six letters, or the party's page while in one. */
+    private val watchParty: () -> Unit = {},
+    /** In a Watch Party: its code and how many watch ("KMT QXR  ·  3 watching"); null in none. */
+    private val partyLine: () -> String? = { null },
 ) {
     /** What the Control Centre asks of the box. */
     interface Asks {
@@ -82,6 +89,9 @@ class ControlCentreModel(
         private set
 
     val dnd: Boolean get() = store.bool(DND_ID)
+
+    /** The Watch Party pill's second line, and whether a party is on (its symbol blue). */
+    val party: String? get() = partyLine()
     val sounds: Boolean get() = store.bool(SOUNDS_ID)
 
     /** Opened from the bar or the capsule: Power in focus, the network looked at afresh. */
@@ -155,6 +165,7 @@ class ControlCentreModel(
                 if (!ask.startScreensaver()) say("The screensaver didn’t start.")
             }
             CcItem.ANDROID -> if (!ask.openAndroidSettings()) say("Android’s settings didn’t open.")
+            CcItem.PARTY -> watchParty()
         }
     }
 
@@ -179,7 +190,8 @@ class ControlCentreModel(
         /**
          * Where a key goes from [from] (gen_skin's onup / ondown / onleft / onright and CC_RING): the rows go round
          * on Left and Right; Down from Phone goes to the first circle and from Sleep Timer to the third (0.99.44); Up
-         * from the two left circles to Phone, from the two right ones to Sleep Timer.
+         * from the two left circles to Phone, from the two right ones to Sleep Timer; Down from a circle to Watch Party,
+         * Up from it to the first circle.
          */
         fun next(from: CcItem, k: Nav): CcItem = when (from) {
             CcItem.SETTINGS -> when (k) {
@@ -222,12 +234,17 @@ class ControlCentreModel(
                 Nav.LEFT, Nav.RIGHT -> CcItem.PHONE
                 else -> from
             }
+            CcItem.PARTY -> when (k) {
+                Nav.UP -> CcItem.REFRESH
+                else -> from
+            }
             else -> {
                 val i = CIRCLES.indexOf(from)
                 when (k) {
                     Nav.LEFT -> CIRCLES[(i + CIRCLES.size - 1) % CIRCLES.size]
                     Nav.RIGHT -> CIRCLES[(i + 1) % CIRCLES.size]
                     Nav.UP -> if (i < 2) CcItem.PHONE else CcItem.SLEEP
+                    Nav.DOWN -> CcItem.PARTY
                     else -> from
                 }
             }

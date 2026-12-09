@@ -232,6 +232,27 @@ shot "player-panel"
 player --es prism.set.osd_layout panel --es prism.set.appearance light --es prism.at 600
 again --es prism.keys up
 shot "player-panel-light"
+# Watch Party (a made-up room of three, this box the host; CI has no relay): its page, the Control Centre's pill,
+# the player's button while in a party, the page that says a relay is needed, Settings' menu
+fresh --es prism.action party
+sleep 1
+shot "party-page"
+fresh --es prism.set.appearance light --es prism.action party
+sleep 1
+shot "party-page-light"
+again --es prism.action cc
+again --es prism.keys down,down,down
+shot "cc-party"
+again --es prism.sample on --es prism.set.osd_hide_secs 0 --es prism.action player --es prism.at 600
+sleep 2
+again --es prism.keys up,right,right,right,right,right,right,right,right
+shot "player-party"
+fresh --es prism.action party --es prism.party relay
+sleep 1
+shot "party-relay"
+fresh --es prism.action party --es prism.party setup
+sleep 1
+shot "party-setup"
 # Search (made-up titles): the keyboard, then results for what was typed, then the results focused
 fresh --es prism.sample on --es prism.action search
 shot "search-empty"

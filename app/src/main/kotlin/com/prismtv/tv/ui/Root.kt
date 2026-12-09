@@ -89,6 +89,9 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         AnimatedVisibility(graph.screen == Screen.SOURCES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                             SourcesScreen(graph.sources, home)
                         }
+                        AnimatedVisibility(graph.screen == Screen.PARTY && !graph.partyOverPlayer, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+                            PartyScreen(graph.party, home)
+                        }
                     },
                     over = {
                         AnimatedVisibility(cc, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {
@@ -103,8 +106,10 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                 )
                 // the player above everything, outside the glass's picture-taking: the video's surface shows through a
                 // hole the app's drawing leaves, which a layer would fill (no fade on it for the same reason)
-                if (graph.screen == Screen.PLAYER) {
+                if (graph.screen == Screen.PLAYER || graph.partyOverPlayer) {
                     PlayerScreen(graph.player)
+                    // Watch Party's page opened from the player: over it, the video playing on underneath
+                    if (graph.partyOverPlayer) PartyScreen(graph.party, home)
                     Notice(graph.notice, noticeShown)
                 }
             }
