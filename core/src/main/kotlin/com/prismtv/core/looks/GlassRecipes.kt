@@ -115,8 +115,22 @@ object GlassRecipes {
     }
 
     /**
+     * Clear Frosted and Frosted take the launcher's frosted rim on Android (Trung, 9 Dec 2026, on a card: "Use the
+     * launcher's rim"): a 1 dp white edge fading from 16 % at the top left to 6 % at the bottom right, and the
+     * specular sheen over the top 35 % (white 16 % on pale Light glass, else 8 %), as Prism TV Launcher's
+     * Glass.kt draws them. Opaque keeps the skin's thin white rim. The Kodi skin keeps its own rims.
+     */
+    fun launcherRim(step: MaterialDesign): Boolean = step == MaterialDesign.CLEAR_FROSTED || step == MaterialDesign.FROSTED
+
+    /** The launcher's frosted edge: (alpha at the top left, alpha at the bottom right, width in dp). */
+    const val LAUNCHER_EDGE_START = 0.16f
+    const val LAUNCHER_EDGE_END = 0.06f
+    const val LAUNCHER_EDGE_DP = 1f
+
+    /**
      * The trim of a Frosted-family surface (design.py glass_trim). Liquid steps draw the launcher's Liquid rim
-     * instead (see the design module's glass), so for them this is only the fallback.
+     * instead (see the design module's glass), and so do Clear Frosted and Frosted ([launcherRim]): for them this
+     * is only the fallback.
      */
     fun trim(look: GlassLook, step: MaterialDesign, smoky: Boolean = false): GlassTrim = when {
         smoky || step.liquid || step == MaterialDesign.CLEAR_FROSTED -> lit(look, 0.9f)

@@ -1,6 +1,8 @@
 package com.prismtv.core.looks
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -56,6 +58,18 @@ class GlassRecipesTest {
         assertTint(0x30343D, 0.28f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.CONTROL, pale = false))
         assertTint(0x30343D, 0.40f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.FROSTED, GlassRole.BAR))
         assertTint(0x30343D, 0.55f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.OPAQUE, GlassRole.CONTROL))
+    }
+
+    @Test
+    fun theFrostedStepsTakeTheLaunchersRim() {
+        // his card, 9 Dec 2026: "Use the launcher's rim" (Opaque and the Liquid steps keep theirs)
+        assertTrue(GlassRecipes.launcherRim(MaterialDesign.CLEAR_FROSTED))
+        assertTrue(GlassRecipes.launcherRim(MaterialDesign.FROSTED))
+        assertFalse(GlassRecipes.launcherRim(MaterialDesign.OPAQUE))
+        assertFalse(GlassRecipes.launcherRim(MaterialDesign.LIQUID))
+        assertEquals(0.16f, GlassRecipes.LAUNCHER_EDGE_START, 0f)
+        assertEquals(0.06f, GlassRecipes.LAUNCHER_EDGE_END, 0f)
+        assertEquals(1f, GlassRecipes.LAUNCHER_EDGE_DP, 0f)
     }
 
     @Test

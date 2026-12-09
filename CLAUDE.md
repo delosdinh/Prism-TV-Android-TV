@@ -24,6 +24,8 @@ what could not be checked. Plain words, sentence case, British spelling.
 - Port the Liquid and Frosted glass values exactly; never retune them without his yes.
 - His choices so far: Clear Frosted in Clear Glass follows the launcher: Frosted's dark frost at 70 % of its
   strength, 30343D at 28 % (the skin: white 15 %; his card "Follow the launcher", 9 Dec 2026).
+  Clear Frosted and Frosted also take the launcher's frosted rim (1 dp white edge 16 % → 6 %, top sheen; his
+  card "Use the launcher's rim", 9 Dec 2026). The Kodi skin keeps its own white frost and rims.
 - Skin geometry: 1080p px / 2 = dp; Kodi font px / 2 = sp.
 
 ## Licences

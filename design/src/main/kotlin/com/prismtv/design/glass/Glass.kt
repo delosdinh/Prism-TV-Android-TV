@@ -141,6 +141,12 @@ fun Modifier.glass(
                 listOf(ringColour.copy(alpha = trim.edgeTop), ringColour.copy(alpha = trim.edgeBottom)),
                 startY = 0f, endY = size.height,
             )
+            // Clear Frosted and Frosted: the launcher's frosted edge (GlassRecipes.launcherRim)
+            val launcherRim = !liquid && GlassRecipes.launcherRim(step)
+            val launcherEdge = Brush.linearGradient(
+                listOf(Color.White.copy(alpha = GlassRecipes.LAUNCHER_EDGE_START), Color.White.copy(alpha = GlassRecipes.LAUNCHER_EDGE_END)),
+                start = Offset.Zero, end = Offset(size.width, size.height),
+            )
             val sheen = Brush.verticalGradient(0f to Color.White.copy(alpha = trim.sheen), 0.55f to Color.Transparent, startY = 0f, endY = size.height)
             val shade = Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = trim.shade), startY = 0f, endY = size.height)
             val shadowRings = if (shadow) softShadow(shape, size, layoutDirection, this) else emptyList()
@@ -205,6 +211,9 @@ fun Modifier.glass(
                 if (liquid) {
                     clipPath(clip) { drawRect(specular) }
                     drawOutline(outline, liquidEdge, style = Stroke(1.3.dp.toPx()))
+                } else if (launcherRim) {
+                    clipPath(clip) { drawRect(specular) }
+                    drawOutline(outline, launcherEdge, style = Stroke(GlassRecipes.LAUNCHER_EDGE_DP.dp.toPx()))
                 } else {
                     clipPath(clip) {
                         if (trim.sheen > 0f) drawRect(sheen)
