@@ -55,8 +55,8 @@ class SamplesModel(private val close: () -> Unit) {
             ),
             Sample(
                 "liquid", "Inside Liquid Glass",
-                "Sharp inside: the picture behind is clear, bent at the rim like a lens.",
-                "Blurred inside: the picture behind is softened, bent at the rim.",
+                "Sharp inside: what is behind the bar stays clear, bent at the rim like a lens.",
+                "Blurred inside: what is behind the bar is softened, bent at the rim.",
             ),
             Sample(
                 "background", "Settings background",

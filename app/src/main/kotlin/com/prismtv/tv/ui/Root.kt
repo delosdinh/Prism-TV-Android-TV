@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.core.looks.MaterialDesign
+import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassText
 import com.prismtv.design.glass.LocalBackdrop
@@ -59,7 +60,14 @@ fun PrismRoot(graph: AppGraph) {
                 AnimatedVisibility(graph.screen == Screen.SAMPLES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                     SamplesScreen(graph.samples)
                 }
-                CompositionLocalProvider(LocalBackdrop provides home) {
+                // The notice and the pop-up see Home's picture only where it is behind them: at Home, or under a
+                // blurred Settings background; over a Plain one or the samples they are tinted only.
+                val behind = when (graph.screen) {
+                    Screen.HOME -> home
+                    Screen.SETTINGS -> home.takeIf { look.settingsBackground != SettingsBackground.PLAIN }
+                    else -> null
+                }
+                CompositionLocalProvider(LocalBackdrop provides behind) {
                     Notice(graph.notice, graph.noticeTick)
                     graph.offer?.let { UpdatePopup(it) }
                 }

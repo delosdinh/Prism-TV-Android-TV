@@ -115,6 +115,8 @@ fun PicturePage(
     modifier: Modifier = Modifier,
     shades: (DrawScope.(Size) -> Unit)? = { homeShades(it) },
     empty: DrawScope.() -> Unit = { drawRect(Color(0xFF14161C)) },
+    /** Drawn over the picture and its shades as part of the page (glass sees it live; a still has only the picture). */
+    over: (DrawScope.(Size) -> Unit)? = null,
 ) {
     val look = LocalLook.current
     var shown by remember { mutableStateOf(picture) }
@@ -151,5 +153,6 @@ fun PicturePage(
             backdrop.stillRect = rect
         }
         shades?.invoke(this, size)
+        over?.invoke(this, size)
     }
 }

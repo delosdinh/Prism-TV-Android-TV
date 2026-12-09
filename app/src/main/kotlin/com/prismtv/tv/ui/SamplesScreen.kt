@@ -113,10 +113,10 @@ private fun Panel(sample: Sample, launcher: Boolean) {
             }
         }
         "row" -> Plain(p) {
-            MiniSettings(rowStyle = if (launcher) RowStyle.LAUNCHER else RowStyle.SKIN, rowWidth = 250.dp, tile = 80.dp)
+            MiniSettings(rowStyle = if (launcher) RowStyle.LAUNCHER else RowStyle.SKIN, rowWidth = 300.dp, tile = 64.dp, gap = 18.dp, side = 18.dp)
         }
         "liquid" -> CompositionLocalProvider(LocalLook provides look.copy(material = MaterialDesign.LIQUID)) {
-            MiniHome(inside = if (launcher) LiquidInside.SHARP else LiquidInside.BLURRED)
+            MiniHome(inside = if (launcher) LiquidInside.SHARP else LiquidInside.BLURRED, posters = true)
         }
         "background" -> BackdropPreview(level = if (launcher) SettingsBackground.MEDIUM else SettingsBackground.PLAIN)
         "textsize" -> Plain(p) {

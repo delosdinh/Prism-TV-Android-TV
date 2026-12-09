@@ -3,7 +3,6 @@ package com.prismtv.tv.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,13 +15,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -30,8 +30,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.prismtv.core.looks.GlassRole
-import com.prismtv.core.looks.MaterialDesign
 import com.prismtv.core.settings.Glyph
 import com.prismtv.core.settings.SubMenuItem
 import com.prismtv.core.settings.key
@@ -44,8 +42,6 @@ import com.prismtv.design.components.SectionHeader
 import com.prismtv.design.components.SettingsBackdrop
 import com.prismtv.design.components.SettingsRowView
 import com.prismtv.design.glass.Backdrop
-import com.prismtv.design.glass.LocalBackdrop
-import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.settings.Page
@@ -57,6 +53,7 @@ import com.prismtv.tv.settings.SettingsModel
 private val TITLE_TOP = 16.dp
 private val TABS_TOP = 53.dp
 private val TABS_H = 35.dp
+private val TAB_W = 120.dp
 private val TILE_X = 130.dp
 private val TILE_Y = 118.dp
 private val TILE = 200.dp
@@ -84,7 +81,7 @@ fun SettingsScreen(model: SettingsModel, home: Backdrop?) {
         SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
         when (val page = model.page) {
             is Page.Steps -> StepsPage(page.kind, model.stepAt, home)
-            else -> CompositionLocalProvider(LocalBackdrop provides home) { ListPage(model, page) }
+            else -> ListPage(model, page)
         }
     }
 }
@@ -166,42 +163,42 @@ private fun ListPage(model: SettingsModel, page: Page) {
     }
 }
 
+/**
+ * The section's tabs under the title, as the skin draws them (SettingsCategory.xml, DS_seg_240x70): no bar behind
+ * them, each 240 x 70 px with its words at 85 %; the focused one a white pill 230 x 55 px with a soft shadow, the
+ * words 5 px above the middle. The tab the rows belong to keeps a faint pill while the rows have focus.
+ */
 @Composable
 private fun Tabs(model: SettingsModel) {
-    val look = LocalLook.current
     val p = LocalPalette.current
     Box(Modifier.fillMaxWidth().padding(top = TABS_TOP), contentAlignment = Alignment.TopCenter) {
-        Row(
-            Modifier
-                .height(TABS_H)
-                .glass(RoundedCornerShape(TABS_H / 2), role = GlassRole.BAR, material = MaterialDesign.FROSTED)
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.height(TABS_H)) {
             model.tabs.forEachIndexed { i, tab ->
                 val focused = model.onTabs && i == model.tab
                 val chosen = !model.onTabs && i == model.tab
                 val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "settingsTab")
                 val shape = RoundedCornerShape(50)
-                Box(
-                    Modifier
-                        .height(TABS_H - 8.dp)
-                        .then(if (chosen) Modifier.background(p.selected, shape) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
+                Box(Modifier.width(TAB_W).height(TABS_H)) {
+                    val pill = Modifier.padding(start = 2.5.dp, end = 2.5.dp, top = 2.5.dp, bottom = 5.dp).fillMaxSize()
+                    if (chosen) Box(pill.background(p.selected, shape))
                     if (lit > 0.01f) {
-                        Box(Modifier.matchParentSize().alpha(lit).background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)), shape))
+                        Box(
+                            pill.alpha(lit)
+                                .shadow(4.dp, shape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
+                                .background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)), shape),
+                        )
                     }
-                    PText(
-                        tab.name, 13.5.sp, FontWeight.Medium,
-                        when {
-                            focused -> p.focusText
-                            chosen -> p.selectedText
-                            else -> p.text.copy(alpha = if (look.isDark) 0.85f else 0.8f)
-                        },
-                        Modifier.padding(horizontal = 16.dp),
-                    )
+                    Box(pill, contentAlignment = Alignment.Center) {
+                        PText(
+                            tab.name, 13.5.sp, FontWeight.Medium,
+                            when {
+                                focused -> p.focusText
+                                chosen -> p.selectedText
+                                else -> p.text.copy(alpha = 0.85f)
+                            },
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

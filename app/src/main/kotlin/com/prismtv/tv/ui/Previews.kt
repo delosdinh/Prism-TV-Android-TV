@@ -23,7 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,12 +65,12 @@ const val PREVIEW_PICTURE = 2
  * Play and More Info, in glass made the way Home's is ([inside]: the sample sheet's sharp-inside Liquid Glass).
  */
 @Composable
-fun MiniHome(inside: LiquidInside = LiquidInside.BLURRED, picture: Int = PREVIEW_PICTURE) {
+fun MiniHome(inside: LiquidInside = LiquidInside.BLURRED, picture: Int = PREVIEW_PICTURE, posters: Boolean = false) {
     val env = LocalEnv.current
     val look = LocalLook.current
     val b = rememberBackdrop(look.blurLevel)
     Box(Modifier.fillMaxSize()) {
-        PicturePage(b, env.backdrops.getOrNull(picture), moving = false)
+        PicturePage(b, env.backdrops.getOrNull(picture), moving = false, over = if (posters) { page -> posterStrip(page) } else null)
         CompositionLocalProvider(LocalBackdrop provides b) {
             Row(
                 Modifier
@@ -89,6 +93,35 @@ fun MiniHome(inside: LiquidInside = LiquidInside.BLURRED, picture: Int = PREVIEW
                 }
             }
         }
+    }
+}
+
+/**
+ * A row of made-up posters across the top of a preview, under the hub bar: detail for Liquid Glass to show what it
+ * does inside (sharp or blurred). Colours and lines only; no pictures.
+ */
+private fun DrawScope.posterStrip(page: Size) {
+    val w = 58.dp.toPx()
+    val h = 84.dp.toPx()
+    val gap = 9.dp.toPx()
+    val top = 4.dp.toPx()
+    val corner = CornerRadius(6.dp.toPx())
+    val line = CornerRadius(1.5.dp.toPx())
+    val colours = listOf(
+        0xFFE8505B to 0xFF6E1A36, 0xFFF9A826 to 0xFFA4470A, 0xFF3FC1C9 to 0xFF174F7A,
+        0xFF9B5DE5 to 0xFF32156A, 0xFF1FC98A to 0xFF0A4F3C, 0xFFF15BB5 to 0xFF6E1A50, 0xFFFFD166 to 0xFF8A5A00,
+    )
+    var x = gap
+    var i = 0
+    while (x < page.width) {
+        val (a, b) = colours[i % colours.size]
+        drawRoundRect(Brush.verticalGradient(listOf(Color(a), Color(b)), startY = top, endY = top + h), Offset(x, top), Size(w, h), corner)
+        // a bright stripe and two lines of "title": fine detail for the glass to keep or soften
+        drawRect(Color.White.copy(alpha = 0.55f), Offset(x, top + h * 0.30f), Size(w, 1.5.dp.toPx()))
+        drawRoundRect(Color.White.copy(alpha = 0.92f), Offset(x + 6.dp.toPx(), top + h - 19.dp.toPx()), Size(w * 0.72f, 3.5.dp.toPx()), line)
+        drawRoundRect(Color.White.copy(alpha = 0.62f), Offset(x + 6.dp.toPx(), top + h - 11.dp.toPx()), Size(w * 0.46f, 3.dp.toPx()), line)
+        x += w + gap
+        i++
     }
 }
 
@@ -121,10 +154,12 @@ fun MiniSettings(
     switchStyle: SwitchStyle = SwitchStyle.SKIN,
     rowWidth: Dp = 330.dp,
     tile: Dp = 104.dp,
+    gap: Dp = 40.dp,
+    side: Dp = 30.dp,
 ) {
-    Row(modifier.fillMaxSize().padding(horizontal = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxSize().padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
         GlyphTile(SAMPLE_ROWS[1].glyph!!, Modifier.size(tile), corner = tile * 0.22f, iconSize = tile * 0.56f)
-        Spacer(Modifier.width(40.dp))
+        Spacer(Modifier.width(gap))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SAMPLE_ROWS.forEachIndexed { i, r ->
                 SettingsRowView(r, focused = i == 1, modifier = Modifier.width(rowWidth), style = rowStyle, switchStyle = switchStyle)
