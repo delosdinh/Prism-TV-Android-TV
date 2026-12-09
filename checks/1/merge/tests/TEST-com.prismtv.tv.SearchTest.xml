@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SearchTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:50:49.505Z" hostname="runnervm5g69j" time="0.01">
+<testsuite name="com.prismtv.tv.SearchTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-09T12:09:01.653Z" hostname="runnervm5g69j" time="0.011">
   <properties/>
   <testcase name="withAndroidsKeyboardBackWithNothingFoundLeavesAtOnce" classname="com.prismtv.tv.SearchTest" time="0.001"/>
   <testcase name="resultsComeAsYouTypeAndSearchOpensTheResultsPage" classname="com.prismtv.tv.SearchTest" time="0.006"/>
   <testcase name="withAndroidsKeyboardBackPutsItAwayForTheSuggestionsThenLeaves" classname="com.prismtv.tv.SearchTest" time="0.001"/>
-  <testcase name="suggestionsOverTheTextSearchForATitleOrOpenAPerson" classname="com.prismtv.tv.SearchTest" time="0.001"/>
+  <testcase name="suggestionsOverTheTextSearchForATitleOrOpenAPerson" classname="com.prismtv.tv.SearchTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
