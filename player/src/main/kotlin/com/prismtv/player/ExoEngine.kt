@@ -24,6 +24,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
@@ -76,10 +77,10 @@ class ExoEngine(private val context: Context) : Engine {
     @Volatile private var streamHeaders: Map<String, String> = emptyMap()
     @Volatile private var subtitleLinks: Set<String> = emptySet()
 
-    private val sources = ResolvingDataSource.Factory(web) { spec ->
+    private val sources = DefaultDataSource.Factory(context, ResolvingDataSource.Factory(web) { spec ->
         val h = streamHeaders
         if (h.isNotEmpty() && spec.uri.toString() !in subtitleLinks) spec.withAdditionalHeaders(h) else spec
-    }
+    })
 
     /** Add-on subtitles for the next video opened. */
     private var outside: List<Engine.OutsideSubtitle> = emptyList()
@@ -308,6 +309,21 @@ class ExoEngine(private val context: Context) : Engine {
         outside = list
     }
 
+    private fun mimeOfKind(kind: String) = when (kind) {
+        "vtt" -> MimeTypes.TEXT_VTT
+        "ass" -> MimeTypes.TEXT_SSA
+        else -> MimeTypes.APPLICATION_SUBRIP
+    }
+
+    /** A downloaded subtitle in the app's cache (the last video's go first), as a file address. */
+    private fun saved(i: Int, o: Engine.OutsideSubtitle): Uri? = runCatching {
+        val dir = java.io.File(context.cacheDir, "subtitles").apply { mkdirs() }
+        if (i == 0) dir.listFiles()?.forEach { it.delete() }
+        val f = java.io.File(dir, "add-on-$i.${o.kind}")
+        f.writeText(o.text.orEmpty(), Charsets.UTF_8)
+        Uri.fromFile(f)
+    }.getOrNull()
+
     /** An add-on subtitle's kind, by its address (most are SRT, and their addresses often name none). */
     private fun subtitleMime(url: String): String {
         val path = Uri.parse(url).path.orEmpty().lowercase()
@@ -401,9 +417,12 @@ class ExoEngine(private val context: Context) : Engine {
         subtitleView?.setCues(emptyList())
         streamHeaders = headers
         subtitleLinks = outside.map { it.url }.toSet()
-        val subs = outside.map { o ->
-            MediaItem.SubtitleConfiguration.Builder(Uri.parse(o.url))
-                .setMimeType(subtitleMime(o.url))
+        val subs = outside.mapIndexedNotNull { i, o ->
+            // downloaded already (an add-on's, checked to be a subtitle): read from a file, so a slow or broken
+            // subtitle server can't hold up or stop the video
+            val uri = if (o.text != null) saved(i, o) ?: return@mapIndexedNotNull null else Uri.parse(o.url)
+            MediaItem.SubtitleConfiguration.Builder(uri)
+                .setMimeType(if (o.text != null) mimeOfKind(o.kind) else subtitleMime(o.url))
                 .setLanguage(o.language.ifEmpty { null })
                 .setLabel(o.label)
                 .build()

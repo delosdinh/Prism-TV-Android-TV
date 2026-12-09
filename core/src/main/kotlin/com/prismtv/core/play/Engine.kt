@@ -53,8 +53,11 @@ interface Engine {
     /** A video's frame rate (null: not said) and its largest picture size in pixels (0: not known). */
     data class Shape(val fps: Float?, val width: Int, val height: Int)
 
-    /** Subtitles from outside the video (an add-on's): where they are, their language (ISO 639-1) and name. */
-    data class OutsideSubtitle(val url: String, val language: String, val label: String)
+    /**
+     * Subtitles from outside the video (an add-on's): where they came from, their language (ISO 639-1), their name,
+     * and their [text] once downloaded ([kind]: "srt", "vtt" or "ass").
+     */
+    data class OutsideSubtitle(val url: String, val language: String, val label: String, val text: String? = null, val kind: String = "srt")
 
     /** Subtitles from add-ons for the next video [open]ed (they join its own in the Subtitles list). */
     fun addSubtitles(list: List<OutsideSubtitle>) = Unit

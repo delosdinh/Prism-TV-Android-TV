@@ -87,6 +87,8 @@ class PlayerModel(
     private val nextEpisode: suspend (PlayItem) -> PlayItem? = { null },
     /** Plays the next episode (its first source, as Play the first source does). */
     private val playNext: (PlayItem) -> Unit = {},
+    /** Your subtitle add-ons' subtitles for [PlayItem], downloaded (off the main thread; empty when off). */
+    private val subtitlesFor: suspend (PlayItem) -> List<Engine.OutsideSubtitle> = { emptyList() },
     /** TheIntroDB's intro, recap and credits times for [PlayItem] of this length (s) (off the main thread). */
     private val segmentsOf: suspend (PlayItem, Double) -> Map<String, List<Segments.Span>> = { _, _ -> emptyMap() },
 ) {
@@ -221,6 +223,7 @@ class PlayerModel(
         creditsAt = null
         handled.clear()
         nextUp = null
+        outside = null
         val here = progress().resumeAt(p.playing)
         // this box's own place first; else where the account says it was stopped (a Continue Watching card)
         resumePercent = if (here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
@@ -256,7 +259,28 @@ class PlayerModel(
                 if (screen(shape)) settle(e)
             }
         }
-        item?.let { e.setup(setup(it)) }
+        val p = item
+        val subs = outside
+        if (p != null && subs == null) {
+            // the add-ons' subtitles first (once a title, a few seconds at most): Android's player takes them as the
+            // video opens
+            worker.launch {
+                val got = runCatching { subtitlesFor(p) }.getOrNull().orEmpty()
+                if (item !== p || source !== s) return@launch
+                outside = got
+                begin(e, p, s, got, startMs)
+            }
+            return
+        }
+        begin(e, p, s, subs.orEmpty(), startMs)
+    }
+
+    /** Add-on subtitles for the title playing (fetched once; null: not yet). */
+    private var outside: List<Engine.OutsideSubtitle>? = null
+
+    private fun begin(e: Engine, p: PlayItem?, s: Source, subs: List<Engine.OutsideSubtitle>, startMs: Long) {
+        p?.let { e.setup(setup(it)) }
+        e.addSubtitles(subs)
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
     }

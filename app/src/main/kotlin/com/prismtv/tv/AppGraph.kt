@@ -32,6 +32,7 @@ import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.cc.ControlCentreModel
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.title.TitleModel
+import com.prismtv.core.play.AddonSubtitles
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
@@ -585,6 +586,7 @@ class AppGraph(
         setting = { store[it] },
         nextEpisode = ::nextEpisode,
         playNext = { next -> play(next, list = false, auto = true) },
+        subtitlesFor = { p -> addonSubtitles(p) },
         segmentsOf = { p, length ->
             val film = !p.isEpisode
             Segments.params(p.title.tmdb, p.title.imdb, p.season, p.episode, film, length)?.let { q ->
@@ -595,6 +597,25 @@ class AppGraph(
     )
 
     private var playAsk = 0
+
+    /**
+     * Settings › Playback › Subtitles from my add-ons: the best subtitle in each of your languages from the add-ons
+     * that offer subtitles (the add-on's subtitles.py), downloaded and checked. None when subtitles are off.
+     */
+    private suspend fun addonSubtitles(p: PlayItem): List<Engine.OutsideSubtitle> {
+        if (store["addon_subtitles"] == "false" || store["subtitle_mode"] == "off") return emptyList()
+        val (type, id) = AddonSubtitles.stremioId(p.title.imdb, p.season, p.episode) ?: return emptyList()
+        val mine = listOf(store["lang_main"].ifEmpty { "en" }, store["lang_second"]).filter { it.isNotEmpty() && it != "none" }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val offers = AddonSubtitles.find(http, addonLinks.forStreams(), type, id, manifests, waitS = 6)
+            AddonSubtitles.pick(offers, mine).mapNotNull { o ->
+                val text = runCatching { http.get(o.url) }.getOrNull()?.takeIf { it.ok }?.body?.let(AddonSubtitles::asText)
+                    ?: return@mapNotNull null
+                val name = com.prismtv.core.sources.Languages.NAMES[o.language] ?: o.language
+                Engine.OutsideSubtitle(o.url, o.language, "$name · ${o.addon}", text, AddonSubtitles.kind(text))
+            }
+        }
+    }
 
     /**
      * Play on a title's page or an episode: the source list, or (Settings › Playback › When you press Play: Play the
