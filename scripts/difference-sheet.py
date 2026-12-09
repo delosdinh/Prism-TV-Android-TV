@@ -35,8 +35,8 @@ BAR_MID = ((366, 66, 826, 176), 2.0)      # Movies, TV Shows, Discover on the hu
 BAR_END = ((136, 68, 436, 174), 3.0)      # the bar's rounded left end
 ROWS = ((900, 236, 1840, 700), 0.96)      # a Settings page's rows (System tab)
 SWITCH = ((1560, 350, 1840, 570), 2.5)    # two switches: on (focused row) and off
-PANEL_A = ((94, 260, 926, 724), 1.08)     # a design sample's A panel (inside its frame)
-PANEL_B = ((994, 260, 1826, 724), 1.08)   # and its B panel
+PANEL_A = ((100, 266, 920, 718), 1.1)     # a design sample's A panel (inside its frame)
+PANEL_B = ((1000, 266, 1820, 718), 1.1)   # and its B panel
 
 # (number, title, app now ('A' / 'B' / 'A, your pick'), A line, B line, rows)
 # a row: (label or None, A picture, B picture, box)  -- pictures are file names without .png
