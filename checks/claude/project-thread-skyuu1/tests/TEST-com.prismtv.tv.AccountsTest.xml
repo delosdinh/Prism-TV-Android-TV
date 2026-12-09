@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.AccountsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T10:54:36.539Z" hostname="ip-10-0-132-172" time="0.064">
+<testsuite name="com.prismtv.tv.AccountsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:18:54.977Z" hostname="runnervm5g69j" time="0.096">
   <properties/>
-  <testcase name="theKeyboardGoesToTheNearestKeyAndShiftsOnce" classname="com.prismtv.tv.AccountsTest" time="0.049"/>
-  <testcase name="backOnTheKeyboardKeepsNothingAndSignInsSayTheyComeLater" classname="com.prismtv.tv.AccountsTest" time="0.013"/>
-  <testcase name="aTmdbKeyIsTypedSavedAndCheckedAndCanBeRemoved" classname="com.prismtv.tv.AccountsTest" time="0.002"/>
+  <testcase name="theKeyboardGoesToTheNearestKeyAndShiftsOnce" classname="com.prismtv.tv.AccountsTest" time="0.073"/>
+  <testcase name="backOnTheKeyboardKeepsNothingAndSignInsSayTheyComeLater" classname="com.prismtv.tv.AccountsTest" time="0.018"/>
+  <testcase name="aTmdbKeyIsTypedSavedAndCheckedAndCanBeRemoved" classname="com.prismtv.tv.AccountsTest" time="0.004"/>
   <testcase name="theCardsGoFourToARowUnderSyncAndAllAccounts" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
   <testcase name="textTypedFromAPhoneGoesIntoTheOpenKeyboardAndDoneHandsItOver" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>

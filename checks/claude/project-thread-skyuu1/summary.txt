@@ -1,7 +1,7 @@
-BUILD SUCCESSFUL in 37s
-83 actionable tasks: 36 executed, 47 from cache
+BUILD SUCCESSFUL in 1m 3s
+83 actionable tasks: 40 executed, 43 from cache
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 --
-BUILD SUCCESSFUL in 42s
-147 actionable tasks: 55 executed, 22 from cache, 70 up-to-date
+BUILD SUCCESSFUL in 1m 9s
+147 actionable tasks: 60 executed, 17 from cache, 70 up-to-date
