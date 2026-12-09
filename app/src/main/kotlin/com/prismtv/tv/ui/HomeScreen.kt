@@ -55,6 +55,7 @@ import com.prismtv.design.glass.glass
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.design.motion.rememberWobble
 import com.prismtv.design.motion.wobble
+import com.prismtv.design.theme.AppleBlue
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.home.HomeArea
@@ -140,11 +141,11 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean) {
     val f = glassFocus(look.glassLook)
     val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "tab")
     val w = rememberWobble(focused, look.focusSway)
-    // The skin (PTNavCol): focused, the appearance's focused text on the bright pill; the open hub, blue (Apple's
-    // 007AFF on light glass, 0A84FF on the rest; Trung, 9 Dec 2026: "the text of the selected tab" blue, as in Kodi)
+    // The skin (PTNavCol): focused, the appearance's focused text on the bright pill; the open hub, Apple's blue
+    // (light on light glass, dark on the rest; Trung, 9 Dec 2026: "the text of the selected tab" blue, as in Kodi)
     val ink = when {
         focused -> f.text
-        active -> if (look.glassLook == GlassLook.LIGHT) Color(0xFF007AFF) else Color(0xFF0A84FF)
+        active -> if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
         else -> glassText(GlassRole.BAR)
     }
     val shape = RoundedCornerShape(TAB_H / 2)

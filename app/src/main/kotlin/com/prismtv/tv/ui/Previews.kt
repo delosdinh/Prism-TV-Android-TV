@@ -65,7 +65,7 @@ const val PREVIEW_PICTURE = 2
  * Play and More Info, in glass made the way Home's is ([inside]: the sample sheet's sharp-inside Liquid Glass).
  */
 @Composable
-fun MiniHome(inside: LiquidInside = LiquidInside.BLURRED, picture: Int = PREVIEW_PICTURE, posters: Boolean = false) {
+fun MiniHome(inside: LiquidInside? = null, picture: Int = PREVIEW_PICTURE, posters: Boolean = false) {
     val env = LocalEnv.current
     val look = LocalLook.current
     val b = rememberBackdrop(look.blurLevel)

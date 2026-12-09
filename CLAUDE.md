@@ -34,6 +34,8 @@ what could not be checked. Plain words, sentence case, British spelling.
   start ("B medium by default"); 11 the skin's five text sizes; 12 the skin's names; 13 the launcher's slider pages;
   14 the launcher's Settings layout (a list of sections, each its own page); 15 new installs start on Liquid Glass.
   Light's smoky glass over a film stays the skin's whatever the tint (white words must read).
+- Apple's blue (`AppleBlue`): 0088FF in Light, 0091FF in Balanced and Dark, the 26 releases' system blue that tvOS 27
+  kept (his word, 9 Dec 2026: "whichever is closest to tvOS 27 or iOS 27"); the launcher and the Kodi skin follow.
 - Port the Liquid and Frosted glass values exactly; never retune them without his yes.
 - Skin geometry: 1080p px / 2 = dp; Kodi font px / 2 = sp.
 

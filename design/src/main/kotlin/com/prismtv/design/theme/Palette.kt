@@ -23,7 +23,7 @@ data class PrismPalette(
     val dim: Float,
     val text: Color,
     val textSecondary: Color,
-    /** The open hub and a selection only; never a focus colour. */
+    /** The open hub and a selection only; never a focus colour. Apple's system blue ([AppleBlue]). */
     val selection: Color,
     /** A Settings row at rest (with its alpha). */
     val rowIdle: Color,
@@ -47,12 +47,23 @@ data class PrismPalette(
 
 private fun c(rgb: Long, alpha: Float = 1f): Color = Color(0xFF000000L or rgb).copy(alpha = alpha)
 
+/**
+ * Apple's system blue as the 26 releases set it and tvOS 27 kept it (HIG Color, updated 9 June 2025): 0088FF in
+ * light, 0091FF in dark. Trung, 9 Dec 2026, on the launcher's 007AFF against the skin's 0A84FF: "Whichever is
+ * closest to tvOS 27 or iOS 27", so neither: these, in the app, the launcher and the Kodi skin. Balanced has
+ * white words, so it takes the dark one.
+ */
+object AppleBlue {
+    val Light = Color(0xFF0088FF)
+    val Dark = Color(0xFF0091FF)
+}
+
 object Palettes {
     val Light = PrismPalette(
         appearance = Appearance.LIGHT,
         background = c(0xD6D9E8), accent = c(0xB8C5E3),
         panelTop = c(0xE9ECF3), panelBottom = c(0xDFE2EB), panelAlpha = 0.925f, dim = 0.30f,
-        text = c(0x161923), textSecondary = c(0x626879), selection = c(0x007AFF),
+        text = c(0x161923), textSecondary = c(0x626879), selection = AppleBlue.Light,
         rowIdle = c(0xF5F6FA, 0.50f),
         focusTop = c(0xFFFFFF), focusBottom = c(0xF5F6FA), focusText = c(0x11131A),
         selected = c(0xFFFFFF, 0.62f), selectedText = c(0x161923),
@@ -64,7 +75,7 @@ object Palettes {
         appearance = Appearance.BALANCED,
         background = c(0x454B76), accent = c(0x71628E),
         panelTop = c(0x7E82AC), panelBottom = c(0x70749E), panelAlpha = 0.925f, dim = 0.35f,
-        text = c(0xF4F4FA), textSecondary = c(0xC4C7DE), selection = c(0x0A84FF),
+        text = c(0xF4F4FA), textSecondary = c(0xC4C7DE), selection = AppleBlue.Dark,
         rowIdle = c(0x8A90BC, 0.42f),
         focusTop = c(0xF2F2F7), focusBottom = c(0xDADCF0), focusText = c(0x181B30),
         selected = c(0xDADCF0, 0.34f), selectedText = c(0xF4F4FA),
@@ -76,7 +87,7 @@ object Palettes {
         appearance = Appearance.DARK,
         background = c(0x101319), accent = c(0x292E39),
         panelTop = c(0x353942), panelBottom = c(0x2B2F38), panelAlpha = 0.925f, dim = 0.45f,
-        text = c(0xF5F5F7), textSecondary = c(0xA1A5AF), selection = c(0x0A84FF),
+        text = c(0xF5F5F7), textSecondary = c(0xA1A5AF), selection = AppleBlue.Dark,
         rowIdle = c(0x454951, 0.50f),
         focusTop = c(0xF2F2F7), focusBottom = c(0xE4E5E9), focusText = c(0x111318),
         selected = c(0xE4E5E9, 0.26f), selectedText = c(0xF5F5F7),
