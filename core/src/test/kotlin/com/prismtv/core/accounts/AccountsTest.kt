@@ -11,9 +11,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** A web that answers GETs and POSTs from one table (method, link → answer), and writes down what it was asked. */
+/**
+ * A made-up web for tests. Several threads can ask at once (the source search asks every add-on together), so what
+ * it notes is kept under a lock: a plain list lost one add-on's answer on CI now and then.
+ */
 class Web(private val answer: (String, String, String) -> HttpAnswer) : Http {
-    val asked = mutableListOf<Triple<String, String, Map<String, String>>>()
-    val bodies = mutableListOf<String>()
+    val asked: MutableList<Triple<String, String, Map<String, String>>> = java.util.Collections.synchronizedList(mutableListOf())
+    val bodies: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
     override fun get(url: String, headers: Map<String, String>): HttpAnswer {
         asked += Triple("GET", url, headers)
