@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.StillBlurTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T05:08:15.860Z" hostname="runnervm5g69j" time="0.021">
+<testsuite name="com.prismtv.core.looks.StillBlurTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-09T05:54:56.461Z" hostname="runnervm5g69j" time="0.019">
   <properties/>
   <testcase name="aHardEdgeBecomesSoftAndKeepsItsMiddle" classname="com.prismtv.core.looks.StillBlurTest" time="0.014"/>
-  <testcase name="saturationLiftsAsPillowDoes" classname="com.prismtv.core.looks.StillBlurTest" time="0.0"/>
+  <testcase name="saturationLiftsAsPillowDoes" classname="com.prismtv.core.looks.StillBlurTest" time="0.001"/>
   <testcase name="greyStaysGreyWhateverTheSaturation" classname="com.prismtv.core.looks.StillBlurTest" time="0.0"/>
-  <testcase name="aFlatColourStaysFlat" classname="com.prismtv.core.looks.StillBlurTest" time="0.005"/>
+  <testcase name="aFlatColourStaysFlat" classname="com.prismtv.core.looks.StillBlurTest" time="0.003"/>
   <testcase name="theKernelAddsUpToOne" classname="com.prismtv.core.looks.StillBlurTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
