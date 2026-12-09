@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
     /**
      * `prism.action`: `settings` (with `prism.tab`, a section's name or `root` for the list of sections, and `prism.steps`, a slider page), `cc` (the
      * Control Centre), `accounts`, `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list),
-     * `prism.picture` (an int) holds one picture behind Home, `prism.sample` (`on`/`off`) Home's made-up titles, `prism.type` text typed into the keyboard on show.
+     * `prism.picture` (an int) holds one picture behind Home, `prism.sample` (`on`/`off`) Home's made-up titles, `prism.type` text typed into the keyboard on show, `prism.done` its blue key.
      */
     private fun handle(intent: Intent?) {
         val extras = intent?.extras ?: return
@@ -134,6 +134,8 @@ class MainActivity : ComponentActivity() {
             // prism.picture: the picture held behind Home (3: the test picture); -1 lets the Spotlight choose again
             // prism.type: text typed into the keyboard on show (Search's own, or the one over a page)
             extras.getString("prism.type")?.let { t -> (if (graph.screen == Screen.SEARCH) graph.search.keys else graph.keyboard).type(t) }
+            // prism.done: the keyboard's blue key (Done, or Search), as Android's keyboard sends it
+            if (extras.containsKey("prism.done")) graph.typing?.submit()
             if (extras.containsKey("prism.picture")) graph.home.pinnedPicture = extras.getInt("prism.picture").takeIf { it >= 0 }
         }
     }

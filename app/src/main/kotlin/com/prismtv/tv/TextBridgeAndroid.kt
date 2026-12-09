@@ -23,13 +23,15 @@ import kotlinx.coroutines.launch
  * app's remote, a phone, a keyboard plugged into the box. Android hands such text only to a text box that has the
  * focus, and Prism TV draws its own keyboard: it had none.
  *
- * The box is invisible. Its text and the open keyboard's are kept the same both ways; Done or Enter sent from a
- * phone is the blue key. While Prism TV's own keys are on screen ([ownKeys]) the remote's arrows, OK and Back go to
- * Prism TV before any keyboard app can take them, and Android's keyboard is not asked to show.
+ * The box is invisible. Its text and the open keyboard's are kept the same both ways; Done, Search or Enter from
+ * Android's keyboard or a phone is the blue key. Android's keyboard (Trung's pick, [KeyboardModel.system]) is shown
+ * for it and takes the remote's keys first, except Back, which goes to Prism TV (one Back puts both away). Where
+ * Prism TV's own keys are on screen instead, the remote's arrows, OK and Back go to Prism TV before any keyboard app
+ * can take them, and Android's keyboard is not asked to show.
  */
 internal class TextBridge(private val activity: MainActivity, private val graph: AppGraph) {
     /** Prism TV's own keys are on screen: Android's keyboard is not asked to show. */
-    var ownKeys = true
+    private var ownKeys = true
 
     private val imm = activity.getSystemService(InputMethodManager::class.java)
     private val box = Box(activity)
@@ -37,12 +39,16 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
     /** The box's text is being set from Prism TV's keyboard (not typed from outside). */
     private var syncing = false
 
-    private data class Typing(val keys: KeyboardModel, val ask: TextAsk?, val text: String)
+    private var shownFor = -1
+
+    private data class Typing(val keys: KeyboardModel, val ask: TextAsk?, val text: String, val system: Boolean, val again: Int)
 
     fun start(scope: CoroutineScope) {
+        // Android's keyboard everywhere, Prism TV's own keys only on a box with no keyboard app
+        graph.systemKeyboard = imm?.enabledInputMethodList?.isNotEmpty() == true
         activity.addContentView(box, FrameLayout.LayoutParams(1, 1))
         scope.launch {
-            snapshotFlow { graph.typing?.let { Typing(it, it.ask, it.text) } }.collect { show(it) }
+            snapshotFlow { graph.typing?.let { Typing(it, it.ask, it.text, it.system, it.showAgain) } }.collect { show(it) }
         }
     }
 
@@ -59,6 +65,7 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
             return
         }
         if (box.text.toString() != t.text) put(t.text)
+        ownKeys = !t.system
         if (!box.isFocusable) {
             box.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN or
                 (if (t.ask?.doneLabel == "Search") EditorInfo.IME_ACTION_SEARCH else EditorInfo.IME_ACTION_DONE)
@@ -66,7 +73,12 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
             box.isFocusable = true
             box.isFocusableInTouchMode = true
             box.requestFocus()
-            if (!ownKeys) imm?.showSoftInput(box, 0)
+            shownFor = -1
+        }
+        if (!ownKeys && shownFor != t.again) {
+            shownFor = t.again
+            // once the box has the keyboard app's attention (the focus is handed over in the next moments)
+            box.post { if (box.hasFocus()) imm?.showSoftInput(box, 0) }
         }
     }
 
@@ -104,9 +116,13 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
             }
         }
 
-        /** Before any keyboard app sees a key: the remote's keys go to Prism TV while its own keys are on screen. */
+        /**
+         * Before any keyboard app sees a key: Back always goes to Prism TV (it puts the keyboard away, or leaves);
+         * the other keys too while Prism TV's own keys are on screen.
+         */
         override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
-            if (ownKeys && activity.isNavKey(event.keyCode)) return activity.dispatchKeyEvent(event)
+            val mine = if (ownKeys) activity.isNavKey(event.keyCode) else event.keyCode == KeyEvent.KEYCODE_BACK
+            if (mine) return activity.dispatchKeyEvent(event)
             return super.dispatchKeyEventPreIme(event)
         }
     }

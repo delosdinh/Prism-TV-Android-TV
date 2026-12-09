@@ -73,6 +73,9 @@ private val DIGIT_H = 36.dp
 private val KEY_H = 44.dp
 private val UNIT = (PANEL_W - PAD * 2 - GAP * 9) / 10
 
+/** The keys' panel: the digits and four rows of keys. */
+private val PANEL_H = PAD * 2 + DIGIT_H + KEY_H * 4 + GAP * 4
+
 /**
  * The keyboard over the page: its title, the text in a round field, and the keys. [dim]: the page under it is
  * darkened (not on the search page, whose results show above it). [lit]: the keys have the focus.
@@ -101,10 +104,15 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
                     PText(ask.hint, 15.sp, FontWeight.Normal, c.fieldInk.copy(alpha = 0.5f))
                 } else {
                     // the end of the text is what was just typed: a long key shows its last part
-                    PText(kb.text.takeLast(80) + "▏", 16.sp, FontWeight.Medium, c.fieldInk)
+                    PText(kb.text.takeLast(80) + if (lit) "▏" else "", 16.sp, FontWeight.Medium, c.fieldInk)
                 }
             }
             Spacer(Modifier.height(16.dp))
+            // Android's keyboard comes up where Prism TV's keys would be
+            if (kb.system) {
+                Spacer(Modifier.height(PANEL_H))
+                return@Column
+            }
             Column(
                 Modifier.width(PANEL_W)
                     .glass(RoundedCornerShape(28.dp), material = MaterialDesign.FROSTED, shadow = true, tint = c.panel, veil = shade)

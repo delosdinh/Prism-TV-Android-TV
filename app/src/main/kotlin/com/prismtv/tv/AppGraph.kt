@@ -215,11 +215,25 @@ class AppGraph(
     /** The keyboard, over whichever page asked for text. */
     val keyboard = KeyboardModel(motion)
 
-    /** The keyboard text goes into now (the one over a page, or Search's own), for Android's text box behind it. */
+    /**
+     * Android's keyboard types into every keyboard (Trung's pick, 9 Dec 2026), Prism TV's own keys only where the box
+     * has none. MainActivity sets it.
+     */
+    var systemKeyboard: Boolean = false
+        set(value) {
+            field = value
+            keyboard.system = value
+            search.keys.system = value
+        }
+
+    /**
+     * The keyboard being typed into now (the one over a page, or Search's own while its focus is on it), for
+     * Android's text box behind it.
+     */
     val typing: KeyboardModel?
         get() = when {
             keyboard.isOpen -> keyboard
-            screen == Screen.SEARCH && search.keys.isOpen -> search.keys
+            screen == Screen.SEARCH && search.keys.isOpen && !search.inResults && search.suggestAt < 0 -> search.keys
             else -> null
         }
 

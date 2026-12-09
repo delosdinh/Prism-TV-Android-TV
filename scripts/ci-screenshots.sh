@@ -167,7 +167,7 @@ shot "search-results-focus"
 fresh --es prism.sample on --es prism.action search
 again --es prism.type "or"
 sleep 2
-again --es prism.keys down,down,right,right,ok
+again --es prism.done on
 sleep 2
 shot "search-page"
 again --es prism.keys right,down

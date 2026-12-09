@@ -10,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchTest {
+    private val KEYS_START = com.prismtv.tv.keyboard.KeyboardModel.START_ROW to com.prismtv.tv.keyboard.KeyboardModel.START_COL
     private val opened = mutableListOf<String>()
     private val pages = mutableListOf<String>()
     private var closed = 0
@@ -39,6 +40,43 @@ class SearchTest {
         assertEquals(listOf("The Orchard"), opened)
         model.onKey(Nav.BACK)
         assertFalse(model.inResults)
+        model.onKey(Nav.BACK)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun withAndroidsKeyboardBackPutsItAwayForTheSuggestionsThenLeaves() {
+        model.keys.system = true
+        model.open()
+        // Android's keyboard has the arrows: one that reaches the page moves nothing; OK asks for the keyboard again
+        model.onKey(Nav.RIGHT)
+        assertEquals(KEYS_START, model.keys.row to model.keys.col)
+        model.onKey(Nav.OK)
+        assertEquals(1, model.keys.showAgain)
+        model.keys.replace("or")
+        runBlocking { model.search("or") }
+        // Back puts the keyboard away: the suggestions (the person nearest), Up through them to the results
+        model.onKey(Nav.BACK)
+        assertEquals(2, model.suggestAt)
+        assertEquals(0, closed)
+        repeat(3) { model.onKey(Nav.UP) }
+        assertTrue(model.inResults)
+        // Down brings the keyboard back; with it Search's key opens the results page
+        model.onKey(Nav.DOWN)
+        assertFalse(model.inResults)
+        assertEquals(-1, model.suggestAt)
+        model.keys.submit()
+        assertEquals(listOf("or: 2 0 2"), pages)
+        // Back puts it away again, and Back from there leaves Search
+        model.onKey(Nav.BACK)
+        model.onKey(Nav.BACK)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun withAndroidsKeyboardBackWithNothingFoundLeavesAtOnce() {
+        model.keys.system = true
+        model.open()
         model.onKey(Nav.BACK)
         assertEquals(1, closed)
     }

@@ -25,6 +25,10 @@ data class Suggestion(val label: String, val extra: String, val person: Title? =
  * suggestions, from the top one to the results. Search (the blue key) opens the results page (Movies, TV Shows and
  * People); so does OK on a title's suggestion, for that name; OK on a person's opens their page, on a result its
  * page. Back from the results or the suggestions goes to the keys, from the keys out of Search.
+ *
+ * With Android's keyboard ([KeyboardModel.system]) its Search key opens the results page; Back (or Up, if the
+ * keyboard lets it through) puts it away and goes to the suggestions, or the results; Down from there brings it
+ * back, and Back leaves Search, as on Google TV.
  */
 class SearchModel(
     private val motion: FocusMotion,
@@ -139,8 +143,14 @@ class SearchModel(
                 } else {
                     motion.bumped(0f, -1f)
                 }
-                Nav.DOWN, Nav.BACK -> {
-                    suggestAt = if (k == Nav.DOWN && suggestAt < suggestions.size - 1) suggestAt + 1 else -1
+                Nav.BACK -> if (keys.system) {
+                    close()
+                } else {
+                    suggestAt = -1
+                    motion.moved(0f, 1f)
+                }
+                Nav.DOWN -> {
+                    suggestAt = if (suggestAt < suggestions.size - 1) suggestAt + 1 else -1
                     motion.moved(0f, 1f)
                 }
                 Nav.LEFT, Nav.RIGHT -> motion.bumped(if (k == Nav.LEFT) -1f else 1f, 0f)
@@ -153,6 +163,19 @@ class SearchModel(
                     }
                 }
                 else -> Unit
+            }
+            return true
+        }
+        if (!inResults && keys.system) {
+            when {
+                (k == Nav.UP || k == Nav.BACK) && suggestions.isNotEmpty() -> {
+                    suggestAt = suggestions.size - 1
+                    motion.moved(0f, -1f)
+                }
+                (k == Nav.UP || k == Nav.BACK) && results.isNotEmpty() -> toResults()
+                k == Nav.BACK -> close()
+                k == Nav.UP -> motion.bumped(0f, -1f)
+                else -> keys.onKey(k)
             }
             return true
         }
@@ -184,7 +207,13 @@ class SearchModel(
                     motion.bumped(way.toFloat(), 0f)
                 }
             }
-            Nav.DOWN, Nav.BACK -> {
+            Nav.BACK -> if (keys.system) {
+                close()
+            } else {
+                inResults = false
+                motion.moved(0f, 1f)
+            }
+            Nav.DOWN -> {
                 inResults = false
                 motion.moved(0f, 1f)
             }

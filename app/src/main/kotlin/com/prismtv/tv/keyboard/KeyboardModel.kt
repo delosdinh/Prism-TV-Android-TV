@@ -30,8 +30,19 @@ data class TextAsk(
  * digits over the letters as on an iPhone (Q to P, A to L set in by half a key, shift and delete either side of Z to
  * M), then 123, space, Clear and Done. Up and Down go to the key nearest above or below. Back leaves without
  * keeping the text. It opens on G, as the skin's does.
+ *
+ * With [system] (Trung's pick, 9 Dec 2026) Android's keyboard types instead, as in every other app, so the Google
+ * Home app's remote, a phone and voice can type too: Prism TV keeps the title and the text field, and its keys are
+ * not drawn. Back still leaves; OK asks for Android's keyboard again if it was put away.
  */
 class KeyboardModel(private val motion: FocusMotion) {
+    /** Android's keyboard types (shown by MainActivity's text box); Prism TV's own keys are not drawn. */
+    var system by mutableStateOf(false)
+
+    /** Counts the asks to show Android's keyboard again (OK on the field once it was put away). */
+    var showAgain by mutableIntStateOf(0)
+        private set
+
     var ask by mutableStateOf<TextAsk?>(null)
         private set
 
@@ -100,6 +111,16 @@ class KeyboardModel(private val motion: FocusMotion) {
     private fun nearest(r: Int, x: Float): Int = rows[r].indices.minBy { kotlin.math.abs(middle(r, it) - x) }
 
     fun onKey(k: Nav): Boolean {
+        if (system) {
+            // Android's keyboard has the arrows and OK; one that reaches here was not for it
+            when (k) {
+                Nav.OK -> showAgain++
+                Nav.PLAY_PAUSE -> text = text.dropLast(1)
+                Nav.BACK -> close()
+                else -> Unit
+            }
+            return true
+        }
         val keys = rows[row]
         when (k) {
             Nav.LEFT -> if (col > 0) {
