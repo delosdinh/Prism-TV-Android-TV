@@ -201,6 +201,9 @@ class AppGraph(
      * TMDb with the key of the profile in use (each person adds their own in Settings › Accounts; Trung, 9 Dec 2026:
      * never one built into the app, and each profile its own). Until profiles come, the one profile's.
      */
+    /** The web's kept answers (Settings › System › Clear cache empties them). */
+    private val webCache: com.prismtv.core.net.Cache? = web?.cache
+
     val tmdb: Tmdb? = web?.let { Tmdb(it.http, ::tmdbKey, it.cache) }
     private val browse: Browse? = tmdb?.let { Browse(it) }
     private val tmdbFeed: TmdbFeed? = browse?.let { TmdbFeed(it) { id -> store[id] } }
@@ -1208,14 +1211,39 @@ class AppGraph(
      * The Control Centre's Refresh (actions.refresh_rows): what you watch read again from the accounts now, the
      * watchlist too, then every row loaded again in place.
      */
-    private fun refreshRows() {
+    private fun refreshRows(done: String = "Rows refreshed") {
         show("Refreshing the rows…")
         background {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { watchData.refresh(force = true) } }
             refreshWatchlist(force = true)
             home.refresh()
             publishCards()
-            show("Rows refreshed")
+            show(done)
+        }
+    }
+
+    /**
+     * Settings › Sources › Add-ons to search for sources (actions.source_addons): every add-on in use, ticked when it
+     * is searched; OK ticks or unticks and the list stays (all are searched until some are unticked).
+     */
+    private fun sourceAddons(at: Int = 0) {
+        background {
+            val listed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { addonLinks.listed() }.getOrDefault(emptyList())
+            }
+            if (listed.isEmpty()) {
+                show("No add-ons yet: sign in to Nuvio or add a link")
+                return@background
+            }
+            val off = AddonLinks.offOf(store[AddonLinks.OFF])
+            val rows = listed.mapIndexed { i, (link, name) ->
+                PopRow(name, if (link in off) "radio_button_unchecked" else "check_circle") {
+                    val now = AddonLinks.offOf(store[AddonLinks.OFF])
+                    store[AddonLinks.OFF] = (if (link in now) now - link else now + link).joinToString("\n")
+                    sourceAddons(i)
+                }
+            }
+            pop.show(rows, heading = "Search these add-ons for sources", at = at.coerceIn(0, rows.size - 1))
         }
     }
 
@@ -1338,6 +1366,25 @@ class AppGraph(
         }
         "party_setup" -> {
             party.setup()
+            true
+        }
+        "addon_links_menu" -> {
+            openAccounts()
+            accounts.openCard("addons")
+            true
+        }
+        "source_addons" -> {
+            sourceAddons()
+            true
+        }
+        "refresh_all" -> {
+            refreshRows()
+            true
+        }
+        "clear_cache" -> {
+            webCache?.clear()
+            addonLinks.forget()
+            refreshRows(done = "Cache cleared")
             true
         }
         AndroidCatalogue.DISPLAY_CAPS -> {

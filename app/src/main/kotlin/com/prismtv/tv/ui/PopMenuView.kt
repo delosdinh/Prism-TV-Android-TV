@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.DoneAll
@@ -152,6 +153,7 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "visibility_off" -> Icons.Rounded.VisibilityOff
     "history" -> Icons.Rounded.History
     "check_circle" -> Icons.Rounded.CheckCircle
+    "radio_button_unchecked" -> Icons.Rounded.RadioButtonUnchecked
     "done_all" -> Icons.Rounded.DoneAll
     "tv" -> Icons.Rounded.Tv
     "delete" -> Icons.Rounded.Delete

@@ -114,6 +114,15 @@ class AccountsModel(
         page = AccountsPage.CARDS
     }
 
+    /** The page with a card's list open (Settings › Sources › Add-on and collection links: the Add-ons card's). */
+    fun openCard(id: String) {
+        open()
+        val i = SERVICES.indexOfFirst { it.id == id }
+        if (i < 0) return
+        at = i
+        showMenu(SERVICES[i].name, actions(SERVICES[i]))
+    }
+
     private fun has(id: String) = store[id].isNotBlank()
 
     private fun bump() {

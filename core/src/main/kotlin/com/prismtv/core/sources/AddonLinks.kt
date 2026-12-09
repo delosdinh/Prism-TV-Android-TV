@@ -34,8 +34,19 @@ class AddonLinks(private val accounts: Accounts, private val clock: () -> Long =
         val links = typed(accounts.keep[TYPED]).toMutableList()
         val seen = links.map { same(it) }.toMutableSet()
         for ((link, _) in fromAccounts()) if (seen.add(same(link))) links.add(link)
-        val off = accounts.keep[OFF].split('\n').filter { it.isNotBlank() }.toSet()
+        val off = offOf(accounts.keep[OFF])
         return links.filter { it !in off }
+    }
+
+    /**
+     * Every add-on in use, switched off or not, as (link, name) for "Add-ons to search for sources" (actions.source_addons):
+     * the typed links first, named by their host, then the accounts'. Network the first time in 30 minutes.
+     */
+    fun listed(): List<Pair<String, String>> {
+        val out = typed(accounts.keep[TYPED]).map { it to hostOf(it) }.toMutableList()
+        val seen = out.map { same(it.first) }.toMutableSet()
+        for ((link, name) in fromAccounts()) if (seen.add(same(link))) out.add(link to name.ifBlank { hostOf(link) })
+        return out
     }
 
     /** The account lists are read again next time (after a sign-in or out, or a change on the Add-ons card). */
@@ -49,6 +60,12 @@ class AddonLinks(private val accounts: Accounts, private val clock: () -> Long =
         /** The links typed in Settings: separated by spaces, commas or bars. */
         fun typed(text: String): List<String> =
             text.split(Regex("[\\s,|]+")).map { it.trim() }.filter { it.startsWith("http") || it.startsWith("stremio") }
+
+        /** A link's host, the name of a typed add-on (its path can hold a key: never shown). */
+        fun hostOf(link: String): String = link.substringAfter("://").substringBefore('/').substringAfter('@')
+
+        /** The links switched off, one a line. */
+        fun offOf(text: String): Set<String> = text.split('\n').filter { it.isNotBlank() }.toSet()
 
         /** What makes two manifest links the same add-on, whatever the scheme, the host's case or the ending. */
         fun same(link: String): String {

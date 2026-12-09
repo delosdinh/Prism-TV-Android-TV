@@ -14,6 +14,9 @@ data class Kept(val body: String, val until: Long)
 interface Cache {
     fun read(key: String): Kept?
     fun write(key: String, kept: Kept)
+
+    /** Everything kept is forgotten (Settings › System › Clear cache). */
+    fun clear() {}
 }
 
 /** In memory only, at most [limit] answers (the oldest written go first). */
@@ -27,6 +30,8 @@ class MemoryCache(private val limit: Int = 400) : Cache {
     @Synchronized override fun write(key: String, kept: Kept) {
         map[key] = kept
     }
+
+    @Synchronized override fun clear() = map.clear()
 }
 
 /** On disk, one file per answer under [dir], named by the key's hash (a key can hold a search's words). */
@@ -67,6 +72,10 @@ class DiskCache(private val dir: File) : Cache {
         }
     }
 
+    override fun clear() {
+        dir.listFiles()?.filter { it.isFile }?.forEach { f -> synchronized(locks.getOrPut(f.name) { Any() }) { f.delete() } }
+    }
+
     /** Removes files past their time by more than [graceMs], oldest first, and keeps the folder under [maxBytes]. */
     fun tidy(now: Long, graceMs: Long, maxBytes: Long) {
         val files = dir.listFiles()?.filter { it.isFile } ?: return
@@ -97,6 +106,11 @@ class LayeredCache(private val memory: Cache, private val disk: Cache) : Cache {
     override fun write(key: String, kept: Kept) {
         memory.write(key, kept)
         disk.write(key, kept)
+    }
+
+    override fun clear() {
+        memory.clear()
+        disk.clear()
     }
 }
 
