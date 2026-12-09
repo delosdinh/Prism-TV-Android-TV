@@ -16,7 +16,11 @@ import com.prismtv.core.net.Http
 import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
+import com.prismtv.core.accounts.Accounts
+import com.prismtv.core.accounts.Keep
+import com.prismtv.core.net.HttpAnswer
 import com.prismtv.tv.accounts.AccountsModel
+import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.cc.ControlCentreModel
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.title.TitleModel
@@ -53,6 +57,11 @@ interface Platform : ControlCentreModel.Asks {
 /** The box's way to the web: requests, and where answers are kept. */
 class Web(val http: Http, val cache: Cache)
 
+/** No web (tests without one): every request answers nothing. */
+private object NoWeb : Http {
+    override fun get(url: String, headers: Map<String, String>) = HttpAnswer(0, "")
+}
+
 /** A newer version, waiting for a yes. */
 data class UpdateOffer(val versionName: String, val notes: String, val versionCode: Int = 0)
 
@@ -69,6 +78,10 @@ class AppGraph(
     web: Web? = null,
     /** Runs work off the main thread and comes back to it (the activity's scope; tests run it at once). */
     private val background: (suspend () -> Unit) -> Unit = { f -> kotlinx.coroutines.runBlocking { f() } },
+    /** Waits (a sign-in's looks every few seconds); tests do not wait. */
+    private val pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    /** Nuvio's own public key, when one is built in (empty: only a self-hosted Nuvio server can be used). */
+    nuvioKey: String = "",
 ) {
     val looks = LooksModel(store, minutesNow)
     val motion = FocusMotion()
@@ -237,6 +250,15 @@ class AppGraph(
             else -> null
         }
 
+    /** Every account and key of the profile in use (until profiles come, the one profile's settings). */
+    val accountsData = Accounts(web?.http ?: NoWeb, Keep({ store[it] }, { id, v -> store[id] = v }), nuvioKey, platform.versionName)
+
+    private val worker = object : Worker {
+        override fun launch(block: suspend Worker.() -> Unit) = background { block() }
+        override suspend fun <T> io(job: () -> T): T = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { job() }
+        override suspend fun pause(ms: Long) = this@AppGraph.pause(ms)
+    }
+
     /** Settings › Accounts › Accounts and sync: the add-on's Accounts page. Back returns to Settings. */
     val accounts = AccountsModel(
         store,
@@ -256,6 +278,8 @@ class AppGraph(
             }
         },
         close = { screen = Screen.SETTINGS },
+        accounts = accountsData,
+        worker = worker,
     )
 
     fun openAccounts() {

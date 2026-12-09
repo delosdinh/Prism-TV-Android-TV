@@ -104,7 +104,8 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
                     PText(ask.hint, 15.sp, FontWeight.Normal, c.fieldInk.copy(alpha = 0.5f))
                 } else {
                     // the end of the text is what was just typed: a long key shows its last part
-                    PText(kb.text.takeLast(80) + if (lit) "▏" else "", 16.sp, FontWeight.Medium, c.fieldInk)
+                    val shown = if (ask.secret) "•".repeat(kb.text.length) else kb.text
+                    PText(shown.takeLast(80) + if (lit) "▏" else "", 16.sp, FontWeight.Medium, c.fieldInk)
                 }
             }
             Spacer(Modifier.height(16.dp))

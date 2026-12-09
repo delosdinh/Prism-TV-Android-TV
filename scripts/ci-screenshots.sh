@@ -132,6 +132,17 @@ shot "keyboard-dark"
 fresh --es prism.action accounts --es prism.keys down,right,ok,ok
 again --es prism.keys ok,up,ok,down,down,left,left,left
 shot "keyboard-balanced"
+# Trakt's card: no app ID yet, so the page that walks through making one (its QR code); then the Sync page
+fresh --es prism.action accounts --es prism.keys right,right,ok
+shot "accounts-trakt-menu"
+again --es prism.keys ok
+sleep 0.5
+shot "accounts-trakt-appid"
+fresh --es prism.action accounts --es prism.keys up,ok
+sleep 0.5
+shot "accounts-sync"
+again --es prism.keys ok
+shot "accounts-sync-main"
 # A title's page (made-up titles): a film from the Spotlight's More Info, then a show, its seasons and its cast
 fresh --es prism.sample on --es prism.action home
 again --es prism.keys down,right,ok

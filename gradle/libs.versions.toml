@@ -10,6 +10,8 @@ coroutines = "1.10.1"
 # the JSON tree only (no compiler plugin); 1.8.x is the line built for Kotlin 2.1
 serializationJson = "1.8.1"
 profileinstaller = "1.4.1"
+# QR codes for the sign-in pages (Apache 2.0, plain Java, Maven Central)
+zxing = "3.5.3"
 junit = "4.13.2"
 robolectric = "4.14.1"
 testCore = "1.6.1"
@@ -30,6 +32,7 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }

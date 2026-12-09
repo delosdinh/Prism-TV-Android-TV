@@ -22,6 +22,8 @@ data class TextAsk(
     val doneLabel: String = "Done",
     /** The keyboard stays after the blue key (the search page's own keyboard). */
     val stays: Boolean = false,
+    /** A password: shown as dots, and Android's keyboard keeps it out of its suggestions. Never kept or logged. */
+    val secret: Boolean = false,
     val done: (String) -> Unit,
 )
 

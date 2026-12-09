@@ -77,9 +77,17 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
         }
         if (box.text.toString() != t.text) put(t.text)
         ownKeys = !t.system
+        // a password asked for straight after a user name: the same box, told it holds a password now
+        val wanted = InputType.TYPE_CLASS_TEXT or
+            (if (t.ask?.secret == true) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        if (box.isFocusable && box.inputType != wanted) {
+            box.inputType = wanted
+            imm?.restartInput(box)
+        }
         if (!box.isFocusable) {
             box.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN or
                 (if (t.ask?.doneLabel == "Search") EditorInfo.IME_ACTION_SEARCH else EditorInfo.IME_ACTION_DONE)
+            box.inputType = wanted
             box.showSoftInputOnFocus = !ownKeys
             box.isFocusable = true
             box.isFocusableInTouchMode = true

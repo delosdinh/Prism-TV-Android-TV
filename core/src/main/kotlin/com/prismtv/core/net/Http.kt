@@ -12,16 +12,23 @@ data class HttpAnswer(val status: Int, val body: String) {
 }
 
 /**
- * Plain GET requests, as the add-on's http.py makes them. Blocking: call from an IO thread. A link or a header can
- * hold a key: neither is ever logged.
+ * Web requests, as the add-on's http.py makes them. Blocking: call from an IO thread. A link, a header or a body can
+ * hold a key or a sign-in: none of them is ever logged.
  */
 interface Http {
     fun get(url: String, headers: Map<String, String> = emptyMap()): HttpAnswer
+
+    /** A POST of [body] (JSON unless [headers] name another Content-Type). */
+    fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): HttpAnswer = HttpAnswer(0, "")
 }
 
 /** [Http] on the JVM's own connection (Android's too): gzip, a short connect time, no cookies. */
 class UrlHttp(private val connectMs: Int = 8_000, private val readMs: Int = 15_000) : Http {
-    override fun get(url: String, headers: Map<String, String>): HttpAnswer {
+    override fun get(url: String, headers: Map<String, String>): HttpAnswer = send("GET", url, null, headers)
+
+    override fun post(url: String, body: String, headers: Map<String, String>): HttpAnswer = send("POST", url, body, headers)
+
+    private fun send(method: String, url: String, body: String?, headers: Map<String, String>): HttpAnswer {
         val c = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (e: IOException) {
@@ -34,7 +41,15 @@ class UrlHttp(private val connectMs: Int = 8_000, private val readMs: Int = 15_0
             c.setRequestProperty("Accept", "application/json")
             c.setRequestProperty("Accept-Encoding", "gzip")
             c.setRequestProperty("User-Agent", USER_AGENT)
+            c.requestMethod = method
+            if (!body.isNullOrEmpty()) c.setRequestProperty("Content-Type", "application/json")
             headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            if (body != null) {
+                val bytes = body.toByteArray(Charsets.UTF_8)
+                c.doOutput = true
+                c.setFixedLengthStreamingMode(bytes.size)
+                c.outputStream.use { it.write(bytes) }
+            }
             val status = c.responseCode
             val stream = (if (status >= 400) c.errorStream else c.inputStream) ?: return HttpAnswer(status, "")
             val body = (if (c.contentEncoding.equals("gzip", ignoreCase = true)) GZIPInputStream(stream) else stream)
