@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.UpNextTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-09T14:55:53.310Z" hostname="runnervmr193z" time="0.065">
+<testsuite name="com.prismtv.tv.UpNextTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:22:51.096Z" hostname="runnervm5g69j" time="0.077">
   <properties/>
-  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.017"/>
-  <testcase name="keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.015"/>
+  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.022"/>
+  <testcase name="keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.019"/>
   <testcase name="theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext" classname="com.prismtv.tv.UpNextTest" time="0.01"/>
-  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
-  <testcase name="withoutAutoplayTheCardSaysUpNextAndGoes" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
+  <testcase name="withoutAutoplayTheCardSaysUpNextAndGoes" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
   <testcase name="theCardComesUpNearTheEndAndCountsDownToTheNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

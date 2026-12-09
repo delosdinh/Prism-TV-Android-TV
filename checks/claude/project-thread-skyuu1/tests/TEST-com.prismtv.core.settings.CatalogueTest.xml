@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.settings.CatalogueTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T14:51:27.378Z" hostname="ip-10-0-128-209" time="0.015">
+<testsuite name="com.prismtv.core.settings.CatalogueTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-09T15:22:26.496Z" hostname="runnervm5g69j" time="0.025">
   <properties/>
-  <testcase name="theLooksDefaultsAreTheAddons" classname="com.prismtv.core.settings.CatalogueTest" time="0.001"/>
-  <testcase name="onlyChangedValuesAreStoredAndTheBlurSettingsKeepInStep" classname="com.prismtv.core.settings.CatalogueTest" time="0.005"/>
+  <testcase name="theLooksDefaultsAreTheAddons" classname="com.prismtv.core.settings.CatalogueTest" time="0.005"/>
+  <testcase name="onlyChangedValuesAreStoredAndTheBlurSettingsKeepInStep" classname="com.prismtv.core.settings.CatalogueTest" time="0.014"/>
   <testcase name="aRowHidesWhileItsParentIsOff" classname="com.prismtv.core.settings.CatalogueTest" time="0.001"/>
   <testcase name="everySectionHasItsTileAndLine" classname="com.prismtv.core.settings.CatalogueTest" time="0.0"/>
   <testcase name="kodiOnlyRowsAreLeftOutOnAndroid" classname="com.prismtv.core.settings.CatalogueTest" time="0.0"/>
-  <testcase name="defaultsResolveToTheHandoversDefaultLook" classname="com.prismtv.core.settings.CatalogueTest" time="0.001"/>
+  <testcase name="defaultsResolveToTheHandoversDefaultLook" classname="com.prismtv.core.settings.CatalogueTest" time="0.003"/>
   <testcase name="theSevenTabsInTheAddonsOrder" classname="com.prismtv.core.settings.CatalogueTest" time="0.0"/>
-  <testcase name="noYouTubeHubOnAndroid" classname="com.prismtv.core.settings.CatalogueTest" time="0.003"/>
+  <testcase name="noYouTubeHubOnAndroid" classname="com.prismtv.core.settings.CatalogueTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
