@@ -1,5 +1,6 @@
 package com.prismtv.tv.ui
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -240,13 +241,23 @@ private fun Spotlight(model: HomeModel) {
             GlassButton("Play", Icons.Rounded.PlayArrow, on && model.buttonAt == 0, Modifier.widthIn(min = 85.dp), height = BUTTON_H, textSize = 13.5.sp)
             GlassButton("More Info", Icons.Rounded.Info, on && model.buttonAt == 1, Modifier.widthIn(min = 93.dp), height = BUTTON_H, textSize = 13.5.sp)
         }
-        Row(
-            Modifier.padding(start = HERO_X + 2.dp, top = BUTTONS_TOP + BUTTON_H + 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            model.spotlight.indices.forEach { i ->
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i == model.spotAt) 0.92f else 0.38f)))
-            }
+        if (model.spotlight.size > 1) {
+            PageDots(model.spotlight.size, model.spotAt, Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp))
+        }
+    }
+}
+
+/**
+ * The Spotlight's page dots, the launcher's (its HomeScreen PageDots; Trung, 9 Dec 2026: "the spotlight on the
+ * launcher is better"): centred 28 dp above the foot, 7 dp dots 7 dp apart, white at 42 %; the title on show is a
+ * capsule 18 dp wide at 95 %, which grows out of its dot and draws back into it as the Spotlight turns.
+ */
+@Composable
+private fun PageDots(count: Int, index: Int, modifier: Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(count) { i ->
+            val w by animateDpAsState(if (i == index) 18.dp else 7.dp, label = "dot")
+            Box(Modifier.size(w, 7.dp).background(Color.White.copy(alpha = if (i == index) 0.95f else 0.42f), CircleShape))
         }
     }
 }
