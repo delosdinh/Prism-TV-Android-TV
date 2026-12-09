@@ -105,3 +105,30 @@ object HomeLayout {
         return Rows.NAMES.keys.filter { it !in present }
     }
 }
+
+/**
+ * The bar's order (the add-on's bar_order, kodi_env.hub_order): every page once, as the person set it in Edit the
+ * Bar, then any left out in the default order. Watch Now is always first and Search last: they are not in it.
+ */
+object BarOrder {
+    const val ID = "bar_order"
+
+    /** The skin's default order (gen_skin.ORDER_DEFAULT) without YouTube and Add-ons, and the pages' names. */
+    val NAMES: Map<String, String> = linkedMapOf(
+        "movies" to "Movies", "tv" to "TV Shows", "discover" to "Discover", "music" to "Music", "upcoming" to "Upcoming",
+        "servers" to "Servers", "iptv" to "IPTV", "photos" to "Photos",
+    )
+
+    fun read(text: String): List<String> {
+        val kept = text.split(',').map { it.trim() }.filter { it in NAMES }.distinct()
+        return kept + NAMES.keys.filter { it !in kept }
+    }
+
+    fun write(order: List<String>): String = order.joinToString(",")
+
+    fun move(order: List<String>, index: Int, step: Int): List<String> {
+        val to = index + step
+        if (index !in order.indices || to !in order.indices) return order
+        return order.toMutableList().also { it[index] = order[to]; it[to] = order[index] }
+    }
+}

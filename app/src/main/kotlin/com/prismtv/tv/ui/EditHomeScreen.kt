@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.ViewWeek
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -31,8 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.prismtv.core.browse.BarOrder
 import com.prismtv.core.browse.HomeLayout
-import com.prismtv.core.browse.RowSpec
 import com.prismtv.core.browse.Shape
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
@@ -62,9 +63,9 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
     val p = LocalPalette.current
     Box(Modifier.fillMaxSize()) {
         SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
-        PText("Edit Home", 24.sp, FontWeight.Bold, p.text, Modifier.fillMaxWidth().padding(top = 18.dp), align = TextAlign.Center)
-        // the hubs' tabs
-        Row(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalArrangement = Arrangement.Center) {
+        PText(if (model.bar) "Edit the Bar" else "Edit Home", 24.sp, FontWeight.Bold, p.text, Modifier.fillMaxWidth().padding(top = 18.dp), align = TextAlign.Center)
+        // the hubs' tabs (Edit Home only)
+        if (!model.bar) Row(Modifier.fillMaxWidth().padding(top = 56.dp), horizontalArrangement = Arrangement.Center) {
             model.hubs.forEachIndexed { i, id ->
                 val open = i == model.hubAt
                 val focused = open && model.area == EditArea.TABS && model.moving == null
@@ -91,13 +92,13 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
         }
         // the open hub: its tile, name, how many rows show, the hint and the buttons
         Box(Modifier.offset(135.dp, 120.dp).size(190.dp).glass(RoundedCornerShape(36.dp), GlassRole.BAR), contentAlignment = Alignment.Center) {
-            PIcon(hubIcon(model.hub), p.text, 84.dp)
+            PIcon(if (model.bar) Icons.Rounded.ViewWeek else hubIcon(model.hub), p.text, 84.dp)
         }
-        PText(HomeLayout.HUB_NAMES[model.hub].orEmpty(), 18.sp, FontWeight.SemiBold, p.text, Modifier.offset(65.dp, 330.dp).width(330.dp), align = TextAlign.Center)
+        PText(if (model.bar) "The bar" else HomeLayout.HUB_NAMES[model.hub].orEmpty(), 18.sp, FontWeight.SemiBold, p.text, Modifier.offset(65.dp, 330.dp).width(330.dp), align = TextAlign.Center)
         PText(model.info, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(65.dp, 358.dp).width(330.dp), align = TextAlign.Center)
         PText(model.hint, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(75.dp, 395.dp).width(310.dp), maxLines = 4, align = TextAlign.Center)
         Row(Modifier.offset(65.dp, 486.dp).width(330.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            EditHomeModel.BUTTONS.forEachIndexed { i, words ->
+            model.buttons.forEachIndexed { i, words ->
                 val focused = model.area == EditArea.BUTTONS && model.buttonAt == i
                 Box(
                     Modifier.size(104.dp, 30.dp).then(
@@ -109,26 +110,44 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
                 }
             }
         }
+        if (model.bar) {
+            val first = (model.rowAt - ROWS_SHOWN + 2).coerceIn(0, (model.pages.size - ROWS_SHOWN).coerceAtLeast(0))
+            Column(Modifier.offset(LIST_X, LIST_TOP), verticalArrangement = Arrangement.spacedBy(ROW_STEP - ROW_H)) {
+                model.pages.drop(first).take(ROWS_SHOWN).forEachIndexed { n, id ->
+                    val i = first + n
+                    val on = model.hubOn(id)
+                    EditRow(
+                        BarOrder.NAMES[id].orEmpty(), if (on) "In the bar" else "Off", "", wide = true, dim = !on,
+                        focused = model.area == EditArea.ROWS && model.rowAt == i, moving = model.moving == i,
+                    )
+                }
+            }
+            return@Box
+        }
         // the rows, scrolled so the focused one stays among the eight shown
         val rows = model.rows
         val first = (model.rowAt - ROWS_SHOWN + 2).coerceIn(0, (rows.size - ROWS_SHOWN).coerceAtLeast(0))
         Column(Modifier.offset(LIST_X, LIST_TOP), verticalArrangement = Arrangement.spacedBy(ROW_STEP - ROW_H)) {
             rows.drop(first).take(ROWS_SHOWN).forEachIndexed { n, r ->
                 val i = first + n
-                EditRow(r, focused = model.area == EditArea.ROWS && model.rowAt == i, moving = model.moving == i)
+                EditRow(
+                    r.title + if (r.top10) " · Top 10" else "", if (r.hidden) "Hidden  ·  Built in" else "Built in",
+                    HomeLayout.SHAPE_NAMES[r.shape].orEmpty(), wide = r.shape == Shape.LANDSCAPE, dim = r.hidden,
+                    focused = model.area == EditArea.ROWS && model.rowAt == i, moving = model.moving == i,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun EditRow(r: RowSpec, focused: Boolean, moving: Boolean) {
+private fun EditRow(title: String, line: String, style: String, wide: Boolean, dim: Boolean, focused: Boolean, moving: Boolean) {
     val p = LocalPalette.current
     val grow by animateFloatAsState(if (focused || moving) 1.03f else 1f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "editRow")
     val fg = when {
         moving -> Color.White
         focused -> Color(0xFF1C1C1E)
-        r.hidden -> p.text.copy(alpha = 0.45f)
+        dim -> p.text.copy(alpha = 0.45f)
         else -> p.text
     }
     val sub = when {
@@ -152,16 +171,15 @@ private fun EditRow(r: RowSpec, focused: Boolean, moving: Boolean) {
             ),
     ) {
         // the card style as a small shape: a wide one for wide cards, a tall one for posters
-        val wide = r.shape == Shape.LANDSCAPE
         Box(
             Modifier.offset(if (wide) 15.dp else 21.dp, if (wide) 15.dp else 13.dp)
                 .size(if (wide) 24.dp else 12.dp, if (wide) 15.dp else 19.dp)
                 .background(fg.copy(alpha = 0.55f), RoundedCornerShape(3.dp)),
         )
-        PText(r.title + if (r.top10) " · Top 10" else "", 15.sp, FontWeight.Medium, fg, Modifier.offset(50.dp, 5.dp).width(260.dp))
-        PText(if (r.hidden) "Hidden  ·  Built in" else "Built in", 12.sp, FontWeight.Normal, sub, Modifier.offset(50.dp, 24.dp).width(260.dp))
+        PText(title, 15.sp, FontWeight.Medium, fg, Modifier.offset(50.dp, 5.dp).width(260.dp))
+        PText(line, 12.sp, FontWeight.Normal, sub, Modifier.offset(50.dp, 24.dp).width(260.dp))
         PText(
-            HomeLayout.SHAPE_NAMES[r.shape].orEmpty(), 13.sp, FontWeight.Normal, sub,
+            style, 13.sp, FontWeight.Normal, sub,
             Modifier.align(Alignment.CenterEnd).padding(end = 14.dp), align = TextAlign.End,
         )
     }

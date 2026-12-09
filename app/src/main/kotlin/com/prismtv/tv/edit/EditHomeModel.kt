@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.BarOrder
 import com.prismtv.core.browse.HomeLayout
 import com.prismtv.core.browse.RowSpec
 import com.prismtv.core.browse.Rows
@@ -44,6 +45,14 @@ class EditHomeModel(
     var buttonAt by mutableIntStateOf(0)
         private set
 
+    /** Edit the Bar (the same page with one list: the pages in the bar's order, each in the bar or off). */
+    var bar by mutableStateOf(false)
+        private set
+
+    /** The bar's pages in order (Edit the Bar's list). */
+    var pages by mutableStateOf(BarOrder.read(""))
+        private set
+
     /** The row being moved, or null. */
     var moving by mutableStateOf<Int?>(null)
         private set
@@ -51,16 +60,37 @@ class EditHomeModel(
     val hub: String get() = hubs[hubAt]
     val rows: List<RowSpec> get() = layout[hub].orEmpty()
 
-    /** "8 of 10 rows shown". */
-    val info: String get() = "${rows.count { !it.hidden }} of ${rows.size} rows shown"
+    /** How many rows the list has (Edit the Bar: pages). */
+    private val count: Int get() = if (bar) pages.size else rows.size
+
+    /** "8 of 10 rows shown"; Edit the Bar: "6 of 8 pages in the bar". */
+    val info: String
+        get() = if (bar) "${pages.count { hubOn(it) }} of ${pages.size} pages in the bar"
+        else "${rows.count { !it.hidden }} of ${rows.size} rows shown"
 
     val hint: String
-        get() = if (moving != null) "Move with up and down. Press OK to drop it here."
-        else "OK moves a row  ·  Hold OK on a row for its options  ·  Back goes up to the hubs  ·  Hold OK on a hub to switch it on or off"
+        get() = when {
+            moving != null -> "Move with up and down. Press OK to drop it here."
+            bar -> "OK picks a page up  ·  Up and Down carry it along the bar  ·  Hold OK to switch a page on or off. Watch Now is always first."
+            else -> "OK moves a row  ·  Hold OK on a row for its options  ·  Back goes up to the hubs  ·  Hold OK on a hub to switch it on or off"
+        }
+
+    val buttons: List<String> get() = if (bar) BAR_BUTTONS else BUTTONS
 
     fun hubOn(id: String): Boolean = id == "watch" || store[HUB + id].ifEmpty { "true" } == "true"
 
+    /** Edit the Bar (Settings › Home › Edit the bar). */
+    fun openBar() {
+        bar = true
+        pages = BarOrder.read(store[BarOrder.ID])
+        rowAt = 0
+        buttonAt = 0
+        moving = null
+        area = EditArea.ROWS
+    }
+
     fun open(hubId: String? = null) {
+        bar = false
         layout = HomeLayout.read(store[HomeLayout.ID])
         hubAt = hubs.indexOf(hubId).coerceAtLeast(0)
         rowAt = 0
@@ -88,7 +118,7 @@ class EditHomeModel(
     /** Hold OK (the add-on's long-press): a row's options, or a hub switched on or off. */
     fun onHold() {
         when (area) {
-            EditArea.ROWS -> if (moving == null) rowMenu()
+            EditArea.ROWS -> if (moving == null) { if (bar) pageMenu() else rowMenu() }
             EditArea.TABS -> toggleHub()
             EditArea.BUTTONS -> Unit
         }
@@ -117,7 +147,7 @@ class EditHomeModel(
     }
 
     private fun onRows(k: Nav) {
-        val n = rows.size
+        val n = count
         when (k) {
             // the list wraps round, as the add-on's: Up on the first row goes to the last one
             Nav.UP, Nav.DOWN -> if (n > 1) {
@@ -126,12 +156,12 @@ class EditHomeModel(
             }
             Nav.LEFT -> {
                 area = EditArea.BUTTONS
-                buttonAt = BUTTONS.size - 1
+                buttonAt = buttons.size - 1
                 motion.moved(-1f, 0f)
             }
-            Nav.OK -> if (rowAt in rows.indices) moving = rowAt
-            Nav.MENU -> rowMenu()
-            Nav.BACK -> {
+            Nav.OK -> if (rowAt in 0 until n) moving = rowAt
+            Nav.MENU -> if (bar) pageMenu() else rowMenu()
+            Nav.BACK -> if (bar) close() else {
                 area = EditArea.TABS
                 motion.moved(0f, -1f)
             }
@@ -147,23 +177,23 @@ class EditHomeModel(
             } else {
                 motion.bumped(-1f, 0f)
             }
-            Nav.RIGHT -> if (buttonAt < BUTTONS.size - 1) {
+            Nav.RIGHT -> if (buttonAt < buttons.size - 1) {
                 buttonAt++
                 motion.moved(1f, 0f)
-            } else if (rows.isNotEmpty()) {
+            } else if (count > 0) {
                 area = EditArea.ROWS
                 motion.moved(1f, 0f)
             }
-            Nav.UP -> {
+            Nav.UP -> if (!bar) {
                 area = EditArea.TABS
                 motion.moved(0f, -1f)
             }
-            Nav.OK -> when (buttonAt) {
-                0 -> addRow()
-                1 -> askReset()
+            Nav.OK -> when (buttons.getOrNull(buttonAt)) {
+                "Add a row" -> addRow()
+                "Reset" -> askReset()
                 else -> close()
             }
-            Nav.BACK -> {
+            Nav.BACK -> if (bar) close() else {
                 area = EditArea.TABS
                 motion.moved(0f, -1f)
             }
@@ -176,8 +206,8 @@ class EditHomeModel(
             Nav.UP, Nav.DOWN -> {
                 val step = if (k == Nav.UP) -1 else 1
                 val to = at + step
-                if (to in rows.indices) {
-                    keep(HomeLayout.move(layout, hub, at, step))
+                if (to in 0 until count) {
+                    if (bar) keepBar(BarOrder.move(pages, at, step)) else keep(HomeLayout.move(layout, hub, at, step))
                     moving = to
                     rowAt = to
                     motion.moved(0f, step.toFloat())
@@ -223,7 +253,44 @@ class EditHomeModel(
         } }, "Add a row to ${HomeLayout.HUB_NAMES[hub]}", 0)
     }
 
+    private fun keepBar(now: List<String>) {
+        pages = now
+        store[BarOrder.ID] = BarOrder.write(now)
+        changed()
+    }
+
+    /** Hold OK on a page: switch it on or off, or move it. */
+    private fun pageMenu() {
+        val at = rowAt
+        val id = pages.getOrNull(at) ?: return
+        val on = hubOn(id)
+        menu(
+            listOf(
+                PopRow.of(if (on) "Switch off" else "Switch on") {
+                    store[HUB + id] = (!on).toString()
+                    changed()
+                },
+                PopRow.of("Move") { moving = at },
+            ),
+            BarOrder.NAMES[id].orEmpty(), 0,
+        )
+    }
+
     private fun askReset() {
+        if (bar) {
+            menu(
+                listOf(
+                    PopRow("Reset", "replay", red = true) {
+                        BarOrder.NAMES.keys.forEach { store[HUB + it] = (it != "photos").toString() }
+                        keepBar(BarOrder.read(""))
+                        rowAt = 0
+                    },
+                    PopRow.of("Cancel") {},
+                ),
+                "Put the bar back to its default pages and order?", 1,
+            )
+            return
+        }
         menu(
             listOf(
                 PopRow("Reset", "replay", red = true) {
@@ -245,6 +312,7 @@ class EditHomeModel(
 
     companion object {
         val BUTTONS = listOf("Add a row", "Reset", "Done")
+        val BAR_BUTTONS = listOf("Reset", "Done")
         private const val HUB = "hub_"
     }
 }

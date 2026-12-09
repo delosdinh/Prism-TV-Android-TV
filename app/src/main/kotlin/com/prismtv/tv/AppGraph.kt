@@ -303,6 +303,11 @@ class AppGraph(
         close = { screen = Screen.SETTINGS },
     )
 
+    fun openEditBar() {
+        editHome.openBar()
+        screen = Screen.EDIT_HOME
+    }
+
     fun openEditHome(hub: String? = null) {
         editHome.open(hub)
         screen = Screen.EDIT_HOME
@@ -1456,6 +1461,10 @@ class AppGraph(
         }
         "edit_home" -> {
             openEditHome()
+            true
+        }
+        "edit_bar" -> {
+            openEditBar()
             true
         }
         "source_addons" -> {

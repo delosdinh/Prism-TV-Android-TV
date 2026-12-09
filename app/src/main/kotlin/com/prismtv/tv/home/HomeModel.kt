@@ -60,7 +60,8 @@ class HomeModel(
     /** The hub bar: Watch Now, the hubs switched on in Settings › Home › Hubs and pages (the skin's order), Search. */
     val hubs: List<Hub>
         get() = listOf(Hub("watch", "Watch Now")) +
-            ORDER.filter { (id, _) -> store.bool("hub_$id") }.map { (id, title) -> Hub(id, title) } +
+            com.prismtv.core.browse.BarOrder.read(store[com.prismtv.core.browse.BarOrder.ID]).filter { store.bool("hub_$it") }
+                .map { Hub(it, com.prismtv.core.browse.BarOrder.NAMES.getValue(it)) } +
             Hub(SEARCH, "Search")
 
     var area by mutableStateOf(HomeArea.BAR)
@@ -383,17 +384,5 @@ class HomeModel(
 
         /** Cards wholly on the screen in a row (the skin's list: 1840 px wide from 80, the first card 30 in). */
         val FULL = mapOf(Shape.POSTER to 9, Shape.LANDSCAPE to 5, Shape.BIG to 3)
-
-        /** The skin's default order (gen_skin.ORDER_DEFAULT) without YouTube and Add-ons. */
-        val ORDER = listOf(
-            "movies" to "Movies",
-            "tv" to "TV Shows",
-            "discover" to "Discover",
-            "music" to "Music",
-            "upcoming" to "Upcoming",
-            "servers" to "Servers",
-            "iptv" to "IPTV",
-            "photos" to "Photos",
-        )
     }
 }

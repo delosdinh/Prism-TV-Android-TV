@@ -206,6 +206,10 @@ shot "edit-home-moving"
 again --es prism.keys ok,hold
 sleep 0.6
 shot "edit-home-menu"
+# Edit the Bar: the pages in order, Photos off
+fresh --es prism.set.appearance dark --es prism.action edit_bar --es prism.keys down,down
+sleep 1
+shot "edit-bar-dark"
 # The Upcoming calendar (made-up titles): the days in Dark and Light, a day's "+N more" focused, its whole-day list
 for look in dark:dark light:light; do
   fresh --es prism.set.appearance "${look%%:*}" --es prism.sample on --es prism.action upcoming
