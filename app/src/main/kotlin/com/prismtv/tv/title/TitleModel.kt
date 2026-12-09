@@ -10,6 +10,7 @@ import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Title
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
+import com.prismtv.tv.sources.PlayItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -35,6 +36,8 @@ class TitleModel(
     private val close: () -> Unit,
     /** A person's page, opened from the cast and crew (over this page: Back comes back here). */
     private val openPerson: (Title) -> Unit = {},
+    /** Play (list = false: as Settings › Playback › When you press Play says) or Choose a source (list = true). */
+    private val play: (PlayItem, Boolean) -> Unit = { _, _ -> },
 ) {
     /** The titles opened, the one on show last (More Like This opens one over another). */
     private val stack = mutableListOf<Title>()
@@ -201,7 +204,7 @@ class TitleModel(
             }
             Nav.LEFT, Nav.RIGHT -> along(if (k == Nav.LEFT) -1 else 1)
             Nav.OK -> activate()
-            Nav.PLAY_PAUSE -> say("Playing comes in a later step.")
+            Nav.PLAY_PAUSE -> if (part == TitlePart.EPISODES) playEpisode() else playTitle(list = false)
             Nav.BACK -> back()
             else -> Unit
         }
@@ -241,19 +244,37 @@ class TitleModel(
         val t = title ?: return
         when (part) {
             TitlePart.BUTTONS -> when (buttons[buttonAt]) {
-                TitleButton.PLAY -> say("Playing comes in a later step.")
-                TitleButton.SOURCES -> say("Choosing a source comes with the player.")
+                TitleButton.PLAY -> playTitle(list = false)
+                TitleButton.SOURCES -> playTitle(list = true)
                 TitleButton.TRAILER -> say("Trailers come in a later step.")
                 TitleButton.WATCHLIST, TitleButton.RATE, TitleButton.WATCHED -> say("This comes with the sign-ins (Trakt, Simkl and the rest).")
                 TitleButton.PARTY -> say("Watch Party comes in a later step.")
             }
-            TitlePart.EPISODES -> say("Playing comes in a later step.")
+            TitlePart.EPISODES -> playEpisode()
             TitlePart.CAST -> (t.cast + t.crew).getOrNull(at(TitlePart.CAST))?.let { c ->
                 openPerson(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, poster = c.thumb))
             }
             TitlePart.MORE -> t.recommendations.getOrNull(at(TitlePart.MORE))?.let { open(it, over = true) }
             else -> Unit
         }
+    }
+
+    /** Play on a film plays it; on a show, the first episode of its first season (the one Play's words name). */
+    private fun playTitle(list: Boolean) {
+        val t = title ?: return
+        if (t.kind != Kind.TV) {
+            play(PlayItem(t), list)
+            return
+        }
+        val s = t.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
+        val ep = episodes.firstOrNull { it.season == s && it.episode == 1 }
+        play(PlayItem(t, s, 1, ep?.title.orEmpty(), ep?.still.orEmpty()), list)
+    }
+
+    private fun playEpisode() {
+        val t = title ?: return
+        val ep = episodes.getOrNull(at(TitlePart.EPISODES)) ?: return
+        play(PlayItem(t, ep.season ?: season, ep.episode ?: 1, ep.title, ep.still), false)
     }
 
     private fun back() {

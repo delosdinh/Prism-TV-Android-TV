@@ -59,12 +59,15 @@ class TitleModelTest {
     }
 
     @Test
-    fun aFilmHasNoSeasonsAndItsButtonsSayWhatComesLater() {
+    fun aFilmHasNoSeasonsAndPlayOpensItsSourceList() {
         graph.openTitle(SampleFeed.title(0))
         runBlocking { model.load() }
         assertTrue(TitlePart.SEASONS !in model.parts)
         keys(Nav.OK)
-        assertEquals("Playing comes in a later step.", graph.notice)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertEquals(SampleFeed.title(0).title, graph.sources.item?.heading)
+        keys(Nav.BACK)
+        assertEquals(Screen.TITLE, graph.screen)
     }
 
     @Test

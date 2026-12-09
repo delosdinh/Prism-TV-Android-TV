@@ -59,40 +59,51 @@ fun PrismRoot(graph: AppGraph) {
             }
             val cc = graph.screen == Screen.CONTROL_CENTRE
             // The Control Centre, the keyboard, the notice and the pop-up see the page really behind them, blurred.
-            GlassOver(
-                open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null,
-                page = {
-                    HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc)
-                    AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
-                        SettingsScreen(graph.settings, home)
-                    }
-                    AnimatedVisibility(graph.screen == Screen.SAMPLES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
-                        SamplesScreen(graph.samples)
-                    }
-                    AnimatedVisibility(graph.screen == Screen.SEARCH, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-                        SearchScreen(graph.search, home)
-                    }
-                    AnimatedVisibility(graph.screen == Screen.FOLDER, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
-                        FolderScreen(graph.folder)
-                    }
-                    AnimatedVisibility(graph.screen == Screen.TITLE, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
-                        TitleScreen(graph.title)
-                    }
-                    AnimatedVisibility(graph.screen == Screen.ACCOUNTS, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-                        AccountsScreen(graph.accounts, home)
-                    }
-                },
-                over = {
-                    AnimatedVisibility(cc, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {
-                        ControlCentreScreen(graph.cc, LocalEnv.current.clock)
-                    }
-                    AnimatedVisibility(graph.keyboard.isOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
-                        KeyboardOverlay(graph.keyboard)
-                    }
+            Box(Modifier.fillMaxSize()) {
+                GlassOver(
+                    open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null,
+                    page = {
+                        HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc)
+                        AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+                            SettingsScreen(graph.settings, home)
+                        }
+                        AnimatedVisibility(graph.screen == Screen.SAMPLES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+                            SamplesScreen(graph.samples)
+                        }
+                        AnimatedVisibility(graph.screen == Screen.SEARCH, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+                            SearchScreen(graph.search, home)
+                        }
+                        AnimatedVisibility(graph.screen == Screen.FOLDER, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
+                            FolderScreen(graph.folder)
+                        }
+                        AnimatedVisibility(graph.screen == Screen.TITLE, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
+                            TitleScreen(graph.title)
+                        }
+                        AnimatedVisibility(graph.screen == Screen.ACCOUNTS, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+                            AccountsScreen(graph.accounts, home)
+                        }
+                        AnimatedVisibility(graph.screen == Screen.SOURCES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+                            SourcesScreen(graph.sources, home)
+                        }
+                    },
+                    over = {
+                        AnimatedVisibility(cc, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {
+                            ControlCentreScreen(graph.cc, LocalEnv.current.clock)
+                        }
+                        AnimatedVisibility(graph.keyboard.isOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+                            KeyboardOverlay(graph.keyboard)
+                        }
+                        Notice(graph.notice, noticeShown)
+                        graph.offer?.let { UpdatePopup(it) }
+                    },
+                )
+                // the player above everything, outside the glass's picture-taking: the video's surface shows through a
+                // hole the app's drawing leaves, which a layer would fill (no fade on it for the same reason)
+                if (graph.screen == Screen.PLAYER) {
+                    PlayerScreen(graph.player)
                     Notice(graph.notice, noticeShown)
-                    graph.offer?.let { UpdatePopup(it) }
-                },
-            )
+                }
+            }
         }
     }
 }

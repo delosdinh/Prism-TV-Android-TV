@@ -12,6 +12,9 @@ serializationJson = "1.8.1"
 profileinstaller = "1.4.1"
 # QR codes for the sign-in pages (Apache 2.0, plain Java, Maven Central)
 zxing = "3.5.3"
+# the player (Apache 2.0); the launcher's version, so both apps build the same way
+media3 = "1.5.1"
+annotation = "1.9.1"
 junit = "4.13.2"
 robolectric = "4.14.1"
 testCore = "1.6.1"
@@ -32,6 +35,9 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+androidx-annotation = { group = "androidx.annotation", name = "annotation", version.ref = "annotation" }
+media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

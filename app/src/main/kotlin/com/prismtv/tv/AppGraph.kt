@@ -24,6 +24,16 @@ import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.cc.ControlCentreModel
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.title.TitleModel
+import com.prismtv.core.play.Engine
+import com.prismtv.core.play.Progress
+import com.prismtv.core.sources.AddonLinks
+import com.prismtv.core.sources.Source
+import com.prismtv.core.sources.Sources
+import com.prismtv.core.stremio.Addon
+import com.prismtv.tv.player.PlayerModel
+import com.prismtv.tv.sources.PlayItem
+import com.prismtv.tv.sources.SampleSources
+import com.prismtv.tv.sources.SourcesModel
 import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Title
 import com.prismtv.tv.home.HomeModel
@@ -52,6 +62,9 @@ interface Platform : ControlCentreModel.Asks {
 
     /** Leaves Prism TV (to the box's home). */
     fun leave()
+
+    /** The box's video player (none in tests: nothing plays). */
+    val engine: Engine? get() = null
 }
 
 /** The box's way to the web: requests, and where answers are kept. */
@@ -174,7 +187,7 @@ class AppGraph(
     }
 
     /** A title's page, over Home, Search or a browse page. */
-    val title = TitleModel(motion, say = ::show, feed = ::feed, close = ::browseBack, openPerson = { openTitle(it) })
+    val title = TitleModel(motion, say = ::show, feed = ::feed, close = ::browseBack, openPerson = { openTitle(it) }, play = { p, list -> play(p, list) })
 
     /** A browse page: a genre's, a streaming service's, a collection's or a person's. */
     val folder = com.prismtv.tv.folder.FolderModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = ::browseBack)
@@ -282,6 +295,89 @@ class AppGraph(
         worker = worker,
     )
 
+    /** The add-ons asked for streams: typed on the Add-ons card, then Nuvio's and Stremio's. */
+    private val addonLinks = AddonLinks(accountsData)
+
+    /** Where each title was stopped, and the trackers told what plays. */
+    val progress = Progress(accountsData.keep, accountsData)
+
+    /** The add-ons' manifests, read once while the app runs. */
+    private val manifests = HashMap<String, Addon>()
+    private val http: Http = web?.http ?: NoWeb
+
+    private fun findSources(links: List<String>, p: PlayItem) =
+        Sources.find(http, links, p.type, p.title.imdb, p.season, p.episode, manifests)
+
+    /** The source list, over the title's page. */
+    val sources = SourcesModel(
+        motion,
+        worker,
+        links = { addonLinks.forStreams() },
+        find = ::findSources,
+        play = { p, list, at -> startPlaying(p, list, at, fallBack = false, from = Screen.SOURCES) },
+        close = { screen = Screen.TITLE },
+    )
+
+    /** Where Back from the player goes: the source list, or the title's page (Play the first source). */
+    private var playerFrom = Screen.TITLE
+
+    val player = PlayerModel(
+        worker,
+        engine = { platform.engine },
+        progress = { progress },
+        say = ::show,
+        failed = { p, list, s ->
+            if (sources.item != p) sources.open(p, given = list)
+            sources.reopenAfter(s)
+            screen = Screen.SOURCES
+        },
+        close = { screen = playerFrom },
+        clock = clockMs,
+    )
+
+    private var playAsk = 0
+
+    /**
+     * Play on a title's page or an episode: the source list, or (Settings › Playback › When you press Play: Play the
+     * first source) the best source straight away, the next one tried if it does not play.
+     */
+    fun play(p: PlayItem, list: Boolean) {
+        if (list || store["playback_method"] != "first" || p.title.imdb.isEmpty()) {
+            sources.open(p)
+            screen = Screen.SOURCES
+            return
+        }
+        show("Looking for sources…")
+        val ask = ++playAsk
+        val from = screen
+        worker.launch {
+            val found = io {
+                val l = addonLinks.forStreams()
+                if (l.isEmpty()) emptyList() else Sources.arrange(findSources(l, p).flatMap { it.sources })
+            }
+            if (ask != playAsk || screen != from) return@launch
+            if (found.isEmpty()) {
+                sources.open(p, given = emptyList())
+                screen = Screen.SOURCES
+            } else {
+                startPlaying(p, found, 0, fallBack = true, from = from)
+            }
+        }
+    }
+
+    private fun startPlaying(p: PlayItem, list: List<Source>, at: Int, fallBack: Boolean, from: Screen) {
+        playerFrom = from
+        // the player's screen first: a source that fails at once goes straight back to the list
+        screen = Screen.PLAYER
+        player.start(p, list, at, fallBack)
+    }
+
+    /** Debug builds (CI's pictures): the source list with made-up sources for a made-up film. */
+    fun openSampleSources() {
+        sources.open(SampleSources.item, given = Sources.arrange(SampleSources.sources()))
+        screen = Screen.SOURCES
+    }
+
     fun openAccounts() {
         accounts.open()
         screen = Screen.ACCOUNTS
@@ -372,6 +468,8 @@ class AppGraph(
             Screen.SETTINGS -> settings.onKey(k)
             Screen.SAMPLES -> samples.onKey(k)
             Screen.CONTROL_CENTRE -> cc.onKey(k)
+            Screen.SOURCES -> sources.onKey(k)
+            Screen.PLAYER -> player.onKey(k)
         }
         return used
     }

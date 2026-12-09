@@ -1,4 +1,4 @@
-// Media3 and its pieces (build order, step 3). Empty for now: the player comes after the skeleton.
+// The player: Media3 (Apache 2.0), as the launcher uses it. Its Android side only; what it does is in :core and :app.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -13,4 +13,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.androidx.annotation)
 }

@@ -7,6 +7,9 @@ import com.prismtv.core.net.long
 import com.prismtv.core.net.objs
 import com.prismtv.core.net.parseJson
 import com.prismtv.core.net.str
+import com.prismtv.core.net.withQuery
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.JsonObject
 import java.util.Base64
 import java.util.UUID
@@ -120,6 +123,29 @@ class Nuvio(
         if (!a.ok) return Check(false, troubleWords(a.status, true))
         val name = parseJson(a.body).objs.minByOrNull { it("profile_index").int ?: 99 }("name").str
         return Check(true, if (name.isNotEmpty()) "Signed in · $name" else "Signed in")
+    }
+
+    /** The account whose data the profile reads (a shared account's owner), else the signed-in user. */
+    private fun owner(h: Map<String, String>): String {
+        val a = http.post("$url/rest/v1/rpc/get_sync_owner", "{}", h)
+        val id = if (a.ok) (parseJson(a.body) as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNull.orEmpty() else ""
+        return id.ifEmpty { keep.json(TOKEN)("user_id").str }
+    }
+
+    /** The account's add-ons, in its order, switched-on ones only: (manifest link, name). Network. */
+    fun addons(profile: Int = 1): List<Pair<String, String>> {
+        if (!ready()) return emptyList()
+        val h = headers() ?: return emptyList()
+        val a = http.get(
+            withQuery("$url/rest/v1/addons", mapOf("select" to "*", "user_id" to "eq.${owner(h)}", "profile_id" to "eq.$profile", "order" to "sort_order.asc")),
+            h,
+        )
+        if (!a.ok) return emptyList()
+        return parseJson(a.body).objs.mapNotNull { r ->
+            val link = r("url").str
+            val on = (r("enabled") as? kotlinx.serialization.json.JsonPrimitive)?.booleanOrNull != false
+            if (link.isEmpty() || !on) null else link to r("name").str
+        }
     }
 
     fun signOut() = keep.putJson(TOKEN, emptyMap())

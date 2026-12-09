@@ -1,6 +1,8 @@
 package com.prismtv.tv.ui
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import com.prismtv.tv.pictures.AppPictures
 import com.prismtv.tv.pictures.PictureSource
@@ -16,6 +18,8 @@ class Env(
     val version: String = "",
     /** Every picture by its address: the app's own, the made-up titles' and TMDb's. */
     val pictures: PictureSource = AppPictures(backdrops),
+    /** The video's surface (the box's player draws on it); nothing in tests and on the desktop. */
+    val video: @Composable (Modifier) -> Unit = {},
 )
 
 val LocalEnv = staticCompositionLocalOf { Env() }

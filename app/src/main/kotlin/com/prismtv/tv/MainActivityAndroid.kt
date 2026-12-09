@@ -11,9 +11,14 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.util.Log
 import android.view.KeyEvent
+import android.view.SurfaceView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.ImageBitmap
@@ -22,6 +27,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.ShrinkBlur
+import com.prismtv.core.play.Engine
+import com.prismtv.player.ExoEngine
 import com.prismtv.design.glass.GlassPlatform
 import com.prismtv.design.glass.LIQUID_SIGMA_DP
 import com.prismtv.tv.cc.NetState
@@ -50,6 +57,10 @@ class MainActivity : ComponentActivity() {
     private var pendingUpdate: UpdateInfo? = null
     private var bridge: TextBridge? = null
 
+    /** The player (Media3), made the first time something plays and let go when the activity ends. */
+    private var exo: ExoEngine? = null
+    private val engine: ExoEngine get() = exo ?: ExoEngine(this).also { exo = it }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as PrismTvApp
@@ -66,6 +77,7 @@ class MainActivity : ComponentActivity() {
                     pictures = AppPictures(own, app.pictures),
                     clock = ::clock,
                     version = BuildConfig.VERSION_NAME,
+                    video = { m -> VideoSurface(m) },
                 )
             }
             CompositionLocalProvider(LocalEnv provides env) { PrismRoot(graph) }
@@ -98,6 +110,27 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** The video's surface: a SurfaceView (HDR and Dolby Vision need one), given to the player while it is shown. */
+    @Composable
+    private fun VideoSurface(modifier: Modifier) {
+        val e = engine
+        AndroidView(factory = { SurfaceView(it).also { v -> e.attach(v) } }, modifier = modifier)
+        DisposableEffect(e) { onDispose { e.attach(null) } }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // the app left the screen (Home pressed, the box asleep): the film pauses and its place is kept
+        graph.player.paused()
+    }
+
+    override fun onDestroy() {
+        if (graph.player.item != null) graph.player.stopAndClose()
+        exo?.release()
+        exo = null
+        super.onDestroy()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -139,6 +172,8 @@ class MainActivity : ComponentActivity() {
                 extras.getString("prism.steps")?.let { s -> StepsKind.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } },
             )
             "samples" -> graph.openSamples(extras.getInt("prism.page", 0))
+            // the source list with made-up sources (debug builds: CI has no add-ons)
+            "sources" -> if (BuildConfig.DEBUG) graph.openSampleSources()
             "home" -> graph.goHome()
             "cc" -> graph.openControlCentre()
             "accounts" -> graph.openAccounts()
@@ -178,12 +213,14 @@ class MainActivity : ComponentActivity() {
         KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> Nav.BACK
         KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_BUTTON_Y -> Nav.MENU
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> Nav.PLAY_PAUSE
+        KeyEvent.KEYCODE_MEDIA_STOP -> Nav.BACK
         else -> null
     }
 
     /** What Prism TV asks of the box. */
     private inner class AndroidPlatform : Platform {
         override val play: Boolean = BuildConfig.PLAY
+        override val engine: Engine get() = this@MainActivity.engine
 
         override fun openAndroidSettings(): Boolean = start(Intent(Settings.ACTION_SETTINGS))
 

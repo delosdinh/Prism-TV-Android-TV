@@ -280,7 +280,7 @@ private fun LetterTile(letter: String, colour: Color, size: Dp, modifier: Modifi
 
 /** A menu in a pop-up: its name, a note when it has one, then a row for each (nine at most on the screen); Back closes it. */
 @Composable
-private fun CardMenu(title: String, note: String, items: List<CardAction>, at: Int) {
+internal fun CardMenu(title: String, note: String, items: List<CardAction>, at: Int) {
     val p = LocalPalette.current
     val f = glassFocus(LocalLook.current.glassLook)
     val shown = 9

@@ -162,6 +162,22 @@ shot "title-cast"
 again --es prism.keys ok
 sleep 2
 shot "person"
+# The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
+fresh --es prism.sample on --es prism.action sources
+sleep 1.5
+shot "sources-list"
+again --es prism.keys left,ok
+sleep 1
+shot "sources-filters"
+again --es prism.keys down,ok
+sleep 1
+shot "sources-4k"
+again --es prism.keys up,right
+sleep 1
+shot "sources-tab"
+fresh --es prism.sample on --es prism.set.appearance light --es prism.action sources
+sleep 1.5
+shot "sources-list-light"
 # Search (made-up titles): the keyboard, then results for what was typed, then the results focused
 fresh --es prism.sample on --es prism.action search
 shot "search-empty"
