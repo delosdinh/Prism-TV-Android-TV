@@ -9,6 +9,40 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.prismtv.core.looks.GlassRole
+import com.prismtv.core.looks.MaterialDesign
+import com.prismtv.design.components.PIcon
+import com.prismtv.design.components.glassFocus
+import com.prismtv.design.components.glassText
+import com.prismtv.design.glass.glass
+import com.prismtv.design.theme.LocalLook
+import com.prismtv.design.theme.LocalPalette
+import com.prismtv.tv.player.PlayerButton
+import com.prismtv.tv.player.TrackMenu
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -47,7 +81,9 @@ import kotlinx.coroutines.delay
  * The player: the video full screen (the box's own surface, under the app's drawing), and over it the Kodi skin's
  * floating controls (gen_player.seek_floating, 1080p px / 2 = dp): a dark fall-off at the foot, the title's logo
  * (or its name), the episode's or film's line, a thin bar with what is loaded and what has played, and the times.
- * They show for four seconds after a key, and stay while paused.
+ * They show for a few seconds after a key (Settings › Playback › Hide controls after), and stay while paused. Up or
+ * Down opens the skin's row of round buttons over the bar (gen_player.osd_floating): the transport in the middle,
+ * Stop, Subtitles, Audio, Stream info and Streams on the right, what the focused one does written above it.
  */
 @Composable
 fun PlayerScreen(model: PlayerModel) {
@@ -76,6 +112,11 @@ fun PlayerScreen(model: PlayerModel) {
         AnimatedVisibility(shown && item != null && !loading, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
             if (item != null) Controls(model)
         }
+        AnimatedVisibility(shown && model.buttonsOpen && !loading, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            Buttons(model)
+        }
+        model.menu?.let { TrackList(it) }
+        model.info?.let { StreamInfo(it) }
         // the skin's loading page while the sources are found and the chosen one starts; it fades as the video shows
         AnimatedVisibility(loading, enter = fadeIn(tween(300)), exit = fadeOut(tween(400))) {
             lastItem?.let { LoadingPage(it, model.status.ifEmpty { "Starting…" }) }
@@ -108,6 +149,8 @@ private fun Controls(model: PlayerModel) {
             if (model.durationMs > 0) {
                 drawRoundRect(Color.White.copy(alpha = 0.25f), size = Size(size.width * loaded, size.height), cornerRadius = r)
                 drawRoundRect(Color.White, size = Size(size.width * played, size.height), cornerRadius = r)
+                // the bar in focus (the buttons' Down): the skin's nub at the place
+                if (model.buttonsOpen && model.onBar) drawCircle(Color.White, 9.dp.toPx(), Offset(size.width * played, size.height / 2))
             }
         }
         PText(PlayerModel.time(model.positionMs), 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), Modifier.offset(x = 48.dp, y = 483.dp).width(250.dp), shadow = true)
@@ -116,6 +159,122 @@ private fun Controls(model: PlayerModel) {
                 "-" + PlayerModel.time(model.durationMs - model.positionMs), 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f),
                 Modifier.offset(x = 662.dp, y = 483.dp).width(250.dp), align = TextAlign.End, shadow = true,
             )
+        }
+    }
+}
+
+/** The row of round buttons (the skin's 201 and 202: 68 px buttons at 834 px, the hint 44 px above). */
+@Composable
+private fun Buttons(model: PlayerModel) {
+    val list = model.buttons
+    val focus = if (model.onBar) -1 else model.buttonAt
+    Box(Modifier.fillMaxSize()) {
+        val transport = list.withIndex().filter { it.value.transport }
+        val right = list.withIndex().filter { !it.value.transport }
+        Row(Modifier.offset(x = 280.dp, y = ROW_Y).width(400.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
+            transport.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus) }
+        }
+        Row(Modifier.offset(x = 612.dp, y = ROW_Y).width(300.dp), horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.End)) {
+            right.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus) }
+        }
+        val hint = model.hint
+        if (hint.isNotEmpty()) {
+            val onRight = !model.onBar && list.getOrNull(model.buttonAt)?.transport == false
+            if (onRight) {
+                PText(hint, 13.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(x = 562.dp, y = ROW_Y - 22.dp).width(350.dp), align = TextAlign.End, shadow = true)
+            } else {
+                PText(hint, 13.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(x = 330.dp, y = ROW_Y - 22.dp).width(300.dp), align = TextAlign.Center, shadow = true)
+            }
+        }
+    }
+}
+
+private val ROW_Y = 417.dp
+
+private fun iconOf(b: PlayerButton, playing: Boolean): ImageVector = when (b) {
+    PlayerButton.START_OVER -> Icons.Rounded.SkipPrevious
+    PlayerButton.BACK10 -> Icons.Rounded.Replay10
+    PlayerButton.PLAY -> if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
+    PlayerButton.FWD10 -> Icons.Rounded.Forward10
+    PlayerButton.SKIP -> Icons.Rounded.SkipNext
+    PlayerButton.STOP -> Icons.Rounded.Stop
+    PlayerButton.SUBTITLES -> Icons.Rounded.Subtitles
+    PlayerButton.AUDIO -> Icons.Rounded.Audiotrack
+    PlayerButton.INFO -> Icons.Rounded.Info
+    PlayerButton.STREAMS -> Icons.Rounded.Layers
+}
+
+/** One round button: glass at rest with its glyph; focused, the bright circle with a blue glyph, a little larger. */
+@Composable
+private fun RoundButton(icon: ImageVector, focused: Boolean) {
+    val f = glassFocus(LocalLook.current.glassLook)
+    val grow by animateFloatAsState(if (focused) 1.08f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "osd")
+    Box(
+        Modifier
+            .size(34.dp)
+            .graphicsLayer { scaleX = grow; scaleY = grow }
+            .then(if (focused) Modifier.shadow(8.dp, CircleShape, clip = false) else Modifier)
+            .glass(CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (focused) Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(f.top, f.bottom)), CircleShape))
+        PIcon(icon, if (focused) LocalPalette.current.selection else glassText(), 18.dp)
+    }
+}
+
+/** The Audio or Subtitles list: a glass panel over the right-hand buttons, the playing track ticked. */
+@Composable
+private fun TrackList(m: TrackMenu) {
+    val f = glassFocus(LocalLook.current.glassLook)
+    val ink = glassText(GlassRole.BAR)
+    val shown = 8
+    val first = (m.at - shown + 1).coerceAtLeast(0).coerceAtMost((m.tracks.size - shown).coerceAtLeast(0))
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .offset(x = 592.dp, y = (405 - 40 - 30 * minOf(shown, m.tracks.size)).dp)
+                .width(320.dp)
+                .glass(RoundedCornerShape(18.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                .padding(8.dp),
+        ) {
+            PText(m.title, 14.sp, FontWeight.Bold, ink, Modifier.padding(start = 10.dp, top = 4.dp, bottom = 6.dp).height(22.dp))
+            m.tracks.drop(first).take(shown).forEachIndexed { j, t ->
+                val on = first + j == m.at
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                        .then(if (on) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom)), RoundedCornerShape(10.dp)) else Modifier)
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.width(22.dp)) { if (t.chosen) PIcon(Icons.Rounded.Check, if (on) f.text else ink, 16.dp) }
+                    PText(t.name, 13.sp, FontWeight.Medium, if (on) f.text else ink, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Stream info: what plays and how (the skin's playerprocessinfo, in short), over the middle of the picture. */
+@Composable
+private fun StreamInfo(lines: List<Pair<String, String>>) {
+    val ink = glassText(GlassRole.BAR)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .width(560.dp)
+                .glass(RoundedCornerShape(22.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                .padding(horizontal = 24.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            PText("Stream info", 17.sp, FontWeight.Bold, ink, Modifier.padding(bottom = 4.dp))
+            lines.forEach { (name, value) ->
+                Row {
+                    PText(name, 13.sp, FontWeight.Medium, ink.copy(alpha = 0.65f), Modifier.width(130.dp))
+                    PText(value, 13.sp, FontWeight.Medium, ink, maxLines = 2)
+                }
+            }
         }
     }
 }

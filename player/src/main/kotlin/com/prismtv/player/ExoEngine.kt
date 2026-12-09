@@ -10,6 +10,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
@@ -31,6 +32,7 @@ import com.prismtv.core.play.Downmix
 import com.prismtv.core.play.DvRoute
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
+import java.util.Locale
 
 /**
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
@@ -148,6 +150,10 @@ class ExoEngine(private val context: Context) : Engine {
     private var videoFormat: Format? = null
     private var decoder: String = ""
 
+    /** The sound's decoder ("" while the sound goes out as it is), and frames dropped (Stream info). */
+    private var audioDecoder: String = ""
+    private var dropped = 0
+
     /** The names of the box's Dolby Vision decoders. */
     private val dolbyDecoders: Set<String> by lazy {
         runCatching { MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, false, false).map { it.name }.toSet() }.getOrDefault(emptySet())
@@ -164,6 +170,14 @@ class ExoEngine(private val context: Context) : Engine {
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 decoder = decoderName
                 checkDolbyVision()
+            }
+
+            override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                audioDecoder = decoderName
+            }
+
+            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                dropped += droppedFrames
             }
         })
         p.addListener(object : Player.Listener {
@@ -201,6 +215,7 @@ class ExoEngine(private val context: Context) : Engine {
         tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling))
         player.skipSilenceEnabled = s.skipSilence
         val p = player.trackSelectionParameters.buildUpon()
+            .clearOverrides()
             .setPreferredAudioLanguages(*s.audioLanguages.toTypedArray())
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, s.subtitles == "off")
         if (s.subtitles == "always") {
@@ -262,6 +277,8 @@ class ExoEngine(private val context: Context) : Engine {
         decoder = ""
         dolbyOnly = false
         subtitlesChecked = false
+        audioDecoder = ""
+        dropped = 0
         web.setDefaultRequestProperties(headers)
         player.setMediaItem(MediaItem.fromUri(url), startMs.coerceAtLeast(0))
         player.prepare()
@@ -290,6 +307,74 @@ class ExoEngine(private val context: Context) : Engine {
         get() = listOfNotNull(video(player.videoFormat), audio(player.audioFormat)).joinToString(" · ")
 
     fun release() = player.release()
+
+    /** The video's tracks of one kind that the box can play, each with an id ("group:track") for choosing it. */
+    private fun refs(type: Int): List<Triple<String, Tracks.Group, Int>> =
+        player.currentTracks.groups.withIndex().filter { it.value.type == type }.flatMap { (gi, g) ->
+            (0 until g.length).filter { g.isTrackSupported(it) }.map { Triple("$gi:$it", g, it) }
+        }
+
+    override val audioTracks: List<Engine.Track>
+        get() = refs(C.TRACK_TYPE_AUDIO).map { (id, g, i) -> Engine.Track(id, trackName(g.getTrackFormat(i), sound = true), g.isTrackSelected(i)) }
+
+    override val subtitleTracks: List<Engine.Track>
+        get() = refs(C.TRACK_TYPE_TEXT).map { (id, g, i) -> Engine.Track(id, trackName(g.getTrackFormat(i), sound = false), g.isTrackSelected(i)) }
+
+    override fun chooseAudio(id: String) {
+        val (_, g, i) = refs(C.TRACK_TYPE_AUDIO).firstOrNull { it.first == id } ?: return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+            .build()
+    }
+
+    override fun chooseSubtitles(id: String?) {
+        val b = player.trackSelectionParameters.buildUpon()
+        if (id == null) {
+            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            val (_, g, i) = refs(C.TRACK_TYPE_TEXT).firstOrNull { it.first == id } ?: return
+            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+        }
+        // a choice made here stays: Subtitles › Auto leaves it alone
+        subtitlesChecked = true
+        player.trackSelectionParameters = b.build()
+    }
+
+    /** "English · DD+ Atmos 5.1", "French · Forced", "English · SDH". */
+    private fun trackName(f: Format, sound: Boolean): String {
+        val code = f.language?.takeIf { it.isNotEmpty() && it != "und" }
+        val lang = code?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.UK).ifEmpty { it } }
+        val parts = mutableListOf(lang ?: "Unknown language")
+        f.label?.trim()?.takeIf { it.isNotEmpty() && !it.equals(lang, ignoreCase = true) }?.let { parts += it }
+        if (sound) {
+            audio(f)?.let { parts += it }
+        } else {
+            if (f.selectionFlags and C.SELECTION_FLAG_FORCED != 0) parts += "Forced"
+            if (f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0) parts += "SDH"
+        }
+        return parts.joinToString(" · ")
+    }
+
+    override val details: List<Pair<String, String>>
+        get() {
+            val out = mutableListOf<Pair<String, String>>()
+            val v = player.videoFormat
+            video(v)?.let { out += "Video" to it }
+            v?.frameRate?.takeIf { it > 0 }?.let { out += "Frame rate" to String.format(Locale.ROOT, "%.3f", it).trimEnd('0').trimEnd('.') + " fps" }
+            v?.let { listOf(it.bitrate, it.peakBitrate, it.averageBitrate).firstOrNull { b -> b > 0 } }?.let { out += "Bit rate" to "${(it + 500_000) / 1_000_000} Mb/s" }
+            if (decoder.isNotEmpty()) out += "Video decoder" to decoder
+            player.audioFormat?.let { f ->
+                val how = when {
+                    f.sampleMimeType == MimeTypes.AUDIO_RAW -> ""
+                    audioDecoder.isEmpty() -> " · sent as it is"
+                    else -> " · decoded on the box"
+                }
+                audio(f)?.let { out += "Audio" to it + how }
+            }
+            out += "Loaded ahead" to "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000} s"
+            out += "Dropped frames" to dropped.toString()
+            return out
+        }
 
     private fun video(f: Format?): String? {
         f ?: return null

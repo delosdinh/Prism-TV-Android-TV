@@ -23,6 +23,21 @@ interface Engine {
     /** What is playing, in words: "3840×2160 · HEVC · Dolby Vision · E-AC-3 5.1" (empty until known). */
     val about: String get() = ""
 
+    /** The video's sound tracks and subtitles, as the player's Audio and Subtitles buttons list them. */
+    val audioTracks: List<Track> get() = emptyList()
+    val subtitleTracks: List<Track> get() = emptyList()
+
+    fun chooseAudio(id: String) = Unit
+
+    /** One of [subtitleTracks], or null for none. */
+    fun chooseSubtitles(id: String?) = Unit
+
+    /** Stream info: what plays and how, line by line (name, value). */
+    val details: List<Pair<String, String>> get() = emptyList()
+
+    /** A sound track or subtitles: [name] in words ("English · Dolby Digital Plus 5.1"), [chosen] when playing. */
+    data class Track(val id: String, val name: String, val chosen: Boolean)
+
     var listener: Listener?
 
     interface Listener {

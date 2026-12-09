@@ -5,6 +5,7 @@ import com.prismtv.core.play.Engine
 import com.prismtv.core.settings.MemoryBackend
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.tv.cc.NetState
+import com.prismtv.tv.player.PlayerButton
 import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import com.prismtv.tv.sources.SourcesModel
@@ -26,6 +27,11 @@ class SourcesPlayerTest {
         override var durationMs = 0L
         override val bufferedMs: Long get() = positionMs
         var refuse = false
+        var subtitlesChosen: String? = "x"
+        override val subtitleTracks = listOf(Engine.Track("0:0", "English", false), Engine.Track("0:1", "French · Forced", false))
+        override fun chooseSubtitles(id: String?) {
+            subtitlesChosen = id
+        }
 
         override fun open(url: String, headers: Map<String, String>, startMs: Long) {
             opened += url to startMs
@@ -156,5 +162,49 @@ class SourcesPlayerTest {
         assertEquals("AIOStreams", SourcesModel.shortName("AIOStreams | ElfHosted (TB)"))
         assertEquals("Torrentio", SourcesModel.shortName("Torrentio Plus Extra"))
         assertEquals("Averyverylong…", SourcesModel.shortName("Averyverylongname"))
+    }
+
+    @Test
+    fun theButtonRowOpensWithUpAndItsButtonsWork() {
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        val p = graph.player
+        engine.positionMs = 600_000
+        // Up opens the row on Play/Pause; Right is Forward 10 seconds
+        keys(Nav.UP)
+        assertTrue(p.buttonsOpen)
+        assertEquals(PlayerButton.PLAY, p.buttons[p.buttonAt])
+        assertEquals("Pause", p.hint)
+        keys(Nav.RIGHT, Nav.OK)
+        assertEquals(610_000L, engine.positionMs)
+        assertEquals("Forward 10 seconds", p.hint)
+        // Down: the bar, where Left goes back ten seconds; Up: the buttons again
+        keys(Nav.DOWN, Nav.LEFT)
+        assertTrue(p.onBar)
+        assertEquals(600_000L, engine.positionMs)
+        keys(Nav.UP)
+        assertFalse(p.onBar)
+        // Subtitles: Off and the video's two; OK on the second turns it on
+        repeat(3) { keys(Nav.RIGHT) }
+        assertEquals(PlayerButton.SUBTITLES, p.buttons[p.buttonAt])
+        keys(Nav.OK)
+        assertEquals(listOf("Off", "English", "French · Forced"), p.menu!!.tracks.map { it.name })
+        keys(Nav.DOWN, Nav.DOWN, Nav.OK)
+        assertNull(p.menu)
+        assertEquals("0:1", engine.subtitlesChosen)
+        // Stream info opens and Back closes it; Back closes the row; Back again hides the controls
+        keys(Nav.RIGHT, Nav.RIGHT, Nav.OK)
+        assertEquals(PlayerButton.INFO, p.buttons[p.buttonAt])
+        assertTrue(p.info!!.any { it.first == "Source" })
+        keys(Nav.BACK)
+        assertNull(p.info)
+        keys(Nav.BACK)
+        assertFalse(p.buttonsOpen)
+        assertEquals(Screen.PLAYER, graph.screen)
+        // Streams: the source list on the source that played, its place kept
+        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.OK)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertEquals(1, graph.sources.at)
+        assertEquals(600_000L, graph.progress.resumeAt(SampleSources.item.playing))
     }
 }

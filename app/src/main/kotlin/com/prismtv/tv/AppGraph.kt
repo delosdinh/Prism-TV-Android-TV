@@ -569,6 +569,13 @@ class AppGraph(
         notReady = ::sourceNotReady,
         setup = { p -> PlayerSetup.from(store.reader(), platform.caps, p.title.language) },
         frameRate = { fps -> platform.frameRate(fps, RateMatch.of(store[RateMatch.ID])) },
+        streams = { p, list, s ->
+            if (sources.item != p) sources.open(p, given = list)
+            sources.reopenAt(s)
+            sourcesFrom = playerFrom.takeIf { it != Screen.SOURCES } ?: sourcesFrom
+            screen = Screen.SOURCES
+        },
+        hideAfterMs = { (store["osd_hide_secs"].toLongOrNull() ?: 5L) * 1000 },
         silent = ::sourceSilent,
     )
 

@@ -13,12 +13,35 @@ import com.prismtv.core.sources.Sources
 import com.prismtv.tv.Nav
 import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.sources.PlayItem
+import com.prismtv.tv.sources.SourcesModel
+
+/** The player's round buttons, as the Kodi skin has them (gen_player CLICKS), left to right. */
+enum class PlayerButton(val label: String) {
+    START_OVER("Start over"),
+    BACK10("Back 10 seconds"),
+    PLAY("Pause"),
+    FWD10("Forward 10 seconds"),
+    SKIP("Skip ahead"),
+    STOP("Stop"),
+    SUBTITLES("Subtitles"),
+    AUDIO("Audio"),
+    INFO("Stream info"),
+    STREAMS("Streams");
+
+    /** In the middle group (the transport) or the right-hand one. */
+    val transport: Boolean get() = ordinal <= SKIP.ordinal
+}
+
+/** The Audio or Subtitles list over the player: its tracks (Subtitles: "Off" first), the one in focus. */
+data class TrackMenu(val title: String, val subtitles: Boolean, val tracks: List<Engine.Track>, val at: Int)
 
 /**
  * The player: a source playing full screen, and over it (the Kodi skin's floating layout) the title, a thin bar with
  * the times, shown for a few seconds after a key. OK and Play/Pause pause and play; Left and Right go back and on
- * ten seconds; Back hides the controls, and with them hidden stops. Where it stopped is kept (Play starts there next
- * time), and the accounts the Sync page sends to are told as it starts, pauses and stops.
+ * ten seconds; Up or Down opens the skin's row of round buttons over the bar (Play/Pause in focus): Left and Right
+ * move along it, OK presses, Down goes to the bar (Left and Right move through the video there), Back closes it.
+ * Back hides the controls, and with them hidden stops. Where it stopped is kept (Play starts there next time), and
+ * the accounts the Sync page sends to are told as it starts, pauses and stops.
  */
 class PlayerModel(
     private val worker: Worker,
@@ -40,6 +63,10 @@ class PlayerModel(
     private val setup: (PlayItem) -> PlayerSetup = { PlayerSetup() },
     /** Match frame rate: the video's rate once known; null as the video stops (the TV's rate goes back if set so). */
     private val frameRate: (Float?) -> Unit = {},
+    /** The Streams button: the source list, on the source playing (its place is kept first). */
+    private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
+    /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
+    private val hideAfterMs: () -> Long = { CONTROLS_MS },
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -78,7 +105,46 @@ class PlayerModel(
     private var started = false
     private var lastKept = 0L
 
-    val controls: Boolean get() = controlsUntil > clock() || !playing
+    /** The row of round buttons is open (Up or Down), and which one is in focus. */
+    var buttonsOpen by mutableStateOf(false)
+        private set
+    var buttonAt by mutableIntStateOf(PlayerButton.PLAY.ordinal)
+        private set
+
+    /** With the buttons open: the bar is in focus (Left and Right move through the video). */
+    var onBar by mutableStateOf(false)
+        private set
+
+    /** The Audio or Subtitles list, while open. */
+    var menu by mutableStateOf<TrackMenu?>(null)
+        private set
+
+    /** Stream info, while open: its lines. */
+    var info by mutableStateOf<List<Pair<String, String>>?>(null)
+        private set
+
+    val controls: Boolean get() = controlsUntil > clock() || !playing || menu != null || info != null
+
+    /** The buttons shown now (the seeking ones only when the video's length is known). */
+    val buttons: List<PlayerButton>
+        get() = PlayerButton.entries.filter { b ->
+            when (b) {
+                PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10, PlayerButton.SKIP -> durationMs > 0
+                else -> true
+            }
+        }
+
+    /** The line over the row: what the button in focus does (the skin's PTOSDHint). */
+    val hint: String
+        get() = when {
+            !buttonsOpen -> ""
+            onBar -> "Use left and right to move through the video"
+            else -> when (val b = buttons.getOrNull(buttonAt.coerceIn(0, (buttons.size - 1).coerceAtLeast(0)))) {
+                PlayerButton.PLAY -> if (playing) "Pause" else "Play"
+                null -> ""
+                else -> b.label
+            }
+        }
 
     /** The loading page while the add-ons are asked for [p] (Play the first source); Back leaves. */
     fun finding(p: PlayItem) {
@@ -233,7 +299,8 @@ class PlayerModel(
     }
 
     private fun show() {
-        controlsUntil = clock() + CONTROLS_MS
+        val after = hideAfterMs()
+        controlsUntil = clock() + if (after <= 0) STAY_MS else after
         poke++
     }
 
@@ -244,27 +311,144 @@ class PlayerModel(
             if (k == Nav.BACK) stopAndClose(keepPlace = false)
             return true
         }
-        when (k) {
-            Nav.OK, Nav.PLAY_PAUSE -> {
-                if (e != null) if (playing) e.pause() else e.play()
-                show()
-            }
-            Nav.LEFT, Nav.RIGHT -> {
-                if (e != null && durationMs > 0) {
-                    val to = (e.positionMs + if (k == Nav.LEFT) -SEEK_MS else SEEK_MS).coerceIn(0, durationMs)
-                    e.seekTo(to)
-                    positionMs = to
-                }
-                show()
-            }
-            Nav.UP, Nav.DOWN, Nav.MENU -> show()
-            Nav.BACK -> if (controls && playing) controlsUntil = 0 else stopAndClose(keepPlace = true)
+        menu?.let {
+            menuKey(it, k)
+            show()
+            return true
         }
+        if (info != null) {
+            if (k == Nav.BACK || k == Nav.OK || k == Nav.MENU) info = null
+            if (k == Nav.PLAY_PAUSE) toggle(e)
+            show()
+            return true
+        }
+        // the controls went away: the row closes with them
+        if (!controls) {
+            buttonsOpen = false
+            onBar = false
+        }
+        if (buttonsOpen && !onBar) {
+            val list = buttons
+            buttonAt = buttonAt.coerceIn(0, (list.size - 1).coerceAtLeast(0))
+            when (k) {
+                Nav.LEFT -> buttonAt = (buttonAt - 1).coerceAtLeast(0)
+                Nav.RIGHT -> buttonAt = (buttonAt + 1).coerceAtMost(list.size - 1)
+                Nav.OK -> list.getOrNull(buttonAt)?.let { press(it, e) }
+                Nav.DOWN -> if (durationMs > 0) onBar = true
+                Nav.PLAY_PAUSE -> toggle(e)
+                Nav.BACK -> closeButtons()
+                Nav.UP, Nav.MENU -> Unit
+            }
+            if (item != null) show()
+            return true
+        }
+        when (k) {
+            Nav.OK, Nav.PLAY_PAUSE -> toggle(e)
+            Nav.LEFT, Nav.RIGHT -> seekBy(e, if (k == Nav.LEFT) -SEEK_MS else SEEK_MS)
+            Nav.UP -> if (buttonsOpen) onBar = false else openButtons()
+            Nav.DOWN, Nav.MENU -> if (!buttonsOpen) openButtons()
+            Nav.BACK -> when {
+                buttonsOpen -> closeButtons()
+                controls && playing -> {
+                    controlsUntil = 0
+                    return true
+                }
+                else -> {
+                    stopAndClose(keepPlace = true)
+                    return true
+                }
+            }
+        }
+        show()
         return true
     }
 
-    /** Stops (Back, the end, or the app leaving the screen) and goes back to the page it came from. */
-    fun stopAndClose(keepPlace: Boolean = true) {
+    private fun openButtons() {
+        buttonsOpen = true
+        onBar = false
+        buttonAt = buttons.indexOf(PlayerButton.PLAY).coerceAtLeast(0)
+    }
+
+    private fun closeButtons() {
+        buttonsOpen = false
+        onBar = false
+    }
+
+    private fun toggle(e: Engine?) {
+        if (e != null) if (playing) e.pause() else e.play()
+    }
+
+    private fun seekBy(e: Engine?, by: Long) = seekTo(e, (e?.positionMs ?: positionMs) + by)
+
+    private fun seekTo(e: Engine?, ms: Long) {
+        if (e == null || durationMs <= 0) return
+        val to = ms.coerceIn(0, durationMs)
+        e.seekTo(to)
+        positionMs = to
+    }
+
+    private fun press(b: PlayerButton, e: Engine?) {
+        when (b) {
+            PlayerButton.START_OVER -> seekTo(e, 0)
+            PlayerButton.BACK10 -> seekBy(e, -SEEK_MS)
+            PlayerButton.PLAY -> toggle(e)
+            PlayerButton.FWD10 -> seekBy(e, SEEK_MS)
+            // Kodi's big step (Next becomes the next episode when Up Next comes)
+            PlayerButton.SKIP -> seekBy(e, BIG_STEP_MS)
+            PlayerButton.STOP -> stopAndClose(keepPlace = true)
+            PlayerButton.SUBTITLES -> {
+                val tracks = e?.subtitleTracks.orEmpty()
+                val all = listOf(Engine.Track(OFF, "Off", tracks.none { it.chosen })) + tracks
+                menu = TrackMenu("Subtitles", subtitles = true, all, all.indexOfFirst { it.chosen }.coerceAtLeast(0))
+            }
+            PlayerButton.AUDIO -> {
+                val tracks = e?.audioTracks.orEmpty()
+                if (tracks.isEmpty()) say("This video’s sound tracks aren’t known yet.") else {
+                    menu = TrackMenu("Audio", subtitles = false, tracks, tracks.indexOfFirst { it.chosen }.coerceAtLeast(0))
+                }
+            }
+            PlayerButton.INFO -> info = (e?.details.orEmpty() + sourceLines()).ifEmpty { listOf("Video" to "Not known yet") }
+            PlayerButton.STREAMS -> {
+                val p = item ?: return
+                val s = source ?: return
+                val all = list
+                stopAndClose(keepPlace = true, leave = false)
+                streams(p, all, s)
+            }
+        }
+    }
+
+    /** Stream info's lines about the source: its add-on, name and size. */
+    private fun sourceLines(): List<Pair<String, String>> {
+        val s = source ?: return emptyList()
+        val from = listOf(SourcesModel.shortName(s.stream.addon), s.status).filter { it.isNotEmpty() }.joinToString(" · ")
+        return listOfNotNull(
+            ("Source" to from).takeIf { from.isNotEmpty() },
+            ("File" to s.release).takeIf { s.release.isNotEmpty() },
+            ("Size" to s.size).takeIf { s.size.isNotEmpty() },
+        )
+    }
+
+    private fun menuKey(m: TrackMenu, k: Nav) {
+        when (k) {
+            Nav.UP -> menu = m.copy(at = (m.at - 1 + m.tracks.size) % m.tracks.size)
+            Nav.DOWN -> menu = m.copy(at = (m.at + 1) % m.tracks.size)
+            Nav.OK -> {
+                val t = m.tracks[m.at]
+                val e = engine()
+                if (m.subtitles) e?.chooseSubtitles(t.id.takeIf { it != OFF }) else e?.chooseAudio(t.id)
+                menu = null
+            }
+            Nav.BACK, Nav.MENU, Nav.LEFT, Nav.RIGHT -> menu = null
+            Nav.PLAY_PAUSE -> toggle(engine())
+        }
+    }
+
+    /**
+     * Stops (Back, the end, or the app leaving the screen) and goes back to the page it came from; [leave] false: the
+     * caller says where to go (Streams).
+     */
+    fun stopAndClose(keepPlace: Boolean = true, leave: Boolean = true) {
         val e = engine()
         if (item != null && keepPlace) {
             e?.let { read(it) }
@@ -280,7 +464,10 @@ class PlayerModel(
         source = null
         playing = false
         status = ""
-        close()
+        menu = null
+        info = null
+        closeButtons()
+        if (leave) close()
     }
 
     /** The app went to the background: pause, and keep the place. */
@@ -295,6 +482,15 @@ class PlayerModel(
     companion object {
         const val SEEK_MS = 10_000L
         const val CONTROLS_MS = 4_000L
+
+        /** Skip ahead: Kodi's big step, ten minutes. */
+        const val BIG_STEP_MS = 600_000L
+
+        /** "Hide controls after 0": they stay (a day). */
+        const val STAY_MS = 86_400_000L
+
+        /** The Subtitles list's "Off". */
+        const val OFF = "off"
         const val KEEP_EVERY_MS = 10_000L
 
         /** 1:02:05, or 2:05 under an hour. */

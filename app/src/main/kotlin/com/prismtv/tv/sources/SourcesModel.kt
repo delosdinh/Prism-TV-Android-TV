@@ -287,6 +287,13 @@ class SourcesModel(
     }
 
     /** After a source failed to play: the list again, on the next source. */
+    /** Back on the list from the player's Streams button, on the source that was playing. */
+    fun reopenAt(playing: Source) {
+        val i = shown.indexOf(playing)
+        if (i >= 0) move(i, 1f)
+        zone = SourcesZone.LIST
+    }
+
     fun reopenAfter(failed: Source) {
         val i = shown.indexOf(failed)
         if (i >= 0 && i + 1 < shown.size) move(i + 1, 1f)
