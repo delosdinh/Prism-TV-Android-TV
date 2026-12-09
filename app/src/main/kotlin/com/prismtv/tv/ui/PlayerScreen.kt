@@ -59,6 +59,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.Image
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -111,7 +113,12 @@ fun PlayerScreen(model: PlayerModel) {
     var lastItem by remember { mutableStateOf(item) }
     if (item != null) lastItem = item
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        env.video(Modifier.fillMaxSize())
+        if (model.sample) {
+            // debug builds' made-up player: the test picture where the video would be
+            env.backdrops.lastOrNull()?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        } else {
+            env.video(Modifier.fillMaxSize())
+        }
         val loading = model.status.isNotEmpty()
         if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
         AnimatedVisibility(shown && item != null && !loading, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {

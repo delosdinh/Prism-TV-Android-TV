@@ -222,6 +222,8 @@ class MainActivity : ComponentActivity() {
             // the source list with made-up sources (debug builds: CI has no add-ons)
             "sources" -> if (BuildConfig.DEBUG) graph.openSampleSources()
             "loading" -> if (BuildConfig.DEBUG) graph.openSampleLoading()
+            // the player on a made-up episode (debug builds: CI has no video); prism.at: where it is, in seconds
+            "player" -> if (BuildConfig.DEBUG) graph.openSamplePlayer((extras.getString("prism.at")?.toLongOrNull() ?: 600L) * 1000)
             "home" -> graph.goHome()
             "cc" -> graph.openControlCentre()
             "accounts" -> graph.openAccounts()

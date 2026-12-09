@@ -201,6 +201,29 @@ shot "sources-list-light"
 fresh --es prism.sample on --es prism.action loading
 sleep 2
 shot "loading"
+# the player on a made-up episode (CI has no video: the test picture behind): the buttons, the bar, the Subtitles
+# list, Stream info, Skip Intro (at 1:10, in the made-up intro), Up Next (at 43:10, in the credits)
+player() { fresh --es prism.sample on --es prism.set.osd_hide_secs 0 --es prism.action player "$@"; sleep 2; }
+player --es prism.at 600
+again --es prism.keys up
+shot "player-buttons"
+again --es prism.keys down
+shot "player-bar"
+player --es prism.at 600
+again --es prism.keys up,right,right,right,right,ok
+shot "player-subtitles"
+player --es prism.at 600
+again --es prism.keys up,right,right,right,right,right,right,ok
+shot "player-info"
+player --es prism.at 70
+sleep 1
+shot "player-skip"
+player --es prism.at 2590
+sleep 1
+shot "player-upnext"
+player --es prism.set.appearance light --es prism.at 600
+again --es prism.keys up
+shot "player-buttons-light"
 # Search (made-up titles): the keyboard, then results for what was typed, then the results focused
 fresh --es prism.sample on --es prism.action search
 shot "search-empty"

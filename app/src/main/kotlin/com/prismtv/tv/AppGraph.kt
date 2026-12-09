@@ -45,6 +45,7 @@ import com.prismtv.core.sources.Source
 import com.prismtv.core.sources.Sources
 import com.prismtv.core.stremio.Addon
 import com.prismtv.tv.player.PlayerModel
+import com.prismtv.tv.player.SampleEngine
 import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import com.prismtv.tv.sources.SourcesModel
@@ -562,7 +563,7 @@ class AppGraph(
 
     val player = PlayerModel(
         worker,
-        engine = { platform.engine },
+        engine = { sampleEngine ?: platform.engine },
         progress = { progress },
         say = ::show,
         failed = { p, list, s ->
@@ -570,12 +571,15 @@ class AppGraph(
             sources.reopenAfter(s)
             screen = Screen.SOURCES
         },
-        close = { screen = playerFrom },
+        close = {
+            sampleEngine = null
+            screen = playerFrom
+        },
         clock = clockMs,
         played = ::rememberSource,
         notReady = ::sourceNotReady,
         setup = { p -> PlayerSetup.from(store.reader(), platform.caps, p.title.language) },
-        screen = { shape -> platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
+        screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         streams = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
             sources.reopenAt(s)
@@ -584,14 +588,18 @@ class AppGraph(
         },
         hideAfterMs = { (store["osd_hide_secs"].toLongOrNull() ?: 5L) * 1000 },
         setting = { store[it] },
-        nextEpisode = ::nextEpisode,
+        nextEpisode = { p -> if (sampleEngine != null) SampleEngine.next.takeIf { p == SampleEngine.item } else nextEpisode(p) },
         playNext = { next -> play(next, list = false, auto = true) },
-        subtitlesFor = { p -> addonSubtitles(p) },
+        subtitlesFor = { p -> if (sampleEngine != null) emptyList() else addonSubtitles(p) },
         segmentsOf = { p, length ->
             val film = !p.isEpisode
-            Segments.params(p.title.tmdb, p.title.imdb, p.season, p.episode, film, length)?.let { q ->
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Segments.fetch(http, segmentCache, q, length, clockMs()) }
-            } ?: emptyMap()
+            if (sampleEngine != null) {
+                SampleEngine.segments
+            } else {
+                Segments.params(p.title.tmdb, p.title.imdb, p.season, p.episode, film, length)?.let { q ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Segments.fetch(http, segmentCache, q, length, clockMs()) }
+                } ?: emptyMap()
+            }
         },
         silent = ::sourceSilent,
     )
@@ -679,6 +687,18 @@ class AppGraph(
     fun openSampleSources() {
         sources.open(SampleSources.item, given = Sources.arrange(SampleSources.sources()))
         screen = Screen.SOURCES
+    }
+
+    /**
+     * Debug builds (CI's pictures): the player on a made-up episode from [atMs] (no video: the test picture behind the
+     * controls), with made-up tracks, stream info, intro and credits, and a next episode.
+     */
+    var sampleEngine: SampleEngine? = null
+        private set
+
+    fun openSamplePlayer(atMs: Long) {
+        sampleEngine = SampleEngine(atMs)
+        startPlaying(SampleEngine.item, SampleSources.sources(), 0, fallBack = false, from = screen)
     }
 
     /** Debug builds (CI's pictures): the loading page, as while the add-ons are asked for a made-up film. */

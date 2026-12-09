@@ -109,6 +109,10 @@ class PlayerModel(
     var about by mutableStateOf("")
         private set
 
+    /** Debug builds' made-up player (CI's pictures): the test picture shows where the video would be. */
+    var sample by mutableStateOf(false)
+        private set
+
     /** The loading page's words while nothing plays yet: "Finding sources…", "Starting…"; "" once the video shows. */
     var status by mutableStateOf("")
         private set
@@ -244,6 +248,7 @@ class PlayerModel(
         durationMs = 0
         about = ""
         status = "Starting…"
+        sample = e is SampleEngine
         show()
         if (e == null) {
             say("This box has no player.")
