@@ -34,6 +34,13 @@ data class SeasonInfo(val number: Int, val name: String, val episodes: Int, val 
 data class Folder(val target: String, val kind: Kind?, val id: String)
 
 /**
+ * What "Remove from Continue Watching / Next Episodes" needs to hide a card until something changes (the add-on's
+ * library._mark): the row ("continue" or "next_up"), the title's key there, and where it stood (the pause time, or
+ * the next episode's "season:episode"). When that changes (you watch more) the card comes back by itself.
+ */
+data class HideMark(val row: String, val key: String, val mark: String)
+
+/**
  * A title as the cards and pages show it (the add-on's item dicts, items.py). The page's extras (cast, facts,
  * seasons) are filled only from a title's full details.
  */
@@ -87,6 +94,8 @@ data class Title(
     val directors: List<String> = emptyList(),
     val seasonList: List<SeasonInfo> = emptyList(),
     val recommendations: List<Title> = emptyList(),
+    /** Set on a card of Continue Watching or Next Episodes: its menu can remove it from there. */
+    val hide: HideMark? = null,
 ) {
     /** The line under a title: year, two genres, run time, age rating, rating, a show's seasons. */
     val meta: String get() = Titles.metaLine(this)

@@ -213,6 +213,34 @@ class WatchData(
         cache.write(k("just"), Kept(body(mapOf("rows" to rows)), clock() + JUST_WATCHED))
     }
 
+    /**
+     * Marked as watched or unwatched from a menu (the write to the accounts is [SyncWrites.watched]): the kept copy
+     * shows it at once. Watched ones count as finished here a moment ago; unwatched ones leave that list and the kept
+     * history, until the account's own answer replaces it.
+     */
+    fun marked(refs: List<MediaRef>, on: Boolean) {
+        if (refs.isEmpty()) return
+        if (on) {
+            val keys = refs.map { it.key() }.toSet()
+            val now = clock()
+            val rows = just().filter { justRef(it)?.key() !in keys }.map { r -> r.mapValues { it.value as Any? } } + refs.map { ref ->
+                mapOf(
+                    "at" to now, "kind" to if (ref.film) "movie" else "episode", "ids" to ref.ids, "show_ids" to ref.showIds,
+                    "season" to ref.season, "episode" to ref.episode, "when" to isoOfMs(now),
+                )
+            }
+            cache.write(k("just"), Kept(body(mapOf("rows" to rows)), now + JUST_WATCHED))
+            return
+        }
+        val keys = refs.map { it.key() }.toSet()
+        val left = just().filter { justRef(it)?.key() !in keys }.map { r -> r.mapValues { it.value as Any? } }
+        cache.write(k("just"), Kept(body(mapOf("rows" to left)), clock() + JUST_WATCHED))
+        val kept = cache.read(k("watched")) ?: return
+        val w = Watched.fromJson(kept.body) ?: return
+        refs.forEach(w::remove)
+        cache.write(k("watched"), Kept(w.toJson(), kept.until))
+    }
+
     companion object {
         const val PLAYBACK_TTL = 180_000L
         const val WATCHED_TTL = 1_800_000L

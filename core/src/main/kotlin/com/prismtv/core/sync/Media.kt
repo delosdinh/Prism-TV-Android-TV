@@ -121,6 +121,16 @@ class Watched {
         episodes.getOrPut(key) { LinkedHashMap() }[season!! to number!!] = whenText.orEmpty()
     }
 
+    /** Takes a film or an episode out (Mark as unwatched, before the account says so). */
+    fun remove(ref: MediaRef) {
+        if (ref.film) {
+            movies.remove(ref.key())
+            return
+        }
+        val key = ref.showKey() ?: return
+        episodes[key]?.remove(ref.season!! to ref.episode!!)
+    }
+
     fun has(ref: MediaRef): Boolean =
         if (ref.film) ref.key() in movies else episodes[ref.showKey()]?.containsKey(ref.season!! to ref.episode!!) == true
 

@@ -187,7 +187,9 @@ private fun Controls(model: PlayerModel) {
             PText(item.heading, 23.sp, FontWeight.Bold, Color.White, Modifier.offset(x = 48.dp, y = 367.dp).width(550.dp), shadow = true)
         }
         PText(item.line, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(x = 48.dp, y = 426.dp).width(320.dp), shadow = true)
-        if (model.about.isNotEmpty()) {
+        // what is playing (resolution, codec, HDR, sound) on the right while the row of buttons is closed: its right
+        // half sits where the row's right-hand buttons come (CI's picture, 9 Dec 2026)
+        if (model.about.isNotEmpty() && !model.buttonsOpen) {
             PText(model.about, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(x = 432.dp, y = 427.dp).width(480.dp), align = TextAlign.End, shadow = true)
         }
         val d = model.durationMs.coerceAtLeast(1)
