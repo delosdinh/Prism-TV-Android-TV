@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-09T08:43:18.079Z" hostname="runnervm5g69j" time="0.059">
+<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-09T09:05:05.190Z" hostname="ip-10-0-135-32" time="0.046">
   <properties/>
-  <testcase name="settingsButtonOpensPrismTvSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.054"/>
-  <testcase name="keysFollowTheSkin" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
+  <testcase name="settingsButtonOpensPrismTvSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.041"/>
+  <testcase name="keysFollowTheSkin" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
   <testcase name="doNotDisturbAndSoundsAreSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
   <testcase name="sleepTimerStepsAndEnds" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
-  <testcase name="powerSaysSoWhenTheLauncherCannot" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
+  <testcase name="powerSaysSoWhenTheLauncherCannot" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
   <testcase name="opensOnPowerWithTheNetworkLookedAt" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
   <testcase name="backCloses" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>

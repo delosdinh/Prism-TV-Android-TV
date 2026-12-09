@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.MenuGlassTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-09T07:43:23.479Z" hostname="runnervm5g69j" time="0.011">
+<testsuite name="com.prismtv.core.looks.MenuGlassTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-09T09:04:49.195Z" hostname="ip-10-0-135-32" time="0.003">
   <properties/>
-  <testcase name="clearMenuInLightKeepsWhiteGlassWithDarkWords" classname="com.prismtv.core.looks.MenuGlassTest" time="0.01"/>
+  <testcase name="clearMenuInLightKeepsWhiteGlassWithDarkWords" classname="com.prismtv.core.looks.MenuGlassTest" time="0.001"/>
   <testcase name="withNoBlurUnderItTheMenuKeepsKodisLift" classname="com.prismtv.core.looks.MenuGlassTest" time="0.0"/>
   <testcase name="clearMenuInDarkIsGreySeeThroughGlassWithWhiteWords" classname="com.prismtv.core.looks.MenuGlassTest" time="0.0"/>
   <testcase name="untilMovedTheMenuFollowsTheMaterialColourAndTheMaterialDesignIsItsGlass" classname="com.prismtv.core.looks.MenuGlassTest" time="0.0"/>
