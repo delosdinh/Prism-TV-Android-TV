@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SettingsModelTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-09T03:33:20.838Z" hostname="runnervm5g69j" time="0.097">
+<testsuite name="com.prismtv.tv.SettingsModelTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-09T03:54:42.372Z" hostname="runnervm5g69j" time="0.083">
   <properties/>
-  <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.074"/>
+  <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.059"/>
   <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.005"/>
   <testcase name="aSwitchRowFlipsAndAListRowPicks" classname="com.prismtv.tv.SettingsModelTest" time="0.009"/>
   <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.003"/>
