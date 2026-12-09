@@ -53,6 +53,9 @@ class FeedTest {
         val hub = runBlocking { SampleFeed.hub("movies") }
         assertEquals(Rows.DEFAULTS.getValue("movies").size, hub.rows.size)
         val pictures = hub.rows.flatMap { r -> r.titles.flatMap { listOf(it.poster, it.fanart, it.landscape) } } + hub.spotlight.map { it.fanart }
-        assertTrue(pictures.all { it.startsWith("sample:") || it.startsWith("local:") })
+        assertTrue(pictures.filter { it.isNotEmpty() }.all { it.startsWith("sample:") || it.startsWith("local:") })
+        // the genres row is folder tiles, each opening its genre
+        val genres = hub.rows.first { it.spec.id == "genres_movie" }.titles
+        assertTrue(genres.all { it.kind == Kind.FOLDER && it.folder?.target == "genre" && it.landscape.isNotEmpty() })
     }
 }

@@ -156,8 +156,12 @@ class AppGraph(
     /** A title's page, over Home. */
     val title = TitleModel(motion, say = ::show, feed = ::feed, close = { screen = titleFrom })
 
-    /** Where Back from a title's page goes: Home, or Search when it was opened from there. */
+    /** Where Back from a title's page goes: Home, or Search or a folder's page when it was opened from there. */
     private var titleFrom = Screen.HOME
+
+    /** A genre's, a streaming service's or a collection's page. */
+    val folder = com.prismtv.tv.folder.FolderModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = { screen = folderFrom })
+    private var folderFrom = Screen.HOME
 
     /** OK on a card or More Info: a film's or a show's page (an episode opens its show's). */
     fun openTitle(t: Title) {
@@ -166,11 +170,20 @@ class AppGraph(
             Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
             else -> null
         }
-        if (page == null) {
-            show("Genre, service and collection pages come next.")
+        if (t.kind == Kind.FOLDER && t.folder != null) {
+            folderFrom = if (screen == Screen.SEARCH) Screen.SEARCH else Screen.HOME
+            folder.open(t)
+            screen = Screen.FOLDER
             return
         }
-        titleFrom = if (screen == Screen.SEARCH) Screen.SEARCH else Screen.HOME
+        if (page == null) {
+            show("People’s pages come with the next part of Search.")
+            return
+        }
+        titleFrom = when (screen) {
+            Screen.SEARCH, Screen.FOLDER -> screen
+            else -> Screen.HOME
+        }
         title.open(page)
         screen = Screen.TITLE
     }
@@ -286,6 +299,7 @@ class AppGraph(
             Screen.ACCOUNTS -> accounts.onKey(k)
             Screen.TITLE -> title.onKey(k)
             Screen.SEARCH -> search.onKey(k)
+            Screen.FOLDER -> folder.onKey(k)
             Screen.HOME -> home.onKey(k)
             Screen.SETTINGS -> settings.onKey(k)
             Screen.SAMPLES -> samples.onKey(k)

@@ -120,7 +120,10 @@ class WebPictures(context: Context) : PictureSource {
         }
     }
 
-    /** A made-up title's card: a gradient in its own colour with its name on it (nothing fetched). */
+    /**
+     * A made-up title's card: a gradient in its own colour (nothing fetched). A poster carries the name, as a real
+     * poster does; a wide card's name is the card's own words, so its picture has none.
+     */
     private fun sample(what: String, width: Int): Bitmap {
         val shape = what.substringBefore('/')
         val n = what.substringAfter('/').toIntOrNull() ?: 0
@@ -132,14 +135,15 @@ class WebPictures(context: Context) : PictureSource {
         val top = android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.55f, 0.62f))
         val bottom = android.graphics.Color.HSVToColor(floatArrayOf((hue + 40f) % 360f, 0.75f, 0.22f))
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, w * 0.3f, h.toFloat(), top, bottom, Shader.TileMode.CLAMP) })
+        if (shape != "poster") return bitmap
         val name = SampleFeed.title(n).title
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.WHITE
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textSize = w * if (shape == "poster") 0.11f else 0.075f
+            textSize = w * 0.11f
         }
         val words = name.split(' ')
-        val lines = if (shape == "poster" && words.size > 1) listOf(words.dropLast(1).joinToString(" "), words.last()) else listOf(name)
+        val lines = if (words.size > 1) listOf(words.dropLast(1).joinToString(" "), words.last()) else listOf(name)
         val x = w * 0.08f
         var y = h - w * 0.08f - (lines.size - 1) * text.textSize * 1.1f
         for (line in lines) {

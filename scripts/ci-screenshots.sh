@@ -166,6 +166,13 @@ shot "home-top10"
 again --es prism.keys down,down,down,down,right
 sleep 1.5
 shot "home-rows-next"
+# A streaming service's page (made-up): OK on the Discover hub's services row, the tabs, then the posters
+again --es prism.keys ok
+sleep 2
+shot "folder-tabs"
+again --es prism.keys down,right,right
+sleep 1.5
+shot "folder-posters"
 
 for m in glass_clear glass classic_clear classic solid; do
   fresh --es prism.set.control_style "$m" --es prism.action home

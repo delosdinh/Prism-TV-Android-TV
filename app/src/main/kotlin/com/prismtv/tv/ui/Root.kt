@@ -66,6 +66,9 @@ fun PrismRoot(graph: AppGraph) {
                 AnimatedVisibility(graph.screen == Screen.SEARCH, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                     SearchScreen(graph.search, home)
                 }
+                AnimatedVisibility(graph.screen == Screen.FOLDER, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
+                    FolderScreen(graph.folder)
+                }
                 AnimatedVisibility(graph.screen == Screen.TITLE, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
                     TitleScreen(graph.title)
                 }

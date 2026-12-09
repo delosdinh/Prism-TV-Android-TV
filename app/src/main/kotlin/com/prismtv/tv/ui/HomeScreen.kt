@@ -159,7 +159,7 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
  * three lines of synopsis. A turn takes the words away at once; they come back as the new picture lands.
  */
 @Composable
-private fun Hero(t: Title, modifier: Modifier, turning: Boolean) {
+internal fun Hero(t: Title, modifier: Modifier, turning: Boolean) {
     val shown = remember(t.key) { Animatable(0f) }
     LaunchedEffect(t.key) {
         if (turning) delay(500)

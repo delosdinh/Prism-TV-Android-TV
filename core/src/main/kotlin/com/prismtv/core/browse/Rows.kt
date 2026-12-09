@@ -90,6 +90,7 @@ object Rows {
             "genres_tv" -> browse.genreTiles(Kind.TV)
             "providers_movie" -> browse.providerTiles(Kind.MOVIE)
             "providers_tv" -> browse.providerTiles(Kind.TV)
+            "collections" -> browse.collectionTiles()
             else -> emptyList()
         }
         return if (spec.top10) browse.cleanPosters(titles.take(10)) else titles

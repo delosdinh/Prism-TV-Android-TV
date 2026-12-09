@@ -25,6 +25,9 @@ interface Feed {
 
     /** Films and shows whose names match [text], the best first, films and shows taking turns (the add-on's mix). */
     suspend fun search(text: String): List<Title> = emptyList()
+
+    /** A genre's, a streaming service's or a collection's titles, a page at a time ([sort]: null, "top" or "new"). */
+    suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = emptyList()
 }
 
 /** Lists taken in turn (films and shows side by side), each title once. */
@@ -70,6 +73,8 @@ class TmdbFeed(
     override suspend fun details(t: Title): Title? = if (t.tmdb > 0) browse.details(t.kind, t.tmdb) else null
 
     override suspend fun episodes(show: Title, season: Int): List<Title> = browse.episodes(show, season)
+
+    override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = browse.open(f, page, sort)
 
     override suspend fun search(text: String): List<Title> {
         if (text.isBlank()) return emptyList()

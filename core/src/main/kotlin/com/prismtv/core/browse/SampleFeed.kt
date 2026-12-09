@@ -49,13 +49,36 @@ object SampleFeed : Feed {
         val specs = Rows.DEFAULTS[id].orEmpty().filter { !it.hidden }
         val rows = specs.mapIndexed { r, spec ->
             val start = r * 5
-            FilledRow(spec, (0 until if (spec.top10) 10 else 12).map { title(start + it) })
+            FilledRow(spec, tiles(spec.id) ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) })
         }
         return HubFeed(if (id == "watch" || id == "discover") (0 until 6).map { title(it) } else (3 until 9).map { title(it) }, rows)
     }
 
+    private val FOLDERS = mapOf(
+        "genres_movie" to listOf("Action", "Comedy", "Drama", "Science Fiction", "Thriller", "Animation", "Documentary", "Romance"),
+        "genres_tv" to listOf("Drama", "Comedy", "Crime", "Mystery", "Reality", "Animation", "Documentary", "Kids"),
+        "providers_movie" to listOf("Service One", "Service Two", "Service Three", "Service Four", "Service Five", "Service Six"),
+        "providers_tv" to listOf("Service One", "Service Two", "Service Three", "Service Four", "Service Five", "Service Six"),
+        "collections" to listOf("Action", "Comedy", "Sci-Fi", "Horror Night", "Family Night", "Award Winners"),
+    )
+
+    /** A row of folder tiles (genres, made-up services, collections), each over one of the made-up pictures. */
+    private fun tiles(row: String): List<Title>? = FOLDERS[row]?.mapIndexed { i, name ->
+        val target = when {
+            row.startsWith("genres") -> "genre"
+            row.startsWith("providers") -> "provider"
+            else -> "collection"
+        }
+        val kind = if (row.endsWith("_tv")) Kind.TV else Kind.MOVIE
+        Title(kind = Kind.FOLDER, title = name, subtitle = if (target == "provider") name else "",
+            folder = Folder(target, kind, "${i + 1}"), landscape = "sample:landscape/${i * 5 + 2}", fanart = "local:${2 - i % 3}")
+    }
+
     override suspend fun search(text: String): List<Title> =
         if (text.isBlank()) emptyList() else (0 until 24).map { title(it) }.filter { it.title.contains(text.trim(), ignoreCase = true) }.distinctBy { it.title }
+
+    override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> =
+        if (page > 3) emptyList() else (0 until 20).map { title((page - 1) * 20 + it + (if (sort == null) 0 else if (sort == "top") 7 else 13)) }
 
     private val PEOPLE = listOf("Ada North", "Sam Reyes", "June Park", "Theo Hale", "Mira Stone", "Oli Grant", "Bea Lowe", "Kit Moran")
 
