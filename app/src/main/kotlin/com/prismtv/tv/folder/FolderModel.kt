@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.Found
 import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Title
 import com.prismtv.design.motion.FocusMotion
@@ -13,8 +14,11 @@ import com.prismtv.tv.Nav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A tab of a folder's page: its name and how its titles are sorted (the add-on's Popular, Top Rated, New). */
-data class FolderTab(val name: String, val sort: String?)
+/**
+ * A tab of a browse page: its name and how its titles are sorted (the add-on's Popular, Top Rated, New); [people]:
+ * its cards are people (round pictures), as a search's People tab.
+ */
+data class FolderTab(val name: String, val sort: String?, val people: Boolean = false)
 
 /**
  * A browse page (the add-on's RowsWindow: "tabs over one row of posters, more as you scroll"): a genre's, a streaming
@@ -79,6 +83,17 @@ class FolderModel(
         at = 0
         first = 0
         wanted++
+    }
+
+    /** A search's results (the add-on's search_page): Movies, TV Shows and People, each a tab, all there at once. */
+    fun openResults(text: String, found: Found) {
+        open(Title(kind = Kind.FOLDER, title = "Results for “${text.trim()}”"))
+        val kinds = listOf(FolderTab("Movies", null) to found.movies, FolderTab("TV Shows", null) to found.shows,
+            FolderTab("People", null, people = true) to found.people).filter { it.second.isNotEmpty() }
+        tabs = kinds.map { it.first }
+        kinds.forEachIndexed { i, k -> titles[i] = k.second; ended += i }
+        if (kinds.isEmpty()) empty = "No results. Try another title or name."
+        served = wanted
     }
 
     /** The page's own look for more, once for each time more is [wanted] (not again when the page is shown again). */

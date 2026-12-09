@@ -75,12 +75,13 @@ object SampleFeed : Feed {
     }
 
     override suspend fun search(text: String): Found {
-        if (text.isBlank()) return Found(emptyList(), emptyList())
+        if (text.isBlank()) return Found.NONE
         val t = text.trim()
         val titles = (0 until 24).map { title(it) }.filter { it.title.contains(t, ignoreCase = true) }.distinctBy { it.title }
-        val people = PEOPLE.mapIndexed { n, name -> Title(kind = Kind.PERSON, tmdb = 800_000 + n, title = name, role = "Acting") }
-            .filter { it.title.contains(t, ignoreCase = true) }
-        return Found(titles, people)
+        val people = PEOPLE.mapIndexed { n, name ->
+            Title(kind = Kind.PERSON, tmdb = 800_000 + n, title = name, role = "Acting", fanart = "local:${n % 3}", known = "${NAMES[n]} · ${NAMES[n + 3]}")
+        }.filter { it.title.contains(t, ignoreCase = true) }
+        return Found(titles.filter { it.kind == Kind.MOVIE }, titles.filter { it.kind == Kind.TV }, people)
     }
 
     override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> =

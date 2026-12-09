@@ -10,8 +10,15 @@ import kotlinx.coroutines.sync.withPermit
 /** A hub's Home: the Spotlight's titles and the rows under it (rows with nothing in them are left out, as in Kodi). */
 data class HubFeed(val spotlight: List<Title>, val rows: List<FilledRow>)
 
-/** A search's finds: films and shows (taking turns), and people. */
-data class Found(val titles: List<Title>, val people: List<Title>)
+/** A search's finds: films, shows and people; [titles] is films and shows taking turns (the add-on's mix). */
+data class Found(val movies: List<Title>, val shows: List<Title>, val people: List<Title>) {
+    val titles: List<Title> get() = mix(movies, shows)
+    val isEmpty: Boolean get() = movies.isEmpty() && shows.isEmpty() && people.isEmpty()
+
+    companion object {
+        val NONE = Found(emptyList(), emptyList(), emptyList())
+    }
+}
 
 /** A person's page: their name, what they are known for (and the year they were born), their films and shows. */
 data class PersonPage(val name: String, val line: String, val movies: List<Title>, val shows: List<Title>)
@@ -33,7 +40,7 @@ interface Feed {
      * What a search finds: films and shows whose names match [text], the best first, films and shows taking turns
      * (the add-on's mix), and the people with that name.
      */
-    suspend fun search(text: String): Found = Found(emptyList(), emptyList())
+    suspend fun search(text: String): Found = Found.NONE
 
     /** A genre's, a streaming service's or a collection's titles, a page at a time ([sort]: null, "top" or "new"). */
     suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = emptyList()
@@ -91,9 +98,9 @@ class TmdbFeed(
     override suspend fun person(p: Title): PersonPage? = if (p.tmdb > 0) browse.person(p.tmdb) else null
 
     override suspend fun search(text: String): Found {
-        if (text.isBlank()) return Found(emptyList(), emptyList())
+        if (text.isBlank()) return Found.NONE
         val (movies, shows, people) = browse.searchAll(text.trim())
-        return Found(mix(movies, shows), people)
+        return Found(movies, shows, people)
     }
 
     /** The row that feeds this hub's Spotlight ("off" for none): a hub's own pick, or Watch Now's ("main"). */

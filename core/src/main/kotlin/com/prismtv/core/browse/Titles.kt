@@ -79,6 +79,8 @@ object Titles {
     }
 
     fun metaLine(t: Title): String {
+        // a person's: what they are best known for (the add-on's "Known for ...")
+        if (t.kind == Kind.PERSON) return if (t.known.isNotEmpty()) "Known for ${t.known}" else ""
         val parts = mutableListOf<String>()
         if (t.kind == Kind.EPISODE) {
             if (t.airDate.length >= 4) parts += t.airDate.take(4)

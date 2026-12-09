@@ -53,4 +53,22 @@ class FolderTest {
         runBlocking { repeat(5) { model.more() } }
         assertEquals(60, model.shown.size)
     }
+
+    @Test
+    fun aSearchsResultsPageHasMoviesShowsAndPeopleTabs() {
+        val found = runBlocking { SampleFeed.search("or") }
+        model.openResults("or", found)
+        assertEquals("Results for “or”", model.tile?.title)
+        assertEquals(listOf("Movies", "People"), model.tabs.map { it.name })
+        runBlocking { model.fill() }
+        assertEquals(2, model.shown.size)
+        model.onKey(Nav.RIGHT)
+        assertTrue(model.tabs[model.tabAt].people)
+        assertEquals("Known for Northern Lights · Glass Harbour", model.focused?.meta)
+        model.onKey(Nav.DOWN)
+        model.onKey(Nav.OK)
+        assertEquals(listOf("Ada North"), opened)
+        model.openResults("zzz", runBlocking { SampleFeed.search("zzz") })
+        assertEquals("No results. Try another title or name.", model.empty)
+    }
 }

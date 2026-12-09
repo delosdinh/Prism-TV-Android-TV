@@ -11,22 +11,29 @@ import org.junit.Test
 
 class SearchTest {
     private val opened = mutableListOf<String>()
+    private val pages = mutableListOf<String>()
     private var closed = 0
-    private val model = SearchModel(FocusMotion(), { SampleFeed }, { opened += it.title }, { closed++ })
+    private val model = SearchModel(FocusMotion(), { SampleFeed }, { opened += it.title }, { closed++ }, { text, found ->
+        pages += "$text: ${found.movies.size} ${found.shows.size} ${found.people.size}"
+    })
 
     @Test
-    fun resultsComeAsYouTypeAndSearchOrUpGoesToThem() {
+    fun resultsComeAsYouTypeAndSearchOpensTheResultsPage() {
         model.open()
         model.keys.type("or")
         runBlocking { model.search("or") }
         assertEquals(listOf("Northern Lights", "The Orchard"), model.results.map { it.title })
         assertFalse(model.inResults)
-        // Search, the blue key
+        // Search, the blue key: the results page (two films, no shows, two people)
         while (model.keys.row < 4) model.onKey(Nav.DOWN)
         while (model.keys.focused.label != "Done") model.onKey(Nav.RIGHT)
         model.onKey(Nav.OK)
-        assertTrue(model.inResults)
+        assertEquals(listOf("or: 2 0 2"), pages)
         assertTrue(model.keys.isOpen)
+        // the top results from the keys: Up to the digits, the suggestions, then the results
+        while (model.keys.row > 0) model.onKey(Nav.UP)
+        repeat(model.suggestions.size + 1) { model.onKey(Nav.UP) }
+        assertTrue(model.inResults)
         model.onKey(Nav.RIGHT)
         model.onKey(Nav.OK)
         assertEquals(listOf("The Orchard"), opened)
@@ -49,15 +56,15 @@ class SearchTest {
         assertEquals(2, model.suggestAt)
         model.onKey(Nav.OK)
         assertEquals(listOf("Ada North"), opened)
-        // a title's suggestion searches for it, and its results take the focus
+        // a title's suggestion searches for it and opens its results page when they come
         model.onKey(Nav.UP)
         model.onKey(Nav.OK)
         assertEquals("The Orchard", model.keys.text)
+        assertTrue(pages.isEmpty())
         runBlocking { model.search("The Orchard") }
-        assertTrue(model.inResults)
+        assertEquals(listOf("The Orchard: 1 0 0"), pages)
         assertEquals(-1, model.suggestAt)
-        // Back from the results goes to the keys; Up from the top suggestion goes to the results
-        model.onKey(Nav.BACK)
+        // Up from the top suggestion goes to the results
         model.onKey(Nav.UP)
         assertEquals(0, model.suggestAt)
         model.onKey(Nav.UP)

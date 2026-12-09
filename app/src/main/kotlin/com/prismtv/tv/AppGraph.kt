@@ -146,7 +146,14 @@ class AppGraph(
     )
 
     /** Search, from the bar's last tab. Back returns to Home. */
-    val search = com.prismtv.tv.search.SearchModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = { screen = Screen.HOME })
+    val search = com.prismtv.tv.search.SearchModel(
+        motion, feed = ::feed, openTitle = { openTitle(it) }, close = { screen = Screen.HOME },
+        openResults = { text, found ->
+            leaving()
+            folder.openResults(text, found)
+            screen = Screen.FOLDER
+        },
+    )
 
     fun openSearch() {
         search.open()

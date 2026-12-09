@@ -163,6 +163,16 @@ shot "search-suggest"
 again --es prism.keys up,up,up,right
 sleep 1
 shot "search-results-focus"
+# Search (the blue key): the results page, then its People tab
+fresh --es prism.sample on --es prism.action search
+again --es prism.type "or"
+sleep 2
+again --es prism.keys down,down,right,right,ok
+sleep 2
+shot "search-page"
+again --es prism.keys right,down
+sleep 1.5
+shot "search-page-people"
 # Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
 fresh --es prism.action home
 shot "home-nokey"

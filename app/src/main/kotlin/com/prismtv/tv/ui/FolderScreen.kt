@@ -1,5 +1,19 @@
 package com.prismtv.tv.ui
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import com.prismtv.core.browse.Title
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,12 +91,49 @@ fun FolderScreen(model: FolderModel) {
                     }
                 }
             }
-            if (model.shown.isNotEmpty()) {
+            if (model.shown.isNotEmpty() && model.tabs.getOrNull(model.tabAt)?.people == true) {
+                PeopleRow(model.shown, model.at, model.first, lit = !model.onTabs)
+            } else if (model.shown.isNotEmpty()) {
                 // the posters' tops at 740 px (the row puts its cards 33 dp under its own top)
                 HomeRow(
                     FilledRow(RowSpec("folder", Shape.POSTER), model.shown), model.at, model.first, lit = !model.onTabs,
                     Modifier.offset(y = 337.dp), name = "", size = PAGE_POSTER, captions = false,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * A row of people (gen_rows_xml.person): round pictures 180 px across, 230 px apart, their tops at 744 px; the name
+ * (pt_small, 70 % white, white in focus) and what they do (pt_tiny, 50 %) under each. In focus a circle grows to
+ * 1.10 with the cards' rim and shadow.
+ */
+@Composable
+private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
+    val step = 115.dp
+    val scroll by animateDpAsState(-(step * first), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "people")
+    Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
+        for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) {
+            val p = people[i]
+            val focused = lit && i == at
+            val grow by animateFloatAsState(if (focused) 1.10f else 1f, tween(if (focused) 345 else 250), label = "face")
+            val face = rememberPicture(p.poster.takeIf { it.isNotEmpty() }, 240)
+            Column(Modifier.offset(x = step * i).width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 18.dp.toPx() else 0f; shape = CircleShape; clip = true }
+                        .size(90.dp).background(Color(0xFF1A2233))
+                        .then(if (focused) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (face != null) {
+                        Canvas(Modifier.fillMaxSize()) { drawCover(face, size) }
+                    } else {
+                        PText(p.title.split(' ').mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), 26.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
+                    }
+                }
+                PText(p.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), Modifier.padding(top = 11.dp), align = TextAlign.Center, maxLines = 1, shadow = true)
+                PText(p.role, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), align = TextAlign.Center, maxLines = 1, shadow = true)
             }
         }
     }
