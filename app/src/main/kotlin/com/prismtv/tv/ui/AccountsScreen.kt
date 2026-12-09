@@ -42,7 +42,6 @@ import com.prismtv.design.components.SettingsBackdrop
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.components.glassText
 import com.prismtv.design.glass.Backdrop
-import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
 import com.prismtv.design.motion.rememberWobble
 import com.prismtv.design.motion.wobble
@@ -67,47 +66,46 @@ private val GRID_TOP = 108.dp
 fun AccountsScreen(model: AccountsModel, home: Backdrop?) {
     val look = LocalLook.current
     val p = LocalPalette.current
-    Box(Modifier.fillMaxSize()) {
-        SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.TopCenter) {
-            PText("Accounts", 22.sp, FontWeight.Bold, p.text)
-        }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.width(GRID_W)) {
-                Spacer(Modifier.height(SYNC_TOP))
-                Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                    WideRow("Sync", model.syncLine, model.at == AccountsModel.SYNC, CARD_W * 3 + GAP * 2)
-                    WideRow("All Accounts", "", model.at == AccountsModel.ALL, CARD_W)
-                }
-                Spacer(Modifier.height(GRID_TOP - SYNC_TOP - SYNC_H))
-                AccountsModel.SERVICES.chunked(AccountsModel.COLS).forEachIndexed { r, line ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                        line.forEachIndexed { c, s ->
-                            val i = r * AccountsModel.COLS + c
-                            val (on, words) = model.state(s)
-                            AccountCard(s, on, words, model.at == i && model.menu == null)
-                        }
-                    }
-                    Spacer(Modifier.height(GAP))
-                }
-                Spacer(Modifier.height(4.dp))
-                PText(
-                    "Every account and key here belongs to this profile. Keys are your own: Prism TV has none built in.",
-                    12.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth(), align = TextAlign.Center, maxLines = 2,
-                )
+    // the card's menu sees the page behind it
+    GlassOver(
+        open = model.menu != null,
+        page = {
+            SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.TopCenter) {
+                PText("Accounts", 22.sp, FontWeight.Bold, p.text)
             }
-        }
-        CompositionLocalBackdrop(home) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.width(GRID_W)) {
+                    Spacer(Modifier.height(SYNC_TOP))
+                    Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                        WideRow("Sync", model.syncLine, model.at == AccountsModel.SYNC, CARD_W * 3 + GAP * 2)
+                        WideRow("All Accounts", "", model.at == AccountsModel.ALL, CARD_W)
+                    }
+                    Spacer(Modifier.height(GRID_TOP - SYNC_TOP - SYNC_H))
+                    AccountsModel.SERVICES.chunked(AccountsModel.COLS).forEachIndexed { r, line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
+                            line.forEachIndexed { c, s ->
+                                val i = r * AccountsModel.COLS + c
+                                val (on, words) = model.state(s)
+                                AccountCard(s, on, words, model.at == i && model.menu == null)
+                            }
+                        }
+                        Spacer(Modifier.height(GAP))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    PText(
+                        "Every account and key here belongs to this profile. Keys are your own: Prism TV has none built in.",
+                        12.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth(), align = TextAlign.Center, maxLines = 2,
+                    )
+                }
+            }
+        },
+        over = {
             AnimatedVisibility(model.menu != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
                 model.menu?.let { CardMenu(model.menuTitle, it, model.menuAt) }
             }
-        }
-    }
-}
-
-@Composable
-private fun CompositionLocalBackdrop(home: Backdrop?, content: @Composable () -> Unit) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides home, content = content)
+        },
+    )
 }
 
 /** The Sync row and All Accounts: a glass row with its name, a line on its right and a chevron; white in focus. */

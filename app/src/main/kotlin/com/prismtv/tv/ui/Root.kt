@@ -28,10 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.core.looks.MaterialDesign
-import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassText
-import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
 import com.prismtv.design.glass.rememberBackdrop
 import com.prismtv.design.motion.LocalFocusMotion
@@ -52,58 +50,56 @@ fun PrismRoot(graph: AppGraph) {
     PrismTheme(look) {
         CompositionLocalProvider(LocalFocusMotion provides graph.motion) {
             val home = rememberBackdrop(look.blurLevel)
-            Box(Modifier.fillMaxSize()) {
-                HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = graph.screen == Screen.CONTROL_CENTRE)
-                AnimatedVisibility(graph.screen == Screen.CONTROL_CENTRE, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {
-                    ControlCentreScreen(graph.cc, home, LocalEnv.current.clock)
-                }
-                AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
-                    SettingsScreen(graph.settings, home)
-                }
-                AnimatedVisibility(graph.screen == Screen.SAMPLES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
-                    SamplesScreen(graph.samples)
-                }
-                AnimatedVisibility(graph.screen == Screen.SEARCH, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-                    SearchScreen(graph.search, home)
-                }
-                AnimatedVisibility(graph.screen == Screen.FOLDER, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
-                    FolderScreen(graph.folder)
-                }
-                AnimatedVisibility(graph.screen == Screen.TITLE, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
-                    TitleScreen(graph.title)
-                }
-                AnimatedVisibility(graph.screen == Screen.ACCOUNTS, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-                    AccountsScreen(graph.accounts, home)
-                }
-                // The notice and the pop-up see Home's picture only where it is behind them: at Home, or under a
-                // blurred Settings background; over a Plain one or the samples they are tinted only.
-                val behind = when (graph.screen) {
-                    Screen.HOME, Screen.CONTROL_CENTRE -> home
-                    Screen.SETTINGS, Screen.ACCOUNTS, Screen.SEARCH -> home.takeIf { look.settingsBackground != SettingsBackground.PLAIN }
-                    else -> null
-                }
-                CompositionLocalProvider(LocalBackdrop provides behind) {
+            var noticeShown by remember { mutableStateOf(false) }
+            LaunchedEffect(graph.noticeTick) {
+                if (graph.notice == null) return@LaunchedEffect
+                noticeShown = true
+                delay(4_000)
+                noticeShown = false
+            }
+            val cc = graph.screen == Screen.CONTROL_CENTRE
+            // The Control Centre, the keyboard, the notice and the pop-up see the page really behind them, blurred.
+            GlassOver(
+                open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null,
+                page = {
+                    HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc)
+                    AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+                        SettingsScreen(graph.settings, home)
+                    }
+                    AnimatedVisibility(graph.screen == Screen.SAMPLES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+                        SamplesScreen(graph.samples)
+                    }
+                    AnimatedVisibility(graph.screen == Screen.SEARCH, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+                        SearchScreen(graph.search, home)
+                    }
+                    AnimatedVisibility(graph.screen == Screen.FOLDER, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
+                        FolderScreen(graph.folder)
+                    }
+                    AnimatedVisibility(graph.screen == Screen.TITLE, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
+                        TitleScreen(graph.title)
+                    }
+                    AnimatedVisibility(graph.screen == Screen.ACCOUNTS, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+                        AccountsScreen(graph.accounts, home)
+                    }
+                },
+                over = {
+                    AnimatedVisibility(cc, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {
+                        ControlCentreScreen(graph.cc, LocalEnv.current.clock)
+                    }
                     AnimatedVisibility(graph.keyboard.isOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
                         KeyboardOverlay(graph.keyboard)
                     }
-                    Notice(graph.notice, graph.noticeTick)
+                    Notice(graph.notice, noticeShown)
                     graph.offer?.let { UpdatePopup(it) }
-                }
-            }
+                },
+            )
         }
     }
 }
 
 /** A short line at the foot of the screen, gone after four seconds. */
 @Composable
-private fun Notice(text: String?, tick: Int) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(tick) {
-        if (text == null) return@LaunchedEffect
-        shown = true
-        delay(4_000)
-        shown = false
-    }
+private fun Notice(text: String?, shown: Boolean) {
     Box(Modifier.fillMaxSize().padding(bottom = 34.dp), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(shown && text != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
             Box(

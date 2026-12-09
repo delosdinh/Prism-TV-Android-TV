@@ -36,7 +36,6 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,8 +60,6 @@ import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.components.glassText
-import com.prismtv.design.glass.Backdrop
-import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
@@ -104,7 +101,7 @@ private fun ccDim(dark: Boolean) = Color(0xFF1B1C21).copy(alpha = if (dark) 0x73
 private val CUBIC_OUT = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 @Composable
-fun ControlCentreScreen(model: ControlCentreModel, home: Backdrop, clock: () -> String) {
+fun ControlCentreScreen(model: ControlCentreModel, clock: () -> String) {
     val p = LocalPalette.current
     val dim = ccDim(p.isDark)
     val t = remember { Animatable(0f) }
@@ -120,18 +117,17 @@ fun ControlCentreScreen(model: ControlCentreModel, home: Backdrop, clock: () -> 
     }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(dim))
-        CompositionLocalProvider(LocalBackdrop provides home) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        translationX = (1f - t.value) * 30.dp.toPx()
-                        translationY = (1f - t.value) * (-10).dp.toPx()
-                    },
-            ) {
-                Banner(model, clock, dim)
-                Grid(model, dim, minute)
-            }
+        // its glass sees the page behind it (GlassOver in PrismRoot)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = (1f - t.value) * 30.dp.toPx()
+                    translationY = (1f - t.value) * (-10).dp.toPx()
+                },
+        ) {
+            Banner(model, clock, dim)
+            Grid(model, dim, minute)
         }
     }
 }

@@ -57,33 +57,39 @@ fun SearchScreen(model: SearchModel, home: Backdrop?) {
         delay(450)
         model.search(model.keys.text)
     }
-    Box(Modifier.fillMaxSize()) {
-        SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.15f)))
-        val typed = model.keys.text.isNotBlank()
-        when {
-            model.results.isNotEmpty() -> {
-                val aside by animateDpAsState(
-                    if (model.suggestions.isNotEmpty() && !model.inResults) 380.dp else 0.dp,
-                    tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "aside",
-                )
-                HomeRow(
-                    FilledRow(RowSpec("search", Shape.LANDSCAPE), model.results),
-                    model.at, model.first, lit = model.inResults,
-                    Modifier.offset(x = aside, y = 46.dp),
-                    name = if (aside > 0.dp) "" else "Results for “${model.searched}”",
-                )
+    // the keyboard and the suggestions see the page behind them
+    GlassOver(
+        open = true,
+        page = {
+            SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.15f)))
+            val typed = model.keys.text.isNotBlank()
+            when {
+                model.results.isNotEmpty() -> {
+                    val aside by animateDpAsState(
+                        if (model.suggestions.isNotEmpty() && !model.inResults) 380.dp else 0.dp,
+                        tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "aside",
+                    )
+                    HomeRow(
+                        FilledRow(RowSpec("search", Shape.LANDSCAPE), model.results),
+                        model.at, model.first, lit = model.inResults,
+                        Modifier.offset(x = aside, y = 46.dp),
+                        name = if (aside > 0.dp) "" else "Results for “${model.searched}”",
+                    )
+                }
+                typed && model.trouble == TmdbTrouble.NO_KEY ->
+                    PText("Add your own TMDb key in Settings › Accounts to search.", 15.sp, FontWeight.Medium, p.text, Modifier.padding(start = HERO_X, top = 60.dp))
+                typed && model.searched == model.keys.text ->
+                    PText("Nothing found for “${model.searched}”.", 15.sp, FontWeight.Medium, p.text, Modifier.padding(start = HERO_X, top = 60.dp))
             }
-            typed && model.trouble == TmdbTrouble.NO_KEY ->
-                PText("Add your own TMDb key in Settings › Accounts to search.", 15.sp, FontWeight.Medium, p.text, Modifier.padding(start = HERO_X, top = 60.dp))
-            typed && model.searched == model.keys.text ->
-                PText("Nothing found for “${model.searched}”.", 15.sp, FontWeight.Medium, p.text, Modifier.padding(start = HERO_X, top = 60.dp))
-        }
-        KeyboardOverlay(model.keys, dim = false, lit = !model.inResults && model.suggestAt < 0)
-        AnimatedVisibility(model.suggestions.isNotEmpty() && !model.inResults, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
-            Suggestions(model)
-        }
-    }
+        },
+        over = {
+            KeyboardOverlay(model.keys, dim = false, lit = !model.inResults && model.suggestAt < 0)
+            AnimatedVisibility(model.suggestions.isNotEmpty() && !model.inResults, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+                Suggestions(model)
+            }
+        },
+    )
 }
 
 /** Up to four lines in a light glass capsule whose foot sits 15 dp over the text (the skin's), the focused line blue. */

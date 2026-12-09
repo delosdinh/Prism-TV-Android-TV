@@ -82,7 +82,9 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
     val ask = kb.ask ?: return
     val look = LocalLook.current
     val c = keyColours(look.glassLook)
-    Box(Modifier.fillMaxSize().then(if (dim) Modifier.background(Color.Black.copy(alpha = 0.35f)) else Modifier)) {
+    // the glass sees the page behind it under the same darkening
+    val shade = if (dim) Color.Black.copy(alpha = 0.35f) else null
+    Box(Modifier.fillMaxSize().then(if (shade != null) Modifier.background(shade) else Modifier)) {
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).width(PANEL_W)) {
             // (the search page's keyboard has no title, as the skin's: its suggestions sit over the text)
             if (ask.title.isNotBlank()) {
@@ -91,7 +93,7 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
             }
             Box(
                 Modifier.width(PANEL_W).height(50.dp)
-                    .glass(RoundedCornerShape(50), material = MaterialDesign.FROSTED, tint = c.field)
+                    .glass(RoundedCornerShape(50), material = MaterialDesign.FROSTED, tint = c.field, veil = shade)
                     .padding(horizontal = 22.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -105,7 +107,7 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
             Spacer(Modifier.height(16.dp))
             Column(
                 Modifier.width(PANEL_W)
-                    .glass(RoundedCornerShape(28.dp), material = MaterialDesign.FROSTED, shadow = true, tint = c.panel)
+                    .glass(RoundedCornerShape(28.dp), material = MaterialDesign.FROSTED, shadow = true, tint = c.panel, veil = shade)
                     .padding(PAD),
                 verticalArrangement = Arrangement.spacedBy(GAP),
             ) {
