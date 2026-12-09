@@ -45,8 +45,14 @@ object Languages {
     private val BY_NAME = LANGS.associate { it.name.lowercase() to it.code }
     private val BY_FLAG = LinkedHashMap<String, String>().also { m -> LANGS.forEach { l -> l.flags.forEach { m.putIfAbsent(it, l.code) } } }
 
-    // Python's re is Unicode-aware for \w, \W and \b: (?U) does the same in Java's
-    private fun rx(p: String) = Regex("(?iU)$p")
+    // Python's re is Unicode-aware for \w, \W and \b: (?U) does the same in Java's. Android's regex (ICU) refuses
+    // the U flag (the app closed on the first source list, CI's pictures, 9 Dec 2026), and needs none: its \w, \b
+    // and ignore-case are Unicode already.
+    private fun rx(p: String) = try {
+        Regex("(?iU)$p")
+    } catch (e: IllegalArgumentException) {
+        Regex("(?i)$p")
+    }
 
     /** Three-letter tags ("VIE", "ITA") also tag subtitle tracks, so they count only next to an audio cue. */
     private val WEAK = setOf("\\bvie\\b", "\\bjpn\\b", "\\bkor\\b", "\\bita\\b", "\\brus\\b")
