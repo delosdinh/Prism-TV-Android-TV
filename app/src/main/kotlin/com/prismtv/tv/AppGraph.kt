@@ -305,8 +305,24 @@ class AppGraph(
     private val manifests = HashMap<String, Addon>()
     private val http: Http = web?.http ?: NoWeb
 
-    private fun findSources(links: List<String>, p: PlayItem) =
-        Sources.find(http, links, p.type, p.title.imdb, p.season, p.episode, manifests)
+    /**
+     * The add-ons' answers, without what Settings › Sources leaves out: cinema recordings (Hide cinema recordings),
+     * Dolby Vision (Hide Dolby Vision sources: a TV that can't show it) and sources under the Minimum quality.
+     */
+    private fun findSources(links: List<String>, p: PlayItem): List<Sources.Found> {
+        val found = Sources.find(http, links, p.type, p.title.imdb, p.season, p.episode, manifests)
+        val noCam = store.bool("hide_cam")
+        val noDv = store.bool("hide_dv")
+        val least = when (store["min_quality"]) {
+            "720p" -> 720
+            "1080p" -> 1080
+            "4k" -> 2160
+            else -> 0
+        }
+        return found.map { f ->
+            f.copy(sources = f.sources.filter { s -> !(noCam && s.cam) && !(noDv && s.dv) && (least == 0 || s.resolution >= least) })
+        }
+    }
 
     /** The source list, over the title's page. */
     val sources = SourcesModel(

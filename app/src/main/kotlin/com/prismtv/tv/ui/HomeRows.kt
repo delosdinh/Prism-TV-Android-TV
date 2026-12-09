@@ -39,6 +39,7 @@ import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.RankNumber
+import com.prismtv.design.motion.growSpec
 import com.prismtv.design.motion.rememberWobble
 import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.LocalLook
@@ -59,8 +60,7 @@ internal fun cardSize(shape: Shape): CardSize = when (shape) {
 /** A browse page's posters (a genre's, a service's, a person's: gen_rows_xml.poster, 200 x 300 px, 226 px apart). */
 internal val PAGE_POSTER = CardSize(100.dp, 150.dp, 113.dp, 1.15f, 0.dp, 8.75.dp)
 
-/** The skin's grow (345 ms, "back" easing out: a little past, then settles) and shrink (250 ms). */
-private val BackOut = CubicBezierEasing(0.34f, 1.45f, 0.64f, 1f)
+/** How long the cards beside a focused one take to make room for it, and to close up again. */
 private const val GROW_MS = 345
 private const val SHRINK_MS = 250
 
@@ -108,13 +108,11 @@ internal fun Card(
     size: CardSize = cardSize(shape), caption: Boolean = true,
 ) {
     val look = LocalLook.current
-    val grow by animateFloatAsState(
-        if (focused) size.grow else 1f,
-        if (focused) tween(GROW_MS, easing = BackOut) else tween(SHRINK_MS, easing = CubicBezierEasing(0.5f, 1f, 0.89f, 1f)),
-        label = "cardGrow",
-    )
+    // the launcher's grow and shrink (springs), at the skin's sizes
+    val sway = look.focusSway && !look.lite
+    val grow by animateFloatAsState(if (focused) size.grow else 1f, growSpec(focused, sway), label = "cardGrow")
     val lift = ((grow - 1f) / (size.grow - 1f)).coerceIn(0f, 1f)
-    val w = rememberWobble(focused, look.focusSway && !look.lite)
+    val w = rememberWobble(focused, sway)
     val url = when (shape) {
         Shape.LANDSCAPE -> t.landscape.ifEmpty { t.fanart }
         else -> t.poster
@@ -131,6 +129,8 @@ internal fun Card(
                     scaleX = grow
                     scaleY = grow
                     shadowElevation = (3f + 22f * lift).dp.toPx()
+                    // the launcher's lift: the focused card rises a little as it grows
+                    translationY = -3.dp.toPx() * lift
                     this.shape = round
                     clip = false
                 }

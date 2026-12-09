@@ -152,6 +152,12 @@ class Nuvio(
 
     companion object {
         const val DEFAULT_URL = "https://api.nuvio.tv"
+
+        /**
+         * Nuvio's own public (publishable) key, the one every Nuvio app ships to reach Nuvio's server: not a secret
+         * and not the person's. Trung's yes to building it in (decision card, 9 Dec 2026).
+         */
+        const val PUBLISHED_KEY = "sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN"
         const val DEVICE_PAGE = "https://nuvio.tv/link"
         const val LOGIN_PAGE = "https://nuvio.tv/tv-login"
         const val DEVICE_NAME = "Prism TV (Android TV)"

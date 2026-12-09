@@ -8,6 +8,7 @@ import com.prismtv.tv.cc.NetState
 import com.prismtv.tv.title.TitlePart
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,7 +42,14 @@ class TitleModelTest {
         assertEquals(listOf(TitlePart.BUTTONS, TitlePart.SEASONS, TitlePart.EPISODES, TitlePart.FACTS, TitlePart.CAST, TitlePart.MORE), model.parts)
         assertEquals(8, model.episodes.size)
         assertEquals("Play S1 E1", model.playLabel)
-        keys(Nav.DOWN, Nav.RIGHT)
+        // OK on a season: the side bar of every season; Down and OK show the next season's episodes
+        keys(Nav.DOWN, Nav.OK)
+        assertTrue(model.seasonMenu)
+        keys(Nav.DOWN, Nav.OK)
+        assertFalse(model.seasonMenu)
+        assertEquals(2, model.wantedSeason)
+        assertEquals(TitlePart.EPISODES, model.part)
+        keys(Nav.UP, Nav.LEFT, Nav.RIGHT)
         assertEquals(2, model.wantedSeason)
         runBlocking { model.loadSeason(2) }
         assertEquals(2, model.episodes.first().season)

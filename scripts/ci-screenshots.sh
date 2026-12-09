@@ -155,6 +155,11 @@ shot "title-show"
 again --es prism.keys down,right
 sleep 1.5
 shot "title-seasons"
+# OK on a season: the side bar of every season with its episodes
+again --es prism.keys ok
+sleep 1
+shot "title-season-menu"
+again --es prism.keys back
 again --es prism.keys down,down
 sleep 1
 shot "title-cast"

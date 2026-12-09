@@ -86,7 +86,52 @@ class TitleModel(
         episodes = emptyList()
         season = 1
         wantedSeason = null
+        seasonMenu = false
         opened++
+    }
+
+    /**
+     * OK on a season: every season in a side bar, each with its number of episodes (Trung, 9 Dec 2026: "pressing on
+     * the season tab should also pop out a sub menu or side bar of all available seasons and the no episode per
+     * season"). Up and Down move, OK shows that season's episodes, Back closes it.
+     */
+    var seasonMenu by mutableStateOf(false)
+        private set
+    var seasonMenuAt by mutableIntStateOf(0)
+        private set
+
+    private fun seasonMenuKey(k: Nav) {
+        val n = title?.seasonList?.size ?: 0
+        when (k) {
+            Nav.UP -> if (seasonMenuAt > 0) {
+                seasonMenuAt--
+                motion.moved(0f, -1f)
+            } else {
+                motion.bumped(0f, -1f)
+            }
+            Nav.DOWN -> if (seasonMenuAt < n - 1) {
+                seasonMenuAt++
+                motion.moved(0f, 1f)
+            } else {
+                motion.bumped(0f, 1f)
+            }
+            Nav.OK -> {
+                seasonMenu = false
+                val to = seasonMenuAt
+                at[TitlePart.SEASONS] = to
+                val shown = full(TitlePart.SEASONS)
+                val f = first(TitlePart.SEASONS)
+                first[TitlePart.SEASONS] = when {
+                    to < f -> to
+                    to > f + shown - 1 -> to - shown + 1
+                    else -> f
+                }
+                title?.seasonList?.getOrNull(to)?.let { wantedSeason = it.number }
+                part = TitlePart.EPISODES
+            }
+            Nav.BACK -> seasonMenu = false
+            else -> Unit
+        }
     }
 
     /** The page as it stands, to come back to after a page opened from it (a person's, from the cast). */
@@ -187,6 +232,10 @@ class TitleModel(
     }
 
     fun onKey(k: Nav): Boolean {
+        if (seasonMenu) {
+            seasonMenuKey(k)
+            return true
+        }
         val list = parts
         val i = list.indexOf(part).coerceAtLeast(0)
         when (k) {
@@ -251,6 +300,10 @@ class TitleModel(
                 TitleButton.PARTY -> say("Watch Party comes in a later step.")
             }
             TitlePart.EPISODES -> playEpisode()
+            TitlePart.SEASONS -> if (t.seasonList.isNotEmpty()) {
+                seasonMenuAt = at(TitlePart.SEASONS).coerceIn(0, t.seasonList.size - 1)
+                seasonMenu = true
+            }
             TitlePart.CAST -> (t.cast + t.crew).getOrNull(at(TitlePart.CAST))?.let { c ->
                 openPerson(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, poster = c.thumb))
             }

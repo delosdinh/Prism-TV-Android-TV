@@ -47,6 +47,7 @@ import com.prismtv.design.components.glassFocus
 import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.rememberBackdrop
 import com.prismtv.design.theme.AppleBlue
+import com.prismtv.design.motion.growSpec
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.tv.folder.FolderModel
 import com.prismtv.tv.pictures.rememberPicture
@@ -117,7 +118,7 @@ private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) {
             val p = people[i]
             val focused = lit && i == at
-            val grow by animateFloatAsState(if (focused) 1.10f else 1f, tween(if (focused) 345 else 250), label = "face")
+            val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, LocalLook.current.focusSway), label = "face")
             val face = rememberPicture(p.poster.takeIf { it.isNotEmpty() }, 240)
             Column(Modifier.offset(x = step * i).width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(

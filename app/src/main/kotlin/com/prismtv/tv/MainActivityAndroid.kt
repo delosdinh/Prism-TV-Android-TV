@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.prismtv.core.accounts.Nuvio
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.ShrinkBlur
 import com.prismtv.core.play.Engine
@@ -64,7 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as PrismTvApp
-        graph = AppGraph(app.store, AndroidPlatform(), web = app.web, background = { f -> lifecycleScope.launch { f() } })
+        graph = AppGraph(app.store, AndroidPlatform(), web = app.web, background = { f -> lifecycleScope.launch { f() } }, nuvioKey = Nuvio.PUBLISHED_KEY)
         handle(intent)
         setContent {
             // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)

@@ -2,6 +2,7 @@ package com.prismtv.tv.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -181,7 +182,7 @@ private fun SourceList(model: SourcesModel) {
 private fun SourceRow(s: Source, focused: Boolean, modifier: Modifier) {
     val p = LocalPalette.current
     val light = p.appearance == Appearance.LIGHT
-    val grow by animateFloatAsState(if (focused) 1.03f else 1f, tween(180), label = "sourceGrow")
+    val grow by animateFloatAsState(if (focused) 1.03f else 1f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "sourceGrow")
     val ink = if (focused) Color(0xFF1C1C1E) else p.text.copy(alpha = 0.95f)
     Box(
         modifier.size(440.dp, 54.dp)

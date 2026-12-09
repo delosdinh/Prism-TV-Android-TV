@@ -9,10 +9,15 @@ import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.prismtv.core.play.Engine
 
@@ -20,6 +25,12 @@ import com.prismtv.core.play.Engine
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
  * receiver or TV as they are when the HDMI end takes them (ExoPlayer's audio sink asks the box); a video's own frame
  * rate is asked of the TV when the switch is seamless. The stream's headers (an add-on's) go with every request.
+ *
+ * Dolby Vision: the box's Dolby Vision decoder plays it when it has one for the video's profile (and Media3 already
+ * plays profile 8's HDR10 picture when the TV cannot show Dolby Vision). Where the box has no decoder for the
+ * profile, profiles 7 (UHD Blu-ray remuxes) and 8 play their HDR10 base layer on the box's HEVC decoder, as Kodi does
+ * on the Shield. Profile 5 has no HDR10 picture inside: without a decoder for it the colours would be wrong (green and
+ * purple), so it is refused in plain words.
  */
 @OptIn(markerClass = [UnstableApi::class])
 class ExoEngine(context: Context) : Engine {
@@ -29,7 +40,21 @@ class ExoEngine(context: Context) : Engine {
         .setReadTimeoutMs(30_000)
         .setAllowCrossProtocolRedirects(true)
 
-    private val player: ExoPlayer = ExoPlayer.Builder(context, DefaultRenderersFactory(context).setEnableDecoderFallback(true))
+    /** The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8). */
+    private val selector = MediaCodecSelector { mime, secure, tunnel ->
+        val own = MediaCodecUtil.getDecoderInfos(mime, secure, tunnel)
+        if (mime != MimeTypes.VIDEO_DOLBY_VISION) {
+            own
+        } else {
+            val names = own.map { it.name }.toSet()
+            own + MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_H265, secure, tunnel).filter { it.name !in names }
+        }
+    }
+
+    private val player: ExoPlayer = ExoPlayer.Builder(
+        context,
+        DefaultRenderersFactory(context).setEnableDecoderFallback(true).setMediaCodecSelector(selector),
+    )
         .setMediaSourceFactory(DefaultMediaSourceFactory(web))
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
@@ -37,7 +62,27 @@ class ExoEngine(context: Context) : Engine {
 
     override var listener: Engine.Listener? = null
 
+    /** The video's format and the decoder chosen for it (Stream Info, and the Dolby Vision check). */
+    private var videoFormat: Format? = null
+    private var decoder: String = ""
+
+    /** The names of the box's Dolby Vision decoders. */
+    private val dolbyDecoders: Set<String> by lazy {
+        runCatching { MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, false, false).map { it.name }.toSet() }.getOrDefault(emptySet())
+    }
+
     init {
+        player.addAnalyticsListener(object : AnalyticsListener {
+            override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                videoFormat = format
+                checkDolbyVision()
+            }
+
+            override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                decoder = decoderName
+                checkDolbyVision()
+            }
+        })
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
             override fun onPlaybackStateChanged(playbackState: Int) = tell()
@@ -57,7 +102,26 @@ class ExoEngine(context: Context) : Engine {
         if (view == null) player.clearVideoSurface() else player.setVideoSurfaceView(view)
     }
 
+    /** Dolby Vision's profile (5, 7, 8...), or null when the video is not Dolby Vision. */
+    private fun dvProfile(f: Format?): Int? {
+        if (f?.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION) return null
+        return f.codecs?.split('.')?.getOrNull(1)?.toIntOrNull()
+    }
+
+    /** Dolby Vision decoded as Dolby Vision (true), as its HDR10 base layer (false), or not known yet (null). */
+    private fun dvDecoded(): Boolean? = if (decoder.isEmpty()) null else decoder in dolbyDecoders
+
+    /** Profile 5 on a decoder that is not Dolby Vision's: stopped before its wrong colours show. */
+    private fun checkDolbyVision() {
+        if (dvProfile(videoFormat) == 5 && dvDecoded() == false) {
+            player.stop()
+            listener?.failed("This box can’t show this source’s Dolby Vision (profile 5): its colours would be wrong. Choose another source (HDR10, or Dolby Vision from a Blu-ray).")
+        }
+    }
+
     override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+        videoFormat = null
+        decoder = ""
         web.setDefaultRequestProperties(headers)
         player.setMediaItem(MediaItem.fromUri(url), startMs.coerceAtLeast(0))
         player.prepare()
@@ -89,12 +153,16 @@ class ExoEngine(context: Context) : Engine {
 
     private fun video(f: Format?): String? {
         f ?: return null
-        val codec = when (f.sampleMimeType) {
-            "video/hevc" -> "HEVC"
-            "video/avc" -> "AVC"
-            "video/av01" -> "AV1"
-            "video/dolby-vision" -> "Dolby Vision"
-            "video/x-vnd.on2.vp9" -> "VP9"
+        val dv = dvProfile(f)
+        val codec = when {
+            f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> {
+                val name = "Dolby Vision" + if (dv != null) " profile $dv" else ""
+                if (dvDecoded() == false) "$name, played as HDR10" else name
+            }
+            f.sampleMimeType == "video/hevc" -> "HEVC"
+            f.sampleMimeType == "video/avc" -> "AVC"
+            f.sampleMimeType == "video/av01" -> "AV1"
+            f.sampleMimeType == "video/x-vnd.on2.vp9" -> "VP9"
             else -> f.sampleMimeType?.substringAfter('/')?.uppercase()
         }
         val hdr = when (f.colorInfo?.colorTransfer) {
@@ -103,7 +171,7 @@ class ExoEngine(context: Context) : Engine {
             else -> null
         }
         val size = if (f.width > 0 && f.height > 0) "${f.width}×${f.height}" else null
-        return listOfNotNull(size, codec, hdr.takeIf { codec != "Dolby Vision" }).joinToString(" · ").ifEmpty { null }
+        return listOfNotNull(size, codec, hdr.takeIf { codec?.startsWith("Dolby Vision") != true }).joinToString(" · ").ifEmpty { null }
     }
 
     private fun audio(f: Format?): String? {

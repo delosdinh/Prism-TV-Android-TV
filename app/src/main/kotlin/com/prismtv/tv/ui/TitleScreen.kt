@@ -1,6 +1,11 @@
 package com.prismtv.tv.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -49,13 +54,17 @@ import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.Titles
+import com.prismtv.core.looks.MaterialDesign
 import com.prismtv.design.components.GlassButton
+import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.glass.LocalBackdrop
+import com.prismtv.design.glass.glass
 import com.prismtv.design.glass.rememberBackdrop
 import com.prismtv.design.theme.AppleBlue
 import com.prismtv.design.theme.LocalLook
+import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.pictures.rememberPicture
 import com.prismtv.tv.title.TitleButton
 import com.prismtv.tv.title.TitleModel
@@ -93,22 +102,35 @@ fun TitleScreen(model: TitleModel) {
     LaunchedEffect(model.wantedSeason) { model.wantedSeason?.let { model.loadSeason(it) } }
     val backdrop = rememberBackdrop(look.blurLevel)
     val picture = rememberPicture(t.fanart.ifEmpty { t.landscape }, 1920)
-    Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
-        PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
-        CompositionLocalProvider(LocalBackdrop provides backdrop) {
-            val parts = model.parts.drop(1)
-            // where each row starts, and how far the page has gone up to bring the focused one to its place
-            val tops = parts.runningFold(0.dp) { y, p -> y + heightOf(p) }
-            val at = parts.indexOf(if (model.part == TitlePart.EPISODES) TitlePart.SEASONS else model.part)
-            val lift by animateDpAsState(if (at < 0) 0.dp else PARTS_TOP + tops[at] - PART_AT, tween(380, easing = Ease), label = "lift")
-            Box(Modifier.fillMaxSize().offset(y = -lift)) {
-                TitleWords(t, model)
-                parts.forEachIndexed { i, p ->
-                    Box(Modifier.offset(y = PARTS_TOP + tops[i])) { Part(model, t, p) }
+    // the seasons' side bar sees the page really behind it
+    GlassOver(
+        open = model.seasonMenu,
+        page = {
+            Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
+                PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
+                CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                    val parts = model.parts.drop(1)
+                    // where each row starts, and how far the page has gone up to bring the focused one to its place
+                    val tops = parts.runningFold(0.dp) { y, p -> y + heightOf(p) }
+                    val at = parts.indexOf(if (model.part == TitlePart.EPISODES) TitlePart.SEASONS else model.part)
+                    val lift by animateDpAsState(if (at < 0) 0.dp else PARTS_TOP + tops[at] - PART_AT, tween(380, easing = Ease), label = "lift")
+                    Box(Modifier.fillMaxSize().offset(y = -lift)) {
+                        TitleWords(t, model)
+                        parts.forEachIndexed { i, p ->
+                            Box(Modifier.offset(y = PARTS_TOP + tops[i])) { Part(model, t, p) }
+                        }
+                    }
                 }
             }
-        }
-    }
+        },
+        over = {
+            AnimatedVisibility(
+                model.seasonMenu,
+                enter = fadeIn(tween(200)) + slideInHorizontally(tween(320, easing = Ease)) { it / 4 },
+                exit = fadeOut(tween(160)) + slideOutHorizontally(tween(240)) { it / 4 },
+            ) { SeasonMenu(model, t) }
+        },
+    )
 }
 
 @Composable
@@ -278,6 +300,41 @@ private fun Facts(facts: List<Pair<String, String>>) {
                     Column(Modifier.width(280.dp)) {
                         PText(what, 11.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.6f), shadow = true)
                         PText(value, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 2, shadow = true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Every season in a glass side bar at the right, each with its number of episodes; the one on show ticked. */
+@Composable
+private fun SeasonMenu(model: TitleModel, t: Title) {
+    val p = LocalPalette.current
+    val f = glassFocus(LocalLook.current.glassLook)
+    val seasons = t.seasonList
+    val shown = 9
+    val first = (model.seasonMenuAt - shown / 2).coerceIn(0, (seasons.size - shown).coerceAtLeast(0))
+    Box(Modifier.fillMaxSize().padding(top = 24.dp, bottom = 24.dp, end = 24.dp), contentAlignment = Alignment.CenterEnd) {
+        Column(
+            Modifier.width(300.dp).glass(RoundedCornerShape(26.dp), material = MaterialDesign.FROSTED, shadow = true).padding(12.dp),
+        ) {
+            PText("Seasons", 17.sp, FontWeight.Bold, p.text, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), align = TextAlign.Center)
+            seasons.drop(first).take(shown).forEachIndexed { j, s ->
+                val on = first + j == model.seasonMenuAt
+                val ink = if (on) f.text else p.text
+                Row(
+                    Modifier.fillMaxWidth().height(44.dp)
+                        .then(if (on) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom)), RoundedCornerShape(12.dp)) else Modifier)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PText(s.name.ifEmpty { "Season ${s.number}" }, 15.sp, if (on) FontWeight.SemiBold else FontWeight.Medium, ink, Modifier.weight(1f))
+                    val count = if (s.episodes == 1) "1 episode" else "${s.episodes} episodes"
+                    if (s.episodes > 0) PText(count, 13.sp, FontWeight.Normal, if (on) f.text.copy(alpha = 0.6f) else p.textSecondary)
+                    if (s.number == model.season) {
+                        Box(Modifier.width(8.dp))
+                        PIcon(Icons.Rounded.Check, ink, 16.dp)
                     }
                 }
             }

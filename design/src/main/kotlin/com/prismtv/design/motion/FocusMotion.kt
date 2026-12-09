@@ -1,6 +1,7 @@
 package com.prismtv.design.motion
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,4 +108,15 @@ fun Modifier.wobble(w: WobbleState, shift: Float = 9f, tilt: Float = 9f, bump: F
     rotationY = w.dx * l * tilt
     rotationX = -w.dy * l * tilt * 0.7f
     cameraDistance = 14f * density
+}
+
+/**
+ * The launcher's Grow & Shrink (its GridTile, Trung's ask of 9 Dec 2026: "focus animations and motion like the
+ * launcher grow and shrink"): a quick grow that settles with a little give, more with Focus Wobble on, and a fully
+ * damped shrink back as the focus moves on.
+ */
+fun growSpec(focused: Boolean, wobble: Boolean): SpringSpec<Float> = when {
+    focused && wobble -> spring(dampingRatio = 0.6f, stiffness = 380f)
+    focused -> spring(dampingRatio = 0.82f, stiffness = 520f)
+    else -> spring(dampingRatio = 1f, stiffness = 620f)
 }
