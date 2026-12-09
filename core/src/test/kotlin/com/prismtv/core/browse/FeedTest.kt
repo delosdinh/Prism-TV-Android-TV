@@ -79,4 +79,12 @@ class FeedTest {
         assertEquals(listOf("Big", "Small"), page.movies.map { it.title })
         assertEquals(listOf("The Show"), page.shows.map { it.title })
     }
+
+    @Test
+    fun myCollectionsIsLeftOutWhenNothingCanBeFetched() {
+        val web = FakeWeb { HttpAnswer(401, """{"status_code": 7}""") }
+        val f = TmdbFeed(Browse(Tmdb(web, { TmdbKey() }))) { "" }
+        val hub = runBlocking { f.hub("watch") }
+        assertTrue(hub.rows.isEmpty())
+    }
 }

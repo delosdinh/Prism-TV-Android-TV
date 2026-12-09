@@ -239,6 +239,8 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
 
     suspend fun collectionTiles(): List<Title> {
         val firsts = parallel(COLLECTIONS) { c -> firstPictured(c.kind, c.params) }
+        // nothing came at all (no key yet, or no network): no row, rather than a row of empty cards
+        if (firsts.all { it == null }) return emptyList()
         return COLLECTIONS.mapIndexed { i, c ->
             Title(kind = Kind.FOLDER, title = c.name, folder = Folder("collection", c.kind, c.id),
                 landscape = firsts[i]?.landscape.orEmpty(), fanart = firsts[i]?.fanart.orEmpty())
