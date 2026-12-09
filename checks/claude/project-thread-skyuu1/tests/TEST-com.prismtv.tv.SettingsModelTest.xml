@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SettingsModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-09T06:09:59.195Z" hostname="ip-10-0-133-91" time="0.025">
+<testsuite name="com.prismtv.tv.SettingsModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-09T06:12:22.643Z" hostname="runnervm5g69j" time="0.036">
   <properties/>
-  <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.007"/>
-  <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.003"/>
-  <testcase name="aSwitchRowFlipsAndAListRowPicks" classname="com.prismtv.tv.SettingsModelTest" time="0.006"/>
-  <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
+  <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.011"/>
+  <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.004"/>
+  <testcase name="aSwitchRowFlipsAndAListRowPicks" classname="com.prismtv.tv.SettingsModelTest" time="0.008"/>
+  <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.003"/>
   <testcase name="aSliderPageAppliesAsTheKnobMovesAndOkKeepsIt" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
-  <testcase name="automaticIsTheFourthSystemColour" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
-  <testcase name="tabsAndRowsWrapAndBackGoesToTheTabsThenCloses" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
+  <testcase name="automaticIsTheFourthSystemColour" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="tabsAndRowsWrapAndBackGoesToTheTabsThenCloses" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="settingsBackgroundKeepsTheOlderSettingsInStep" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
-  <testcase name="theSoftwareUpdateRowHidesInThePlayEdition" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="theSoftwareUpdateRowHidesInThePlayEdition" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
   <testcase name="softwareUpdateIsTheFirstGroupOfSystem" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
