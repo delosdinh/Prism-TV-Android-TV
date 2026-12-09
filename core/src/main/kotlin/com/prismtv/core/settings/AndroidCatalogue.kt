@@ -58,11 +58,15 @@ object AndroidCatalogue {
     /** The GitHub edition's own updates (the Play edition hides this row: Google Play updates it). */
     const val SOFTWARE_UPDATE = "software_update"
 
+    /** The launcher-or-skin samples (build step 1, until Trung has chosen). */
+    const val DESIGN_SAMPLES = "design_samples"
+
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
             Row.Action("android_settings", "Android TV settings", "Opens the box’s own settings: display, sound, network and apps.", null),
             Row.Action(SOFTWARE_UPDATE, "Software update…", "Looks for a newer Prism TV and installs it after asking. Prism TV updates from its own page on GitHub.", null),
+            Row.Action(DESIGN_SAMPLES, "Design samples…", "Where Prism TV Launcher and the Kodi skin look different: both versions side by side, to choose one.", null),
         ),
     )
 
@@ -109,6 +113,7 @@ object AndroidCatalogue {
     private val ANDROID_GLYPHS = mapOf(
         "action:android_settings" to Glyph("settings", 0x9C9CA3, 0x5E5E64),
         "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x9C9CA3, 0x5E5E64),
+        "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),

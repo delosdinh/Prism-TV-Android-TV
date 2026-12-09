@@ -30,12 +30,12 @@ import com.prismtv.design.theme.LocalPalette
  * Right move it (the page handles the keys).
  */
 @Composable
-fun StepSlider(step: Int, steps: Int, first: String, last: String, modifier: Modifier = Modifier, track: Dp = 400.dp) {
+fun StepSlider(step: Int, steps: Int, first: String, last: String, modifier: Modifier = Modifier, track: Dp = 400.dp, ends: Dp = 130.dp) {
     val p = LocalPalette.current
     val k = if (steps > 1) step.toFloat() / (steps - 1) else 0f
     val at by animateFloatAsState(k, spring(dampingRatio = 0.8f, stiffness = 420f), label = "knob")
     Row(modifier, verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(130.dp, 40.dp), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.size(ends, 40.dp), contentAlignment = Alignment.CenterEnd) {
             PText(first, 13.5.sp, FontWeight.Medium, p.text, align = TextAlign.End)
         }
         Spacer(Modifier.width(22.dp))
@@ -58,7 +58,7 @@ fun StepSlider(step: Int, steps: Int, first: String, last: String, modifier: Mod
             )
         }
         Spacer(Modifier.width(22.dp))
-        Box(Modifier.size(130.dp, 40.dp), contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.size(ends, 40.dp), contentAlignment = Alignment.CenterStart) {
             PText(last, 13.5.sp, FontWeight.Medium, p.text)
         }
     }

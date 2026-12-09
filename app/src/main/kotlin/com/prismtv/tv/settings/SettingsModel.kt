@@ -124,6 +124,13 @@ class SettingsModel(
 
     private fun value(id: String) = store[id]
 
+    /** A setting's value (stored, or its default), for the pages that draw it. */
+    fun storeValue(id: String): String = store[id]
+
+    fun switchTitle(p: Page.Switches): String = AndroidCatalogue.switchMenus[p.menu]?.heading.orEmpty()
+
+    fun subTitle(p: Page.Sub): String = AndroidCatalogue.subMenus[p.menu]?.heading.orEmpty()
+
     /** The rows of a tab that show now, with their groups. */
     fun entries(t: Int = tab): List<Entry> =
         AndroidCatalogue.shown(tabs[t], store.reader()).flatMap { (group, rows) ->

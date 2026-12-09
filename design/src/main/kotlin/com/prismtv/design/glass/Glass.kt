@@ -66,6 +66,8 @@ fun Modifier.glass(
     material: MaterialDesign? = null,
     shadow: Boolean = false,
     inside: LiquidInside = LiquidInside.BLURRED,
+    /** A tint of its own in place of the recipe's (the long-press menu's cells, [com.prismtv.core.looks.MenuCell]). */
+    tint: Color? = null,
 ): Modifier = composed {
     val look = LocalLook.current
     val backdrop = LocalBackdrop.current
@@ -73,7 +75,7 @@ fun Modifier.glass(
     val over = backdrop?.overVideo == true
     val glassLook = look.glassLook
     val pale = !over || role == GlassRole.BAR
-    val fill = GlassRecipes.fill(glassLook, step, role, pale).color()
+    val fill = tint ?: GlassRecipes.fill(glassLook, step, role, pale).color()
     val trim = GlassRecipes.trim(glassLook, step, smoky = GlassRecipes.isSmoky(glassLook, role, pale))
     val edge = tint(GlassRecipes.edge(glassLook), 1f)
     val lightGlass = glassLook == GlassLook.LIGHT && pale

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# Drives Prism TV on an Android TV emulator and takes its pictures: Home, Settings, every slider page in Light,
+# Balanced and Dark, the five Material design steps and five Material colours on Home, and every design sample.
+# Uses the debug build's intent extras (MainActivity.handle: prism.action, prism.tab, prism.steps, prism.page,
+# prism.set.<setting>, prism.keys). Then a smoke test of the release build and its cold start.
+# Usage: ci-screenshots.sh <debug.apk> <out dir> [release.apk]
+set -uo pipefail
+APK="${1:-app/build/outputs/apk/github/debug/app-github-debug.apk}"
+OUT="${2:-shots}"
+RELEASE_APK="${3:-}"
+PKG=com.prismtv.tv
+ACT="$PKG/.MainActivity"
+mkdir -p "$OUT"
+
+adb wait-for-device
+for _ in $(seq 1 150); do
+  [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+sleep 8
+{
+  echo "sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+  echo "abi: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+  echo "device: $(adb shell getprop ro.product.model | tr -d '\r')"
+  adb shell wm size
+  adb shell wm density
+} > "$OUT/device.txt" 2>&1
+cat "$OUT/device.txt"
+
+adb install -r -g "$APK" || { echo "install failed"; exit 1; }
+adb logcat -c || true
+
+# start <extras...>: a fresh Prism TV (settings cleared), then the extras
+fresh() {
+  adb shell pm clear "$PKG" >/dev/null 2>&1
+  adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
+  sleep 4
+}
+# again <extras...>: the running Prism TV, given more extras
+again() {
+  adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
+  sleep 2.5
+}
+shot() {
+  adb exec-out screencap -p > "$OUT/$1.png"
+  echo "$1"
+}
+
+for look in light:light middle:balanced dark:dark; do
+  val="${look%%:*}"
+  name="${look##*:}"
+  fresh --es prism.set.appearance "$val" --es prism.action home
+  shot "home-bar-$name"
+  again --es prism.keys down
+  shot "home-spotlight-$name"
+  again --es prism.action settings --es prism.tab Appearance
+  shot "settings-tabs-$name"
+  again --es prism.keys down,down
+  shot "settings-rows-$name"
+  for kind in colour material matcolour backdrop menucolour textsize; do
+    again --es prism.action settings --es prism.tab Appearance --es prism.steps "$kind"
+    shot "steps-$kind-$name"
+  done
+  fresh --es prism.set.appearance "$val" --es prism.set.settings_bg medium --es prism.action settings --es prism.tab Appearance --es prism.keys down
+  shot "settings-blurred-$name"
+  again --es prism.action settings --es prism.tab System --es prism.keys down
+  shot "settings-system-$name"
+done
+
+for m in glass_clear glass classic_clear classic solid; do
+  fresh --es prism.set.control_style "$m" --es prism.action home
+  shot "home-material-$m"
+done
+for c in look light bal dark clear; do
+  fresh --es prism.set.nav_classic_bar "$c" --es prism.action home
+  shot "home-matcolour-$c"
+done
+fresh --es prism.set.appearance auto --es prism.action settings --es prism.tab Appearance --es prism.steps colour
+shot "steps-colour-automatic"
+
+for look in middle:balanced light:light; do
+  val="${look%%:*}"
+  name="${look##*:}"
+  fresh --es prism.set.appearance "$val"
+  for p in 0 1 2 3 4 5 6 7; do
+    again --es prism.action samples --ei prism.page "$p"
+    shot "sample-$((p + 1))-$name"
+  done
+done
+
+adb logcat -d -b crash > "$OUT/debug-crash.txt" 2>&1 || true
+
+if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
+  # The optimised (R8) build: it must start and stay up; how long a cold start takes (emulator: compare runs only).
+  echo "release build"
+  adb uninstall "$PKG" >/dev/null 2>&1
+  adb install -r -g "$RELEASE_APK"
+  adb logcat -c || true
+  adb shell am start -W -n "$ACT" >/dev/null 2>&1
+  sleep 8
+  shot "release-home"
+  adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 2
+  shot "release-spotlight"
+  adb shell input keyevent KEYCODE_MENU; sleep 3
+  shot "release-settings"
+  PID="$(adb shell pidof "$PKG" | tr -d '\r')"
+  adb logcat -d -b crash > "$OUT/release-crash.txt" 2>&1 || true
+  if [ -n "$PID" ] && ! grep -q "$PKG" "$OUT/release-crash.txt"; then echo "RELEASE OK (pid $PID)" | tee "$OUT/release-smoke.txt"; else echo "RELEASE FAILED" | tee "$OUT/release-smoke.txt"; fi
+  PERF="$OUT/perf.txt"
+  echo "apk bytes: $(stat -c %s "$RELEASE_APK")" | tee "$PERF"
+  median() { sort -n | awk '{a[NR]=$1} END {if (NR) print a[int((NR+1)/2)]; else print "n/a"}'; }
+  cold=""
+  for _ in 1 2 3 4 5; do
+    adb shell am force-stop "$PKG"; sleep 2
+    t="$(adb shell am start -W -n "$ACT" 2>/dev/null | tr -d '\r' | awk -F': ' '/TotalTime/ {print $2}')"
+    cold="$cold $t"; sleep 4
+  done
+  echo "cold start ms: $cold  (median $(echo $cold | tr ' ' '\n' | median))" | tee -a "$PERF"
+  # frames on Home with the slow movement running, and in Settings
+  adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1
+  adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 6
+  adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|99th" | sed 's/^/home: /' | tee -a "$PERF"
+fi
+echo "done"

@@ -1,0 +1,304 @@
+name: Android CI
+
+on:
+  push:
+    branches-ignore: [ci-results]
+  pull_request:
+  workflow_dispatch:
+
+# Read-only by default. Each job below asks for only what it needs, and says why.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build APKs and Play bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write   # only to save the build log to the ci-results branch when a build fails
+    outputs:
+      signed: ${{ steps.result.outputs.signed }}
+      signer: ${{ steps.result.outputs.signer }}
+      vc: ${{ steps.result.outputs.vc }}
+      vn: ${{ steps.result.outputs.vn }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Nothing that must stay private (the inspiring add-on's name, keys, tokens) may be in the repository.
+      - name: Privacy scan
+        run: python3 -I scripts/privacy-scan.py .
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The permanent key that lets each build install over the last one (scripts/signing-key.sh). Without it
+      # the build is a test build, signed with a throwaway key, and nothing is published.
+      - name: Signing key
+        env:
+          PRISM_KEYSTORE_B64: ${{ secrets.PRISM_KEYSTORE_B64 }}
+          PRISM_KEYSTORE_PASSWORD: ${{ secrets.PRISM_KEYSTORE_PASSWORD }}
+        run: bash scripts/signing-key.sh
+
+      - name: Version
+        run: |
+          VC=$((1000 + GITHUB_RUN_NUMBER))
+          VN="0.1.${GITHUB_RUN_NUMBER}"
+          echo "PRISM_VC=$VC" >> "$GITHUB_ENV"
+          echo "PRISM_VN=$VN" >> "$GITHUB_ENV"
+          ARGS="-PprismVersionCode=$VC -PprismVersionName=$VN -PprismUpdateRepo=$GITHUB_REPOSITORY"
+          # Without the permanent key a release build is signed with the debug key; it is never published.
+          [ "$PRISM_SIGNED" = "true" ] || ARGS="$ARGS -PprismAllowDebugSignedRelease=true"
+          echo "GRADLE_VERSION_ARGS=$ARGS" >> "$GITHUB_ENV"
+          echo "Version $VN ($VC), signed: $PRISM_SIGNED"
+
+      - name: Build debug APKs
+        run: |
+          set -o pipefail
+          if ./gradlew --no-daemon --stacktrace $GRADLE_VERSION_ARGS :app:assembleGithubDebug :app:assemblePlayDebug 2>&1 | tee build-log.txt; then exit 0; fi
+          # Fresh runners sometimes fail to download a dependency ("Could not find …"); try once more.
+          grep -qE "Could not (find|resolve|GET|HEAD)" build-log.txt || exit 1
+          echo "::warning::Dependency download failed; retrying the build once"
+          sleep 20
+          ./gradlew --no-daemon --stacktrace --refresh-dependencies $GRADLE_VERSION_ARGS :app:assembleGithubDebug :app:assemblePlayDebug 2>&1 | tee build-log.txt
+
+      # The optimised GitHub-edition APK people install, and the Play edition's bundle (docs/editions.md).
+      - name: Build release APK and Play bundle
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace $GRADLE_VERSION_ARGS :app:assembleGithubRelease :app:bundlePlayRelease 2>&1 | tee -a build-log.txt
+
+      # Both GitHub-edition APKs must really carry the permanent key, or Software update could never install them.
+      - name: Check APK signatures
+        if: env.PRISM_SIGNED == 'true'
+        run: |
+          WANT="$(echo "$PRISM_SIGNER_SHA256" | tr -d ':' | tr 'A-F' 'a-f')"
+          BAD=0
+          for apk in app/build/outputs/apk/github/debug/app-github-debug.apk app/build/outputs/apk/github/release/app-github-release.apk; do
+            if [ ! -f "$apk" ]; then echo "::error::$apk is missing"; BAD=1; continue; fi
+            GOT="$(python3 -I scripts/apk-signer.py "$apk" || true)"
+            echo "$apk → $GOT"
+            [ "$GOT" = "$WANT" ] || { echo "::error::$apk isn't signed with the permanent key"; BAD=1; }
+          done
+          if [ "$BAD" = 1 ]; then echo "PRISM_SIGNED=false" >> "$GITHUB_ENV"; exit 1; fi
+
+      - name: Signing result
+        id: result
+        if: always()
+        run: |
+          echo "signed=${PRISM_SIGNED:-false}" >> "$GITHUB_OUTPUT"
+          echo "signer=${PRISM_SIGNER_SHA256:-}" >> "$GITHUB_OUTPUT"
+          echo "vc=${PRISM_VC:-}" >> "$GITHUB_OUTPUT"
+          echo "vn=${PRISM_VN:-}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-tv-apks
+          path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
+      - name: Upload Play bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: prism-tv-play-bundle
+          path: app/build/outputs/bundle/playRelease/*.aab
+          if-no-files-found: error
+
+      - name: Publish build log on failure
+        if: failure()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out
+          cp build-log.txt out/ || true
+          grep -E "^e: |error:|What went wrong|FAILURE" -A4 build-log.txt > out/errors.txt || true
+          bash scripts/publish-ci-results.sh out "build/${GITHUB_REF_NAME}"
+
+  # Puts the build up for download and Software update: this repository's "preview" release (the repository is
+  # public, so boxes read it without signing in). Pushes only, and only a build signed with the permanent key.
+  publish:
+    name: Publish preview release
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # to update the "preview" release
+    env:
+      PRISM_SIGNED: ${{ needs.build.outputs.signed }}
+      PRISM_SIGNER_SHA256: ${{ needs.build.outputs.signer }}
+      PRISM_VC: ${{ needs.build.outputs.vc }}
+      PRISM_VN: ${{ needs.build.outputs.vn }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: prism-tv-apks
+          path: apks
+
+      # Which branches feed the preview release: every branch, or only those in the repository variable
+      # PREVIEW_BRANCHES (space-separated) once it is set (say "main" when friends install it).
+      - name: Choose
+        id: choose
+        env:
+          PREVIEW_BRANCHES: ${{ vars.PREVIEW_BRANCHES }}
+        run: |
+          go=false
+          if [ -z "$PREVIEW_BRANCHES" ] || [[ " $PREVIEW_BRANCHES " == *" $GITHUB_REF_NAME "* ]]; then go=true; fi
+          if [ "$PRISM_SIGNED" != "true" ]; then
+            echo "::notice::Not signed with the permanent key: nothing published (docs/release-signing.md)."
+            go=false
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare release files
+        if: steps.choose.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # update-notes.sh reads the last published notes
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p dist
+          cp apks/github/release/app-github-release.apk dist/prismtv.apk
+          cp apks/github/debug/app-github-debug.apk dist/prismtv-debug.apk
+          NOTES="$(bash scripts/update-notes.sh)"
+          python3 - "$NOTES" > dist/update.json <<'PY'
+          import json, os, sys
+          print(json.dumps({
+            "versionCode": int(os.environ["PRISM_VC"]),
+            "versionName": os.environ["PRISM_VN"],
+            "commit": os.environ["GITHUB_SHA"][:7],
+            "notes": sys.argv[1],
+            "apk": "prismtv.apk",
+            "debugApk": "prismtv-debug.apk",
+            "signer": os.environ.get("PRISM_SIGNER_SHA256", ""),
+          }, indent=2))
+          PY
+          cat dist/update.json
+
+      # A stable link for Downloader on Android TV:
+      # https://github.com/<owner>/<repo>/releases/download/preview/prismtv.apk
+      - name: Publish preview release
+        if: steps.choose.outputs.go == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          NOTES="Latest build of \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7}), version ${PRISM_VN}.
+
+          Install on Android TV with Downloader: \`https://github.com/${GITHUB_REPOSITORY}/releases/download/preview/prismtv.apk\`
+
+          Prism TV updates itself after that (Settings › System › Software update).
+
+          - prismtv.apk: optimised build (recommended)
+          - prismtv-debug.apk: debug build"
+          if gh release view preview >/dev/null 2>&1; then
+            gh release edit preview --prerelease --title "Prism TV preview" --notes "$NOTES"
+          else
+            gh release create preview --prerelease --title "Prism TV preview" --target "$GITHUB_SHA" --notes "$NOTES"
+          fi
+          gh release upload preview dist/prismtv.apk dist/prismtv-debug.apk dist/update.json --clobber
+
+  # Unit tests (:core and :party on the JVM, :app with Robolectric) and Android Lint, beside the build. Reports go
+  # to ci-results under checks/<branch>/; the job fails if a test fails.
+  checks:
+    name: Unit tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write   # only to save reports to the ci-results branch
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Unit tests
+        id: tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :core:test :party:test :app:testGithubDebugUnitTest 2>&1 | tee checks-log.txt
+
+      - name: Lint
+        if: always()
+        continue-on-error: true
+        run: ./gradlew --no-daemon :app:lintGithubDebug :design:lintDebug 2>&1 | tee -a checks-log.txt
+
+      - name: Publish reports
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p out/tests
+          cp app/build/reports/lint-results-githubDebug.txt out/lint-app.txt 2>/dev/null || echo "no lint report" > out/lint-app.txt
+          cp design/build/reports/lint-results-debug.txt out/lint-design.txt 2>/dev/null || true
+          cp app/build/test-results/testGithubDebugUnitTest/*.xml out/tests/ 2>/dev/null || true
+          cp core/build/test-results/test/*.xml out/tests/ 2>/dev/null || true
+          cp party/build/test-results/test/*.xml out/tests/ 2>/dev/null || true
+          grep -E "tests completed|FAILED|BUILD (SUCCESSFUL|FAILED)|What went wrong|^e: " -A3 checks-log.txt > out/summary.txt || true
+          bash scripts/publish-ci-results.sh out "checks/${GITHUB_REF_NAME}"
+
+      - name: Fail if the unit tests didn't pass
+        if: steps.tests.outcome != 'success'
+        run: exit 1
+
+  # Pictures from Android TV emulators: API 34 (a 32-bit Android 14 box, like the Xiaomi class), 31 (the first with
+  # a live blur) and 30 (the Shield's Android 11: blurred stills). Saved to ci-results under screenshots/<branch>/.
+  screenshots:
+    name: TV emulator pictures (API ${{ matrix.api }})
+    timeout-minutes: 90
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # only to save pictures to the ci-results branch
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34, 31, 30]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: prism-tv-apks
+          path: apks
+
+      - name: Boot Android TV emulator and take pictures
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: false
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash scripts/ci-screenshots.sh apks/github/debug/app-github-debug.apk shots apks/github/release/app-github-release.apk
+
+      - name: Publish pictures
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/publish-ci-results.sh shots "screenshots/${GITHUB_REF_NAME}/api${{ matrix.api }}"
