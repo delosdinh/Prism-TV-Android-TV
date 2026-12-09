@@ -143,7 +143,8 @@ done
 choice() {  # choice <picture name> <setting id> <extras...>
   local name="$1" id="$2"; shift 2
   for side in launcher skin; do
-    fresh --es prism.set.backdrop_motion false --es "prism.set.$id" "$side" "$@" --ei prism.picture 3 --es prism.action home
+    # Down: the focus to the Spotlight, so no lit tab covers the bar's glass
+    fresh --es prism.set.backdrop_motion false --es "prism.set.$id" "$side" "$@" --ei prism.picture 3 --es prism.action home --es prism.keys down
     shot "choice-$name-$side"
   done
 }
