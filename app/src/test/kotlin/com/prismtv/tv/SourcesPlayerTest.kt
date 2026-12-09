@@ -1,0 +1,210 @@
+package com.prismtv.tv
+
+import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.play.Engine
+import com.prismtv.core.settings.MemoryBackend
+import com.prismtv.core.settings.SettingsStore
+import com.prismtv.tv.cc.NetState
+import com.prismtv.tv.player.PlayerButton
+import com.prismtv.tv.sources.PlayItem
+import com.prismtv.tv.sources.SampleSources
+import com.prismtv.tv.sources.SourcesModel
+import com.prismtv.tv.sources.SourcesZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SourcesPlayerTest {
+    /** A player that plays at once and lets the test move the clock. */
+    private class FakeEngine : Engine {
+        val opened = mutableListOf<Pair<String, Long>>()
+        var stopped = 0
+        var isPlaying = false
+        override var listener: Engine.Listener? = null
+        override var positionMs = 0L
+        override var durationMs = 0L
+        override val bufferedMs: Long get() = positionMs
+        var refuse = false
+        var subtitlesChosen: String? = "x"
+        override val subtitleTracks = listOf(Engine.Track("0:0", "English", false), Engine.Track("0:1", "French · Forced", false))
+        override fun chooseSubtitles(id: String?) {
+            subtitlesChosen = id
+        }
+
+        override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+            opened += url to startMs
+            positionMs = startMs
+            if (refuse) {
+                listener?.failed("This source didn’t play.")
+                return
+            }
+            durationMs = 6_000_000
+            isPlaying = true
+            listener?.state(playing = true, buffering = false, ended = false)
+        }
+
+        override fun play() {
+            isPlaying = true
+            listener?.state(true, false, false)
+        }
+
+        override fun pause() {
+            isPlaying = false
+            listener?.state(false, false, false)
+        }
+
+        override fun seekTo(ms: Long) {
+            positionMs = ms
+        }
+
+        override fun stop() {
+            stopped++
+            isPlaying = false
+        }
+    }
+
+    private class Box(val e: FakeEngine) : Platform {
+        override val play = false
+        override val versionName = "0.1.0"
+        override val engine: Engine get() = e
+        override fun checkForUpdate(automatic: Boolean) = false
+        override fun installUpdate() = Unit
+        override fun leave() = Unit
+        override fun network() = NetState(NetState.Kind.ETHERNET)
+        override fun openNetworkSettings() = true
+        override fun openAndroidSettings() = true
+        override fun powerMenu() = true
+        override fun startScreensaver() = true
+        override fun sleep() = true
+    }
+
+    private val engine = FakeEngine()
+    private val graph = AppGraph(SettingsStore(MemoryBackend()), Box(engine)).also { it.sampleTitles = true }
+
+    private fun keys(vararg k: Nav) = k.forEach { graph.onKey(it) }
+
+    @Test
+    fun theListShowsTheBestFirstWithTabsPerAddonAndFilters() {
+        graph.openSampleSources()
+        val m = graph.sources
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertEquals(listOf("All", "Sample Streams", "Second Source", "Third One"), m.tabs.map { it.second })
+        assertEquals("4K", m.shown.first().pill)
+        assertEquals("3 add-ons  ·  7 sources  ·  best first", m.summary)
+        // Up to the tabs, Right to the first add-on
+        keys(Nav.UP, Nav.RIGHT)
+        assertEquals(SourcesZone.TABS, m.zone)
+        assertEquals(3, m.shown.size)
+        keys(Nav.LEFT, Nav.DOWN, Nav.LEFT)
+        assertEquals(SourcesZone.FILTER, m.zone)
+        keys(Nav.OK)
+        val labels = m.menu!!.map { it.label }
+        assertEquals("✓  All qualities  (7)", labels.first())
+        assertTrue("4K  (2)" in labels)
+        keys(Nav.DOWN, Nav.OK)
+        assertEquals("4k", m.filter)
+        assertEquals("Filters  ·  4K", m.filterLabel)
+        assertEquals(2, m.shown.size)
+        assertEquals(SourcesZone.LIST, m.zone)
+        keys(Nav.BACK)
+        assertEquals(Screen.TITLE, graph.screen)
+    }
+
+    @Test
+    fun okPlaysTheSourceAndBackKeepsThePlace() {
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        assertEquals(Screen.PLAYER, graph.screen)
+        val p = graph.player
+        assertEquals("https://example.invalid/sample/1.mkv", engine.opened.single().first)
+        assertTrue(p.playing)
+        // Right goes on ten seconds; OK pauses
+        engine.positionMs = 1_200_000
+        keys(Nav.RIGHT)
+        assertEquals(1_210_000L, engine.positionMs)
+        keys(Nav.OK)
+        assertFalse(engine.isPlaying)
+        // paused: the controls stay; Back stops and goes back to the list
+        keys(Nav.BACK)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertNull(p.item)
+        assertEquals(1, engine.stopped)
+        assertEquals(1_210_000L, graph.progress.resumeAt(SampleSources.item.playing))
+        // the next time it starts where it stopped
+        keys(Nav.OK)
+        assertEquals(1_210_000L, engine.opened.last().second)
+    }
+
+    @Test
+    fun aSourceThatDoesNotPlayGoesBackToTheListOnTheNextOne() {
+        graph.openSampleSources()
+        engine.refuse = true
+        keys(Nav.OK)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertEquals(1, graph.sources.at)
+        assertEquals("This source didn’t play.", graph.notice)
+    }
+
+    @Test
+    fun playOnATitleOpensTheListAndATitleWithoutAnImdbIdSaysSo() {
+        graph.openTitle(SampleFeed.title(0))
+        keys(Nav.OK)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertEquals("This title has no IMDb ID, so the add-ons can’t be asked for it.", graph.sources.empty)
+        graph.sources.open(PlayItem(SampleFeed.title(0).copy(imdb = "tt0000001")))
+        assertEquals("No add-ons to ask. Add your add-ons on the Add-ons card (Settings › Accounts › Accounts and sync), or sign in to Nuvio or Stremio.", graph.sources.empty)
+    }
+
+    @Test
+    fun tabNamesAreShortened() {
+        assertEquals("AIOStreams", SourcesModel.shortName("AIOStreams | ElfHosted (TB)"))
+        assertEquals("Torrentio", SourcesModel.shortName("Torrentio Plus Extra"))
+        assertEquals("Averyverylong…", SourcesModel.shortName("Averyverylongname"))
+    }
+
+    @Test
+    fun theButtonRowOpensWithUpAndItsButtonsWork() {
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        val p = graph.player
+        engine.positionMs = 600_000
+        // Up opens the row on Play/Pause; Right is Forward 10 seconds
+        keys(Nav.UP)
+        assertTrue(p.buttonsOpen)
+        assertEquals(PlayerButton.PLAY, p.buttons[p.buttonAt])
+        assertEquals("Pause", p.hint)
+        keys(Nav.RIGHT, Nav.OK)
+        assertEquals(610_000L, engine.positionMs)
+        assertEquals("Forward 10 seconds", p.hint)
+        // Down: the bar, where Left goes back ten seconds; Up: the buttons again
+        keys(Nav.DOWN, Nav.LEFT)
+        assertTrue(p.onBar)
+        assertEquals(600_000L, engine.positionMs)
+        keys(Nav.UP)
+        assertFalse(p.onBar)
+        // Subtitles: Off and the video's two; OK on the second turns it on
+        repeat(3) { keys(Nav.RIGHT) }
+        assertEquals(PlayerButton.SUBTITLES, p.buttons[p.buttonAt])
+        keys(Nav.OK)
+        assertEquals(listOf("Off", "English", "French · Forced"), p.menu!!.tracks.map { it.name })
+        keys(Nav.DOWN, Nav.DOWN, Nav.OK)
+        assertNull(p.menu)
+        assertEquals("0:1", engine.subtitlesChosen)
+        // Stream info opens and Back closes it; Back closes the row; Back again hides the controls
+        keys(Nav.RIGHT, Nav.RIGHT, Nav.OK)
+        assertEquals(PlayerButton.INFO, p.buttons[p.buttonAt])
+        assertTrue(p.info!!.any { it.first == "Source" })
+        keys(Nav.BACK)
+        assertNull(p.info)
+        keys(Nav.BACK)
+        assertFalse(p.buttonsOpen)
+        assertEquals(Screen.PLAYER, graph.screen)
+        // Streams: the source list on the source that played, its place kept
+        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.OK)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertEquals(1, graph.sources.at)
+        assertEquals(600_000L, graph.progress.resumeAt(SampleSources.item.playing))
+    }
+}

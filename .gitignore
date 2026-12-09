@@ -1,0 +1,18 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+build/
+/captures/
+.externalNativeBuild/
+.cxx/
+/shots/
+# Never in this public repository: signing keys, app ids, the Watch Party relay address, private sounds and fonts.
+*.jks
+*.keystore
+private/
+app_ids.json
+*_token.json
+prismtv-backup-*.json
+*.p12

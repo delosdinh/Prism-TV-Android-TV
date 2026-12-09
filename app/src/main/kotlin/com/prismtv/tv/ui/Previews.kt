@@ -1,0 +1,247 @@
+package com.prismtv.tv.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.prismtv.core.looks.Appearance
+import com.prismtv.core.looks.GlassRole
+import com.prismtv.core.looks.MaterialDesign
+import com.prismtv.core.looks.SettingsBackground
+import com.prismtv.core.settings.Glyph
+import com.prismtv.design.components.GlassButton
+import com.prismtv.design.components.GlyphTile
+import com.prismtv.design.components.PText
+import com.prismtv.design.components.RowLook
+import com.prismtv.design.components.RowStyle
+import com.prismtv.design.components.SettingsBackdrop
+import com.prismtv.design.components.SettingsRowView
+import com.prismtv.design.components.SwitchStyle
+import com.prismtv.design.components.glassFocus
+import com.prismtv.design.components.glassText
+import com.prismtv.design.components.plainBackground
+import com.prismtv.design.glass.LiquidInside
+import com.prismtv.design.glass.LocalBackdrop
+import com.prismtv.design.glass.glass
+import com.prismtv.design.glass.rememberBackdrop
+import com.prismtv.design.theme.LocalLook
+import com.prismtv.design.theme.LocalPalette
+import com.prismtv.design.theme.Palettes
+import com.prismtv.design.theme.color
+
+/** The made-up picture the previews stand on (the aurora: colour and light to show the glass on). */
+const val PREVIEW_PICTURE = 2
+
+/**
+ * A strip of Home for the Material design and Material colour pages: the picture with its shades, the hub bar and
+ * Play and More Info, in glass made the way Home's is ([inside]: the sample sheet's sharp-inside Liquid Glass).
+ */
+@Composable
+fun MiniHome(inside: LiquidInside? = null, picture: Int = PREVIEW_PICTURE, posters: Boolean = false) {
+    val env = LocalEnv.current
+    val look = LocalLook.current
+    val b = rememberBackdrop(look.blurLevel)
+    Box(Modifier.fillMaxSize()) {
+        PicturePage(b, env.backdrops.getOrNull(picture), moving = false, over = if (posters) { page -> posterStrip(page) } else null)
+        CompositionLocalProvider(LocalBackdrop provides b) {
+            Row(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 16.dp)
+                    .height(26.dp)
+                    .glass(RoundedCornerShape(13.dp), role = GlassRole.BAR, shadow = true, inside = inside)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf("Watch Now", "Movies", "TV Shows", "Discover", "Music").forEachIndexed { i, t -> MiniTab(t, focused = i == 0) }
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 26.dp, bottom = 20.dp)) {
+                PText("Northern Lights", 26.sp, FontWeight.Bold, Color.White, shadow = true)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassButton("Play", Icons.Rounded.PlayArrow, focused = false, height = 26.dp, textSize = 12.sp)
+                    GlassButton("More Info", null, focused = false, height = 26.dp, textSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A row of made-up posters across the top of a preview, under the hub bar: detail for Liquid Glass to show what it
+ * does inside (sharp or blurred). Colours and lines only; no pictures.
+ */
+private fun DrawScope.posterStrip(page: Size) {
+    val w = 58.dp.toPx()
+    val h = 84.dp.toPx()
+    val gap = 9.dp.toPx()
+    val top = 4.dp.toPx()
+    val corner = CornerRadius(6.dp.toPx())
+    val line = CornerRadius(1.5.dp.toPx())
+    val colours = listOf(
+        0xFFE8505B to 0xFF6E1A36, 0xFFF9A826 to 0xFFA4470A, 0xFF3FC1C9 to 0xFF174F7A,
+        0xFF9B5DE5 to 0xFF32156A, 0xFF1FC98A to 0xFF0A4F3C, 0xFFF15BB5 to 0xFF6E1A50, 0xFFFFD166 to 0xFF8A5A00,
+    )
+    var x = gap
+    var i = 0
+    while (x < page.width) {
+        val (a, b) = colours[i % colours.size]
+        drawRoundRect(Brush.verticalGradient(listOf(Color(a), Color(b)), startY = top, endY = top + h), Offset(x, top), Size(w, h), corner)
+        // a bright stripe and two lines of "title": fine detail for the glass to keep or soften
+        drawRect(Color.White.copy(alpha = 0.55f), Offset(x, top + h * 0.30f), Size(w, 1.5.dp.toPx()))
+        drawRoundRect(Color.White.copy(alpha = 0.92f), Offset(x + 6.dp.toPx(), top + h - 19.dp.toPx()), Size(w * 0.72f, 3.5.dp.toPx()), line)
+        drawRoundRect(Color.White.copy(alpha = 0.62f), Offset(x + 6.dp.toPx(), top + h - 11.dp.toPx()), Size(w * 0.46f, 3.dp.toPx()), line)
+        x += w + gap
+        i++
+    }
+}
+
+@Composable
+private fun MiniTab(title: String, focused: Boolean) {
+    val look = LocalLook.current
+    val f = glassFocus(look.glassLook)
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier
+            .height(20.dp)
+            .then(if (focused) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom)), shape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        PText(title, 11.sp, FontWeight.Medium, if (focused) f.text else glassText(GlassRole.BAR), Modifier.padding(horizontal = 10.dp))
+    }
+}
+
+private val SAMPLE_ROWS = listOf(
+    RowLook("a", "Material design", value = "Liquid Glass", glyph = Glyph("opacity", 0x64D2FF, 0x1A8CFF)),
+    RowLook("b", "Material colour", value = "Clear Glass", glyph = Glyph("format_color_fill", 0xBF5AF2, 0x8E2DC4)),
+    RowLook("c", "Backdrop motion", toggle = true, glyph = Glyph("slideshow", 0x4CD0DF, 0x1C8AA6)),
+)
+
+/** A little Settings page: its tile on the left and three rows, the middle one focused. */
+@Composable
+fun MiniSettings(
+    modifier: Modifier = Modifier,
+    rowStyle: RowStyle? = null,
+    switchStyle: SwitchStyle? = null,
+    rowWidth: Dp = 330.dp,
+    tile: Dp = 104.dp,
+    gap: Dp = 40.dp,
+    side: Dp = 30.dp,
+) {
+    Row(modifier.fillMaxSize().padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+        GlyphTile(SAMPLE_ROWS[1].glyph!!, Modifier.size(tile), corner = tile * 0.22f, iconSize = tile * 0.56f)
+        Spacer(Modifier.width(gap))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SAMPLE_ROWS.forEachIndexed { i, r ->
+                SettingsRowView(r, focused = i == 1, modifier = Modifier.width(rowWidth), rowStyle = rowStyle, switchStyle = switchStyle)
+            }
+        }
+    }
+}
+
+/** System colour: a little Settings page in the colour chosen; Automatic shows day (Light) beside night (Dark). */
+@Composable
+fun ColourPreview(auto: Boolean) {
+    if (!auto) {
+        val p = LocalPalette.current
+        Box(Modifier.fillMaxSize()) {
+            Canvas(Modifier.fillMaxSize()) { plainBackground(p) }
+            MiniSettings()
+        }
+        return
+    }
+    Row(Modifier.fillMaxSize()) {
+        for ((a, label) in listOf(Appearance.LIGHT to "By day", Appearance.DARK to "At night")) {
+            val p = Palettes.of(a)
+            CompositionLocalProvider(LocalPalette provides p) {
+                Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                    Canvas(Modifier.fillMaxSize()) { plainBackground(p) }
+                    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PText(label, 12.sp, FontWeight.SemiBold, p.textSecondary)
+                        SAMPLE_ROWS.forEachIndexed { i, r -> SettingsRowView(r, focused = i == 1, modifier = Modifier.fillMaxWidth()) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Settings background: a little Settings page standing on Home's picture blurred at the step's level, or Plain. */
+@Composable
+fun BackdropPreview(level: SettingsBackground = LocalLook.current.settingsBackground, picture: Int = PREVIEW_PICTURE, small: Boolean = false) {
+    val env = LocalEnv.current
+    val look = LocalLook.current
+    val p = LocalPalette.current
+    val b = rememberBackdrop(level.blurLevel ?: look.blurLevel)
+    Box(Modifier.fillMaxSize()) {
+        PicturePage(b, env.backdrops.getOrNull(picture), moving = false)
+        SettingsBackdrop(p, level, b, Modifier.fillMaxSize())
+        if (small) MiniSettings(rowWidth = 300.dp, tile = 64.dp, gap = 18.dp, side = 18.dp) else MiniSettings()
+    }
+}
+
+/** Menu colour: the long-press menu over a title's picture. */
+@Composable
+fun MenuPreview(picture: Int = PREVIEW_PICTURE) {
+    val env = LocalEnv.current
+    val look = LocalLook.current
+    val b = rememberBackdrop(look.blurLevel)
+    val cell = look.menuCell(blurredUnder = true)
+    val ink = com.prismtv.design.theme.tint(cell.ink, 1f)
+    Box(Modifier.fillMaxSize()) {
+        PicturePage(b, env.backdrops.getOrNull(picture), moving = false)
+        CompositionLocalProvider(LocalBackdrop provides b) {
+            Column(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 40.dp)
+                    .width(220.dp)
+                    .glass(RoundedCornerShape(16.dp), material = MaterialDesign.FROSTED, shadow = true, tint = cell.glass.color())
+                    .padding(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                listOf("Play", "Add to Up Next", "Mark as watched", "Go to show").forEachIndexed { i, t ->
+                    val focused = i == 0
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(30.dp)
+                            .then(if (focused) Modifier.background(Color(cell.focus), RoundedCornerShape(11.dp)) else Modifier),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        PText(t, 13.sp, FontWeight.Medium, if (focused) Color(cell.focusInk) else ink, Modifier.padding(horizontal = 12.dp))
+                    }
+                }
+            }
+        }
+    }
+}

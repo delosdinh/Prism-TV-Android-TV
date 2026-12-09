@@ -1,0 +1,388 @@
+package com.prismtv.tv.home
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.FilledRow
+import com.prismtv.core.browse.HubFeed
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.browse.Shape
+import com.prismtv.core.browse.Title
+import com.prismtv.core.browse.TmdbTrouble
+import com.prismtv.core.settings.SettingsStore
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** A page on the hub bar. */
+data class Hub(val id: String, val title: String)
+
+/** Where focus is on Home. */
+enum class HomeArea { BAR, CAPSULE, SPOTLIGHT, ROWS }
+
+/**
+ * Home: the hub bar, the right capsule, the Spotlight and each hub's rows (the Kodi skin's Home). Keys as the skin
+ * has them: Left and Right along the bar (each tab shows its hub at once), Right past Search to the right capsule,
+ * Down to the Spotlight's buttons and Down again to the rows, one row at a time; Left on Play and Right on More Info
+ * turn the Spotlight. Back on a row or on the Spotlight goes to the bar; Back on the bar (or OK on the right capsule)
+ * opens Prism TV's own Control Centre (Trung, 9 Dec 2026: "it should open within the app"). Menu opens Settings.
+ */
+class HomeModel(
+    private val store: SettingsStore,
+    private val motion: FocusMotion,
+    private val openSettings: () -> Unit,
+    /** Back on the bar. */
+    private val back: () -> Unit,
+    /** OK on the right capsule. */
+    private val capsule: () -> Unit,
+    private val say: (String) -> Unit,
+    /** Where the titles come from (TMDb with the profile's key, or the made-up ones). */
+    private val feed: () -> Feed = { SampleFeed },
+    /** OK on a card or More Info: the title's page. */
+    private val openTitle: (Title) -> Unit = { say("Title pages come next.") },
+    /** OK on Search. */
+    private val openSearch: () -> Unit = { say("Search comes next.") },
+    /** OK (or Down) on a tab that is a page, not rows (Upcoming): opens it and answers true. */
+    private val openPage: (String) -> Boolean = { false },
+    /**
+     * Play (or OK on a card of Continue Watching or an episode, as the add-on's cards do): plays it, from where it
+     * was stopped. False when it can't be played from here (the title's page opens instead).
+     */
+    private val playCard: (Title) -> Boolean = { false },
+    /** Spotlight's Play: as Play on the title's page (Resume where it was stopped; a show's next episode). */
+    private val playSpot: (Title) -> Unit = { openTitle(it) },
+) {
+    /** The hub bar: Watch Now, the hubs switched on in Settings › Home › Hubs and pages (the skin's order), Search. */
+    val hubs: List<Hub>
+        get() = listOf(Hub("watch", "Watch Now")) +
+            com.prismtv.core.browse.BarOrder.read(store[com.prismtv.core.browse.BarOrder.ID]).filter { store.bool("hub_$it") }
+                .map { Hub(it, com.prismtv.core.browse.BarOrder.NAMES.getValue(it)) } +
+            Hub(SEARCH, "Search")
+
+    var area by mutableStateOf(HomeArea.BAR)
+        private set
+
+    private var barAtRaw by mutableIntStateOf(0)
+
+    /** The focused (or, off the bar, the active) tab. */
+    val barAt: Int get() = barAtRaw.coerceIn(0, hubs.size - 1)
+
+    /** The hub whose Spotlight and rows show: the focused tab's, or the one before Search while Search is focused. */
+    var shownHub by mutableStateOf("watch")
+        private set
+
+    /** Each hub's titles once loaded; [epoch] changes when they must be loaded again (a new key). */
+    private val feeds = mutableStateMapOf<String, HubFeed>()
+    var epoch by mutableIntStateOf(0)
+        private set
+
+    /** What went wrong on the last look, said on Home; null when all is well. */
+    var trouble by mutableStateOf<TmdbTrouble?>(null)
+        private set
+
+    /** Play (0) or More Info (1). */
+    var buttonAt by mutableIntStateOf(0)
+        private set
+
+    /** The Spotlight's title on show; it turns every [TURN_MS] ms, and any move restarts the wait. */
+    var spotAt by mutableIntStateOf(0)
+        private set
+
+    /** The last turn's way: 1 to the next title, -1 to the one before, 0 a change of hub or row (a cross-fade). */
+    var turnWay by mutableIntStateOf(0)
+        private set
+
+    var lastMove = 0L
+        private set
+
+    /** The focused row and, per row, its focused card. */
+    var rowAt by mutableIntStateOf(0)
+        private set
+    private val cardAts = mutableStateMapOf<String, Int>()
+
+    /** Per row, its first card on the screen: a row scrolls only when the focus would leave it (a Kodi list). */
+    private val firsts = mutableStateMapOf<String, Int>()
+
+    /** Debug builds (CI's pictures): one picture held behind Home whatever the Spotlight shows; null: its own. */
+    var pinnedPicture by mutableStateOf<Int?>(null)
+
+    val loaded: HubFeed? get() = feeds[shownHub]
+
+    val rows: List<FilledRow> get() = loaded?.rows.orEmpty()
+
+    /** The Spotlight's titles; the made-up three over the app's own pictures while there is no TMDb key. */
+    val spotlight: List<Title>
+        get() = loaded?.spotlight.orEmpty().ifEmpty { if (trouble == TmdbTrouble.NO_KEY) SampleFeed.spotlight else emptyList() }
+
+    val spotTitle: Title? get() = spotlight.getOrNull(spotAt.coerceAtMost(spotlight.size - 1))
+
+    fun cardAt(row: Int): Int = cardAts[rowKey(row)] ?: 0
+
+    fun firstAt(row: Int): Int = firsts[rowKey(row)] ?: 0
+
+    private fun rowKey(row: Int) = "$shownHub/${rows.getOrNull(row)?.spec?.id}"
+
+    /** The title the page is about: the focused card in the rows, else the Spotlight's. */
+    val focused: Title?
+        get() = if (area == HomeArea.ROWS) rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt)) else spotTitle
+
+    /** Home's picture: the focused title's backdrop. */
+    val backdrop: String?
+        get() = pinnedPicture?.let { "local:$it" } ?: focused?.let { it.fanart.ifEmpty { it.landscape } }
+
+    /** Nothing open and the remote left alone a while: a moment Automatic may change the colours in. */
+    val quiet: Boolean get() = FocusMotion.now() - lastMove > 20_000
+
+    /** Loads [hub]'s titles (Home asks for the hub on show, again after [epoch] changes). */
+    suspend fun load(hub: String) {
+        val source = feed()
+        // off the main thread: TMDb's genres and logos are looked up as the titles are made
+        val got = withContext(Dispatchers.IO) { source.hub(hub) }
+        feeds[hub] = got
+        trouble = source.trouble
+        if (hub == shownHub) {
+            if (spotAt >= spotlight.size) spotAt = 0
+            if (rowAt >= rows.size) rowAt = 0
+            if (area == HomeArea.ROWS && rows.isEmpty()) area = HomeArea.BAR
+        }
+    }
+
+    /**
+     * The hubs already loaded, loaded again in place (what you watch changed: something was played, or an account
+     * brought news): no empty moment, and the focus stays on the same row and card where they still are.
+     */
+    suspend fun refresh() {
+        val source = feed()
+        for (hub in feeds.keys.toList()) {
+            val keepRow = if (hub == shownHub && area == HomeArea.ROWS) rows.getOrNull(rowAt)?.spec?.id else null
+            val got = try {
+                withContext(Dispatchers.IO) { source.hub(hub) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                continue
+            }
+            if (hub !in feeds) continue         // reloaded meanwhile (the key changed)
+            feeds[hub] = got
+            for (r in got.rows) {
+                val key = "$hub/${r.spec.id}"
+                cardAts[key]?.let { if (it >= r.titles.size) cardAts[key] = (r.titles.size - 1).coerceAtLeast(0) }
+                firsts[key]?.let { if (it >= r.titles.size) firsts[key] = 0 }
+            }
+            if (hub == shownHub) {
+                keepRow?.let { id -> rows.indexOfFirst { it.spec.id == id }.takeIf { it >= 0 }?.let { rowAt = it } }
+                if (spotAt >= spotlight.size) spotAt = 0
+                if (rowAt >= rows.size) rowAt = (rows.size - 1).coerceAtLeast(0)
+                if (area == HomeArea.ROWS && rows.isEmpty()) area = HomeArea.BAR
+            }
+        }
+    }
+
+    /** The key changed (or the source did): everything is loaded again. */
+    fun reload() {
+        feeds.clear()
+        epoch++
+    }
+
+    fun onKey(k: Nav): Boolean {
+        lastMove = FocusMotion.now()
+        if (k == Nav.MENU) {
+            openSettings()
+            return true
+        }
+        when (area) {
+            HomeArea.BAR -> bar(k)
+            HomeArea.CAPSULE -> onCapsule(k)
+            HomeArea.SPOTLIGHT -> spot(k)
+            HomeArea.ROWS -> row(k)
+        }
+        return true
+    }
+
+    private fun focusTab(i: Int) {
+        barAtRaw = i
+        val id = hubs[i].id
+        if (id != SEARCH && id != shownHub) {
+            shownHub = id
+            spotAt = 0
+            rowAt = 0
+            turnWay = 0
+        }
+    }
+
+    /** Down from the bar or the capsule: the Spotlight's buttons, else the rows. */
+    private fun down() {
+        when {
+            spotlight.isNotEmpty() -> {
+                area = HomeArea.SPOTLIGHT
+                buttonAt = 0
+                motion.moved(0f, 1f)
+            }
+            rows.isNotEmpty() -> toRows(0)
+            else -> motion.bumped(0f, 1f)
+        }
+    }
+
+    private fun toRows(row: Int) {
+        area = HomeArea.ROWS
+        rowAt = row
+        turnWay = 0
+        motion.moved(0f, 1f)
+    }
+
+    private fun bar(k: Nav) {
+        val n = hubs.size
+        when (k) {
+            Nav.LEFT -> if (barAt > 0) {
+                focusTab(barAt - 1)
+                motion.moved(-1f, 0f)
+            } else {
+                motion.bumped(-1f, 0f)
+            }
+            Nav.RIGHT -> if (barAt < n - 1) {
+                focusTab(barAt + 1)
+                motion.moved(1f, 0f)
+            } else {
+                area = HomeArea.CAPSULE
+                motion.moved(1f, 0f)
+            }
+            Nav.DOWN -> if (!openPage(hubs[barAt].id)) down()
+            Nav.OK -> if (hubs[barAt].id == SEARCH) openSearch() else if (!openPage(hubs[barAt].id)) down()
+            Nav.BACK -> back()
+            else -> Unit
+        }
+    }
+
+    private fun onCapsule(k: Nav) {
+        when (k) {
+            Nav.LEFT, Nav.BACK -> {
+                area = HomeArea.BAR
+                barAtRaw = hubs.size - 1
+                motion.moved(-1f, 0f)
+            }
+            Nav.RIGHT -> motion.bumped(1f, 0f)
+            Nav.DOWN -> down()
+            Nav.OK -> capsule()
+            else -> Unit
+        }
+    }
+
+    /** Turns the Spotlight one title along ([way] 1 or -1), round from the last to the first. */
+    private fun turnSpot(way: Int) {
+        val n = spotlight.size
+        if (n < 2) {
+            motion.bumped(way.toFloat(), 0f)
+            return
+        }
+        spotAt = (spotAt + way + n) % n
+        turnWay = way
+        motion.moved(way.toFloat(), 0f)
+    }
+
+    private fun spot(k: Nav) {
+        when (k) {
+            Nav.LEFT -> if (buttonAt > 0) {
+                buttonAt--
+                motion.moved(-1f, 0f)
+            } else {
+                turnSpot(-1)
+            }
+            Nav.RIGHT -> if (buttonAt < 1) {
+                buttonAt++
+                motion.moved(1f, 0f)
+            } else {
+                turnSpot(1)
+            }
+            Nav.UP, Nav.BACK -> {
+                area = HomeArea.BAR
+                motion.moved(0f, -1f)
+            }
+            Nav.DOWN -> if (rows.isNotEmpty()) toRows(0) else motion.bumped(0f, 1f)
+            Nav.PLAY_PAUSE -> spotTitle?.let(playSpot)
+            Nav.OK -> if (buttonAt == 0) spotTitle?.let(playSpot) else spotTitle?.let(openTitle)
+            else -> Unit
+        }
+    }
+
+    private fun row(k: Nav) {
+        val row = rows.getOrNull(rowAt) ?: return
+        val at = cardAt(rowAt)
+        when (k) {
+            Nav.LEFT, Nav.RIGHT -> {
+                val way = if (k == Nav.LEFT) -1 else 1
+                val to = at + way
+                if (to in row.titles.indices) {
+                    cardAts[rowKey(rowAt)] = to
+                    val full = FULL.getValue(row.spec.shape)
+                    val first = firstAt(rowAt)
+                    firsts[rowKey(rowAt)] = when {
+                        to < first -> to
+                        to > first + full - 1 -> to - full + 1
+                        else -> first
+                    }
+                    turnWay = way
+                    motion.moved(way.toFloat(), 0f)
+                } else {
+                    motion.bumped(way.toFloat(), 0f)
+                }
+            }
+            Nav.UP -> when {
+                rowAt > 0 -> {
+                    rowAt--
+                    turnWay = 0
+                    motion.moved(0f, -1f)
+                }
+                spotlight.isNotEmpty() -> {
+                    area = HomeArea.SPOTLIGHT
+                    buttonAt = 0
+                    motion.moved(0f, -1f)
+                }
+                else -> {
+                    area = HomeArea.BAR
+                    motion.moved(0f, -1f)
+                }
+            }
+            Nav.DOWN -> if (rowAt < rows.size - 1) {
+                rowAt++
+                turnWay = 0
+                motion.moved(0f, 1f)
+            } else {
+                motion.bumped(0f, 1f)
+            }
+            Nav.BACK -> {
+                area = HomeArea.BAR
+                motion.moved(0f, -1f)
+            }
+            Nav.OK -> row.titles.getOrNull(at)?.let { t ->
+                if (!((t.progress > 0 || t.kind == Kind.EPISODE) && playCard(t))) openTitle(t)
+            }
+            Nav.PLAY_PAUSE -> row.titles.getOrNull(at)?.let { t -> if (!playCard(t)) openTitle(t) }
+            else -> Unit
+        }
+    }
+
+    /** The card in focus in the rows, for its long-press menu; null off the rows. */
+    fun held(): Title? = if (area == HomeArea.ROWS) rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt)) else null
+
+    /** The Spotlight's clock: turns to the next title when [TURN_MS] have passed since the last turn or move. */
+    fun turn(now: Long, since: Long): Boolean {
+        if (now - maxOf(since, lastMove) < TURN_MS) return false
+        if (area == HomeArea.ROWS || spotlight.size < 2) return false
+        spotAt = (spotAt + 1) % spotlight.size
+        turnWay = 1
+        return true
+    }
+
+    companion object {
+        const val SEARCH = "search"
+        const val TURN_MS = 9_000L
+
+        /** Cards wholly on the screen in a row (the skin's list: 1840 px wide from 80, the first card 30 in). */
+        val FULL = mapOf(Shape.POSTER to 9, Shape.LANDSCAPE to 5, Shape.BIG to 3)
+    }
+}

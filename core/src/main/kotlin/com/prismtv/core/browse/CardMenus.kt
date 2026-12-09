@@ -1,0 +1,168 @@
+package com.prismtv.core.browse
+
+/** What a row of a card's menu does. */
+enum class MenuDo {
+    PLAY, RESUME, DETAILS, GO_TO_SHOW, CHOOSE, RESTART, TRAILER, SYNOPSIS, RATE, WATCHED, UNWATCHED, SEASON_WATCHED,
+    EARLIER_WATCHED, WATCHLIST_ADD, WATCHLIST_REMOVE, HIDE,
+}
+
+/** A row of a menu: its words, and what it does. Its symbol and colour come from its words ([MenuWords]). */
+data class MenuRow(val words: String, val does: MenuDo) {
+    val symbol: String? get() = MenuWords.of(words).first
+    val red: Boolean get() = MenuWords.of(words).second
+}
+
+/** What a card's menu needs to know of its title beyond the card itself. */
+data class CardState(
+    val watched: Boolean = false,
+    /** On a watchlist of the accounts that keep one. */
+    val listed: Boolean = false,
+    /** An account that takes ratings is signed in. */
+    val canRate: Boolean = false,
+    /** Your own rating, 1 to 10; 0 for none. */
+    val rating: Int = 0,
+    /** A trailer can be played. */
+    val trailer: Boolean = false,
+)
+
+/**
+ * A card's long-press menu, as the add-on makes it. On Home (kodi_items.py: play first, then the details, the source,
+ * from the beginning, the trailer, rating, watched, the Watchlist, then Remove from the row); on a page (a title's
+ * episodes and its More Like This, windows.card_menu: the full synopsis, the details, play, the source, the trailer,
+ * the Watchlist, rating, watched, the season, the earlier episodes).
+ */
+object CardMenus {
+    private fun playable(t: Title) = t.kind == Kind.MOVIE || t.kind == Kind.EPISODE
+
+    private fun rateRow(t: Title, s: CardState): MenuRow? {
+        if (t.tmdb == 0 || !s.canRate || t.kind !in setOf(Kind.MOVIE, Kind.TV, Kind.EPISODE)) return null
+        val words = when {
+            s.rating > 0 -> "Your rating: ${s.rating} · Change…"
+            t.kind == Kind.EPISODE -> "Rate the show…"
+            else -> "Rate…"
+        }
+        return MenuRow(words, MenuDo.RATE)
+    }
+
+    private fun watchedRow(s: CardState) =
+        if (s.watched) MenuRow("Mark as unwatched", MenuDo.UNWATCHED) else MenuRow("Mark as watched", MenuDo.WATCHED)
+
+    private fun listRow(t: Title, s: CardState): MenuRow? {
+        if (t.tmdb == 0 || t.kind !in setOf(Kind.MOVIE, Kind.TV)) return null
+        return if (s.listed) MenuRow("Remove from Watchlist", MenuDo.WATCHLIST_REMOVE) else MenuRow("Add to Watchlist", MenuDo.WATCHLIST_ADD)
+    }
+
+    /** A card on Home (and the browse pages' cards). Empty for a card with no menu (a person, a folder). */
+    fun home(t: Title, s: CardState): List<MenuRow> {
+        if (t.kind !in setOf(Kind.MOVIE, Kind.TV, Kind.EPISODE)) return emptyList()
+        val resume = t.progress > 0
+        return buildList {
+            if (playable(t)) add(if (resume) MenuRow("Resume", MenuDo.RESUME) else MenuRow("Play", MenuDo.PLAY))
+            add(if (t.kind == Kind.EPISODE) MenuRow("Go to show", MenuDo.GO_TO_SHOW) else MenuRow("Details", MenuDo.DETAILS))
+            if (playable(t)) {
+                add(MenuRow("Choose a source", MenuDo.CHOOSE))
+                if (resume) add(MenuRow("Play from the beginning", MenuDo.RESTART))
+            }
+            if (s.trailer) add(MenuRow("Trailer", MenuDo.TRAILER))
+            rateRow(t, s)?.let(::add)
+            if (playable(t)) add(watchedRow(s))
+            if (t.kind == Kind.EPISODE && t.season != null) add(MenuRow("Mark season ${t.season} as watched", MenuDo.SEASON_WATCHED))
+            listRow(t, s)?.let(::add)
+            t.hide?.let { h ->
+                add(MenuRow(if (h.row == "continue") "Remove from Continue Watching" else "Remove from Next Episodes", MenuDo.HIDE))
+            }
+        }
+    }
+
+    /** An episode on a title's page, or a card of its More Like This. */
+    fun page(t: Title, s: CardState, synopsis: Boolean = false): List<MenuRow> {
+        if (t.kind !in setOf(Kind.MOVIE, Kind.TV, Kind.EPISODE)) return emptyList()
+        return buildList {
+            if (synopsis) add(MenuRow("Full synopsis", MenuDo.SYNOPSIS))
+            if (t.kind != Kind.EPISODE) add(MenuRow("Details", MenuDo.DETAILS))
+            if (playable(t)) {
+                add(MenuRow("Play", MenuDo.PLAY))
+                add(MenuRow("Choose a source", MenuDo.CHOOSE))
+                if (t.progress > 0) add(MenuRow("Play from the beginning", MenuDo.RESTART))
+            }
+            if (t.kind != Kind.EPISODE && s.trailer) add(MenuRow("Trailer", MenuDo.TRAILER))
+            listRow(t, s)?.let(::add)
+            rateRow(t, s)?.let(::add)
+            if (playable(t)) add(watchedRow(s))
+            if (t.kind == Kind.EPISODE) {
+                add(MenuRow("Mark season ${t.season ?: 1} as watched", MenuDo.SEASON_WATCHED))
+                add(MenuRow("Mark earlier episodes as watched", MenuDo.EARLIER_WATCHED))
+            }
+        }
+    }
+
+    /**
+     * The episodes a season mark or an earlier-episodes mark takes: the season's (or those before [at]) that have
+     * aired by [today] (ISO date), as the add-on's mark_many is given them.
+     */
+    fun aired(episodes: List<Title>, today: String, before: Int? = null): List<Title> =
+        (if (before == null) episodes else episodes.take(before.coerceIn(0, episodes.size)))
+            .filter { it.airDate.isNotEmpty() && it.airDate.take(10) <= today }
+}
+
+/**
+ * A menu row's symbol and colour from its words (the add-on's menus.ROWS: the first entry whose words the row begins
+ * with). Symbols are Google's Material Symbols names, nearest to Apple's; a row that takes something away has the
+ * minus in a ring, one that destroys something the bin, both red (FF453A).
+ */
+object MenuWords {
+    const val MINUS = "do_not_disturb_on"
+    const val BIN = "delete"
+
+    private val ROWS = listOf(
+        Triple("Play from the beginning", "replay", false), Triple("Play from", "folder_open", false),
+        Triple("Play in ", "translate", false), Triple("Play Next", "playlist_play", false), Triple("Play", "play_arrow", false),
+        Triple("Resume", "play_arrow", false),
+        Triple("Choose a source", "folder_open", false), Triple("Details", "info", false), Triple("Full synopsis", "notes", false),
+        Triple("Trailer", "movie", false),
+        Triple("Add to Watchlist", "bookmark_add", false), Triple("Remove from Watchlist", MINUS, true),
+        Triple("Rate", "star", false), Triple("Your rating", "star", false),
+        Triple("Mark as unwatched", "visibility_off", false), Triple("Mark earlier", "history", false),
+        Triple("Mark as watched", "check_circle", false), Triple("Mark", "done_all", false),
+        Triple("Go to show", "tv", false),
+        Triple("Remove from ", MINUS, true), Triple("Clear ", BIN, true), Triple("Delete", BIN, true),
+    )
+
+    /** (symbol, red) for a row's words; (null, false) when none fits. */
+    fun of(words: String): Pair<String?, Boolean> =
+        ROWS.firstOrNull { words.startsWith(it.first) }?.let { it.second to it.third } ?: (null to false)
+}
+
+/**
+ * Where a menu goes (the add-on's menus.place_near, in dp on the 960 x 540 screen): under what opened it, else over
+ * it, else beside it; its left edge at the control's when the control is left of the middle, else its right edge at
+ * the control's. [y] is the panel's top for BELOW, its foot for ABOVE and its middle for BESIDE.
+ */
+data class MenuPlace(val mode: Mode, val x: Float, val y: Float) {
+    enum class Mode { BELOW, ABOVE, BESIDE }
+
+    companion object {
+        const val SCREEN_W = 960f
+        const val SCREEN_H = 540f
+        const val MENU_W = 228f
+        const val GAP = 11f
+        const val EDGE = 20f
+        const val ROW_H = 31f
+        const val PAD = 6f
+        const val MOST_ROWS = 9
+
+        fun height(n: Int): Float = n.coerceIn(1, MOST_ROWS) * ROW_H + 2 * PAD
+
+        /** For a control at ([x], [y]) sized [w] x [h] dp and a menu of [n] rows. */
+        fun near(x: Float, y: Float, w: Float, h: Float, n: Int): MenuPlace {
+            val tall = height(n)
+            val leftish = x + w / 2 < SCREEN_W / 2
+            fun clampX(v: Float) = v.coerceIn(EDGE, SCREEN_W - EDGE - MENU_W)
+            val mx = clampX(if (leftish) x else x + w - MENU_W)
+            if (y + h + GAP + tall <= SCREEN_H - EDGE) return MenuPlace(Mode.BELOW, mx, y + h + GAP)
+            if (y - GAP - tall >= EDGE) return MenuPlace(Mode.ABOVE, mx, y - GAP)
+            val mid = (y + h / 2).coerceIn(EDGE + tall / 2, SCREEN_H - EDGE - tall / 2)
+            return MenuPlace(Mode.BESIDE, clampX(if (leftish) x + w + GAP else x - GAP - MENU_W), mid)
+        }
+    }
+}

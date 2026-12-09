@@ -1,0 +1,164 @@
+package com.prismtv.tv.pictures
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.prismtv.core.browse.SampleFeed
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * Pictures from the web (TMDb's), kept in memory (an eighth of the app's memory) and on disk (the app's cache,
+ * trimmed to [DISK_BYTES]), decoded no larger than they are drawn. Six at a time; a picture asked for twice while it
+ * loads is fetched once. `sample:SHAPE/N` pictures are drawn here for the made-up titles.
+ */
+class WebPictures(context: Context) : PictureSource {
+    private val dir = File(context.cacheDir, "pictures").apply { mkdirs() }
+    private val memory = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+    private val waiting = HashMap<String, CompletableDeferred<Bitmap?>>()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val io = Dispatchers.IO.limitedParallelism(6)
+
+    private fun key(url: String, width: Int) = "$width|$url"
+
+    /** The widths pictures are kept at, so near sizes share one copy. */
+    private fun bucket(maxWidth: Int): Int = WIDTHS.firstOrNull { it >= maxWidth } ?: WIDTHS.last()
+
+    override fun cached(url: String, maxWidth: Int): ImageBitmap? = memory.get(key(url, bucket(maxWidth)))?.asImageBitmap()
+
+    override suspend fun load(url: String, maxWidth: Int): ImageBitmap? {
+        val width = bucket(maxWidth)
+        val k = key(url, width)
+        memory.get(k)?.let { return it.asImageBitmap() }
+        val (mine, wait) = synchronized(waiting) {
+            waiting[k]?.let { false to it } ?: (true to CompletableDeferred<Bitmap?>().also { waiting[k] = it })
+        }
+        if (!mine) return wait.await()?.asImageBitmap()
+        val made = try {
+            withContext(io) { if (url.startsWith(SAMPLE)) sample(url.removePrefix(SAMPLE), width) else web(url, width) }
+        } catch (e: IOException) {
+            null
+        } catch (e: OutOfMemoryError) {
+            memory.evictAll()
+            null
+        }
+        made?.let { memory.put(k, it) }
+        synchronized(waiting) { waiting.remove(k) }
+        wait.complete(made)
+        return made?.asImageBitmap()
+    }
+
+    private fun web(url: String, width: Int): Bitmap? {
+        if (!url.startsWith("https://")) return null
+        val file = File(dir, sha(url))
+        val bytes = if (file.isFile) {
+            file.setLastModified(System.currentTimeMillis())
+            file.readBytes()
+        } else {
+            fetch(url)?.also { b ->
+                val tmp = File(dir, file.name + ".tmp")
+                tmp.writeBytes(b)
+                tmp.renameTo(file)
+                trim()
+            } ?: return null
+        }
+        return decode(bytes, width)
+    }
+
+    private fun fetch(url: String): ByteArray? {
+        val c = URL(url).openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 8_000
+            c.readTimeout = 15_000
+            c.setRequestProperty("User-Agent", "PrismTV-Android")
+            if (c.responseCode != 200) null else c.inputStream.use { it.readBytes() }
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    private fun decode(bytes: ByteArray, width: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= width) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        // logos keep their transparency; the rest could be RGB_565, but posters and backdrops show banding there
+        bitmap.prepareToDraw()
+        return bitmap
+    }
+
+    /** The disk cache kept under [DISK_BYTES]: the pictures least recently shown go first. */
+    private fun trim() {
+        val files = dir.listFiles()?.filter { it.isFile } ?: return
+        var total = files.sumOf { it.length() }
+        if (total <= DISK_BYTES) return
+        for (f in files.sortedBy { it.lastModified() }) {
+            if (total <= DISK_BYTES * 3 / 4) break
+            total -= f.length()
+            f.delete()
+        }
+    }
+
+    /**
+     * A made-up title's card: a gradient in its own colour (nothing fetched). A poster carries the name, as a real
+     * poster does; a wide card's name is the card's own words, so its picture has none.
+     */
+    private fun sample(what: String, width: Int): Bitmap {
+        val shape = what.substringBefore('/')
+        val n = what.substringAfter('/').toIntOrNull() ?: 0
+        val w = minOf(width, if (shape == "poster") 500 else 780)
+        val h = if (shape == "poster") w * 3 / 2 else w * 9 / 16
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val hue = (n * 47f) % 360f
+        val top = android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.55f, 0.62f))
+        val bottom = android.graphics.Color.HSVToColor(floatArrayOf((hue + 40f) % 360f, 0.75f, 0.22f))
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply { shader = LinearGradient(0f, 0f, w * 0.3f, h.toFloat(), top, bottom, Shader.TileMode.CLAMP) })
+        if (shape != "poster") return bitmap
+        val name = SampleFeed.title(n).title
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            textSize = w * 0.11f
+        }
+        val words = name.split(' ')
+        val lines = if (words.size > 1) listOf(words.dropLast(1).joinToString(" "), words.last()) else listOf(name)
+        val x = w * 0.08f
+        var y = h - w * 0.08f - (lines.size - 1) * text.textSize * 1.1f
+        for (line in lines) {
+            canvas.drawText(line, x, y, text)
+            y += text.textSize * 1.1f
+        }
+        return bitmap
+    }
+
+    private fun sha(text: String): String =
+        MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    private companion object {
+        const val SAMPLE = "sample:"
+        const val DISK_BYTES = 160L * 1024 * 1024
+        val WIDTHS = intArrayOf(240, 400, 640, 960, 1280, 1920)
+    }
+}

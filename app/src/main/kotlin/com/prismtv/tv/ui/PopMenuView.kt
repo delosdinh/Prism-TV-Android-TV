@@ -1,0 +1,164 @@
+package com.prismtv.tv.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Subject
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.prismtv.core.browse.MenuPlace
+import com.prismtv.core.looks.GlassLook
+import com.prismtv.core.looks.GlassRole
+import com.prismtv.design.components.PIcon
+import com.prismtv.design.components.PText
+import com.prismtv.design.glass.glass
+import com.prismtv.design.theme.LocalLook
+import com.prismtv.tv.menu.PopMenuModel
+
+/**
+ * Prism TV's own menu (the skin's DialogContextMenu.xml, 1080p px / 2): a glass panel 228 dp wide of the bar's glass,
+ * 6 dp of padding, rows 31 dp high with a symbol then the words, the focused row a pill of the menu's focus colour
+ * a little larger, a removing row in red (FF453A). The screen behind dims by 38 %. Under, over or beside the card that
+ * opened it ([MenuPlace]), else in the middle. It fades in and out in place (160 ms).
+ */
+@Composable
+fun PopMenuView(model: PopMenuModel) {
+    val look = LocalLook.current.glassLook
+    val pale = look == GlassLook.LIGHT
+    val ink = if (pale) Color(0xFF111114) else Color.White
+    // the skin's PTMenuFocus: a soft pill (black 22 % on Light's pale glass, else white or the Balanced lilac at 18 %)
+    val focus = when (look) {
+        GlassLook.LIGHT -> Color(0x38000000)
+        GlassLook.BALANCED -> Color(0x2EE6E7FF)
+        else -> Color(0x2EFFFFFF)
+    }
+    val rows = model.rows
+    val shown = minOf(rows.size, MenuPlace.MOST_ROWS)
+    val first = (model.at - shown + 1).coerceAtLeast(0).coerceAtMost((rows.size - shown).coerceAtLeast(0))
+    val head = if (model.heading.isNotEmpty()) HEAD_H else 0f
+    val note = model.note
+    val wide = if (note.isNotEmpty()) NOTE_W else if (model.wide) LIST_W else MenuPlace.MENU_W
+    val tall = MenuPlace.height(rows.size) + head
+    val place = model.place
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f))) {
+        val x = place?.x ?: ((MenuPlace.SCREEN_W - wide) / 2)
+        val y = when (place?.mode) {
+            MenuPlace.Mode.BELOW -> place.y
+            MenuPlace.Mode.ABOVE -> place.y - tall
+            MenuPlace.Mode.BESIDE -> place.y - tall / 2
+            null -> null
+        }
+        Box(
+            if (y != null) Modifier.offset(x = x.dp, y = y.dp) else Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier
+                    .width(wide.dp)
+                    .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true)
+                    .padding(MenuPlace.PAD.dp),
+            ) {
+                if (head > 0f) {
+                    PText(
+                        model.heading, 13.sp, FontWeight.Bold, ink,
+                        Modifier.fillMaxWidth().height(HEAD_H.dp).padding(horizontal = 12.dp, vertical = 7.dp), align = TextAlign.Start,
+                    )
+                }
+                if (note.isNotEmpty()) {
+                    PText(
+                        note, 12.5.sp, FontWeight.Normal, ink.copy(alpha = 0.88f),
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp), maxLines = 16, lineHeight = 17.sp,
+                    )
+                }
+                rows.drop(first).take(shown).forEachIndexed { j, r ->
+                    val on = first + j == model.at
+                    val grow by animateFloatAsState(if (on) 1.03f else 1f, tween(160), label = "menuRow")
+                    val colour = if (r.red) RED else ink
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(MenuPlace.ROW_H.dp)
+                            .graphicsLayer {
+                                scaleX = grow
+                                scaleY = grow
+                            }
+                            .then(if (on) Modifier.background(focus, RoundedCornerShape(50)) else Modifier)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val icon = symbolOf(r.symbol)
+                        if (icon != null) {
+                            PIcon(icon, colour, 15.dp)
+                            Spacer(Modifier.width(9.dp))
+                        }
+                        PText(r.words, 12.5.sp, FontWeight.Medium, colour, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val HEAD_H = 32f
+private const val NOTE_W = 440f
+
+/** A list of long lines (an Upcoming day's titles). */
+private const val LIST_W = 360f
+private val RED = Color(0xFFFF453A)
+
+/** The nearest of Google's Material Symbols that Compose ships, by the add-on's symbol names. */
+private fun symbolOf(name: String?): ImageVector? = when (name) {
+    "play_arrow" -> Icons.Rounded.PlayArrow
+    "replay" -> Icons.Rounded.Replay
+    "folder_open" -> Icons.Rounded.FolderOpen
+    "info" -> Icons.Rounded.Info
+    "notes" -> Icons.Rounded.Subject
+    "movie" -> Icons.Rounded.Movie
+    "bookmark_add" -> Icons.Rounded.BookmarkAdd
+    "do_not_disturb_on" -> Icons.Rounded.DoNotDisturbOn
+    "star" -> Icons.Rounded.Star
+    "visibility_off" -> Icons.Rounded.VisibilityOff
+    "history" -> Icons.Rounded.History
+    "check_circle" -> Icons.Rounded.CheckCircle
+    "radio_button_unchecked" -> Icons.Rounded.RadioButtonUnchecked
+    "done_all" -> Icons.Rounded.DoneAll
+    "tv" -> Icons.Rounded.Tv
+    "delete" -> Icons.Rounded.Delete
+    else -> null
+}

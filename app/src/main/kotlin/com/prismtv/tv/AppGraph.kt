@@ -1,0 +1,1582 @@
+package com.prismtv.tv
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.Browse
+import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.browse.Tmdb
+import com.prismtv.core.browse.TmdbFeed
+import com.prismtv.core.browse.TmdbKey
+import com.prismtv.core.browse.TmdbTrouble
+import com.prismtv.core.net.Cache
+import com.prismtv.core.net.Http
+import com.prismtv.core.settings.AndroidCatalogue
+import com.prismtv.core.settings.SettingsStore
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.core.accounts.Accounts
+import com.prismtv.core.accounts.Keep
+import com.prismtv.core.accounts.KeyCheck
+import com.prismtv.core.sync.MdblistSource
+import com.prismtv.core.sync.NuvioSource
+import com.prismtv.core.sync.SimklSource
+import com.prismtv.core.sync.StremioSource
+import com.prismtv.core.sync.TraktSource
+import com.prismtv.core.sync.WatchData
+import com.prismtv.core.sync.WatchRows
+import com.prismtv.core.net.HttpAnswer
+import com.prismtv.tv.accounts.AccountsModel
+import com.prismtv.tv.accounts.Worker
+import com.prismtv.tv.cc.ControlCentreModel
+import com.prismtv.tv.keyboard.KeyboardModel
+import com.prismtv.tv.title.TitleActions
+import com.prismtv.tv.title.TitleModel
+import com.prismtv.core.sync.LibraryCard
+import com.prismtv.core.sync.SyncWrites
+import com.prismtv.core.sync.WriteRef
+import com.prismtv.core.play.AddonSubtitles
+import com.prismtv.core.play.BoxCaps
+import com.prismtv.core.play.Engine
+import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.RateMatch
+import com.prismtv.core.play.ResolutionMatch
+import com.prismtv.core.play.Segments
+import com.prismtv.core.play.Progress
+import com.prismtv.core.sources.AddonLinks
+import com.prismtv.core.sources.Source
+import com.prismtv.core.sources.Sources
+import com.prismtv.core.stremio.Addon
+import com.prismtv.tv.player.PlayerModel
+import com.prismtv.tv.player.SampleEngine
+import com.prismtv.party.Local
+import com.prismtv.party.PartyTitle
+import com.prismtv.tv.party.PartyModel
+import com.prismtv.tv.party.PartyPage
+import com.prismtv.tv.sources.PlayItem
+import com.prismtv.tv.sources.SampleSources
+import com.prismtv.tv.sources.SourcesModel
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.CardMenus
+import com.prismtv.core.browse.CardState
+import com.prismtv.core.browse.MenuDo
+import com.prismtv.core.browse.MenuRow
+import com.prismtv.core.browse.HomeLayout
+import com.prismtv.core.browse.Title
+import com.prismtv.core.sync.HiddenRows
+import com.prismtv.core.sync.MediaRef
+import com.prismtv.tv.menu.CardSpot
+import com.prismtv.tv.menu.PopMenuModel
+import com.prismtv.tv.menu.PopRow
+import com.prismtv.core.browse.Link
+import com.prismtv.core.net.str
+import com.prismtv.tv.home.HomeModel
+import com.prismtv.tv.looks.LooksModel
+import com.prismtv.tv.samples.SamplesModel
+import com.prismtv.tv.settings.SettingsModel
+import com.prismtv.tv.settings.StepsKind
+import java.time.LocalTime
+
+/** What Prism TV asks of the box (the activity gives it; tests give a stand-in). */
+interface Platform : ControlCentreModel.Asks {
+    /** The Play edition: no Software update. */
+    val play: Boolean
+
+    /** The version installed (Settings › System › Check for updates shows it). */
+    val versionName: String
+
+    /**
+     * Looks for a newer Prism TV (GitHub edition); the answer comes back through [AppGraph.updateFound]. False when it
+     * does not look: the Play edition, or [automatic] on a test emulator (an offer would cover CI's pictures).
+     */
+    fun checkForUpdate(automatic: Boolean = false): Boolean
+
+    /** Installs the update just offered. */
+    fun installUpdate()
+
+    /** Leaves Prism TV (to the box's home). */
+    fun leave()
+
+    /** The box's video player (none in tests: nothing plays). */
+    val engine: Engine? get() = null
+
+    /** What this box and its TV can do (Settings › Playback adapts to it; the player's Auto choices follow it). */
+    val caps: BoxCaps get() = BoxCaps()
+
+    /**
+     * Match frame rate and Match resolution: asks the TV for the mode that suits the video ([rate] says when, [size]
+     * whether its resolution too); null as a video stops, when the mode goes back if the settings say so. True: the
+     * TV is switching.
+     */
+    fun screenFor(shape: Engine.Shape?, rate: RateMatch, size: Boolean): Boolean = false
+
+    /** A YouTube video in the box's YouTube app (trailers from YouTube). False when no app takes it. */
+    fun openYoutube(key: String): Boolean = false
+
+    /**
+     * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
+     * the launcher's widgets and Spotlight read. Blocking: called off the main thread.
+     */
+    fun publishCards(cards: LauncherCards) = Unit
+}
+
+/** What the launcher's widgets and Spotlight show from Prism TV. */
+data class LauncherCards(val continuing: List<Title>, val next: List<Title>, val recommended: List<Title>)
+
+/** The box's way to the web: requests, and where answers are kept. */
+class Web(val http: Http, val cache: Cache)
+
+/** No web (tests without one): every request answers nothing. */
+private object NoWeb : Http {
+    override fun get(url: String, headers: Map<String, String>) = HttpAnswer(0, "")
+}
+
+/** A newer version, waiting for a yes. */
+data class UpdateOffer(val versionName: String, val notes: String, val versionCode: Int = 0)
+
+/**
+ * Prism TV's parts, made once for the app's life: the settings, the look, and one small model per screen. Keys come
+ * in through [onKey]; each screen's model decides what a key does. Nothing here draws.
+ */
+class AppGraph(
+    val store: SettingsStore,
+    val platform: Platform,
+    minutesNow: () -> Int = { LocalTime.now().let { it.hour * 60 + it.minute } },
+    private val clockMs: () -> Long = System::currentTimeMillis,
+    /** Null (tests): Home shows the made-up titles. */
+    web: Web? = null,
+    /** Runs work off the main thread and comes back to it (the activity's scope; tests run it at once). */
+    private val background: (suspend () -> Unit) -> Unit = { f -> kotlinx.coroutines.runBlocking { f() } },
+    /** Waits (a sign-in's looks every few seconds); tests do not wait. */
+    private val pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    /** Nuvio's own public key, when one is built in (empty: only a self-hosted Nuvio server can be used). */
+    nuvioKey: String = "",
+) {
+    val looks = LooksModel(store, minutesNow)
+    val motion = FocusMotion()
+
+    var screen by mutableStateOf(Screen.HOME)
+        private set
+
+    /** A short line at the bottom of the screen (something not built yet, an update check's answer). */
+    var notice by mutableStateOf<String?>(null)
+        private set
+    var noticeTick by mutableIntStateOf(0)
+        private set
+
+    /** A newer version found by Software update, waiting for OK (install) or Back (not now). */
+    var offer by mutableStateOf<UpdateOffer?>(null)
+        private set
+
+    /** What Check for updates shows on its right after a look: checking, up to date, a version ready, or no answer. */
+    var updateStatus by mutableStateOf<String?>(null)
+        private set
+
+    /** The newer version last found (Check for updates offers it again without looking). */
+    private var found: UpdateOffer? = null
+
+    /** A newer version found by the automatic look, waiting for a quiet moment on Home. */
+    private var waiting: UpdateOffer? = null
+
+    /** The look in progress is the automatic one (it says nothing unless it finds something). */
+    private var automatic = false
+    private var lastAutoCheck = Long.MIN_VALUE
+
+    val settings = SettingsModel(
+        store,
+        runAction = ::runAction,
+        close = { screen = Screen.HOME },
+        hiddenRows = if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO) else emptySet(),
+        actionValue = {
+            when (it) {
+                AndroidCatalogue.SOFTWARE_UPDATE -> updateStatus ?: "Version ${platform.versionName}"
+                AndroidCatalogue.DISPLAY_CAPS -> platform.caps.shortHdr()
+                else -> null
+            }
+        },
+        caps = { platform.caps.answer(it) },
+    )
+
+    /**
+     * TMDb with the key of the profile in use (each person adds their own in Settings › Accounts; Trung, 9 Dec 2026:
+     * never one built into the app, and each profile its own). Until profiles come, the one profile's.
+     */
+    /** The web's kept answers (Settings › System › Clear cache empties them). */
+    private val webCache: com.prismtv.core.net.Cache? = web?.cache
+
+    val tmdb: Tmdb? = web?.let { Tmdb(it.http, ::tmdbKey, it.cache) }
+    private val browse: Browse? = tmdb?.let { Browse(it) }
+    private val tmdbFeed: TmdbFeed? = browse?.let { TmdbFeed(it) { id -> store[id] } }
+
+    /** Debug builds (CI's pictures, `prism.sample`): the made-up titles whatever the key. */
+    var sampleTitles = false
+        set(value) {
+            if (field == value) return
+            field = value
+            home.reload()
+        }
+
+    fun tmdbKey(): TmdbKey = TmdbKey(store[AndroidCatalogue.TMDB_KEY], store[AndroidCatalogue.TMDB_TOKEN]).normal()
+
+    init {
+        SampleFeed.layoutText = { store[HomeLayout.ID] }
+    }
+
+    private fun feed(): Feed = if (sampleTitles) SampleFeed else tmdbFeed ?: SampleFeed
+
+    /** What Home's titles depend on: when it changes, Home loads them again. */
+    private fun feedStamp(): String = (listOf(AndroidCatalogue.TMDB_KEY, AndroidCatalogue.TMDB_TOKEN) + FEED_SETTINGS).joinToString("|") { store[it] }
+    private var lastFeedStamp = ""
+
+    val home = HomeModel(
+        store,
+        motion,
+        openSettings = { openSettings() },
+        // Back on the bar and OK on the right capsule: Prism TV's own Control Centre, over Home (Trung, 9 Dec 2026:
+        // "it should open within the app", not the launcher's)
+        back = { openControlCentre() },
+        capsule = { openControlCentre() },
+        say = ::show,
+        feed = ::feed,
+        openTitle = { openTitle(it) },
+        openSearch = { openSearch() },
+        openPage = ::openPage,
+        playCard = ::playCard,
+        playSpot = { playSpot(it) },
+    )
+
+    /** Search, from the bar's last tab. Back returns to Home. */
+    val search = com.prismtv.tv.search.SearchModel(
+        motion, feed = ::feed, openTitle = { openTitle(it) }, close = { screen = Screen.HOME },
+        openResults = { text, found ->
+            leaving()
+            folder.openResults(text, found)
+            screen = Screen.FOLDER
+        },
+    )
+
+    /**
+     * OK on a bar tab that is a page, not rows: Upcoming opens its calendar. The hubs not built yet in the app say so.
+     * False for a tab with rows.
+     */
+    private fun openPage(id: String): Boolean = when (id) {
+        "upcoming" -> {
+            openUpcoming()
+            true
+        }
+        in LATER_HUBS -> {
+            show("${LATER_HUBS[id]} comes in a later step.")
+            true
+        }
+        else -> false
+    }
+
+    fun openSearch() {
+        search.open()
+        screen = Screen.SEARCH
+    }
+
+    /** A title's page, over Home, Search or a browse page. */
+    val title: TitleModel = TitleModel(
+        motion, say = ::show, feed = ::feed, close = ::browseBack, openPerson = { openTitle(it) }, play = { p, list -> play(p, list) },
+        watchParty = { party.start() },
+        actions = titleActions(),
+        trailer = { playTrailer(it) },
+    )
+
+    /** The Upcoming calendar (the bar's Upcoming tab): Back returns to Home, Back from a title's page to the calendar. */
+    val upcoming = com.prismtv.tv.upcoming.UpcomingModel(
+        motion,
+        gather = { upcomingCards() },
+        openTitle = { openTitle(it) },
+        dayList = { heading, rows -> pop.show(rows.map { (words, run) -> PopRow.of(words, run) }, heading = heading, wide = true) },
+        close = { screen = Screen.HOME },
+        background = background,
+    )
+
+    /** Edit Home (Settings › Home › Edit Home rows): Back returns to Settings. */
+    val editHome = com.prismtv.tv.edit.EditHomeModel(
+        store, motion,
+        menu = { rows, heading, at -> pop.show(rows, heading = heading, at = at) },
+        changed = { settingsChanged() },
+        close = { screen = Screen.SETTINGS },
+    )
+
+    fun openEditBar() {
+        editHome.openBar()
+        screen = Screen.EDIT_HOME
+    }
+
+    fun openEditHome(hub: String? = null) {
+        editHome.open(hub)
+        screen = Screen.EDIT_HOME
+    }
+
+    fun openUpcoming() {
+        trail.clear()
+        browseFrom = Screen.HOME
+        upcoming.open()
+        screen = Screen.UPCOMING
+    }
+
+    /**
+     * The calendar's titles (upcoming.gather): the made-up ones in debug pictures; nothing without a TMDb key; else
+     * the shows you watch and the watchlist, asked of TMDb.
+     */
+    private suspend fun upcomingCards(): List<com.prismtv.core.sync.UpcomingCard> {
+        if (sampleTitles) return sampleUpcoming()
+        val b = browse ?: return emptyList()
+        if (tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return emptyList()
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.prismtv.core.sync.Upcoming(watchData, b, watchlist = { runCatching { writes.readWatchlist() }.getOrNull() ?: watchlistKeys }).gather()
+        }
+    }
+
+    private fun sampleUpcoming(): List<com.prismtv.core.sync.UpcomingCard> {
+        val day = java.time.LocalDate.now()
+        val airs = listOf("S2 E5", "S1 E1 · Coming Soon", "Film", "S4 E1 · New Season", "S3 E9", "Film", "S1 E3", "S2 E2", "Film", "S5 E6", "S1 E8", "S2 E1 · New Season")
+        val gaps = listOf(0L, 0L, 1L, 2L, 2L, 2L, 2L, 3L, 6L, 9L, 15L, 34L)
+        return com.prismtv.core.sync.UpcomingCalendar.sorted(
+            gaps.mapIndexed { i, g -> com.prismtv.core.sync.UpcomingCard(SampleFeed.title(i), day.plusDays(g).toString(), airs[i]) },
+        )
+    }
+
+    /** A browse page: a genre's, a streaming service's, a collection's or a person's. */
+    val folder = com.prismtv.tv.folder.FolderModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = ::browseBack)
+
+    /**
+     * The pages to come back to, last first: a title's page and the browse pages open one another (a film's cast
+     * opens a person, a person's film its page, and so on), and Back walks back along them to where it began.
+     */
+    private val trail = ArrayList<() -> Unit>()
+
+    /** Where the trail began: Home or Search. */
+    private var browseFrom = Screen.HOME
+
+    private fun leaving() {
+        when (screen) {
+            Screen.TITLE -> title.keep().let { k -> trail += { title.restore(k); screen = Screen.TITLE } }
+            Screen.FOLDER -> folder.keep().let { k -> trail += { folder.restore(k); screen = Screen.FOLDER } }
+            Screen.UPCOMING -> trail += { screen = Screen.UPCOMING }
+            else -> {
+                trail.clear()
+                browseFrom = if (screen == Screen.SEARCH) Screen.SEARCH else Screen.HOME
+            }
+        }
+        if (trail.size > MAX_TRAIL) trail.removeAt(0)
+    }
+
+    private fun browseBack() {
+        if (trail.isEmpty()) screen = browseFrom else trail.removeAt(trail.size - 1)()
+    }
+
+    /**
+     * Play from a Home card: a film, or an episode (Continue Watching and Next Episodes), from where it was stopped
+     * (the add-on's play link with resume). Needs the title's IMDb id (the add-ons ask by it): a card without one
+     * opens its page instead.
+     */
+    private fun playCard(t: Title): Boolean {
+        if (t.imdb.isEmpty() || t.kind !in setOf(Kind.MOVIE, Kind.EPISODE)) return false
+        val item = if (t.kind == Kind.EPISODE) {
+            PlayItem(
+                t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = ""),
+                season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = t.progress.toDouble(),
+            )
+        } else {
+            PlayItem(t.copy(progress = 0, subtitle = ""), resumePercent = t.progress.toDouble())
+        }
+        if (!item.isEpisode && t.kind == Kind.EPISODE) return false
+        leaving()
+        play(item, list = false)
+        return true
+    }
+
+    /** OK on a card or More Info: a film's or a show's page (an episode opens its show's), a browse page or a person's. */
+    fun openTitle(t: Title) {
+        val page = when (t.kind) {
+            Kind.MOVIE, Kind.TV -> t
+            Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
+            else -> null
+        }
+        if ((t.kind == Kind.FOLDER && t.folder != null) || (t.kind == Kind.PERSON && t.tmdb != 0)) {
+            leaving()
+            folder.open(t)
+            screen = Screen.FOLDER
+            return
+        }
+        if (page == null) return
+        leaving()
+        title.open(page)
+        screen = Screen.TITLE
+    }
+
+    val samples = SamplesModel(close = { screen = Screen.HOME })
+
+    /** The keyboard, over whichever page asked for text. */
+    val keyboard = KeyboardModel(motion)
+
+    /**
+     * Android's keyboard types into every keyboard (Trung's pick, 9 Dec 2026), Prism TV's own keys only where the box
+     * has none. MainActivity sets it.
+     */
+    var systemKeyboard: Boolean = false
+        set(value) {
+            field = value
+            keyboard.system = value
+            search.keys.system = value
+        }
+
+    /**
+     * The keyboard being typed into now (the one over a page, or Search's own while its focus is on it), for
+     * Android's text box behind it.
+     */
+    val typing: KeyboardModel?
+        get() = when {
+            keyboard.isOpen -> keyboard
+            screen == Screen.SEARCH && search.keys.isOpen && !search.inResults && search.suggestAt < 0 -> search.keys
+            else -> null
+        }
+
+    /** Every account and key of the profile in use (until profiles come, the one profile's settings). */
+    val accountsData = Accounts(web?.http ?: NoWeb, Keep({ store[it] }, { id, v -> store[id] = v }), nuvioKey, platform.versionName)
+
+    private val worker = object : Worker {
+        override fun launch(block: suspend Worker.() -> Unit) = background { block() }
+        override suspend fun <T> io(job: () -> T): T = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { job() }
+        override suspend fun pause(ms: Long) = this@AppGraph.pause(ms)
+    }
+
+    /** Settings › Accounts › Accounts and sync: the add-on's Accounts page. Back returns to Settings. */
+    val accounts = AccountsModel(
+        store,
+        motion,
+        say = ::show,
+        type = { keyboard.open(it) },
+        checkTmdb = { answer ->
+            val t = tmdb
+            if (t == null) {
+                answer(TmdbTrouble.OFFLINE)
+            } else {
+                background {
+                    val trouble = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { t.check() }
+                    answer(trouble)
+                    if (trouble == null) home.reload()
+                }
+            }
+        },
+        close = { screen = Screen.SETTINGS },
+        accounts = accountsData,
+        worker = worker,
+    )
+
+    /** The add-ons asked for streams: typed on the Add-ons card, then Nuvio's and Stremio's. */
+    private val addonLinks = AddonLinks(accountsData)
+
+    /** Where each title was stopped, and the trackers told what plays. */
+    val progress = Progress(accountsData.keep, accountsData)
+
+    /** The add-ons' manifests, read once while the app runs. */
+    private val manifests = HashMap<String, Addon>()
+    private val http: Http = web?.http ?: NoWeb
+
+    /** Where TheIntroDB's answers are kept (the web's cache; in memory without one). */
+    private val segmentCache: com.prismtv.core.net.Cache = web?.cache ?: com.prismtv.core.net.MemoryCache()
+
+    /**
+     * What was watched and where things were stopped (the add-on's library.py): from the Sync page's main source,
+     * one account or every signed-in one combined (Trakt, Simkl, Nuvio, MDBList, Stremio), and this box's own places.
+     */
+    val watchData = WatchData(
+        accountsData.sync,
+        mapOf(
+            "trakt" to TraktSource(http, accountsData.trakt),
+            "simkl" to SimklSource(http, accountsData.simkl),
+            "mdblist" to MdblistSource(http) { accountsData.keep[KeyCheck.MDBLIST] },
+            "nuvio" to NuvioSource(http, accountsData.nuvio, ::imdbToTmdb),
+            "stremio" to StremioSource(http, accountsData.stremio, ::imdbToTmdb, web?.cache),
+        ),
+        web?.cache ?: com.prismtv.core.net.MemoryCache(),
+        local = progress::places,
+        clock = clockMs,
+    )
+
+    private fun imdbToTmdb(imdb: String): Int? = tmdb?.findImdb(imdb)?.second
+
+    /** Writes to your accounts: watched marks, the watchlist, your rating (the add-on's SyncHub writes). */
+    private val writes = SyncWrites(accountsData, toTmdb = ::imdbToTmdb, toImdb = { kind, id ->
+        browse?.let { b -> kotlinx.coroutines.runBlocking { runCatching { b.details(if (kind == "movie") Kind.MOVIE else Kind.TV, id)?.imdb }.getOrNull() } }
+    }, clock = clockMs)
+
+    /** What's on the watchlist ("movie:603", "tv:1399"), as last read; read again when over half an hour old. */
+    private var watchlistKeys by mutableStateOf<Set<String>>(emptySet())
+    private var watchlistRead = Long.MIN_VALUE / 2
+
+    private fun refreshWatchlist(force: Boolean = false) {
+        if (!force && clockMs() - watchlistRead < WATCHLIST_TTL) return
+        if (writes.watchlistTargets().isEmpty()) return
+        watchlistRead = clockMs()
+        background {
+            val keys = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { writes.readWatchlist() }.getOrNull() }
+            if (keys != null) watchlistKeys = keys
+        }
+    }
+
+    private fun writeRef(t: Title) = WriteRef(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb, t.imdb, title = t.title)
+
+    private fun names(ids: List<String>) = ids.sorted().joinToString(", ") { SyncWrites.NAMES[it] ?: it }
+
+    /** The title page's Add to Watchlist, Rate and Mark as watched (watchlist.change, ratings_mine, actions.mark). */
+    private fun titleActions() = object : TitleActions {
+        override fun listed(t: Title) = SyncWrites.key(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb) in watchlistKeys
+
+        override fun list(t: Title, on: Boolean) {
+            val targets = writes.watchlistTargets()
+            if (targets.isEmpty()) {
+                show("Sign in to Trakt, Simkl, MDBList or Nuvio and send to it (Settings › Accounts › Sync) to keep a watchlist.")
+                return
+            }
+            val key = SyncWrites.key(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb)
+            val before = watchlistKeys
+            watchlistKeys = if (on) before + key else before - key
+            background {
+                val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    writes.watchlist(writeRef(t), on, LibraryCard(t.title, t.poster, t.fanart, t.plot, t.year, t.genres))
+                }
+                if (failed.size == targets.size) {
+                    watchlistKeys = before
+                    show("Watchlist not changed (${names(failed)} didn’t answer).")
+                } else {
+                    show((if (on) "Added to Watchlist" else "Removed from Watchlist") + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
+                    home.reload()
+                }
+            }
+        }
+
+        override fun canRate() = writes.ratingTargets().isNotEmpty()
+
+        override fun rating(t: Title): Int = accountsData.keep.json(MY_RATINGS)[SyncWrites.key(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb)].str.toIntOrNull() ?: 0
+
+        override fun rate(t: Title, rating: Int) {
+            val targets = writes.ratingTargets()
+            if (targets.isEmpty()) {
+                show("Sign in to Trakt, Simkl or MDBList to rate.")
+                return
+            }
+            background {
+                val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.rate(writeRef(t), rating.takeIf { it > 0 }) }
+                val went = targets - failed.toSet()
+                if (went.isEmpty()) {
+                    show("The rating couldn’t be sent (${names(failed)}).")
+                    return@background
+                }
+                val key = SyncWrites.key(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb)
+                val all = accountsData.keep.json(MY_RATINGS).mapValues { it.value.str }.toMutableMap<String, Any?>()
+                if (rating > 0) all[key] = rating.toString() else all.remove(key)
+                accountsData.keep.putJson(MY_RATINGS, all)
+                val to = went.sorted().joinToString(" and ") { SyncWrites.NAMES[it] ?: it }
+                show((if (rating > 0) "Rated $rating on $to" else "Rating removed from $to") + if (failed.isNotEmpty()) " (not ${names(failed)})" else "")
+                title.refresh()
+            }
+        }
+
+        override fun seen(t: Title, answer: (Boolean) -> Unit) {
+            refreshWatchlist()
+            if (watchData.source == null) return
+            background {
+                val seen = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { watchData.watched().has(com.prismtv.core.sync.MediaRef.movie(mapOf("tmdb" to t.tmdb))!!) }.getOrDefault(false)
+                }
+                answer(seen)
+            }
+        }
+
+        override fun target(t: Title, answer: (com.prismtv.core.sync.PlayTarget?, com.prismtv.core.sync.EpisodeMarks) -> Unit) {
+            val rows = watchRows ?: return
+            if (t.tmdb == 0 || t.kind !in setOf(Kind.MOVIE, Kind.TV)) return
+            background {
+                val (aim, marks) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        if (t.kind == Kind.MOVIE) rows.movieTarget(t.tmdb) to com.prismtv.core.sync.EpisodeMarks()
+                        else rows.showTarget(t.tmdb) to rows.episodeMarks(t.tmdb)
+                    }.getOrDefault(null to com.prismtv.core.sync.EpisodeMarks())
+                }
+                answer(aim, marks)
+            }
+        }
+
+        override fun markWatched(t: Title, on: Boolean) {
+            val targets = writes.targets()
+            if (targets.isEmpty()) {
+                show("Choose an account to send to first (Settings › Accounts › Sync).")
+                return
+            }
+            background {
+                val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.watched(listOf(writeRef(t)), on) }
+                listOfNotNull(MediaRef.movie(mapOf("tmdb" to t.tmdb))).let { watchData.marked(it, on) }
+                show((if (on) "Marked as watched" else "Marked as unwatched") + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
+                title.refreshTarget()
+                home.refresh()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------- card menus
+
+    /** Prism TV's own menus: a card's long-press menu and the short lists it leads to. */
+    val pop = PopMenuModel(motion)
+
+    /** Where the focused card is on the screen (the cards say as they are laid out), for its menu to open by it. */
+    val cardSpot = CardSpot()
+
+    /** Title page's and the menus' writes to the accounts. */
+    private val cardActions: TitleActions by lazy { titleActions() }
+
+    /** The card in focus that a long press of OK would open a menu for, and whether it is a page's (a title's). */
+    private fun heldCard(): Pair<Title, Boolean>? = when (screen) {
+        Screen.HOME -> home.held()?.let { it to false }
+        Screen.FOLDER -> folder.held()?.let { it to false }
+        Screen.SEARCH -> search.held()?.let { it to false }
+        Screen.TITLE -> title.held()?.let { it to true }
+        else -> null
+    }?.takeIf { (t, _) -> t.kind == Kind.MOVIE || t.kind == Kind.TV || t.kind == Kind.EPISODE }
+
+    /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
+    fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null)
+
+    /**
+     * OK held (550 ms, the launcher's long press): the card's menu, as the add-on's (kodi_items.py on Home's and the
+     * browse pages' cards, windows.card_menu on a title's episodes and More Like This). False when nothing in focus has
+     * one: OK then does what it always does.
+     */
+    fun onHold(): Boolean {
+        if (screen == Screen.EDIT_HOME && !pop.isOpen) {
+            editHome.onHold()
+            return true
+        }
+        val (t, page) = heldCard() ?: return false
+        val state = cardState(t)
+        val rows = if (page) {
+            CardMenus.page(t, state, synopsis = t.kind == Kind.EPISODE && t.plot.length > SYNOPSIS_CUT)
+        } else {
+            CardMenus.home(t, state)
+        }
+        if (rows.isEmpty()) return false
+        pop.show(rows.map { r -> PopRow(r.words, r.symbol, r.red) { runCardRow(t, r, page) } }, cardSpot.place(rows.size))
+        return true
+    }
+
+    /** What a card's menu needs to know: watched (the kept history), on the watchlist, rated. */
+    private fun cardState(t: Title): CardState {
+        val ratingOf = if (t.kind == Kind.EPISODE) t.copy(kind = Kind.TV) else t
+        val watched = runCatching {
+            val ref = refOf(t) ?: return@runCatching false
+            watchData.keptWatched().has(ref)
+        }.getOrDefault(false)
+        return CardState(
+            watched = watched,
+            listed = t.kind != Kind.EPISODE && cardActions.listed(t),
+            canRate = cardActions.canRate(),
+            rating = cardActions.rating(ratingOf),
+            trailer = t.tmdb != 0,
+        )
+    }
+
+    /** A film's or an episode's place in the watch history. */
+    private fun refOf(t: Title): MediaRef? = when (t.kind) {
+        Kind.MOVIE -> MediaRef.movie(mapOf("tmdb" to t.tmdb))
+        Kind.EPISODE -> MediaRef.ep(mapOf("tmdb" to t.tmdb), t.season, t.episode)
+        else -> null
+    }
+
+    /** The show an episode belongs to, as a title's page and the writes take it. */
+    private fun showOf(t: Title): Title =
+        if (t.kind != Kind.EPISODE) t else t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = "", hide = null)
+
+    private fun runCardRow(t: Title, r: MenuRow, page: Boolean) {
+        when (r.does) {
+            MenuDo.PLAY -> cardPlay(t, list = false, fromStart = false)
+            MenuDo.RESUME -> cardPlay(t, list = false, fromStart = false)
+            MenuDo.CHOOSE -> cardPlay(t, list = true, fromStart = false)
+            MenuDo.RESTART -> cardPlay(t, list = false, fromStart = true)
+            MenuDo.DETAILS, MenuDo.GO_TO_SHOW -> if (page && t.kind != Kind.EPISODE) title.open(t, over = true) else openTitle(t)
+            MenuDo.SYNOPSIS -> pop.show(listOf(PopRow("Done") {}), heading = "E${t.episode} · ${t.title}", note = t.plot)
+            MenuDo.TRAILER -> playTrailer(showOf(t))
+            MenuDo.WATCHLIST_ADD -> cardActions.list(t, true)
+            MenuDo.WATCHLIST_REMOVE -> cardActions.list(t, false)
+            MenuDo.RATE -> rateMenu(showOf(t))
+            MenuDo.WATCHED -> markMany(listOf(t), true)
+            MenuDo.UNWATCHED -> markMany(listOf(t), false)
+            MenuDo.SEASON_WATCHED -> seasonOf(t, page) { eps -> markMany(CardMenus.aired(eps, today()), true, "Season ${t.season} marked as watched") }
+            MenuDo.EARLIER_WATCHED -> markMany(CardMenus.aired(title.episodesBefore(), today()), true, "Earlier episodes marked as watched")
+            MenuDo.HIDE -> t.hide?.let { h ->
+                hiddenRows.hide(h)
+                show(if (h.row == "continue") "Removed from Continue Watching" else "Removed from Next Episodes")
+                background { home.refresh() }
+                publishCards()
+            }
+        }
+    }
+
+    private fun today(): String = java.time.LocalDate.now().toString()
+
+    private val trailers by lazy { com.prismtv.core.play.TrailerFinder(web?.http ?: NoWeb) }
+    private var trailerAsk = 0
+
+    /**
+     * A title's trailer (an episode's is its show's): from IMDb in Prism TV's player, or from YouTube in the box's
+     * YouTube app, as Settings › Playback › Trailers from says (trailers.lookup).
+     */
+    fun playTrailer(t: Title) {
+        val title = showOf(t)
+        val ask = ++trailerAsk
+        val from = store["trailer_from"]
+        show("Finding the trailer…")
+        background {
+            if (com.prismtv.core.play.Trailers.fromYoutube(from)) {
+                val key = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { com.prismtv.core.play.Trailers.youtubeKey(tmdb?.videos(title.kind, title.tmdb)) }.getOrDefault("")
+                }
+                if (ask != trailerAsk) return@background
+                when {
+                    key.isEmpty() -> show("No trailer found.")
+                    !platform.openYoutube(key) -> show("Trailers from YouTube need the YouTube app on this box.")
+                }
+                return@background
+            }
+            val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val imdb = title.imdb.ifEmpty { feed().details(title)?.imdb.orEmpty() }
+                    trailers.find(imdb, com.prismtv.core.play.Trailers.maxHeight(from))
+                }.getOrNull()
+            }
+            if (ask != trailerAsk) return@background
+            if (url == null) {
+                show("No trailer found.")
+                return@background
+            }
+            playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
+            screen = Screen.PLAYER
+            player.startTrailer(PlayItem(title.copy(progress = 0, subtitle = "", hide = null)), url)
+        }
+    }
+
+    /**
+     * Play from a card's menu: as Play on its page (the source list, or the first source as Settings › Playback says),
+     * from where it was stopped unless [fromStart]; [list]: Choose a source.
+     */
+    private fun cardPlay(t: Title, list: Boolean, fromStart: Boolean) {
+        val resume = if (fromStart) 0.0 else t.progress.toDouble()
+        val item = when (t.kind) {
+            Kind.EPISODE -> PlayItem(showOf(t), season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = resume, fromStart = fromStart)
+            Kind.MOVIE -> PlayItem(t.copy(progress = 0, subtitle = "", hide = null), resumePercent = resume, fromStart = fromStart)
+            else -> return
+        }
+        if (screen != Screen.TITLE) leaving()
+        play(item, list)
+    }
+
+    /**
+     * Spotlight's Play, as Play on the title's page (TitleWindow._setup_movie / _setup_show): a film from where it was
+     * stopped; a show's part-watched episode, else the next after the last watched, else S1 E1.
+     */
+    private fun playSpot(t: Title) {
+        if (t.kind != Kind.MOVIE && t.kind != Kind.TV) {
+            openTitle(t)
+            return
+        }
+        val rows = watchRows
+        background {
+            val aim = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    when {
+                        rows == null || t.tmdb == 0 -> null
+                        t.kind == Kind.MOVIE -> rows.movieTarget(t.tmdb)
+                        else -> rows.showTarget(t.tmdb)
+                    }
+                }.getOrNull()
+            }
+            val plain = t.copy(progress = 0, subtitle = "", hide = null)
+            if (t.kind == Kind.MOVIE) {
+                leaving()
+                play(PlayItem(plain, resumePercent = aim?.percent ?: 0.0), false)
+                return@background
+            }
+            val s = aim?.season ?: 1
+            val n = aim?.episode ?: 1
+            val ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { feed().episodes(plain, s).firstOrNull { it.episode == n } }.getOrNull()
+            }
+            leaving()
+            play(PlayItem(plain, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = aim?.percent ?: 0.0), false)
+        }
+    }
+
+    /** The list of ten ratings for a film or a show (ratings_mine.ask), Remove my rating last when there is one. */
+    private fun rateMenu(t: Title) {
+        val now = cardActions.rating(t)
+        val rows = (10 downTo 1).map { n -> PopRow("$n · ${TitleModel.rateWords(n)}", if (n == now) "check_circle" else null) { cardActions.rate(t, n) } } +
+            listOfNotNull(PopRow.of("Remove my rating") { cardActions.rate(t, 0) }.takeIf { now > 0 })
+        pop.show(rows, heading = "Rate ${t.title}", at = if (now > 0) 10 - now else 0)
+    }
+
+    /** An episode's season (on its page, the episodes on show; elsewhere asked of TMDb), then [then] with them. */
+    private fun seasonOf(t: Title, page: Boolean, then: (List<Title>) -> Unit) {
+        val s = t.season ?: return
+        if (page && title.season == s && title.episodes.isNotEmpty()) {
+            then(title.episodes)
+            return
+        }
+        background {
+            val eps = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { feed().episodes(showOf(t), s) }.getOrDefault(emptyList())
+            }
+            if (eps.isEmpty()) show("Season $s couldn’t be read.") else then(eps)
+        }
+    }
+
+    /**
+     * Mark films or episodes watched or unwatched (actions.mark and mark_many): to every account the Sync page sends to,
+     * and at once in the kept history; Home's rows follow.
+     */
+    private fun markMany(titles: List<Title>, on: Boolean, done: String? = null) {
+        if (titles.isEmpty()) {
+            show("Nothing to mark: none of those episodes has aired yet.")
+            return
+        }
+        val targets = writes.targets()
+        if (targets.isEmpty()) {
+            show("Choose an account to send to first (Settings › Accounts › Sync).")
+            return
+        }
+        val refs = titles.map { t ->
+            if (t.kind == Kind.EPISODE) WriteRef("episode", t.tmdb, t.imdb, t.season, t.episode, t.showTitle.ifEmpty { t.title }) else writeRef(t)
+        }
+        background {
+            val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.watched(refs, on) }
+            if (failed.size == targets.size) {
+                show("Not marked (${names(failed)} didn’t answer).")
+                return@background
+            }
+            watchData.marked(titles.mapNotNull(::refOf), on)
+            val words = done ?: if (on) "Marked as watched" else "Marked as unwatched"
+            show(words + if (failed.isNotEmpty()) " (not sent to ${names(failed)})" else "")
+            if (screen == Screen.TITLE) {
+                title.refresh()
+                title.refreshTarget()
+            }
+            home.refresh()
+            publishCards()
+        }
+    }
+
+    /** Titles removed by hand from Continue Watching and Next Episodes (a card's menu). */
+    private val hiddenRows = HiddenRows(accountsData.keep)
+
+    /** Continue Watching, Next Episodes and Recently Watched, as Home's rows take them. */
+    private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it, hidden = { hiddenRows.snapshot() }) }
+
+    /** What the watch rows depend on (the main source, who is signed in): when it changes, Home's rows follow. */
+    private fun watchStamp(): String = watchData.source + "|" + accountsData.sync.rows().joinToString(",") { "${it.id}:${it.read}" }
+    private var lastWatchStamp = ""
+
+    init {
+        tmdbFeed?.own = { id -> watchRows?.load(id) }
+        // an account brought news behind a kept copy, or something stopped playing here: the rows load again in place
+        watchData.onRefreshed = {
+            background { home.refresh() }
+            publishCards()
+        }
+        progress.stopped = { p, percent ->
+            watchData.stopped(p.ref, percent)
+            background { home.refresh() }
+            publishCards()
+        }
+    }
+
+    private var lastPublish = Long.MIN_VALUE / 2
+    private val publishing = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Continue Watching, Next Episodes and Recommended for the launcher (his ask, 9 Dec 2026: Prism TV in the
+     * launcher's widgets and Spotlight): when what you watch changes, when the app leaves the screen, and every
+     * quarter of an hour while it is open. Recommended is "because you watched", else what's trending.
+     */
+    fun publishCards() {
+        val rows = watchRows ?: return
+        val b = browse ?: return
+        if (sampleTitles || tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return
+        if (!publishing.compareAndSet(false, true)) return
+        lastPublish = clockMs()
+        background {
+            try {
+                val cards = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    LauncherCards(
+                        continuing = runCatching { rows.continueAll() }.getOrDefault(emptyList()),
+                        next = runCatching { rows.nextUp() }.getOrDefault(emptyList()),
+                        recommended = runCatching { rows.recommended(limit = 20).ifEmpty { b.trending("all").take(20) } }.getOrDefault(emptyList()),
+                    )
+                }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { platform.publishCards(cards) } }
+            } finally {
+                publishing.set(false)
+            }
+        }
+    }
+
+    /**
+     * A Prism TV link from the launcher's cards: plays a film or an episode from where it was stopped, or opens a
+     * title's page. False when it isn't one.
+     */
+    fun openLink(text: String?): Boolean {
+        val link = Link.parse(text) ?: return false
+        val b = browse ?: return false
+        background {
+            val page = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                b.details(if (link.kind == Kind.MOVIE) Kind.MOVIE else Kind.TV, link.tmdb)
+            }
+            if (page == null) {
+                show("Couldn’t open that title. Check the TMDb key in Settings › Accounts.")
+                return@background
+            }
+            if (player.item != null) player.stopAndClose(keepPlace = true)
+            screen = Screen.HOME
+            when {
+                !link.play -> openTitle(page)
+                link.kind == Kind.MOVIE -> {
+                    leaving()
+                    play(PlayItem(page, resumePercent = link.percent), list = false)
+                }
+                else -> {
+                    val ep = b.episodes(page, link.season ?: 1).firstOrNull { it.episode == link.episode }
+                    leaving()
+                    play(PlayItem(page, link.season, link.episode, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = link.percent), list = false)
+                }
+            }
+        }
+        return true
+    }
+
+    /**
+     * The add-ons' answers, without what Settings › Sources leaves out: cinema recordings (Hide cinema recordings),
+     * Dolby Vision (Hide Dolby Vision sources: a TV that can't show it) and sources under the Minimum quality.
+     */
+    private fun findSources(links: List<String>, p: PlayItem): List<Sources.Found> {
+        val found = Sources.find(http, links, p.type, p.title.imdb, p.season, p.episode, manifests)
+        val noCam = store.bool("hide_cam")
+        val noDv = store.bool("hide_dv")
+        val least = when (store["min_quality"]) {
+            "720p" -> 720
+            "1080p" -> 1080
+            "4k" -> 2160
+            else -> 0
+        }
+        return found.map { f ->
+            f.copy(sources = f.sources.filter { s -> !(noCam && s.cam) && !(noDv && s.dv) && (least == 0 || s.resolution >= least) })
+        }
+    }
+
+    /** Servers that didn't answer lately (15 minutes) and files found not cached lately (6 hours): host or file -> until. */
+    private val silentHosts = HashMap<String, Long>()
+    private val notReady = HashMap<String, Long>()
+
+    /** Where the version played last is kept: per show (the next episode plays the same kind), or per film. */
+    private fun rememberKey(p: PlayItem) = if (p.isEpisode || p.title.kind == Kind.TV) "remember_tv_${p.title.tmdb}" else "remember_movie_${p.title.tmdb}"
+
+    private fun remembered(p: PlayItem): Sources.Remembered? {
+        val o = accountsData.keep.json(rememberKey(p))
+        if (o.isEmpty()) return null
+        val profile = o.filterKeys { it.startsWith("p_") }.map { (k, v) -> k.removePrefix("p_") to v.str }.toMap()
+        return Sources.Remembered(o["filename"].str, o["binge_group"].str, profile)
+    }
+
+    /** Kept after a source starts playing: the next episode (or the film again) prefers it. */
+    fun rememberSource(p: PlayItem, s: Source) {
+        val r = Sources.remember(s)
+        accountsData.keep.putJson(rememberKey(p), mapOf("filename" to r.filename, "binge_group" to r.bingeGroup) + r.profile.mapKeys { "p_" + it.key })
+    }
+
+    /** The second language when its sources come straight after the top pick (Settings › Languages), else null. */
+    private fun secondFirst(): String? {
+        val second = store["lang_second"]
+        return if (second.isEmpty() || second == "none" || store["lang_second_first"] == "false") null else second
+    }
+
+    /** The add-on's order (player._play): failed servers and not-ready files marked, the last version first, sorted. */
+    private fun orderSources(p: PlayItem, list: List<Source>): List<Source> {
+        val now = clockMs()
+        silentHosts.values.removeAll { it < now }
+        notReady.values.removeAll { it < now }
+        val marked = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
+        return Sources.arrange(Sources.preferRemembered(marked, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
+    }
+
+    /** A source whose server didn't answer: last in the list for 15 minutes. */
+    fun sourceSilent(s: Source) {
+        Sources.hostOf(s.stream.url).takeIf { it.isNotEmpty() }?.let { silentHosts[it] = clockMs() + 15 * 60_000L }
+    }
+
+    /** A source the debrid service hasn't got yet (its "downloading" clip played): not cached for 6 hours. */
+    fun sourceNotReady(s: Source) {
+        Sources.fileMark(s).takeIf { it.isNotEmpty() }?.let { notReady[it] = clockMs() + 6 * 3_600_000L }
+    }
+
+    /** The source list, over the title's page. */
+    val sources = SourcesModel(
+        motion,
+        worker,
+        links = { addonLinks.forStreams() },
+        find = ::findSources,
+        play = { p, list, at -> startPlaying(p, list, at, fallBack = false, from = Screen.SOURCES) },
+        close = { screen = sourcesFrom },
+        order = ::orderSources,
+        sort = { store["source_sort"].ifEmpty { "recommended" } },
+        setSort = { store["source_sort"] = it },
+    )
+
+    /** Where Back from the source list goes: the title's page, or Home (a Continue Watching card). */
+    private var sourcesFrom = Screen.TITLE
+
+    /** Where Back from the player goes: the source list, or the title's page (Play the first source). */
+    private var playerFrom = Screen.TITLE
+
+    val player: PlayerModel = PlayerModel(
+        worker,
+        engine = { sampleEngine ?: platform.engine },
+        progress = { progress },
+        say = ::show,
+        failed = { p, list, s ->
+            if (sources.item != p) sources.open(p, given = list)
+            sources.reopenAfter(s)
+            screen = Screen.SOURCES
+        },
+        close = {
+            sampleEngine = null
+            screen = playerFrom
+        },
+        clock = clockMs,
+        played = ::rememberSource,
+        notReady = ::sourceNotReady,
+        setup = { p -> PlayerSetup.from(store.reader(), platform.caps, p.title.language) },
+        screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
+        streams = { p, list, s ->
+            if (sources.item != p) sources.open(p, given = list)
+            sources.reopenAt(s)
+            sourcesFrom = playerFrom.takeIf { it != Screen.SOURCES } ?: sourcesFrom
+            screen = Screen.SOURCES
+        },
+        hideAfterMs = { (store["osd_hide_secs"].toLongOrNull() ?: 5L) * 1000 },
+        setting = { store[it] },
+        nextEpisode = { p -> if (sampleEngine != null) SampleEngine.next.takeIf { p == SampleEngine.item } else nextEpisode(p) },
+        playNext = { next -> play(next, list = false, auto = true) },
+        subtitlesFor = { p -> if (sampleEngine != null) emptyList() else addonSubtitles(p) },
+        segmentsOf = { p, length ->
+            val film = !p.isEpisode
+            if (sampleEngine != null) {
+                SampleEngine.segments
+            } else {
+                Segments.params(p.title.tmdb, p.title.imdb, p.season, p.episode, film, length)?.let { q ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Segments.fetch(http, segmentCache, q, length, clockMs()) }
+                } ?: emptyMap()
+            }
+        },
+        silent = ::sourceSilent,
+        events = { party.event(it) },
+        party = { party.people },
+        watchParty = { party.start() },
+    )
+
+    /**
+     * Watch Party (the add-on's party.py): friends watch one title together, each on their own TV, kept in step by a
+     * relay of their own. Its page shows over the page it was opened from (over the player, the video plays on).
+     */
+    val party: PartyModel = PartyModel(
+        store,
+        worker,
+        say = ::show,
+        type = { keyboard.open(it) },
+        local = ::partyLocal,
+        hands = object : PartyModel.Hands {
+            override fun pause() = player.partyPause()
+            override fun resume() = player.partyResume()
+            override fun seek(seconds: Double) = player.partySeek(seconds)
+            override fun open(title: PartyTitle) = partyOpen(title)
+        },
+        showPage = { page ->
+            if (page == PartyPage.NONE) {
+                if (screen == Screen.PARTY) screen = partyFrom
+            } else {
+                if (screen != Screen.PARTY) partyFrom = screen
+                screen = Screen.PARTY
+            }
+        },
+    )
+
+    /** Where Back from Watch Party's page goes. */
+    private var partyFrom = Screen.HOME
+
+    /** Watch Party's page is over the player (the video plays on under it). */
+    val partyOverPlayer: Boolean get() = screen == Screen.PARTY && partyFrom == Screen.PLAYER && player.item != null
+
+    /** The title as a Watch Party holds it (numbers and a name), for a film or an episode. */
+    private fun partyTitle(p: PlayItem): PartyTitle? = if (p.isEpisode) {
+        PartyTitle.make("episode", p.title.tmdb, p.title.imdb, p.title.title, p.title.year, p.season, p.episode)
+    } else {
+        PartyTitle.make("movie", p.title.tmdb, p.title.imdb, p.title.title, p.title.year)
+    }
+
+    /** What the player plays, for Watch Party: a title of Prism TV's that has started, playing or paused, and where. */
+    private fun partyLocal(): Local? {
+        val p = player.item ?: return null
+        if (!player.running || sampleEngine != null) return null
+        val info = partyTitle(p) ?: return null
+        return Local.of(info, playing = !player.held, position = player.positionNowS())
+    }
+
+    /**
+     * The room's title on a guest's box (the add-on's RunPlugin action=play): its details from TMDb, then Play as
+     * Settings › Playback › When you press Play says (the source list, or its first source).
+     */
+    private fun partyOpen(t: PartyTitle) {
+        show("Watch Party: opening ${t.name.ifEmpty { "the title" }}")
+        val b = browse
+        if (b == null) {
+            show("Watch Party needs your TMDb key (Settings › Accounts) to open what the room watches.")
+            return
+        }
+        background {
+            val page = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { b.details(if (t.type == "movie") Kind.MOVIE else Kind.TV, t.tmdb) }.getOrNull()
+            }
+            if (page == null) {
+                show("Watch Party: couldn’t open ${t.name.ifEmpty { "the title" }}.")
+                return@background
+            }
+            if (player.item != null) player.stopAndClose(keepPlace = true, leave = false)
+            screen = Screen.HOME
+            leaving()
+            if (t.type == "movie") {
+                play(PlayItem(page), list = false)
+            } else {
+                val s = t.season ?: 1
+                val ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { b.episodes(page, s) }.getOrNull()?.firstOrNull { it.episode == t.episode }
+                }
+                play(PlayItem(page, s, t.episode, ep?.title.orEmpty(), ep?.still.orEmpty()), list = false)
+            }
+        }
+    }
+
+    /** Debug builds (CI's pictures): Watch Party's page with a made-up room. */
+    fun openSampleParty() = party.showSample()
+
+    private var playAsk = 0
+
+    /**
+     * Settings › Playback › Subtitles from my add-ons: the best subtitle in each of your languages from the add-ons
+     * that offer subtitles (the add-on's subtitles.py), downloaded and checked. None when subtitles are off.
+     */
+    private suspend fun addonSubtitles(p: PlayItem): List<Engine.OutsideSubtitle> {
+        if (store["addon_subtitles"] == "false" || store["subtitle_mode"] == "off") return emptyList()
+        val (type, id) = AddonSubtitles.stremioId(p.title.imdb, p.season, p.episode) ?: return emptyList()
+        val mine = listOf(store["lang_main"].ifEmpty { "en" }, store["lang_second"]).filter { it.isNotEmpty() && it != "none" }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val offers = AddonSubtitles.find(http, addonLinks.forStreams(), type, id, manifests, waitS = 6)
+            AddonSubtitles.pick(offers, mine).mapNotNull { o ->
+                val text = runCatching { http.get(o.url) }.getOrNull()?.takeIf { it.ok }?.body?.let(AddonSubtitles::asText)
+                    ?: return@mapNotNull null
+                val name = com.prismtv.core.sources.Languages.NAMES[o.language] ?: o.language
+                Engine.OutsideSubtitle(o.url, o.language, "$name · ${o.addon}", text, AddonSubtitles.kind(text))
+            }
+        }
+    }
+
+    /**
+     * Play on a title's page or an episode: the source list, or (Settings › Playback › When you press Play: Play the
+     * first source) the best source straight away, the next one tried if it does not play.
+     */
+    fun play(p: PlayItem, list: Boolean, auto: Boolean = false) {
+        if (screen != Screen.SOURCES && screen != Screen.PLAYER) sourcesFrom = screen
+        // Up Next (auto) always plays the first source, as the add-on's player.play(auto=True)
+        if (list || (!auto && store["playback_method"] != "first") || p.title.imdb.isEmpty()) {
+            sources.open(p)
+            screen = Screen.SOURCES
+            return
+        }
+        val ask = ++playAsk
+        // from the player (the next episode): Back still goes where the first one came from
+        val from = if (screen == Screen.PLAYER) playerFrom else screen
+        // the skin's loading page while the add-ons are asked (Back there goes back to the page)
+        playerFrom = from
+        player.finding(p)
+        screen = Screen.PLAYER
+        worker.launch {
+            val found = io {
+                val l = addonLinks.forStreams()
+                if (l.isEmpty()) emptyList() else orderSources(p, findSources(l, p).flatMap { it.sources })
+            }
+            if (ask != playAsk || screen != Screen.PLAYER || player.item != p || player.source != null) return@launch
+            if (found.isEmpty()) {
+                player.stopAndClose(keepPlace = false)
+                sources.open(p, given = emptyList())
+                screen = Screen.SOURCES
+            } else {
+                startPlaying(p, found, 0, fallBack = true, from = from)
+            }
+        }
+    }
+
+    /**
+     * The episode after [p]'s (the add-on's service_main._next_episode): the next in its season, else the first of the
+     * next season, aired by today; null for none, or without TMDb.
+     */
+    private suspend fun nextEpisode(p: PlayItem): PlayItem? {
+        val b = browse ?: return null
+        val season = p.season ?: return null
+        val number = p.episode ?: return null
+        val today = java.time.LocalDate.now().toString()
+        for ((s, n) in listOf(season to number + 1, season + 1 to 1)) {
+            val ep = runCatching { b.episodes(p.title, s) }.getOrNull()?.firstOrNull { it.episode == n } ?: continue
+            if (ep.airDate.isNotEmpty() && ep.airDate.take(10) <= today) return PlayItem(p.title, s, n, ep.title, ep.still)
+        }
+        return null
+    }
+
+    private fun startPlaying(p: PlayItem, list: List<Source>, at: Int, fallBack: Boolean, from: Screen) {
+        playerFrom = from
+        // the player's screen first: a source that fails at once goes straight back to the list
+        screen = Screen.PLAYER
+        player.start(p, list, at, fallBack)
+    }
+
+    /** Debug builds (CI's pictures): the source list with made-up sources for a made-up film. */
+    fun openSampleSources() {
+        sources.open(SampleSources.item, given = Sources.arrange(SampleSources.sources()))
+        screen = Screen.SOURCES
+    }
+
+    /**
+     * Debug builds (CI's pictures): the player on a made-up episode from [atMs] (no video: the test picture behind the
+     * controls), with made-up tracks, stream info, intro and credits, and a next episode.
+     */
+    var sampleEngine: SampleEngine? = null
+        private set
+
+    fun openSamplePlayer(atMs: Long) {
+        sampleEngine = SampleEngine(atMs)
+        startPlaying(SampleEngine.item, SampleSources.sources(), 0, fallBack = false, from = screen)
+    }
+
+    /** Debug builds (CI's pictures): the loading page, as while the add-ons are asked for a made-up film. */
+    fun openSampleLoading() {
+        playerFrom = screen
+        player.finding(SampleSources.item)
+        screen = Screen.PLAYER
+    }
+
+    fun openAccounts() {
+        accounts.open()
+        screen = Screen.ACCOUNTS
+    }
+
+    val cc = ControlCentreModel(
+        store,
+        motion,
+        ask = platform,
+        say = ::show,
+        close = { screen = Screen.HOME },
+        openSettings = { openSettings() },
+        watchParty = { party.join(done = { if (screen == Screen.CONTROL_CENTRE) screen = Screen.HOME }) },
+        partyLine = { party.pillLine },
+        refreshRows = ::refreshRows,
+    )
+
+    /**
+     * The Control Centre's Refresh (actions.refresh_rows): what you watch read again from the accounts now, the
+     * watchlist too, then every row loaded again in place.
+     */
+    private fun refreshRows(done: String = "Rows refreshed") {
+        show("Refreshing the rows…")
+        background {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { watchData.refresh(force = true) } }
+            refreshWatchlist(force = true)
+            home.refresh()
+            publishCards()
+            show(done)
+        }
+    }
+
+    /**
+     * Settings › Sources › Add-ons to search for sources (actions.source_addons): every add-on in use, ticked when it
+     * is searched; OK ticks or unticks and the list stays (all are searched until some are unticked).
+     */
+    private fun sourceAddons(at: Int = 0) {
+        background {
+            val listed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { addonLinks.listed() }.getOrDefault(emptyList())
+            }
+            if (listed.isEmpty()) {
+                show("No add-ons yet: sign in to Nuvio or add a link")
+                return@background
+            }
+            val off = AddonLinks.offOf(store[AddonLinks.OFF])
+            val rows = listed.mapIndexed { i, (link, name) ->
+                PopRow(name, if (link in off) "radio_button_unchecked" else "check_circle") {
+                    val now = AddonLinks.offOf(store[AddonLinks.OFF])
+                    store[AddonLinks.OFF] = (if (link in now) now - link else now + link).joinToString("\n")
+                    sourceAddons(i)
+                }
+            }
+            pop.show(rows, heading = "Search these add-ons for sources", at = at.coerceIn(0, rows.size - 1))
+        }
+    }
+
+    fun show(text: String) {
+        notice = text
+        noticeTick++
+    }
+
+    init {
+        lastFeedStamp = feedStamp()
+        // After an update, say once which app it was: both apps are called Prism TV, and Android closes an app
+        // that updates itself, which leaves the launcher on the screen (Trung, 9 Dec 2026: "the current update
+        // updated the launcher I think")
+        val seen = store[AndroidCatalogue.VERSION_SEEN]
+        if (seen != platform.versionName) {
+            store[AndroidCatalogue.VERSION_SEEN] = platform.versionName
+            if (seen.isNotBlank()) show("Prism TV is now version ${platform.versionName}.")
+        }
+    }
+
+    fun openSettings(tab: String? = null, steps: StepsKind? = null) {
+        settings.openAt(tab, steps)
+        screen = Screen.SETTINGS
+    }
+
+    fun goHome() {
+        screen = Screen.HOME
+    }
+
+    fun openControlCentre() {
+        cc.open()
+        screen = Screen.CONTROL_CENTRE
+    }
+
+    fun openSamples(page: Int = 0) {
+        samples.open(page)
+        screen = Screen.SAMPLES
+    }
+
+    fun onKey(k: Nav): Boolean {
+        offer?.let {
+            when (k) {
+                Nav.OK -> {
+                    offer = null
+                    show("Downloading Prism TV ${it.versionName}…")
+                    platform.installUpdate()
+                }
+                Nav.BACK -> {
+                    offer = null
+                    // not offered on its own again (Check for updates still offers it)
+                    store[AndroidCatalogue.UPDATE_SKIPPED] = it.versionCode.toString()
+                }
+                else -> Unit
+            }
+            return true
+        }
+        val used = when {
+            keyboard.isOpen -> keyboard.onKey(k)
+            pop.isOpen -> pop.onKey(k)
+            else -> onScreenKey(k)
+        }
+        // a setting may have changed: the look follows at once (a LookState equal to the last changes nothing)
+        settingsChanged()
+        settings.notice?.let {
+            show(it)
+            settings.notice = null
+        }
+        return used
+    }
+
+    private fun onScreenKey(k: Nav): Boolean {
+        val used = when (screen) {
+            Screen.ACCOUNTS -> accounts.onKey(k)
+            Screen.TITLE -> title.onKey(k)
+            Screen.SEARCH -> search.onKey(k)
+            Screen.FOLDER -> folder.onKey(k)
+            Screen.HOME -> home.onKey(k)
+            Screen.SETTINGS -> settings.onKey(k)
+            Screen.SAMPLES -> samples.onKey(k)
+            Screen.CONTROL_CENTRE -> cc.onKey(k)
+            Screen.SOURCES -> sources.onKey(k)
+            Screen.PLAYER -> player.onKey(k)
+            Screen.PARTY -> party.onKey(k)
+            Screen.UPCOMING -> upcoming.onKey(k)
+            Screen.EDIT_HOME -> editHome.onKey(k)
+        }
+        return used
+    }
+
+    /** After settings change (a key, the look, what Home shows): everything that depends on them follows. */
+    fun settingsChanged() {
+        looks.changed()
+        val stamp = feedStamp()
+        if (stamp != lastFeedStamp) {
+            lastFeedStamp = stamp
+            lastWatchStamp = watchStamp()
+            home.reload()
+            return
+        }
+        val watch = watchStamp()
+        if (watch != lastWatchStamp) {
+            val first = lastWatchStamp.isEmpty()
+            lastWatchStamp = watch
+            if (!first) background { home.refresh() }
+        }
+    }
+
+    /** Settings' actions that reach outside Settings. */
+    private fun runAction(name: String): Boolean = when (name) {
+        "android_settings" -> platform.openAndroidSettings()
+        AndroidCatalogue.SOFTWARE_UPDATE -> found?.let {
+            offer = it
+            true
+        } ?: lookForUpdate(automatic = false)
+        AndroidCatalogue.DESIGN_SAMPLES -> {
+            openSamples()
+            true
+        }
+        "accounts" -> {
+            openAccounts()
+            true
+        }
+        "party_setup" -> {
+            party.setup()
+            true
+        }
+        "addon_links_menu" -> {
+            openAccounts()
+            accounts.openCard("addons")
+            true
+        }
+        "edit_home" -> {
+            openEditHome()
+            true
+        }
+        "edit_bar" -> {
+            openEditBar()
+            true
+        }
+        "source_addons" -> {
+            sourceAddons()
+            true
+        }
+        "refresh_all" -> {
+            refreshRows()
+            true
+        }
+        "clear_cache" -> {
+            webCache?.clear()
+            addonLinks.forget()
+            refreshRows(done = "Cache cleared")
+            true
+        }
+        AndroidCatalogue.DISPLAY_CAPS -> {
+            show(platform.caps.summary())
+            true
+        }
+        else -> false
+    }
+
+    private fun lookForUpdate(automatic: Boolean): Boolean {
+        if (!platform.checkForUpdate(automatic)) return false
+        this.automatic = automatic
+        updateStatus = "Checking…"
+        if (!automatic) show("Looking for a newer Prism TV…")
+        return true
+    }
+
+    /**
+     * Check automatically (on by default, GitHub edition): when Prism TV starts or comes back, and every six hours
+     * while it is open, as the launcher does.
+     */
+    fun autoCheck() {
+        if (platform.play || !store.bool(AndroidCatalogue.UPDATE_AUTO)) return
+        val now = clockMs()
+        if (lastAutoCheck != Long.MIN_VALUE && now - lastAutoCheck < AUTO_CHECK_MS) return
+        lastAutoCheck = now
+        lookForUpdate(automatic = true)
+    }
+
+    /** Software update's answer. */
+    fun updateFound(offer: UpdateOffer?, failed: String? = null, current: String = "") {
+        val asked = !automatic
+        automatic = false
+        when {
+            failed != null -> {
+                updateStatus = "Couldn’t check"
+                if (asked) show(failed)
+            }
+            offer == null -> {
+                found = null
+                updateStatus = "Up to date"
+                if (asked) show("Prism TV is up to date ($current).")
+            }
+            else -> {
+                found = offer
+                updateStatus = "${offer.versionName} ready"
+                when {
+                    asked -> this.offer = offer
+                    offer.versionCode.toString() != store[AndroidCatalogue.UPDATE_SKIPPED] -> waiting = offer
+                }
+            }
+        }
+        offerWaiting()
+    }
+
+    private val quiet: Boolean get() = screen == Screen.HOME && offer == null && home.quiet
+
+    /** An update found on its own is offered on Home with nothing open, never over Settings or a film. */
+    private fun offerWaiting() {
+        val w = waiting ?: return
+        if (!quiet) return
+        waiting = null
+        offer = w
+    }
+
+    /** Every half minute: Automatic follows the sun at a quiet moment (Home showing, nothing open). */
+    fun tick() {
+        cc.tick()
+        looks.tick(quiet = quiet)
+        // no network a moment ago: Home looks again while it is in front
+        if (screen == Screen.HOME && home.trouble == TmdbTrouble.OFFLINE) home.reload()
+        autoCheck()
+        offerWaiting()
+        if (clockMs() - lastPublish > PUBLISH_MS) publishCards()
+    }
+
+    private companion object {
+        const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
+
+        /** The watchlist as last read is read again after this long (watchlist.TTL). */
+        const val WATCHLIST_TTL = 30L * 60 * 1000
+
+        /** Your ratings as given here ("movie:603" -> "9"), so the Rate button shows them (ratings_mine's file). */
+        const val MY_RATINGS = "my_ratings"
+
+        /** An episode's plot longer than its card's three lines: its menu offers the full synopsis. */
+        /** Hubs the app does not fill yet (the add-on's Music, Servers, IPTV and Photos pages). */
+        private val LATER_HUBS = mapOf("music" to "Music", "servers" to "Servers", "iptv" to "IPTV", "photos" to "Photos")
+
+        const val SYNOPSIS_CUT = 140
+
+        /** How often the launcher's cards are handed over again while the app is open. */
+        const val PUBLISH_MS = 15L * 60 * 1000
+
+        /** Pages kept to come back to; past this the oldest is let go (Back then ends at Home or Search sooner). */
+        const val MAX_TRAIL = 24
+
+        /** The settings that change Home's titles besides the key. */
+        val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count", HomeLayout.ID)
+    }
+}

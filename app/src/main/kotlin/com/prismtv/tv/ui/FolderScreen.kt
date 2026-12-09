@@ -1,0 +1,142 @@
+package com.prismtv.tv.ui
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
+import com.prismtv.core.browse.Title
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.prismtv.core.browse.FilledRow
+import com.prismtv.core.browse.RowSpec
+import com.prismtv.core.browse.Shape
+import com.prismtv.design.components.PText
+import com.prismtv.design.components.glassFocus
+import com.prismtv.design.glass.LocalBackdrop
+import com.prismtv.design.glass.rememberBackdrop
+import com.prismtv.design.theme.AppleBlue
+import com.prismtv.design.motion.growSpec
+import com.prismtv.design.theme.LocalLook
+import com.prismtv.tv.folder.FolderModel
+import com.prismtv.tv.pictures.rememberPicture
+
+/**
+ * A browse page (the skin's prismtv-rows.xml): its name and line at the top left, the focused title's picture and words
+ * (10 dp lower than Home's), the tabs, one row of posters at the page's size. A person's page is the same.
+ */
+@Composable
+fun FolderScreen(model: FolderModel) {
+    val tile = model.tile ?: return
+    val look = LocalLook.current
+    LaunchedEffect(model.wanted) { model.fill() }
+    val backdrop = rememberBackdrop(look.blurLevel)
+    val wanted = rememberPicture(model.focused?.fanart, 1920)
+    var picture by remember { mutableStateOf<ImageBitmap?>(null) }
+    if (wanted != null) picture = wanted
+    Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
+        PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
+        CompositionLocalProvider(LocalBackdrop provides backdrop) {
+            // the page's name (pt_small, 70 % white) and its line (pt_tiny, 50 %), at 112, 84 and 120 px
+            PText(tile.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.padding(start = 56.dp, top = 42.dp).widthIn(max = 440.dp), shadow = true)
+            if (model.line.isNotEmpty()) {
+                PText(model.line, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), Modifier.padding(start = 56.dp, top = 60.dp).widthIn(max = 440.dp), shadow = true)
+            }
+            model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = false) }
+            if (model.empty.isNotEmpty()) {
+                PText(model.empty, 15.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), Modifier.padding(start = HERO_X).offset(y = 240.dp), shadow = true)
+            }
+            val f = glassFocus(look.glassLook)
+            Row(Modifier.padding(start = HERO_X).offset(y = 325.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                model.tabs.forEachIndexed { i, tab ->
+                    val focused = model.onTabs && i == model.tabAt
+                    val active = i == model.tabAt
+                    Box(
+                        Modifier.height(32.dp).widthIn(min = 66.dp)
+                            .then(if (focused) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom)), RoundedCornerShape(50)) else if (active) Modifier.background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(50)) else Modifier)
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PText(tab.name, 13.5.sp, FontWeight.SemiBold, if (focused) f.text else if (active) AppleBlue.Dark else Color.White.copy(alpha = 0.75f), shadow = !focused)
+                    }
+                }
+            }
+            if (model.shown.isNotEmpty() && model.tabs.getOrNull(model.tabAt)?.people == true) {
+                PeopleRow(model.shown, model.at, model.first, lit = !model.onTabs)
+            } else if (model.shown.isNotEmpty()) {
+                // the posters' tops at 740 px (the row puts its cards 33 dp under its own top)
+                HomeRow(
+                    FilledRow(RowSpec("folder", Shape.POSTER), model.shown), model.at, model.first, lit = !model.onTabs,
+                    Modifier.offset(y = 337.dp), name = "", size = PAGE_POSTER, captions = false,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * A row of people (gen_rows_xml.person): round pictures 180 px across, 230 px apart, their tops at 744 px; the name
+ * (pt_small, 70 % white, white in focus) and what they do (pt_tiny, 50 %) under each. In focus a circle grows to
+ * 1.10 with the cards' rim and shadow.
+ */
+@Composable
+private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
+    val step = 115.dp
+    val scroll by animateDpAsState(-(step * first), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "people")
+    Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
+        for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) key(i) {
+            val p = people[i]
+            val focused = lit && i == at
+            val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, LocalLook.current.focusSway), label = "face")
+            val face = rememberPicture(p.poster.takeIf { it.isNotEmpty() }, 240)
+            Column(Modifier.offset(x = step * i).width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 18.dp.toPx() else 0f; shape = CircleShape; clip = true }
+                        .size(90.dp).background(Color(0xFF1A2233))
+                        .then(if (focused) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (face != null) {
+                        Canvas(Modifier.fillMaxSize()) { drawCover(face, size) }
+                    } else {
+                        PText(p.title.split(' ').mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), 26.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
+                    }
+                }
+                PText(p.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), Modifier.padding(top = 11.dp), align = TextAlign.Center, maxLines = 1, shadow = true)
+                PText(p.role, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), align = TextAlign.Center, maxLines = 1, shadow = true)
+            }
+        }
+    }
+}

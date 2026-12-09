@@ -1,0 +1,226 @@
+package com.prismtv.core.looks
+
+/** A colour (0xRRGGBB) at an alpha (0..1). */
+data class Tint(val rgb: Int, val alpha: Float) {
+    companion object {
+        val NONE = Tint(0x000000, 0f)
+    }
+}
+
+/**
+ * The palette a piece of glass takes from Material colour (Kodi: design.py's looks 'light', 'bal', 'dark' and the
+ * Clear looks, which share one picture in the five-step set).
+ */
+enum class GlassLook { LIGHT, BALANCED, DARK, CLEAR }
+
+/** What a glass control is. The five-step glass (GLASS_SET 'slider') tells only the hub bar from the rest. */
+enum class GlassRole { BAR, CONTROL }
+
+/**
+ * A glass control's edge, sheen and shade, as Kodi draws it into its pictures (design.py: plate()'s edge, sheen and
+ * shade; glass_trim). Widths in dp (Kodi px / 2).
+ */
+data class GlassTrim(
+    /** The edge ring: colour, alpha at the top, alpha at the bottom, width in dp. */
+    val edgeRgb: Int,
+    val edgeTop: Float,
+    val edgeBottom: Float,
+    val edgeWidthDp: Float,
+    /** A soft white highlight fading out over the top 55 %. */
+    val sheen: Float,
+    /** A soft darkening towards the bottom edge. */
+    val shade: Float,
+)
+
+/**
+ * The tints and trims of the five Material design steps, ported value for value from the Kodi skin's design system
+ * (tools/design.py, GLASS_SET = 'slider', 0.99.93). Do not retune these without Trung's word.
+ *
+ *  - Clear Liquid Glass and Clear Frosted Glass: the glass up to 0.99.91, value for value ('prism').
+ *  - Liquid Glass: the same glass, its tint [LIQUID_FULL] times fuller (never over 92 %).
+ *  - Frosted Glass: the Frosted colours at [FULL_FROSTED], one shade whatever the control; a 2.6 px ring.
+ *  - Opaque: the same colours at [FULL_OPAQUE], a thin white rim.
+ */
+object GlassRecipes {
+    const val LIQUID_FULL = 1.5f
+    private val FULL_FROSTED = mapOf(GlassLook.LIGHT to 0.82f, GlassLook.BALANCED to 0.80f, GlassLook.DARK to 0.80f, GlassLook.CLEAR to 0.40f)
+    /** The launcher's Clear stop of a glass keeps 70 % of its tint (Theme.keep): Clear Frosted in Clear Glass. */
+    private const val CLEAR_FROSTED_IN_CLEAR = 0.40f * 0.7f
+    private val FULL_OPAQUE = mapOf(GlassLook.LIGHT to 0.95f, GlassLook.BALANCED to 0.94f, GlassLook.DARK to 0.94f, GlassLook.CLEAR to 0.55f)
+
+    /** design.py GLASS[look]: (bar_tint, ctl_tint, ctl_pale) as (RRGGBB, alpha of 255). */
+    private data class LiquidTokens(val bar: Tint, val control: Tint, val pale: Tint)
+
+    private fun t(rgb: Int, of255: Int) = Tint(rgb, of255 / 255f)
+
+    private val LIQUID = mapOf(
+        // (0.93.0) Light: the bar's milky grey at 104 of 255; its buttons follow the bar (pale, dark words)
+        GlassLook.LIGHT to LiquidTokens(bar = t(0xC6C8CE, 104), control = t(0x4A4F66, 84), pale = t(0xC6C8CE, 104)),
+        GlassLook.BALANCED to LiquidTokens(bar = t(0x2A2B5C, 70), control = t(0x2A2B5C, 76), pale = t(0x2A2B5C, 76)),
+        GlassLook.DARK to LiquidTokens(bar = t(0x0C0C0F, 104), control = t(0x0C0C0F, 104), pale = t(0x0C0C0F, 104)),
+        // (0.36.0) Clear glass: no smoky colour under the glass at all
+        GlassLook.CLEAR to LiquidTokens(bar = t(0x0C0C0F, 0), control = t(0x0C0C0F, 0), pale = t(0x0C0C0F, 0)),
+    )
+
+    /** design.py CLASSIC[look]: (bar, ctl, ctl_pale). */
+    private data class FrostedTokens(val bar: Tint, val control: Tint, val pale: Tint)
+
+    private val FROSTED = mapOf(
+        GlassLook.LIGHT to FrostedTokens(bar = Tint(0xE8EAF6, 0.62f), control = Tint(0x6E7488, 0.62f), pale = Tint(0xE8EAF6, 0.62f)),
+        GlassLook.BALANCED to FrostedTokens(bar = Tint(0x666D94, 0.60f), control = Tint(0x666D94, 0.60f), pale = Tint(0x666D94, 0.60f)),
+        GlassLook.DARK to FrostedTokens(bar = Tint(0x30343D, 0.62f), control = Tint(0x30343D, 0.62f), pale = Tint(0x30343D, 0.62f)),
+        // Clear glass in Clear Frosted follows the launcher (Trung, 9 Dec 2026, on a card: "Follow the launcher"):
+        // Frosted's own dark frost with 30 % less of it (the launcher's keep(0.7, ...)): 30343D at 28 %, so the steps
+        // read clear to opaque. The skin has white at 15 % here.
+        GlassLook.CLEAR to FrostedTokens(bar = Tint(0x30343D, CLEAR_FROSTED_IN_CLEAR), control = Tint(0x30343D, CLEAR_FROSTED_IN_CLEAR),
+            pale = Tint(0x30343D, CLEAR_FROSTED_IN_CLEAR)),
+    )
+
+    /** design.py GLASS[look]['edge']: the Liquid edge colour, also the Frosted ring's. */
+    private val EDGE = mapOf(GlassLook.LIGHT to 0xFFFFFF, GlassLook.BALANCED to 0xD8D9F5, GlassLook.DARK to 0xA5AEC8, GlassLook.CLEAR to 0xA5AEC8)
+
+    /**
+     * Light's smoky glass: under white text (over video, on pages that stay dark), never the hub bar.
+     * [pale] = Light's pale glass with dark words (the hub bar always is).
+     */
+    fun isSmoky(look: GlassLook, role: GlassRole, pale: Boolean): Boolean = look == GlassLook.LIGHT && !pale && role != GlassRole.BAR
+
+    /**
+     * The fill of a glass control (Frosted, Opaque), or the tint under its glass (Liquid). design.py slider_fill.
+     * Where [choices] take the launcher's side for this step, Prism TV Launcher's tint instead ([LauncherGlass];
+     * [system] is the System colour as it is now, whose palette the launcher's Clear glass takes).
+     */
+    fun fill(
+        look: GlassLook,
+        step: MaterialDesign,
+        role: GlassRole,
+        pale: Boolean = true,
+        choices: DesignChoices = DesignChoices.DEFAULT,
+        system: Appearance = Appearance.BALANCED,
+    ): Tint {
+        val launcher = when {
+            step.liquid -> choices.launcher(DesignChoice.LIQUID_TINT)
+            step == MaterialDesign.OPAQUE -> choices.launcher(DesignChoice.OPAQUE)
+            else -> choices.launcher(DesignChoice.FROSTED_TINT)
+        }
+        // Light's smoky glass under white words over a film is the skin's in every case: the launcher has no such
+        // glass, and its pale veil would leave white words unreadable there
+        if (launcher && !isSmoky(look, role, pale)) return LauncherGlass.fill(look, system, step, role)
+        if (step.liquid) {
+            val tk = LIQUID.getValue(look)
+            val base = when {
+                role == GlassRole.BAR -> tk.bar
+                pale -> tk.pale
+                else -> tk.control
+            }
+            return if (step == MaterialDesign.LIQUID) base.copy(alpha = minOf(0.92f, base.alpha * LIQUID_FULL)) else base
+        }
+        val tk = FROSTED.getValue(look)
+        val base = when {
+            role == GlassRole.BAR -> tk.bar
+            pale -> tk.pale
+            else -> tk.control
+        }
+        if (step == MaterialDesign.CLEAR_FROSTED) return base
+        val full = (if (step == MaterialDesign.OPAQUE) FULL_OPAQUE else FULL_FROSTED).getValue(look)
+        // Clear glass stays a thin dark glass in Frosted Glass and Opaque, under its white words
+        return if (look == GlassLook.CLEAR) Tint(0x30343D, full) else base.copy(alpha = full)
+    }
+
+    /** design.py _lit: a Frosted surface's hairline edge light, brightest along the top. */
+    private fun lit(look: GlassLook, k: Float): GlassTrim {
+        val top = 0.30f * (if (look == GlassLook.LIGHT) 1.8f else 1.0f) * k
+        return GlassTrim(0xFFFFFF, minOf(top, 0.95f), top * 0.18f, 1.1f / 2f, sheen = 0.13f, shade = 0.06f)
+    }
+
+    /**
+     * Whether [step] draws the launcher's rim ([DesignChoice.LIQUID_RIM], [DesignChoice.FROSTED_RIM]) or the
+     * skin's ([trim]). Clear Frosted and Frosted take the launcher's frosted rim by default (Trung, 9 Dec 2026, on a
+     * card: "Use the launcher's rim"): a 1 dp white edge fading from 16 % at the top left to 6 % at the bottom
+     * right, and the specular sheen over the top 35 % (white 16 % on pale Light glass, else 8 %), as Prism TV
+     * Launcher's Glass.kt draws them; Liquid steps its Liquid edge light. Opaque keeps the skin's thin white rim.
+     * The Kodi skin keeps its own rims.
+     */
+    fun launcherRim(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean = when {
+        step.liquid -> choices.launcher(DesignChoice.LIQUID_RIM)
+        step == MaterialDesign.CLEAR_FROSTED || step == MaterialDesign.FROSTED -> choices.launcher(DesignChoice.FROSTED_RIM)
+        else -> false
+    }
+
+    /**
+     * Whether Liquid Glass in [step] is sharp inside: Clear Liquid Glass always (Apple's clear glass), Liquid Glass
+     * where [DesignChoice.LIQUID_INSIDE] takes the launcher's side (else blurred, Apple's regular glass).
+     */
+    fun liquidInside(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean =
+        step == MaterialDesign.CLEAR_LIQUID || choices.launcher(DesignChoice.LIQUID_INSIDE)
+
+    /** The launcher's frosted edge: (alpha at the top left, alpha at the bottom right, width in dp). */
+    const val LAUNCHER_EDGE_START = 0.16f
+    const val LAUNCHER_EDGE_END = 0.06f
+    const val LAUNCHER_EDGE_DP = 1f
+
+    /**
+     * The skin's trim of a glass surface (design.py glass_trim): for Liquid steps the older Liquid Glass border.
+     * Where [launcherRim] holds, the design module's glass draws the launcher's rim instead.
+     */
+    fun trim(look: GlassLook, step: MaterialDesign, smoky: Boolean = false): GlassTrim = when {
+        smoky || step.liquid || step == MaterialDesign.CLEAR_FROSTED -> lit(look, 0.9f)
+        step == MaterialDesign.OPAQUE -> GlassTrim(0xFFFFFF, 0.20f, 0.11f, 1.8f / 2f, sheen = 0.04f, shade = 0f)
+        else -> GlassTrim(EDGE.getValue(look), 0.47f, 0.16f, 2.6f / 2f, sheen = 0.10f, shade = 0f)
+    }
+
+    /** The Liquid edge colour of a look (the launcher's liquidEdge). */
+    fun edge(look: GlassLook): Int = EDGE.getValue(look)
+}
+
+/** One cell of the long-press menu's table: its glass, words, and focused row. Colours 0xAARRGGBB. */
+data class MenuCell(val glass: Tint, val ink: Int, val focus: Long, val focusInk: Long) {
+    /** Dark words on pale glass. */
+    val darkInk: Boolean get() = ink == 0x111114
+}
+
+/**
+ * The long-press menu by Material design and colour (tools/looks.py MENU_TABLE, 0.99.78; Clear in Dark 0.99.112).
+ * Rows are Light, Balanced, Dark; columns Liquid, Clear, Frosted. The Material design stays the menu's glass (Liquid
+ * steps take the Liquid column, the others Frosted); Clear glass takes the Clear column on the System colour's row.
+ */
+object MenuGlass {
+    enum class Column { LIQUID, CLEAR, FROSTED }
+
+    private val TABLE: Map<Pair<Appearance, Column>, Triple<Int, Float, Int>> = mapOf(
+        (Appearance.DARK to Column.LIQUID) to Triple(0x1C1C22, 0.58f, 0xFFFFFF),
+        // (0.99.112, Trung: "it looks more like light mode") grey see-through glass with white words
+        (Appearance.DARK to Column.CLEAR) to Triple(0x8E8E96, 0.40f, 0xFFFFFF),
+        (Appearance.DARK to Column.FROSTED) to Triple(0x30343D, 0.765f, 0xFFFFFF),
+        (Appearance.BALANCED to Column.LIQUID) to Triple(0x3E4370, 0.64f, 0xFFFFFF),
+        (Appearance.BALANCED to Column.CLEAR) to Triple(0x8F8FB5, 0.40f, 0xFFFFFF),
+        (Appearance.BALANCED to Column.FROSTED) to Triple(0x5C6192, 0.88f, 0xFFFFFF),
+        (Appearance.LIGHT to Column.LIQUID) to Triple(0xFFFFFF, 0.62f, 0x111114),
+        (Appearance.LIGHT to Column.CLEAR) to Triple(0xFFFFFF, 0.42f, 0x111114),
+        (Appearance.LIGHT to Column.FROSTED) to Triple(0xE4E7EF, 0.765f, 0x111114),
+    )
+
+    /**
+     * (0.99.98) The focused row is see-through, as iOS's: white 18 % over the dark glass (Balanced: its pale
+     * lavender), black 22 % over the light, the words keeping their colour. tools/looks.py MENU_FOCUS.
+     */
+    private val FOCUS: Map<Appearance, Pair<Long, Long>> = mapOf(
+        Appearance.DARK to (0x2EFFFFFFL to 0xFFFFFFFFL),
+        Appearance.BALANCED to (0x2EE6E7FFL to 0xFFFFFFFFL),
+        Appearance.LIGHT to (0x38000000L to 0xFF111114L),
+    )
+
+    /**
+     * Kodi lifts each alpha (keeps 60 % of the see-through) because it cannot blur behind a flat-tinted menu
+     * (looks.py MENU_LIFT). Here it applies only where the menu has no blurred picture under it (over a film).
+     */
+    const val FLAT_LIFT = 0.6f
+
+    fun cell(row: Appearance, column: Column, blurredUnder: Boolean = true): MenuCell {
+        val (rgb, alpha, ink) = TABLE.getValue(row to column)
+        val a = if (blurredUnder) alpha else 1f - (1f - alpha) * FLAT_LIFT
+        // dark words on white glass take Light's darkened focused row: a white one would not show
+        val (focus, focusInk) = FOCUS.getValue(if (ink == 0x111114) Appearance.LIGHT else row)
+        return MenuCell(Tint(rgb, a), ink, focus, focusInk)
+    }
+}

@@ -1,0 +1,219 @@
+package com.prismtv.tv
+
+import com.prismtv.core.accounts.Accounts
+import com.prismtv.core.accounts.Keep
+import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.net.HttpAnswer
+import com.prismtv.core.play.Engine
+import com.prismtv.core.play.Progress
+import com.prismtv.core.play.Segments
+import com.prismtv.tv.player.PlayerButton
+import com.prismtv.core.settings.MemoryBackend
+import com.prismtv.core.settings.SettingsStore
+import com.prismtv.tv.accounts.Worker
+import com.prismtv.tv.player.PlayerModel
+import com.prismtv.tv.sources.PlayItem
+import com.prismtv.tv.sources.SampleSources
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class UpNextTest {
+    private class Video : Engine {
+        override var listener: Engine.Listener? = null
+        override var positionMs = 0L
+        override var durationMs = 0L
+        override val bufferedMs: Long get() = positionMs
+        var playing = false
+        var shape: Engine.Shape? = null
+        val calls = mutableListOf<String>()
+        override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+            positionMs = startMs
+            durationMs = 2_700_000
+            shape?.let { listener?.videoShape(it) }
+            playing = true
+            listener?.state(playing = true, buffering = false, ended = false)
+        }
+        override fun play() {
+            calls += "play"
+            playing = true
+            listener?.state(true, false, false)
+        }
+        override fun pause() {
+            calls += "pause"
+            playing = false
+            listener?.state(false, false, false)
+        }
+        override fun seekTo(ms: Long) {
+            positionMs = ms
+        }
+        override fun stop() {
+            playing = false
+        }
+    }
+
+    private val worker = object : Worker {
+        override fun launch(block: suspend Worker.() -> Unit) = kotlinx.coroutines.runBlocking { block() }
+        override suspend fun <T> io(job: () -> T): T = job()
+        override suspend fun pause(ms: Long) = Unit
+    }
+
+    private var now = 1_000_000L
+    private val video = Video()
+    private val settings = mutableMapOf("upnext_when" to "credits", "upnext_percent" to "95", "upnext_seconds" to "20", "autoplay_next" to "true")
+    private val played = mutableListOf<PlayItem>()
+    private val show = SampleFeed.title(1).copy(imdb = "tt0000001")
+    private val episode = PlayItem(show, 1, 4, "Four")
+    private val next = PlayItem(show, 1, 5, "Five")
+    private var closed = 0
+    private val store = SettingsStore(MemoryBackend())
+    private val keep = Keep({ store[it] }, { id, v -> store[id] = v })
+    private val progress = Progress(keep, Accounts(object : com.prismtv.core.net.Http {
+        override fun get(url: String, headers: Map<String, String>) = HttpAnswer(0, "")
+    }, keep))
+    private val model = PlayerModel(
+        worker, engine = { video }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = { closed++ },
+        clock = { now }, setting = { settings[it].orEmpty() }, nextEpisode = { if (it == episode) next else null },
+        playNext = { played += it },
+        segmentsOf = { _, _ -> segments },
+    )
+    // none known unless a test says so: Up Next then comes at the percentage
+    private var segments: Map<String, List<Segments.Span>> = emptyMap()
+    private val introAndCredits = mapOf("intro" to listOf(Segments.Span(60.0, 120.0)), "credits" to listOf(Segments.Span(2600.0, null)))
+
+    @Test
+    fun theCardComesUpNearTheEndAndCountsDownToTheNextEpisode() {
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_500_000
+        model.tick()
+        assertNull(model.upNext)
+        // 95 % watched (no credits known): the card, counting down 20 s
+        video.positionMs = 2_570_000
+        model.tick()
+        assertEquals(next, model.upNext!!.next)
+        assertEquals("Next episode in 20", model.upNextLine)
+        now += 12_000
+        assertEquals("Next episode in 8", model.upNextLine)
+        now += 8_000
+        model.tick()
+        assertNull(model.upNext)
+        assertEquals(listOf(next), played)
+        // the player didn't close to the page it came from: the next episode takes its place
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce() {
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_600_000
+        model.tick()
+        assertNotNull(model.upNext)
+        model.onKey(Nav.RIGHT)
+        model.onKey(Nav.OK)
+        assertNull(model.upNext)
+        now += 30_000
+        model.tick()
+        assertEquals(emptyList<PlayItem>(), played)
+        // a film never asks; nor does a second card come for the same episode
+        model.start(episode.copy(season = null, episode = null), SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_690_000
+        model.tick()
+        assertNull(model.upNext)
+    }
+
+    @Test
+    fun withoutAutoplayTheCardSaysUpNextAndGoes() {
+        settings["autoplay_next"] = "false"
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_600_000
+        model.tick()
+        assertEquals("Up next", model.upNextLine)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(next), played)
+    }
+
+    @Test
+    fun theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext() {
+        segments = introAndCredits
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 70_000
+        model.tick()
+        assertEquals("Skip Intro", model.skip!!.label)
+        model.onKey(Nav.OK)
+        assertNull(model.skip)
+        assertEquals(120_000L, video.positionMs)
+        // offered once: back into the intro, no button
+        video.positionMs = 80_000
+        model.tick()
+        assertNull(model.skip)
+        // the credits are known: Up Next comes at them, not at 95 %
+        video.positionMs = 2_590_000
+        model.tick()
+        assertNull(model.upNext)
+        video.positionMs = 2_601_000
+        model.tick()
+        assertNotNull(model.upNext)
+        assertEquals("Next episode in 20", model.upNextLine)
+    }
+
+    @Test
+    fun skipAutomaticallyJumpsWithoutAButton() {
+        settings["skip_mode"] = "auto"
+        segments = introAndCredits
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 61_000
+        model.tick()
+        assertNull(model.skip)
+        assertEquals(120_000L, video.positionMs)
+    }
+
+    @Test
+    fun theNextButtonPlaysTheNextEpisodeOnceItIsKnown() {
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        assertEquals(next, model.nextUp)
+        model.onKey(Nav.UP)
+        model.onKey(Nav.RIGHT)
+        model.onKey(Nav.RIGHT)
+        assertEquals(PlayerButton.SKIP, model.buttons[model.buttonAt])
+        assertEquals("Next episode", model.hint)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(next), played)
+    }
+
+    @Test
+    fun theVideoWaitsWhileTheTvSwitchesItsMode() {
+        val asked = mutableListOf<Engine.Shape?>()
+        val m = PlayerModel(
+            worker, engine = { video }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
+            clock = { now }, screen = { asked += it; it != null },
+        )
+        video.shape = Engine.Shape(23.976f, 1920, 1080)
+        m.start(episode, SampleSources.sources(), 0, fallBack = false)
+        assertEquals(listOf<Engine.Shape?>(Engine.Shape(23.976f, 1920, 1080)), asked)
+        // paused for the switch, then on by itself
+        assertEquals(listOf("pause", "play"), video.calls)
+        m.stopAndClose()
+        // the video ended: the TV may go back
+        assertNull(asked.last())
+    }
+
+    @Test
+    fun theGlassPanelHasItsOwnRowWithTheBarAbove() {
+        settings["osd_layout"] = "panel"
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        model.onKey(Nav.UP)
+        assertEquals(PlayerModel.PANEL_ORDER, model.buttons)
+        assertEquals(PlayerButton.PLAY, model.buttons[model.buttonAt])
+        // Stop is three presses right of Play, as on the floating row
+        repeat(3) { model.onKey(Nav.RIGHT) }
+        assertEquals(PlayerButton.STOP, model.buttons[model.buttonAt])
+        // the bar is above the panel's row: Up to it, Down back
+        model.onKey(Nav.UP)
+        assertEquals(true, model.onBar)
+        model.onKey(Nav.DOWN)
+        assertEquals(false, model.onBar)
+        assertEquals(listOf("4K", "DOLBY VISION", "ATMOS"), PlayerModel.chipsOf("3840×2160 · Dolby Vision profile 8 · DD+ Atmos 7.1"))
+        assertEquals(listOf("1080p", "HDR10", "5.1"), PlayerModel.chipsOf("1920×800 · Dolby Vision profile 7, played as HDR10 · DTS-HD 5.1"))
+    }
+}

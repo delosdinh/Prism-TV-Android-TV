@@ -1,0 +1,90 @@
+package com.prismtv.core.browse
+
+import com.prismtv.core.net.HttpAnswer
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FeedTest {
+    private fun page(kind: String, n: Int, fanart: Boolean = true) = """{"results": [${(1..n).joinToString(",") {
+        """{"id": $it, "media_type": "$kind", "title": "T$it", "name": "T$it", "poster_path": "/p$it.jpg"${if (fanart && it % 4 != 0) """, "backdrop_path": "/b$it.jpg"""" else ""}}"""
+    }}]}"""
+
+    private fun feed(settings: Map<String, String> = emptyMap()): Pair<TmdbFeed, FakeWeb> {
+        val web = FakeWeb { url ->
+            when {
+                "/trending/" in url -> HttpAnswer(200, page(if ("/tv/" in url) "tv" else "movie", 11))
+                "/genre/" in url -> HttpAnswer(200, """{"genres": []}""")
+                else -> HttpAnswer(200, """{"results": []}""")
+            }
+        }
+        val browse = Browse(Tmdb(web, { TmdbKey(apiKey = "k") }))
+        return TmdbFeed(browse) { settings[it].orEmpty() } to web
+    }
+
+    @Test
+    fun theSpotlightFollowsEachHubsSettingAndKeepsAnEvenNumberWithPictures() {
+        val (f, _) = feed(mapOf("spotlight_row" to "trending_all", "spotlight_movies" to "main", "spotlight_tv" to "trending_tv", "spotlight_count" to "10"))
+        assertEquals("trending_all", f.spotlightSource("watch"))
+        assertEquals("trending_all", f.spotlightSource("movies"))
+        assertEquals("trending_tv", f.spotlightSource("tv"))
+        assertEquals("trending_all", f.spotlightSource("discover"))
+        val spot = runBlocking { f.spotlight("tv") }
+        // 11 titles, 8 with a backdrop (every 4th has none), all kept as 8 is even and under 10
+        assertEquals(8, spot.size)
+        assertTrue(spot.all { it.fanart.isNotEmpty() })
+        val (off, web) = feed(mapOf("spotlight_row" to "off"))
+        assertTrue(runBlocking { off.spotlight("watch") }.isEmpty())
+        assertTrue(web.asked.isEmpty())
+    }
+
+    @Test
+    fun emptyRowsAreLeftOutAndTheRestKeepTheirOrder() {
+        val (f, _) = feed()
+        val hub = runBlocking { f.hub("discover") }
+        // only the trending rows answer: Top 10s of films and of shows, in that order
+        assertEquals(listOf("trending_movies", "trending_tv"), hub.rows.map { it.spec.id })
+        assertTrue(hub.rows.all { it.spec.top10 && it.titles.size == 10 })
+    }
+
+    @Test
+    fun theSampleFeedFillsEveryRowWithItsOwnPictures() {
+        val hub = runBlocking { SampleFeed.hub("movies") }
+        assertEquals(Rows.DEFAULTS.getValue("movies").size, hub.rows.size)
+        val pictures = hub.rows.flatMap { r -> r.titles.flatMap { listOf(it.poster, it.fanart, it.landscape) } } + hub.spotlight.map { it.fanart }
+        assertTrue(pictures.filter { it.isNotEmpty() }.all { it.startsWith("sample:") || it.startsWith("local:") })
+        // the genres row is folder tiles, each opening its genre
+        val genres = hub.rows.first { it.spec.id == "genres_movie" }.titles
+        assertTrue(genres.all { it.kind == Kind.FOLDER && it.folder?.target == "genre" && it.landscape.isNotEmpty() })
+    }
+
+    @Test
+    fun aPersonsPageIsTheirWorkMostPopularFirstWithoutTalkShows() {
+        val credits = """{"id": 7, "name": "Ada North", "known_for_department": "Acting", "birthday": "1984-05-02",
+            "combined_credits": {"cast": [
+              {"id": 1, "media_type": "movie", "title": "Small", "popularity": 3, "poster_path": "/a.jpg", "backdrop_path": "/a.jpg"},
+              {"id": 2, "media_type": "movie", "title": "Big", "popularity": 90, "poster_path": "/b.jpg", "backdrop_path": "/b.jpg"},
+              {"id": 3, "media_type": "tv", "name": "Talk Tonight", "popularity": 99, "genre_ids": [10767], "poster_path": "/c.jpg", "backdrop_path": "/c.jpg"},
+              {"id": 4, "media_type": "tv", "name": "The Show", "popularity": 50, "poster_path": "/d.jpg", "backdrop_path": "/d.jpg"},
+              {"id": 5, "media_type": "movie", "title": "No Picture", "popularity": 80, "poster_path": "/e.jpg"}
+            ], "crew": [
+              {"id": 2, "media_type": "movie", "title": "Big", "popularity": 90, "poster_path": "/b.jpg", "backdrop_path": "/b.jpg"}
+            ]}}"""
+        val web = FakeWeb { url -> if ("/person/7" in url) HttpAnswer(200, credits) else HttpAnswer(200, """{"results": []}""") }
+        val f = TmdbFeed(Browse(Tmdb(web, { TmdbKey(apiKey = "k") }))) { "" }
+        val page = runBlocking { f.person(Title(kind = Kind.PERSON, tmdb = 7, title = "Ada North")) }!!
+        assertEquals("Ada North", page.name)
+        assertEquals("Acting  ·  Born 1984", page.line)
+        assertEquals(listOf("Big", "Small"), page.movies.map { it.title })
+        assertEquals(listOf("The Show"), page.shows.map { it.title })
+    }
+
+    @Test
+    fun myCollectionsIsLeftOutWhenNothingCanBeFetched() {
+        val web = FakeWeb { HttpAnswer(401, """{"status_code": 7}""") }
+        val f = TmdbFeed(Browse(Tmdb(web, { TmdbKey() }))) { "" }
+        val hub = runBlocking { f.hub("watch") }
+        assertTrue(hub.rows.isEmpty())
+    }
+}

@@ -1,0 +1,74 @@
+package com.prismtv.tv
+
+import com.prismtv.core.browse.Folder
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.browse.Title
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.folder.FolderModel
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderTest {
+    private val opened = mutableListOf<String>()
+    private var closed = 0
+    private val model = FolderModel(FocusMotion(), { SampleFeed }, { opened += it.title }, { closed++ })
+    private val drama = Title(kind = Kind.FOLDER, title = "Drama", folder = Folder("genre", Kind.MOVIE, "18"))
+
+    @Test
+    fun tabsOverPostersMoreAsTheFocusNearsTheEnd() {
+        model.open(drama)
+        assertEquals(listOf("Popular", "Top Rated", "New"), model.tabs.map { it.name })
+        runBlocking { model.more() }
+        assertEquals(20, model.shown.size)
+        assertTrue(model.onTabs)
+        model.onKey(Nav.DOWN)
+        assertFalse(model.onTabs)
+        model.onKey(Nav.RIGHT)
+        assertEquals(1, model.at)
+        val before = model.wanted
+        repeat(14) { model.onKey(Nav.RIGHT) }
+        assertTrue("more is wanted near the end", model.wanted > before)
+        assertEquals(15 - 8 + 1, model.first)
+        runBlocking { model.more() }
+        assertEquals(40, model.shown.size)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(model.shown[15].title), opened)
+        model.onKey(Nav.BACK)
+        assertTrue(model.onTabs)
+        model.onKey(Nav.RIGHT)
+        assertEquals(1, model.tabAt)
+        assertEquals(0, model.shown.size)
+        model.onKey(Nav.BACK)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun aCollectionHasOneTabAndEnds() {
+        model.open(Title(kind = Kind.FOLDER, title = "A collection", folder = Folder("collection", null, "1")))
+        assertEquals(listOf("All"), model.tabs.map { it.name })
+        runBlocking { repeat(5) { model.more() } }
+        assertEquals(60, model.shown.size)
+    }
+
+    @Test
+    fun aSearchsResultsPageHasMoviesShowsAndPeopleTabs() {
+        val found = runBlocking { SampleFeed.search("or") }
+        model.openResults("or", found)
+        assertEquals("Results for “or”", model.tile?.title)
+        assertEquals(listOf("Movies", "People"), model.tabs.map { it.name })
+        runBlocking { model.fill() }
+        assertEquals(2, model.shown.size)
+        model.onKey(Nav.RIGHT)
+        assertTrue(model.tabs[model.tabAt].people)
+        assertEquals("Known for Northern Lights · Glass Harbour", model.focused?.meta)
+        model.onKey(Nav.DOWN)
+        model.onKey(Nav.OK)
+        assertEquals(listOf("Ada North"), opened)
+        model.openResults("zzz", runBlocking { SampleFeed.search("zzz") })
+        assertEquals("No results. Try another title or name.", model.empty)
+    }
+}

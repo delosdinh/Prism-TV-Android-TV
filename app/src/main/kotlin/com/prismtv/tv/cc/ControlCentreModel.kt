@@ -1,0 +1,255 @@
+package com.prismtv.tv.cc
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.settings.SettingsStore
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+
+/** What the network pill shows: wired, Wi-Fi with its signal (1 to 3 arcs), or nothing. */
+data class NetState(val kind: Kind, val bars: Int = 3) {
+    enum class Kind { ETHERNET, WIFI, NONE }
+
+    val connected: Boolean get() = kind != Kind.NONE
+    val title: String get() = when (kind) {
+        Kind.ETHERNET -> "Ethernet"
+        Kind.WIFI -> "Wi-Fi"
+        Kind.NONE -> "Network"
+    }
+    val subtitle: String get() = if (connected) "Connected" else "Not Connected"
+}
+
+/** The Control Centre's controls, as the Kodi skin lays them out (gen_skin.control_centre). */
+enum class CcItem {
+    /** The line above: Prism TV's Settings (the small round button) and the profile picture. */
+    SETTINGS, PROFILE,
+
+    /** Power, two pills tall, beside the network pill over Do Not Disturb. */
+    POWER, NETWORK, DND,
+
+    /** Phone beside Sleep Timer. */
+    PHONE, SLEEP,
+
+    /** The four circles: refresh, interface sounds, the screensaver, Android's settings. */
+    REFRESH, SOUNDS, SAVER, ANDROID,
+
+    /** Watch Party, a wide pill under the circles (the skin's 9247: join with a code, or the party's page). */
+    PARTY;
+
+    val circle: Boolean get() = this == REFRESH || this == SOUNDS || this == SAVER || this == ANDROID
+}
+
+/**
+ * Prism TV's own Control Centre, over Home (Trung, 9 Dec 2026: "it should open within the app", not the launcher's).
+ * The Kodi skin's (his sketch at Apple TV's sizes, HANDOFF section 7): every row goes round on Left and Right, Up and
+ * Down go to what stands above and below, Back closes it. What only the launcher can do (Power's menu, putting the
+ * TV to sleep) it asks of the launcher through [ask].
+ */
+class ControlCentreModel(
+    private val store: SettingsStore,
+    private val motion: FocusMotion,
+    private val ask: Asks,
+    private val say: (String) -> Unit,
+    private val close: () -> Unit,
+    private val openSettings: () -> Unit,
+    /** The Watch Party pill: join a party with its six letters, or the party's page while in one. */
+    private val watchParty: () -> Unit = {},
+    /** In a Watch Party: its code and how many watch ("KMT QXR  ·  3 watching"); null in none. */
+    private val partyLine: () -> String? = { null },
+    /** The first circle: every row loads again now (actions.refresh_rows). */
+    private val refreshRows: () -> Unit = {},
+) {
+    /** What the Control Centre asks of the box. */
+    interface Asks {
+        fun network(): NetState
+        fun openNetworkSettings(): Boolean
+        fun openAndroidSettings(): Boolean
+
+        /** The launcher's power menu; false when the launcher cannot show it from here. */
+        fun powerMenu(): Boolean
+
+        /** The screensaver (the launcher's, else Android's own). */
+        fun startScreensaver(): Boolean
+
+        /** The TV to sleep (the launcher's), else the screensaver. */
+        fun sleep(): Boolean
+    }
+
+    var focus by mutableStateOf(CcItem.POWER)
+        private set
+
+    var net by mutableStateOf(NetState(NetState.Kind.NONE))
+        private set
+
+    /** Sleep Timer: minutes chosen (0: off) and when it ends ([FocusMotion.now] ms; 0: not running). */
+    var sleepMinutes by mutableIntStateOf(0)
+        private set
+    var sleepEnds by mutableLongStateOf(0L)
+        private set
+
+    val dnd: Boolean get() = store.bool(DND_ID)
+
+    /** The Watch Party pill's second line, and whether a party is on (its symbol blue). */
+    val party: String? get() = partyLine()
+    val sounds: Boolean get() = store.bool(SOUNDS_ID)
+
+    /** Opened from the bar or the capsule: Power in focus, the network looked at afresh. */
+    fun open() {
+        focus = CcItem.POWER
+        refreshNetwork()
+    }
+
+    fun refreshNetwork() {
+        net = runCatching { ask.network() }.getOrDefault(NetState(NetState.Kind.NONE))
+    }
+
+    /** Minutes left on the Sleep Timer, rounded up (0: off). */
+    fun sleepLeft(now: Long = FocusMotion.now()): Int =
+        if (sleepEnds == 0L) 0 else (((sleepEnds - now).coerceAtLeast(0L) + 59_999L) / 60_000L).toInt()
+
+    /** The circles' caption under them (the skin's PTCCHint), for the circle in focus. */
+    val hint: String?
+        get() = when (focus) {
+            CcItem.REFRESH -> "Refresh the rows"
+            CcItem.SOUNDS -> if (sounds) "Interface sounds: On" else "Interface sounds: Off"
+            CcItem.SAVER -> "Screensaver"
+            CcItem.ANDROID -> "Android settings"
+            else -> null
+        }
+
+    fun onKey(k: Nav): Boolean {
+        when (k) {
+            Nav.BACK, Nav.MENU -> close()
+            Nav.OK -> press(focus)
+            Nav.UP, Nav.DOWN, Nav.LEFT, Nav.RIGHT -> {
+                val to = next(focus, k)
+                val (dx, dy) = when (k) {
+                    Nav.UP -> 0f to -1f
+                    Nav.DOWN -> 0f to 1f
+                    Nav.LEFT -> -1f to 0f
+                    else -> 1f to 0f
+                }
+                if (to == focus) motion.bumped(dx, dy) else {
+                    focus = to
+                    motion.moved(dx, dy)
+                }
+            }
+            else -> Unit
+        }
+        return true
+    }
+
+    /** Every half minute while Prism TV is open: the Sleep Timer's end. */
+    fun tick(now: Long = FocusMotion.now()) {
+        if (sleepEnds != 0L && now >= sleepEnds) {
+            sleepMinutes = 0
+            sleepEnds = 0L
+            ask.sleep()
+        }
+    }
+
+    private fun press(item: CcItem) {
+        when (item) {
+            CcItem.SETTINGS -> openSettings()
+            CcItem.PROFILE -> say("Profiles come in a later step.")
+            CcItem.POWER -> if (!ask.powerMenu()) say("Power needs the next Prism TV Launcher.")
+            CcItem.NETWORK -> if (!ask.openNetworkSettings()) say("Android’s network settings didn’t open.")
+            CcItem.DND -> store[DND_ID] = (!dnd).toString()
+            CcItem.PHONE -> say("The phone remote comes in a later step.")
+            CcItem.SLEEP -> stepSleep()
+            CcItem.REFRESH -> refreshRows()
+            CcItem.SOUNDS -> store[SOUNDS_ID] = (!sounds).toString()
+            CcItem.SAVER -> {
+                close()
+                if (!ask.startScreensaver()) say("The screensaver didn’t start.")
+            }
+            CcItem.ANDROID -> if (!ask.openAndroidSettings()) say("Android’s settings didn’t open.")
+            CcItem.PARTY -> watchParty()
+        }
+    }
+
+    /** OK on Sleep Timer: the next step (Off, 15, 30, 45, 60, 90, 120 minutes, then Off), counted from now. */
+    private fun stepSleep(now: Long = FocusMotion.now()) {
+        val i = SLEEP_STEPS.indexOf(sleepMinutes)
+        sleepMinutes = SLEEP_STEPS[(i + 1) % SLEEP_STEPS.size]
+        sleepEnds = if (sleepMinutes == 0) 0L else now + sleepMinutes * 60_000L
+    }
+
+    companion object {
+        /** Do Not Disturb: no banners (the skin's kodi_env.dnd). Prism TV's own setting, kept with the others. */
+        const val DND_ID = "cc_dnd"
+
+        /** Interface sounds on or off (Settings › Sounds › Interface sounds). */
+        const val SOUNDS_ID = "snd_on"
+
+        val SLEEP_STEPS = listOf(0, 15, 30, 45, 60, 90, 120)
+
+        private val CIRCLES = listOf(CcItem.REFRESH, CcItem.SOUNDS, CcItem.SAVER, CcItem.ANDROID)
+
+        /**
+         * Where a key goes from [from] (gen_skin's onup / ondown / onleft / onright and CC_RING): the rows go round
+         * on Left and Right; Down from Phone goes to the first circle and from Sleep Timer to the third (0.99.44); Up
+         * from the two left circles to Phone, from the two right ones to Sleep Timer; Down from a circle to Watch Party,
+         * Up from it to the first circle.
+         */
+        fun next(from: CcItem, k: Nav): CcItem = when (from) {
+            CcItem.SETTINGS -> when (k) {
+                Nav.LEFT, Nav.RIGHT -> CcItem.PROFILE
+                Nav.DOWN -> CcItem.NETWORK
+                else -> from
+            }
+            CcItem.PROFILE -> when (k) {
+                Nav.LEFT, Nav.RIGHT -> CcItem.SETTINGS
+                Nav.DOWN -> CcItem.NETWORK
+                else -> from
+            }
+            CcItem.POWER -> when (k) {
+                Nav.UP -> CcItem.SETTINGS
+                Nav.DOWN -> CcItem.PHONE
+                Nav.LEFT, Nav.RIGHT -> CcItem.NETWORK
+                else -> from
+            }
+            CcItem.NETWORK -> when (k) {
+                Nav.UP -> CcItem.PROFILE
+                Nav.DOWN -> CcItem.DND
+                Nav.LEFT, Nav.RIGHT -> CcItem.POWER
+                else -> from
+            }
+            CcItem.DND -> when (k) {
+                Nav.UP -> CcItem.NETWORK
+                Nav.DOWN -> CcItem.SLEEP
+                Nav.LEFT, Nav.RIGHT -> CcItem.POWER
+                else -> from
+            }
+            CcItem.PHONE -> when (k) {
+                Nav.UP -> CcItem.POWER
+                Nav.DOWN -> CcItem.REFRESH
+                Nav.LEFT, Nav.RIGHT -> CcItem.SLEEP
+                else -> from
+            }
+            CcItem.SLEEP -> when (k) {
+                Nav.UP -> CcItem.DND
+                Nav.DOWN -> CcItem.SAVER
+                Nav.LEFT, Nav.RIGHT -> CcItem.PHONE
+                else -> from
+            }
+            CcItem.PARTY -> when (k) {
+                Nav.UP -> CcItem.REFRESH
+                else -> from
+            }
+            else -> {
+                val i = CIRCLES.indexOf(from)
+                when (k) {
+                    Nav.LEFT -> CIRCLES[(i + CIRCLES.size - 1) % CIRCLES.size]
+                    Nav.RIGHT -> CIRCLES[(i + 1) % CIRCLES.size]
+                    Nav.UP -> if (i < 2) CcItem.PHONE else CcItem.SLEEP
+                    Nav.DOWN -> CcItem.PARTY
+                    else -> from
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- What only Prism TV Launcher can do (its power menu, the TV to sleep), asked by broadcast: the receiver is
+         open only to apps signed with Prism TV's key. Both apps declare the permission, so the order they are
+         installed in doesn't matter. -->
+    <permission
+        android:name="com.prismtv.permission.ACTIONS"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.prismtv.permission.ACTIONS" />
+
+    <!-- The launcher (its screensaver, power menu and sleep) and the box's own settings. -->
+    <queries>
+        <package android:name="com.prismtv.launcher" />
+        <package android:name="com.prismtv.launcher.play" />
+    </queries>
+
+    <application
+        android:name=".PrismTvApp"
+        android:allowBackup="false"
+        android:banner="@drawable/banner"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:largeHeap="true"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PrismTv"
+        android:usesCleartextTraffic="true">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustNothing">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- Prism TV's own links (prismtv://play/..., prismtv://title/...), which its cards in the launcher's
+                 widgets and Spotlight open (Android TV's Watch Next and Prism TV's channel). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="prismtv" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,106 @@
+package com.prismtv.tv.menu
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.MenuPlace
+import com.prismtv.core.browse.MenuWords
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+
+/** A row of a menu: its words, its symbol (a Material Symbols name) and colour, and what it does. */
+data class PopRow(val words: String, val symbol: String? = null, val red: Boolean = false, val run: () -> Unit) {
+    companion object {
+        /** A row whose symbol and colour come from its words, as every menu of the add-on's ([MenuWords]). */
+        fun of(words: String, run: () -> Unit): PopRow = MenuWords.of(words).let { (symbol, red) -> PopRow(words, symbol, red, run) }
+    }
+}
+
+/**
+ * Where the card in focus is on the screen, in dp (the cards write it as they are laid out), for a menu to open by it
+ * (the add-on's spotturn.menu_place). Not drawn state: read only when a menu opens.
+ */
+class CardSpot {
+    @Volatile var x = 0f
+    @Volatile var y = 0f
+    @Volatile var w = 0f
+    @Volatile var h = 0f
+    @Volatile var stamp = 0L
+
+    fun set(x: Float, y: Float, w: Float, h: Float) {
+        this.x = x
+        this.y = y
+        this.w = w
+        this.h = h
+        stamp = System.nanoTime()
+    }
+
+    /** The place for a menu of [n] rows by the card, or null when no card has said where it is. */
+    fun place(n: Int): MenuPlace? = if (stamp == 0L || w <= 0f) null else MenuPlace.near(x, y, w, h, n)
+}
+
+/**
+ * Prism TV's own menus (the add-on's menus.choose): the long-press menu of a card, and the short lists it leads to
+ * (Rate). Over whatever page opened it, by what opened it (else in the middle); Up and Down move, OK runs the row
+ * (the menu closes first, so a row can open another), Back closes.
+ */
+class PopMenuModel(private val motion: FocusMotion) {
+    var rows by mutableStateOf<List<PopRow>>(emptyList())
+        private set
+    var heading by mutableStateOf("")
+        private set
+
+    /** Words under the heading (a full synopsis); the menu is then wider, in the middle of the screen. */
+    var note by mutableStateOf("")
+        private set
+    var place by mutableStateOf<MenuPlace?>(null)
+        private set
+    var at by mutableIntStateOf(0)
+        private set
+    var isOpen by mutableStateOf(false)
+        private set
+
+    /** A list of long lines in the middle (the skin's select list, as an Upcoming day's), not a card's menu. */
+    var wide by mutableStateOf(false)
+        private set
+
+    fun show(rows: List<PopRow>, place: MenuPlace? = null, heading: String = "", at: Int = 0, note: String = "", wide: Boolean = false) {
+        if (rows.isEmpty()) return
+        this.rows = rows
+        this.heading = heading
+        this.note = note
+        this.wide = wide
+        this.place = if (note.isEmpty() && !wide) place else null
+        this.at = at.coerceIn(0, rows.size - 1)
+        isOpen = true
+    }
+
+    fun close() {
+        isOpen = false
+    }
+
+    fun onKey(k: Nav): Boolean {
+        when (k) {
+            Nav.UP -> if (at > 0) {
+                at--
+                motion.moved(0f, -1f)
+            } else {
+                motion.bumped(0f, -1f)
+            }
+            Nav.DOWN -> if (at < rows.size - 1) {
+                at++
+                motion.moved(0f, 1f)
+            } else {
+                motion.bumped(0f, 1f)
+            }
+            Nav.OK -> rows.getOrNull(at)?.let { r ->
+                close()
+                r.run()
+            }
+            Nav.BACK, Nav.MENU -> close()
+            else -> Unit
+        }
+        return true
+    }
+}

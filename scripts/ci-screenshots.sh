@@ -1,0 +1,436 @@
+#!/usr/bin/env bash
+# Drives Prism TV on an Android TV emulator and takes its pictures: Home, Settings, every slider page in Light,
+# Balanced and Dark, the five Material design steps and five Material colours on Home, every design sample, and
+# every design choice drawn both ways (choice-*-launcher / -skin).
+# Uses the debug build's intent extras (MainActivity.handle: prism.action, prism.tab, prism.steps, prism.page,
+# prism.set.<setting>, prism.keys). Then a smoke test of the release build and its cold start.
+# Usage: ci-screenshots.sh <debug.apk> <out dir> [release.apk]
+set -uo pipefail
+APK="${1:-app/build/outputs/apk/github/debug/app-github-debug.apk}"
+OUT="${2:-shots}"
+RELEASE_APK="${3:-}"
+PKG=com.prismtv.tv
+ACT="$PKG/.MainActivity"
+mkdir -p "$OUT"
+
+adb wait-for-device
+for _ in $(seq 1 150); do
+  [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
+  sleep 2
+done
+sleep 8
+{
+  echo "sdk: $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+  echo "abi: $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+  echo "device: $(adb shell getprop ro.product.model | tr -d '\r')"
+  adb shell wm size
+  adb shell wm density
+} > "$OUT/device.txt" 2>&1
+cat "$OUT/device.txt"
+
+adb install -r -g "$APK" || { echo "install failed"; exit 1; }
+adb logcat -c || true
+# Warnings and worse from the whole run (a made-up emulator: nothing private), kept if the emulator goes away.
+adb logcat -v time '*:W' > "$OUT/logcat-warnings.txt" 2>&1 &
+LOGCAT_PID=$!
+
+# The emulator can stop answering (API 34 did, after two pictures): then say where, keep what was seen, and stop
+# instead of waiting on a dead emulator until the job's time runs out.
+lost() {
+  echo "emulator stopped answering at: $1" | tee "$OUT/emulator-lost.txt"
+  kill "$LOGCAT_PID" 2>/dev/null
+  exit 1
+}
+alive() {
+  [ "$(timeout 15 adb get-state 2>/dev/null | tr -d '\r')" = "device" ] && timeout 15 adb shell true >/dev/null 2>&1
+}
+# start <extras...>: a fresh Prism TV (settings cleared), then the extras
+fresh() {
+  timeout 60 adb shell pm clear "$PKG" >/dev/null 2>&1
+  timeout 90 adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
+  sleep 4
+}
+# again <extras...>: the running Prism TV, given more extras
+again() {
+  timeout 90 adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
+  sleep 2.5
+}
+shot() {
+  timeout 60 adb exec-out screencap -p > "$OUT/$1.png"
+  if [ ! -s "$OUT/$1.png" ]; then
+    rm -f "$OUT/$1.png"
+    alive || lost "$1"
+    echo "$1: no picture"
+    return
+  fi
+  echo "$1"
+}
+
+# API 34: the emulator went away twice when Prism TV went from Home to Settings. Narrow it down, each step checked
+# before the next: an idle emulator after start-up, Settings with no glass, Settings opened directly, then Home to
+# Settings (the step that failed). emulator-lost.txt names the first that fails.
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
+  sleep 90
+  alive || lost "probe 0: idle, 90 s after start-up"
+  fresh --es prism.set.control_style solid --es prism.action settings --es prism.tab Appearance
+  sleep 3; alive || lost "probe 1: Settings with Opaque controls (no glass)"
+  shot "probe-1-settings-solid"
+  fresh --es prism.action settings --es prism.tab Appearance
+  sleep 3; alive || lost "probe 2: Settings opened directly (glass)"
+  shot "probe-2-settings-direct"
+  fresh --es prism.action home
+  sleep 3; again --es prism.action settings --es prism.tab Appearance
+  sleep 3; alive || lost "probe 3: Home, then Settings (glass)"
+  shot "probe-3-home-then-settings"
+fi
+
+for look in light:light middle:balanced dark:dark; do
+  val="${look%%:*}"
+  name="${look##*:}"
+  # Home with the made-up titles (CI has no TMDb key): the bar, the Spotlight's buttons, then the rows
+  fresh --es prism.set.appearance "$val" --es prism.sample on --es prism.action home
+  shot "home-bar-$name"
+  again --es prism.keys down
+  shot "home-spotlight-$name"
+  again --es prism.keys down,right,right
+  sleep 1.5
+  shot "home-rows-$name"
+  # Settings opens on the list of its sections (the launcher's way); a section's page opens on its first row
+  again --es prism.action settings --es prism.tab root
+  shot "settings-sections-$name"
+  again --es prism.action settings --es prism.tab Appearance --es prism.keys down
+  shot "settings-rows-$name"
+  for kind in colour material matcolour backdrop menucolour textsize; do
+    again --es prism.action settings --es prism.tab Appearance --es prism.steps "$kind"
+    shot "steps-$kind-$name"
+  done
+  fresh --es prism.set.appearance "$val" --es prism.set.settings_bg medium --es prism.action settings --es prism.tab Appearance
+  shot "settings-blurred-$name"
+  again --es prism.action settings --es prism.tab System
+  shot "settings-system-$name"
+  # the end of a long tab (Up on the first row goes round to the last): rows past the first screenful must draw
+  fresh --es prism.set.appearance "$val" --es prism.action settings --es prism.tab Playback --es prism.keys up
+  shot "settings-end-$name"
+done
+
+# Settings › Playback's own player rows (Nuvio's set), as the emulator's box and TV allow them: This TV and box
+# (13 rows down), then the Buffer group (17: a section opens on its first row)
+downs() { printf 'down%.0s,' $(seq 1 "$1") | sed 's/,$//'; }
+fresh --es prism.set.appearance middle --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 13)"
+shot "settings-playback-player"
+again --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 17)"
+shot "settings-playback-buffer"
+
+# The Control Centre over Home (Back on the bar opens it): Power in focus, then a circle, in the three looks
+for look in light:light middle:balanced dark:dark; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.action home --es prism.keys back
+  shot "cc-${look##*:}"
+done
+again --es prism.keys down,down,right
+shot "cc-circle-dark"
+# The Accounts page (Settings › Accounts), TMDb's card menu and the keyboard, in each look
+for look in light:light middle:balanced dark:dark; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.action accounts --es prism.keys down,right
+  shot "accounts-${look##*:}"
+done
+again --es prism.keys ok
+shot "accounts-menu-dark"
+again --es prism.keys ok,right,ok,ok,ok
+shot "keyboard-dark"
+fresh --es prism.action accounts --es prism.keys down,right,ok,ok
+again --es prism.keys ok,up,ok,down,down,left,left,left
+shot "keyboard-balanced"
+# Trakt's card: no app ID yet, so the page that walks through making one (its QR code); then the Sync page
+fresh --es prism.action accounts --es prism.keys right,right,ok
+shot "accounts-trakt-menu"
+again --es prism.keys ok
+sleep 0.5
+shot "accounts-trakt-appid"
+fresh --es prism.action accounts --es prism.keys up,ok
+sleep 0.5
+shot "accounts-sync"
+again --es prism.keys ok
+shot "accounts-sync-main"
+# A title's page (made-up titles): a film from the Spotlight's More Info, then a show, its seasons and its cast
+fresh --es prism.sample on --es prism.action home
+again --es prism.keys down,right,ok
+sleep 1.5
+shot "title-film"
+again --es prism.keys back,back
+again --es prism.keys down,right,right,ok
+sleep 1.5
+shot "title-show"
+again --es prism.keys down,right
+sleep 1.5
+shot "title-seasons"
+# the episodes: the skin's cards with the running time, number, name, plot and line; the focused one on its plate
+again --es prism.keys down,right
+sleep 1.5
+shot "title-episodes"
+# OK held on an episode: its menu (windows.card_menu), by the card
+again --es prism.keys hold
+sleep 0.6
+shot "menu-episode"
+again --es prism.keys back
+again --es prism.keys up
+sleep 1
+# OK on a season: the side bar of every season with its episodes
+again --es prism.keys ok
+sleep 1
+shot "title-season-menu"
+again --es prism.keys back
+again --es prism.keys down,down
+sleep 1
+shot "title-cast"
+# OK on the cast: the person's page (their films and shows)
+again --es prism.keys ok
+sleep 2
+shot "person"
+# OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
+for look in dark:dark light:light; do
+  # keys only once Home has its rows (sent with the start, they came before the rows and moved the bar)
+  fresh --es prism.sample on --es prism.set.appearance "${look%%:*}" --es prism.action home
+  again --es prism.keys down
+  again --es prism.keys down,right
+  sleep 1.5
+  again --es prism.keys hold
+  sleep 0.6
+  shot "menu-card-${look##*:}"
+done
+# Edit Home: Movies' rows in Dark and Light, a row picked up and moved, a row's options (OK held)
+for look in dark:dark light:light; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.action edit_home --es prism.tab movies --es prism.keys down
+  sleep 1
+  shot "edit-home-${look##*:}"
+done
+again --es prism.keys ok,down
+sleep 0.6
+shot "edit-home-moving"
+again --es prism.keys ok,hold
+sleep 0.6
+shot "edit-home-menu"
+# Edit the Bar: the pages in order, Photos off
+fresh --es prism.set.appearance dark --es prism.action edit_bar --es prism.keys down,down
+sleep 1
+shot "edit-bar-dark"
+# The Upcoming calendar (made-up titles): the days in Dark and Light, a day's "+N more" focused, its whole-day list
+for look in dark:dark light:light; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.sample on --es prism.action upcoming
+  sleep 2
+  shot "upcoming-${look##*:}"
+done
+again --es prism.keys right,right,down,down,down
+sleep 0.6
+shot "upcoming-more"
+again --es prism.keys ok
+sleep 0.6
+shot "upcoming-day"
+# The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
+fresh --es prism.sample on --es prism.action sources
+sleep 1.5
+shot "sources-list"
+again --es prism.keys left,ok
+sleep 1
+shot "sources-filters"
+again --es prism.keys down,ok
+sleep 1
+shot "sources-4k"
+again --es prism.keys up,right
+sleep 1
+shot "sources-tab"
+fresh --es prism.sample on --es prism.set.appearance light --es prism.action sources
+sleep 1.5
+shot "sources-list-light"
+# the skin's loading page (Finding sources… / Starting…)
+fresh --es prism.sample on --es prism.action loading
+sleep 2
+shot "loading"
+# the player on a made-up episode (CI has no video: the test picture behind): the buttons, the bar, the Subtitles
+# list, Stream info, Skip Intro (at 1:10, in the made-up intro), Up Next (at 43:10, in the credits)
+player() { fresh --es prism.sample on --es prism.set.osd_hide_secs 0 --es prism.action player "$@"; sleep 2; }
+player --es prism.at 600
+again --es prism.keys up
+shot "player-buttons"
+again --es prism.keys down
+shot "player-bar"
+player --es prism.at 600
+again --es prism.keys up,right,right,right,right,ok
+shot "player-subtitles"
+player --es prism.at 600
+again --es prism.keys up,right,right,right,right,right,right,ok
+shot "player-info"
+player --es prism.at 70
+sleep 1
+shot "player-skip"
+player --es prism.at 2590
+sleep 1
+shot "player-upnext"
+player --es prism.set.appearance light --es prism.at 600
+again --es prism.keys up
+shot "player-buttons-light"
+# the glass panel layout (Settings › Playback › Player controls): the bar alone, then the row open
+player --es prism.set.osd_layout panel --es prism.at 600
+shot "player-panel-bar"
+again --es prism.keys up
+shot "player-panel"
+player --es prism.set.osd_layout panel --es prism.set.appearance light --es prism.at 600
+again --es prism.keys up
+shot "player-panel-light"
+# Watch Party (a made-up room of three, this box the host; CI has no relay): its page, the Control Centre's pill,
+# the player's button while in a party, the page that says a relay is needed, Settings' menu
+fresh --es prism.action party
+sleep 1
+shot "party-page"
+again --es prism.keys back
+shot "home-party"
+fresh --es prism.set.appearance light --es prism.action party
+sleep 1
+shot "party-page-light"
+again --es prism.action cc
+again --es prism.keys down,down,down
+shot "cc-party"
+again --es prism.sample on --es prism.set.osd_hide_secs 0 --es prism.action player --es prism.at 600
+sleep 2
+again --es prism.keys up,right,right,right,right,right,right,right,right
+shot "player-party"
+fresh --es prism.action party --es prism.party relay
+sleep 1
+shot "party-relay"
+fresh --es prism.action party --es prism.party setup
+sleep 1
+shot "party-setup"
+# Search (made-up titles): the keyboard, then results for what was typed, then the results focused
+fresh --es prism.sample on --es prism.action search
+shot "search-empty"
+again --es prism.type "or"
+sleep 2
+shot "search-results"
+again --es prism.keys up,up,up
+sleep 1
+shot "search-suggest"
+again --es prism.keys up,up,up,right
+sleep 1
+shot "search-results-focus"
+# Search (the blue key): the results page, then its People tab
+fresh --es prism.sample on --es prism.action search
+again --es prism.type "or"
+sleep 2
+again --es prism.done on
+sleep 2
+shot "search-page"
+again --es prism.keys right,down
+sleep 1.5
+shot "search-page-people"
+# Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
+fresh --es prism.action home
+shot "home-nokey"
+fresh --es prism.sample on --es prism.action home --es prism.keys right,right,right
+again --es prism.keys down,down
+sleep 1.5
+shot "home-top10"
+again --es prism.keys down,down,down,down,right
+sleep 1.5
+shot "home-rows-next"
+# A streaming service's page (made-up): OK on the Discover hub's services row, the tabs, then the posters
+again --es prism.keys ok
+sleep 2
+shot "folder-tabs"
+again --es prism.keys down,right,right
+sleep 1.5
+shot "folder-posters"
+
+for m in glass_clear glass classic_clear classic solid; do
+  fresh --es prism.set.control_style "$m" --es prism.action home
+  shot "home-material-$m"
+done
+for c in look light bal dark clear; do
+  fresh --es prism.set.nav_classic_bar "$c" --es prism.action home
+  shot "home-matcolour-$c"
+done
+fresh --es prism.set.appearance auto --es prism.action settings --es prism.tab Appearance --es prism.steps colour
+shot "steps-colour-automatic"
+
+for look in middle:balanced light:light; do
+  val="${look%%:*}"
+  name="${look##*:}"
+  fresh --es prism.set.appearance "$val"
+  for p in 0 1 2 3 4 5 6 7; do
+    again --es prism.action samples --ei prism.page "$p"
+    shot "sample-$((p + 1))-$name"
+  done
+done
+
+# The design choices (Settings › System › Design choices): each place where the launcher and the Kodi skin differ,
+# drawn both ways, A (launcher) and B (skin), on Home over the debug build's test picture (prism.picture 3: a made-up
+# city full of edges), with the slow movement off so A and B line up to the pixel. Balanced throughout.
+# front: Prism TV is the window in front (a slow start can leave the TV's home showing when the picture is taken)
+front() { timeout 15 adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | grep -q "$PKG"; }
+choice() {  # choice <picture name> <setting id> <extras...>
+  local name="$1" id="$2"; shift 2
+  for side in launcher skin; do
+    # Down: the focus to the Spotlight, so no lit tab covers the bar's glass
+    fresh --es prism.set.backdrop_motion false --es "prism.set.$id" "$side" "$@" --ei prism.picture 3 --es prism.action home --es prism.keys down
+    front || { sleep 4; fresh --es prism.set.backdrop_motion false --es "prism.set.$id" "$side" "$@" --ei prism.picture 3 --es prism.action home --es prism.keys down; }
+    shot "choice-$name-$side"
+  done
+}
+for mc in clear bal; do
+  for step in glass_clear glass; do
+    choice "liquid-tint-$step-$mc" ds_liquid_tint --es prism.set.control_style "$step" --es prism.set.nav_classic_bar "$mc"
+  done
+  for step in classic_clear classic; do
+    choice "frosted-tint-$step-$mc" ds_frosted_tint --es prism.set.control_style "$step" --es prism.set.nav_classic_bar "$mc"
+  done
+  choice "opaque-$mc" ds_opaque --es prism.set.control_style solid --es prism.set.nav_classic_bar "$mc"
+done
+choice "liquid-inside" ds_liquid_inside --es prism.set.control_style glass
+# the bend shows through sharp glass: both sides with the inside sharp
+choice "liquid-lens" ds_liquid_lens --es prism.set.control_style glass --es prism.set.ds_liquid_inside launcher
+choice "liquid-rim" ds_liquid_rim --es prism.set.control_style glass
+choice "frosted-rim" ds_frosted_rim --es prism.set.control_style classic --es prism.set.nav_classic_bar bal
+# switches, then rows at rest, each on its own, on a real Settings page (System: Software update's rows on top)
+for look in middle:balanced light:light; do
+  for id in switch row_idle; do
+    for side in launcher skin; do
+      fresh --es prism.set.appearance "${look%%:*}" --es "prism.set.ds_$id" "$side" --es prism.action settings --es prism.tab System
+      front || { sleep 4; fresh --es prism.set.appearance "${look%%:*}" --es "prism.set.ds_$id" "$side" --es prism.action settings --es prism.tab System; }
+      shot "choice-settings-$id-${look##*:}-$side"
+    done
+  done
+done
+
+timeout 30 adb logcat -d -b crash > "$OUT/debug-crash.txt" 2>&1 || true
+
+if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
+  # The optimised (R8) build: it must start and stay up; how long a cold start takes (emulator: compare runs only).
+  echo "release build"
+  adb uninstall "$PKG" >/dev/null 2>&1
+  adb install -r -g "$RELEASE_APK"
+  adb logcat -c || true
+  adb shell am start -W -n "$ACT" >/dev/null 2>&1
+  sleep 8
+  shot "release-home"
+  adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 2
+  shot "release-spotlight"
+  adb shell input keyevent KEYCODE_MENU; sleep 3
+  shot "release-settings"
+  PID="$(adb shell pidof "$PKG" | tr -d '\r')"
+  adb logcat -d -b crash > "$OUT/release-crash.txt" 2>&1 || true
+  if [ -n "$PID" ] && ! grep -q "$PKG" "$OUT/release-crash.txt"; then echo "RELEASE OK (pid $PID)" | tee "$OUT/release-smoke.txt"; else echo "RELEASE FAILED" | tee "$OUT/release-smoke.txt"; fi
+  PERF="$OUT/perf.txt"
+  echo "apk bytes: $(stat -c %s "$RELEASE_APK")" | tee "$PERF"
+  median() { sort -n | awk '{a[NR]=$1} END {if (NR) print a[int((NR+1)/2)]; else print "n/a"}'; }
+  cold=""
+  for _ in 1 2 3 4 5; do
+    adb shell am force-stop "$PKG"; sleep 2
+    t="$(adb shell am start -W -n "$ACT" 2>/dev/null | tr -d '\r' | awk -F': ' '/TotalTime/ {print $2}')"
+    cold="$cold $t"; sleep 4
+  done
+  echo "cold start ms: $cold  (median $(echo $cold | tr ' ' '\n' | median))" | tee -a "$PERF"
+  # frames on Home with the slow movement running, and in Settings
+  adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1
+  adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 6
+  adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|99th" | sed 's/^/home: /' | tee -a "$PERF"
+fi
+kill "$LOGCAT_PID" 2>/dev/null
+echo "done"

@@ -1,0 +1,572 @@
+package com.prismtv.tv.title
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.Title
+import com.prismtv.core.browse.Titles
+import com.prismtv.core.sync.EpisodeMarks
+import com.prismtv.core.sync.PlayTarget
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+import com.prismtv.tv.sources.PlayItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** The parts of a title's page, top to bottom. */
+enum class TitlePart { BUTTONS, SEASONS, EPISODES, CAST, MORE, FACTS }
+
+/** The page's round buttons beside Play (the skin's: sources, trailer, watchlist, rate, watched, Watch Party). */
+enum class TitleButton(val label: String) {
+    PLAY("Play"), SOURCES("Choose a source"), TRAILER("Trailer"), WATCHLIST("Add to Watchlist"), RATE("Rate"),
+    WATCHED("Mark as watched"), PARTY("Watch Party"),
+}
+
+/**
+ * What the title page's account buttons ask of your accounts (the add-on's watchlist.py, ratings_mine.py and
+ * actions.mark): the watchlist, your rating and, for a film, watched. Each goes to every signed-in account the Sync
+ * page sends to.
+ */
+interface TitleActions {
+    /** On the watchlist as last read (no network). */
+    fun listed(t: Title): Boolean = false
+    fun list(t: Title, on: Boolean) = Unit
+
+    /** An account that takes ratings is signed in and sent to (the Rate button is there then). */
+    fun canRate(): Boolean = false
+
+    /** Your rating as given here (0: none). */
+    fun rating(t: Title): Int = 0
+
+    /** Sends [rating] (1 to 10; 0 takes it away). */
+    fun rate(t: Title, rating: Int) = Unit
+
+    /** Watched (a film): looked up behind the page, [answer] on the main thread. */
+    fun seen(t: Title, answer: (Boolean) -> Unit) = Unit
+    fun markWatched(t: Title, on: Boolean) = Unit
+
+    /**
+     * Where Play starts and how far each episode was watched (TitleWindow._setup_movie / _setup_show): looked up
+     * behind the page, [answer] on the main thread.
+     */
+    fun target(t: Title, answer: (PlayTarget?, EpisodeMarks) -> Unit) = Unit
+}
+
+/**
+ * A title's page (the add-on's TitleWindow): its picture, words and buttons, then for a show its seasons and
+ * episodes, the cast and crew, More Like This and the facts. Down goes part by part, Left and Right along a row;
+ * Left and Right on the seasons change the season. OK on More Like This opens that title's page over this one; Back
+ * from a row goes to the buttons, from the buttons to the title before or out of the page.
+ */
+class TitleModel(
+    private val motion: FocusMotion,
+    private val say: (String) -> Unit,
+    private val feed: () -> Feed,
+    private val close: () -> Unit,
+    /** A person's page, opened from the cast and crew (over this page: Back comes back here). */
+    private val openPerson: (Title) -> Unit = {},
+    /** Play (list = false: as Settings › Playback › When you press Play says) or Choose a source (list = true). */
+    private val play: (PlayItem, Boolean) -> Unit = { _, _ -> },
+    /** Watch Party: a party (whatever plays next is what the room watches), or the party's page while in one. */
+    private val watchParty: () -> Unit = {},
+    private val actions: TitleActions = object : TitleActions {},
+    /** The title's trailer (Settings › Playback › Trailers from). */
+    private val trailer: (Title) -> Unit = { say("Trailers come in a later step.") },
+) {
+    /** Where Play starts (Resume, or a show's next episode); null: from the start (a show: S1 E1). */
+    var target by mutableStateOf<PlayTarget?>(null)
+        private set
+
+    /** The show's episodes as watched (a tick on the card, a bar for those stopped part-way). */
+    var marks by mutableStateOf(EpisodeMarks())
+        private set
+
+    /** The film has been watched (Mark as watched shows "Mark as unwatched" then). */
+    var watched by mutableStateOf(false)
+        private set
+
+    /** The list of ten ratings (ratings_mine.ask), and the row in focus. */
+    var rateMenu by mutableStateOf(false)
+        private set
+    var rateAt by mutableIntStateOf(0)
+        private set
+
+    /** The rating list's rows: 10 · Masterpiece down to 1 · Unwatchable, then Remove my rating when there is one. */
+    val rateRows: List<String>
+        get() = (10 downTo 1).map { "$it · ${RATE_WORDS.getValue(it)}" } +
+            listOfNotNull("Remove my rating".takeIf { (title?.let(actions::rating) ?: 0) > 0 })
+
+    /** Changes when a rating was sent (the Rate button's star and words follow). */
+    private var stamp by mutableIntStateOf(0)
+
+    fun refresh() {
+        stamp++
+    }
+
+    /** What the button in focus says under the row. */
+    fun labelOf(b: TitleButton): String {
+        stamp
+        val t = title
+        return when (b) {
+            TitleButton.WATCHLIST -> if (t != null && actions.listed(t)) "Remove from Watchlist" else "Add to Watchlist"
+            TitleButton.RATE -> t?.let(actions::rating)?.takeIf { it > 0 }?.let { "Your rating: $it · Change" } ?: "Rate"
+            TitleButton.WATCHED -> if (watched) "Mark as unwatched" else "Mark as watched"
+            else -> b.label
+        }
+    }
+
+    /** The button's state for its symbol: on the watchlist, rated, watched. */
+    fun isOn(b: TitleButton): Boolean {
+        stamp
+        val t = title ?: return false
+        return when (b) {
+            TitleButton.WATCHLIST -> actions.listed(t)
+            TitleButton.RATE -> actions.rating(t) > 0
+            TitleButton.WATCHED -> watched
+            else -> false
+        }
+    }
+
+    /** The titles opened, the one on show last (More Like This opens one over another). */
+    private val stack = mutableListOf<Title>()
+
+    var title by mutableStateOf<Title?>(null)
+        private set
+
+    /** True once the full details are in (the card's title shows until then). */
+    var full by mutableStateOf(false)
+        private set
+
+    var part by mutableStateOf(TitlePart.BUTTONS)
+        private set
+    var buttonAt by mutableIntStateOf(0)
+        private set
+
+    /** Per row, the focused place and the first on the screen. */
+    private val at = mutableStateMapOf<TitlePart, Int>()
+    private val first = mutableStateMapOf<TitlePart, Int>()
+
+    var season by mutableIntStateOf(1)
+        private set
+    var episodes by mutableStateOf<List<Title>>(emptyList())
+        private set
+
+    /** Changes with every title opened, so the page loads it. */
+    var opened by mutableIntStateOf(0)
+        private set
+
+    fun at(p: TitlePart): Int = at[p] ?: 0
+    fun first(p: TitlePart): Int = first[p] ?: 0
+
+    fun open(t: Title, over: Boolean = false) {
+        if (!over) stack.clear()
+        stack += t
+        show(t)
+    }
+
+    private fun show(t: Title) {
+        title = t
+        full = false
+        part = TitlePart.BUTTONS
+        buttonAt = 0
+        at.clear()
+        first.clear()
+        episodes = emptyList()
+        season = 1
+        wantedSeason = null
+        seasonMenu = false
+        rateMenu = false
+        watched = false
+        target = null
+        marks = EpisodeMarks()
+        if (t.kind == Kind.MOVIE) actions.seen(t) { seen -> if (title?.key == t.key) watched = seen }
+        lookUp(t)
+        opened++
+    }
+
+    /** Where Play starts and the episodes' marks; a show then opens on the season of the episode Play names. */
+    private fun lookUp(t: Title) {
+        actions.target(t) { found, m ->
+            if (title?.key != t.key) return@target
+            target = found
+            marks = m
+            val s = found?.season ?: return@target
+            if (part == TitlePart.BUTTONS && s != season && title?.seasonList?.any { it.number == s } == true) {
+                startEpisode = found.episode
+                wantedSeason = s
+            } else if (s == season) {
+                focusEpisode(found.episode)
+            }
+        }
+    }
+
+    /** After a mark or a rating: the page asks again where Play starts. */
+    fun refreshTarget() {
+        title?.let(::lookUp)
+    }
+
+    /** The episode to focus once its season is in (Play's episode). */
+    private var startEpisode: Int? = null
+
+    private fun focusEpisode(n: Int?) {
+        val i = episodes.indexOfFirst { it.episode == n }
+        if (i < 0) return
+        at[TitlePart.EPISODES] = i
+        first[TitlePart.EPISODES] = (i - 1).coerceAtLeast(0)
+        title?.seasonList?.indexOfFirst { it.number == season }?.takeIf { it >= 0 }?.let { at[TitlePart.SEASONS] = it }
+    }
+
+    /**
+     * OK on a season: every season in a side bar, each with its number of episodes (Trung, 9 Dec 2026: "pressing on
+     * the season tab should also pop out a sub menu or side bar of all available seasons and the no episode per
+     * season"). Up and Down move, OK shows that season's episodes, Back closes it.
+     */
+    var seasonMenu by mutableStateOf(false)
+        private set
+    var seasonMenuAt by mutableIntStateOf(0)
+        private set
+
+    private fun rateKey(k: Nav) {
+        val rows = rateRows
+        when (k) {
+            Nav.UP -> if (rateAt > 0) rateAt-- else motion.bumped(0f, -1f)
+            Nav.DOWN -> if (rateAt < rows.size - 1) rateAt++ else motion.bumped(0f, 1f)
+            Nav.OK -> {
+                rateMenu = false
+                title?.let { actions.rate(it, if (rateAt >= 10) 0 else 10 - rateAt) }
+            }
+            Nav.BACK, Nav.MENU, Nav.LEFT -> rateMenu = false
+            else -> Unit
+        }
+    }
+
+    private fun seasonMenuKey(k: Nav) {
+        val n = title?.seasonList?.size ?: 0
+        when (k) {
+            Nav.UP -> if (seasonMenuAt > 0) {
+                seasonMenuAt--
+                motion.moved(0f, -1f)
+            } else {
+                motion.bumped(0f, -1f)
+            }
+            Nav.DOWN -> if (seasonMenuAt < n - 1) {
+                seasonMenuAt++
+                motion.moved(0f, 1f)
+            } else {
+                motion.bumped(0f, 1f)
+            }
+            Nav.OK -> {
+                seasonMenu = false
+                val to = seasonMenuAt
+                at[TitlePart.SEASONS] = to
+                val shown = full(TitlePart.SEASONS)
+                val f = first(TitlePart.SEASONS)
+                first[TitlePart.SEASONS] = when {
+                    to < f -> to
+                    to > f + shown - 1 -> to - shown + 1
+                    else -> f
+                }
+                title?.seasonList?.getOrNull(to)?.let { wantedSeason = it.number }
+                part = TitlePart.EPISODES
+            }
+            Nav.BACK -> seasonMenu = false
+            else -> Unit
+        }
+    }
+
+    /** The page as it stands, to come back to after a page opened from it (a person's, from the cast). */
+    class Kept internal constructor(
+        val stack: List<Title>, val title: Title?, val full: Boolean, val part: TitlePart, val buttonAt: Int,
+        val at: Map<TitlePart, Int>, val first: Map<TitlePart, Int>, val season: Int, val episodes: List<Title>, val wantedSeason: Int?,
+    )
+
+    fun keep() = Kept(stack.toList(), title, full, part, buttonAt, at.toMap(), first.toMap(), season, episodes, wantedSeason)
+
+    fun restore(k: Kept) {
+        stack.clear()
+        stack += k.stack
+        title = k.title
+        full = k.full
+        part = k.part
+        buttonAt = k.buttonAt
+        at.clear()
+        at.putAll(k.at)
+        first.clear()
+        first.putAll(k.first)
+        season = k.season
+        episodes = k.episodes
+        wantedSeason = k.wantedSeason
+        // another title's page may have been open in between: where Play starts is asked again
+        target = null
+        marks = EpisodeMarks()
+        k.title?.let(::lookUp)
+    }
+
+    /** The full details of the title on show, and for a show its first season's episodes. */
+    suspend fun load() {
+        val t = title ?: return
+        if (full) return    // already in (the page shown again after a person's page)
+        val source = feed()
+        val d = withContext(Dispatchers.IO) { runCatching { source.details(t) }.getOrNull() } ?: return
+        if (title?.key != t.key) return
+        title = d
+        full = true
+        if (d.kind == Kind.TV) {
+            val wanted = target?.season?.takeIf { s -> d.seasonList.any { it.number == s } }
+            val start = wanted ?: d.seasonList.firstOrNull { it.number >= 1 }?.number ?: d.seasonList.firstOrNull()?.number ?: return
+            loadSeason(start)
+        }
+    }
+
+    suspend fun loadSeason(n: Int) {
+        val t = title ?: return
+        if (season == n && episodes.isNotEmpty()) return
+        season = n
+        val got = withContext(Dispatchers.IO) { runCatching { feed().episodes(t, n) }.getOrDefault(emptyList()) }
+        if (title?.key == t.key && season == n) {
+            episodes = got
+            at[TitlePart.EPISODES] = 0
+            first[TitlePart.EPISODES] = 0
+            val start = startEpisode ?: target?.takeIf { it.season == n }?.episode
+            startEpisode = null
+            if (start != null) focusEpisode(start)
+        }
+    }
+
+    /** The season to load next, asked for by Left and Right on the seasons (the page loads it). */
+    var wantedSeason by mutableStateOf<Int?>(null)
+
+    val buttons: List<TitleButton>
+        get() = TitleButton.entries.filter {
+            when (it) {
+                TitleButton.WATCHED -> title?.kind == Kind.MOVIE
+                // the Rate button: there when an account that takes ratings is signed in (windows._rate_state)
+                TitleButton.RATE -> actions.canRate()
+                else -> true
+            }
+        }
+
+    /**
+     * The rows this title has, top to bottom (Trung, 9 Dec 2026: "Information first then cast and crew then more
+     * like this. Tv shows get episodes before information").
+     */
+    val parts: List<TitlePart>
+        get() {
+            val t = title ?: return listOf(TitlePart.BUTTONS)
+            return buildList {
+                add(TitlePart.BUTTONS)
+                if (t.kind == Kind.TV && t.seasonList.isNotEmpty()) {
+                    add(TitlePart.SEASONS)
+                    add(TitlePart.EPISODES)
+                }
+                if (t.facts.isNotEmpty()) add(TitlePart.FACTS)
+                if (t.cast.isNotEmpty() || t.crew.isNotEmpty()) add(TitlePart.CAST)
+                if (t.recommendations.isNotEmpty()) add(TitlePart.MORE)
+            }
+        }
+
+    /** How many places a row has, and how many are wholly on the screen. */
+    fun size(p: TitlePart): Int {
+        val t = title ?: return 0
+        return when (p) {
+            TitlePart.BUTTONS -> buttons.size
+            TitlePart.SEASONS -> t.seasonList.size
+            TitlePart.EPISODES -> episodes.size
+            TitlePart.CAST -> (t.cast + t.crew).size
+            TitlePart.MORE -> t.recommendations.size
+            TitlePart.FACTS -> 1
+        }
+    }
+
+    private fun full(p: TitlePart): Int = when (p) {
+        TitlePart.SEASONS -> 8
+        TitlePart.EPISODES -> 4
+        TitlePart.CAST -> 9
+        TitlePart.MORE -> 9
+        else -> 99
+    }
+
+    fun onKey(k: Nav): Boolean {
+        if (seasonMenu) {
+            seasonMenuKey(k)
+            return true
+        }
+        if (rateMenu) {
+            rateKey(k)
+            return true
+        }
+        val list = parts
+        val i = list.indexOf(part).coerceAtLeast(0)
+        when (k) {
+            Nav.UP -> if (i > 0) {
+                part = list[i - 1]
+                motion.moved(0f, -1f)
+            } else {
+                motion.bumped(0f, -1f)
+            }
+            Nav.DOWN -> if (i < list.size - 1) {
+                part = list[i + 1]
+                motion.moved(0f, 1f)
+            } else {
+                motion.bumped(0f, 1f)
+            }
+            Nav.LEFT, Nav.RIGHT -> along(if (k == Nav.LEFT) -1 else 1)
+            Nav.OK -> activate()
+            Nav.PLAY_PAUSE -> if (part == TitlePart.EPISODES) playEpisode() else playTitle(list = false)
+            Nav.BACK -> back()
+            else -> Unit
+        }
+        return true
+    }
+
+    private fun along(way: Int) {
+        if (part == TitlePart.BUTTONS) {
+            val to = buttonAt + way
+            if (to in buttons.indices) {
+                buttonAt = to
+                motion.moved(way.toFloat(), 0f)
+            } else {
+                motion.bumped(way.toFloat(), 0f)
+            }
+            return
+        }
+        val n = size(part)
+        val to = at(part) + way
+        if (part == TitlePart.FACTS || to !in 0 until n) {
+            motion.bumped(way.toFloat(), 0f)
+            return
+        }
+        at[part] = to
+        val f = first(part)
+        val shown = full(part)
+        first[part] = when {
+            to < f -> to
+            to > f + shown - 1 -> to - shown + 1
+            else -> f
+        }
+        motion.moved(way.toFloat(), 0f)
+        if (part == TitlePart.SEASONS) title?.seasonList?.getOrNull(to)?.let { wantedSeason = it.number }
+    }
+
+    private fun activate() {
+        val t = title ?: return
+        when (part) {
+            TitlePart.BUTTONS -> when (buttons[buttonAt]) {
+                TitleButton.PLAY -> playTitle(list = false)
+                TitleButton.SOURCES -> playTitle(list = true)
+                TitleButton.TRAILER -> trailer(t)
+                TitleButton.WATCHLIST -> actions.list(t, !actions.listed(t))
+                TitleButton.RATE -> {
+                    val now = actions.rating(t)
+                    rateAt = if (now > 0) 10 - now else 0
+                    rateMenu = true
+                }
+                TitleButton.WATCHED -> {
+                    actions.markWatched(t, !watched)
+                    watched = !watched
+                }
+                TitleButton.PARTY -> watchParty()
+            }
+            TitlePart.EPISODES -> playEpisode()
+            TitlePart.SEASONS -> if (t.seasonList.isNotEmpty()) {
+                seasonMenuAt = at(TitlePart.SEASONS).coerceIn(0, t.seasonList.size - 1)
+                seasonMenu = true
+            }
+            TitlePart.CAST -> (t.cast + t.crew).getOrNull(at(TitlePart.CAST))?.let { c ->
+                openPerson(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, poster = c.thumb))
+            }
+            TitlePart.MORE -> t.recommendations.getOrNull(at(TitlePart.MORE))?.let { open(it, over = true) }
+            else -> Unit
+        }
+    }
+
+    /** The card in focus for its long-press menu: an episode (with its show's numbers) or a More Like This title. */
+    fun held(): Title? {
+        if (seasonMenu || rateMenu) return null
+        val t = title ?: return null
+        return when (part) {
+            TitlePart.EPISODES -> episodes.getOrNull(at(TitlePart.EPISODES))
+            TitlePart.MORE -> t.recommendations.getOrNull(at(TitlePart.MORE))
+            else -> null
+        }
+    }
+
+    /** The episodes of the season on show before the one in focus (Mark earlier episodes as watched). */
+    fun episodesBefore(): List<Title> = episodes.take(at(TitlePart.EPISODES).coerceIn(0, episodes.size))
+
+    /** Play on a film plays it; on a show, the first episode of its first season (the one Play's words name). */
+    private fun playTitle(list: Boolean) {
+        val t = title ?: return
+        val aim = target
+        if (t.kind != Kind.TV) {
+            play(PlayItem(t, resumePercent = aim?.percent ?: 0.0), list)
+            return
+        }
+        val s = aim?.season ?: t.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
+        val n = aim?.episode ?: 1
+        val ep = episodes.firstOrNull { it.season == s && it.episode == n }
+        play(PlayItem(t, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = aim?.percent ?: 0.0), list)
+    }
+
+    private fun playEpisode() {
+        val t = title ?: return
+        val ep = episodes.getOrNull(at(TitlePart.EPISODES)) ?: return
+        play(PlayItem(t, ep.season ?: season, ep.episode ?: 1, ep.title, ep.still), false)
+    }
+
+    private fun back() {
+        if (part != TitlePart.BUTTONS) {
+            part = TitlePart.BUTTONS
+            motion.moved(0f, -1f)
+            return
+        }
+        if (stack.size > 1) {
+            stack.removeAt(stack.size - 1)
+            show(stack.last())
+        } else {
+            stack.clear()
+            title = null
+            close()
+        }
+    }
+
+    companion object {
+        /** The words beside a rating of [n] (ratings_mine.WORDS). */
+        fun rateWords(n: Int): String = RATE_WORDS[n].orEmpty()
+    }
+
+    /** Play's words: Play or Resume; for a show the episode it plays ("Resume S2 E4", "Play S2 E5", "Play S1 E1"). */
+    val playLabel: String
+        get() {
+            val t = title ?: return "Play"
+            val aim = target
+            val resume = (aim?.percent ?: 0.0) > 0
+            if (t.kind != Kind.TV) return if (resume) "Resume" else "Play"
+            if (aim?.season != null && aim.episode != null) return (if (resume) "Resume" else "Play") + " S${aim.season} E${aim.episode}"
+            val s = t.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
+            return "Play S$s E1"
+        }
+
+    /** Beside the buttons while Play resumes: how long is left ("42 min left"). */
+    val playHint: String
+        get() {
+            val t = title ?: return ""
+            val pct = target?.percent ?: 0.0
+            if (pct <= 0) return ""
+            val runtime = if (t.kind == Kind.TV) episodes.firstOrNull { it.season == target?.season && it.episode == target?.episode }?.runtime ?: t.runtime else t.runtime
+            return Titles.remainingText(runtime, pct.toInt())
+        }
+
+    /** How far Play's title or episode was watched, per cent (the bar under the buttons); 0 for none. */
+    val playPercent: Int get() = (target?.percent ?: 0.0).toInt()
+}
+
+/** The words beside each rating (the add-on's ratings_mine.WORDS). */
+private val RATE_WORDS = mapOf(
+    10 to "Masterpiece", 9 to "Superb", 8 to "Great", 7 to "Good", 6 to "Fine", 5 to "So-so", 4 to "Poor", 3 to "Bad",
+    2 to "Terrible", 1 to "Unwatchable",
+)

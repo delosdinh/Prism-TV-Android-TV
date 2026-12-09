@@ -1,0 +1,898 @@
+package com.prismtv.tv.player
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.play.Engine
+import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.Segments
+import com.prismtv.core.play.UpNext
+import com.prismtv.core.play.Progress
+import com.prismtv.core.sources.Source
+import com.prismtv.core.sources.Sources
+import com.prismtv.tv.Nav
+import com.prismtv.tv.accounts.Worker
+import com.prismtv.tv.sources.PlayItem
+import com.prismtv.tv.sources.SourcesModel
+
+/** The player's round buttons, as the Kodi skin has them (gen_player CLICKS), left to right. */
+enum class PlayerButton(val label: String) {
+    START_OVER("Start over"),
+    BACK10("Back 10 seconds"),
+    PLAY("Pause"),
+    FWD10("Forward 10 seconds"),
+    SKIP("Skip ahead"),
+    STOP("Stop"),
+    SUBTITLES("Subtitles"),
+    AUDIO("Audio"),
+    INFO("Stream info"),
+    STREAMS("Streams"),
+
+    /** Watch Party (gen_player.party_button): a party with what plays, or the party's page while in one. */
+    PARTY("Watch Party");
+
+    /** In the middle group (the transport) or the right-hand one. */
+    val transport: Boolean get() = ordinal <= SKIP.ordinal
+}
+
+/**
+ * The next-episode card (the add-on's prismtv-upnext.xml): the episode, the seconds left of its countdown (counted to
+ * [endsAt]), whether it then plays by itself, and the pill in focus (0 Play Now, 1 Keep Watching).
+ */
+data class UpNextCard(val next: PlayItem, val endsAt: Long, val autoplay: Boolean, val at: Int = 0)
+
+/** The Skip Intro / Recap / Credits button (prismtv-skip.xml): its words, where OK goes, and which stretch it is for. */
+data class SkipButton(val label: String, val toS: Double, val key: Pair<String, Double>)
+
+/** The Audio or Subtitles list over the player: its tracks (Subtitles: "Off" first), the one in focus. */
+data class TrackMenu(val title: String, val subtitles: Boolean, val tracks: List<Engine.Track>, val at: Int)
+
+/**
+ * The player: a source playing full screen, and over it (the Kodi skin's floating layout) the title, a thin bar with
+ * the times, shown for a few seconds after a key. OK and Play/Pause pause and play; Left and Right go back and on
+ * ten seconds; Up or Down opens the skin's row of round buttons over the bar (Play/Pause in focus): Left and Right
+ * move along it, OK presses, Down goes to the bar (Left and Right move through the video there), Back closes it.
+ * Back hides the controls, and with them hidden stops. Where it stopped is kept (Play starts there next time), and
+ * the accounts the Sync page sends to are told as it starts, pauses and stops.
+ */
+class PlayerModel(
+    private val worker: Worker,
+    /** The box's player (none in tests without one: then nothing plays). */
+    private val engine: () -> Engine?,
+    private val progress: () -> Progress,
+    private val say: (String) -> Unit,
+    /** A source did not play and no other is tried: back to the source list on the next one. */
+    private val failed: (PlayItem, List<Source>, Source) -> Unit,
+    private val close: () -> Unit,
+    private val clock: () -> Long = System::currentTimeMillis,
+    /** A source started playing (kept, so the next episode prefers the same kind). */
+    private val played: (PlayItem, Source) -> Unit = { _, _ -> },
+    /** The debrid service's "downloading" clip played instead of the title. */
+    private val notReady: (Source) -> Unit = {},
+    /** The source's server didn't answer. */
+    private val silent: (Source) -> Unit = {},
+    /** The Playback settings for [PlayItem] as they are now (read again for every video). */
+    private val setup: (PlayItem) -> PlayerSetup = { PlayerSetup() },
+    /**
+     * Match frame rate and Match resolution: the video's rate and size once known, null as the video stops (the TV's
+     * mode goes back if set so). True: the TV is switching (the video waits for it).
+     */
+    private val screen: (Engine.Shape?) -> Boolean = { false },
+    /** The Streams button: the source list, on the source playing (its place is kept first). */
+    private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
+    /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
+    private val hideAfterMs: () -> Long = { CONTROLS_MS },
+    /** A setting's value (Next episode's: autoplay_next, upnext_when, upnext_percent, upnext_seconds). */
+    private val setting: (String) -> String = { "" },
+    /** The episode after [PlayItem]'s, aired by today, or null (off the main thread). */
+    private val nextEpisode: suspend (PlayItem) -> PlayItem? = { null },
+    /** Plays the next episode (its first source, as Play the first source does). */
+    private val playNext: (PlayItem) -> Unit = {},
+    /** Your subtitle add-ons' subtitles for [PlayItem], downloaded (off the main thread; empty when off). */
+    private val subtitlesFor: suspend (PlayItem) -> List<Engine.OutsideSubtitle> = { emptyList() },
+    /** TheIntroDB's intro, recap and credits times for [PlayItem] of this length (s) (off the main thread). */
+    private val segmentsOf: suspend (PlayItem, Double) -> Map<String, List<Segments.Span>> = { _, _ -> emptyMap() },
+    /** Watch Party hears the player: "started", "paused", "resumed", "seeked", "stopped", "ended" (party.py event). */
+    private val events: (String) -> Unit = {},
+    /** In a Watch Party: who is watching ("3 watching: Mia, Alex, Sam"); null in none. */
+    private val party: () -> String? = { null },
+    /** The Watch Party button: a party with what plays, or the party's page. */
+    private val watchParty: () -> Unit = {},
+) {
+    var item by mutableStateOf<PlayItem?>(null)
+        private set
+    var source by mutableStateOf<Source?>(null)
+        private set
+    var playing by mutableStateOf(false)
+        private set
+    var buffering by mutableStateOf(false)
+        private set
+    var positionMs by mutableLongStateOf(0L)
+        private set
+    var durationMs by mutableLongStateOf(0L)
+        private set
+    var bufferedMs by mutableLongStateOf(0L)
+        private set
+    var about by mutableStateOf("")
+        private set
+
+    /** Debug builds' made-up player (CI's pictures): the test picture shows where the video would be. */
+    var sample by mutableStateOf(false)
+        private set
+
+    /** The loading page's words while nothing plays yet: "Finding sources…", "Starting…"; "" once the video shows. */
+    var status by mutableStateOf("")
+        private set
+
+    /** The controls are up until this time (ms); 0: hidden. */
+    var controlsUntil by mutableLongStateOf(0L)
+        private set
+
+    /** Changes with every key that shows the controls (the screen counts their few seconds from it). */
+    var poke by mutableIntStateOf(0)
+        private set
+
+    /** The sources to fall back on (Play the first source: the next is tried when one fails). */
+    private var list: List<Source> = emptyList()
+    private var index = 0
+    private var tryNext = false
+    private var tried = 0
+    private var started = false
+
+    /**
+     * Paused by the viewer or the party, not waiting for the stream (party.py's own "paused", kept true by the
+     * player's events): what Watch Party calls playing or paused.
+     */
+    var held by mutableStateOf(false)
+        private set
+
+    /** This box is in a Watch Party (its button's symbol is blue). */
+    val inParty: Boolean get() = party() != null
+
+    /** The video has started and still plays or is paused (not loading, not stopped). */
+    val running: Boolean get() = started && source != null && item != null
+
+    /** Where the video is now, in seconds (asked of the player, not the bar's last look). */
+    fun positionNowS(): Double = (engine()?.positionMs ?: positionMs) / 1000.0
+
+    /** The video ended by itself: its stop is not told to the party twice. */
+    private var endTold = false
+    private var lastKept = 0L
+
+    /** The row of round buttons is open (Up or Down), and which one is in focus. */
+    var buttonsOpen by mutableStateOf(false)
+        private set
+    var buttonAt by mutableIntStateOf(PlayerButton.PLAY.ordinal)
+        private set
+
+    /** With the buttons open: the bar is in focus (Left and Right move through the video). */
+    var onBar by mutableStateOf(false)
+        private set
+
+    /** The Audio or Subtitles list, while open. */
+    var menu by mutableStateOf<TrackMenu?>(null)
+        private set
+
+    /** The next-episode card, while up. */
+    var upNext by mutableStateOf<UpNextCard?>(null)
+        private set
+
+    /** The card has come up (or was asked for) for this video: not again. */
+    private var upNextAsked = false
+
+    /** The Skip button, while up. */
+    var skip by mutableStateOf<SkipButton?>(null)
+        private set
+
+    /** This video's intro, recap and credits times (TheIntroDB), the stretches already skipped or waved away. */
+    private var segments: Map<String, List<Segments.Span>> = emptyMap()
+    private var creditsAt: Double? = null
+    private val handled = HashSet<Pair<String, Double>>()
+
+    /** An episode's next one, when it is out (the Next button plays it). */
+    var nextUp by mutableStateOf<PlayItem?>(null)
+        private set
+
+    /** Stream info, while open: its lines. */
+    var info by mutableStateOf<List<Pair<String, String>>?>(null)
+        private set
+
+    val controls: Boolean get() = controlsUntil > clock() || !playing || menu != null || info != null
+
+    /**
+     * Settings › Playback › Player controls: the glass panel (the skin's 0.99.107 layout, his pick from its sample) or
+     * the floating buttons.
+     */
+    val panel: Boolean get() = setting(LAYOUT) == "panel"
+
+    /** The tags on the glass panel's title line: the picture's size, its HDR and the sound (4K, DOLBY VISION, ATMOS). */
+    val chips: List<String> get() = chipsOf(about)
+
+    /** The buttons shown now (the seeking ones only when the video's length is known). */
+    val buttons: List<PlayerButton>
+        get() = (if (panel) PANEL_ORDER else PlayerButton.entries).filter { b ->
+            when (b) {
+                PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10 -> durationMs > 0
+                PlayerButton.SKIP -> durationMs > 0 || nextUp != null
+                // while a title of Prism TV's plays (the skin's pt.playing.tmdb), or in a party
+                PlayerButton.PARTY -> !isTrailer && ((item?.title?.tmdb ?: 0) > 0 || party() != null)
+                // a trailer: the transport, Stop and Stream info only
+                PlayerButton.STREAMS, PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
+                else -> true
+            }
+        }
+
+    /** The line over the row: what the button in focus does (the skin's PTOSDHint). */
+    val hint: String
+        get() = when {
+            !buttonsOpen -> ""
+            onBar -> "Use left and right to move through the video"
+            else -> when (val b = buttons.getOrNull(buttonAt.coerceIn(0, (buttons.size - 1).coerceAtLeast(0)))) {
+                PlayerButton.PLAY -> if (playing) "Pause" else "Play"
+                PlayerButton.SKIP -> if (nextUp != null) "Next episode" else b.label
+                PlayerButton.PARTY -> party()?.let { "Watch Party  ·  $it" } ?: "Start a Watch Party"
+                null -> ""
+                else -> b.label
+            }
+        }
+
+    /** The loading page while the add-ons are asked for [p] (Play the first source); Back leaves. */
+    fun finding(p: PlayItem) {
+        engine()?.let {
+            it.listener = null
+            it.stop()
+        }
+        item = p
+        source = null
+        started = false
+        playing = false
+        buffering = false
+        positionMs = 0
+        durationMs = 0
+        about = ""
+        status = "Finding sources…"
+    }
+
+    /** Plays [list] from [at]; [fallBack]: on failure the next source is tried (Play the first source). */
+    fun start(p: PlayItem, list: List<Source>, at: Int, fallBack: Boolean) {
+        item = p
+        this.list = list
+        index = at
+        tryNext = fallBack
+        tried = 0
+        upNext = null
+        upNextAsked = false
+        skip = null
+        segments = emptyMap()
+        creditsAt = null
+        handled.clear()
+        nextUp = null
+        outside = null
+        val here = if (p.fromStart || p.trailer) 0L else progress().resumeAt(p.playing)
+        // this box's own place first; else where the account says it was stopped (a Continue Watching card)
+        resumePercent = if (!p.fromStart && here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
+        openCurrent(here)
+    }
+
+    /** Where to go once the length is known (an account's place, in per cent); 0 for none. */
+    private var resumePercent = 0.0
+
+    private fun openCurrent(startMs: Long) {
+        val s = list.getOrNull(index) ?: return
+        val e = engine()
+        source = s
+        started = false
+        held = false
+        endTold = false
+        playing = false
+        buffering = true
+        positionMs = startMs
+        durationMs = 0
+        about = ""
+        status = "Starting…"
+        sample = e is SampleEngine
+        show()
+        if (e == null) {
+            say("This box has no player.")
+            return
+        }
+        e.listener = object : Engine.Listener {
+            override fun state(playing: Boolean, buffering: Boolean, ended: Boolean) = changed(playing, buffering, ended)
+            override fun failed(why: String, unreachable: Boolean) {
+                if (unreachable) source?.let(silent)
+                didNotPlay(why)
+            }
+            override fun videoShape(shape: Engine.Shape) {
+                if (screen(shape)) settle(e)
+            }
+        }
+        val p = item
+        val subs = outside
+        if (p != null && subs == null && !p.trailer) {
+            // the add-ons' subtitles first (once a title, a few seconds at most): Android's player takes them as the
+            // video opens
+            worker.launch {
+                val got = runCatching { subtitlesFor(p) }.getOrNull().orEmpty()
+                if (item !== p || source !== s) return@launch
+                outside = got
+                begin(e, p, s, got, startMs)
+            }
+            return
+        }
+        begin(e, p, s, subs.orEmpty(), startMs)
+    }
+
+    /** Add-on subtitles for the title playing (fetched once; null: not yet). */
+    private var outside: List<Engine.OutsideSubtitle>? = null
+
+    private fun begin(e: Engine, p: PlayItem?, s: Source, subs: List<Engine.OutsideSubtitle>, startMs: Long) {
+        p?.let { e.setup(setup(it)) }
+        e.addSubtitles(subs)
+        e.open(s.stream.url, s.stream.headers, startMs)
+        if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
+    }
+
+    private fun changed(isPlaying: Boolean, isBuffering: Boolean, ended: Boolean) {
+        val e = engine() ?: return
+        val was = playing
+        playing = isPlaying
+        buffering = isBuffering
+        read(e)
+        if (isPlaying && !started) {
+            val p = item
+            val s = source
+            // far too short to be the title: the debrid service's "not cached yet, downloading" clip (0.51.0)
+            if (p != null && s != null && !p.trailer && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
+                notReady(s)
+                didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
+                return
+            }
+            if (resumePercent > 0 && durationMs > 0 && positionMs < 5_000) {
+                val to = (durationMs * resumePercent / 100).toLong()
+                e.seekTo(to)
+                positionMs = to
+                say("Resuming at ${time(to)}.")
+            }
+            resumePercent = 0.0
+            started = true
+            held = false
+            status = ""
+            if (p != null && s != null && !p.trailer) played(p, s)
+            tell("start")
+            if (p != null && !p.trailer) lookAhead(p)
+            tellParty("started")
+        } else if (was && !isPlaying && !ended && !isBuffering) {
+            tell("pause")
+            keep(force = true)
+            // the TV switching its mode for the video is not anyone's pause
+            if (!settling) {
+                held = true
+                tellParty("paused")
+            }
+        } else if (!was && isPlaying && started && held) {
+            held = false
+            tellParty("resumed")
+        }
+        if (ended) {
+            endTold = true
+            tellParty("ended")
+            tell("stop", 100.0)
+            item?.takeIf { !it.trailer }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
+            val card = upNext
+            if (card != null && card.autoplay) {
+                upNext = null
+                stopAndClose(keepPlace = false, leave = false)
+                playNext(card.next)
+            } else {
+                stopAndClose(keepPlace = false)
+            }
+        }
+    }
+
+    private fun didNotPlay(why: String) {
+        val p = item ?: return
+        val s = source ?: return
+        if (p.trailer) {
+            say("The trailer didn’t play.")
+            stopAndClose(keepPlace = false)
+            return
+        }
+        if (!started && tryNext && tried < 2 && index + 1 < list.size) {
+            tried++
+            index++
+            say("That source didn’t play. Trying the next one…")
+            openCurrent(positionMs)
+            return
+        }
+        say(why)
+        engine()?.stop()
+        screen(null)
+        item = null
+        source = null
+        status = ""
+        failed(p, list, s)
+    }
+
+    /** Every half second while playing: the bar's times, the place kept every ten seconds, Skip and Up Next. */
+    fun tick() {
+        val e = engine() ?: return
+        if (item == null || source == null) return
+        read(e)
+        keep(force = false)
+        segmentTick(e)
+        upNextTick()
+    }
+
+    /** Once a video plays: its intro and credits times (unless Skip intros is off), and an episode's next one. */
+    private fun lookAhead(p: PlayItem) {
+        val length = durationMs / 1000.0
+        if (setting("skip_mode") != "off") {
+            worker.launch {
+                val found = runCatching { segmentsOf(p, length) }.getOrDefault(emptyMap())
+                if (item === p) {
+                    segments = found
+                    creditsAt = Segments.creditsStart(found)
+                }
+            }
+        }
+        if (p.isEpisode) {
+            worker.launch {
+                val next = runCatching { nextEpisode(p) }.getOrNull()
+                if (item === p) nextUp = next
+            }
+        }
+    }
+
+    /**
+     * The add-on's _segment_tick: in an intro or a recap (a film's credits too, unless they run to the end) the Skip
+     * button comes up, or with Skip automatically the stretch is jumped over at once. A stretch is offered once.
+     */
+    private fun segmentTick(e: Engine) {
+        if (segments.isEmpty()) return
+        val film = item?.isEpisode == false
+        val kinds = if (film) listOf("intro", "recap", "credits") else listOf("intro", "recap")
+        val total = durationMs / 1000.0
+        var hit = Segments.active(segments, positionMs / 1000.0, total, kinds)
+        if (hit != null && hit.first == "credits" && total > 0 && hit.second >= total - 5) hit = null
+        val key = hit?.let { it.first to it.second }
+        val shown = skip
+        if (shown != null) {
+            if (key != shown.key) {
+                handled += shown.key
+                skip = null
+            }
+            return
+        }
+        if (hit == null || key == null || key in handled) return
+        val (kind, stop) = hit
+        val auto = setting("skip_mode") == "auto"
+        if (auto && setting("auto_skip_$kind") != "false") {
+            handled += key
+            seekTo(e, (stop * 1000).toLong())
+            say(Segments.LABELS.getValue(kind).replace("Skip ", "Skipped ").lowercase().replaceFirstChar { it.uppercase() } + ".")
+        } else if (!buttonsOpen && playing && menu == null && info == null && upNext == null) {
+            skip = SkipButton(Segments.LABELS.getValue(kind), stop, key)
+        }
+    }
+
+    /** Seconds left on the next-episode card's countdown. */
+    val upNextSeconds: Int get() = upNext?.let { ((it.endsAt - clock() + 999) / 1000).toInt().coerceAtLeast(0) } ?: 0
+
+    /** The card's top line: "Next episode in 12", or "Up next" when it won't play by itself. */
+    val upNextLine: String get() = upNext?.let { if (it.autoplay) "Next episode in $upNextSeconds" else "Up next" }.orEmpty()
+
+    private fun upNextTick() {
+        val p = item ?: return
+        val card = upNext
+        if (card != null) {
+            if (clock() >= card.endsAt) {
+                if (card.autoplay) goNext(card.next) else upNext = null
+            }
+            return
+        }
+        if (!p.isEpisode || upNextAsked || !started || durationMs <= 0) return
+        val countdown = setting("upnext_seconds").toIntOrNull() ?: 20
+        val due = UpNext.due(
+            setting("upnext_when").ifEmpty { "credits" }, positionMs / 1000.0, durationMs / 1000.0, creditsAt = creditsAt,
+            percent = setting("upnext_percent").toIntOrNull() ?: 99, countdown = countdown,
+        )
+        if (!due.now) return
+        upNextAsked = true
+        val seconds = UpNext.seconds(countdown, positionMs / 1000.0, durationMs / 1000.0, due.atCredits)
+        val autoplay = setting("autoplay_next") != "false"
+        worker.launch {
+            val next = runCatching { nextEpisode(p) }.getOrNull() ?: return@launch
+            // still the same episode playing
+            if (item !== p) return@launch
+            upNext = UpNextCard(next, clock() + seconds * 1000L, autoplay)
+        }
+    }
+
+    /** Play Now, the countdown's end, or the episode's end with the card up: the next episode. */
+    private fun goNext(next: PlayItem) {
+        upNext = null
+        stopAndClose(keepPlace = true, leave = false)
+        playNext(next)
+    }
+
+    private fun upNextKey(card: UpNextCard, k: Nav) {
+        when (k) {
+            Nav.LEFT, Nav.RIGHT -> upNext = card.copy(at = 1 - card.at)
+            Nav.OK -> if (card.at == 0) goNext(card.next) else upNext = null
+            Nav.BACK -> upNext = null
+            Nav.PLAY_PAUSE -> toggle(engine())
+            Nav.UP, Nav.DOWN, Nav.MENU -> Unit
+        }
+    }
+
+    private fun read(e: Engine) {
+        positionMs = e.positionMs
+        durationMs = e.durationMs
+        bufferedMs = e.bufferedMs
+        if (about.isEmpty()) about = e.about
+    }
+
+    /** What a trailer plays is nobody's business: no party, no account, no kept place. */
+    private val isTrailer: Boolean get() = item?.trailer == true
+
+    /** Tells the Watch Party (not for a trailer). */
+    private fun tellParty(what: String) {
+        if (!isTrailer) events(what)
+    }
+
+    /** A trailer from a title's page (Settings › Playback › Trailers from IMDb): played as it is, from the start. */
+    fun startTrailer(p: PlayItem, url: String) {
+        val stream = com.prismtv.core.stremio.Stream(url, emptyMap(), "Trailer", "", "", "", 0, "IMDb")
+        start(p.copy(trailer = true), listOf(Sources.describe(stream, 0)), 0, fallBack = false)
+    }
+
+    private fun keep(force: Boolean) {
+        if (isTrailer) return
+        val p = item ?: return
+        if (!started || durationMs <= 0) return
+        val now = clock()
+        if (!force && now - lastKept < KEEP_EVERY_MS) return
+        lastKept = now
+        progress().keepPlace(p.playing, positionMs, durationMs)
+    }
+
+    private val percent: Double get() = if (durationMs > 0) positionMs * 100.0 / durationMs else 0.0
+
+    private fun tell(what: String, pct: Double = percent) {
+        if (isTrailer) return
+        val p = item?.playing ?: return
+        val pr = progress()
+        // the place and the length in seconds (Nuvio keeps real times)
+        val times = if (durationMs > 0) (if (what == "stop" && pct >= 100.0) durationMs else positionMs) / 1000.0 to durationMs / 1000.0 else null
+        worker.launch { io { pr.scrobble(p, what, pct, times) } }
+    }
+
+    private fun show() {
+        val after = hideAfterMs()
+        controlsUntil = clock() + if (after <= 0) STAY_MS else after
+        poke++
+    }
+
+    fun onKey(k: Nav): Boolean {
+        val e = engine()
+        if (source == null || status.isNotEmpty()) {
+            // the loading page: Back leaves (and stops a source that is starting), the rest waits
+            if (k == Nav.BACK) stopAndClose(keepPlace = false)
+            return true
+        }
+        upNext?.let {
+            upNextKey(it, k)
+            return true
+        }
+        // the Skip button: OK skips; any other key puts it away and does what it always does
+        skip?.let {
+            handled += it.key
+            skip = null
+            if (k == Nav.OK) {
+                seekTo(e, (it.toS * 1000).toLong())
+                return true
+            }
+            if (k == Nav.BACK) return true
+        }
+        menu?.let {
+            menuKey(it, k)
+            show()
+            return true
+        }
+        if (info != null) {
+            if (k == Nav.BACK || k == Nav.OK || k == Nav.MENU) info = null
+            if (k == Nav.PLAY_PAUSE) toggle(e)
+            show()
+            return true
+        }
+        // the controls went away: the row closes with them
+        if (!controls) {
+            buttonsOpen = false
+            onBar = false
+        }
+        if (buttonsOpen && !onBar) {
+            val list = buttons
+            buttonAt = buttonAt.coerceIn(0, (list.size - 1).coerceAtLeast(0))
+            when (k) {
+                Nav.LEFT -> buttonAt = (buttonAt - 1).coerceAtLeast(0)
+                Nav.RIGHT -> buttonAt = (buttonAt + 1).coerceAtMost(list.size - 1)
+                Nav.OK -> list.getOrNull(buttonAt)?.let { press(it, e) }
+                // the bar: below the floating buttons, above the glass panel's row
+                Nav.DOWN -> if (durationMs > 0 && !panel) onBar = true
+                Nav.PLAY_PAUSE -> toggle(e)
+                Nav.BACK -> closeButtons()
+                Nav.UP -> if (durationMs > 0 && panel) onBar = true
+                Nav.MENU -> Unit
+            }
+            if (item != null) show()
+            return true
+        }
+        when (k) {
+            Nav.OK, Nav.PLAY_PAUSE -> toggle(e)
+            Nav.LEFT, Nav.RIGHT -> seekBy(e, if (k == Nav.LEFT) -SEEK_MS else SEEK_MS)
+            // on the bar: back to the row (Up to the floating buttons, Down to the glass panel's)
+            Nav.UP -> if (!buttonsOpen) openButtons() else if (!panel) onBar = false
+            Nav.DOWN -> if (!buttonsOpen) openButtons() else if (panel) onBar = false
+            Nav.MENU -> if (!buttonsOpen) openButtons()
+            Nav.BACK -> when {
+                buttonsOpen -> closeButtons()
+                controls && playing -> {
+                    controlsUntil = 0
+                    return true
+                }
+                else -> {
+                    stopAndClose(keepPlace = true)
+                    return true
+                }
+            }
+        }
+        show()
+        return true
+    }
+
+    private fun openButtons() {
+        buttonsOpen = true
+        onBar = false
+        buttonAt = buttons.indexOf(PlayerButton.PLAY).coerceAtLeast(0)
+    }
+
+    private fun closeButtons() {
+        buttonsOpen = false
+        onBar = false
+    }
+
+    private fun toggle(e: Engine?) {
+        if (e == null) return
+        if (settling) {
+            // paused while the TV switched: it stays paused
+            settling = false
+            return
+        }
+        if (playing) e.pause() else e.play()
+    }
+
+    /** The TV is changing its mode for the video: it waits, paused, until the TV shows pictures again. */
+    private var settling = false
+
+    /**
+     * The video waits while the TV switches (the screen goes black for a moment and the sound with it), as Kodi
+     * pauses during a refresh rate change; then it goes on, unless paused meanwhile.
+     */
+    private fun settle(e: Engine) {
+        val was = item
+        settling = true
+        e.pause()
+        if (!started) status = "Matching the TV to the video…"
+        worker.launch {
+            pause(SETTLE_MS)
+            if (settling && item === was && item != null) {
+                settling = false
+                e.play()
+            }
+        }
+    }
+
+    private fun seekBy(e: Engine?, by: Long) = seekTo(e, (e?.positionMs ?: positionMs) + by)
+
+    private fun seekTo(e: Engine?, ms: Long) {
+        if (e == null || durationMs <= 0) return
+        val to = ms.coerceIn(0, durationMs)
+        e.seekTo(to)
+        positionMs = to
+        if (started) tellParty("seeked")
+    }
+
+    // ---- Watch Party's hands (party.py do): said outright, never a toggle ----
+
+    fun partyPause() {
+        val e = engine() ?: return
+        if (!running || held) return
+        held = true
+        settling = false
+        e.pause()
+    }
+
+    fun partyResume() {
+        val e = engine() ?: return
+        if (!running || !held) return
+        held = false
+        e.play()
+    }
+
+    fun partySeek(seconds: Double) {
+        val e = engine() ?: return
+        if (!running) return
+        val ms = (seconds * 1000).toLong().coerceAtLeast(0)
+        val to = if (durationMs > 0) ms.coerceAtMost(durationMs) else ms
+        e.seekTo(to)
+        positionMs = to
+    }
+
+    private fun press(b: PlayerButton, e: Engine?) {
+        when (b) {
+            PlayerButton.START_OVER -> seekTo(e, 0)
+            PlayerButton.BACK10 -> seekBy(e, -SEEK_MS)
+            PlayerButton.PLAY -> toggle(e)
+            PlayerButton.FWD10 -> seekBy(e, SEEK_MS)
+            // the next episode when it is out (the skin's Next), else Kodi's big step
+            PlayerButton.SKIP -> nextUp?.let { goNext(it) } ?: seekBy(e, BIG_STEP_MS)
+            PlayerButton.STOP -> stopAndClose(keepPlace = true)
+            PlayerButton.SUBTITLES -> {
+                val tracks = e?.subtitleTracks.orEmpty()
+                val all = listOf(Engine.Track(OFF, "Off", tracks.none { it.chosen })) + tracks
+                menu = TrackMenu("Subtitles", subtitles = true, all, all.indexOfFirst { it.chosen }.coerceAtLeast(0))
+            }
+            PlayerButton.AUDIO -> {
+                val tracks = e?.audioTracks.orEmpty()
+                if (tracks.isEmpty()) say("This video’s sound tracks aren’t known yet.") else {
+                    menu = TrackMenu("Audio", subtitles = false, tracks, tracks.indexOfFirst { it.chosen }.coerceAtLeast(0))
+                }
+            }
+            PlayerButton.INFO -> info = (e?.details.orEmpty() + sourceLines()).ifEmpty { listOf("Video" to "Not known yet") }
+            PlayerButton.PARTY -> watchParty()
+            PlayerButton.STREAMS -> {
+                val p = item ?: return
+                val s = source ?: return
+                val all = list
+                stopAndClose(keepPlace = true, leave = false)
+                streams(p, all, s)
+            }
+        }
+    }
+
+    /** Stream info's lines about the source: its add-on, name and size. */
+    private fun sourceLines(): List<Pair<String, String>> {
+        val s = source ?: return emptyList()
+        val from = listOf(SourcesModel.shortName(s.stream.addon), s.status).filter { it.isNotEmpty() }.joinToString(" · ")
+        return listOfNotNull(
+            ("Source" to from).takeIf { from.isNotEmpty() },
+            ("File" to s.release).takeIf { s.release.isNotEmpty() },
+            ("Size" to s.size).takeIf { s.size.isNotEmpty() },
+        )
+    }
+
+    private fun menuKey(m: TrackMenu, k: Nav) {
+        when (k) {
+            Nav.UP -> menu = m.copy(at = (m.at - 1 + m.tracks.size) % m.tracks.size)
+            Nav.DOWN -> menu = m.copy(at = (m.at + 1) % m.tracks.size)
+            Nav.OK -> {
+                val t = m.tracks[m.at]
+                val e = engine()
+                if (m.subtitles) e?.chooseSubtitles(t.id.takeIf { it != OFF }) else e?.chooseAudio(t.id)
+                menu = null
+            }
+            Nav.BACK, Nav.MENU, Nav.LEFT, Nav.RIGHT -> menu = null
+            Nav.PLAY_PAUSE -> toggle(engine())
+        }
+    }
+
+    /**
+     * Stops (Back, the end, or the app leaving the screen) and goes back to the page it came from; [leave] false: the
+     * caller says where to go (Streams).
+     */
+    fun stopAndClose(keepPlace: Boolean = true, leave: Boolean = true) {
+        val e = engine()
+        if (item != null && keepPlace) {
+            e?.let { read(it) }
+            if (started) {
+                tell("stop")
+                keep(force = true)
+            }
+        }
+        if (item != null && started && !endTold) tellParty("stopped")
+        started = false
+        held = false
+        e?.listener = null
+        e?.stop()
+        screen(null)
+        item = null
+        source = null
+        playing = false
+        status = ""
+        menu = null
+        info = null
+        upNext = null
+        skip = null
+        nextUp = null
+        closeButtons()
+        if (leave) close()
+    }
+
+    /** The app went to the background: pause, and keep the place. */
+    fun paused() {
+        val e = engine() ?: return
+        if (item == null) return
+        if (playing) e.pause()
+        read(e)
+        keep(force = true)
+    }
+
+    companion object {
+        const val LAYOUT = "osd_layout"
+
+        /**
+         * The glass panel's row, left to right (gen_player.osd_panel): Streams, Audio, Subtitles, Start over, Back 10 |
+         * Play | Forward 10, Next, Stop, Stream info, Watch Party. Stop is three presses right of Play, as on the floating row.
+         */
+        val PANEL_ORDER = listOf(
+            PlayerButton.STREAMS, PlayerButton.AUDIO, PlayerButton.SUBTITLES, PlayerButton.START_OVER, PlayerButton.BACK10,
+            PlayerButton.PLAY, PlayerButton.FWD10, PlayerButton.SKIP, PlayerButton.STOP, PlayerButton.INFO, PlayerButton.PARTY,
+        )
+
+        /** The panel's tags from what plays ("3840×2160 · Dolby Vision profile 8 · DD+ Atmos 7.1"). */
+        fun chipsOf(about: String): List<String> {
+            if (about.isEmpty()) return emptyList()
+            val size = Regex("(\\d+)×(\\d+)").find(about)?.let { m ->
+                val w = m.groupValues[1].toInt()
+                val h = m.groupValues[2].toInt()
+                when {
+                    w >= 3000 || h >= 1600 -> "4K"
+                    w >= 1800 || h >= 1000 -> "1080p"
+                    w >= 1200 || h >= 700 -> "720p"
+                    else -> "SD"
+                }
+            }
+            val hdr = when {
+                "Dolby Vision" in about && "played as HDR10" !in about -> "DOLBY VISION"
+                "HDR10+" in about -> "HDR10+"
+                "HDR10" in about -> "HDR10"
+                "HLG" in about -> "HLG"
+                else -> null
+            }
+            val sound = when {
+                "Atmos" in about -> "ATMOS"
+                "DTS:X" in about -> "DTS:X"
+                "7.1" in about -> "7.1"
+                "5.1" in about -> "5.1"
+                else -> null
+            }
+            return listOfNotNull(size, hdr, sound)
+        }
+
+        /** How long a video waits for the TV to switch its mode (most TVs take one to three seconds). */
+        const val SETTLE_MS = 3_000L
+        const val SEEK_MS = 10_000L
+        const val CONTROLS_MS = 4_000L
+
+        /** Skip ahead: Kodi's big step, ten minutes. */
+        const val BIG_STEP_MS = 600_000L
+
+        /** "Hide controls after 0": they stay (a day). */
+        const val STAY_MS = 86_400_000L
+
+        /** The Subtitles list's "Off". */
+        const val OFF = "off"
+        const val KEEP_EVERY_MS = 10_000L
+
+        /** 1:02:05, or 2:05 under an hour. */
+        fun time(ms: Long): String {
+            val s = (ms.coerceAtLeast(0) / 1000).toInt()
+            val h = s / 3600
+            val m = s / 60 % 60
+            val sec = s % 60
+            return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+        }
+    }
+}
