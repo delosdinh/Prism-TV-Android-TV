@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.Segments
 import com.prismtv.core.play.UpNext
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.Source
@@ -38,6 +39,9 @@ enum class PlayerButton(val label: String) {
  * [endsAt]), whether it then plays by itself, and the pill in focus (0 Play Now, 1 Keep Watching).
  */
 data class UpNextCard(val next: PlayItem, val endsAt: Long, val autoplay: Boolean, val at: Int = 0)
+
+/** The Skip Intro / Recap / Credits button (prismtv-skip.xml): its words, where OK goes, and which stretch it is for. */
+data class SkipButton(val label: String, val toS: Double, val key: Pair<String, Double>)
 
 /** The Audio or Subtitles list over the player: its tracks (Subtitles: "Off" first), the one in focus. */
 data class TrackMenu(val title: String, val subtitles: Boolean, val tracks: List<Engine.Track>, val at: Int)
@@ -80,6 +84,8 @@ class PlayerModel(
     private val nextEpisode: suspend (PlayItem) -> PlayItem? = { null },
     /** Plays the next episode (its first source, as Play the first source does). */
     private val playNext: (PlayItem) -> Unit = {},
+    /** TheIntroDB's intro, recap and credits times for [PlayItem] of this length (s) (off the main thread). */
+    private val segmentsOf: suspend (PlayItem, Double) -> Map<String, List<Segments.Span>> = { _, _ -> emptyMap() },
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -139,6 +145,19 @@ class PlayerModel(
     /** The card has come up (or was asked for) for this video: not again. */
     private var upNextAsked = false
 
+    /** The Skip button, while up. */
+    var skip by mutableStateOf<SkipButton?>(null)
+        private set
+
+    /** This video's intro, recap and credits times (TheIntroDB), the stretches already skipped or waved away. */
+    private var segments: Map<String, List<Segments.Span>> = emptyMap()
+    private var creditsAt: Double? = null
+    private val handled = HashSet<Pair<String, Double>>()
+
+    /** An episode's next one, when it is out (the Next button plays it). */
+    var nextUp by mutableStateOf<PlayItem?>(null)
+        private set
+
     /** Stream info, while open: its lines. */
     var info by mutableStateOf<List<Pair<String, String>>?>(null)
         private set
@@ -149,7 +168,8 @@ class PlayerModel(
     val buttons: List<PlayerButton>
         get() = PlayerButton.entries.filter { b ->
             when (b) {
-                PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10, PlayerButton.SKIP -> durationMs > 0
+                PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10 -> durationMs > 0
+                PlayerButton.SKIP -> durationMs > 0 || nextUp != null
                 else -> true
             }
         }
@@ -161,6 +181,7 @@ class PlayerModel(
             onBar -> "Use left and right to move through the video"
             else -> when (val b = buttons.getOrNull(buttonAt.coerceIn(0, (buttons.size - 1).coerceAtLeast(0)))) {
                 PlayerButton.PLAY -> if (playing) "Pause" else "Play"
+                PlayerButton.SKIP -> if (nextUp != null) "Next episode" else b.label
                 null -> ""
                 else -> b.label
             }
@@ -192,6 +213,11 @@ class PlayerModel(
         tried = 0
         upNext = null
         upNextAsked = false
+        skip = null
+        segments = emptyMap()
+        creditsAt = null
+        handled.clear()
+        nextUp = null
         val here = progress().resumeAt(p.playing)
         // this box's own place first; else where the account says it was stopped (a Continue Watching card)
         resumePercent = if (here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
@@ -256,6 +282,7 @@ class PlayerModel(
             status = ""
             if (p != null && s != null) played(p, s)
             tell("start")
+            if (p != null) lookAhead(p)
         } else if (was && !isPlaying && !ended && !isBuffering) {
             tell("pause")
             keep(force = true)
@@ -293,13 +320,66 @@ class PlayerModel(
         failed(p, list, s)
     }
 
-    /** Every half second while playing: the bar's times, the place kept every ten seconds, and Up Next. */
+    /** Every half second while playing: the bar's times, the place kept every ten seconds, Skip and Up Next. */
     fun tick() {
         val e = engine() ?: return
         if (item == null || source == null) return
         read(e)
         keep(force = false)
+        segmentTick(e)
         upNextTick()
+    }
+
+    /** Once a video plays: its intro and credits times (unless Skip intros is off), and an episode's next one. */
+    private fun lookAhead(p: PlayItem) {
+        val length = durationMs / 1000.0
+        if (setting("skip_mode") != "off") {
+            worker.launch {
+                val found = runCatching { segmentsOf(p, length) }.getOrDefault(emptyMap())
+                if (item === p) {
+                    segments = found
+                    creditsAt = Segments.creditsStart(found)
+                }
+            }
+        }
+        if (p.isEpisode) {
+            worker.launch {
+                val next = runCatching { nextEpisode(p) }.getOrNull()
+                if (item === p) nextUp = next
+            }
+        }
+    }
+
+    /**
+     * The add-on's _segment_tick: in an intro or a recap (a film's credits too, unless they run to the end) the Skip
+     * button comes up, or with Skip automatically the stretch is jumped over at once. A stretch is offered once.
+     */
+    private fun segmentTick(e: Engine) {
+        if (segments.isEmpty()) return
+        val film = item?.isEpisode == false
+        val kinds = if (film) listOf("intro", "recap", "credits") else listOf("intro", "recap")
+        val total = durationMs / 1000.0
+        var hit = Segments.active(segments, positionMs / 1000.0, total, kinds)
+        if (hit != null && hit.first == "credits" && total > 0 && hit.second >= total - 5) hit = null
+        val key = hit?.let { it.first to it.second }
+        val shown = skip
+        if (shown != null) {
+            if (key != shown.key) {
+                handled += shown.key
+                skip = null
+            }
+            return
+        }
+        if (hit == null || key == null || key in handled) return
+        val (kind, stop) = hit
+        val auto = setting("skip_mode") == "auto"
+        if (auto && setting("auto_skip_$kind") != "false") {
+            handled += key
+            seekTo(e, (stop * 1000).toLong())
+            say(Segments.LABELS.getValue(kind).replace("Skip ", "Skipped ").lowercase().replaceFirstChar { it.uppercase() } + ".")
+        } else if (!buttonsOpen && playing && menu == null && info == null && upNext == null) {
+            skip = SkipButton(Segments.LABELS.getValue(kind), stop, key)
+        }
     }
 
     /** Seconds left on the next-episode card's countdown. */
@@ -320,7 +400,7 @@ class PlayerModel(
         if (!p.isEpisode || upNextAsked || !started || durationMs <= 0) return
         val countdown = setting("upnext_seconds").toIntOrNull() ?: 20
         val due = UpNext.due(
-            setting("upnext_when").ifEmpty { "credits" }, positionMs / 1000.0, durationMs / 1000.0, creditsAt = null,
+            setting("upnext_when").ifEmpty { "credits" }, positionMs / 1000.0, durationMs / 1000.0, creditsAt = creditsAt,
             percent = setting("upnext_percent").toIntOrNull() ?: 99, countdown = countdown,
         )
         if (!due.now) return
@@ -394,6 +474,16 @@ class PlayerModel(
         upNext?.let {
             upNextKey(it, k)
             return true
+        }
+        // the Skip button: OK skips; any other key puts it away and does what it always does
+        skip?.let {
+            handled += it.key
+            skip = null
+            if (k == Nav.OK) {
+                seekTo(e, (it.toS * 1000).toLong())
+                return true
+            }
+            if (k == Nav.BACK) return true
         }
         menu?.let {
             menuKey(it, k)
@@ -477,8 +567,8 @@ class PlayerModel(
             PlayerButton.BACK10 -> seekBy(e, -SEEK_MS)
             PlayerButton.PLAY -> toggle(e)
             PlayerButton.FWD10 -> seekBy(e, SEEK_MS)
-            // Kodi's big step (Next becomes the next episode when Up Next comes)
-            PlayerButton.SKIP -> seekBy(e, BIG_STEP_MS)
+            // the next episode when it is out (the skin's Next), else Kodi's big step
+            PlayerButton.SKIP -> nextUp?.let { goNext(it) } ?: seekBy(e, BIG_STEP_MS)
             PlayerButton.STOP -> stopAndClose(keepPlace = true)
             PlayerButton.SUBTITLES -> {
                 val tracks = e?.subtitleTracks.orEmpty()
@@ -551,6 +641,8 @@ class PlayerModel(
         menu = null
         info = null
         upNext = null
+        skip = null
+        nextUp = null
         closeButtons()
         if (leave) close()
     }

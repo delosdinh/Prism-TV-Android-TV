@@ -36,6 +36,7 @@ import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.RateMatch
+import com.prismtv.core.play.Segments
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.AddonLinks
 import com.prismtv.core.sources.Source
@@ -366,6 +367,9 @@ class AppGraph(
     private val manifests = HashMap<String, Addon>()
     private val http: Http = web?.http ?: NoWeb
 
+    /** Where TheIntroDB's answers are kept (the web's cache; in memory without one). */
+    private val segmentCache: com.prismtv.core.net.Cache = web?.cache ?: com.prismtv.core.net.MemoryCache()
+
     /**
      * What was watched and where things were stopped (the add-on's library.py): from the Sync page's main source,
      * one account or every signed-in one combined (Trakt, Simkl, Nuvio, MDBList, Stremio), and this box's own places.
@@ -579,6 +583,12 @@ class AppGraph(
         setting = { store[it] },
         nextEpisode = ::nextEpisode,
         playNext = { next -> play(next, list = false, auto = true) },
+        segmentsOf = { p, length ->
+            val film = !p.isEpisode
+            Segments.params(p.title.tmdb, p.title.imdb, p.season, p.episode, film, length)?.let { q ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Segments.fetch(http, segmentCache, q, length, clockMs()) }
+            } ?: emptyMap()
+        },
         silent = ::sourceSilent,
     )
 

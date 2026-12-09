@@ -6,6 +6,8 @@ import com.prismtv.core.browse.SampleFeed
 import com.prismtv.core.net.HttpAnswer
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.Progress
+import com.prismtv.core.play.Segments
+import com.prismtv.tv.player.PlayerButton
 import com.prismtv.core.settings.MemoryBackend
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.tv.accounts.Worker
@@ -69,7 +71,11 @@ class UpNextTest {
         worker, engine = { video }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = { closed++ },
         clock = { now }, setting = { settings[it].orEmpty() }, nextEpisode = { if (it == episode) next else null },
         playNext = { played += it },
+        segmentsOf = { _, _ -> segments },
     )
+    // none known unless a test says so: Up Next then comes at the percentage
+    private var segments: Map<String, List<Segments.Span>> = emptyMap()
+    private val introAndCredits = mapOf("intro" to listOf(Segments.Span(60.0, 120.0)), "credits" to listOf(Segments.Span(2600.0, null)))
 
     @Test
     fun theCardComesUpNearTheEndAndCountsDownToTheNextEpisode() {
@@ -118,6 +124,54 @@ class UpNextTest {
         video.positionMs = 2_600_000
         model.tick()
         assertEquals("Up next", model.upNextLine)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(next), played)
+    }
+
+    @Test
+    fun theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext() {
+        segments = introAndCredits
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 70_000
+        model.tick()
+        assertEquals("Skip Intro", model.skip!!.label)
+        model.onKey(Nav.OK)
+        assertNull(model.skip)
+        assertEquals(120_000L, video.positionMs)
+        // offered once: back into the intro, no button
+        video.positionMs = 80_000
+        model.tick()
+        assertNull(model.skip)
+        // the credits are known: Up Next comes at them, not at 95 %
+        video.positionMs = 2_590_000
+        model.tick()
+        assertNull(model.upNext)
+        video.positionMs = 2_601_000
+        model.tick()
+        assertNotNull(model.upNext)
+        assertEquals("Next episode in 20", model.upNextLine)
+    }
+
+    @Test
+    fun skipAutomaticallyJumpsWithoutAButton() {
+        settings["skip_mode"] = "auto"
+        segments = introAndCredits
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 61_000
+        model.tick()
+        assertNull(model.skip)
+        assertEquals(120_000L, video.positionMs)
+    }
+
+    @Test
+    fun theNextButtonPlaysTheNextEpisodeOnceItIsKnown() {
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        assertEquals(next, model.nextUp)
+        model.onKey(Nav.UP)
+        model.onKey(Nav.RIGHT)
+        model.onKey(Nav.RIGHT)
+        assertEquals(PlayerButton.SKIP, model.buttons[model.buttonAt])
+        assertEquals("Next episode", model.hint)
         model.onKey(Nav.OK)
         assertEquals(listOf(next), played)
     }

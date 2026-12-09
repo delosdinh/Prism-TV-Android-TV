@@ -122,6 +122,23 @@ fun PlayerScreen(model: PlayerModel) {
         }
         model.menu?.let { TrackList(it) }
         model.info?.let { StreamInfo(it) }
+        // Skip Intro / Recap / Credits (prismtv-skip.xml: a white pill, 240 x 60 px at 1600, 936)
+        var lastSkip by remember { mutableStateOf(model.skip) }
+        model.skip?.let { lastSkip = it }
+        AnimatedVisibility(model.skip != null, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    Modifier
+                        .offset(x = 800.dp, y = 468.dp)
+                        .size(120.dp, 30.dp)
+                        .shadow(8.dp, RoundedCornerShape(50), clip = false)
+                        .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PText(lastSkip?.label.orEmpty(), 14.sp, FontWeight.SemiBold, Color(0xFF101014))
+                }
+            }
+        }
         // the next-episode card slides in from the right (the add-on's prismtv-upnext.xml)
         var lastCard by remember { mutableStateOf(model.upNext) }
         model.upNext?.let { lastCard = it }
