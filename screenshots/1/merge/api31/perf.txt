@@ -1,11 +1,1 @@
-apk bytes: 3783925
-cold start ms:  1246 1218 1340 1298 1219  (median 1246)
-home: Total frames rendered: 79
-home: Janky frames: 79 (100.00%)
-home: Janky frames (legacy): 79 (100.00%)
-home: 50th percentile: 150ms
-home: 90th percentile: 200ms
-home: 99th percentile: 350ms
-home: 50th gpu percentile: 4950ms
-home: 90th gpu percentile: 4950ms
-home: 99th gpu percentile: 4950ms
+apk bytes: 3882876
