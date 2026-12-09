@@ -48,6 +48,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private lateinit var graph: AppGraph
     private var pendingUpdate: UpdateInfo? = null
+    private var bridge: TextBridge? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +71,7 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalEnv provides env) { PrismRoot(graph) }
         }
         // an Android text box behind the keyboard, so the Google Home app's remote or a phone can type
-        TextBridge(this, graph).start(lifecycleScope)
+        bridge = TextBridge(this, graph).also { it.start(lifecycleScope) }
         // Android 11 and older: the live blur's steps worked out once, before the first page needs them
         if (!GlassPlatform.liveBlur) {
             val m = resources.displayMetrics
@@ -97,6 +98,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) bridge?.windowFocused()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -6,8 +6,10 @@ import android.graphics.Color
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -41,6 +43,13 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
 
     private var shownFor = -1
 
+    /** Counts the asks for Android's keyboard; a newer one (or putting it away) cancels the tries of an older one. */
+    private var asks = 0
+
+    private companion object {
+        const val TAG = "PrismKeyboard"
+    }
+
     private data class Typing(val keys: KeyboardModel, val ask: TextAsk?, val text: String, val system: Boolean, val again: Int)
 
     fun start(scope: CoroutineScope) {
@@ -55,6 +64,8 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
     private fun show(t: Typing?) {
         if (t == null) {
             if (box.isFocusable) {
+                asks++
+                box.windowInsetsController?.hide(WindowInsets.Type.ime())
                 imm?.hideSoftInputFromWindow(box.windowToken, 0)
                 // not focusable first, or Android hands the focus straight back to the only text box
                 box.isFocusable = false
@@ -77,9 +88,29 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
         }
         if (!ownKeys && shownFor != t.again) {
             shownFor = t.again
-            // once the box has the keyboard app's attention (the focus is handed over in the next moments)
-            box.post { if (box.hasFocus()) imm?.showSoftInput(box, 0) }
+            askForKeyboard()
         }
+    }
+
+    /** The window has the focus again (after another app, or Android's own screens): the keyboard comes back. */
+    fun windowFocused() {
+        if (!ownKeys && box.isFocusable) askForKeyboard()
+    }
+
+    /**
+     * Asks Android for its keyboard once the box has the keyboard app's attention (the focus is handed over in the
+     * next moments; newer Android ignores an ask that comes before), and again a few times until it shows.
+     */
+    private fun askForKeyboard() {
+        val ask = ++asks
+        fun attempt(left: Int) {
+            if (ask != asks || ownKeys || !box.hasFocus()) return
+            if (box.rootWindowInsets?.isVisible(WindowInsets.Type.ime()) == true) return
+            box.windowInsetsController?.show(WindowInsets.Type.ime())
+            imm?.showSoftInput(box, 0)
+            if (left > 0) box.postDelayed({ attempt(left - 1) }, 350)
+        }
+        box.post { attempt(3) }
     }
 
     private fun put(text: String) {
@@ -110,7 +141,8 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
                     if (!syncing) graph.typing?.replace(s?.toString().orEmpty())
                 }
             })
-            setOnEditorActionListener { _, _, _ ->
+            setOnEditorActionListener { _, action, _ ->
+                Log.w(TAG, "the keyboard app sent its action $action: the blue key")
                 graph.typing?.submit()
                 true
             }
@@ -122,6 +154,7 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
          */
         override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean {
             val mine = if (ownKeys) activity.isNavKey(event.keyCode) else event.keyCode == KeyEvent.KEYCODE_BACK
+            if (mine && !ownKeys && event.action == KeyEvent.ACTION_DOWN) Log.w(TAG, "Back with Android's keyboard up")
             if (mine) return activity.dispatchKeyEvent(event)
             return super.dispatchKeyEventPreIme(event)
         }

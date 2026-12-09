@@ -23,6 +23,13 @@ class ShrinkBlurTest {
     }
 
     @Test
+    fun workingTheStepsOutIsQuickEnoughForTheFirstFrame() {
+        val start = System.nanoTime()
+        for (sigma in listOf(30f, 54f, 72f, 120f)) ShrinkBlur.stepsFor(sigma, 2880)
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 400)
+    }
+
+    @Test
     fun theSmallestCopyIsStillAPictureNotAPixel() {
         val low = ShrinkBlur.stepsFor(BlurLevel.LOW.sigmaAt480 * 4, 1920)
         assertTrue(low.size(1080, low.count + 1) >= 4)

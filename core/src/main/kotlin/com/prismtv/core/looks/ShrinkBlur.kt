@@ -24,18 +24,17 @@ object ShrinkBlur {
     private const val MAX_STEPS = 8
     private const val PHASES = 16
     private val made = HashMap<Pair<Float, Int>, Steps>()
-    private val spreads = HashMap<Pair<Int, Int>, Double>()
+    private val traces = HashMap<Pair<Int, Int>, Array<DoubleArray>>()
 
     /** The steps for a blur of [sigmaPx] pixels (a Gaussian's sigma) on a page [width] pixels wide. */
     fun stepsFor(sigmaPx: Float, width: Int): Steps = synchronized(made) {
         made.getOrPut(sigmaPx to width) {
-            val want = sigmaPx.toDouble() * sigmaPx
             var n = 1
-            while (n < MAX_STEPS - 1 && variance(n + 1, width) < want) n++
+            while (n < MAX_STEPS - 1 && spread(Steps(n + 1, 1f), width) < sigmaPx) n++
             // more of the shallower spreads less: the blend that spreads as far as the Gaussian
             var lo = 0f
             var hi = 1f
-            repeat(14) {
+            repeat(24) {
                 val mid = (lo + hi) / 2f
                 if (spread(Steps(n, mid), width) > sigmaPx) lo = mid else hi = mid
             }
@@ -43,36 +42,40 @@ object ShrinkBlur {
         }
     }
 
-    /** How far one pixel spreads through [steps] (pure halvings at [Steps.mix] 1) on a line [width] pixels long. */
+    /** How far one pixel spreads through [steps] on a line [width] pixels long (a standard deviation, in pixels). */
     fun spread(steps: Steps, width: Int): Float {
-        val n = steps.count
-        val sizes = (0..n + 1).map { steps.size(width, it) }
-        val span = (1 shl (n + 1)).toDouble()
+        // what the pixel becomes is the blend of the two ways (the shallower and the deeper), so its weights and
+        // their first two moments are too: followed once each way, any blend is worked out from them
+        val m = steps.mix.toDouble()
         var total = 0.0
-        for (p in 0 until PHASES) {
-            var line = start(width, span, p)
-            for (k in 1..n) line = resample(line, sizes[k])
-            val deeper = resample(resample(line, sizes[n + 1]), sizes[n])
-            line = DoubleArray(sizes[n]) { line[it] * steps.mix + deeper[it] * (1 - steps.mix) }
-            for (k in n - 1 downTo 0) line = resample(line, sizes[k])
-            total += varianceOf(line)
+        for (t in traced(steps.count, width)) {
+            val s = m * t[0] + (1 - m) * t[3]
+            val m1 = (m * t[1] + (1 - m) * t[4]) / s
+            val m2 = (m * t[2] + (1 - m) * t[5]) / s
+            total += m2 - m1 * m1
         }
         return sqrt(total / PHASES).toFloat()
     }
 
-    /** The spread's square through [count] halvings and back. */
-    private fun variance(count: Int, width: Int): Double = synchronized(spreads) {
-        spreads.getOrPut(count to width) {
-            val sizes = (0..count).map { Steps(count, 1f).size(width, it) }
-            val span = (1 shl count).toDouble()
-            var total = 0.0
-            for (p in 0 until PHASES) {
+    /**
+     * One bright pixel followed through [count] halvings and back, as the chip draws them, at each of [PHASES]
+     * places: the sum, first and second moments of what it becomes the shallower way, then the deeper way.
+     */
+    private fun traced(count: Int, width: Int): Array<DoubleArray> = synchronized(traces) {
+        traces.getOrPut(count to width) {
+            val steps = Steps(count, 1f)
+            val sizes = (0..count + 1).map { steps.size(width, it) }
+            val span = (1 shl (count + 1)).toDouble()
+            Array(PHASES) { p ->
                 var line = start(width, span, p)
                 for (k in 1..count) line = resample(line, sizes[k])
-                for (k in count - 1 downTo 0) line = resample(line, sizes[k])
-                total += varianceOf(line)
+                var deeper = resample(resample(line, sizes[count + 1]), sizes[count])
+                for (k in count - 1 downTo 0) {
+                    line = resample(line, sizes[k])
+                    deeper = resample(deeper, sizes[k])
+                }
+                moments(line) + moments(deeper)
             }
-            total / PHASES
         }
     }
 
@@ -97,14 +100,15 @@ object ShrinkBlur {
         return out
     }
 
-    private fun varianceOf(line: DoubleArray): Double {
-        val sum = line.sum()
-        if (sum <= 0.0) return 0.0
-        var mean = 0.0
-        for (i in line.indices) mean += i * line[i]
-        mean /= sum
-        var v = 0.0
-        for (i in line.indices) v += (i - mean) * (i - mean) * line[i]
-        return v / sum
+    private fun moments(line: DoubleArray): DoubleArray {
+        var s = 0.0
+        var m1 = 0.0
+        var m2 = 0.0
+        for (i in line.indices) {
+            s += line[i]
+            m1 += i * line[i]
+            m2 += i.toDouble() * i * line[i]
+        }
+        return doubleArrayOf(s, m1, m2)
     }
 }
