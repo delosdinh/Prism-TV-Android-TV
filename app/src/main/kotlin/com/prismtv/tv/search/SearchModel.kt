@@ -68,7 +68,7 @@ class SearchModel(
         private set
 
     fun open() {
-        keys.open(TextAsk("Search", hint = "Movies, shows and people", doneLabel = "Search", stays = true) { page() })
+        keys.open(TextAsk("", hint = "Movies, shows and people", doneLabel = "Search", stays = true) { page() })
         inResults = false
         results = emptyList()
         suggestions = emptyList()

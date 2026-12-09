@@ -84,8 +84,11 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
     val c = keyColours(look.glassLook)
     Box(Modifier.fillMaxSize().then(if (dim) Modifier.background(Color.Black.copy(alpha = 0.35f)) else Modifier)) {
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).width(PANEL_W)) {
-            PText(ask.title, 17.sp, FontWeight.Bold, Color.White, Modifier.padding(start = 6.dp), shadow = true)
-            Spacer(Modifier.height(8.dp))
+            // (the search page's keyboard has no title, as the skin's: its suggestions sit over the text)
+            if (ask.title.isNotBlank()) {
+                PText(ask.title, 17.sp, FontWeight.Bold, Color.White, Modifier.padding(start = 6.dp), shadow = true)
+                Spacer(Modifier.height(8.dp))
+            }
             Box(
                 Modifier.width(PANEL_W).height(50.dp)
                     .glass(RoundedCornerShape(50), material = MaterialDesign.FROSTED, tint = c.field)

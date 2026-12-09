@@ -86,13 +86,13 @@ fun SearchScreen(model: SearchModel, home: Backdrop?) {
     }
 }
 
-/** Up to four lines in a light glass capsule whose foot sits over the keyboard's title; the focused line blue. */
+/** Up to four lines in a light glass capsule whose foot sits 15 dp over the text (the skin's), the focused line blue. */
 @Composable
 private fun Suggestions(model: SearchModel) {
     val list = model.suggestions
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.align(Alignment.BottomStart).padding(start = 35.dp, bottom = 390.dp).width(360.dp)
+            Modifier.align(Alignment.BottomStart).padding(start = 35.dp, bottom = 369.dp).width(360.dp)
                 .glass(RoundedCornerShape(19.dp), material = MaterialDesign.FROSTED, tint = Color.White.copy(alpha = 0.78f))
                 .padding(horizontal = 2.5.dp, vertical = 2.5.dp),
         ) {
