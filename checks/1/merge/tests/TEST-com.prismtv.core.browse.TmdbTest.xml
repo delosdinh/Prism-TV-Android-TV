@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.TmdbTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:18:52.484Z" hostname="runnervm5g69j" time="0.101">
+<testsuite name="com.prismtv.core.browse.TmdbTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:50:35.913Z" hostname="runnervm5g69j" time="0.068">
   <properties/>
-  <testcase name="aFreshAnswerIsKeptAndAStaleOneStandsInWhenOffline" classname="com.prismtv.core.browse.TmdbTest" time="0.004"/>
-  <testcase name="aTokenGoesInTheHeaderAndAKeyInTheLinkButNeitherIsKeptInTheCachesName" classname="com.prismtv.core.browse.TmdbTest" time="0.001"/>
-  <testcase name="rowsComeFromTheirListsAndTopTenTakesTenCleanPosters" classname="com.prismtv.core.browse.TmdbTest" time="0.035"/>
-  <testcase name="theDiskKeepsAnswersBetweenStartsAndTidies" classname="com.prismtv.core.browse.TmdbTest" time="0.051"/>
-  <testcase name="noKeyAsksNothingAndARefusedKeyIsSaid" classname="com.prismtv.core.browse.TmdbTest" time="0.002"/>
-  <testcase name="checkingTheKeyAsksPastTheKeptAnswers" classname="com.prismtv.core.browse.TmdbTest" time="0.003"/>
+  <testcase name="aFreshAnswerIsKeptAndAStaleOneStandsInWhenOffline" classname="com.prismtv.core.browse.TmdbTest" time="0.002"/>
+  <testcase name="aTokenGoesInTheHeaderAndAKeyInTheLinkButNeitherIsKeptInTheCachesName" classname="com.prismtv.core.browse.TmdbTest" time="0.005"/>
+  <testcase name="rowsComeFromTheirListsAndTopTenTakesTenCleanPosters" classname="com.prismtv.core.browse.TmdbTest" time="0.025"/>
+  <testcase name="theDiskKeepsAnswersBetweenStartsAndTidies" classname="com.prismtv.core.browse.TmdbTest" time="0.033"/>
+  <testcase name="noKeyAsksNothingAndARefusedKeyIsSaid" classname="com.prismtv.core.browse.TmdbTest" time="0.001"/>
+  <testcase name="checkingTheKeyAsksPastTheKeptAnswers" classname="com.prismtv.core.browse.TmdbTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

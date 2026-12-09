@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.FolderTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:19:13.363Z" hostname="runnervm5g69j" time="0.063">
+<testsuite name="com.prismtv.tv.FolderTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-09T11:50:49.452Z" hostname="runnervm5g69j" time="0.036">
   <properties/>
-  <testcase name="aSearchsResultsPageHasMoviesShowsAndPeopleTabs" classname="com.prismtv.tv.FolderTest" time="0.038"/>
-  <testcase name="tabsOverPostersMoreAsTheFocusNearsTheEnd" classname="com.prismtv.tv.FolderTest" time="0.017"/>
-  <testcase name="aCollectionHasOneTabAndEnds" classname="com.prismtv.tv.FolderTest" time="0.008"/>
+  <testcase name="aSearchsResultsPageHasMoviesShowsAndPeopleTabs" classname="com.prismtv.tv.FolderTest" time="0.025"/>
+  <testcase name="tabsOverPostersMoreAsTheFocusNearsTheEnd" classname="com.prismtv.tv.FolderTest" time="0.009"/>
+  <testcase name="aCollectionHasOneTabAndEnds" classname="com.prismtv.tv.FolderTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
