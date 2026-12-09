@@ -3,12 +3,8 @@ package com.prismtv.design.glass
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.unit.Density
 
 /** What this box can draw: live blur from Android 12, the lens shader from Android 13. */
 object GlassPlatform {
@@ -18,20 +14,6 @@ object GlassPlatform {
     /** The Liquid Glass lens for a surface of this size, or null where the box has no runtime shaders. */
     fun lensEffect(width: Float, height: Float, margin: Float, radius: Float, bevel: Float, strength: Float, dark: Boolean): RenderEffect? =
         if (lensShader) LensShader.effect(width, height, margin, radius, bevel, strength, dark) else null
-
-    private val surface by lazy { SurfacePicture() }
-
-    /**
-     * Android 11 and older: a small picture of [page] as it is drawn now, [width] px wide, for the glass over it to
-     * be blurred from. The launcher's way (its PR 37): the page's drawing handed to Android's drawing thread right
-     * after a frame of the window, rendered into a surface kept from picture to picture and read back off the main
-     * thread. Null when it could not be made. Call on the main thread.
-     */
-    suspend fun pagePicture(page: GraphicsLayer, width: Int, density: Density): ImageBitmap? {
-        val w = page.size.width
-        if (w <= 0) return null
-        return surface.render(page, width / w.toFloat(), density)?.asImageBitmap()
-    }
 }
 
 /**

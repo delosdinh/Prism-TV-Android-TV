@@ -171,15 +171,7 @@ fun Modifier.glass(
                 // The page's picture (sharp or blurred) in the page's coordinates; the caller has moved to them.
                 fun DrawScope.source(blurred: Boolean, forLiquid: Boolean) {
                     val b = backdrop ?: return
-                    if (!blurred) {
-                        drawLayer(b.sharp)
-                    } else if (GlassPlatform.liveBlur) {
-                        drawLayer(if (forLiquid) b.liquidBlur else b.frostedBlur)
-                    } else {
-                        val still = (if (forLiquid) b.stillLiquid else b.stillFrosted) ?: return
-                        drawStill(still, b.stillRect)
-                        b.shades?.invoke(this, Size(b.size.width.toFloat(), b.size.height.toFloat()))
-                    }
+                    drawLayer(if (!blurred) b.sharp else if (forLiquid) b.liquidBlur else b.frostedBlur)
                 }
 
                 // The picture under the glass, drawn [d] px smaller each side (negative: larger), about its middle.
@@ -264,16 +256,3 @@ private fun softShadow(
     }
 }
 
-/** A blurred still drawn where the page draws its picture ([rect], in the page's pixels). */
-fun DrawScope.drawStill(still: ImageBitmap, rect: Rect, alpha: Float = 1f) {
-    if (rect.isEmpty) return
-    drawImage(
-        image = still,
-        srcOffset = IntOffset.Zero,
-        srcSize = IntSize(still.width, still.height),
-        dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
-        dstSize = IntSize(rect.width.roundToInt(), rect.height.roundToInt()),
-        alpha = alpha,
-        filterQuality = FilterQuality.Low,
-    )
-}

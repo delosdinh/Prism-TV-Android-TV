@@ -20,7 +20,10 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.prismtv.core.looks.BlurLevel
+import com.prismtv.core.looks.ShrinkBlur
 import com.prismtv.design.glass.GlassPlatform
+import com.prismtv.design.glass.LIQUID_SIGMA_DP
 import com.prismtv.tv.cc.NetState
 import com.prismtv.tv.pictures.AppPictures
 import com.prismtv.tv.settings.StepsKind
@@ -30,6 +33,7 @@ import com.prismtv.tv.ui.PrismRoot
 import com.prismtv.tv.update.InstallEvent
 import com.prismtv.tv.update.UpdateInfo
 import com.prismtv.tv.update.Updater
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -60,7 +64,6 @@ class MainActivity : ComponentActivity() {
                     backdrops = own,
                     pictures = AppPictures(own, app.pictures),
                     clock = ::clock,
-                    still = if (GlassPlatform.liveBlur) null else Stills::blur,
                     version = BuildConfig.VERSION_NAME,
                 )
             }
@@ -68,6 +71,13 @@ class MainActivity : ComponentActivity() {
         }
         // an Android text box behind the keyboard, so the Google Home app's remote or a phone can type
         TextBridge(this, graph).start(lifecycleScope)
+        // Android 11 and older: the live blur's steps worked out once, before the first page needs them
+        if (!GlassPlatform.liveBlur) {
+            val m = resources.displayMetrics
+            lifecycleScope.launch(Dispatchers.Default) {
+                (listOf(LIQUID_SIGMA_DP) + BlurLevel.entries.map { it.sigmaDp }).forEach { ShrinkBlur.stepsFor(it * m.density, m.widthPixels) }
+            }
+        }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 graph.autoCheck()

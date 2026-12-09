@@ -12,8 +12,6 @@ import androidx.compose.ui.graphics.lerp
 import com.prismtv.core.looks.Appearance
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.design.glass.Backdrop
-import com.prismtv.design.glass.GlassPlatform
-import com.prismtv.design.glass.drawStill
 import com.prismtv.design.theme.PrismPalette
 
 /**
@@ -77,16 +75,7 @@ fun SettingsBackdrop(p: PrismPalette, level: SettingsBackground, home: Backdrop?
             plainBackground(p)
             return@Canvas
         }
-        if (GlassPlatform.liveBlur) {
-            drawLayer(b.frostedBlur)
-        } else {
-            val still = b.stillFrosted
-            if (still == null) {
-                plainBackground(p)
-                return@Canvas
-            }
-            drawStill(still, b.stillRect)
-        }
+        drawLayer(b.frostedBlur)
         drawRect(settingsVeil(p, level))
         // the soft light: centred a quarter in from the left, half-way down, half the width across (BLUR_GLOW)
         val r = size.width * 0.5f

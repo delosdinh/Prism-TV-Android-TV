@@ -1,6 +1,7 @@
 package com.prismtv.design.glass
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -11,62 +12,138 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalGraphicsContext
 import androidx.compose.ui.unit.IntSize
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.LookState
+import com.prismtv.core.looks.ShrinkBlur
 import com.prismtv.design.theme.LocalLook
+import kotlin.math.roundToInt
 
 /**
  * What glass stands on: the page's picture with its shades, as the page draws it ([backdropSource]), and two
- * blurred copies of it, one for Liquid Glass and one for the Frosted steps.
+ * blurred copies of it, one for Liquid Glass and one for the Frosted steps, both live.
  *
- * Android 12 and later blur the recorded picture live (RenderEffect). Android 11 and older (the Shield) cannot, so
- * the page gives a still made beforehand the Kodi way ([com.prismtv.core.looks.StillBlur]): glass then draws the
- * still where the page's picture stands ([stillRect]) and the page's [shades] over it.
+ * Android 12 and later blur the recorded picture with their own live blur (RenderEffect). Android 11 and older (the
+ * Shield) have none, so the graphics chip blurs it live another way: the page drawn smaller and smaller, then larger
+ * again ([ShrinkBlur]: steps chosen to spread as far as the Kodi skin's Gaussian).
  */
 @Stable
 class Backdrop internal constructor(
     val sharp: GraphicsLayer,
     val liquidBlur: GraphicsLayer,
     val frostedBlur: GraphicsLayer,
+    private val context: GraphicsContext,
 ) {
     /** Where the page's picture is drawn, in the screen's pixels (most pages: the whole screen; a preview: its box). */
     var origin by mutableStateOf(Offset.Zero)
     var size by mutableStateOf(IntSize(1920, 1080))
-
-    /** Android 11 and older: the page's picture blurred beforehand, for Liquid Glass and for the Frosted steps. */
-    var stillLiquid by mutableStateOf<ImageBitmap?>(null)
-    var stillFrosted by mutableStateOf<ImageBitmap?>(null)
-
-    /**
-     * Where the page draws its picture's whole 16:9 frame, in the page's own pixels (Home: 8 % larger than the
-     * screen and zooming slowly; a preview: cropped to its box). Glass draws a still there.
-     */
-    var stillRect by mutableStateOf(Rect.Zero)
-
-    /** The page's shades over its picture (drawn over the page's size), which glass redraws over a still. */
-    var shades: (DrawScope.(page: Size) -> Unit)? by mutableStateOf(null)
 
     /** A film plays behind the page: glass is tinted only (nothing can be read back from the video layer). */
     var overVideo by mutableStateOf(false)
 
     /** Whether the page has a picture (glass over no picture is tinted only). */
     var hasPicture by mutableStateOf(false)
+
+    // Android 11 and older: each blur's sigma in pixels and its colour lift (rememberBackdrop sets them)
+    internal var liquidSigma = 20f
+    internal var frostedSigma = 48f
+    internal var liquidLift: ColorFilter? = null
+    internal var frostedLift: ColorFilter? = null
+    private val liquidSteps = Shrunk()
+    private val frostedSteps = Shrunk()
+
+    /** Android 11 and older: both blurred copies recorded from [sharp], [full] pixels in size. */
+    internal fun DrawScope.recordShrunk(full: IntSize) {
+        with(liquidSteps) { record(context, sharp, full, liquidSigma, liquidLift, liquidBlur) }
+        with(frostedSteps) { record(context, sharp, full, frostedSigma, frostedLift, frostedBlur) }
+    }
+
+    internal fun release() {
+        liquidSteps.release(context)
+        frostedSteps.release(context)
+    }
+}
+
+/**
+ * One live blur on Android 11 and older ([ShrinkBlur]): the page halved [ShrinkBlur.Steps.count] times and once more,
+ * each copy a layer of its own (the chip blends pixels as it shrinks them); at the smallest size the last two are
+ * blended ([ShrinkBlur.Steps.mix]); then enlarged step by step, the last step drawn at the page's size wherever
+ * glass draws the blurred copy.
+ */
+private class Shrunk {
+    private val layers = ArrayList<GraphicsLayer>()
+
+    fun DrawScope.record(context: GraphicsContext, source: GraphicsLayer, full: IntSize, sigmaPx: Float, lift: ColorFilter?, out: GraphicsLayer) {
+        if (full.width <= 0 || full.height <= 0) return
+        val steps = ShrinkBlur.stepsFor(sigmaPx, full.width)
+        val n = steps.count
+        // n + 1 copies down, the blend, n - 1 copies up
+        while (layers.size < 2 * n + 1) {
+            layers += context.createGraphicsLayer().apply { compositingStrategy = CompositingStrategy.Offscreen }
+        }
+        fun at(k: Int) = IntSize(steps.size(full.width, k), steps.size(full.height, k))
+        var from = source
+        var fromSize = full
+        for (k in 1..n + 1) {
+            drawInto(layers[k - 1], at(k), from, fromSize)
+            from = layers[k - 1]
+            fromSize = at(k)
+        }
+        val base = layers[n - 1]
+        val deeper = layers[n].apply { alpha = 1f - steps.mix }
+        var up = layers[n + 1].apply {
+            colorFilter = null
+            alpha = 1f
+        }
+        up.record(at(n)) {
+            drawLayer(base)
+            scale(at(n).width / at(n + 1).width.toFloat(), at(n).height / at(n + 1).height.toFloat(), pivot = Offset.Zero) { drawLayer(deeper) }
+        }
+        var upSize = at(n)
+        var next = n + 2
+        for (k in n - 1 downTo 1) {
+            val layer = layers[next++]
+            drawInto(layer, at(k), up, upSize)
+            up = layer
+            upSize = at(k)
+        }
+        up.colorFilter = lift
+        val last = up
+        val lastSize = upSize
+        out.record(full) {
+            scale(full.width / lastSize.width.toFloat(), full.height / lastSize.height.toFloat(), pivot = Offset.Zero) { drawLayer(last) }
+        }
+    }
+
+    /** [from] ([fromSize]) drawn into [layer] at [size]. */
+    private fun DrawScope.drawInto(layer: GraphicsLayer, size: IntSize, from: GraphicsLayer, fromSize: IntSize) {
+        layer.colorFilter = null
+        layer.alpha = 1f
+        layer.record(size) {
+            scale(size.width / fromSize.width.toFloat(), size.height / fromSize.height.toFloat(), pivot = Offset.Zero) { drawLayer(from) }
+        }
+    }
+
+    fun release(context: GraphicsContext) {
+        layers.forEach { context.releaseGraphicsLayer(it) }
+        layers.clear()
+    }
 }
 
 /** The page's backdrop for the glass on it; null where a page has none (glass is then tinted only). */
@@ -119,17 +196,26 @@ fun rememberBackdrop(level: BlurLevel): Backdrop {
     val sharp = rememberGraphicsLayer()
     val liquid = rememberGraphicsLayer()
     val frosted = rememberGraphicsLayer()
-    val backdrop = remember(sharp, liquid, frosted) { Backdrop(sharp, liquid, frosted) }
+    val context = LocalGraphicsContext.current
+    val backdrop = remember(sharp, liquid, frosted, context) { Backdrop(sharp, liquid, frosted, context) }
+    DisposableEffect(backdrop) { onDispose { backdrop.release() } }
     val density = LocalDensity.current.density
     val deepLens = LocalLook.current.choices.launcher(DesignChoice.LIQUID_LENS)
     SideEffect {
+        val liquidLift = if (deepLens) LauncherLiquidSaturation else pillowSaturation(LIQUID_SATURATION)
+        val frostedLift = if (level.saturation != 1f) pillowSaturation(level.saturation) else null
         if (GlassPlatform.liveBlur) {
             val rl = blurRadiusFor(LIQUID_SIGMA_DP * density)
             liquid.renderEffect = BlurEffect(rl, rl, TileMode.Clamp)
-            liquid.colorFilter = if (deepLens) LauncherLiquidSaturation else pillowSaturation(LIQUID_SATURATION)
+            liquid.colorFilter = liquidLift
             val rf = blurRadiusFor(level.sigmaDp * density)
             frosted.renderEffect = BlurEffect(rf, rf, TileMode.Clamp)
-            frosted.colorFilter = if (level.saturation != 1f) pillowSaturation(level.saturation) else null
+            frosted.colorFilter = frostedLift
+        } else {
+            backdrop.liquidSigma = LIQUID_SIGMA_DP * density
+            backdrop.frostedSigma = level.sigmaDp * density
+            backdrop.liquidLift = liquidLift
+            backdrop.frostedLift = frostedLift
         }
     }
     return backdrop
@@ -137,7 +223,7 @@ fun rememberBackdrop(level: BlurLevel): Backdrop {
 
 /**
  * Records what this node draws (the page's picture and shades, drawn over the whole screen) as [backdrop]'s picture
- * and draws it. The blurred copies are re-rendered only in frames where some glass draws them.
+ * and draws it, and both blurred copies from it. They are rendered only in frames where some glass draws them.
  */
 fun Modifier.backdropSource(backdrop: Backdrop): Modifier = this
     .onGloballyPositioned {
@@ -151,5 +237,8 @@ fun Modifier.backdropSource(backdrop: Backdrop): Modifier = this
         if (GlassPlatform.liveBlur) {
             backdrop.liquidBlur.record { drawLayer(layer) }
             backdrop.frostedBlur.record { drawLayer(layer) }
+        } else {
+            val full = IntSize(size.width.roundToInt(), size.height.roundToInt())
+            with(backdrop) { recordShrunk(full) }
         }
     }

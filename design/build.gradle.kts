@@ -39,5 +39,4 @@ dependencies {
     api(libs.compose.animation)
     api(libs.compose.material.icons.extended)
     implementation(libs.androidx.core.ktx)
-    implementation(libs.kotlinx.coroutines.android)
 }

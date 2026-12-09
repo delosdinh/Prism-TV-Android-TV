@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,14 +27,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import com.prismtv.core.looks.BlurLevel
 import com.prismtv.design.glass.Backdrop
-import com.prismtv.design.glass.liquidSaturation
-import com.prismtv.design.glass.LIQUID_SIGMA_DP
 import com.prismtv.design.glass.backdropSource
 import com.prismtv.design.theme.LocalLook
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 /** The Spotlight's turn (gen_skin SWEEP_MS) and how far the old picture drifts under the new (200 of 1920 px). */
@@ -82,34 +76,6 @@ fun DrawScope.homeShades(page: Size) {
 }
 
 /**
- * Android 11 (no live blur): blurs each picture beforehand, as the Kodi skin does, once for Liquid Glass and once
- * at the blur level for the Frosted steps, and hands the stills of the picture on show to [backdrop].
- */
-@Composable
-fun StillsFor(backdrop: Backdrop, picture: ImageBitmap?, level: BlurLevel) {
-    val env = LocalEnv.current
-    val blur = env.still ?: return
-    val made = remember { mutableStateMapOf<Pair<ImageBitmap, String>, ImageBitmap>() }
-    val saturation = liquidSaturation(LocalLook.current)
-    LaunchedEffect(picture, level, saturation) {
-        if (picture == null) {
-            backdrop.stillLiquid = null
-            backdrop.stillFrosted = null
-            return@LaunchedEffect
-        }
-        // Liquid Glass's blur: 10 dp = 20 px at 1080p = 5 px at 480; the Frosted steps' at the blur level
-        val liquid = made[picture to "liquid$saturation"] ?: withContext(Dispatchers.Default) {
-            blur(picture, LIQUID_SIGMA_DP * 2f / 4f, saturation)
-        }.also { made[picture to "liquid$saturation"] = it }
-        val frosted = made[picture to level.stored] ?: withContext(Dispatchers.Default) {
-            blur(picture, level.sigmaAt480, level.saturation)
-        }.also { made[picture to level.stored] = it }
-        backdrop.stillLiquid = liquid
-        backdrop.stillFrosted = frosted
-    }
-}
-
-/**
  * A page's picture (and the one before it, fading out) covering the page with [shades] over it, recorded as
  * [backdrop]'s picture for the glass on the page. [moving]: the skin's slow movement (a slow zoom).
  */
@@ -121,7 +87,7 @@ fun PicturePage(
     modifier: Modifier = Modifier,
     shades: (DrawScope.(Size) -> Unit)? = { homeShades(it) },
     empty: DrawScope.() -> Unit = { drawRect(Color(0xFF14161C)) },
-    /** Drawn over the picture and its shades as part of the page (glass sees it live; a still has only the picture). */
+    /** Drawn over the picture and its shades as part of the page (glass sees it). */
     over: (DrawScope.(Size) -> Unit)? = null,
     /**
      * How a new picture comes in: 0 a cross-fade; 1 or -1 the Spotlight's turn (the skin's SWEEP_MS): it pushes in
@@ -144,12 +110,8 @@ fun PicturePage(
         before = null
         sweep = 0
     }
-    StillsFor(backdrop, shown, look.blurLevel)
     val has = shown != null
-    SideEffect {
-        backdrop.hasPicture = has
-        backdrop.shades = shades
-    }
+    SideEffect { backdrop.hasPicture = has }
     val scale = if (moving) {
         val t = rememberInfiniteTransition(label = "slow movement")
         t.animateFloat(1.08f, 1.0f, infiniteRepeatable(tween(30_000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom").value
@@ -171,7 +133,6 @@ fun PicturePage(
                 before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale)) }
                 drawPicture(now, rect, alpha = if (before != null) t else 1f)
             }
-            backdrop.stillRect = rect
         }
         shades?.invoke(this, size)
         over?.invoke(this, size)
