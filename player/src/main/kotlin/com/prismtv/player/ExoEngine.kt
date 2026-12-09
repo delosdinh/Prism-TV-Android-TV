@@ -64,8 +64,8 @@ class ExoEngine(private val context: Context) : Engine {
     @Volatile private var dolbyOnly = false
 
     /** The Playback settings in use, and the ones Media3's player was made with. */
-    @Volatile private var setup = PlayerSetup()
-    private var madeWith: List<Any> = setup.buildKey()
+    @Volatile private var current = PlayerSetup()
+    private var madeWith: List<Any> = current.buildKey()
 
     /**
      * The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8); the HEVC
@@ -79,14 +79,14 @@ class ExoEngine(private val context: Context) : Engine {
         } else {
             val names = own.map { it.name }.toSet()
             val hevc = MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_H265, secure, tunnel).filter { it.name !in names }
-            if (setup.dv == DvRoute.HDR10_FIRST) hevc + own else own + hevc
+            if (current.dv == DvRoute.HDR10_FIRST) hevc + own else own + hevc
         }
     }
 
     /** Media3's track chooser (one per player: made again with it). */
     private lateinit var tracks: DefaultTrackSelector
 
-    private var player: ExoPlayer = make(setup)
+    private var player: ExoPlayer = make(current)
 
     /** The surface the video is drawn on, kept to give to a player made again. */
     private var surface: SurfaceView? = null
@@ -190,7 +190,7 @@ class ExoEngine(private val context: Context) : Engine {
     }
 
     override fun setup(s: PlayerSetup) {
-        setup = s
+        current = s
         if (s.buildKey() != madeWith) {
             // the sound and buffer settings are fixed when the player is made: made again, on the same surface
             player.release()
@@ -218,14 +218,14 @@ class ExoEngine(private val context: Context) : Engine {
      * (looked at once a video, when its tracks are first known).
      */
     private fun subtitlesForAudio(t: Tracks) {
-        if (setup.subtitles != "auto" || subtitlesChecked) return
+        if (current.subtitles != "auto" || subtitlesChecked) return
         val audio = t.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return
         subtitlesChecked = true
         val lang = (0 until audio.length).firstOrNull { audio.isTrackSelected(it) }?.let { audio.getTrackFormat(it).language }
             ?.substringBefore('-')?.lowercase()
-        if (lang.isNullOrEmpty() || lang == "und" || lang in setup.myLanguages) return
+        if (lang.isNullOrEmpty() || lang == "und" || lang in current.myLanguages) return
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setPreferredTextLanguages(*setup.myLanguages.toTypedArray())
+            .setPreferredTextLanguages(*current.myLanguages.toTypedArray())
             .build()
     }
 
