@@ -1,7 +1,2 @@
-BUILD SUCCESSFUL in 1m 27s
-85 actionable tasks: 44 executed, 41 from cache
-> Task :design:preBuild UP-TO-DATE
-> Task :design:preDebugBuild UP-TO-DATE
---
-BUILD SUCCESSFUL in 1m 30s
-147 actionable tasks: 63 executed, 14 from cache, 70 up-to-date
+BUILD SUCCESSFUL in 2m 1s
+147 actionable tasks: 93 executed, 54 from cache
