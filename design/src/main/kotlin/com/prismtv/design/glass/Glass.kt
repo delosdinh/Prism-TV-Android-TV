@@ -42,8 +42,9 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /**
- * What Liquid Glass shows inside it. The Kodi skin blurs it (0.99.92 on, prismtv/lens.py); the launcher keeps it
- * sharp, bending it only at the rim. A design choice still open with Trung ([DesignChoice.LIQUID_INSIDE]).
+ * What Liquid Glass shows inside it. Clear Liquid Glass is always sharp, bent only at the rim (Apple's clear glass);
+ * Liquid Glass is blurred (Apple's regular glass; the Kodi skin's, prismtv/lens.py) unless its design choice says
+ * sharp, the launcher's ([DesignChoice.LIQUID_INSIDE]).
  */
 enum class LiquidInside { BLURRED, SHARP }
 
@@ -88,7 +89,7 @@ fun Modifier.glass(
     val pale = !over || role == GlassRole.BAR
     val choices = look.choices
     val fill = tint ?: GlassRecipes.fill(glassLook, step, role, pale, choices, look.appearance).color()
-    val insideNow = inside ?: if (choices.launcher(DesignChoice.LIQUID_INSIDE)) LiquidInside.SHARP else LiquidInside.BLURRED
+    val insideNow = inside ?: GlassRecipes.liquidInside(step, choices).let { if (it) LiquidInside.SHARP else LiquidInside.BLURRED }
     val deepLens = choices.launcher(DesignChoice.LIQUID_LENS)
     val trim = GlassRecipes.trim(glassLook, step, smoky = GlassRecipes.isSmoky(glassLook, role, pale))
     val edge = tint(GlassRecipes.edge(glassLook), 1f)

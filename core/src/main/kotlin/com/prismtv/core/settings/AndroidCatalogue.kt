@@ -1,6 +1,8 @@
 package com.prismtv.core.settings
 
+import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.DesignChoice
+import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
 
@@ -141,6 +143,11 @@ object AndroidCatalogue {
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
         DesignChoice.entries.forEach { put(it.id, it.default.stored) }
+        // Trung, 9 Dec 2026: Settings background starts Blurred on Android (Kodi's starts Plain); the older two
+        // settings kept in step as SettingsStore.setSettingsBackground keeps them
+        put(SettingsBackground.ID, SettingsBackground.DEFAULT.stored)
+        put("glass_blur", "true")
+        put(BlurLevel.ID, SettingsBackground.DEFAULT.stored)
     }
 
     /** Every stored setting's row (for its choices and range), by id. */

@@ -103,7 +103,9 @@ object GlassRecipes {
             step == MaterialDesign.OPAQUE -> choices.launcher(DesignChoice.OPAQUE)
             else -> choices.launcher(DesignChoice.FROSTED_TINT)
         }
-        if (launcher) return LauncherGlass.fill(look, system, step, role)
+        // Light's smoky glass under white words over a film is the skin's in every case: the launcher has no such
+        // glass, and its pale veil would leave white words unreadable there
+        if (launcher && !isSmoky(look, role, pale)) return LauncherGlass.fill(look, system, step, role)
         if (step.liquid) {
             val tk = LIQUID.getValue(look)
             val base = when {
@@ -144,6 +146,13 @@ object GlassRecipes {
         step == MaterialDesign.CLEAR_FROSTED || step == MaterialDesign.FROSTED -> choices.launcher(DesignChoice.FROSTED_RIM)
         else -> false
     }
+
+    /**
+     * Whether Liquid Glass in [step] is sharp inside: Clear Liquid Glass always (Apple's clear glass), Liquid Glass
+     * where [DesignChoice.LIQUID_INSIDE] takes the launcher's side (else blurred, Apple's regular glass).
+     */
+    fun liquidInside(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean =
+        step == MaterialDesign.CLEAR_LIQUID || choices.launcher(DesignChoice.LIQUID_INSIDE)
 
     /** The launcher's frosted edge: (alpha at the top left, alpha at the bottom right, width in dp). */
     const val LAUNCHER_EDGE_START = 0.16f

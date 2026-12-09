@@ -68,7 +68,7 @@ fun SamplesScreen(model: SamplesModel) {
         PText("Design samples  ·  ${model.page + 1} of ${SamplesModel.SAMPLES.size}", 12.sp, FontWeight.SemiBold, p.textSecondary, Modifier.fillMaxWidth().padding(top = 26.dp), align = TextAlign.Center)
         PText(sample.title, 23.sp, FontWeight.Bold, p.text, Modifier.fillMaxWidth().padding(top = 44.dp), align = TextAlign.Center)
         PText(
-            "Prism TV Launcher and the Kodi skin differ here. Prism TV uses B until you choose.", 13.5.sp, FontWeight.Normal, p.textSecondary,
+            "Prism TV Launcher and the Kodi skin differ here. Your pick: ${sample.chosen}.", 13.5.sp, FontWeight.Normal, p.textSecondary,
             Modifier.fillMaxWidth().padding(top = 80.dp), align = TextAlign.Center,
         )
         Row(

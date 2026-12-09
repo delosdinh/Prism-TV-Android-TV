@@ -18,18 +18,23 @@ what could not be checked. Plain words, sentence case, British spelling.
 - The handover document.
 
 ## Design
-- The launcher's design language (palettes, focus, rows) with the Kodi skin's layouts. Where the launcher and
-  the skin differ, Trung chooses from samples side by side (Settings › System › Design samples; CI pictures them).
-  Until he chooses, the skin's version is used. His choices go in the project memory and here.
+- One design language for the app, the launcher and the Kodi skin: the launcher's design language (palettes, focus,
+  rows) with the Kodi skin's layouts, and Trung's answer of 9 Dec 2026 to the list of 15 differences (his two
+  documents, one for the launcher and one for the Kodi skin, carry it to those projects). A new difference: show him
+  A (launcher) beside B (skin) and let him choose; until then, the skin's.
 - Every difference the app can draw either way is a `DesignChoice` (`core/.../looks/DesignChoices.kt`; Settings ›
-  System › Design choices, A = launcher, B = skin): the skin's side until he picks, unless noted there. CI pictures
-  both sides over the debug build's test picture (`choice-*-launcher.png` / `-skin.png`; `scripts/make-test-backdrop.py`).
-  His picks change the defaults there.
+  System › Design choices, A = launcher, B = skin), its default his answer. CI pictures both sides over the debug
+  build's test picture (`choice-*-launcher.png` / `-skin.png`; `scripts/make-test-backdrop.py`).
+- His answer (9 Dec 2026). For the glass and the rows his rule: "Which ever is closest to actual tvOS 27, you pick
+  or do one better" (Claude picked, and told him): 1 Liquid tint A (the launcher's light veil); 2 inside Liquid:
+  Clear Liquid Glass always sharp, Liquid Glass blurred (Apple's clear and regular glass); 3 the launcher's deep lens;
+  4 the launcher's Liquid rim; 5 the skin's frost, with Clear Frosted in Clear Glass 30343D at 28 % (his card "Follow
+  the launcher"; the Kodi skin keeps white 15 %); 6 the launcher's frosted rim (his card); 7 Opaque fully solid
+  (A); 8 the skin's small green switch; 9 the skin's lighter rows; 10 the skin's Settings background, Blurred to
+  start ("B medium by default"); 11 the skin's five text sizes; 12 the skin's names; 13 the launcher's slider pages;
+  14 the launcher's Settings layout (a list of sections, each its own page); 15 new installs start on Liquid Glass.
+  Light's smoky glass over a film stays the skin's whatever the tint (white words must read).
 - Port the Liquid and Frosted glass values exactly; never retune them without his yes.
-- His choices so far: Clear Frosted in Clear Glass follows the launcher: Frosted's dark frost at 70 % of its
-  strength, 30343D at 28 % (the skin: white 15 %; his card "Follow the launcher", 9 Dec 2026).
-  Clear Frosted and Frosted also take the launcher's frosted rim (1 dp white edge 16 % → 6 %, top sheen; his
-  card "Use the launcher's rim", 9 Dec 2026). The Kodi skin keeps its own white frost and rims.
 - Skin geometry: 1080p px / 2 = dp; Kodi font px / 2 = sp.
 
 ## Licences

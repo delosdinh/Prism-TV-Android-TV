@@ -127,7 +127,8 @@ enum class SettingsBackground(val stored: String, val title: String, val note: S
 
     companion object {
         const val ID = "settings_bg"
-        val DEFAULT = PLAIN
+        /** Trung, 9 Dec 2026: "B medium by default" (the Kodi skin's steps, Blurred to start; Kodi's own is Plain). */
+        val DEFAULT = MEDIUM
         fun of(stored: String?): SettingsBackground = entries.firstOrNull { it.stored == stored } ?: DEFAULT
     }
 }

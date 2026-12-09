@@ -90,11 +90,14 @@ class SettingsModelTest {
     @Test
     fun settingsBackgroundKeepsTheOlderSettingsInStep() {
         model.openSteps(StepsKind.BACKDROP)
-        assertEquals(0, model.stepAt)
-        model.onKey(Nav.RIGHT)
+        assertEquals(2, model.stepAt)                             // Blurred, the default (Trung, 9 Dec 2026)
+        model.onKey(Nav.LEFT)
         assertEquals(SettingsBackground.LOW.stored, store[SettingsBackground.ID])
         assertEquals("true", store["glass_blur"])
         assertEquals("low", store["blur_level"])
+        model.onKey(Nav.LEFT)
+        assertEquals(SettingsBackground.PLAIN.stored, store[SettingsBackground.ID])
+        assertEquals("false", store["glass_blur"])
     }
 
     @Test

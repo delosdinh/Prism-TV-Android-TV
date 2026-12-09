@@ -240,7 +240,8 @@ def cover(items):
 
 def main(shots, out):
     os.makedirs(out, exist_ok=True)
-    pages = [cover(ITEMS)] + [page(it, shots) for it in ITEMS if it[5]]
+    # every item gets a page, those without pictures too (item 15 had none, and so no page, on 9 Dec 2026)
+    pages = [cover(ITEMS)] + [page(it, shots) for it in ITEMS]
     for i, p in enumerate(pages):
         p.save(os.path.join(out, 'page-%02d.png' % i))
     pages[0].save(os.path.join(out, 'launcher-or-skin.pdf'), save_all=True, append_images=pages[1:], resolution=150)

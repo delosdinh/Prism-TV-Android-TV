@@ -12,13 +12,18 @@ class DesignChoicesTest {
     }
 
     @Test
-    fun theSkinsSideUntilHeChooses() {
+    fun hisAnswerOf9December() {
+        // 1 A, 2 Liquid blurred (Clear Liquid always sharp), 3 A, 4 A, 5 B, 6 A, 7 A, 8 B, 9 B
+        val launcher = setOf(
+            DesignChoice.LIQUID_TINT, DesignChoice.LIQUID_LENS, DesignChoice.LIQUID_RIM, DesignChoice.FROSTED_RIM,
+            DesignChoice.OPAQUE,
+        )
         val d = DesignChoices.DEFAULT
-        // the skin's, but for his card ("Use the launcher's rim") and the Liquid rim the app has drawn from the start
         DesignChoice.entries.forEach { c ->
-            val expected = if (c == DesignChoice.FROSTED_RIM || c == DesignChoice.LIQUID_RIM) Side.LAUNCHER else Side.SKIN
-            assertEquals(c.name, expected, d.side(c))
+            assertEquals(c.name, if (c in launcher) Side.LAUNCHER else Side.SKIN, d.side(c))
         }
+        assertEquals(SettingsBackground.MEDIUM, SettingsBackground.DEFAULT)   // "B medium by default"
+        assertEquals(MaterialDesign.LIQUID, MaterialDesign.DEFAULT)           // item 15: B
     }
 
     @Test
@@ -53,7 +58,8 @@ class DesignChoicesTest {
         // buttons: a pill's 40 %
         assertTint(0x8F8FB5, 0.40f, GlassRecipes.fill(GlassLook.BALANCED, MaterialDesign.LIQUID, GlassRole.CONTROL, choices = a))
         // the skin's, B: no tint in Clear Glass for either step
-        assertTint(0x0C0C0F, 0f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.LIQUID, GlassRole.BAR))
+        val b = DesignChoices.DEFAULT.with(DesignChoice.LIQUID_TINT, Side.SKIN)
+        assertTint(0x0C0C0F, 0f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.LIQUID, GlassRole.BAR, choices = b))
     }
 
     @Test

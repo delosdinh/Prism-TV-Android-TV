@@ -26,7 +26,8 @@ class CatalogueTest {
         assertEquals("glass", d[MaterialDesign.ID])         // Liquid Glass
         assertEquals("clear", d[MaterialColour.ID])         // Clear Glass
         assertEquals("bar", d[MenuColour.ID])               // follows the Material colour until moved
-        assertEquals("plain", d[SettingsBackground.ID])
+        assertEquals("medium", d[SettingsBackground.ID])   // Android: Blurred (Trung, 9 Dec 2026); Kodi's is Plain
+        assertEquals("true", d["glass_blur"])
         assertEquals("medium", d[BlurLevel.ID])
         assertEquals("default", d[TextSize.ID])
         assertEquals("floating", d["osd_layout"])           // Player controls: Floating buttons

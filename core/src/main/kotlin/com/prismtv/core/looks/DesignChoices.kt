@@ -8,33 +8,41 @@ enum class Side(val stored: String, val title: String) {
 
 /**
  * The places where Prism TV Launcher and the Kodi skin draw the same thing differently, and that the app can draw
- * either way (Trung, 9 Dec 2026: "if there is any disparity, prompt me with sample and let me chose which one to go
- * ahead"; then "I'll wait for the list of differences first": one list, answered in one go). Each is a setting
- * (Settings › System › Design choices), so the build machine can picture both sides and he can flip them on his TV.
+ * either way. Each is a setting (Settings › System › Design choices), so the build machine can picture both sides
+ * and Trung can flip them on his TV.
  *
- * [default]: the Kodi skin's until he chooses, except where he has already chosen or the app has drawn the
- * launcher's from the start (said on each).
+ * [default] is his answer to the list (9 Dec 2026). For the glass and the settings rows his rule was "Which ever is
+ * closest to actual tvOS 27, you pick or do one better", with a leaning on some; Claude picked on that rule and told
+ * him (tvOS 27 kept tvOS 26's Liquid Glass; Apple's guide has a clear and a regular Liquid Glass). The same choices
+ * go to the launcher and the Kodi skin as one design language (his two documents of 9 Dec 2026).
  */
 enum class DesignChoice(val id: String, val title: String, val launcher: String, val skin: String, val default: Side) {
     LIQUID_TINT(
         "ds_liquid_tint", "Liquid Glass tint",
         "A light veil of the colour (the bar 16 to 22 %). Clear Liquid keeps 60 % of it, so the two steps always differ.",
         "The skin's smoky tint (the bar 27 to 41 %), Liquid 1.5 times Clear Liquid. With Clear Glass both have none.",
-        Side.SKIN,
+        // Claude, on his rule: tvOS glass has no smoky colour, and the two Liquid steps stay different
+        Side.LAUNCHER,
     ),
+    /**
+     * Inside the fuller Liquid step (Liquid Glass). Clear Liquid Glass is always sharp: Claude's "one better" on his
+     * rule, Apple's two Liquid Glasses (clear: sharp, for glass over pictures and video; regular: blurred, so words
+     * read), which also keeps the two steps apart.
+     */
     LIQUID_INSIDE(
         "ds_liquid_inside", "Inside Liquid Glass",
-        "Sharp: what is behind stays clear, bent only at the rim, like a lens.",
-        "Blurred: what is behind is softened, and bent at the rim.",
+        "Sharp, as in Clear Liquid Glass: what is behind stays clear, bent only at the rim.",
+        "Blurred, as Apple's regular glass: what is behind is softened, and bent at the rim. Clear Liquid stays sharp.",
         Side.SKIN,
     ),
     LIQUID_LENS(
         "ds_liquid_lens", "How far Liquid Glass bends",
         "A deep lens: the bend runs up to 16 dp into the glass and pulls in what lies up to 22 dp outside; colours 45 % livelier.",
         "A shallow lens: the bend runs a fifth of the glass's height in; colours 22 % livelier.",
-        Side.SKIN,
+        // Claude, on his rule (his leaning A): closer to Apple's lens
+        Side.LAUNCHER,
     ),
-    /** The app has drawn the launcher's Liquid rim from the start (build step 1). */
+    /** Claude, on his rule: tvOS 27 still lights glass edges brightest at the top left and the bottom right. */
     LIQUID_RIM(
         "ds_liquid_rim", "Liquid Glass rim",
         "An edge light all round, brightest at the top left and the bottom right, and a sheen over the top.",
@@ -45,6 +53,7 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
         "ds_frosted_tint", "Frosted Glass tint",
         "The launcher's frost: its glass colour at 55 % on the bar and 72 % on buttons; Clear Frosted keeps 70 % of it.",
         "The skin's frost: our colours at 80 %; Clear Frosted at about 60 % (with Clear Glass, the dark 28 % you chose).",
+        // Claude, on his rule (his leaning B)
         Side.SKIN,
     ),
     /** Trung, 9 Dec 2026, on a card: "Use the launcher's rim". */
@@ -58,18 +67,21 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
         "ds_opaque", "Opaque",
         "Fully solid, in the System colour's glass colour (with Clear Glass too).",
         "Nearly solid (94 to 95 %); with Clear Glass a dark glass at 55 %.",
-        Side.SKIN,
+        // Trung: "More A"
+        Side.LAUNCHER,
     ),
     SWITCH(
         "ds_switch", "Switches",
         "Larger switch (46 x 28 dp), blue when on (violet in Balanced).",
         "Small switch (34 x 16 dp), green when on, as on Apple TV.",
+        // Claude, on his rule (his leaning B)
         Side.SKIN,
     ),
     ROW_IDLE(
         "ds_row_idle", "Settings rows at rest",
         "A fuller fill (62 % in Light, 46 % in Balanced and Dark) with a white rim.",
         "A lighter fill (50 % Light, 42 % Balanced, 50 % Dark), a faint rim in Dark only.",
+        // Claude, on his rule: the lighter of the two
         Side.SKIN,
     );
 
