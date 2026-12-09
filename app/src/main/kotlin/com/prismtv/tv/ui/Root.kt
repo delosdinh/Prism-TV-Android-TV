@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,8 +23,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassRole
@@ -39,13 +42,14 @@ import com.prismtv.tv.AppGraph
 import com.prismtv.tv.Screen
 import com.prismtv.tv.UpdateOffer
 import kotlinx.coroutines.delay
+import kotlin.math.min
 
 /**
  * Prism TV's screen: Home underneath, Settings or the samples over it. Home stays put under Settings, so the
  * Settings background can be Home's picture blurred and Back finds Home as it was.
  */
 @Composable
-fun PrismRoot(graph: AppGraph) {
+fun PrismRoot(graph: AppGraph) = DesignCanvas {
     val look = graph.looks.look
     PrismTheme(look) {
         CompositionLocalProvider(LocalFocusMotion provides graph.motion) {
@@ -107,6 +111,27 @@ fun PrismRoot(graph: AppGraph) {
         }
     }
 }
+
+/**
+ * Every page is laid out on the skin's 960 x 540 dp screen (1080p px / 2), so it must fill the TV whatever density
+ * Android reports, as the launcher does it. The Shield says 960 dp across; the AM9 Pro's Android side says 1280, so
+ * without this the pages sat in its top-left three-quarters and the Control Centre short of the right edge (his
+ * photo, 9 Dec 2026). The size is the window Prism TV really has (tablet-style firmware counts hidden bars out of
+ * Android's own figures). The system's font size still applies on top.
+ */
+@Composable
+fun DesignCanvas(content: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val base = LocalDensity.current
+        val w = if (constraints.hasBoundedWidth) constraints.maxWidth else 0
+        val h = if (constraints.hasBoundedHeight) constraints.maxHeight else 0
+        val px = if (w > 0 && h > 0) min(w / DESIGN_W, h / DESIGN_H) else base.density
+        CompositionLocalProvider(LocalDensity provides Density(px, base.fontScale)) { content() }
+    }
+}
+
+private const val DESIGN_W = 960f
+private const val DESIGN_H = 540f
 
 /** A short line at the foot of the screen, gone after four seconds. */
 @Composable

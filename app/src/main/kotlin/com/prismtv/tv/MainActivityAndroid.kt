@@ -96,7 +96,9 @@ class MainActivity : ComponentActivity() {
         if (!GlassPlatform.liveBlur) {
             val m = resources.displayMetrics
             lifecycleScope.launch(Dispatchers.Default) {
-                (listOf(LIQUID_SIGMA_DP) + BlurLevel.entries.map { it.sigmaDp }).forEach { ShrinkBlur.stepsFor(it * m.density, m.widthPixels) }
+                // at the pages' own scale: the screen is 960 dp across whatever Android says (DesignCanvas)
+                val d = minOf(m.widthPixels / 960f, m.heightPixels / 540f)
+                (listOf(LIQUID_SIGMA_DP) + BlurLevel.entries.map { it.sigmaDp }).forEach { ShrinkBlur.stepsFor(it * d, m.widthPixels) }
             }
         }
         lifecycleScope.launch {
