@@ -7,6 +7,8 @@ activityCompose = "1.10.1"
 coreKtx = "1.15.0"
 lifecycle = "2.8.7"
 coroutines = "1.10.1"
+# the JSON tree only (no compiler plugin); 1.8.x is the line built for Kotlin 2.1
+serializationJson = "1.8.1"
 profileinstaller = "1.4.1"
 junit = "4.13.2"
 robolectric = "4.14.1"
@@ -26,6 +28,7 @@ compose-animation = { group = "androidx.compose.animation", name = "animation" }
 compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serializationJson" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
