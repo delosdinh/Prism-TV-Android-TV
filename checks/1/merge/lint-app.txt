@@ -154,13 +154,13 @@ testCore = "1.6.1"
    However, you may simply not be aware that a more recent version is
    available, and that is what this lint check helps find.
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:256: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:277: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                  ~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:257: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:278: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
                                                        ~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:257: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:278: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
                                                                         ~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/launcher/TvCardsAndroid.kt:59: Error: BaseProgram.getId can only be called from within the same library (androidx.tvprovider:tvprovider) [RestrictedApi]
@@ -290,6 +290,18 @@ robolectric-android15 = { group = "org.robolectric", name = "android-all-instrum
    fine, and there are cases where you deliberately want to stick with such
    approach. However, you may simply not be aware that this situation happens,
    and that is what this lint check helps find.
+
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:114: Warning: Modifier factory functions should be extensions on Modifier [ModifierFactoryExtensionFunction from androidx.compose.ui]
+internal fun spotOf(focused: Boolean, high: Dp): Modifier {
+             ~~~~~~
+
+   Explanation for issues of type "ModifierFactoryExtensionFunction":
+   Modifier factory functions should be defined as extension functions on
+   Modifier to allow modifiers to be fluently chained.
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.ui
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
 
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/Behind.kt:28: Warning: Optional Modifier parameter should have a default value of Modifier [ModifierParameter from androidx.compose.ui]
     modifier: Modifier = Modifier.fillMaxSize(),
@@ -426,10 +438,10 @@ robolectric-android15 = { group = "org.robolectric", name = "android-all-instrum
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/FolderScreen.kt:118: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
                                 ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:84: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:89: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(x = LIST_X + CARD_X + scroll, y = 33.dp)) {
                      ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:97: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:102: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                     Modifier.offset(x = size.step * i + shift), size, captions,
                              ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:153: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
@@ -574,4 +586,4 @@ robolectric-android15 = { group = "org.robolectric", name = "android-all-instrum
    </lint>
    ```
 
-34 errors, 78 warnings
+34 errors, 79 warnings

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sync.LinkTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:28:03.722Z" hostname="runnervm5g69j" time="0.002">
+<testsuite name="com.prismtv.core.sync.LinkTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:32:11.054Z" hostname="runnervm5g69j" time="0.003">
   <properties/>
-  <testcase name="linksForTheLaunchersCardsGoThereAndBack" classname="com.prismtv.core.sync.LinkTest" time="0.002"/>
+  <testcase name="linksForTheLaunchersCardsGoThereAndBack" classname="com.prismtv.core.sync.LinkTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

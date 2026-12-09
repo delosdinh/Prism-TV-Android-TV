@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.TitlesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:28:03.089Z" hostname="runnervm5g69j" time="0.053">
+<testsuite name="com.prismtv.core.browse.TitlesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-09T16:32:10.526Z" hostname="runnervm5g69j" time="0.05">
   <properties/>
-  <testcase name="theTitlePagesFacts" classname="com.prismtv.core.browse.TitlesTest" time="0.021"/>
+  <testcase name="theTitlePagesFacts" classname="com.prismtv.core.browse.TitlesTest" time="0.032"/>
   <testcase name="aFilmFromItsDetails" classname="com.prismtv.core.browse.TitlesTest" time="0.002"/>
-  <testcase name="aShowFromAListResultUsesTheGenreMap" classname="com.prismtv.core.browse.TitlesTest" time="0.011"/>
-  <testcase name="aShowsStateAndLine" classname="com.prismtv.core.browse.TitlesTest" time="0.006"/>
-  <testcase name="aTitleSaysWhatIsHappeningWithIt" classname="com.prismtv.core.browse.TitlesTest" time="0.002"/>
-  <testcase name="smallHelpers" classname="com.prismtv.core.browse.TitlesTest" time="0.0"/>
-  <testcase name="topTenTakesThePosterWithoutLetteringAndLogosArePng" classname="com.prismtv.core.browse.TitlesTest" time="0.005"/>
+  <testcase name="aShowFromAListResultUsesTheGenreMap" classname="com.prismtv.core.browse.TitlesTest" time="0.005"/>
+  <testcase name="aShowsStateAndLine" classname="com.prismtv.core.browse.TitlesTest" time="0.004"/>
+  <testcase name="aTitleSaysWhatIsHappeningWithIt" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="smallHelpers" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="topTenTakesThePosterWithoutLetteringAndLogosArePng" classname="com.prismtv.core.browse.TitlesTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
