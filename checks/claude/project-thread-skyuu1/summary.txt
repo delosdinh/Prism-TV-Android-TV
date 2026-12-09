@@ -1,7 +1,22 @@
-BUILD SUCCESSFUL in 1m 8s
-85 actionable tasks: 44 executed, 41 from cache
+> Task :core:test FAILED
+
+SourcesTest > asksEveryAddonForTheEpisodeAndSkipsOnesThatDoNotGiveStreams FAILED
+    java.lang.AssertionError at SourcesTest.kt:78
+
+121 tests completed, 1 failed
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1796837275909.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/build/reports/problems/problems-report.html
+--
+* What went wrong:
+Execution failed for task ':core:test'.
+> There were failing tests. See the report at: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/core/build/reports/tests/test/index.html
+
+--
+BUILD FAILED in 40s
+74 actionable tasks: 33 executed, 41 from cache
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 --
-BUILD SUCCESSFUL in 1m 7s
-147 actionable tasks: 63 executed, 14 from cache, 70 up-to-date
+BUILD SUCCESSFUL in 1m 27s
+147 actionable tasks: 69 executed, 14 from cache, 64 up-to-date
