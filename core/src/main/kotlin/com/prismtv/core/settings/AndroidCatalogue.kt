@@ -1,0 +1,115 @@
+package com.prismtv.core.settings
+
+import com.prismtv.core.looks.TextSize
+
+/**
+ * Settings as the Android app shows them: the Kodi add-on's catalogue ([Catalogue], generated) with what differs on
+ * Android. The handover's "Android changes to the list": Kodi's settings, add-on browser, weather location and Aerial
+ * set-up become the system settings, an in-app weather location and the launcher's own screensaver.
+ */
+object AndroidCatalogue {
+    /** Rows that only mean something inside Kodi (their action names). */
+    private val KODI_ONLY = setOf(
+        "tmdbhelper_player",            // TMDb Helper is a Kodi add-on
+        "art_4k",                       // Kodi's image cache
+        "aerial_setup",                 // the launcher has its own Aerial screensaver
+        "kodi:ActivateWindow(settings)",
+        "kodi:ActivateWindow(addonbrowser)",
+        "kodi:ActivateWindow(Weather)",
+    )
+
+    /** Groups left out on Android. */
+    private val LEFT_OUT_GROUPS = setOf(
+        "YouTube",                      // no YouTube hub in the app (Trung, 9 Dec 2026)
+    )
+
+    /**
+     * Hubs left out on Android: YouTube (Trung, 9 Dec 2026: "i don't think youtube is necessary") and Add-ons (rows
+     * from other Kodi add-ons; Kodi only).
+     */
+    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons")
+
+    /** Settings left out for now: Inter is the only font until the owner's own font files can be loaded. */
+    private val LATER_SETTINGS = setOf("font_family")
+
+    /** Android-only settings, with their defaults. */
+    val TEXT_SIZE = Row.Pick(
+        TextSize.ID, "Text size", "How large the words are everywhere in Prism TV.", TextSize.DEFAULT.stored,
+        TextSize.entries.map { Choice(it.stored, it.title) }, visible = null, listed = false,
+    )
+
+    /** Kodi's "Profile name and picture (Kodi: Profiles)" opens Prism TV's own profile editor here. */
+    private fun adapt(row: Row): Row? = when (row) {
+        is Row.Action -> when {
+            row.action in KODI_ONLY -> null
+            row.action == "kodi:ActivateWindow(profiles)" -> row.copy(action = "profiles", label = "Profile name and picture")
+            else -> row
+        }
+        is Row.Stored -> if (row.id in LATER_SETTINGS) null else row
+        else -> row
+    }
+
+    /** The Android TV group that takes the place of the add-on's Kodi group under System. */
+    private val ANDROID_GROUP = Group(
+        "Android TV", listOf(
+            Row.Action("android_settings", "Android TV settings", "Opens the box’s own settings: display, sound, network and apps.", null),
+        ),
+    )
+
+    val tabs: List<Tab> = Catalogue.tabs.map { tab ->
+        val groups = tab.groups.filter { it.label !in LEFT_OUT_GROUPS }.mapNotNull { g ->
+            if (tab.name == "System" && g.label == "Kodi") return@mapNotNull ANDROID_GROUP
+            val rows = g.rows.mapNotNull(::adapt)
+            if (rows.isEmpty()) null else g.copy(rows = rows)
+        }
+        tab.copy(groups = groups)
+    }
+
+    /** The menus of switches (the hubs' menu without the hubs left out). */
+    val switchMenus: Map<String, SwitchMenu> = Catalogue.switchMenus.mapValues { (_, m) ->
+        m.copy(switches = m.switches.filter { it.id !in LEFT_OUT_SWITCHES })
+    }
+
+    /** Every stored setting: id -> default, the menus' switches and rows included. */
+    val defaults: Map<String, String> = buildMap {
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it.defaultText) } } }
+        Catalogue.switchMenus.values.forEach { m -> m.switches.forEach { put(it.id, it.default.toString()) } }
+        Catalogue.subMenus.values.forEach { m ->
+            m.items.forEach {
+                when (it) {
+                    is SubMenuItem.Pick -> put(it.id, it.default)
+                    is SubMenuItem.Switch -> put(it.id, it.default.toString())
+                    is SubMenuItem.Action -> Unit
+                }
+            }
+        }
+        put(TEXT_SIZE.id, TEXT_SIZE.default)
+    }
+
+    /** Every stored setting's row (for its choices and range), by id. */
+    val rows: Map<String, Row.Stored> = buildMap {
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it) } } }
+        put(TEXT_SIZE.id, TEXT_SIZE)
+    }
+
+    /** Tiles for the rows that exist only on Android. */
+    private val ANDROID_GLYPHS = mapOf(
+        "action:android_settings" to Glyph("settings", 0x9C9CA3, 0x5E5E64),
+        "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
+        "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
+        TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
+    )
+
+    /** A row's tile: its own, else its group's, else the default (Kodi: setting_icons.icon_for). */
+    fun glyph(row: Row, group: String?): Glyph =
+        row.key?.let { ANDROID_GLYPHS[it] ?: Catalogue.glyphs[it] }
+            ?: group?.let { Catalogue.groupGlyphs[it] } ?: Catalogue.defaultGlyph
+
+    /** The rows of a tab that show now: listed, and whose "shown only when" holds. */
+    fun shown(tab: Tab, values: (String) -> String): List<Pair<Group, List<Row>>> = tab.groups.map { g ->
+        g to g.rows.filter { row ->
+            val listed = row !is Row.Status && (row !is Row.Stored || row.listed)
+            listed && (row.visible?.holds(values) ?: true)
+        }
+    }.filter { it.second.isNotEmpty() }
+}

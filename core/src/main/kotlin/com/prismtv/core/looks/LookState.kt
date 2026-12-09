@@ -1,0 +1,101 @@
+package com.prismtv.core.looks
+
+/**
+ * Every look choice, resolved for drawing: what the stored settings mean right now. Built from the settings store
+ * by [of]; Automatic is resolved by [AutoLook] (the app holds the last resolved appearance and changes it only at a
+ * quiet moment).
+ */
+data class LookState(
+    val system: SystemColour = SystemColour.DEFAULT,
+    /** System colour as it is now (Automatic resolved). */
+    val appearance: Appearance = Appearance.BALANCED,
+    val material: MaterialDesign = MaterialDesign.DEFAULT,
+    val materialColour: MaterialColour = MaterialColour.DEFAULT,
+    val menuColour: MenuColour = MenuColour.DEFAULT,
+    val settingsBackground: SettingsBackground = SettingsBackground.DEFAULT,
+    val blurLevel: BlurLevel = BlurLevel.DEFAULT,
+    val textSize: TextSize = TextSize.DEFAULT,
+    val lite: Boolean = false,
+    val cardRing: Boolean = false,
+    val focusSway: Boolean = true,
+    val backdropMotion: Boolean = true,
+) {
+    /** Balanced counts as dark everywhere (white words). */
+    val isDark: Boolean get() = appearance != Appearance.LIGHT
+
+    /** The palette Material colour gives the glass. */
+    val glassLook: GlassLook
+        get() = when (materialColour) {
+            MaterialColour.SYSTEM -> appearance.glassLook()
+            MaterialColour.LIGHT -> GlassLook.LIGHT
+            MaterialColour.BALANCED -> GlassLook.BALANCED
+            MaterialColour.DARK -> GlassLook.DARK
+            MaterialColour.CLEAR -> GlassLook.CLEAR
+        }
+
+    /** Light glass carries dark words (pale); every other look, Clear included, white words. */
+    val glassPale: Boolean get() = glassLook == GlassLook.LIGHT
+
+    /** The glass, given what it is and whether it is over a film (then Light's glass is smoky, under white words). */
+    fun glassFill(role: GlassRole, overVideo: Boolean = false): Tint =
+        GlassRecipes.fill(glassLook, material, role, pale = !overVideo || role == GlassRole.BAR)
+
+    fun glassTrim(role: GlassRole, overVideo: Boolean = false): GlassTrim =
+        GlassRecipes.trim(glassLook, material, smoky = GlassRecipes.isSmoky(glassLook, role, pale = !overVideo))
+
+    /** The long-press menu's cell (tools/looks.py menu_cells). */
+    fun menuCell(blurredUnder: Boolean = true): MenuCell {
+        val column = if (material.liquid) MenuGlass.Column.LIQUID else MenuGlass.Column.FROSTED
+        return when (menuColour) {
+            MenuColour.MATERIAL -> when (materialColour) {
+                MaterialColour.CLEAR -> MenuGlass.cell(appearance, MenuGlass.Column.CLEAR, blurredUnder)
+                MaterialColour.SYSTEM -> MenuGlass.cell(appearance, column, blurredUnder)
+                MaterialColour.LIGHT -> MenuGlass.cell(Appearance.LIGHT, column, blurredUnder)
+                MaterialColour.BALANCED -> MenuGlass.cell(Appearance.BALANCED, column, blurredUnder)
+                MaterialColour.DARK -> MenuGlass.cell(Appearance.DARK, column, blurredUnder)
+            }
+            MenuColour.CLEAR -> MenuGlass.cell(appearance, MenuGlass.Column.CLEAR, blurredUnder)
+            MenuColour.SYSTEM -> MenuGlass.cell(appearance, column, blurredUnder)
+            MenuColour.LIGHT -> MenuGlass.cell(Appearance.LIGHT, column, blurredUnder)
+            MenuColour.BALANCED -> MenuGlass.cell(Appearance.BALANCED, column, blurredUnder)
+            MenuColour.DARK -> MenuGlass.cell(Appearance.DARK, column, blurredUnder)
+        }
+    }
+
+    companion object {
+        /** Resolves the stored settings ([value] = a setting's stored text, or its default). */
+        fun of(value: (String) -> String, appearanceNow: (SystemColour) -> Appearance): LookState {
+            val system = SystemColour.of(value(SystemColour.ID))
+            val background = SettingsBackground.of(value(SettingsBackground.ID))
+            return LookState(
+                system = system,
+                appearance = appearanceNow(system),
+                material = MaterialDesign.of(value(MaterialDesign.ID)),
+                materialColour = MaterialColour.of(value(MaterialColour.ID)),
+                menuColour = MenuColour.of(value(MenuColour.ID)),
+                settingsBackground = background,
+                // the glass's blur follows the blur level (kept in step with the Settings background, merged.py)
+                blurLevel = background.blurLevel ?: BlurLevel.of(value(BlurLevel.ID)),
+                textSize = TextSize.of(value(TextSize.ID)),
+                lite = value("lite_mode") == "true",
+                cardRing = value("card_ring") == "true",
+                focusSway = value("focus_sway") == "true",
+                backdropMotion = value("backdrop_motion") == "true",
+            )
+        }
+    }
+}
+
+fun Appearance.glassLook(): GlassLook = when (this) {
+    Appearance.LIGHT -> GlassLook.LIGHT
+    Appearance.BALANCED -> GlassLook.BALANCED
+    Appearance.DARK -> GlassLook.DARK
+}
+
+/** The fixed System colours as an [Appearance]; null for Automatic. */
+fun SystemColour.fixed(): Appearance? = when (this) {
+    SystemColour.LIGHT -> Appearance.LIGHT
+    SystemColour.BALANCED -> Appearance.BALANCED
+    SystemColour.DARK -> Appearance.DARK
+    SystemColour.AUTOMATIC -> null
+}
