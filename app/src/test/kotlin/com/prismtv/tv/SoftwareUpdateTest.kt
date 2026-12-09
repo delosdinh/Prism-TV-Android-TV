@@ -97,8 +97,7 @@ class SoftwareUpdateTest {
         graph.autoCheck()
         graph.updateFound(ready)
         graph.onKey(Nav.BACK)
-        graph.openSettings("System")
-        graph.settings.onKey(Nav.DOWN)      // from the tabs to the first row: Check for updates
+        graph.openSettings("System")        // System's page, its first row focused: Check for updates
         graph.onKey(Nav.OK)
         assertEquals(ready, graph.offer)    // offered again without looking
         assertEquals(1, platform.looks.size)

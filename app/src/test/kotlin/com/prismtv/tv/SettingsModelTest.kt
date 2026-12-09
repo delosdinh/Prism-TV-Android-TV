@@ -28,35 +28,57 @@ class SettingsModelTest {
         val list = model.entries()
         val i = list.indexOfFirst { predicate(it.row) }
         check(i >= 0) { "no such row on ${model.tabs[model.tab].name}" }
-        if (model.onTabs) keys(Nav.DOWN)
+        if (model.onSections) keys(Nav.OK)
         repeat((i - model.rowFocus() + list.size) % list.size) { keys(Nav.DOWN) }
         check(model.focusedEntry()?.row?.let(predicate) == true)
     }
 
     private fun goToTab(name: String) {
-        if (!model.onTabs) keys(Nav.BACK)
-        check(model.onTabs)
-        repeat(model.tabs.size) { if (model.tabs[model.tab].name != name) keys(Nav.RIGHT) }
-        check(model.tabs[model.tab].name == name) { "no tab $name" }
+        if (!model.onSections) keys(Nav.BACK)
+        check(model.onSections)
+        repeat(model.tabs.size) { if (model.tabs[model.tab].name != name) keys(Nav.DOWN) }
+        check(model.tabs[model.tab].name == name) { "no section $name" }
+        keys(Nav.OK)
+        check(!model.onSections)
     }
 
     @Test
-    fun tabsAndRowsWrapAndBackGoesToTheTabsThenCloses() {
-        assertTrue(model.onTabs)
-        keys(Nav.LEFT)
+    fun theListOfSectionsAndTheirPagesWrapAndBackGoesToTheListThenCloses() {
+        assertTrue(model.onSections)                             // Settings opens on the list of sections
+        keys(Nav.UP)
         assertEquals(model.tabs.size - 1, model.tab)
-        keys(Nav.RIGHT)
-        assertEquals(0, model.tab)
         keys(Nav.DOWN)
-        assertFalse(model.onTabs)
+        assertEquals(0, model.tab)
+        keys(Nav.LEFT, Nav.RIGHT)                                // no tabs: Right opens the section, as OK does
+        assertFalse(model.onSections)
+        assertEquals(0, model.tab)
         keys(Nav.UP)
         assertEquals(model.entries().size - 1, model.rowFocus())
         keys(Nav.DOWN)
         assertEquals(0, model.rowFocus())
         keys(Nav.BACK)
-        assertTrue(model.onTabs)
-        keys(Nav.BACK)
+        assertTrue(model.onSections)
+        assertEquals(0, model.tab)                               // back on the list, its section focused
+        keys(Nav.DOWN, Nav.OK)
+        assertFalse(model.onSections)
+        assertEquals(1, model.tab)
+        keys(Nav.BACK, Nav.BACK)
         assertEquals(1, closed)
+    }
+
+    @Test
+    fun openingOnASectionShowsItsPageFromTheTop() {
+        goToTab("Appearance")
+        keys(Nav.DOWN, Nav.DOWN)
+        model.openAt("Playback", null)
+        assertFalse(model.onSections)
+        assertEquals("Playback", model.tabs[model.tab].name)
+        assertEquals(0, model.rowFocus())
+        model.openAt("Appearance", null)
+        assertEquals(0, model.rowFocus())
+        model.openAt(SettingsModel.ROOT, null)
+        assertTrue(model.onSections)
+        assertEquals("Appearance", model.tabs[model.tab].name)
     }
 
     @Test

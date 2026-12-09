@@ -91,20 +91,21 @@ for look in light:light middle:balanced dark:dark; do
   shot "home-bar-$name"
   again --es prism.keys down
   shot "home-spotlight-$name"
-  again --es prism.action settings --es prism.tab Appearance
-  shot "settings-tabs-$name"
-  again --es prism.keys down,down
+  # Settings opens on the list of its sections (the launcher's way); a section's page opens on its first row
+  again --es prism.action settings --es prism.tab root
+  shot "settings-sections-$name"
+  again --es prism.action settings --es prism.tab Appearance --es prism.keys down
   shot "settings-rows-$name"
   for kind in colour material matcolour backdrop menucolour textsize; do
     again --es prism.action settings --es prism.tab Appearance --es prism.steps "$kind"
     shot "steps-$kind-$name"
   done
-  fresh --es prism.set.appearance "$val" --es prism.set.settings_bg medium --es prism.action settings --es prism.tab Appearance --es prism.keys down
+  fresh --es prism.set.appearance "$val" --es prism.set.settings_bg medium --es prism.action settings --es prism.tab Appearance
   shot "settings-blurred-$name"
-  again --es prism.action settings --es prism.tab System --es prism.keys down
+  again --es prism.action settings --es prism.tab System
   shot "settings-system-$name"
   # the end of a long tab (Up on the first row goes round to the last): rows past the first screenful must draw
-  fresh --es prism.set.appearance "$val" --es prism.action settings --es prism.tab Playback --es prism.keys down,up
+  fresh --es prism.set.appearance "$val" --es prism.action settings --es prism.tab Playback --es prism.keys up
   shot "settings-end-$name"
 done
 
@@ -169,8 +170,8 @@ choice "frosted-rim" ds_frosted_rim --es prism.set.control_style classic --es pr
 for look in middle:balanced light:light; do
   for id in switch row_idle; do
     for side in launcher skin; do
-      fresh --es prism.set.appearance "${look%%:*}" --es "prism.set.ds_$id" "$side" --es prism.action settings --es prism.tab System --es prism.keys down
-      front || { sleep 4; fresh --es prism.set.appearance "${look%%:*}" --es "prism.set.ds_$id" "$side" --es prism.action settings --es prism.tab System --es prism.keys down; }
+      fresh --es prism.set.appearance "${look%%:*}" --es "prism.set.ds_$id" "$side" --es prism.action settings --es prism.tab System
+      front || { sleep 4; fresh --es prism.set.appearance "${look%%:*}" --es "prism.set.ds_$id" "$side" --es prism.action settings --es prism.tab System; }
       shot "choice-settings-$id-${look##*:}-$side"
     done
   done

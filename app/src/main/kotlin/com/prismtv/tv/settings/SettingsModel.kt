@@ -61,7 +61,7 @@ enum class StepsKind(val title: String, val blurb: String, val first: String, va
     }
 }
 
-/** What Settings shows: the tabs and their rows, or a page opened from a row. */
+/** What Settings shows: the list of sections or a section's rows, or a page opened from a row. */
 sealed interface Page {
     data object Main : Page
 
@@ -81,9 +81,11 @@ sealed interface Page {
 data class Entry(val row: Row, val group: Group, val headed: Boolean)
 
 /**
- * Settings, tvOS 27's layout as the Kodi skin has it: tabs along the top, the focused row's tile and what it does on
- * the left, the rows on the right. Lists wrap; Back on a row goes to the tabs; Back on the tabs closes Settings.
- * Settings reopens on the page it was on. Keys come in through [onKey]; nothing here draws.
+ * Settings laid out as the launcher has it (Trung's answer of 9 Dec 2026, item 14 A): it opens on one list of its
+ * sections (the add-on's seven tabs); OK opens a section's own page of rows; Back there returns to the list with
+ * that section focused; Back on the list closes Settings. Every page: the focused row's tile and what it does on the
+ * left, the rows on the right. Lists wrap. Settings reopens on the page it was on. Keys come in through [onKey];
+ * nothing here draws.
  */
 class SettingsModel(
     private val store: SettingsStore,
@@ -95,13 +97,15 @@ class SettingsModel(
     /** What an action's row shows on its right (Check for updates: the version you have, or the one ready). */
     private val actionValue: (String) -> String? = { null },
 ) {
+    /** The sections (the add-on's tabs). */
     val tabs = AndroidCatalogue.tabs
 
+    /** The section focused on the list, or open. */
     var tab by mutableIntStateOf(0)
         private set
 
-    /** Focus on the tabs (true) or on the rows. */
-    var onTabs by mutableStateOf(true)
+    /** On the list of sections (true), or on a section's own page. */
+    var onSections by mutableStateOf(true)
         private set
 
     private val rowAt = mutableStateMapOf<Int, Int>()
@@ -142,7 +146,7 @@ class SettingsModel(
 
     fun rowFocus(): Int = (rowAt[tab] ?: 0).coerceIn(0, (entries().size - 1).coerceAtLeast(0))
 
-    fun focusedEntry(): Entry? = if (onTabs) null else entries().getOrNull(rowFocus())
+    fun focusedEntry(): Entry? = if (onSections) null else entries().getOrNull(rowFocus())
 
     fun glyphOf(e: Entry): Glyph = AndroidCatalogue.glyph(e.row, e.group.label)
 
@@ -178,11 +182,11 @@ class SettingsModel(
     }
 
     private fun main(k: Nav) {
-        if (onTabs) {
+        if (onSections) {
             when (k) {
-                Nav.LEFT -> tab = (tab - 1 + tabs.size) % tabs.size
-                Nav.RIGHT -> tab = (tab + 1) % tabs.size
-                Nav.DOWN, Nav.OK -> if (entries().isNotEmpty()) onTabs = false
+                Nav.UP -> tab = (tab - 1 + tabs.size) % tabs.size
+                Nav.DOWN -> tab = (tab + 1) % tabs.size
+                Nav.OK, Nav.RIGHT -> if (entries().isNotEmpty()) onSections = false
                 Nav.BACK -> close()
                 else -> Unit
             }
@@ -190,7 +194,7 @@ class SettingsModel(
         }
         val list = entries()
         if (list.isEmpty()) {
-            onTabs = true
+            onSections = true
             return
         }
         val at = rowFocus()
@@ -198,7 +202,7 @@ class SettingsModel(
             Nav.UP -> rowAt[tab] = (at - 1 + list.size) % list.size
             Nav.DOWN -> rowAt[tab] = (at + 1) % list.size
             Nav.OK -> activate(list[at].row)
-            Nav.BACK -> onTabs = true
+            Nav.BACK -> onSections = true
             else -> Unit
         }
     }
@@ -342,13 +346,31 @@ class SettingsModel(
         }
     }
 
-    /** Opens Settings on a tab or a slider page (from the launcher's Control Centre, or CI's pictures). */
+    /**
+     * Opens Settings (from Home, the Control Centre, or CI's pictures). No [tabName]: where it was. A section's name:
+     * that section's page, its first row focused. [ROOT]: the list of sections. [steps]: that slider page over it.
+     */
     fun openAt(tabName: String?, steps: StepsKind?) {
-        tabName?.let { name -> tabs.indexOfFirst { it.name.equals(name, ignoreCase = true) }.takeIf { it >= 0 }?.let { tab = it } }
+        if (tabName != null) {
+            while (stack.size > 1) stack.removeAt(stack.size - 1)
+            val i = tabs.indexOfFirst { it.name.equals(tabName, ignoreCase = true) }
+            if (i >= 0) {
+                tab = i
+                rowAt[i] = 0
+                onSections = entries().isEmpty()
+            } else if (tabName.equals(ROOT, ignoreCase = true)) {
+                onSections = true
+            }
+        }
         if (steps != null) {
             while (stack.size > 1) stack.removeAt(stack.size - 1)
-            onTabs = false
+            onSections = false
             openSteps(steps)
         }
+    }
+
+    companion object {
+        /** [openAt]'s name for the list of sections. */
+        const val ROOT = "root"
     }
 }

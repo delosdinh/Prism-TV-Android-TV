@@ -94,4 +94,12 @@ class CatalogueTest {
         assertFalse("hub_addons" in switches)
         assertTrue("hub_movies" in switches)
     }
+
+    @Test
+    fun everySectionHasItsTileAndLine() {
+        AndroidCatalogue.tabs.forEach { t ->
+            assertTrue(t.name, AndroidCatalogue.sectionHelp(t)?.isNotBlank() == true)
+            assertTrue(t.name, AndroidCatalogue.sectionGlyph(t) != Catalogue.defaultGlyph)
+        }
+    }
 }

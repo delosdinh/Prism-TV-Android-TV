@@ -169,6 +169,26 @@ object AndroidCatalogue {
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
     )
 
+    /**
+     * Settings' first page, the launcher's way (Trung, 9 Dec 2026, item 14 A): one row per section, each with its
+     * tile and a line on what it holds. The tiles take the launcher's and the skin's glyph pairs.
+     */
+    private val SECTIONS: Map<String, Pair<Glyph, String>> = mapOf(
+        "Home" to (Glyph("dashboard", 0x3D9BFF, 0x0A5FE0) to "The hub bar, rows and cards, the featured banner and spoilers."),
+        "Appearance" to (Glyph("palette", 0x7D7AFF, 0x4B48D6) to "Colour and material, focus and motion, text, the keyboard and sounds."),
+        "Playback" to (Glyph("play_circle", 0x5AC8FA, 0x0A84FF) to "Starting a title, the player, the next episode, languages and subtitles, and trailers."),
+        "Sources" to (Glyph("extension", 0xFF9F0A, 0xE06A00) to "Add-ons, quality, and the info and artwork titles show."),
+        "Media" to (Glyph("live_tv", 0xFF6961, 0xD63A31) to "Live TV, music and photos."),
+        "Accounts" to (Glyph("manage_accounts", 0x5AC8FA, 0x0A6CFF) to "Accounts and sync, profiles, the phone app, your viewing stats and Watch Party."),
+        "System" to (Glyph("settings", 0x9C9CA3, 0x5E5E64) to "Updates, performance, the screensaver, your data and Android TV."),
+    )
+
+    /** A section's tile on Settings' first page. */
+    fun sectionGlyph(tab: Tab): Glyph = SECTIONS[tab.name]?.first ?: Catalogue.defaultGlyph
+
+    /** What a section holds, under its tile on Settings' first page. */
+    fun sectionHelp(tab: Tab): String? = SECTIONS[tab.name]?.second
+
     /** A row's tile: its own, else its group's, else the default (Kodi: setting_icons.icon_for). */
     fun glyph(row: Row, group: String?): Glyph =
         row.key?.let { ANDROID_GLYPHS[it] ?: Catalogue.glyphs[it] }

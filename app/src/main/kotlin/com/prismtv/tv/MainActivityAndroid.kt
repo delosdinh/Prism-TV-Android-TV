@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * `prism.action`: `settings` (with `prism.tab`, the tab's name, and `prism.steps`, a slider page), `cc` (the
+     * `prism.action`: `settings` (with `prism.tab`, a section's name or `root` for the list of sections, and `prism.steps`, a slider page), `cc` (the
      * Control Centre), `home` or `samples` (with `prism.page`). Debug builds: `prism.set.<id>` sets a setting, `prism.keys` presses keys (comma list),
      * `prism.picture` (an int) holds one picture behind Home.
      */
