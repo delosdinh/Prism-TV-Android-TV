@@ -284,6 +284,25 @@ class HomeModelTest {
     }
 
     @Test
+    fun viewAllEndsATmdbRowTheHeroGoesQuietAndThePictureStays() {
+        keys(Nav.RIGHT)
+        assertEquals("movies", model.shownHub)
+        load()
+        val r = model.rows.indexOfFirst { com.prismtv.core.browse.Rows.isViewAll(it.titles.lastOrNull()) }
+        assertTrue("a sample row ends in View All", r >= 0)
+        assertTrue(model.rows.none { it.spec.id.startsWith("continue_") && com.prismtv.core.browse.Rows.isViewAll(it.titles.lastOrNull()) })
+        keys(Nav.DOWN, Nav.DOWN)
+        repeat(r) { keys(Nav.DOWN) }
+        val row = model.rows[r].titles
+        repeat(row.size - 1) { keys(Nav.RIGHT) }
+        assertTrue(com.prismtv.core.browse.Rows.isViewAll(model.focused))
+        // the picture stays the card's before it
+        assertEquals(row[row.size - 2].fanart, model.backdrop)
+        keys(Nav.OK)
+        assertEquals(listOf("View All"), opened)
+    }
+
+    @Test
     fun aCutSynopsisTakesTheFocusAboveTheButtonsAndOpensInFull() {
         val full = mutableListOf<String>()
         val m = HomeModel(store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {}, feed = { source }, fullText = { full += it.title })

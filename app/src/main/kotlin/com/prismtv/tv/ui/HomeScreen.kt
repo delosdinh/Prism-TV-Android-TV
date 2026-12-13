@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
 import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.Rows
 import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.Titles
@@ -189,7 +190,9 @@ fun HomeScreen(
                 )
                 val words by animateFloatAsState(if (bigRow) 0f else 1f, tween(200), label = "words")
                 val title = model.focused
-                if (title != null && words > 0.01f) {
+                // "View All" isn't a title: the hero goes quiet (gen_skin)
+                if (title != null && Rows.isViewAll(title)) Unit
+                else if (title != null && words > 0.01f) {
                     Hero(
                         title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0, plot = !model.hidePlot,
                         plotFocused = model.plotFocused, onCut = if (!inRows) model::cut else null,

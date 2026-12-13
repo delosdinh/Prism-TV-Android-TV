@@ -86,7 +86,7 @@ class RestrictionsTest {
             )
             override suspend fun search(text: String) = Found(listOf(kids, teen), emptyList(), listOf(Title(Kind.PERSON, 9, "Someone")))
         }
-        val asked = mutableListOf<String>()
+        val asked: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())  // the lookups run side by side
         val certs = TitleCerts(MemoryCache(), { kind, id ->
             asked += "${kind.path}:$id"
             if (id == 2) "PG-13" else "TV-Y"

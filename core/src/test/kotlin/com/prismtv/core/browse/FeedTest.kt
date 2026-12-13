@@ -45,7 +45,50 @@ class FeedTest {
         val hub = runBlocking { f.hub("discover") }
         // only the trending rows answer: Top 10s of films and of shows, in that order
         assertEquals(listOf("trending_movies", "trending_tv"), hub.rows.map { it.spec.id })
-        assertTrue(hub.rows.all { it.spec.top10 && it.titles.size == 10 })
+        // ten each, then "View All" (actions.view_all: a Top 10 has more pages too)
+        assertTrue(hub.rows.all { it.spec.top10 && it.titles.size == 11 && Rows.isViewAll(it.titles.last()) })
+    }
+
+    @Test
+    fun viewAllEndsTheRowsWithMorePagesAndOpensTheWholeListPageByPage() = runBlocking {
+        val (f, web) = feed()
+        val hub = f.hub("discover")
+        val more = hub.rows.first().titles.last()
+        assertEquals("View All", more.title)
+        assertEquals(Folder(Rows.ROW, null, "trending_movies"), more.folder)
+        assertEquals("Trending Movies", Rows.pageName(more))
+        web.asked.clear()
+        val second = f.folder(more.folder!!, 2, null)
+        assertEquals(11, second.size)
+        assertTrue(web.asked.single().first.let { "/trending/movie/" in it && "page=2" in it })
+        // rows with one list only (genres, Continue Watching...) have none
+        assertTrue(Rows.load(Browse(Tmdb(web, { TmdbKey(apiKey = "k") })), RowSpec("genres_movie", Shape.LANDSCAPE)).none { Rows.isViewAll(it) })
+    }
+
+    @Test
+    fun aMadeRowOfFiltersEndsInViewAllButAPersonsRowDoesNot() = runBlocking {
+        val web = FakeWeb { url ->
+            when {
+                "/discover/" in url -> HttpAnswer(200, page("movie", 4))
+                "/person/" in url -> HttpAnswer(200, """{"id": 5, "name": "P", "combined_credits": {"cast": [{"id": 1, "media_type": "movie", "title": "A", "poster_path": "/a.jpg", "backdrop_path": "/b.jpg"}]}}""")
+                else -> HttpAnswer(200, """{"results": [], "genres": []}""")
+            }
+        }
+        val browse = Browse(Tmdb(web, { TmdbKey(apiKey = "k") }))
+        val sources = SourceRows(web, com.prismtv.core.net.MemoryCache(), browse, links = { emptyList() }, traktId = { "" })
+        val korean = RowSpec.custom(RowQuery("filters", media = "movie", lang = "ko"), title = "Korean films")!!
+        val row = Rows.load(browse, korean, sources = sources)
+        val more = row.last()
+        assertTrue(Rows.isViewAll(more))
+        assertEquals("Korean films", Rows.pageName(more))
+        assertEquals("ko", Rows.madeQuery(more.folder!!)?.lang)
+        val feed = TmdbFeed(browse) { "" }.also { it.sources = sources }
+        web.asked.clear()
+        assertEquals(4, feed.folder(more.folder!!, 3, null).size)
+        assertTrue(web.asked.single().first.let { "/discover/movie" in it && "page=3" in it && "with_original_language=ko" in it })
+        val person = RowSpec.custom(RowQuery("person", media = "all", id = 5, name = "P"))!!
+        val persons = Rows.load(browse, person, sources = sources)
+        assertEquals(listOf(1), persons.map { it.tmdb })
     }
 
     @Test

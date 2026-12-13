@@ -3,6 +3,7 @@ package com.prismtv.tv.ui
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,14 +40,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.FilledRow
+import com.prismtv.core.browse.Rows
 import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
 import com.prismtv.core.looks.CardGlow
+import com.prismtv.core.looks.GlassRole
+import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.RankNumber
+import com.prismtv.design.glass.glass
 import com.prismtv.design.motion.growSpec
 import com.prismtv.design.motion.rememberWobble
 import com.prismtv.design.motion.wobble
@@ -116,7 +124,7 @@ internal fun HomeRow(
                 val aside = if (lit && size.room > 0.dp && i != cardAt) (if (i < cardAt) -size.room else size.room) else 0.dp
                 val shift by animateDpAsState(aside, tween(if (lit) GROW_MS else SHRINK_MS), label = "room")
                 Card(
-                    t, row.spec.shape, if (row.spec.top10) i + 1 else 0, focused, lit,
+                    t, row.spec.shape, if (row.spec.top10 && !Rows.isViewAll(t)) i + 1 else 0, focused, lit,
                     Modifier.offset(x = size.step * i + shift), size, captions, titles,
                 )
             }
@@ -150,6 +158,7 @@ internal fun Card(
     /** Where the title is written (the skin's pt.cardtitles): below the card, on its picture, or none. */
     titles: String = "below",
 ) {
+    if (Rows.isViewAll(t)) return ViewAllButton(t, focused, modifier, size)
     val look = LocalLook.current
     // the launcher's grow and shrink (springs), at the skin's sizes
     val sway = look.focusSway && !look.lite
@@ -242,6 +251,30 @@ internal fun Card(
                 Modifier.width(size.w).offset(y = size.h + 4.dp + ride), shadow = true,
             )
         }
+    }
+}
+
+/**
+ * "View All" at a row's end (gen_skin's link item, 1080p px / 2): not a card but a round button, 42 dp, glass at rest
+ * and white in focus (growing to 112 %), a chevron in it, and its words under it.
+ */
+@Composable
+private fun ViewAllButton(t: Title, focused: Boolean, modifier: Modifier, size: CardSize) {
+    val grow by animateFloatAsState(if (focused) 1.12f else 1f, spring(dampingRatio = 0.55f, stiffness = 420f), label = "viewAll")
+    val top = (size.h - 42.dp - 20.dp) / 2
+    Box(modifier.size(size.w, size.h + 30.dp)) {
+        Box(
+            Modifier.align(Alignment.TopCenter).offset(y = top).size(42.dp)
+                .graphicsLayer { scaleX = grow; scaleY = grow }
+                .then(if (focused) Modifier.clip(CircleShape).background(Color.White) else Modifier.glass(CircleShape, role = GlassRole.CONTROL)),
+            contentAlignment = Alignment.Center,
+        ) {
+            PIcon(Icons.Rounded.ChevronRight, if (focused) Color(0xFF1C1C1E) else Color.White, 20.dp)
+        }
+        PText(
+            t.title, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f),
+            Modifier.align(Alignment.TopCenter).offset(y = top + 46.dp).width(size.w), align = TextAlign.Center, shadow = true,
+        )
     }
 }
 

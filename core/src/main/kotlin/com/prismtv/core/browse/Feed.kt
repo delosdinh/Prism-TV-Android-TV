@@ -105,6 +105,7 @@ class TmdbFeed(
     override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = when (f.target) {
         SourceRows.FOLDER -> sources?.folderPage(f.id, sort?.toIntOrNull() ?: 0, page).orEmpty()
         SourceRows.CATALOGUE -> sources?.catalogue(f.id, page).orEmpty()
+        Rows.MADE_ROW -> Rows.madeQuery(f)?.let { sources?.custom(it, page) }.orEmpty()
         else -> browse.open(f, page, sort)
     }
 

@@ -182,7 +182,9 @@ object Rows {
     suspend fun load(browse: Browse, spec: RowSpec, own: (suspend (String) -> List<Title>?)? = null, sources: SourceRows? = null): List<Title> {
         if (spec.id == RowSpec.ADDON || spec.id == RowSpec.CUSTOM) {
             val got = if (spec.id == RowSpec.ADDON) sources?.row(spec).orEmpty() else spec.q?.let { sources?.custom(it) }.orEmpty()
-            return if (spec.top10) browse.cleanPosters(got.take(10)) else got
+            val shown = if (spec.top10) browse.cleanPosters(got.take(10)) else got
+            // a made row of filters or a studio has more pages: View All (actions._custom_pages)
+            return if (shown.isNotEmpty() && pages(spec)) shown + viewAll(spec) else shown
         }
         own?.invoke(spec.id)?.let { return if (spec.top10) browse.cleanPosters(it.take(10)) else it }
         val titles = when (spec.id) {
@@ -205,6 +207,66 @@ object Rows {
             "collections" -> browse.collectionTiles()
             else -> emptyList()
         }
-        return if (spec.top10) browse.cleanPosters(titles.take(10)) else titles
+        val shown = if (spec.top10) browse.cleanPosters(titles.take(10)) else titles
+        // "View All" ends every row that has more pages (a Top 10 too): the whole list, page by page (actions.view_all)
+        return if (shown.isNotEmpty() && spec.id in VIEW_ALL) shown + viewAll(spec.id) else shown
+    }
+
+    /** A browse page of a whole row (View All): its folder target. */
+    const val ROW = "row"
+
+    /** The rows with more pages than Home shows, and the name of their whole list (actions.VIEW_ALL). */
+    val VIEW_ALL = mapOf(
+        "trending_all" to "Trending", "trending_movies" to "Trending Movies", "trending_tv" to "Trending Shows",
+        "popular_movies" to "Popular Movies", "popular_tv" to "Popular Shows", "top_rated_movies" to "Top Rated Movies",
+        "top_rated_tv" to "Top Rated Shows", "new_releases" to "New Releases", "coming_soon" to "Coming Soon · Movies",
+        "on_the_air" to "On the Air", "new_shows" to "New Shows", "coming_soon_tv" to "Coming Soon · Shows",
+    )
+
+    /** The round "View All" button at a row's end (not a card). */
+    fun viewAll(rowId: String): Title = Title(kind = Kind.FOLDER, title = VIEW_ALL_LABEL, folder = Folder(ROW, null, rowId))
+
+    /** A browse page of a whole made row: its folder target (the folder's id is the row's query as JSON). */
+    const val MADE_ROW = "maderow"
+
+    /** A made row that TMDb gives page by page (filters and studios; actions._custom_pages). */
+    fun pages(spec: RowSpec): Boolean = spec.id == RowSpec.CUSTOM && spec.q?.type.let { it == "filters" || it == "studio" }
+
+    /** A made row's View All: its query in the folder, the row's name as the page's ([pageName]). */
+    fun viewAll(spec: RowSpec): Title = Title(
+        kind = Kind.FOLDER, title = VIEW_ALL_LABEL, showTitle = spec.title,
+        folder = Folder(MADE_ROW, null, spec.q?.let { CustomRows.toJson(it).toString() }.orEmpty()),
+    )
+
+    const val VIEW_ALL_LABEL = "View All"
+
+    /** It is the View All button (the Spotlight's words go quiet on it). */
+    fun isViewAll(t: Title?): Boolean = t?.folder?.target.let { it == ROW || it == MADE_ROW }
+
+    /** The page View All opens is headed by the row's name. */
+    fun pageName(t: Title): String = when (t.folder?.target) {
+        ROW -> VIEW_ALL[t.folder.id] ?: t.title
+        MADE_ROW -> t.showTitle.ifEmpty { t.title }
+        else -> t.title
+    }
+
+    /** A made row's query back from its View All folder. */
+    fun madeQuery(f: Folder): RowQuery? = runCatching { CustomRows.fromJson(kotlinx.serialization.json.Json.parseToJsonElement(f.id)) }.getOrNull()
+
+    /** A page of a whole row. */
+    suspend fun page(browse: Browse, rowId: String, page: Int): List<Title> = when (rowId) {
+        "trending_all" -> browse.trending("all", page)
+        "trending_movies" -> browse.trending("movie", page)
+        "trending_tv" -> browse.trending("tv", page)
+        "popular_movies" -> browse.popular(Kind.MOVIE, page)
+        "popular_tv" -> browse.popular(Kind.TV, page)
+        "top_rated_movies" -> browse.topRated(Kind.MOVIE, page)
+        "top_rated_tv" -> browse.topRated(Kind.TV, page)
+        "new_releases" -> browse.newReleases(page)
+        "coming_soon" -> browse.comingSoon(page)
+        "new_shows" -> browse.newShows(page)
+        "coming_soon_tv" -> browse.comingSoonTv(page)
+        "on_the_air" -> browse.onTheAir(page)
+        else -> emptyList()
     }
 }

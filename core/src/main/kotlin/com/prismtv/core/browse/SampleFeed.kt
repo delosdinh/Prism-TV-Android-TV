@@ -57,7 +57,7 @@ object SampleFeed : Feed {
         val rows = specs.mapIndexed { r, spec ->
             val start = r * 5
             val made = (if (spec.collection) sampleFolders(spec) else if (spec.isGroup && !spec.posters) groupTiles(spec) else tiles(spec.id)) ?: serverCards(spec.id, start)
-                ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) }
+                ?: ((0 until if (spec.top10) 10 else 12).map { title(start + it) } + listOfNotNull(Rows.viewAll(spec.id).takeIf { spec.id in Rows.VIEW_ALL }))
             // Continue Watching: how far each was watched, as the line on the card and the words under it
             FilledRow(spec, if (!spec.id.startsWith("continue_")) made else made.mapIndexed { i, t ->
                 val pct = 12 + (i * 23) % 80

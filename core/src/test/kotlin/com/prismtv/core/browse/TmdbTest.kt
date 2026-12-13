@@ -103,13 +103,15 @@ class TmdbTest {
         }
         val browse = Browse(Tmdb(web, { TmdbKey(apiKey = "k") }), today = { LocalDate.of(2026, 1, 20) })
         val row = Rows.load(browse, RowSpec("trending_movies", Shape.LANDSCAPE))
-        assertEquals(15, row.size)
+        // fifteen, then View All
+        assertEquals(16, row.size)
+        assertTrue(Rows.isViewAll(row.last()))
         assertEquals(listOf("Action"), row[0].genres)
         assertTrue(row[0].logo.endsWith("/l.png"))
         assertEquals("New Release", row[0].tag)
         val top = Rows.load(browse, RowSpec("trending_movies", Shape.POSTER, top10 = true))
-        assertEquals(10, top.size)
-        assertTrue(top.all { it.poster.endsWith("/clean.jpg") })
+        assertEquals(11, top.size)
+        assertTrue(top.dropLast(1).all { it.poster.endsWith("/clean.jpg") })
         // rows that wait for their build step are empty, so they do not show
         assertTrue(Rows.load(browse, RowSpec("continue_movies", Shape.LANDSCAPE)).isEmpty())
         assertEquals(listOf("watch", "movies", "tv", "discover", "servers"), Rows.DEFAULTS.keys.toList())

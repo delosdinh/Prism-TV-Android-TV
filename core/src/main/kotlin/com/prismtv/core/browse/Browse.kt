@@ -252,6 +252,7 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
         "genre" -> byGenre(folder.kind ?: Kind.MOVIE, folder.id.toIntOrNull() ?: 0, page, sort)
         "provider" -> byProvider(folder.kind ?: Kind.MOVIE, folder.id.toIntOrNull() ?: 0, page, sort)
         "collection" -> collection(folder.id, page)
+        Rows.ROW -> Rows.page(this, folder.id, page)
         else -> emptyList()
     }
 

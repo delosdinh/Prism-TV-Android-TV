@@ -13,6 +13,7 @@ import com.prismtv.core.browse.HubFeed
 import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.SampleFeed
 import com.prismtv.core.browse.Shape
+import com.prismtv.core.browse.Rows
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.TmdbTrouble
 import com.prismtv.core.settings.SettingsStore
@@ -276,9 +277,19 @@ class HomeModel(
         return row.titles[to]
     }
 
-    /** Home's picture: the focused title's backdrop. */
+    /**
+     * Home's picture: the focused title's backdrop. "View All" at a row's end is not a title: the picture stays the
+     * card's before it (the skin's hero goes quiet there).
+     */
     val backdrop: String?
-        get() = pinnedPicture?.let { "local:$it" } ?: focused?.let { it.fanart.ifEmpty { it.landscape } }
+        get() = pinnedPicture?.let { "local:$it" } ?: pictured?.let { it.fanart.ifEmpty { it.landscape } }
+
+    private val pictured: Title?
+        get() {
+            val t = focused
+            if (!Rows.isViewAll(t)) return t
+            return rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt) - 1)
+        }
 
     /** Nothing open and the remote left alone a while: a moment Automatic may change the colours in. */
     val quiet: Boolean get() = FocusMotion.now() - lastMove > 20_000

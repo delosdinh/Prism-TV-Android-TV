@@ -48,6 +48,15 @@ class FolderTest {
     }
 
     @Test
+    fun viewAllOpensTheWholeRowHeadedByItsName() {
+        model.open(com.prismtv.core.browse.Rows.viewAll("trending_movies"))
+        assertEquals("Trending Movies", model.tile?.title)
+        assertEquals(listOf("All"), model.tabs.map { it.name })
+        runBlocking { model.more() }
+        assertEquals(20, model.shown.size)
+    }
+
+    @Test
     fun aCollectionHasOneTabAndEnds() {
         model.open(Title(kind = Kind.FOLDER, title = "A collection", folder = Folder("collection", null, "1")))
         assertEquals(listOf("All"), model.tabs.map { it.name })

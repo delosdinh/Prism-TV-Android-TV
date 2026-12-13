@@ -67,7 +67,13 @@ class FolderModel(
     val shown: List<Title> get() = titles[tabAt].orEmpty()
 
     /** The tab on show has come back with nothing (a collection's source that needs an add-on the person hasn't got). */
-    val tabEmpty: String get() = if (empty.isEmpty() && tile?.folder?.target.let { it == SourceRows.FOLDER || it == SourceRows.CATALOGUE } && tabAt in ended && shown.isEmpty()) NOTHING else ""
+    val tabEmpty: String get() = when {
+        !empty.isEmpty() || tabAt !in ended || shown.isNotEmpty() -> ""
+        tile?.folder?.target.let { it == SourceRows.FOLDER || it == SourceRows.CATALOGUE } -> NOTHING
+        // View All (actions.view_all's empty words)
+        com.prismtv.core.browse.Rows.isViewAll(tile) -> "Nothing here right now."
+        else -> ""
+    }
 
     val focused: Title? get() = shown.getOrNull(if (onTabs) 0 else at)
 
@@ -98,7 +104,9 @@ class FolderModel(
     fun held(): Title? = if (onTabs) null else shown.getOrNull(at)
 
     fun open(t: Title) {
-        tile = t
+        // View All: the whole row, headed by its name (actions.view_all's RowsWindow), one tab
+        val whole = com.prismtv.core.browse.Rows.isViewAll(t)
+        tile = if (whole) t.copy(title = com.prismtv.core.browse.Rows.pageName(t)) else t
         results = false
         line = ""
         empty = ""
@@ -109,6 +117,7 @@ class FolderModel(
             t.folder?.target == "collection" -> listOf(FolderTab("All", null))
             // a group's tile: its catalogue, one page of posters (addon_rows.open_catalogue)
             t.folder?.target == SourceRows.CATALOGUE -> listOf(FolderTab("All", null))
+            whole -> listOf(FolderTab("All", null))
             else -> listOf(FolderTab("Popular", null), FolderTab("Top Rated", "top"), FolderTab("New", "new"))
         }
         served = -1
