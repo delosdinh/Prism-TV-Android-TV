@@ -325,7 +325,7 @@ class AppGraph(
         }
         "servers" -> {
             // rows like the other hubs; with no server signed in there are none, so say where they come from
-            if (!mediaServers.signedIn()) show("Sign in to Plex, Jellyfin or Emby in Settings › Accounts to see your servers here.")
+            if (!mediaServers.signedIn() && !sampleTitles) show("Sign in to Plex, Jellyfin or Emby in Settings › Accounts to see your servers here.")
             false
         }
         "iptv" -> {

@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -377,7 +378,14 @@ private fun Schedule(model: LiveModel) {
         exit = slideOutHorizontally(tween(220, easing = LinearEasing)) { it } + fadeOut(tween(220)),
     ) {
         Box(Modifier.fillMaxSize()) {
-            Box(Modifier.offset(540.dp, 3.dp).size(420.dp, 540.dp).glass(RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp), shadow = true))
+            // a solid panel: the page under it has no blurred copy to show through glass, so its times and grid would read
+            // through the list (CI picture live-whatson); the palette's panel colours, nearly opaque, with the edge line
+            val shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+            Box(
+                Modifier.offset(540.dp, 3.dp).size(420.dp, 540.dp).clip(shape)
+                    .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)))
+                    .border(1.dp, p.edge, shape),
+            )
             val ch = model.sched
             PText(ch?.name ?: "What’s On", 23.sp, FontWeight.Bold, p.text, Modifier.offset(580.dp, 33.dp).width(340.dp))
             PText("What’s On  ·  OK plays the channel", 13.5.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(581.dp, 65.dp).width(340.dp))
