@@ -117,6 +117,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "volume_up" -> Icons.Rounded.VolumeUp
     "vpn_key" -> Icons.Rounded.VpnKey
     "wb_sunny" -> Icons.Rounded.WbSunny
+    "thermostat" -> Icons.Rounded.Thermostat
     "widgets" -> Icons.Rounded.Widgets
     "zoom_in" -> Icons.Rounded.ZoomIn
     else -> Icons.Rounded.Tune

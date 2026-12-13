@@ -1,6 +1,16 @@
 package com.prismtv.tv.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.prismtv.core.weather.Weather
+import com.prismtv.core.weather.WeatherKind
+import com.prismtv.core.weather.WeatherWords
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -113,6 +123,19 @@ private val NP_W = CC_W - NP_TEXT - 8.dp
 private val PARTY_TOP = UNDER_CIRCLES
 private val PARTY_TOP_PLAYING = UNDER_CIRCLES + NP_H + GAP
 
+/**
+ * The weather's card (the skin's CC_WEATHER: 158 px tall with the weather, 84 px the short card), over Watch Party.
+ * Its forecast: two days at the right (the skin's column is 430 px wide, under 480: two days beside the weather now),
+ * each 36 dp, from [WX_DAYS_X].
+ */
+private val WX_H = 79.dp
+private val WX_SHORT = 42.dp
+private val WX_DAY = 36.dp
+private val WX_DAYS_X = CC_W - 5.dp - WX_DAY * 2
+
+/** The column is a list that scrolls (the skin's grouplist, its foot 12 px over the screen's): the focus stays in view. */
+private val CC_FOOT = 534.dp
+
 /** The card's buttons (the skin's npx_*): a symbol in the glass's ink; in focus dark on a near-white disc. */
 private val NP_DISC = Color(0xFFF6F6F8)
 private val NP_INK = Color(0xFF101014)
@@ -156,7 +179,17 @@ fun ControlCentreScreen(model: ControlCentreModel, clock: () -> String) {
                 },
         ) {
             Banner(model, clock, dim)
-            Grid(model, dim, minute)
+            val playing = model.nowPlaying != null
+            val scroll by animateDpAsState(ccScroll(model.focus, playing, model.weatherCard, model.weather != null), tween(320, easing = CUBIC_OUT), label = "ccScroll")
+            // what scrolls goes under the line above, as the skin's list ends at its top
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clip(BelowCut(CC_TOP - 10.dp))
+                    .graphicsLayer { translationY = -scroll.toPx() },
+            ) {
+                Grid(model, dim, minute)
+            }
         }
     }
 }
@@ -269,12 +302,75 @@ private fun Grid(model: ControlCentreModel, dim: Color, minute: Int) {
     val playing = model.nowPlaying
     LaunchedEffect(playing == null) { model.cardGone() }
     if (playing != null) NowPlayingCard(model, playing, dim)
-    // Watch Party: its symbol blue and its second line the code and how many watch while a party is on
+    // the weather's card under them (with the weather off, none), then Watch Party: its symbol blue and its second
+    // line the code and how many watch while a party is on
+    val under = if (playing != null) PARTY_TOP_PLAYING else PARTY_TOP
+    val weather = model.weather
+    if (model.weatherCard) WeatherCard(model.focus == CcItem.WEATHER, under, dim, weather, model.fahrenheit)
     val party = model.party
     Pill(
-        model.focus == CcItem.PARTY, CC_X, if (playing != null) PARTY_TOP_PLAYING else PARTY_TOP, dim, Icons.Rounded.Groups,
+        model.focus == CcItem.PARTY, CC_X, under + weatherSpace(model.weatherCard, weather != null), dim, Icons.Rounded.Groups,
         party != null, BLUE, "Watch Party", party ?: "Join with a code", width = CC_W,
     )
+}
+
+/** The room the weather's card takes over Watch Party. */
+private fun weatherSpace(shown: Boolean, full: Boolean): Dp = if (!shown) 0.dp else (if (full) WX_H else WX_SHORT) + GAP
+
+/** How far the column is scrolled for [focus]: none until what has the focus would pass the list's foot. */
+private fun ccScroll(focus: CcItem, playing: Boolean, weatherShown: Boolean, weatherFull: Boolean): Dp {
+    val under = if (playing) PARTY_TOP_PLAYING else PARTY_TOP
+    val bottom = when {
+        focus.onCard -> UNDER_CIRCLES + NP_H
+        focus == CcItem.WEATHER -> under + (if (weatherFull) WX_H else WX_SHORT)
+        focus == CcItem.PARTY -> under + weatherSpace(weatherShown, weatherFull) + ROW
+        else -> 0.dp
+    }
+    return (bottom + 4.dp - CC_FOOT).coerceAtLeast(0.dp)
+}
+
+/** Everything below [top]: what scrolls away goes under the line above. */
+private class BelowCut(private val top: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline =
+        Outline.Rectangle(Rect(0f, with(density) { top.toPx() }, size.width, size.height))
+}
+
+/**
+ * The weather's card (the skin's 9245, 1080p px / 2): its symbol and the temperature on the first line, the sky and
+ * the place under them, and the next two days at the right, each its short name, symbol, high and low. Without the
+ * weather yet, the short card (9246) says how to set it. OK: the weather's page (the place, with none yet).
+ */
+@Composable
+private fun WeatherCard(focused: Boolean, y: Dp, dim: Color, weather: Weather?, fahrenheit: Boolean) {
+    Lit(focused, Modifier.offset(CC_X, y).size(CC_W, if (weather != null) WX_H else WX_SHORT), RoundedCornerShape(15.dp), dim) { f ->
+        val ink = inkOf(f)
+        val soft = ink.copy(alpha = if (f) 0.60f else 0.70f)
+        Box(Modifier.fillMaxSize()) {
+            if (weather == null) {
+                WeatherGlyph(WeatherKind.PARTLY, true, 24.dp, soft, Modifier.offset(10.dp, 9.dp))
+                PText(
+                    "No weather yet. OK to pick its place.", 11.sp, FontWeight.Medium, soft,
+                    Modifier.offset(42.dp, 4.dp).width(CC_W - 50.dp).height(34.dp).wrapContentHeight(Alignment.CenterVertically), maxLines = 2,
+                )
+                return@Box
+            }
+            val words = WX_DAYS_X - 16.dp
+            WeatherGlyph(weather.kind, weather.isDay, 28.dp, ink, Modifier.offset(11.dp, 9.dp))
+            PText(
+                WeatherWords.degrees(weather.tempC, fahrenheit), 19.sp, FontWeight.SemiBold, ink,
+                Modifier.offset(46.dp, 8.dp).width(WX_DAYS_X - 50.dp).height(30.dp).wrapContentHeight(Alignment.CenterVertically),
+            )
+            PText(weather.conditions, 12.sp, FontWeight.Medium, ink, Modifier.offset(12.dp, 41.dp).width(words).height(15.dp))
+            PText(weather.place, 11.sp, FontWeight.Medium, soft, Modifier.offset(12.dp, 56.dp).width(words).height(15.dp))
+            weather.ahead.take(2).forEachIndexed { k, d ->
+                val x = WX_DAYS_X + WX_DAY * k
+                PText(d.name, 12.sp, FontWeight.Medium, soft, Modifier.offset(x, 8.5.dp).width(WX_DAY).height(14.dp), align = TextAlign.Center)
+                WeatherGlyph(WeatherWords.kind(d.code), true, 18.dp, ink, Modifier.offset(x + 9.dp, 24.5.dp))
+                PText(WeatherWords.degrees(d.highC, fahrenheit), 11.sp, FontWeight.Medium, ink, Modifier.offset(x, 44.5.dp).width(WX_DAY).height(13.dp), align = TextAlign.Center)
+                PText(WeatherWords.degrees(d.lowC, fahrenheit), 11.sp, FontWeight.Medium, soft, Modifier.offset(x, 56.5.dp).width(WX_DAY).height(13.dp), align = TextAlign.Center)
+            }
+        }
+    }
 }
 
 /**

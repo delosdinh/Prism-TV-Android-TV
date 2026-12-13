@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 graph.autoCheck()
+                graph.weatherTick()
                 while (true) {
                     delay(30_000)
                     graph.tick()

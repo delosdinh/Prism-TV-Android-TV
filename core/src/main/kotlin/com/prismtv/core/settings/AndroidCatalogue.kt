@@ -14,6 +14,7 @@ import com.prismtv.core.play.ResolutionMatch
 import com.prismtv.core.play.SubtitleStyle
 import com.prismtv.core.play.Surround
 import com.prismtv.core.play.Trailers
+import com.prismtv.core.weather.WeatherWords
 
 /**
  * Settings as the Android app shows them: the Kodi add-on's catalogue ([Catalogue], generated) with what differs on
@@ -333,10 +334,26 @@ object AndroidCatalogue {
         },
     )
 
+    /**
+     * The weather on the bar and in the Control Centre. The skin read Kodi's weather add-on (Kodi's Weather… row,
+     * "Change Location there"); Android has none, so Prism TV asks Open-Meteo itself, for the place the internet
+     * connection says (as the launcher does) or one picked here.
+     */
+    const val WEATHER_PLACE = "weather_place"
+
+    val WEATHER_UNIT_ROW = Row.Pick(
+        WeatherWords.UNIT, "Temperature",
+        "How temperatures show on the bar and in the Control Centre. Automatic: Fahrenheit where it is the everyday unit (the United States and a few others), Celsius everywhere else.",
+        "auto", listOf(Choice("auto", "Automatic"), Choice("c", "Celsius"), Choice("f", "Fahrenheit")),
+        Visible.All(listOf(Cond(WeatherWords.PLACE, WeatherWords.OFF, negate = true))), true,
+    )
+
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
             Row.Action("android_settings", "Android TV settings", "Opens the box’s own settings: display, sound, network and apps.", null),
+            Row.Action(WEATHER_PLACE, "Weather…", "Where the weather on the bar and in the Control Centre is for: the place your internet connection gives (Automatic, the nearest town), a place you pick by its name, or no weather. It comes from Open-Meteo, a free weather service.", null),
+            WEATHER_UNIT_ROW,
             Row.Action(DESIGN_SAMPLES, "Design samples…", "Where Prism TV Launcher and the Kodi skin look different: both versions side by side, to choose one.", null),
             Row.SubMenu(DESIGN_CHOICES, "Design choices…", "Where Prism TV Launcher (A) and the Kodi skin (B) draw the same thing differently: pick a side for each and see it at once.", null),
         ),
@@ -382,6 +399,8 @@ object AndroidCatalogue {
         ANDROID_ROWS.values.forEach { put(it.id, it.defaultText) }
         put(TEXT_SIZE.id, TEXT_SIZE.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
+        put(WeatherWords.PLACE, "")
+        put(WeatherWords.UNIT, WEATHER_UNIT_ROW.default)
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
@@ -400,12 +419,15 @@ object AndroidCatalogue {
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
+        put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
         PLAYER_ROWS.forEach { put(it.id, it) }
     }
 
     /** Tiles for the rows that exist only on Android. */
     private val ANDROID_GLYPHS = mapOf(
         "action:android_settings" to Glyph("settings", 0x9C9CA3, 0x5E5E64),
+        "action:$WEATHER_PLACE" to Glyph("wb_sunny", 0x5AB8FF, 0x2B7BE4),
+        WeatherWords.UNIT to Glyph("thermostat", 0x5AB8FF, 0x2B7BE4),
         "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x3D9BFF, 0x0A5FE0),
         UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),

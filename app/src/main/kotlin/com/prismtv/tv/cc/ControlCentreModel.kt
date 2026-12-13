@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.music.MusicItem
 import com.prismtv.core.settings.SettingsStore
+import com.prismtv.core.weather.Weather
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
 
@@ -42,6 +43,12 @@ enum class CcItem {
      * (OK opens Now Playing), then Previous, Play / Pause, Stop and Next in a row under the song's words and its bar.
      */
     NP_ART, NP_PREV, NP_PLAY, NP_STOP, NP_NEXT,
+
+    /**
+     * The weather's card under the circles (or Now Playing), over Watch Party (the skin's 9245: the weather now, its
+     * place and the next days; 9246, the short card, while there is none yet). Not there with the weather off.
+     */
+    WEATHER,
 
     /** Watch Party, a wide pill under the circles (the skin's 9247: join with a code, or the party's page). */
     PARTY;
@@ -97,7 +104,21 @@ class ControlCentreModel(
     private val profiles: () -> Unit = {},
     /** The picture of the profile in use ("preset:<n>"; empty: the plain one). */
     private val avatar: () -> String = { "" },
+    /** The weather's card: false with the weather off (Settings › System › Weather). */
+    private val weatherShown: () -> Boolean = { false },
+    /** OK on the weather's card (the skin's Weather page; the place where there is no weather yet). */
+    private val openWeather: () -> Unit = {},
+    /** The weather now and the next days; null while there is none yet (the short card). */
+    private val weatherNow: () -> Weather? = { null },
+    /** Temperatures in Fahrenheit (Settings › System › Temperature). */
+    private val fahrenheitNow: () -> Boolean = { false },
 ) {
+    /** The weather's card stands under the circles (or Now Playing). */
+    val weatherCard: Boolean get() = weatherShown()
+
+    val weather: Weather? get() = weatherNow()
+    val fahrenheit: Boolean get() = fahrenheitNow()
+
     /** The picture of the profile in use, for the line above. */
     val face: String get() = avatar()
 
@@ -157,6 +178,7 @@ class ControlCentreModel(
     /** The music stopped while the card was in focus: the first circle, the control above it, takes the focus. */
     fun cardGone() {
         if (focus.onCard && nowPlaying == null) focus = CcItem.REFRESH
+        if (focus == CcItem.WEATHER && !weatherCard) focus = CcItem.PARTY
     }
 
     fun refreshNetwork() {
@@ -186,7 +208,7 @@ class ControlCentreModel(
             }
             Nav.UP, Nav.DOWN, Nav.LEFT, Nav.RIGHT -> {
                 cardGone()
-                val to = next(focus, k, nowPlaying != null, lastButton)
+                val to = next(focus, k, nowPlaying != null, lastButton, weatherCard)
                 if (to.onCard && to != CcItem.NP_ART) lastButton = to
                 val (dx, dy) = when (k) {
                     Nav.UP -> 0f to -1f
@@ -230,6 +252,7 @@ class ControlCentreModel(
             }
             CcItem.ANDROID -> if (!ask.openAndroidSettings()) say("Android’s settings didn’t open.")
             CcItem.PARTY -> watchParty()
+            CcItem.WEATHER -> openWeather()
             CcItem.NP_ART -> music?.open()
             CcItem.NP_PREV -> music?.previous()
             CcItem.NP_PLAY -> music?.toggle()
@@ -268,10 +291,11 @@ class ControlCentreModel(
          * from the two left circles to Phone, from the two right ones to Sleep Timer; Down from a circle to Watch Party,
          * Up from it to the first circle. While music plays ([card]) Now Playing's card stands between them: Down from a
          * circle and Up from Watch Party go to its button last in focus ([button]); its row goes round from the cover
-         * to the last button and back; Up from it is the first circle, Down Watch Party (the skin's weather is not in
-         * the app).
+         * to the last button and back; Up from it is the first circle, Down Watch Party. With the weather's card
+         * ([weather]) it stands over Watch Party: Down from the circles (or the card) to it, Down from it to Watch Party,
+         * Up from Watch Party to it, Up from it to what stands above (the skin's ABOVE_WEATHER / TO_WEATHER).
          */
-        fun next(from: CcItem, k: Nav, card: Boolean = false, button: CcItem = CcItem.NP_PREV): CcItem = when (from) {
+        fun next(from: CcItem, k: Nav, card: Boolean = false, button: CcItem = CcItem.NP_PREV, weather: Boolean = false): CcItem = when (from) {
             CcItem.SETTINGS -> when (k) {
                 Nav.LEFT, Nav.RIGHT -> CcItem.PROFILE
                 Nav.DOWN -> CcItem.NETWORK
@@ -313,7 +337,12 @@ class ControlCentreModel(
                 else -> from
             }
             CcItem.PARTY -> when (k) {
+                Nav.UP -> if (weather) CcItem.WEATHER else if (card) button else CcItem.REFRESH
+                else -> from
+            }
+            CcItem.WEATHER -> when (k) {
                 Nav.UP -> if (card) button else CcItem.REFRESH
+                Nav.DOWN -> CcItem.PARTY
                 else -> from
             }
             CcItem.NP_ART, CcItem.NP_PREV, CcItem.NP_PLAY, CcItem.NP_STOP, CcItem.NP_NEXT -> {
@@ -322,7 +351,7 @@ class ControlCentreModel(
                     Nav.LEFT -> CARD_ROW[(i + CARD_ROW.size - 1) % CARD_ROW.size]
                     Nav.RIGHT -> CARD_ROW[(i + 1) % CARD_ROW.size]
                     Nav.UP -> CcItem.REFRESH
-                    Nav.DOWN -> CcItem.PARTY
+                    Nav.DOWN -> if (weather) CcItem.WEATHER else CcItem.PARTY
                     else -> from
                 }
             }
@@ -332,7 +361,7 @@ class ControlCentreModel(
                     Nav.LEFT -> CIRCLES[(i + CIRCLES.size - 1) % CIRCLES.size]
                     Nav.RIGHT -> CIRCLES[(i + 1) % CIRCLES.size]
                     Nav.UP -> if (i < 2) CcItem.PHONE else CcItem.SLEEP
-                    Nav.DOWN -> if (card) button else CcItem.PARTY
+                    Nav.DOWN -> if (card) button else if (weather) CcItem.WEATHER else CcItem.PARTY
                     else -> from
                 }
             }

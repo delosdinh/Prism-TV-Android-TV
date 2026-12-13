@@ -128,6 +128,14 @@ for look in light:light middle:balanced dark:dark; do
 done
 again --es prism.keys down,down,right
 shot "cc-circle-dark"
+# the weather's card (made-up weather) in focus under the circles, then its choices (OK)
+fresh --es prism.sample on --es prism.action home --es prism.keys back
+again --es prism.keys down,down,down
+sleep 0.6
+shot "cc-weather"
+again --es prism.keys ok
+sleep 0.8
+shot "cc-weather-menu"
 # The Accounts page (Settings › Accounts), TMDb's card menu and the keyboard, in each look
 for look in light:light middle:balanced dark:dark; do
   fresh --es prism.set.appearance "${look%%:*}" --es prism.action accounts --es prism.keys down,right
@@ -447,6 +455,10 @@ shot "cc-nowplaying"
 again --es prism.keys left
 sleep 0.6
 shot "cc-nowplaying-cover"
+# under the card the weather, then Watch Party: the column scrolls up to show it (the skin's list)
+again --es prism.keys down,down
+sleep 0.8
+shot "cc-nowplaying-party"
 # the screensaver while music plays (true black, the album moving), then with photos (made-up), the song in a corner
 fresh --es prism.action music --es prism.page saver
 sleep 4
@@ -520,7 +532,7 @@ fresh --es prism.set.appearance light --es prism.action party
 sleep 1
 shot "party-page-light"
 again --es prism.action cc
-again --es prism.keys down,down,down
+again --es prism.keys down,down,down,down
 shot "cc-party"
 again --es prism.sample on --es prism.set.osd_hide_secs 0 --es prism.action player --es prism.at 600
 sleep 2

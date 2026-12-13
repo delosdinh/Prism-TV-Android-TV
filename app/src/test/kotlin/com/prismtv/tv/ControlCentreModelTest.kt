@@ -177,4 +177,48 @@ class ControlCentreModelTest {
         k(Nav.UP)
         assertEquals(CcItem.REFRESH, m.focus)
     }
+
+    @Test
+    fun theWeathersCardStandsOverWatchPartyAndOpensTheWeathersChoices() {
+        val music = FakeMusic()
+        var shown = true
+        var opened = 0
+        val m = ControlCentreModel(
+            store, FocusMotion(), asks, { said += it }, { closed++ }, { settings++ }, music = music,
+            weatherShown = { shown }, openWeather = { opened++ }, weatherNow = { com.prismtv.core.weather.SampleWeather.weather },
+        )
+        fun k(vararg ks: Nav) = ks.forEach { m.onKey(it) }
+        m.open()
+        assertTrue(m.weatherCard)
+        assertEquals("Cupertino", m.weather?.place)
+        k(Nav.DOWN, Nav.DOWN, Nav.DOWN)     // the first circle, then Now Playing's first button
+        assertEquals(CcItem.NP_PREV, m.focus)
+        k(Nav.DOWN)                         // the weather under the card (the skin's TO_WEATHER)
+        assertEquals(CcItem.WEATHER, m.focus)
+        k(Nav.LEFT)                         // a row of one: it stays
+        assertEquals(CcItem.WEATHER, m.focus)
+        k(Nav.DOWN)                         // Watch Party under it, and Up back to it
+        assertEquals(CcItem.PARTY, m.focus)
+        k(Nav.UP)
+        assertEquals(CcItem.WEATHER, m.focus)
+        k(Nav.UP)                           // up to the card's button last in focus (ABOVE_WEATHER)
+        assertEquals(CcItem.NP_PREV, m.focus)
+        k(Nav.DOWN, Nav.OK)
+        assertEquals(1, opened)
+        // no music: from the circles straight to the weather, and back up to the first circle
+        music.song = null
+        k(Nav.UP)
+        assertEquals(CcItem.REFRESH, m.focus)
+        k(Nav.DOWN)
+        assertEquals(CcItem.WEATHER, m.focus)
+        k(Nav.UP)
+        assertEquals(CcItem.REFRESH, m.focus)
+        // the weather switched off: no card, Watch Party under the circles again
+        k(Nav.DOWN)
+        shown = false
+        k(Nav.DOWN)
+        assertEquals(CcItem.PARTY, m.focus)
+        k(Nav.UP, Nav.DOWN)
+        assertEquals(CcItem.PARTY, m.focus)
+    }
 }

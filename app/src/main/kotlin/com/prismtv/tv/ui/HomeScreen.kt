@@ -72,6 +72,8 @@ import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassLook
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.design.components.GlassButton
+import com.prismtv.core.weather.Weather
+import com.prismtv.core.weather.WeatherWords
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassFocus
@@ -134,7 +136,10 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** Home: the picture with its shades, the hub bar, the right capsule, the Spotlight or the focused title's words, the rows. */
 @Composable
-fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null, avatar: String = "", who: String = "") {
+fun HomeScreen(
+    model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null,
+    avatar: String = "", who: String = "", weather: Weather? = null, fahrenheit: Boolean = false,
+) {
     val env = LocalEnv.current
     val look = LocalLook.current
     // the hub on show is loaded (again after a new key)
@@ -198,7 +203,7 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
                     SideMenu(model, focused = !ccOpen && model.area == HomeArea.BAR, avatar = avatar, who = who, clock = env.clock)
                 } else if (shown > 0.01f) Box(Modifier.alpha(shown)) {
                     HubBar(model, ccOpen)
-                    RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party, avatar = avatar)
+                    RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party, avatar = avatar, weather = weather, fahrenheit = fahrenheit)
                 }
             }
         }
@@ -567,7 +572,7 @@ private val HUB_ICONS: Map<String, ImageVector> = mapOf(
 
 /** The right capsule: the time, the alerts bell and the profile picture. On Kodi it is where the Control Centre opens. */
 @Composable
-private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, avatar: String = "") {
+private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, avatar: String = "", weather: Weather? = null, fahrenheit: Boolean = false) {
     val look = LocalLook.current
     val p = LocalPalette.current
     val f = glassFocus(look.glassLook)
@@ -602,7 +607,18 @@ private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, 
                     Box(Modifier.padding(start = 3.5.dp, end = 5.dp).size(1.dp, 13.dp).background(ink.copy(alpha = 0.3f)))
                 }
                 PText(time, 13.5.sp, FontWeight.Medium, ink, Modifier.widthIn(min = 52.dp), align = androidx.compose.ui.text.style.TextAlign.Center)
-                Spacer(Modifier.width(9.dp))
+                // the weather's symbol and its temperature (the skin's 0.99.14 order: time, weather, notifications, profile)
+                if (weather != null) {
+                    Spacer(Modifier.width(5.dp))
+                    WeatherGlyph(weather.kind, weather.isDay, 17.dp, ink)
+                    PText(
+                        WeatherWords.degrees(weather.tempC, fahrenheit), 13.5.sp, FontWeight.Medium, ink,
+                        Modifier.widthIn(min = 26.dp), align = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.width(4.dp))
+                } else {
+                    Spacer(Modifier.width(9.dp))
+                }
                 PIcon(Icons.Rounded.Notifications, ink, 15.dp)
                 Spacer(Modifier.width(9.dp))
                 // the profile's own picture (the launcher's Prism avatar), else the plain one in the accent colour

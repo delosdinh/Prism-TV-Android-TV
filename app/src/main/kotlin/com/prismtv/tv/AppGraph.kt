@@ -255,6 +255,7 @@ class AppGraph(
             when (it) {
                 AndroidCatalogue.SOFTWARE_UPDATE -> updateStatus ?: "Version ${platform.versionName}"
                 AndroidCatalogue.DISPLAY_CAPS -> platform.caps.shortHdr()
+                AndroidCatalogue.WEATHER_PLACE -> weatherChoiceWords()
                 else -> null
             }
         },
@@ -2502,7 +2503,110 @@ class AppGraph(
         phoneOn = { phoneRunning },
         profiles = { profiles.open() },
         avatar = { profiles.avatar },
+        weatherShown = { weatherOn },
+        openWeather = { weatherMenu() },
+        weatherNow = { weatherNow },
+        fahrenheitNow = { fahrenheit },
     )
+
+    // ---- the weather (the skin read Kodi's weather add-on; here Open-Meteo, for the place Settings says)
+
+    private val weatherSource = web?.let { com.prismtv.core.weather.WeatherSource(it.http, it.cache) }
+    private var weatherFound by mutableStateOf<com.prismtv.core.weather.Weather?>(null)
+    private var weatherAt = Long.MIN_VALUE / 2
+    private var weatherFor: String? = null
+
+    /** Settings › System › Weather is not Off. */
+    val weatherOn: Boolean get() = store[com.prismtv.core.weather.WeatherWords.PLACE] != com.prismtv.core.weather.WeatherWords.OFF
+
+    /** The weather on the bar and in the Control Centre (made up in the debug build's pictures); null while none. */
+    val weatherNow: com.prismtv.core.weather.Weather?
+        get() = when {
+            !weatherOn -> null
+            sampleTitles -> com.prismtv.core.weather.SampleWeather.weather
+            else -> weatherFound
+        }
+
+    /** Temperatures in Fahrenheit (Settings › System › Temperature; Automatic: the box's country). */
+    val fahrenheit: Boolean get() = com.prismtv.core.weather.WeatherWords.fahrenheit(store[com.prismtv.core.weather.WeatherWords.UNIT])
+
+    /**
+     * The weather asked for again every half hour while Prism TV is open (the launcher's), at once when the place
+     * changes, five minutes after an answer that didn't come. Nothing about the place is logged.
+     */
+    fun weatherTick(force: Boolean = false) {
+        val choice = store[com.prismtv.core.weather.WeatherWords.PLACE]
+        if (choice != weatherFor) weatherFound = null
+        if (choice == com.prismtv.core.weather.WeatherWords.OFF) {
+            weatherFor = choice
+            return
+        }
+        val now = clockMs()
+        if (!force && choice == weatherFor && now - weatherAt < WEATHER_MS) return
+        val source = weatherSource ?: return
+        weatherFor = choice
+        weatherAt = now
+        background {
+            val w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { source.forChoice(choice) }.getOrNull() }
+            if (store[com.prismtv.core.weather.WeatherWords.PLACE] != choice) return@background
+            if (w != null) weatherFound = w else weatherAt = clockMs() - WEATHER_MS + WEATHER_RETRY_MS
+        }
+    }
+
+    /** What Weather… shows on its right: Automatic, the place picked, or Off. */
+    private fun weatherChoiceWords(): String {
+        val stored = store[com.prismtv.core.weather.WeatherWords.PLACE]
+        return when {
+            stored == com.prismtv.core.weather.WeatherWords.OFF -> "Off"
+            else -> com.prismtv.core.weather.WeatherPlace.of(stored)?.name ?: "Automatic"
+        }
+    }
+
+    /**
+     * Weather… (and OK on the Control Centre's card): where the weather is for. Automatic (the internet connection's
+     * place), the place picked, Pick a place… (typed, then Open-Meteo's places of that name), or no weather.
+     */
+    private fun weatherMenu() {
+        val key = com.prismtv.core.weather.WeatherWords.PLACE
+        val stored = store[key]
+        val picked = com.prismtv.core.weather.WeatherPlace.of(stored)
+        fun mark(on: Boolean) = if (on) "check_circle" else "radio_button_unchecked"
+        fun choose(value: String) {
+            store[key] = value
+            weatherTick(force = true)
+        }
+        val rows = arrayListOf(PopRow("Automatic", mark(stored != com.prismtv.core.weather.WeatherWords.OFF && picked == null), note = "From your internet connection") { choose("") })
+        if (picked != null) rows += PopRow(picked.name, mark(true), note = picked.area) { choose(picked.stored) }
+        rows += PopRow("Pick a place…", "search") { askWeatherPlace() }
+        rows += PopRow("No weather", mark(stored == com.prismtv.core.weather.WeatherWords.OFF)) { choose(com.prismtv.core.weather.WeatherWords.OFF) }
+        pop.show(rows, heading = "Weather")
+    }
+
+    private fun askWeatherPlace() {
+        keyboard.open(com.prismtv.tv.keyboard.TextAsk("Weather place", hint = "A town or city", doneLabel = "Search") { typed ->
+            val name = typed.trim()
+            if (name.isEmpty()) return@TextAsk
+            val source = weatherSource ?: return@TextAsk show("The weather needs the internet.")
+            show("Looking for $name…")
+            background {
+                val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { source.search(name) }.getOrDefault(emptyList()) }
+                if (found.isEmpty()) {
+                    show("No place called $name was found: try another name.")
+                    return@background
+                }
+                pop.show(
+                    found.map { p ->
+                        PopRow(p.name, "place", note = p.area) {
+                            store[com.prismtv.core.weather.WeatherWords.PLACE] = p.stored
+                            weatherTick(force = true)
+                            show("Weather for ${p.name}")
+                        }
+                    },
+                    heading = "Places called $name",
+                )
+            }
+        })
+    }
 
     /**
      * The Control Centre's Refresh (actions.refresh_rows): what you watch read again from the accounts now, the
@@ -2944,6 +3048,10 @@ class AppGraph(
             openPhone(withSwitch = false)
             true
         }
+        AndroidCatalogue.WEATHER_PLACE -> {
+            weatherMenu()
+            true
+        }
         // a backup is a file kept on the phone and chosen there (a TV box has nowhere handy to keep one)
         "backup", "restore" -> {
             openPhone(withSwitch = false)
@@ -3017,12 +3125,15 @@ class AppGraph(
         // no network a moment ago: Home looks again while it is in front
         if (screen == Screen.HOME && home.trouble == TmdbTrouble.OFFLINE) home.reload()
         autoCheck()
+        weatherTick()
         offerWaiting()
         if (clockMs() - lastPublish > PUBLISH_MS) publishCards()
     }
 
     private companion object {
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
+        const val WEATHER_MS = 30L * 60 * 1000
+        const val WEATHER_RETRY_MS = 5L * 60 * 1000
 
         /** The box's screensaver time is read again after this long (saver_tick: five minutes). */
         const val SAVER_READ_MS = 5L * 60 * 1000
