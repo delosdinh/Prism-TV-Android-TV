@@ -1,2 +1,0 @@
---------- beginning of main
-12-13 02:12:41.433 12595 12743 I PrismYT : ready
