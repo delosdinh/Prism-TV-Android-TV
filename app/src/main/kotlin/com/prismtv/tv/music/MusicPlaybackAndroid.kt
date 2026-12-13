@@ -176,6 +176,11 @@ class ExoMusic(private val context: Context) : MusicEngine {
         p.playWhenReady = true
     }
 
+    /** Sound check: the song's level (ExoPlayer's own volume; passthrough audio such as Dolby Atmos is not touched). */
+    override fun volume(level: Float) {
+        p.volume = level.coerceIn(0f, 1f)
+    }
+
     override fun pause() = p.pause()
     override fun resume() = p.play()
     override fun seekTo(ms: Long) = p.seekTo(ms)

@@ -141,6 +141,9 @@ interface MusicEngine {
     /** What the codec in use is (for Now Playing's tags), "" when unknown. */
     val codec: String get() = ""
 
+    /** The song's level (Sound check), 0..1; 1 plays it as it is. */
+    fun volume(level: Float) = Unit
+
     /** Called on the main thread: [MusicEvent]s. */
     var listener: ((MusicEvent) -> Unit)?
 }

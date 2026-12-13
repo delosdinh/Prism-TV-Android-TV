@@ -49,7 +49,7 @@ object AndroidCatalogue {
      * keyboard are not either (the side keyboard has the launcher's own). The compact keyboard is Kodi's own keyboard.
      */
     private val LATER_SETTINGS = setOf(
-        "font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card",
+        "font_family", "yt_suggest", "kb_suggest", "kb_card",
         // the side menu and the bar's menu tab are not built in the app (the bar is flat)
         "nav_position", "more_name",
     )
@@ -80,6 +80,13 @@ object AndroidCatalogue {
      * YouTube app; there is no Kodi YouTube add-on to sign in to.
      */
     private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
+        // Sound check sets the song's own level here (Kodi's music level there)
+        Row.Pick(
+            "sound_check", "Sound check",
+            "Even between songs: each song’s loudness (from Deezer) sets its level before it plays, loud masters a little quieter. Match Dolby Atmos: stereo and hi-res songs are brought all the way down to the loudness Dolby Atmos music is made at, so the two play alike (turn the volume up once). Dolby Atmos itself goes to your amplifier untouched.",
+            "off", listOf(Choice("off", "Off"), Choice("even", "Even between songs"), Choice("atmos", "Match Dolby Atmos")),
+            Visible.All(listOf(Cond("hub_music", "true", false))), true,
+        ),
         // Prism TV's own profiles (Kodi's are Kodi's)
         Row.Toggle(
             "profile_ask", "Ask who’s watching",

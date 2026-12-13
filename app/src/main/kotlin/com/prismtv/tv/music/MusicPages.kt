@@ -56,6 +56,11 @@ class MusicPages(
         autoplay = ::autoplayOn,
         say = say,
         background = background,
+        level = { t ->
+            val mode = setting(com.prismtv.core.music.SoundCheck.ID)
+            if (mode != com.prismtv.core.music.SoundCheck.EVEN && mode != com.prismtv.core.music.SoundCheck.ATMOS) null
+            else com.prismtv.core.music.SoundCheck.volumeFor(mode, t.quality, io { hub.loudness(t) })
+        },
     )
 
     val page = MusicModel(

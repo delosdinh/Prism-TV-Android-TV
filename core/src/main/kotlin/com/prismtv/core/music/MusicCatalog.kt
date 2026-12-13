@@ -201,6 +201,19 @@ class CatalogMusic(
         return ArtistPage(data(got[0]).map { track(it) }, data(got[1]).map { album(it).copy(artist = item.title) })
     }
 
+    /**
+     * The song's loudness from Deezer ("gain", about LUFS), for Sound check: by its Deezer id, else its ISRC (found
+     * from Apple's charts by name). Kept 30 days; null when Deezer has none.
+     */
+    fun loudness(track: MusicItem): Double? {
+        val own = if (track.id.startsWith("dz:")) dz("/track/${track.id.substring(3)}", ttlMs = 30 * DAY) as? JsonObject else null
+        own?.get("gain")?.let { g -> (g as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()?.let { return it } }
+        val isrc = track.isrc.ifEmpty { runCatching { complete(track).isrc }.getOrDefault("") }
+        if (isrc.isEmpty()) return null
+        val m = dz("/track/isrc:$isrc", ttlMs = 30 * DAY) as? JsonObject
+        return (m?.get("gain") as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()
+    }
+
     /** The ISRC, length and album of a song (what the add-ons are asked with), from Deezer. */
     fun complete(track: MusicItem): MusicItem {
         if (track.isrc.isNotEmpty()) return track

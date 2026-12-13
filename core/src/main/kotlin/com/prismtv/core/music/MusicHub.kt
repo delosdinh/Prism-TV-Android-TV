@@ -47,6 +47,9 @@ class MusicHub(
 
     private fun on(kind: String) = setting("music_$kind") != "false"
 
+    /** A song's loudness from Deezer, for Sound check (null: none, or the made-up music's). Network. */
+    fun loudness(track: MusicItem): Double? = if (standIns.isNotEmpty()) null else runCatching { catalog.loudness(track) }.getOrNull()
+
     /** The source of [kind], or null. */
     fun source(kind: String): MusicSource? {
         standIns[kind]?.let { return it }

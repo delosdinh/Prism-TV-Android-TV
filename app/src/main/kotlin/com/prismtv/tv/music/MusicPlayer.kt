@@ -25,6 +25,8 @@ class MusicPlayer(
     private val autoplay: () -> Boolean,
     private val say: (String) -> Unit,
     private val background: (suspend () -> Unit) -> Unit,
+    /** Sound check: the song's volume from its loudness (0..1), or null when it is off. Network. */
+    private val level: suspend (MusicItem) -> Float? = { null },
 ) {
     val queue = MusicQueue()
 
@@ -53,6 +55,9 @@ class MusicPlayer(
     private var startAt = 0L
     private var grownFor = ""
     private val ready = HashMap<String, MusicStream>()
+
+    /** Sound check's volume for the next song, found while this one plays (as its stream is). */
+    private val levels = HashMap<String, Float>()
 
     /** Plays [tracks] from [start] ([shuffle]: mixed, the chosen one first). False when there is nothing to play. */
     fun play(tracks: List<MusicItem>, start: Int = 0, shuffle: Boolean = false): Boolean {
@@ -110,6 +115,12 @@ class MusicPlayer(
             queue.update(withStream)
             now = withStream
             val e = engine() ?: return@background finish()
+            // Sound check: the song's level before it plays (Deezer is waited for 2.5 s at most, as the add-on
+            // does); Dolby Atmos goes to the amplifier as it is
+            val vol = if ("Dolby Atmos" in withStream.quality) null
+            else levels.remove(t.key) ?: kotlinx.coroutines.withTimeoutOrNull(LEVEL_WAIT_MS) { runCatching { level(withStream) }.getOrNull() }
+            if (mine != ask) return@background
+            e.volume(vol ?: 1f)
             e.listener = ::onEvent
             e.play(s.url, s.headers, t.title, t.artist, t.art)
             if (startAt > 0) e.seekTo(startAt)
@@ -129,6 +140,10 @@ class MusicPlayer(
             if (s.ok) {
                 if (ready.size > 4) ready.clear()
                 ready[n.key] = s
+                runCatching { level(n) }.getOrNull()?.let { v ->
+                    if (levels.size > 4) levels.clear()
+                    levels[n.key] = v
+                }
             }
         }
     }
@@ -253,6 +268,9 @@ class MusicPlayer(
 
     companion object {
         const val MAX_SKIPS = 3
+
+        /** The longest a song waits for its loudness from Deezer before it plays at its own level. */
+        const val LEVEL_WAIT_MS = 2_500L
         const val RESTART_MS = 3_000L
     }
 }
