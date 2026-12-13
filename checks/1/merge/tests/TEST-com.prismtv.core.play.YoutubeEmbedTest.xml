@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.YoutubeEmbedTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T02:24:15.544Z" hostname="runnervm5g69j" time="0.002">
+<testsuite name="com.prismtv.core.play.YoutubeEmbedTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T02:36:03.564Z" hostname="runnervm5g69j" time="0.001">
   <properties/>
-  <testcase name="Trailers from offers YouTube inside the app and the YouTube app" classname="com.prismtv.core.play.YoutubeEmbedTest" time="0.001"/>
-  <testcase name="errors say what happened and which may still play in the YouTube app" classname="com.prismtv.core.play.YoutubeEmbedTest" time="0.0"/>
+  <testcase name="Trailers from offers YouTube inside the app and the YouTube app" classname="com.prismtv.core.play.YoutubeEmbedTest" time="0.0"/>
+  <testcase name="errors say what happened and which may still play in the YouTube app" classname="com.prismtv.core.play.YoutubeEmbedTest" time="0.001"/>
   <testcase name="only a YouTube id makes a page" classname="com.prismtv.core.play.YoutubeEmbedTest" time="0.0"/>
   <testcase name="the page names the app as its address and plays the video" classname="com.prismtv.core.play.YoutubeEmbedTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
