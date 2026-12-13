@@ -24,8 +24,10 @@ class NowPlayingModel(
     private val more: (MusicItem) -> Unit,
     private val close: () -> Unit,
     private val background: (suspend () -> Unit) -> Unit,
+    /** The music screensaver (the skin's button between Lyrics and Stop: his "add a button in the now playing to show screensaver"). */
+    private val saver: () -> Unit = {},
 ) {
-    enum class Focus { MORE, PREV, PLAY, NEXT, LYRICS, STOP, QUEUE, SHUFFLE, REPEAT, AUTO, LIST, SCROLL }
+    enum class Focus { MORE, PREV, PLAY, NEXT, LYRICS, SAVER, STOP, QUEUE, SHUFFLE, REPEAT, AUTO, LIST, SCROLL }
 
     /** "", "lyrics" or "queue". */
     var mode by mutableStateOf("")
@@ -83,7 +85,7 @@ class NowPlayingModel(
         }
     }
 
-    private val bottom = listOf(Focus.LYRICS, Focus.STOP, Focus.QUEUE)
+    private val bottom = listOf(Focus.LYRICS, Focus.SAVER, Focus.STOP, Focus.QUEUE)
     private val transport = listOf(Focus.PREV, Focus.PLAY, Focus.NEXT)
     private val toggles = listOf(Focus.SHUFFLE, Focus.REPEAT, Focus.AUTO)
 
@@ -134,6 +136,7 @@ class NowPlayingModel(
                         switchTo(if (mode == "queue") "" else "queue")
                         if (mode == "queue") focus = Focus.SHUFFLE
                     }
+                    Focus.SAVER -> saver()
                     else -> { player.stop(); close() }
                 }
                 else -> Unit

@@ -7,6 +7,7 @@ import com.prismtv.tv.cc.NetState
 import com.prismtv.tv.music.MusicModel
 import com.prismtv.tv.music.NowPlayingModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -48,6 +49,16 @@ class MusicPagesTest {
         // Up Next from the bottom row, then a song of it
         val np = graph.music.nowPlaying
         graph.onKey(Nav.DOWN)
+        graph.onKey(Nav.RIGHT)
+        // the screensaver button (between Lyrics and Stop, as the skin's): the music screensaver lies over everything;
+        // any key closes it and does nothing else
+        assertEquals(NowPlayingModel.Focus.SAVER, np.focus)
+        assertTrue(player.playing)
+        graph.onKey(Nav.OK)
+        assertTrue(graph.musicSaver.open)
+        graph.onKey(Nav.RIGHT)
+        assertFalse(graph.musicSaver.open)
+        assertEquals(NowPlayingModel.Focus.SAVER, np.focus)
         graph.onKey(Nav.RIGHT)
         graph.onKey(Nav.RIGHT)
         assertEquals(NowPlayingModel.Focus.QUEUE, np.focus)

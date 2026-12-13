@@ -53,8 +53,6 @@ object AndroidCatalogue {
         "font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card", "live_preview",
         // the side menu, the bar's menu tab and Kodi's profiles are not built in the app (the bar is flat)
         "nav_position", "more_name", "profile_ask",
-        // the screensaver on Android is the launcher's (or Android's own), not Prism TV's
-        "music_saver",
     )
 
     /**
@@ -73,6 +71,7 @@ object AndroidCatalogue {
     /** Help lines that say something else on Android (Kodi reloads its skin for these; Android does not). */
     private val ANDROID_HELP = mapOf(
         "textsize" to "Makes the text in Prism TV smaller or larger, like Text Size on Apple TV.",
+        "saver_photos" to "Which photos the screensaver shuffles: every photo of your photo sources (Plex, Jellyfin, Emby), or one of their albums.",
         "phone" to "Scan the code with your phone's camera. The phone app works on the same Wi-Fi as this box while Prism TV is open: arrange rows, browse and play on the TV, pick sources, sign in, and see your stats.",
     )
 
@@ -82,6 +81,12 @@ object AndroidCatalogue {
      * YouTube app; there is no Kodi YouTube add-on to sign in to.
      */
     private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
+        // the box's own screensaver (the launcher's, or Android's) is for when no music plays
+        Row.Pick(
+            "music_saver", "Music screensaver",
+            "While music plays in Prism TV, the screen stays on and this screensaver starts after the box’s own screensaver time: the album that plays, moving on black, or your photos one after another in a random order with the song in a corner.",
+            "album", listOf(Choice("album", "The album that plays"), Choice("photos", "My photos, shuffled")), null, true,
+        ),
         Row.Pick(
             "trailer_from", "Trailers from",
             "IMDb: direct links in Prism TV’s player, the quickest to start; a lower quality starts faster on a slow connection. YouTube: in YouTube’s own player inside Prism TV, which picks the quality itself. YouTube app: in the box’s YouTube app, at its quality (up to 4K there); Back comes back to Prism TV.",

@@ -376,6 +376,13 @@ shot "cc-nowplaying"
 again --es prism.keys left
 sleep 0.6
 shot "cc-nowplaying-cover"
+# the screensaver while music plays (true black, the album moving), then with photos (made-up), the song in a corner
+fresh --es prism.action music --es prism.page saver
+sleep 4
+shot "music-saver"
+fresh --es prism.action music --es prism.page saver-photos
+sleep 5
+shot "music-saver-photos"
 # The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
 fresh --es prism.sample on --es prism.action sources
 sleep 1.5

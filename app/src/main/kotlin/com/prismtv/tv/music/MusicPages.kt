@@ -37,6 +37,8 @@ class MusicPages(
     private val background: (suspend () -> Unit) -> Unit,
     /** Debug pictures: the made-up music and its lyrics. */
     private val sample: () -> Boolean = { false },
+    /** The music screensaver. */
+    private val saver: () -> Unit = {},
 ) {
     private suspend fun <T> io(job: () -> T): T = withContext(Dispatchers.IO) { job() }
 
@@ -105,6 +107,7 @@ class MusicPages(
         more = ::nowPlayingMenu,
         close = ::back,
         background = background,
+        saver = { saver() },
     )
 
     private fun autoplayOn() = setting("music_autoplay") != "false"
@@ -273,6 +276,7 @@ class MusicPages(
         if ((t.albumId.isNotEmpty() || t.album.isNotEmpty()) && t.src.isNotEmpty()) rows += PopRow.of("Go to the Album") { goToAlbum(t) }
         if (t.artist.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Go to ${t.artist.split(',')[0].trim()}") { toArtist(artistOf(t)) }
         if (t.title.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Start Radio") { startRadio(t) }
+        rows += PopRow.of("Screensaver") { saver() }
         pop.show(rows, heading = t.title)
     }
 

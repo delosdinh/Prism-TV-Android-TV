@@ -165,6 +165,10 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         delay(200)
                     }
                 }
+                // the screensaver while music plays, over everything (true black; any key closes it)
+                AnimatedVisibility(graph.musicSaver.open, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+                    MusicSaverScreen(graph.musicSaver)
+                }
             }
         }
     }

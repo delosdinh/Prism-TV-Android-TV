@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -106,7 +107,9 @@ fun NowPlayingScreen(model: NowPlayingModel) {
         }
 
         MusicRound(Icons.Rounded.Lyrics, f == Focus.LYRICS, 44.dp, Modifier.offset(X0, 476.dp), on = mode == "lyrics")
-        MusicRound(Icons.Rounded.Stop, f == Focus.STOP, 44.dp, Modifier.offset(X0 + 56.dp, 476.dp))
+        // the skin's row: Lyrics, the screensaver, Stop (112 px apart), Up Next on the right
+        MusicRound(Icons.Rounded.Tv, f == Focus.SAVER, 44.dp, Modifier.offset(X0 + 56.dp, 476.dp))
+        MusicRound(Icons.Rounded.Stop, f == Focus.STOP, 44.dp, Modifier.offset(X0 + 112.dp, 476.dp))
         MusicRound(Icons.Rounded.FormatListBulleted, f == Focus.QUEUE, 44.dp, Modifier.offset(X0 + W - 44.dp, 476.dp), on = mode == "queue")
     }
 }

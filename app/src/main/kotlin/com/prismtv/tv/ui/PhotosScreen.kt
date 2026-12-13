@@ -157,7 +157,7 @@ private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
  * without pictures of unknown origin. Anything else: [real].
  */
 @Composable
-private fun SamplePicture(link: String, modifier: Modifier, real: @Composable () -> Unit) {
+internal fun SamplePicture(link: String, modifier: Modifier, real: @Composable () -> Unit) {
     val hue = link.removePrefix("sample:").toFloatOrNull()
     if (!link.startsWith("sample:") || hue == null) {
         real()

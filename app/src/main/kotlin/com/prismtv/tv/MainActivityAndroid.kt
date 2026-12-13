@@ -136,6 +136,8 @@ class MainActivity : ComponentActivity() {
                 while (true) {
                     delay(250)
                     graph.trailerTick()
+                    // the music screensaver: the screen kept on while music plays, opened after the box's own time
+                    graph.saverTick()
                 }
             }
         }
@@ -184,8 +186,9 @@ class MainActivity : ComponentActivity() {
         // trailer closes
         graph.player.paused()
         graph.youtube.finish()
-        // Home's trailer stops at once (no fade: nothing is on the screen)
+        // Home's trailer stops at once (no fade: nothing is on the screen); the music screensaver goes
         graph.homeTrailer.stop()
+        graph.musicSaver.close()
         trailerVideo.stop()
         // and the launcher's cards are brought up to date for when it shows
         graph.publishCards()
@@ -519,6 +522,21 @@ class MainActivity : ComponentActivity() {
         override fun powerMenu(): Boolean = askLauncher(ACTION_POWER_MENU)
 
         override fun sleep(): Boolean = askLauncher(ACTION_SLEEP) || startScreensaver()
+
+        /**
+         * Android TV's "Start screensaver after" is the screen time-out (Settings › Device Preferences › Screen
+         * saver); none when the screensaver is switched off or set to Never. Five minutes when Android won't say.
+         */
+        override fun screensaverMinutes(): Int? {
+            val enabled = runCatching { Settings.Secure.getInt(contentResolver, "screensaver_enabled", 1) != 0 }.getOrDefault(true)
+            val ms = runCatching { Settings.System.getLong(contentResolver, Settings.System.SCREEN_OFF_TIMEOUT) }.getOrDefault(5L * 60_000)
+            return com.prismtv.core.music.MusicSaver.minutesOf(ms, enabled)
+        }
+
+        override fun keepAwake(on: Boolean) {
+            if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
 
         /** The launcher's screensaver (it takes `prism.action=screensaver`), else Android's own. */
         override fun startScreensaver(): Boolean = LAUNCHERS.any { pkg ->

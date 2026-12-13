@@ -164,6 +164,15 @@ interface Platform : ControlCentreModel.Asks {
 
     /** The main thread, for the phone app's actions on the TV (tests: the caller's own). */
     val main: kotlin.coroutines.CoroutineContext get() = kotlinx.coroutines.Dispatchers.Unconfined
+
+    /**
+     * The box's own screensaver time in minutes (Android TV's "Start screensaver after"), or null when it has none or
+     * it never starts. The music screensaver opens after it while music plays.
+     */
+    fun screensaverMinutes(): Int? = null
+
+    /** Keeps the screen on (no screensaver, no sleep) while music plays on Prism TV's screen, or lets it go. */
+    fun keepAwake(on: Boolean) = Unit
 }
 
 /** What the launcher's widgets and Spotlight show from Prism TV. */
@@ -1291,20 +1300,108 @@ class AppGraph(
         show = { screen = it },
         background = background,
         sample = { sampleMusic },
+        saver = { openMusicSaver() },
     )
 
-    /** Debug builds: the Music page with the made-up music ([page]: home, albums, album, nowplaying, lyrics, queue). */
+    /** Debug builds: the Music page with the made-up music ([page]: home, albums, album, nowplaying, lyrics, queue, saver, saver-photos). */
     fun openSampleMusic(page: String) {
         sampleMusic = true
         music.open()
         when (page) {
             "albums", "artists", "playlists" -> music.page.open(page)
             "album" -> music.openAlbum(com.prismtv.core.music.SampleMusic.album(1))
-            "nowplaying", "lyrics", "queue" -> {
+            "nowplaying", "lyrics", "queue", "saver", "saver-photos" -> {
                 music.player.play((0 until 11).map { com.prismtv.core.music.SampleMusic.song(it, 1, it) }, 2)
                 music.openNowPlaying()
-                if (page != "nowplaying") music.nowPlaying.show(page)
+                if (page == "lyrics" || page == "queue") music.nowPlaying.show(page)
+                if (page.startsWith("saver")) {
+                    samplePhotos = page == "saver-photos"
+                    if (samplePhotos) store[com.prismtv.core.music.MusicSaver.SETTING] = "photos"
+                    openMusicSaver()
+                }
             }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------ music screensaver
+
+    /** The screensaver while music plays (Settings › Media › Music screensaver). */
+    val musicSaver = com.prismtv.tv.music.MusicSaverModel(
+        music.player,
+        setting = { store[it] },
+        photos = {
+            val choice = com.prismtv.core.music.MusicSaver.choice(store[com.prismtv.core.music.MusicSaver.PHOTOS_SETTING])
+            val found = when {
+                samplePhotos -> com.prismtv.core.photos.SamplePhotos.library()
+                choice != null -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photos.album(choice.album) }
+                else -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photos.library() }
+            }
+            com.prismtv.core.music.MusicSaver.pictures(found)
+        },
+        clock = clockMs,
+        background = background,
+    )
+
+    /**
+     * Settings › Media › Screensaver photos… (photos.choose_saver): every photo, or one album of the photo sources.
+     * (A Kodi folder is Kodi's own: not offered.)
+     */
+    private fun saverPhotosMenu() {
+        show("Looking for your albums…")
+        background {
+            val albums = if (samplePhotos) com.prismtv.core.photos.SamplePhotos.albums()
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photos.albums() }
+            val now = com.prismtv.core.music.MusicSaver.choice(store[com.prismtv.core.music.MusicSaver.PHOTOS_SETTING])
+            fun mark(on: Boolean) = if (on) "check_circle" else "radio_button_unchecked"
+            val rows = arrayListOf(PopRow(com.prismtv.core.music.MusicSaver.ALL_PHOTOS, mark(now == null)) {
+                store[com.prismtv.core.music.MusicSaver.PHOTOS_SETTING] = ""
+            })
+            albums.forEach { a ->
+                rows += PopRow(a.title.ifEmpty { "An album" }, mark(now?.src == a.src && now.id == a.id)) {
+                    store[com.prismtv.core.music.MusicSaver.PHOTOS_SETTING] =
+                        com.prismtv.core.music.MusicSaver.store(com.prismtv.core.music.MusicSaver.Choice(a.src, a.id, a.title))
+                }
+            }
+            if (!samplePhotos && photos.sources().isEmpty()) show("Sign in to Plex, Jellyfin or Emby for your photos (Settings › Accounts).")
+            pop.show(rows, heading = "Screensaver photos")
+        }
+    }
+
+    /** When a key was last pressed (the music screensaver opens after the box's screensaver time without one). */
+    private var lastKeyAt = clockMs()
+    private var saverAskedAt = 0L
+    private var saverMinutes: Int? = null
+    private var saverMinutesRead = Long.MIN_VALUE / 2
+    private var awake = false
+
+    /** The screensaver: the music one while music plays, else the box's own (the launcher's, or Android's). */
+    fun openMusicSaver(): Boolean {
+        if (!musicSaver.show()) return false
+        // it lies over everything (a menu or the keyboard is still there after it)
+        saverAskedAt = clockMs()
+        return true
+    }
+
+    /**
+     * Four times a second while Prism TV is on the screen (saver_tick): while music plays the screen is kept on, and
+     * after the box's own screensaver time with no key the music screensaver opens. The box's time is read again
+     * every five minutes.
+     */
+    fun saverTick() {
+        val now = clockMs()
+        val on = music.player.now != null && (music.player.playing || music.player.loading)
+        if (on && now - saverMinutesRead > SAVER_READ_MS) {
+            saverMinutesRead = now
+            saverMinutes = platform.screensaverMinutes()
+        }
+        val keep = on && saverMinutes != null && player.item == null
+        if (keep != awake) {
+            awake = keep
+            platform.keepAwake(keep)
+        }
+        musicSaver.tick()
+        if (player.item == null && com.prismtv.core.music.MusicSaver.due(on, saverMinutes, now - lastKeyAt, musicSaver.open, now - saverAskedAt)) {
+            openMusicSaver()
         }
     }
 
@@ -2092,7 +2189,10 @@ class AppGraph(
     val cc = ControlCentreModel(
         store,
         motion,
-        ask = platform,
+        // the Screensaver circle: the music screensaver while music plays (music_window.music_saver), else the box's
+        ask = object : ControlCentreModel.Asks by platform {
+            override fun startScreensaver(): Boolean = openMusicSaver() || platform.startScreensaver()
+        },
         say = ::show,
         close = { screen = Screen.HOME },
         openSettings = { openSettings() },
@@ -2345,6 +2445,9 @@ class AppGraph(
     }
 
     fun onKey(k: Nav): Boolean {
+        lastKeyAt = clockMs()
+        // the music screensaver: any key closes it and does nothing else (MusicSaverWindow.onAction)
+        if (musicSaver.open) return musicSaver.onKey()
         offer?.let {
             when (k) {
                 Nav.OK -> {
@@ -2481,6 +2584,10 @@ class AppGraph(
             liveSourcesMenu()
             true
         }
+        "saver_photos" -> {
+            saverPhotosMenu()
+            true
+        }
         "addon_links_menu" -> {
             openAccounts()
             accounts.openCard("addons")
@@ -2612,6 +2719,9 @@ class AppGraph(
 
     private companion object {
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
+
+        /** The box's screensaver time is read again after this long (saver_tick: five minutes). */
+        const val SAVER_READ_MS = 5L * 60 * 1000
 
         /** Settings › Appearance › Keyboard: the keyboard in Search (abc: the side keyboard), its corrections and chips. */
         const val SIDE_KEYBOARD = "kb_layout"
