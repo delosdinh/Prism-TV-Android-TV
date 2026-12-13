@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.phone.PhoneServerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:52:09.241Z" hostname="ip-10-0-135-138" time="0.036">
+<testsuite name="com.prismtv.core.phone.PhoneServerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-13T10:43:08.571Z" hostname="runnervm5g69j" time="0.033">
   <properties/>
-  <testcase name="routesAndKeys" classname="com.prismtv.core.phone.PhoneServerTest" time="0.003"/>
-  <testcase name="answersOnlyUnderItsKeyAndHost" classname="com.prismtv.core.phone.PhoneServerTest" time="0.031"/>
+  <testcase name="routesAndKeys" classname="com.prismtv.core.phone.PhoneServerTest" time="0.004"/>
+  <testcase name="answersOnlyUnderItsKeyAndHost" classname="com.prismtv.core.phone.PhoneServerTest" time="0.026"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
