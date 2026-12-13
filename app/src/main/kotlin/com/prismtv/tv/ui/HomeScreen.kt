@@ -78,7 +78,20 @@ import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.home.HomeArea
 import com.prismtv.tv.home.HomeModel
+import com.prismtv.tv.home.HomeTrailer
 import kotlinx.coroutines.delay
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.PhotoLibrary
 
 // The Kodi skin's Home at 1080p, halved into dp (gen_skin.py): the bar 86 px down, 64 high, its tabs 50 high and
 // 4 apart, centred 96 px left of the middle; the right capsule ends 60 px from the right; the words 110 px in.
@@ -112,7 +125,7 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** Home: the picture with its shades, the hub bar, the right capsule, the Spotlight or the focused title's words, the rows. */
 @Composable
-fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0) {
+fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null) {
     val env = LocalEnv.current
     val look = LocalLook.current
     // the hub on show is loaded (again after a new key)
@@ -125,43 +138,57 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
         var since = FocusMotion.now()
         while (true) {
             delay(500)
-            if (model.turn(FocusMotion.now(), since)) since = FocusMotion.now()
+            // (not while the Spotlight's trailer plays: the add-on's turn would cut it off a second in)
+            if (trailer?.playing == true) since = FocusMotion.now()
+            else if (model.turn(FocusMotion.now(), since)) since = FocusMotion.now()
         }
     }
     // the picture: the one asked for once it has come, the one before until then
     val wanted = rememberPicture(model.backdrop, 1920)
     var picture by remember { mutableStateOf<ImageBitmap?>(null) }
     if (wanted != null) picture = wanted else if (model.backdrop == null) picture = null
+    // the trailer (the skin's PTTrailerLive / PTTrailerIdle): the picture fades into it once it plays, and the page
+    // fades away (1.2 s) when it goes full screen
+    val pictureShown by animateFloatAsState(if (trailer?.live == true) 0f else 1f, tween(600), label = "trailerLive")
+    val pageShown by animateFloatAsState(if (trailer?.going == true) 0f else 1f, tween(1200), label = "trailerGoing")
     Box(Modifier.fillMaxSize()) {
-        PicturePage(backdrop, picture, moving = active && look.backdropMotion && !look.lite, way = model.turnWay)
-        CompositionLocalProvider(LocalBackdrop provides backdrop) {
-            val inRows = model.area == HomeArea.ROWS
-            val rowShape = model.rows.getOrNull(model.rowAt)?.spec?.shape
-            val bigRow = inRows && rowShape == Shape.BIG
-            val wideRow = inRows && rowShape == Shape.LANDSCAPE
-            val drop by animateDpAsState(
-                when {
-                    !inRows -> SPOT_DROP
-                    wideRow -> WIDE_DOWN
-                    else -> 0.dp
-                },
-                tween(if (inRows) 320 else 360, easing = Drop), label = "drop",
-            )
-            val words by animateFloatAsState(if (bigRow) 0f else 1f, tween(200), label = "words")
-            val title = model.focused
-            if (title != null && words > 0.01f) {
-                Hero(title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0, plot = !model.hidePlot)
-            } else if (title == null) {
-                model.trouble?.let { Trouble(it) }
-            }
-            if (!inRows && model.spotlight.isNotEmpty()) Spotlight(model)
-            Rows(model, inRows, bigRow, wideRow)
-            // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
-            // open: its own line (time, date, Settings, profile) takes the capsule's place
-            val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
-            if (shown > 0.01f) Box(Modifier.alpha(shown)) {
-                HubBar(model, ccOpen)
-                RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party)
+        if (trailer?.shown == true) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) { env.trailer(Modifier.fillMaxSize()) }
+        }
+        PicturePage(
+            backdrop, picture, moving = active && look.backdropMotion && !look.lite, way = model.turnWay,
+            pictureAlpha = pictureShown, shadesAlpha = pageShown,
+        )
+        if (pageShown > 0.01f) CompositionLocalProvider(LocalBackdrop provides backdrop) {
+            Box(Modifier.fillMaxSize().then(if (pageShown < 1f) Modifier.alpha(pageShown) else Modifier)) {
+                val inRows = model.area == HomeArea.ROWS
+                val rowShape = model.rows.getOrNull(model.rowAt)?.spec?.shape
+                val bigRow = inRows && rowShape == Shape.BIG
+                val wideRow = inRows && rowShape == Shape.LANDSCAPE
+                val drop by animateDpAsState(
+                    when {
+                        !inRows -> SPOT_DROP
+                        wideRow -> WIDE_DOWN
+                        else -> 0.dp
+                    },
+                    tween(if (inRows) 320 else 360, easing = Drop), label = "drop",
+                )
+                val words by animateFloatAsState(if (bigRow) 0f else 1f, tween(200), label = "words")
+                val title = model.focused
+                if (title != null && words > 0.01f) {
+                    Hero(title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0, plot = !model.hidePlot)
+                } else if (title == null) {
+                    model.trouble?.let { Trouble(it) }
+                }
+                if (!inRows && model.spotlight.isNotEmpty()) Spotlight(model)
+                Rows(model, inRows, bigRow, wideRow)
+                // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
+                // open: its own line (time, date, Settings, profile) takes the capsule's place
+                val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
+                if (shown > 0.01f) Box(Modifier.alpha(shown)) {
+                    HubBar(model, ccOpen)
+                    RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party)
+                }
             }
         }
     }
@@ -279,7 +306,7 @@ private fun HubBar(model: HomeModel, ccOpen: Boolean) {
                     Spacer(Modifier.width(6.dp))
                     Tab(null, focused, active)
                 } else {
-                    Tab(hub.title, focused, active)
+                    Tab(hub.title, focused, active, icon = HUB_ICONS[hub.id], style = model.navStyle)
                 }
             }
         }
@@ -287,7 +314,7 @@ private fun HubBar(model: HomeModel, ccOpen: Boolean) {
 }
 
 @Composable
-private fun Tab(title: String?, focused: Boolean, active: Boolean) {
+private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVector? = null, style: String = "text") {
     val look = LocalLook.current
     val f = glassFocus(look.glassLook)
     val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "tab")
@@ -312,13 +339,28 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean) {
         if (lit > 0.01f) {
             Box(Modifier.matchParentSize().alpha(lit).background(Brush.verticalGradient(listOf(f.top, f.bottom))))
         }
-        if (title == null) {
-            PIcon(Icons.Rounded.Search, ink, 16.dp)
-        } else {
-            PText(title, 13.5.sp, FontWeight.Medium, ink, Modifier.padding(horizontal = 14.dp))
+        when {
+            title == null -> PIcon(Icons.Rounded.Search, ink, 16.dp)
+            icon == null || style == "text" -> PText(title, 13.5.sp, FontWeight.Medium, ink, Modifier.padding(horizontal = 14.dp))
+            // the skin: icons only, a 66 px tab with the 26 px icon in its middle
+            style == "icons" -> Box(Modifier.width(33.dp), contentAlignment = Alignment.Center) { PIcon(icon, ink, 13.dp) }
+            // icons and text: the icon 18 px in, the name 8 px after it
+            else -> Row(Modifier.padding(start = 9.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon(icon, ink, 13.dp)
+                Spacer(Modifier.width(4.dp))
+                PText(title, 13.5.sp, FontWeight.Medium, ink)
+            }
         }
     }
 }
+
+/** The skin's hub icons (hub_<name>_26x26.png) as the nearest rounded symbols. */
+private val HUB_ICONS: Map<String, ImageVector> = mapOf(
+    "watch" to Icons.Rounded.Home, "movies" to Icons.Rounded.Movie, "tv" to Icons.Rounded.Tv,
+    "discover" to Icons.Rounded.Explore, "music" to Icons.Rounded.MusicNote, "upcoming" to Icons.Rounded.Schedule,
+    "servers" to Icons.Rounded.Dns, "iptv" to Icons.Rounded.LiveTv, "youtube" to Icons.Rounded.SmartDisplay,
+    "addons" to Icons.Rounded.Extension, "photos" to Icons.Rounded.PhotoLibrary,
+)
 
 /** The right capsule: the time, the alerts bell and the profile picture. On Kodi it is where the Control Centre opens. */
 @Composable

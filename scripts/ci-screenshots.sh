@@ -193,6 +193,13 @@ shot "title-cast"
 again --es prism.keys ok
 sleep 2
 shot "person"
+# Bar labels (Settings › Home): icons and text, then icons only (the skin's hub icons as rounded symbols)
+fresh --es prism.sample on --es prism.set.nav_style both --es prism.action home
+sleep 1
+shot "home-bar-both"
+fresh --es prism.sample on --es prism.set.nav_style icons --es prism.action home
+sleep 1
+shot "home-bar-icons"
 # OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
 for look in dark:dark light:light; do
   # keys only once Home has its rows (sent with the start, they came before the rows and moved the bar)
@@ -426,6 +433,10 @@ shot "party-relay"
 fresh --es prism.action party --es prism.party setup
 sleep 1
 shot "party-setup"
+# Keyboard colour Light over Dark (Settings › System): the side keyboard in its own colour
+fresh --es prism.sample on --es prism.set.appearance dark --es prism.set.keyboard_colour light --es prism.action search
+sleep 1
+shot "search-side-kb-light"
 # Search's side keyboard (the default; made-up titles): empty, typed with chips, a misspelling corrected, a held
 # letter's accents, then the results grid in focus. Text with spaces goes in single quotes inside the double ones:
 # adb hands the device's shell one line, which would split it

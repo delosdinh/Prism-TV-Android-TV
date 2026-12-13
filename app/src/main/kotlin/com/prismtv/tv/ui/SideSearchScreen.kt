@@ -99,7 +99,7 @@ fun SideSearchScreen(model: SearchModel, home: Backdrop?) {
         model.search(kb.text)
     }
     // Clear glass has no keyboard colour of its own: the backdrop's shade (the launcher's)
-    val c = keyColours(if (look.glassLook == GlassLook.CLEAR) (if (p.isDark) GlassLook.DARK else GlassLook.LIGHT) else look.glassLook)
+    val c = keyColours(look.keyboard?.let { look.keyboardGlass } ?: if (look.glassLook == GlassLook.CLEAR) (if (p.isDark) GlassLook.DARK else GlassLook.LIGHT) else look.glassLook)
     val slide = remember { Animatable(0f) }
     LaunchedEffect(Unit) { slide.animateTo(1f, tween(250, easing = CUBIC_OUT)) }
     Box(Modifier.fillMaxSize()) {

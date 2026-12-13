@@ -67,7 +67,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                 GlassOver(
                     open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null || graph.pop.isOpen,
                     page = {
-                        HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc, party = graph.party.room?.members?.size ?: 0)
+                        HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc, party = graph.party.room?.members?.size ?: 0, trailer = graph.homeTrailer)
                         AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                             SettingsScreen(graph.settings, home)
                         }

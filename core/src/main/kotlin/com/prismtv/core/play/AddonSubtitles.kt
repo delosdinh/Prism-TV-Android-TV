@@ -57,6 +57,19 @@ object AddonSubtitles {
         languages.distinct().mapNotNull { lang -> offers.firstOrNull { it.language == lang } }
 
     /**
+     * Only my languages off (the add-on's subs_mine_only): every language the add-ons have, yours first, then the
+     * rest in the add-ons' order, one each; at most [more] others, as each one is downloaded before the film starts.
+     */
+    fun pickAll(offers: List<Offer>, languages: List<String>, more: Int = MORE): List<Offer> {
+        val mine = pick(offers, languages)
+        val others = offers.filter { o -> o.language.isNotEmpty() && o.language !in languages }.distinctBy { it.language }.take(more)
+        return mine + others
+    }
+
+    /** Other languages offered at most with Only my languages off. */
+    const val MORE = 12
+
+    /**
      * A downloaded subtitle as text, or null when it isn't one (an error page in HTML or JSON, or a packed file the
      * download didn't unpack).
      */

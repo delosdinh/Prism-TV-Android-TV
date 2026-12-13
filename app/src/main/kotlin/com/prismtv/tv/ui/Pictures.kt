@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.prismtv.design.glass.Backdrop
@@ -94,6 +95,10 @@ fun PicturePage(
      * from that side over 650 ms, easing out, while the one before drifts a little the other way under it.
      */
     way: Int = 0,
+    /** The picture's own strength (Home's trailer fades it away once its film plays under it). */
+    pictureAlpha: Float = 1f,
+    /** The shades' strength (gone with Home's page while its trailer is full screen). */
+    shadesAlpha: Float = 1f,
 ) {
     val look = LocalLook.current
     var shown by remember { mutableStateOf(picture) }
@@ -120,7 +125,9 @@ fun PicturePage(
     }
     Canvas(modifier.fillMaxSize().backdropSource(backdrop)) {
         val now = shown
-        if (now == null) {
+        if (pictureAlpha < 0.999f) {
+            faded(pictureAlpha) { drawPicturePart(now, empty, fade.value, scale, sweep, before) }
+        } else if (now == null) {
             empty()
         } else {
             val t = fade.value
@@ -134,7 +141,32 @@ fun PicturePage(
                 drawPicture(now, rect, alpha = if (before != null) t else 1f)
             }
         }
-        shades?.invoke(this, size)
+        shades?.let { f -> faded(shadesAlpha) { f(this, size) } }
         over?.invoke(this, size)
+    }
+}
+
+/** The picture as PicturePage draws it, for the faded case (Home's trailer under it). */
+private fun DrawScope.drawPicturePart(now: ImageBitmap?, empty: DrawScope.() -> Unit, t: Float, scale: Float, sweep: Int, before: ImageBitmap?) {
+    if (now == null) {
+        empty()
+        return
+    }
+    val rect = coverRect(IntSize(now.width, now.height), size, scale)
+    before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).translate(-sweep * size.width * SWEEP_DRIFT * t, 0f)) }
+    drawPicture(now, if (sweep != 0) rect.translate(sweep * size.width * (1f - t), 0f) else rect, alpha = if (before != null && sweep == 0) t else 1f)
+}
+
+/** Draws [block] at [a] strength as one layer (nothing at 0, as it is at 1). */
+private inline fun DrawScope.faded(a: Float, block: DrawScope.() -> Unit) {
+    if (a >= 0.999f) {
+        block()
+        return
+    }
+    if (a <= 0.001f) return
+    drawIntoCanvas { c ->
+        c.saveLayer(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size), androidx.compose.ui.graphics.Paint().apply { alpha = a })
+        block()
+        c.restore()
     }
 }

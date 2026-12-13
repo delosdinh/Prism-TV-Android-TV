@@ -49,7 +49,15 @@ object AndroidCatalogue {
      * keyboard are not either (the side keyboard has the launcher's own). The compact keyboard is Kodi's own keyboard.
      * Live TV's small live picture of the focused channel is not built (the page shows the channel's picture).
      */
-    private val LATER_SETTINGS = setOf("font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card", "live_preview")
+    private val LATER_SETTINGS = setOf(
+        "font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card", "live_preview",
+        // the side menu, the bar's menu tab and Kodi's profiles are not built in the app (the bar is flat)
+        "nav_position", "more_name", "profile_ask",
+        // a title opens straight on its page here (no card first), so there is no card for a trailer to play in
+        "trailer_card", "trailer_zoom",
+        // the screensaver on Android is the launcher's (or Android's own), not Prism TV's
+        "music_saver",
+    )
 
     /**
      * The TMDb key, as the add-on keeps it (the token or the short key). Each person adds their own (Trung, 9 Dec
@@ -118,6 +126,16 @@ object AndroidCatalogue {
             "collections_url", "Collections link",
             "Empty = Kaptain’s Mega Collection. Or a link to a collection file (Nuvio’s collection format, as kaptain.stream exports it).",
             "", false, null, false,
+        ),
+        Row.Pick(
+            "trailer_mode", "Trailers on Home",
+            "On Home: what happens when you rest on a title. In the background plays its trailer behind the rows; Full screen takes over the screen; Off never starts one. These trailers come from IMDb.",
+            "off", listOf(Choice("background", "In the background"), Choice("fullscreen", "Full screen"), Choice("off", "Off")), null, true,
+        ),
+        Row.Toggle(
+            "subs_mine_only", "Only my languages",
+            "The player’s subtitle list gets what your add-ons have in your language and your second language only. Off: other languages too, yours first (each is fetched as the film starts).",
+            true, Visible.All(listOf(Cond("addon_subtitles", "true", false))), true,
         ),
         Row.Text(
             "aiometa_config", "AIOMetadata config link",

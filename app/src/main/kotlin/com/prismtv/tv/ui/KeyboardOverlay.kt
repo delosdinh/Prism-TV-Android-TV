@@ -84,7 +84,7 @@ private val PANEL_H = PAD * 2 + DIGIT_H + KEY_H * 4 + GAP * 4
 fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true) {
     val ask = kb.ask ?: return
     val look = LocalLook.current
-    val c = keyColours(look.glassLook)
+    val c = keyColours(look.keyboardGlass)
     // the glass sees the page behind it under the same darkening
     val shade = if (dim) Color.Black.copy(alpha = 0.35f) else null
     Box(Modifier.fillMaxSize().then(if (shade != null) Modifier.background(shade) else Modifier)) {
@@ -141,7 +141,7 @@ private fun KeyCap(kb: KeyboardModel, k: Key, focused: Boolean, c: KeyColours, h
     val lit = k.kind == KeyKind.SHIFT && (kb.shift || kb.capsLock)
     val fill = when {
         focused -> c.focus
-        k.kind == KeyKind.DONE -> if (LocalLook.current.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
+        k.kind == KeyKind.DONE -> if (LocalLook.current.keyboardGlass == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
         lit -> c.focus.copy(alpha = 0.7f)
         k.kind == KeyKind.CHAR || k.kind == KeyKind.SPACE -> c.key
         else -> c.function

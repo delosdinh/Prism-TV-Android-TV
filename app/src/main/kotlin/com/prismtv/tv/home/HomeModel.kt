@@ -67,10 +67,15 @@ class HomeModel(
     var hidePlot by mutableStateOf(false)
         private set
 
+    /** Bar labels (the skin's pt_nav_icons / pt_nav_notext): "text", "icons" or "both". */
+    var navStyle by mutableStateOf("text")
+        private set
+
     /** Settings changed: how Home's cards and words show follows (the rows themselves reload by the feed's stamp). */
     fun settingsChanged() {
         cardTitles = store["card_titles"].ifEmpty { "below" }
         hidePlot = store["hide_plot"] == "true"
+        navStyle = store["nav_style"].ifEmpty { "text" }
     }
 
     /**

@@ -21,7 +21,12 @@ data class LookState(
     val backdropMotion: Boolean = true,
     /** Where the launcher and the Kodi skin differ: which side each takes now. */
     val choices: DesignChoices = DesignChoices.DEFAULT,
+    /** Settings › System › Keyboard colour: a look of its own for the on-screen keyboard; null follows the glass. */
+    val keyboard: Appearance? = null,
 ) {
+    /** The keyboard's colours: Keyboard colour when one is chosen, else the glass's (the skin's PTKbLook). */
+    val keyboardGlass: GlassLook get() = keyboard?.glassLook() ?: glassLook
+
     /** Balanced counts as dark everywhere (white words). */
     val isDark: Boolean get() = appearance != Appearance.LIGHT
 
@@ -84,6 +89,12 @@ data class LookState(
                 focusSway = value("focus_sway") == "true",
                 backdropMotion = value("backdrop_motion") == "true",
                 choices = DesignChoices.of(value),
+                keyboard = when (value("keyboard_colour")) {
+                    "light" -> Appearance.LIGHT
+                    "bal" -> Appearance.BALANCED
+                    "dark" -> Appearance.DARK
+                    else -> null
+                },
             )
         }
     }

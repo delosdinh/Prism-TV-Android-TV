@@ -25,6 +25,8 @@ class Env(
     val video: @Composable (Modifier) -> Unit = {},
     /** YouTube's own player for a trailer (the box's WebView); nothing in tests and on the desktop. */
     val youtube: @Composable (YoutubeModel, Modifier) -> Unit = { _, _ -> },
+    /** Home's trailer, behind the page (the box's small player); nothing in tests and on the desktop. */
+    val trailer: @Composable (Modifier) -> Unit = {},
     /** The start-up screen's background with its travelling light (the box's picture and loop); nothing on the desktop. */
     val startUpLoop: @Composable (Modifier) -> Unit = {},
     /** The start-up screen's mark (his picture). */

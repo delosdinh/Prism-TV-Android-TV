@@ -86,6 +86,7 @@ import com.prismtv.tv.samples.SamplesModel
 import com.prismtv.tv.settings.SettingsModel
 import com.prismtv.tv.settings.StepsKind
 import java.time.LocalTime
+import kotlinx.coroutines.async
 
 /** What Prism TV asks of the box (the activity gives it; tests give a stand-in). */
 interface Platform : ControlCentreModel.Asks {
@@ -125,6 +126,9 @@ interface Platform : ControlCentreModel.Asks {
 
     /** The app's id (YouTube's player inside Prism TV names it as its address). */
     val appId: String get() = "com.prismtv.tv"
+
+    /** Home's trailer player (none in tests: nothing starts). */
+    val trailerVideo: com.prismtv.tv.home.TrailerVideo get() = com.prismtv.tv.home.NoTrailerVideo
 
     /** The box's music player (plays on with the screen elsewhere; none in tests). */
     val musicEngine: com.prismtv.core.music.MusicEngine? get() = null
@@ -1369,6 +1373,35 @@ class AppGraph(
     private fun today(): String = java.time.LocalDate.now().toString()
 
     private val trailers by lazy { com.prismtv.core.play.TrailerFinder(web?.http ?: NoWeb) }
+
+    /**
+     * Trailers on Home (Settings › Playback › Trailers): rest on a title and its trailer plays behind the page. From
+     * IMDb whatever Trailers from says (YouTube's player may not be drawn under the rows).
+     */
+    val homeTrailer = com.prismtv.tv.home.HomeTrailer(
+        store, platform.trailerVideo,
+        find = { t, done ->
+            background {
+                val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val title = showOf(t)
+                        val imdb = title.imdb.ifEmpty { feed().details(title)?.imdb.orEmpty() }
+                        if (imdb.isEmpty()) null else trailers.find(imdb, com.prismtv.core.play.Trailers.maxHeight(store["trailer_from"]))
+                    }.getOrNull()
+                }
+                done(url)
+            }
+        },
+        now = clockMs,
+    )
+
+    /** Home's trailer looks at what is in front (twice a second, and after each key). */
+    fun trailerTick() {
+        val onHome = screen == Screen.HOME && offer == null && !startingUp
+        val focused = if (home.area == com.prismtv.tv.home.HomeArea.ROWS || home.area == com.prismtv.tv.home.HomeArea.SPOTLIGHT) home.focused else null
+        val busy = player.item != null || music.player.playing || sampleTitles
+        homeTrailer.tick(focused, onHome, busy, canStart = !pop.isOpen && !keyboard.isOpen)
+    }
     private var trailerAsk = 0
 
     /**
@@ -1873,12 +1906,16 @@ class AppGraph(
         val mine = listOf(store["lang_main"].ifEmpty { "en" }, store["lang_second"]).filter { it.isNotEmpty() && it != "none" }
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val offers = AddonSubtitles.find(http, addonLinks.forStreams(), type, id, manifests, waitS = 6)
-            AddonSubtitles.pick(offers, mine).mapNotNull { o ->
-                val text = runCatching { http.get(o.url) }.getOrNull()?.takeIf { it.ok }?.body?.let(AddonSubtitles::asText)
-                    ?: return@mapNotNull null
-                val name = com.prismtv.core.sources.Languages.NAMES[o.language] ?: o.language
-                Engine.OutsideSubtitle(o.url, o.language, "$name · ${o.addon}", text, AddonSubtitles.kind(text))
-            }
+            // Only my languages (on by default); off, the other languages too, one each, fetched side by side
+            val chosen = if (store["subs_mine_only"] == "false") AddonSubtitles.pickAll(offers, mine) else AddonSubtitles.pick(offers, mine)
+            chosen.map { o ->
+                async {
+                    val text = runCatching { http.get(o.url) }.getOrNull()?.takeIf { it.ok }?.body?.let(AddonSubtitles::asText)
+                        ?: return@async null
+                    val name = com.prismtv.core.sources.Languages.NAMES[o.language] ?: o.language
+                    Engine.OutsideSubtitle(o.url, o.language, "$name · ${o.addon}", text, AddonSubtitles.kind(text))
+                }
+            }.mapNotNull { it.await() }
         }
     }
 
@@ -2304,6 +2341,7 @@ class AppGraph(
         if (music.player.playing) platform.stopHello()
         // a setting may have changed: the look follows at once (a LookState equal to the last changes nothing)
         settingsChanged()
+        trailerTick()
         settings.notice?.let {
             show(it)
             settings.notice = null
@@ -2317,7 +2355,18 @@ class AppGraph(
             Screen.TITLE -> title.onKey(k)
             Screen.SEARCH -> search.onKey(k)
             Screen.FOLDER -> folder.onKey(k)
-            Screen.HOME -> home.onKey(k)
+            Screen.HOME -> when {
+                // the trailer has the screen: any key brings Home back; Back stops a background one
+                homeTrailer.takesKeys -> {
+                    homeTrailer.stop()
+                    true
+                }
+                k == Nav.BACK && homeTrailer.playing -> {
+                    homeTrailer.stop()
+                    true
+                }
+                else -> home.onKey(k)
+            }
             Screen.SETTINGS -> settings.onKey(k)
             Screen.SAMPLES -> samples.onKey(k)
             Screen.CONTROL_CENTRE -> cc.onKey(k)

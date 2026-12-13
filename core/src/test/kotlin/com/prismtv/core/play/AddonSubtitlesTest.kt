@@ -41,6 +41,14 @@ class AddonSubtitlesTest {
     }
 
     @Test
+    fun withOnlyMyLanguagesOffTheOtherLanguagesComeAfterMineOneEach() {
+        val o = { u: String, l: String -> AddonSubtitles.Offer("https://s/$u.srt", l, "Subs") }
+        val offers = listOf(o("1", "fr"), o("2", "en"), o("3", "fr"), o("4", "de"), o("5", "vi"), o("6", ""))
+        assertEquals(listOf("en", "vi", "fr", "de"), AddonSubtitles.pickAll(offers, listOf("en", "vi")).map { it.language })
+        assertEquals(listOf("en", "fr"), AddonSubtitles.pickAll(offers, listOf("en"), more = 1).map { it.language })
+    }
+
+    @Test
     fun onlyRealSubtitlesAreKept() {
         assertNull(AddonSubtitles.asText("<html>Too many requests</html>"))
         assertNull(AddonSubtitles.asText("""{"error":"x"}"""))

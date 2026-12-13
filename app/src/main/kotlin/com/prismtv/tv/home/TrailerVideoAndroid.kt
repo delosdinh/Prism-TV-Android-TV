@@ -1,0 +1,127 @@
+package com.prismtv.tv.home
+
+import android.content.Context
+import android.graphics.Matrix
+import android.view.TextureView
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+
+/**
+ * Home's trailer player: a small ExoPlayer of its own (never the film's), made when a trailer starts and let go when
+ * it stops, drawn on a TextureView so the page's shades and rows lie over it in order. Trailers are SDR films from
+ * IMDb: a TextureView is fine for them (the film's player keeps its SurfaceView for HDR and Dolby Vision).
+ */
+@OptIn(UnstableApi::class)
+class ExoTrailerVideo(private val context: Context) : TrailerVideo {
+    private var player: ExoPlayer? by mutableStateOf(null)
+    private var drawn = false
+    private var failed = false
+    private var view: TextureView? = null
+    private var aspect = 0f
+
+    /** The whole picture, kept to its own shape (black bars as on Kodi): a TextureView stretches it otherwise. */
+    private fun fit(v: TextureView) {
+        val w = v.width.toFloat()
+        val h = v.height.toFloat()
+        if (aspect <= 0f || w <= 0f || h <= 0f) return
+        val screen = w / h
+        val m = Matrix()
+        if (aspect > screen) m.setScale(1f, screen / aspect, w / 2, h / 2) else m.setScale(aspect / screen, 1f, w / 2, h / 2)
+        v.setTransform(m)
+    }
+
+    override fun start(url: String, volume: Float) {
+        stop()
+        drawn = false
+        failed = false
+        aspect = 0f
+        val web = DefaultHttpDataSource.Factory().setUserAgent("PrismTV-Android").setAllowCrossProtocolRedirects(true)
+        val p = ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(web))
+            .build()
+        p.addListener(object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                drawn = true
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                failed = true
+            }
+
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                aspect = if (videoSize.height > 0) videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height else 0f
+                view?.let(::fit)
+            }
+        })
+        // a trailer is no reason to take the sound from anything else, nor to keep the screen from sleeping
+        p.setAudioAttributes(
+            androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+            false,
+        )
+        p.volume = volume
+        view?.let { p.setVideoTextureView(it) }
+        p.setMediaItem(MediaItem.fromUri(url))
+        p.playWhenReady = true
+        p.prepare()
+        player = p
+    }
+
+    override fun volume(v: Float) {
+        player?.volume = v
+    }
+
+    override fun stop() {
+        val p = player ?: return
+        player = null
+        p.release()
+    }
+
+    override val positionMs: Long
+        get() {
+            val p = player ?: return -1
+            return if (drawn) p.currentPosition else -1
+        }
+
+    override val over: Boolean
+        get() {
+            val p = player ?: return true
+            return failed || p.playbackState == Player.STATE_ENDED
+        }
+
+    /** The surface behind Home: the playing trailer is drawn on it, filling the screen. */
+    @Composable
+    fun Surface(modifier: Modifier) {
+        val p = player
+        AndroidView(
+            factory = { c ->
+                TextureView(c).also { t ->
+                    view = t
+                    t.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> fit(v as TextureView) }
+                }
+            },
+            modifier = modifier,
+            update = { v ->
+                p?.setVideoTextureView(v)
+                fit(v)
+            },
+            onRelease = { v ->
+                player?.clearVideoTextureView(v)
+                if (view === v) view = null
+            },
+        )
+    }
+}
