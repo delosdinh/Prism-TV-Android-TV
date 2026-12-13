@@ -71,6 +71,9 @@ class MainActivity : ComponentActivity() {
     /** The music player (the app's one, which plays on in the background). */
     private val musicEngine by lazy { com.prismtv.tv.music.ExoMusic(this) }
 
+    /** The side keyboard's microphone (made with the activity, as Android asks of its result callbacks). */
+    private val dictation = com.prismtv.tv.keyboard.Dictation(this)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideSystemBars()
@@ -158,6 +161,7 @@ class MainActivity : ComponentActivity() {
         com.prismtv.tv.music.MusicPlayback.onNext = null
         com.prismtv.tv.music.MusicPlayback.onPrevious = null
         com.prismtv.tv.music.MusicPlayback.letGo()
+        dictation.release()
         exo?.release()
         exo = null
         super.onDestroy()
@@ -275,9 +279,17 @@ class MainActivity : ComponentActivity() {
             }
             // prism.picture: the picture held behind Home (3: the test picture); -1 lets the Spotlight choose again
             // prism.type: text typed into the keyboard on show (Search's own, or the one over a page)
-            extras.getString("prism.type")?.let { t -> (if (graph.screen == Screen.SEARCH) graph.search.keys else graph.keyboard).type(t) }
+            extras.getString("prism.type")?.let { t ->
+                when {
+                    graph.screen == Screen.SEARCH && graph.search.sideMode -> graph.search.side.typeKeys(t)
+                    graph.screen == Screen.SEARCH -> graph.search.keys.type(t)
+                    else -> graph.keyboard.type(t)
+                }
+            }
             // prism.done: the keyboard's blue key (Done, or Search), as Android's keyboard sends it
-            if (extras.containsKey("prism.done")) graph.typing?.submit()
+            if (extras.containsKey("prism.done")) {
+                if (graph.screen == Screen.SEARCH && graph.search.sideMode) graph.search.side.pressSearch() else graph.typing?.submit()
+            }
             if (extras.containsKey("prism.picture")) graph.home.pinnedPicture = extras.getInt("prism.picture").takeIf { it >= 0 }
         }
     }
@@ -383,6 +395,19 @@ class MainActivity : ComponentActivity() {
         override val appId: String get() = packageName
 
         override val musicEngine: com.prismtv.core.music.MusicEngine get() = this@MainActivity.musicEngine
+
+        /** What the side keyboard learns: its own preferences file, kept on the box (backups are off for the app). */
+        override val keyboardStore: com.prismtv.core.keyboard.WordPredictor.Store by lazy {
+            val sp = getSharedPreferences("prism_keyboard", MODE_PRIVATE)
+            object : com.prismtv.core.keyboard.WordPredictor.Store {
+                override fun strings(key: String): Set<String> = sp.getStringSet(key, null)?.toSet().orEmpty()
+                override fun putStrings(key: String, value: Set<String>) = sp.edit().putStringSet(key, value).apply()
+                override fun string(key: String): String? = sp.getString(key, null)
+                override fun putString(key: String, value: String) = sp.edit().putString(key, value).apply()
+            }
+        }
+
+        override fun dictate(on: Boolean, heard: (com.prismtv.tv.keyboard.Heard) -> Unit) = dictation.dictate(on, heard)
 
         /** A trailer in the box's YouTube app (Trailers from › YouTube app): the TV app first. */
         override fun openYoutube(key: String): Boolean {

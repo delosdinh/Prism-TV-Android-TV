@@ -75,7 +75,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                             SamplesScreen(graph.samples)
                         }
                         AnimatedVisibility(graph.screen == Screen.SEARCH, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-                            SearchScreen(graph.search, home)
+                            if (graph.search.sideMode) SideSearchScreen(graph.search, home) else SearchScreen(graph.search, home)
                         }
                         AnimatedVisibility(graph.screen == Screen.FOLDER, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
                             FolderScreen(graph.folder)

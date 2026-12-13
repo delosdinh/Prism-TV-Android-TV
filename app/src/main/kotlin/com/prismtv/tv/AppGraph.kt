@@ -120,6 +120,17 @@ interface Platform : ControlCentreModel.Asks {
     /** The box's music player (plays on with the screen elsewhere; none in tests). */
     val musicEngine: com.prismtv.core.music.MusicEngine? get() = null
 
+    /** Where the side keyboard keeps what it learns (its own file on the box, in no backup; in memory in tests). */
+    val keyboardStore: com.prismtv.core.keyboard.WordPredictor.Store get() = com.prismtv.core.keyboard.WordPredictor.MemoryStore()
+
+    /**
+     * Voice typing for the side keyboard's microphone (Android's speech recogniser, through the remote's microphone):
+     * on (true) or off; what is heard goes to [heard]. Without one it says so.
+     */
+    fun dictate(on: Boolean, heard: (com.prismtv.tv.keyboard.Heard) -> Unit) {
+        if (on) heard(com.prismtv.tv.keyboard.Heard.Failed("Voice typing isn’t available on this box."))
+    }
+
     /**
      * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
      * the launcher's widgets and Spotlight read. Blocking: called off the main thread.
@@ -253,14 +264,36 @@ class AppGraph(
     )
 
     /** Search, from the bar's last tab. Back returns to Home. */
-    val search = com.prismtv.tv.search.SearchModel(
-        motion, feed = ::feed, openTitle = { openTitle(it) }, close = { screen = Screen.HOME },
+    val search: com.prismtv.tv.search.SearchModel = com.prismtv.tv.search.SearchModel(
+        motion, feed = ::feed, openTitle = { openTitle(it) }, close = { closeSearch() },
         openResults = { text, found ->
             leaving()
             folder.openResults(text, found)
             screen = Screen.FOLDER
         },
+        predictor = { wordPredictor },
+        dictate = { on -> platform.dictate(on) { h -> background { search.side.heard(h) } } },
     )
+
+    /** The side keyboard's word lists (the launcher's), read once when Search first opens. */
+    @Volatile private var wordPredictor: com.prismtv.core.keyboard.WordPredictor? = null
+    private var readingWords = false
+
+    private fun readWords() {
+        if (wordPredictor != null || readingWords) return
+        readingWords = true
+        background {
+            val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.keyboard.WordPredictor.bundled(platform.keyboardStore) }.getOrNull() }
+            wordPredictor = p
+            readingWords = false
+            if (p != null) search.side.listsReady()
+        }
+    }
+
+    private fun closeSearch() {
+        if (search.side.listening) platform.dictate(false) {}
+        screen = Screen.HOME
+    }
 
     /**
      * OK on a bar tab that is a page, not rows: Upcoming opens its calendar. The hubs not built yet in the app say so.
@@ -283,7 +316,10 @@ class AppGraph(
     }
 
     fun openSearch() {
-        search.open()
+        // Settings › Appearance › Keyboard in Search: ABC (the side keyboard) unless Android's keyboard is chosen
+        search.sideMode = store[SIDE_KEYBOARD] != "qwerty"
+        if (search.sideMode) readWords()
+        search.open(autoCorrect = store[AUTO_CORRECT] != "false", predictive = store[PREDICTIVE] != "false")
         screen = Screen.SEARCH
     }
 
@@ -444,7 +480,7 @@ class AppGraph(
     val typing: KeyboardModel?
         get() = when {
             keyboard.isOpen -> keyboard
-            screen == Screen.SEARCH && search.keys.isOpen && !search.inResults && search.suggestAt < 0 -> search.keys
+            screen == Screen.SEARCH && !search.sideMode && search.keys.isOpen && !search.inResults && search.suggestAt < 0 -> search.keys
             else -> null
         }
 
@@ -705,7 +741,8 @@ class AppGraph(
 
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
     fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen &&
-        (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.ALBUM && music.album.canHold))
+        (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.ALBUM && music.album.canHold) ||
+            (screen == Screen.SEARCH && search.sideMode && !search.inResults))
 
     /**
      * OK held (550 ms, the launcher's long press): the card's menu, as the add-on's (kodi_items.py on Home's and the
@@ -725,6 +762,7 @@ class AppGraph(
             music.album.hold()
             return true
         }
+        if (screen == Screen.SEARCH && search.hold()) return true
         val (t, page) = heldCard() ?: return false
         val state = cardState(t)
         val rows = if (page) {
@@ -1679,6 +1717,11 @@ class AppGraph(
 
     private companion object {
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
+
+        /** Settings › Appearance › Keyboard: the keyboard in Search (abc: the side keyboard), its corrections and chips. */
+        const val SIDE_KEYBOARD = "kb_layout"
+        const val AUTO_CORRECT = "kb_autocorrect"
+        const val PREDICTIVE = "kb_predictive"
 
         /** The watchlist as last read is read again after this long (watchlist.TTL). */
         const val WATCHLIST_TTL = 30L * 60 * 1000

@@ -40,12 +40,12 @@ import com.prismtv.tv.keyboard.KeyKind
 import com.prismtv.tv.keyboard.KeyboardModel
 
 /** Key and panel colours per look: the launcher's keyboard (its KeyColours), which the Kodi skin's follows. */
-private data class KeyColours(
+internal data class KeyColours(
     val panel: Color, val key: Color, val function: Color, val ink: Color, val focus: Color, val focusInk: Color,
     val field: Color, val fieldInk: Color, val clear: Boolean = false,
 )
 
-private fun keyColours(look: GlassLook): KeyColours = when (look) {
+internal fun keyColours(look: GlassLook): KeyColours = when (look) {
     GlassLook.LIGHT -> KeyColours(
         Color(0xFFD3D6DE).copy(alpha = 0.88f), Color.White, Color(0xFFF3F4F7), Color(0xFF0B0C0F), Color(0xFF1C1D22), Color.White,
         Color.White.copy(alpha = 0.86f), Color(0xFF0B0C0F),

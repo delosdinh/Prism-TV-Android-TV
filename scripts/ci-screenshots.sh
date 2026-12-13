@@ -334,8 +334,28 @@ shot "party-relay"
 fresh --es prism.action party --es prism.party setup
 sleep 1
 shot "party-setup"
-# Search (made-up titles): the keyboard, then results for what was typed, then the results focused
+# Search's side keyboard (the default; made-up titles): empty, typed with chips, a misspelling corrected, a held
+# letter's accents, then the results grid in focus
 fresh --es prism.sample on --es prism.action search
+sleep 1
+shot "search-side-empty"
+again --es prism.type "the dar"
+sleep 2
+shot "search-side-typed"
+fresh --es prism.sample on --es prism.action search
+sleep 1
+again --es prism.type "teh "
+sleep 2
+shot "search-side-corrected"
+again --es prism.keys down,hold
+sleep 1
+shot "search-side-accents"
+again --es prism.keys back,right,right,right,right,right,right
+sleep 1.5
+shot "search-side-results"
+# Search with the bottom keyboard (Keyboard in Search: Android's keyboard): the keyboard, then results for what was
+# typed, then the results focused
+fresh --es prism.sample on --es prism.set.kb_layout qwerty --es prism.action search
 shot "search-empty"
 again --es prism.type "or"
 sleep 2
@@ -347,7 +367,7 @@ again --es prism.keys up,up,up,right
 sleep 1
 shot "search-results-focus"
 # Search (the blue key): the results page, then its People tab
-fresh --es prism.sample on --es prism.action search
+fresh --es prism.sample on --es prism.set.kb_layout qwerty --es prism.action search
 again --es prism.type "or"
 sleep 2
 again --es prism.done on

@@ -108,4 +108,70 @@ class SearchTest {
         model.onKey(Nav.UP)
         assertTrue(model.inResults)
     }
+
+    /** The side keyboard (Trung, 13 Dec 2026): keys down the left, chips, results three across to the right. */
+    @Test
+    fun theSideKeyboardTypesCorrectsAndReachesTheResults() {
+        val words = com.prismtv.core.keyboard.WordPredictor.bundled(com.prismtv.core.keyboard.WordPredictor.MemoryStore())
+        val side = SearchModel(FocusMotion(), { SampleFeed }, { opened += it.title }, { closed++ }, { text, found ->
+            pages += "$text: ${found.movies.size} ${found.shows.size} ${found.people.size}"
+        }, predictor = { words })
+        side.sideMode = true
+        side.open()
+        val kb = side.side
+        fun press(label: String) {
+            // walk to the key by its place in the grid, as the remote would
+            val target = kb.rows.flatten().first { it.label == label }
+            while (kb.row != target.row) side.onKey(if (kb.row < target.row) Nav.DOWN else Nav.UP)
+            while (kb.rows[kb.row][kb.col] != target) side.onKey(Nav.RIGHT)
+            side.onKey(Nav.OK)
+        }
+        // "a" first in focus, as on Apple TV
+        assertEquals("a", kb.focusedKey?.label)
+        "teh".forEach { press(it.toString()) }
+        assertEquals("teh", side.text)
+        assertTrue(kb.chips.size >= 2)
+        press("space")
+        assertEquals("the ", side.text)        // fixed at the space
+        press("delete")
+        assertEquals("teh", side.text)         // Delete straight after puts it back
+        press("clear")
+        assertEquals("", side.text)
+        "or".forEach { press(it.toString()) }
+        runBlocking { side.search("or") }
+        assertEquals(2, side.results.size)
+        // Right from a row's last key goes across to the results; Left from their first column comes back
+        while (kb.col < kb.rows[kb.row].size - 1) side.onKey(Nav.RIGHT)
+        side.onKey(Nav.RIGHT)
+        assertTrue(side.inResults)
+        side.onKey(Nav.RIGHT)
+        side.onKey(Nav.OK)
+        assertEquals(listOf("The Orchard"), opened)
+        side.onKey(Nav.LEFT)
+        side.onKey(Nav.LEFT)
+        assertFalse(side.inResults)
+        // the blue Search key opens the results page; held, a letter offers its accents
+        press("Search")
+        assertEquals(listOf("or: 2 0 2"), pages)
+        press("e")
+        side.onKey(Nav.BACK)                    // nothing open: Back leaves
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun aHeldLetterOffersItsAccents() {
+        val side = SearchModel(FocusMotion(), { SampleFeed }, { }, { closed++ })
+        side.sideMode = true
+        side.open()
+        val kb = side.side
+        assertTrue(side.hold())                 // "a" in focus
+        assertEquals(8, kb.accents?.size)
+        side.onKey(Nav.RIGHT)
+        side.onKey(Nav.OK)
+        assertEquals("á", side.text)
+        assertTrue(side.hold())
+        side.onKey(Nav.BACK)                    // Back closes the strip, not Search
+        assertEquals(null, kb.accents)
+        assertEquals(0, closed)
+    }
 }

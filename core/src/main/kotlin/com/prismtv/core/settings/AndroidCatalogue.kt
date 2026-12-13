@@ -42,9 +42,10 @@ object AndroidCatalogue {
 
     /**
      * Settings left out for now: Inter is the only font until the owner's own font files can be loaded; YouTube's
-     * suggestions and Sound check for music are not built in the app yet.
+     * suggestions and Sound check for music are not built in the app yet; Google's word suggestions over the bottom
+     * keyboard are not either (the side keyboard has the launcher's own). The compact keyboard is Kodi's own keyboard.
      */
-    private val LATER_SETTINGS = setOf("font_family", "yt_suggest", "sound_check")
+    private val LATER_SETTINGS = setOf("font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card")
 
     /**
      * The TMDb key, as the add-on keeps it (the token or the short key). Each person adds their own (Trung, 9 Dec
@@ -78,6 +79,14 @@ object AndroidCatalogue {
                 Choice("imdb1080", "IMDb, 1080p"), Choice("imdb720", "IMDb, 720p"), Choice("imdb480", "IMDb, 480p"),
                 Choice(Trailers.YOUTUBE_HERE, "YouTube"), Choice(Trailers.YOUTUBE_APP, "YouTube app"),
             ),
+            null, true,
+        ),
+        // Search's keyboard (Trung, 13 Dec 2026: "I still prefer the side keyboard when searching"): the side keyboard
+        // by default; elsewhere (names, links, passwords) Android's keyboard types as before
+        Row.Pick(
+            "kb_layout", "Keyboard in Search",
+            "ABC: the letters in alphabetical order down the left, six across, with suggestions, auto-correction and a microphone key, and what you search for beside it; every edge wraps round. Android’s keyboard: the box’s own keyboard, as for names, links and passwords.",
+            "abc", listOf(Choice("abc", "ABC, down the side"), Choice("qwerty", "Android’s keyboard")),
             null, true,
         ),
         // the app reads no lyrics out of the song's own file (Kodi did): lyrics come from LRCLIB or not at all

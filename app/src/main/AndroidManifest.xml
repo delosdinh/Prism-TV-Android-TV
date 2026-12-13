@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- the side keyboard's microphone in Search (Android's speech recogniser, through the remote's microphone); asked
+         for at its first press. A box with no microphone still installs Prism TV. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- What only Prism TV Launcher can do (its power menu, the TV to sleep), asked by broadcast: the receiver is
          open only to apps signed with Prism TV's key. Both apps declare the permission, so the order they are
@@ -23,6 +27,13 @@
     <queries>
         <package android:name="com.prismtv.launcher" />
         <package android:name="com.prismtv.launcher.play" />
+        <!-- Android's speech recogniser and voice screen, for the side keyboard's microphone (Android 11's visibility) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
     </queries>
 
     <application

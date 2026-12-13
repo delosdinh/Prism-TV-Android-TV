@@ -11,7 +11,9 @@ import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.TmdbTrouble
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
+import com.prismtv.core.keyboard.WordPredictor
 import com.prismtv.tv.keyboard.KeyboardModel
+import com.prismtv.tv.keyboard.SideKeyboardModel
 import com.prismtv.tv.keyboard.TextAsk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,9 +39,28 @@ class SearchModel(
     private val close: () -> Unit,
     /** The results page for what was searched ("Results for ..."; Movies, TV Shows and People). */
     private val openResults: (String, Found) -> Unit = { _, _ -> },
+    /** The side keyboard's word lists, once read. */
+    predictor: () -> WordPredictor? = { null },
+    /** Voice typing on or off (the side keyboard's microphone). */
+    dictate: (Boolean) -> Unit = {},
 ) {
     /** The page's own keyboard (not the one over other pages). */
     val keys = KeyboardModel(motion)
+
+    /**
+     * The side keyboard (Settings › Appearance › Keyboard in Search: ABC, the default; Trung, 13 Dec 2026): the keys
+     * down the left, the results in a grid to their right ([sideAt]), chips for corrections and predictions.
+     */
+    val side = SideKeyboardModel(motion, predictor, dictate, toResults = ::sideToResults, search = ::page)
+
+    /** Search has the side keyboard (else the bottom keyboard, or Android's). */
+    var sideMode by mutableStateOf(false)
+
+    /** The text being searched for, from whichever keyboard types. */
+    val text: String get() = if (sideMode) side.text else keys.text
+
+    /** The words of the titles found: the side keyboard never "corrects" them. */
+    private var knownWords: Set<String> = emptySet()
 
     var results by mutableStateOf<List<Title>>(emptyList())
         private set
@@ -74,8 +95,11 @@ class SearchModel(
     var first by mutableIntStateOf(0)
         private set
 
-    fun open() {
+    fun open(autoCorrect: Boolean = true, predictive: Boolean = true) {
+        if (sideMode) side.open("", autoCorrect, predictive)
         keys.open(TextAsk("", hint = "Movies, shows and people", doneLabel = "Search", stays = true) { page() })
+        side.knows { false }
+        knownWords = emptySet()
         inResults = false
         results = emptyList()
         suggestions = emptyList()
@@ -91,8 +115,11 @@ class SearchModel(
     suspend fun search(text: String) {
         val source = feed()
         val got = withContext(Dispatchers.IO) { runCatching { source.search(text) }.getOrNull() } ?: Found.NONE
-        if (keys.text.trim() != text.trim()) return
+        if (this.text.trim() != text.trim()) return
         found = got
+        knownWords = WORD.findAll((got.titles.map { it.title } + got.people.map { it.title }).joinToString(" ").lowercase())
+            .map { it.value }.toSet()
+        side.knows { it.lowercase() in knownWords }
         results = got.titles
         searched = text
         trouble = source.trouble
@@ -110,7 +137,7 @@ class SearchModel(
 
     /** Search (the blue key): the results page for the text, once its search is done. */
     private fun page() {
-        val text = keys.text
+        val text = this.text
         if (text.isBlank()) return
         if (searched.isNotEmpty() && searched.trim() == text.trim()) openResults(text, found) else pageOnFind = true
     }
@@ -135,7 +162,78 @@ class SearchModel(
         motion.moved(0f, -1f)
     }
 
+    /** Right from the side keyboard's last key: the results take the focus (true), where they were last. */
+    private fun sideToResults(): Boolean {
+        if (results.isEmpty()) return false
+        inResults = true
+        at = at.coerceIn(0, results.size - 1)
+        motion.moved(1f, 0f)
+        return true
+    }
+
+    /** The side keyboard's page: the keys, or the results' grid (three across, Left from the first column to the keys). */
+    private fun sideKey(k: Nav): Boolean {
+        if (!inResults) {
+            if (k == Nav.BACK) {
+                if (!side.closeAccents()) close()
+                return true
+            }
+            side.onKey(k)
+            return true
+        }
+        val n = results.size
+        when (k) {
+            Nav.LEFT -> if (at % GRID == 0) {
+                inResults = false
+                motion.moved(-1f, 0f)
+            } else {
+                at--
+                motion.moved(-1f, 0f)
+            }
+            Nav.RIGHT -> if (at % GRID < GRID - 1 && at + 1 < n) {
+                at++
+                motion.moved(1f, 0f)
+            } else {
+                motion.bumped(1f, 0f)
+            }
+            Nav.UP -> if (at >= GRID) {
+                at -= GRID
+                motion.moved(0f, -1f)
+            } else {
+                motion.bumped(0f, -1f)
+            }
+            Nav.DOWN -> when {
+                at + GRID < n -> {
+                    at += GRID
+                    motion.moved(0f, 1f)
+                }
+                at / GRID < (n - 1) / GRID -> {
+                    at = n - 1
+                    motion.moved(0f, 1f)
+                }
+                else -> motion.bumped(0f, 1f)
+            }
+            Nav.BACK -> {
+                inResults = false
+                motion.moved(-1f, 0f)
+            }
+            Nav.OK -> results.getOrNull(at)?.let(openTitle)
+            else -> Unit
+        }
+        val row = at / GRID
+        first = when {
+            row < first -> row
+            row > first + GRID_ROWS - 1 -> row - GRID_ROWS + 1
+            else -> first
+        }
+        return true
+    }
+
+    /** OK held: a result's menu on the results, the side keyboard's accents on its keys. */
+    fun hold(): Boolean = sideMode && !inResults && side.hold()
+
     fun onKey(k: Nav): Boolean {
+        if (sideMode) return sideKey(k)
         if (suggestAt >= 0) {
             when (k) {
                 Nav.UP -> if (suggestAt > 0) {
@@ -230,5 +328,12 @@ class SearchModel(
     private companion object {
         /** Wide cards wholly on the screen. */
         const val FULL = 5
+
+        /** The side keyboard's results: three across, three rows wholly on the screen. */
+        const val GRID = 3
+        const val GRID_ROWS = 3
+
+        /** A word of a title (letters only), as the skin reads them. */
+        val WORD = Regex("[\\p{L}']+")
     }
 }
