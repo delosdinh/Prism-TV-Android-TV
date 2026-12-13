@@ -20,6 +20,13 @@ interface Http {
 
     /** A POST of [body] (JSON unless [headers] name another Content-Type). */
     fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): HttpAnswer = HttpAnswer(0, "")
+
+    /**
+     * A big file read as it arrives (a programme guide, a playlist), its bytes as they are: null when nothing (or no
+     * success) answered. The caller closes it. By default the whole answer of [get].
+     */
+    fun open(url: String, headers: Map<String, String> = emptyMap()): java.io.InputStream? =
+        get(url, headers).takeIf { it.ok }?.body?.byteInputStream()
 }
 
 /** [Http] on the JVM's own connection (Android's too): gzip, a short connect time, no cookies. */
@@ -27,6 +34,40 @@ class UrlHttp(private val connectMs: Int = 8_000, private val readMs: Int = 15_0
     override fun get(url: String, headers: Map<String, String>): HttpAnswer = send("GET", url, null, headers)
 
     override fun post(url: String, body: String, headers: Map<String, String>): HttpAnswer = send("POST", url, body, headers)
+
+    override fun open(url: String, headers: Map<String, String>): java.io.InputStream? {
+        val c = try {
+            URL(url).openConnection() as HttpURLConnection
+        } catch (e: IOException) {
+            return null
+        }
+        return try {
+            c.connectTimeout = connectMs
+            c.readTimeout = BIG_READ_MS
+            c.instanceFollowRedirects = true
+            c.setRequestProperty("Accept-Encoding", "gzip")
+            c.setRequestProperty("User-Agent", USER_AGENT)
+            headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+            if (c.responseCode !in 200..299) {
+                c.disconnect()
+                return null
+            }
+            val stream = c.inputStream
+            val body = if (c.contentEncoding.equals("gzip", ignoreCase = true)) GZIPInputStream(stream) else stream
+            object : java.io.FilterInputStream(body) {
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        c.disconnect()
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            c.disconnect()
+            null
+        }
+    }
 
     private fun send(method: String, url: String, body: String?, headers: Map<String, String>): HttpAnswer {
         val c = try {
@@ -64,6 +105,9 @@ class UrlHttp(private val connectMs: Int = 8_000, private val readMs: Int = 15_0
 
     companion object {
         const val USER_AGENT = "PrismTV-Android"
+
+        /** A big file may pause between parts longer than an answer would. */
+        const val BIG_READ_MS = 60_000
     }
 }
 
