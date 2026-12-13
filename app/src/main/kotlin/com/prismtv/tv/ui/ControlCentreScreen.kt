@@ -1,6 +1,20 @@
 package com.prismtv.tv.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.layout.ContentScale
+import com.prismtv.core.music.MusicWords
+import com.prismtv.tv.cc.CcNowPlaying
+import com.prismtv.tv.pictures.rememberPicture
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -89,8 +103,19 @@ private val CC_TOP = BANNER_TOP + FACE + GAP
 private val SECOND_TOP = CC_TOP + BIG + GAP
 private val CIRCLES_TOP = SECOND_TOP + ROW + GAP
 
-/** Watch Party's wide pill under the circles and their caption (the skin's circles block, 126 px, then 20 px). */
-private val PARTY_TOP = CIRCLES_TOP + 63.dp + GAP
+/** What stands under the circles and their caption (the skin's circles block, 126 px, then 20 px). */
+private val UNDER_CIRCLES = CIRCLES_TOP + 63.dp + GAP
+
+/** Now Playing's card (the skin's CC_PLAYING: 230 px tall, its buttons' row at 166 px), then Watch Party's wide pill. */
+private val NP_H = 115.dp
+private val NP_TEXT = 69.dp
+private val NP_W = CC_W - NP_TEXT - 8.dp
+private val PARTY_TOP = UNDER_CIRCLES
+private val PARTY_TOP_PLAYING = UNDER_CIRCLES + NP_H + GAP
+
+/** The card's buttons (the skin's npx_*): a symbol in the glass's ink; in focus dark on a near-white disc. */
+private val NP_DISC = Color(0xFFF6F6F8)
+private val NP_INK = Color(0xFF101014)
 
 /** The skin's colours for a thing that is on: blue; Do Not Disturb purple, Sleep Timer orange (0.99.19). */
 private val BLUE = Color(0xFF3088FF)
@@ -239,12 +264,74 @@ private fun Grid(model: ControlCentreModel, dim: Color, minute: Int) {
         Modifier.offset(CC_X, CIRCLES_TOP + CIRCLE + 4.dp).width(CC_W).alpha(if (hint != null) 1f else 0f),
         align = TextAlign.Center, shadow = true,
     )
+    val playing = model.nowPlaying
+    LaunchedEffect(playing == null) { model.cardGone() }
+    if (playing != null) NowPlayingCard(model, playing, dim)
     // Watch Party: its symbol blue and its second line the code and how many watch while a party is on
     val party = model.party
     Pill(
-        model.focus == CcItem.PARTY, CC_X, PARTY_TOP, dim, Icons.Rounded.Groups, party != null, BLUE,
-        "Watch Party", party ?: "Join with a code", width = CC_W,
+        model.focus == CcItem.PARTY, CC_X, if (playing != null) PARTY_TOP_PLAYING else PARTY_TOP, dim, Icons.Rounded.Groups,
+        party != null, BLUE, "Watch Party", party ?: "Join with a code", width = CC_W,
     )
+}
+
+/**
+ * Now Playing's card (the skin's CC_PLAYING, 1080p px / 2): the cover at the left (in focus a white edge round it, a
+ * little larger; OK opens Now Playing), "NOW PLAYING", the song and its artist, its bar and time, then Previous,
+ * Play / Pause, Stop and Next in a row under the words.
+ */
+@Composable
+private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: Color) {
+    val song = music.song
+    val ink = glassText()
+    val soft = ink.copy(alpha = 0.70f)
+    var pos by remember { mutableLongStateOf(music.positionMs) }
+    LaunchedEffect(song?.key) {
+        while (true) {
+            pos = music.positionMs
+            delay(1_000)
+        }
+    }
+    val length = music.durationMs
+    Box(Modifier.offset(CC_X, UNDER_CIRCLES).size(CC_W, NP_H).glass(RoundedCornerShape(15.dp), role = GlassRole.CONTROL, veil = dim)) {
+        val artFocused = model.focus == CcItem.NP_ART
+        val grow by animateFloatAsState(if (artFocused) 1.06f else 1f, tween(180, easing = CUBIC_OUT), label = "npArt")
+        val cover = rememberPicture(song?.art?.takeIf { it.isNotEmpty() }, 200)
+        Box(Modifier.offset(6.dp, 19.dp).size(57.dp).graphicsLayer { scaleX = grow; scaleY = grow }, contentAlignment = Alignment.Center) {
+            if (artFocused) Box(Modifier.matchParentSize().clip(RoundedCornerShape(7.dp)).background(Color.White))
+            Box(Modifier.size(51.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF262A35)), contentAlignment = Alignment.Center) {
+                if (cover != null) Image(cover, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                else PIcon(Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
+            }
+        }
+        PText("NOW PLAYING", 12.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 8.dp).width(NP_W).height(14.dp))
+        PText(song?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, ink, Modifier.offset(NP_TEXT, 22.dp).width(NP_W).height(18.dp))
+        PText(song?.artist.orEmpty(), 13.5.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 40.dp).width(NP_W).height(15.dp))
+        val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
+        val bar = RoundedCornerShape(50)
+        Box(Modifier.offset(NP_TEXT, 59.dp).size(NP_W, 3.dp).clip(bar).background(ink.copy(alpha = 0.25f))) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(bar).background(ink))
+        }
+        val time = MusicWords.length((pos / 1000).toInt()).ifEmpty { "0:00" } +
+            (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
+        PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
+        Row(Modifier.offset(NP_TEXT, 83.dp).height(24.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            CardButton(Icons.Rounded.SkipPrevious, model.focus == CcItem.NP_PREV, ink)
+            CardButton(if (music.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, model.focus == CcItem.NP_PLAY, ink)
+            CardButton(Icons.Rounded.Stop, model.focus == CcItem.NP_STOP, ink)
+            CardButton(Icons.Rounded.SkipNext, model.focus == CcItem.NP_NEXT, ink)
+        }
+    }
+}
+
+/** A button of Now Playing's card: 24 dp, its symbol 10 dp (the skin's 48 px picture, a 40-of-96 symbol). */
+@Composable
+private fun CardButton(icon: ImageVector, focused: Boolean, ink: Color) {
+    val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "npButton")
+    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+        if (lit > 0.01f) Box(Modifier.matchParentSize().alpha(lit).clip(CircleShape).background(NP_DISC))
+        PIcon(icon, if (focused) NP_INK else ink, 12.dp)
+    }
 }
 
 /** Dark words on the bright focus, the glass's ink at rest. */

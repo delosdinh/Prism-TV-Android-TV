@@ -1385,6 +1385,20 @@ class AppGraph(
         watchParty = { party.join(done = { if (screen == Screen.CONTROL_CENTRE) screen = Screen.HOME }) },
         partyLine = { party.pillLine },
         refreshRows = ::refreshRows,
+        music = object : com.prismtv.tv.cc.CcNowPlaying {
+            override val song get() = music.player.now
+            override val playing get() = music.player.playing || music.player.loading
+            override val positionMs get() = music.player.positionMs
+            override val durationMs get() = music.player.durationMs
+            override fun previous() = music.player.previous()
+            override fun toggle() = music.player.toggle()
+            override fun stop() = music.player.stop()
+            override fun next() = music.player.next()
+            override fun open() {
+                screen = Screen.HOME
+                music.openNowPlaying()
+            }
+        },
     )
 
     /**

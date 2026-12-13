@@ -252,6 +252,14 @@ for page in nowplaying lyrics queue; do
   sleep 6
   shot "music-$page"
 done
+# the music plays on: the Control Centre's Now Playing card (a button in focus, then the cover)
+again --es prism.action cc
+again --es prism.keys down,down,down
+sleep 0.8
+shot "cc-nowplaying"
+again --es prism.keys left
+sleep 0.6
+shot "cc-nowplaying-cover"
 # The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
 fresh --es prism.sample on --es prism.action sources
 sleep 1.5

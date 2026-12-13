@@ -3,7 +3,10 @@ package com.prismtv.tv
 import com.prismtv.core.settings.MemoryBackend
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
+import com.prismtv.core.music.MusicItem
+import com.prismtv.core.music.MusicKind
 import com.prismtv.tv.cc.CcItem
+import com.prismtv.tv.cc.CcNowPlaying
 import com.prismtv.tv.cc.ControlCentreModel
 import com.prismtv.tv.cc.NetState
 import org.junit.Assert.assertEquals
@@ -121,5 +124,57 @@ class ControlCentreModelTest {
         repeat(ControlCentreModel.SLEEP_STEPS.size) { keys(Nav.OK) }
         assertEquals(0, model.sleepMinutes)
         assertEquals(0L, model.sleepEnds)
+    }
+
+    private class FakeMusic : CcNowPlaying {
+        override var song: MusicItem? = MusicItem("catalog", MusicKind.TRACK, "1", title = "Song", artist = "Artist")
+        override var playing = true
+        override val positionMs = 30_000L
+        override val durationMs = 200_000L
+        val did = mutableListOf<String>()
+        override fun previous() { did += "previous" }
+        override fun toggle() { did += "toggle"; playing = !playing }
+        override fun stop() { did += "stop"; song = null }
+        override fun next() { did += "next" }
+        override fun open() { did += "open" }
+    }
+
+    @Test
+    fun nowPlayingCardStandsBetweenTheCirclesAndWatchParty() {
+        val music = FakeMusic()
+        val m = ControlCentreModel(store, FocusMotion(), asks, { said += it }, { closed++ }, { settings++ }, music = music)
+        fun k(vararg ks: Nav) = ks.forEach { m.onKey(it) }
+        m.open()
+        k(Nav.DOWN, Nav.DOWN)               // Power, Phone, the first circle
+        assertEquals(CcItem.REFRESH, m.focus)
+        k(Nav.DOWN)                         // the card's first button (the skin's grouplist starts there)
+        assertEquals(CcItem.NP_PREV, m.focus)
+        k(Nav.LEFT)                         // the row goes round through the cover
+        assertEquals(CcItem.NP_ART, m.focus)
+        k(Nav.LEFT)
+        assertEquals(CcItem.NP_NEXT, m.focus)
+        k(Nav.LEFT, Nav.LEFT)
+        assertEquals(CcItem.NP_PLAY, m.focus)
+        k(Nav.OK)
+        assertEquals(listOf("toggle"), music.did)
+        k(Nav.DOWN)                         // Watch Party; Up comes back to the button last in focus
+        assertEquals(CcItem.PARTY, m.focus)
+        k(Nav.UP)
+        assertEquals(CcItem.NP_PLAY, m.focus)
+        k(Nav.UP)
+        assertEquals(CcItem.REFRESH, m.focus)
+        k(Nav.DOWN, Nav.LEFT, Nav.LEFT)     // back on Play / Pause, then the cover: OK opens Now Playing
+        assertEquals(CcItem.NP_ART, m.focus)
+        k(Nav.OK)
+        assertEquals("open", music.did.last())
+        k(Nav.RIGHT, Nav.RIGHT, Nav.RIGHT)  // Stop: the card goes, the first circle takes the focus
+        assertEquals(CcItem.NP_STOP, m.focus)
+        k(Nav.OK)
+        assertEquals("stop", music.did.last())
+        assertEquals(CcItem.REFRESH, m.focus)
+        k(Nav.DOWN)                         // no card: straight to Watch Party, and Up to the first circle
+        assertEquals(CcItem.PARTY, m.focus)
+        k(Nav.UP)
+        assertEquals(CcItem.REFRESH, m.focus)
     }
 }

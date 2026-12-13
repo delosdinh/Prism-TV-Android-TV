@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.prismtv.core.music.MusicItem
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
@@ -36,10 +37,35 @@ enum class CcItem {
     /** The four circles: refresh, interface sounds, the screensaver, Android's settings. */
     REFRESH, SOUNDS, SAVER, ANDROID,
 
+    /**
+     * Now Playing's card under the circles while music plays (the skin's CC_PLAYING, 0.99.66 and 0.99.73): the cover
+     * (OK opens Now Playing), then Previous, Play / Pause, Stop and Next in a row under the song's words and its bar.
+     */
+    NP_ART, NP_PREV, NP_PLAY, NP_STOP, NP_NEXT,
+
     /** Watch Party, a wide pill under the circles (the skin's 9247: join with a code, or the party's page). */
     PARTY;
 
     val circle: Boolean get() = this == REFRESH || this == SOUNDS || this == SAVER || this == ANDROID
+
+    /** Part of Now Playing's card. */
+    val onCard: Boolean get() = this == NP_ART || this == NP_PREV || this == NP_PLAY || this == NP_STOP || this == NP_NEXT
+}
+
+/** What the Control Centre's Now Playing card shows and does: the music playing (the app has no video under it). */
+interface CcNowPlaying {
+    /** The song playing; null: nothing plays and no card shows. */
+    val song: MusicItem?
+    val playing: Boolean
+    val positionMs: Long
+    val durationMs: Long
+    fun previous()
+    fun toggle()
+    fun stop()
+    fun next()
+
+    /** OK on the cover: the Control Centre closes and Now Playing opens. */
+    fun open()
 }
 
 /**
@@ -61,6 +87,8 @@ class ControlCentreModel(
     private val partyLine: () -> String? = { null },
     /** The first circle: every row loads again now (actions.refresh_rows). */
     private val refreshRows: () -> Unit = {},
+    /** The music playing, for Now Playing's card (null: no card). */
+    private val music: CcNowPlaying? = null,
 ) {
     /** What the Control Centre asks of the box. */
     interface Asks {
@@ -96,10 +124,22 @@ class ControlCentreModel(
     val party: String? get() = partyLine()
     val sounds: Boolean get() = store.bool(SOUNDS_ID)
 
+    /** Now Playing's card: what plays, or null while nothing does. */
+    val nowPlaying: CcNowPlaying? get() = music?.takeIf { it.song != null }
+
+    /** The card's button last in focus (the skin's grouplist 9260 keeps it); Previous at first. */
+    private var lastButton = CcItem.NP_PREV
+
     /** Opened from the bar or the capsule: Power in focus, the network looked at afresh. */
     fun open() {
         focus = CcItem.POWER
+        lastButton = CcItem.NP_PREV
         refreshNetwork()
+    }
+
+    /** The music stopped while the card was in focus: the first circle, the control above it, takes the focus. */
+    fun cardGone() {
+        if (focus.onCard && nowPlaying == null) focus = CcItem.REFRESH
     }
 
     fun refreshNetwork() {
@@ -123,9 +163,14 @@ class ControlCentreModel(
     fun onKey(k: Nav): Boolean {
         when (k) {
             Nav.BACK, Nav.MENU -> close()
-            Nav.OK -> press(focus)
+            Nav.OK -> {
+                cardGone()
+                press(focus)
+            }
             Nav.UP, Nav.DOWN, Nav.LEFT, Nav.RIGHT -> {
-                val to = next(focus, k)
+                cardGone()
+                val to = next(focus, k, nowPlaying != null, lastButton)
+                if (to.onCard && to != CcItem.NP_ART) lastButton = to
                 val (dx, dy) = when (k) {
                     Nav.UP -> 0f to -1f
                     Nav.DOWN -> 0f to 1f
@@ -168,6 +213,14 @@ class ControlCentreModel(
             }
             CcItem.ANDROID -> if (!ask.openAndroidSettings()) say("Android’s settings didn’t open.")
             CcItem.PARTY -> watchParty()
+            CcItem.NP_ART -> music?.open()
+            CcItem.NP_PREV -> music?.previous()
+            CcItem.NP_PLAY -> music?.toggle()
+            CcItem.NP_STOP -> {
+                music?.stop()
+                cardGone()
+            }
+            CcItem.NP_NEXT -> music?.next()
         }
     }
 
@@ -189,13 +242,19 @@ class ControlCentreModel(
 
         private val CIRCLES = listOf(CcItem.REFRESH, CcItem.SOUNDS, CcItem.SAVER, CcItem.ANDROID)
 
+        /** Now Playing's row as it goes round: the cover, then the four buttons. */
+        private val CARD_ROW = listOf(CcItem.NP_ART, CcItem.NP_PREV, CcItem.NP_PLAY, CcItem.NP_STOP, CcItem.NP_NEXT)
+
         /**
          * Where a key goes from [from] (gen_skin's onup / ondown / onleft / onright and CC_RING): the rows go round
          * on Left and Right; Down from Phone goes to the first circle and from Sleep Timer to the third (0.99.44); Up
          * from the two left circles to Phone, from the two right ones to Sleep Timer; Down from a circle to Watch Party,
-         * Up from it to the first circle.
+         * Up from it to the first circle. While music plays ([card]) Now Playing's card stands between them: Down from a
+         * circle and Up from Watch Party go to its button last in focus ([button]); its row goes round from the cover
+         * to the last button and back; Up from it is the first circle, Down Watch Party (the skin's weather is not in
+         * the app).
          */
-        fun next(from: CcItem, k: Nav): CcItem = when (from) {
+        fun next(from: CcItem, k: Nav, card: Boolean = false, button: CcItem = CcItem.NP_PREV): CcItem = when (from) {
             CcItem.SETTINGS -> when (k) {
                 Nav.LEFT, Nav.RIGHT -> CcItem.PROFILE
                 Nav.DOWN -> CcItem.NETWORK
@@ -237,8 +296,18 @@ class ControlCentreModel(
                 else -> from
             }
             CcItem.PARTY -> when (k) {
-                Nav.UP -> CcItem.REFRESH
+                Nav.UP -> if (card) button else CcItem.REFRESH
                 else -> from
+            }
+            CcItem.NP_ART, CcItem.NP_PREV, CcItem.NP_PLAY, CcItem.NP_STOP, CcItem.NP_NEXT -> {
+                val i = CARD_ROW.indexOf(from)
+                when (k) {
+                    Nav.LEFT -> CARD_ROW[(i + CARD_ROW.size - 1) % CARD_ROW.size]
+                    Nav.RIGHT -> CARD_ROW[(i + 1) % CARD_ROW.size]
+                    Nav.UP -> CcItem.REFRESH
+                    Nav.DOWN -> CcItem.PARTY
+                    else -> from
+                }
             }
             else -> {
                 val i = CIRCLES.indexOf(from)
@@ -246,7 +315,7 @@ class ControlCentreModel(
                     Nav.LEFT -> CIRCLES[(i + CIRCLES.size - 1) % CIRCLES.size]
                     Nav.RIGHT -> CIRCLES[(i + 1) % CIRCLES.size]
                     Nav.UP -> if (i < 2) CcItem.PHONE else CcItem.SLEEP
-                    Nav.DOWN -> CcItem.PARTY
+                    Nav.DOWN -> if (card) button else CcItem.PARTY
                     else -> from
                 }
             }
