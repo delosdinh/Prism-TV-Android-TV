@@ -300,7 +300,7 @@ robolectric-android15 = { group = "org.robolectric", name = "android-all-instrum
    approach. However, you may simply not be aware that this situation happens,
    and that is what this lint check helps find.
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:114: Warning: Modifier factory functions should be extensions on Modifier [ModifierFactoryExtensionFunction from androidx.compose.ui]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:129: Warning: Modifier factory functions should be extensions on Modifier [ModifierFactoryExtensionFunction from androidx.compose.ui]
 internal fun spotOf(focused: Boolean, high: Dp): Modifier {
              ~~~~~~
 
@@ -462,10 +462,10 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/FolderScreen.kt:118: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
                                 ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:89: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:100: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(x = LIST_X + CARD_X + scroll, y = 33.dp)) {
                      ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:102: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:117: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                     Modifier.offset(x = size.step * i + shift), size, captions,
                              ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:153: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
@@ -519,10 +519,10 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/SideSearchScreen.kt:310: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
             Box(Modifier.offset(RESULTS_X, RESULTS_Y + scroll)) {
                          ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/SideSearchScreen.kt:320: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/SideSearchScreen.kt:325: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                     PText(t.title, 12.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.85f), Modifier.offset(x, y + 91.dp + drop).width(150.dp))
                                                                                                                     ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/SideSearchScreen.kt:322: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/SideSearchScreen.kt:327: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                     PText(listOfNotNull(t.year?.toString(), kind).joinToString("  ·  "), 9.sp, FontWeight.SemiBold, soft, Modifier.offset(x, y + 107.dp + drop).width(150.dp))
                                                                                                                                    ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:128: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
