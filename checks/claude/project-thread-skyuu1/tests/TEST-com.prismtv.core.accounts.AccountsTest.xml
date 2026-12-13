@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.accounts.AccountsTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:16:39.930Z" hostname="runnervm5g69j" time="0.154">
+<testsuite name="com.prismtv.core.accounts.AccountsTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:33:48.643Z" hostname="runnervm5g69j" time="0.362">
   <properties/>
-  <testcase name="traktSignsInWithTheirOwnAppIdAndAWaitingCode" classname="com.prismtv.core.accounts.AccountsTest" time="0.074"/>
-  <testcase name="aQrCodeHoldsTheLink" classname="com.prismtv.core.accounts.AccountsTest" time="0.033"/>
-  <testcase name="theSyncLineSaysWhereProgressComesFromAndGoes" classname="com.prismtv.core.accounts.AccountsTest" time="0.01"/>
-  <testcase name="aJellyfinServerSignsInByQuickConnectAndKeepsNoPassword" classname="com.prismtv.core.accounts.AccountsTest" time="0.017"/>
-  <testcase name="nuvioWaitsForAKeyAndReadsItsTokensClaims" classname="com.prismtv.core.accounts.AccountsTest" time="0.004"/>
-  <testcase name="simklsDeviceSignInAsksToWriteAndReadsItsErrors" classname="com.prismtv.core.accounts.AccountsTest" time="0.004"/>
-  <testcase name="simklFallsBackToThePinForAnOlderApp" classname="com.prismtv.core.accounts.AccountsTest" time="0.007"/>
-  <testcase name="plexKeepsOneDeviceIdAndStremioMakesASessionOfItsOwn" classname="com.prismtv.core.accounts.AccountsTest" time="0.001"/>
+  <testcase name="traktSignsInWithTheirOwnAppIdAndAWaitingCode" classname="com.prismtv.core.accounts.AccountsTest" time="0.135"/>
+  <testcase name="aQrCodeHoldsTheLink" classname="com.prismtv.core.accounts.AccountsTest" time="0.083"/>
+  <testcase name="theSyncLineSaysWhereProgressComesFromAndGoes" classname="com.prismtv.core.accounts.AccountsTest" time="0.048"/>
+  <testcase name="aJellyfinServerSignsInByQuickConnectAndKeepsNoPassword" classname="com.prismtv.core.accounts.AccountsTest" time="0.046"/>
+  <testcase name="nuvioWaitsForAKeyAndReadsItsTokensClaims" classname="com.prismtv.core.accounts.AccountsTest" time="0.011"/>
+  <testcase name="simklsDeviceSignInAsksToWriteAndReadsItsErrors" classname="com.prismtv.core.accounts.AccountsTest" time="0.007"/>
+  <testcase name="simklFallsBackToThePinForAnOlderApp" classname="com.prismtv.core.accounts.AccountsTest" time="0.011"/>
+  <testcase name="plexKeepsOneDeviceIdAndStremioMakesASessionOfItsOwn" classname="com.prismtv.core.accounts.AccountsTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
