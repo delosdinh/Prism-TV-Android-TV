@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.keyboard.SideKeyboardTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-13T10:43:07.533Z" hostname="runnervm5g69j" time="0.518">
+<testsuite name="com.prismtv.core.keyboard.SideKeyboardTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-13T11:32:55.525Z" hostname="runnervm5g69j" time="0.678">
   <properties/>
-  <testcase name="theGridHasTheSkinsShape" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.116"/>
-  <testcase name="chipsOfferTheWordTheFixAndCompletions" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.061"/>
-  <testcase name="clearThenDeleteGivesTheTextBack" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.048"/>
-  <testcase name="aTitleWordIsNotCorrectedUnlessTheFixIsCommon" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.065"/>
-  <testcase name="aSlipIsFixedAtASpaceAndDeletePutsItBack" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.079"/>
-  <testcase name="theLauncherListsAreBundled" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.071"/>
-  <testcase name="doubleSpaceIsAFullStopAndVoiceIsTyped" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.068"/>
+  <testcase name="theGridHasTheSkinsShape" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.169"/>
+  <testcase name="chipsOfferTheWordTheFixAndCompletions" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.112"/>
+  <testcase name="clearThenDeleteGivesTheTextBack" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.082"/>
+  <testcase name="aTitleWordIsNotCorrectedUnlessTheFixIsCommon" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.117"/>
+  <testcase name="aSlipIsFixedAtASpaceAndDeletePutsItBack" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.068"/>
+  <testcase name="theLauncherListsAreBundled" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.061"/>
+  <testcase name="doubleSpaceIsAFullStopAndVoiceIsTyped" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.066"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
