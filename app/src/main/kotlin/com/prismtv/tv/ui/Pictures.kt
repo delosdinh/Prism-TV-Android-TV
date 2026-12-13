@@ -70,14 +70,15 @@ fun DrawScope.drawPicture(picture: ImageBitmap, rect: Rect, alpha: Float = 1f) {
  * darker side under the Spotlight's words and a darker foot. (Build step 1: an approximation of the skin's, to be
  * matched with the real Home.)
  */
-fun DrawScope.homeShades(page: Size) {
+fun DrawScope.homeShades(page: Size, strength: Float = 1f) {
+    if (strength <= 0.001f) return
     val top = page.height * 0.30f
-    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.34f), Color.Transparent), startY = 0f, endY = top), size = Size(page.width, top))
+    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.34f * strength), Color.Transparent), startY = 0f, endY = top), size = Size(page.width, top))
     val side = page.width * 0.66f
-    drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), startX = 0f, endX = side), size = Size(side, page.height))
+    drawRect(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = 0.55f * strength), Color.Transparent), startX = 0f, endX = side), size = Size(side, page.height))
     val foot = page.height * 0.45f
     drawRect(
-        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)), startY = page.height - foot, endY = page.height),
+        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f * strength)), startY = page.height - foot, endY = page.height),
         topLeft = Offset(0f, page.height - foot),
         size = Size(page.width, foot),
     )

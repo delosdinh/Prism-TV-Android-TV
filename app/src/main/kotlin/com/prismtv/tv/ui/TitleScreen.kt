@@ -55,6 +55,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -100,6 +101,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 // The add-on's title page halved into dp (prismtv-title.xml): the words 55 in; the logo's box 105 down (300 x 85),
 // the facts 202, the synopsis 253 (400 wide), the crew 335, the buttons 366 (36 high; Play a pill, the rest round);
@@ -224,7 +226,9 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
                     val parallaxPx = with(LocalDensity.current) { PARALLAX.toPx() } / STAGE
                     PicturePage(
                         backdrop, picture, moving = look.backdropMotion && !look.lite && !model.canStage,
-                        shades = { homeShades(Size(it.width, it.height * shadeTo)) },
+                        // (as the stage slides along, a card's shades come with it to the middle and go as it leaves:
+                        // the card going away had lost its shades in one frame)
+                        shades = { homeShades(Size(it.width, it.height * shadeTo), 1f - abs(slide.value).coerceAtMost(1f)) },
                         pictureAlpha = pictureShown,
                         // on the stage a new title's picture comes with its card, at once; as the cards slide the
                         // picture moves a little slower than its card (the Apple TV app's parallax)
@@ -313,6 +317,8 @@ private fun StageSides(sides: Pair<Title?, Title?>, slide: Float, shown: Float, 
                 // the parallax: the picture lags its card by its place from the middle
                 val pan = -(n + slide) * PARALLAX.toPx()
                 drawPicture(pic, coverRect(IntSize(pic.width, pic.height), box.size, 1.04f).panned(pan, box.size).translate(box.topLeft))
+                // the card leaving the middle keeps its shades as it goes, fading as it reaches its side
+                translate(box.left, box.top) { homeShades(box.size, 1f - abs(n + slide).coerceAtMost(1f)) }
             }
         }
     }
