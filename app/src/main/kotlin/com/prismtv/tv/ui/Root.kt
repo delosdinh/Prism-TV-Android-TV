@@ -103,6 +103,10 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         AnimatedVisibility(graph.screen == Screen.PHOTOS, enter = fadeIn(tween(280)), exit = fadeOut(tween(200))) {
                             PhotosScreen(graph.photosPage)
                         }
+                        // Viewing stats (the add-on's stats page: it fades in 260 ms and out 200 ms)
+                        AnimatedVisibility(graph.screen == Screen.STATS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+                            StatsScreen(graph.stats)
+                        }
                         AnimatedVisibility(graph.screen == Screen.PARTY && !graph.partyOverPlayer, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                             PartyScreen(graph.party, home)
                         }

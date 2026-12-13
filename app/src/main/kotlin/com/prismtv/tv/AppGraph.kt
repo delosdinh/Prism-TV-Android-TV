@@ -748,6 +748,49 @@ class AppGraph(
         openPhotos()
     }
 
+    // ------------------------------------------------------------------------------------------- viewing stats
+
+    /** Debug builds (CI's pictures, `prism.action stats`): made-up stats instead of the watch history's. */
+    var sampleStats = false
+
+    /** Settings › Viewing stats (the add-on's stats page): Back returns to Settings. */
+    val stats = com.prismtv.tv.stats.StatsModel(
+        motion,
+        compute = { viewingStats() },
+        close = { screen = Screen.SETTINGS },
+        background = background,
+        clock = clockMs,
+    )
+
+    fun openStats() {
+        stats.open()
+        screen = Screen.STATS
+    }
+
+    /** Debug builds (CI's pictures): the stats page with made-up numbers. */
+    fun openSampleStats() {
+        sampleStats = true
+        openStats()
+    }
+
+    /**
+     * The stats from the main sync source's watch history (the add-on's stats.compute): genres, run times and people
+     * from TMDb for the most-watched shows and the latest films; without a TMDb key only the counts and times.
+     */
+    private suspend fun viewingStats(): com.prismtv.core.sync.ViewingStats? {
+        if (sampleStats) return com.prismtv.core.sync.SampleStats.stats()
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.prismtv.core.sync.Stats.compute(watchData.watched(), watchData.source.orEmpty(), details = { kind, ids -> statsDetails(kind, ids) })
+        }
+    }
+
+    private suspend fun statsDetails(kind: Kind, ids: Map<String, String>): Title? {
+        val b = browse ?: return null
+        if (tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return null
+        val id = ids["tmdb"]?.toIntOrNull() ?: ids["imdb"]?.let { tmdb?.findImdb(it) }?.takeIf { it.first == kind }?.second ?: return null
+        return b.details(kind, id)
+    }
+
     private val worker = object : Worker {
         override fun launch(block: suspend Worker.() -> Unit) = background { block() }
         override suspend fun <T> io(job: () -> T): T = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { job() }
@@ -1763,6 +1806,7 @@ class AppGraph(
         show("Refreshing the rows…")
         mediaServers.forget()
         photos.forget()
+        stats.forget()
         background {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { watchData.refresh(force = true) } }
             refreshWatchlist(force = true)
@@ -1850,6 +1894,7 @@ class AppGraph(
         Screen.PARTY -> listOf(party.which, party.at)
         Screen.LIVE -> with(live) { listOf(area, railAt, catAt, chanAt, cursor, gridShift, schedAt) }
         Screen.PHOTOS -> with(photosPage) { listOf(area, tabAt, at, viewing, viewAt) }
+        Screen.STATS -> listOf(stats.at)
         else -> emptyList()
     }
 
@@ -2043,6 +2088,7 @@ class AppGraph(
             Screen.UPCOMING -> upcoming.onKey(k)
             Screen.LIVE -> live.onKey(k)
             Screen.PHOTOS -> photosPage.onKey(k)
+            Screen.STATS -> stats.onKey(k)
             Screen.EDIT_HOME -> editHome.onKey(k)
             Screen.YOUTUBE -> youtube.onKey(k)
             Screen.MUSIC -> music.page.onKey(k)
@@ -2069,6 +2115,7 @@ class AppGraph(
             if (!first) {
                 mediaServers.forget()
                 photos.forget()
+                stats.forget()
                 background { home.refresh() }
             }
         }
@@ -2134,6 +2181,10 @@ class AppGraph(
         }
         "music_clear_history" -> {
             music.askClearHistory()
+            true
+        }
+        "stats" -> {
+            openStats()
             true
         }
         else -> false

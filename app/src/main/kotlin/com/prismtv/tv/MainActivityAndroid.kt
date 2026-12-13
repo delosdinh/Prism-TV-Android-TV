@@ -286,6 +286,8 @@ class MainActivity : ComponentActivity() {
             "live" -> if (BuildConfig.DEBUG) graph.openSampleLive()
             // the Photos page with made-up photos (debug builds: CI has no media servers)
             "photos" -> if (BuildConfig.DEBUG) graph.openSamplePhotos()
+            // the viewing stats page with made-up numbers (debug builds: CI has no watch history)
+            "stats" -> if (BuildConfig.DEBUG) graph.openSampleStats()
         }
         if (BuildConfig.DEBUG) {
             // prism.keys: keys in order; "hold" is OK held (a card's menu)

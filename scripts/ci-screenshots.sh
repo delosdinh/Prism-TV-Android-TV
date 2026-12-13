@@ -271,6 +271,16 @@ shot "photos-view"
 again --es prism.keys back,up,up,right
 sleep 1
 shot "photos-albums"
+# Viewing stats (made-up numbers: CI has no watch history): its three pages, turned with Right
+fresh --es prism.action stats
+sleep 1.5
+shot "stats-1"
+again --es prism.keys right
+sleep 0.8
+shot "stats-2"
+again --es prism.keys right
+sleep 0.8
+shot "stats-3"
 # The Music hub (made-up music: CI has no music sources): Listen Now in Dark and Light, a card in focus, its menu,
 # Albums as a grid, an album, Now Playing, its Lyrics and Up Next
 for look in dark:dark light:light; do
