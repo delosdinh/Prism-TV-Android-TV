@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.SurroundTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T13:19:20.986Z" hostname="runnervm5g69j" time="0.007">
+<testsuite name="com.prismtv.core.play.SurroundTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:16:42.026Z" hostname="runnervm5g69j" time="0.005">
   <properties/>
-  <testcase name="everyFormatGoesAsItIsByDefault" classname="com.prismtv.core.play.SurroundTest" time="0.006"/>
-  <testcase name="onlyTheFormatsTheHdmiTakesAreListed" classname="com.prismtv.core.play.SurroundTest" time="0.001"/>
+  <testcase name="everyFormatGoesAsItIsByDefault" classname="com.prismtv.core.play.SurroundTest" time="0.005"/>
+  <testcase name="onlyTheFormatsTheHdmiTakesAreListed" classname="com.prismtv.core.play.SurroundTest" time="0.0"/>
   <testcase name="aFormatSwitchedOffIsDecodedAndTheBuildChanges" classname="com.prismtv.core.play.SurroundTest" time="0.0"/>
   <testcase name="theMenuHasASwitchPerFormatWithItsDefault" classname="com.prismtv.core.play.SurroundTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.LiveModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-13T13:19:49.970Z" hostname="runnervm5g69j" time="0.047">
+<testsuite name="com.prismtv.tv.LiveModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:17:41.157Z" hostname="runnervm5g69j" time="0.028">
   <properties/>
-  <testcase name="opensOnTheChannelsWithAGuide" classname="com.prismtv.tv.LiveModelTest" time="0.02"/>
-  <testcase name="walkingTheTimeline" classname="com.prismtv.tv.LiveModelTest" time="0.006"/>
-  <testcase name="theSeriesPageListsTheAddonsSeriesAndTheirEpisodes" classname="com.prismtv.tv.LiveModelTest" time="0.015"/>
-  <testcase name="favouritesRecentlyWatchedAndWhatsOn" classname="com.prismtv.tv.LiveModelTest" time="0.005"/>
-  <testcase name="noChannelsPointsToAddSources" classname="com.prismtv.tv.LiveModelTest" time="0.001"/>
+  <testcase name="opensOnTheChannelsWithAGuide" classname="com.prismtv.tv.LiveModelTest" time="0.011"/>
+  <testcase name="walkingTheTimeline" classname="com.prismtv.tv.LiveModelTest" time="0.002"/>
+  <testcase name="theSeriesPageListsTheAddonsSeriesAndTheirEpisodes" classname="com.prismtv.tv.LiveModelTest" time="0.012"/>
+  <testcase name="favouritesRecentlyWatchedAndWhatsOn" classname="com.prismtv.tv.LiveModelTest" time="0.003"/>
+  <testcase name="noChannelsPointsToAddSources" classname="com.prismtv.tv.LiveModelTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
