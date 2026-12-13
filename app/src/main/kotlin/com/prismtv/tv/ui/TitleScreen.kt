@@ -42,6 +42,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -296,6 +298,33 @@ private fun GrowingCard(picture: ImageBitmap?, from: Rect, t: Float) {
 }
 
 private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
+
+// gen_pages.SHRINK: the page goes first, the picture starts back 90 ms later and takes 430 ms (cubic in-out)
+private const val SHRINK_WAIT = 90L
+private const val SHRINK_MS = 430
+private val ShrinkEase = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+
+/**
+ * The card leaving the stage (Up or Back): the surround and the words go at once, so the row shows, and the card's
+ * picture shrinks back into the card in focus (the skin's shrink_effect; "the grey should go first so the hub shows
+ * while it shrinks"). After Left / Right that is the card the stage ended on: the row followed it.
+ */
+@Composable
+fun StageShrink(model: TitleModel) {
+    val t = model.shrinkFrom ?: return
+    val tick = model.shrinkTick
+    val picture = rememberPicture(t.fanart.ifEmpty { t.landscape }, 1920)
+    val spot = LocalCardSpot.current ?: return
+    val run = remember(tick) { Animatable(1f) }
+    var done by remember(tick) { mutableStateOf(false) }
+    LaunchedEffect(tick) {
+        delay(SHRINK_WAIT)
+        run.animateTo(0f, tween(SHRINK_MS, easing = ShrinkEase))
+        done = true
+    }
+    if (done || picture == null || spot.w <= 0f) return
+    GrowingCard(picture, Rect(spot.x, spot.y, spot.x + spot.w, spot.y + spot.h), run.value)
+}
 
 @Composable
 private fun TitleWords(t: Title, model: TitleModel) {

@@ -141,8 +141,13 @@ class TitleModelTest {
         assertEquals(TitlePart.BUTTONS, model.part)
         keys(Nav.BACK)
         assertTrue(model.staged)
+        val onStage = model.title
+        val shrinks = model.shrinkTick
         keys(Nav.BACK)
         assertEquals(Screen.HOME, graph.screen)
+        // its picture goes back into its card
+        assertEquals(onStage, model.shrinkFrom)
+        assertEquals(shrinks + 1, model.shrinkTick)
         // the Spotlight opens the whole page at once
         keys(Nav.UP, Nav.UP)
         graph.openTitle(graph.home.spotTitle!!)

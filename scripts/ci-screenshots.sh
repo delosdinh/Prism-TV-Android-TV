@@ -217,6 +217,12 @@ shot "stage-next"
 again --es prism.keys down
 sleep 1
 shot "stage-full"
+# Back to the card, Back again: the card's picture shrinks back into its card on Home (520 ms: caught on the way, or
+# Home just after)
+again --es prism.keys back
+timeout 90 adb shell am start -n "$ACT" --es prism.keys back >/dev/null 2>&1
+sleep 0.15
+shot "stage-shrink"
 # OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
 for look in dark:dark light:light; do
   # keys only once Home has its rows (sent with the start, they came before the rows and moved the bar)

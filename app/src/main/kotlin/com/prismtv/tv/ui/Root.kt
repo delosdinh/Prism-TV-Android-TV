@@ -88,6 +88,8 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         ) {
                             TitleScreen(graph.title, trailer = graph.cardTrailer)
                         }
+                        // a card stage closing: the card's picture goes back into its card
+                        if (graph.screen != Screen.TITLE) StageShrink(graph.title)
                         AnimatedVisibility(graph.screen == Screen.ACCOUNTS, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                             AccountsScreen(graph.accounts, home)
                         }

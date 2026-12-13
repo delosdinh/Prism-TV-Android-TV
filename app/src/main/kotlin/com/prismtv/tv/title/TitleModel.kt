@@ -111,6 +111,12 @@ class TitleModel(
     var stageTick by mutableIntStateOf(0)
         private set
 
+    /** The card that left the stage last, and a count of the times: its picture goes back into its card. */
+    var shrinkFrom by mutableStateOf<Title?>(null)
+        private set
+    var shrinkTick by mutableIntStateOf(0)
+        private set
+
     /** Opens [t] as a card stage with [sides] beside it (a card in Home's rows). */
     fun openStaged(t: Title, sides: Pair<Title?, Title?>) {
         open(t)
@@ -153,8 +159,10 @@ class TitleModel(
             }
             Nav.PLAY_PAUSE -> playTitle(list = false)
             Nav.UP, Nav.BACK -> {
-                // back into its row (the card stays a card as it fades)
+                // back into its row: the card's picture shrinks back into its card (gen_pages.shrink_effect)
                 motion.moved(0f, -1f)
+                shrinkFrom = title
+                shrinkTick++
                 stack.clear()
                 title = null
                 close()
