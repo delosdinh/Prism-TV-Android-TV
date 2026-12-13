@@ -122,13 +122,18 @@ class WebPictures(context: Context) : PictureSource {
 
     /**
      * A made-up title's card: a gradient in its own colour (nothing fetched). A poster carries the name, as a real
-     * poster does; a wide card's name is the card's own words, so its picture has none.
+     * poster does; a wide card's name is the card's own words, so its picture has none, nor does a square cover
+     * (the made-up music's).
      */
     private fun sample(what: String, width: Int): Bitmap {
         val shape = what.substringBefore('/')
         val n = what.substringAfter('/').toIntOrNull() ?: 0
         val w = minOf(width, if (shape == "poster") 500 else 780)
-        val h = if (shape == "poster") w * 3 / 2 else w * 9 / 16
+        val h = when (shape) {
+            "poster" -> w * 3 / 2
+            "square" -> w
+            else -> w * 9 / 16
+        }
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val hue = (n * 47f) % 360f

@@ -14,7 +14,7 @@ object SampleMusic : MusicSource {
     private val SONGS = listOf("Gold", "Drive", "Harbour", "Neon", "Afterglow", "Satellites", "Undertow", "Wildflower", "Static", "Morning", "Waves", "Embers")
     private val QUALITY = listOf(listOf(MusicWords.DOLBY_ATMOS), listOf(MusicWords.LOSSLESS_WORD), emptyList(), listOf(MusicWords.HI_RES))
 
-    private fun art(i: Int) = "sample:poster/${i % 12}"
+    private fun art(i: Int) = "sample:square/${i % 12}"
 
     fun album(i: Int) = MusicItem(
         "catalog", MusicKind.ALBUM, "sa$i", title = ALBUMS[i % ALBUMS.size], artist = ARTISTS[i % ARTISTS.size],
