@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.GlassRecipesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:14:22.870Z" hostname="runnervm5g69j" time="0.005">
+<testsuite name="com.prismtv.core.looks.GlassRecipesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:33:22.215Z" hostname="ip-10-0-140-208" time="0.005">
   <properties/>
   <testcase name="clearLiquidGlassIsTheThinTint" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
   <testcase name="clearLiquidIsSharpInsideLiquidBlurredUnlessChosen" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
-  <testcase name="lightGlassIsPaleExceptOverAFilm" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.004"/>
+  <testcase name="lightGlassIsPaleExceptOverAFilm" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.003"/>
   <testcase name="trims" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
   <testcase name="liquidGlassIsOneAndAHalfTimesFullerNeverOver92" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
   <testcase name="clearFrostedFrostedAndOpaque" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
