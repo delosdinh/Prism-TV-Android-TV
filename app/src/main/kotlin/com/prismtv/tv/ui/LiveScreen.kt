@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.ViewTimeline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -114,10 +115,10 @@ fun LiveScreen(model: LiveModel, home: Backdrop?, preview: LivePreview? = null) 
         Categories(model, Modifier.offset(x = FOLD_CATS * fold).alpha(1f - fold))
         // the page moves over into their place
         Box(Modifier.offset(x = FOLD_PAGE * fold)) {
-            if (model.rows.isNotEmpty()) {
+            if (model.listShown) {
                 Preview(model, fold, preview)
                 ListHead(model)
-                Channels(model)
+                if (model.mode == LiveModel.Mode.LIVE) Channels(model) else SeriesList(model)
             }
         }
         Rail(model)
@@ -164,6 +165,8 @@ private fun railIcon(b: LiveModel.RailButton, split: Boolean): ImageVector = whe
     LiveModel.RailButton.ALL -> if (split) Icons.Rounded.ViewTimeline else Icons.Rounded.LiveTv
     LiveModel.RailButton.NOGUIDE -> Icons.Rounded.LiveTv
     LiveModel.RailButton.RECENT -> Icons.Rounded.Schedule
+    // the skin's hub_tv
+    LiveModel.RailButton.SERIES -> Icons.Rounded.Tv
     // the skin's hub_trophy
     LiveModel.RailButton.SPORT -> Icons.Rounded.EmojiEvents
     LiveModel.RailButton.ADD -> Icons.Rounded.Add
@@ -178,7 +181,7 @@ private fun Categories(model: LiveModel, modifier: Modifier) {
     Box(modifier) {
         Box(Modifier.offset(CATS_X, CATS_Y).size(200.dp, 492.dp).glass(RoundedCornerShape(24.dp)))
         val ink = glassText()
-        PText("Live TV", 23.sp, FontWeight.Bold, ink, Modifier.offset(83.dp, 38.dp).width(170.dp))
+        PText(model.heading, 23.sp, FontWeight.Bold, ink, Modifier.offset(83.dp, 38.dp).width(170.dp))
         PText(model.categoriesLine, 12.sp, FontWeight.Normal, ink.copy(alpha = 0.55f), Modifier.offset(84.dp, 72.dp).width(170.dp))
         val lit = model.area == LiveModel.Area.CATS
         val scroll by animateDpAsState(-CAT_ROW * model.catFirst, tween(200, easing = FastOutSlowInEasing), label = "liveCats")
@@ -198,8 +201,8 @@ private fun Categories(model: LiveModel, modifier: Modifier) {
                         open -> p.selectedText
                         else -> ink.copy(alpha = 0.9f)
                     }
-                    PText(c.name, 12.5.sp, FontWeight.Medium, words, Modifier.offset(10.dp, 6.dp).width(128.dp))
-                    PText(
+                    PText(c.name, 12.5.sp, FontWeight.Medium, words, Modifier.offset(10.dp, 6.dp).width(if (c.count < 0) 158.dp else 128.dp))
+                    if (c.count >= 0) PText(
                         c.count.toString(), 11.sp, FontWeight.Normal, words.copy(alpha = if (focused || open) 0.7f else 0.4f),
                         Modifier.offset(133.dp, 7.dp).width(35.dp), align = TextAlign.End,
                     )
@@ -225,7 +228,7 @@ private fun Preview(model: LiveModel, fold: Float, preview: LivePreview?) {
         when {
             art != null -> Canvas(Modifier.fillMaxSize()) { drawCover(art, size) }
             logo != null -> Canvas(Modifier.offset(30.dp, 15.dp).size(132.dp, 78.dp)) { drawFit(logo, size) }
-            else -> PText(initials(model.rows.getOrNull(model.chanAt)?.name.orEmpty()), 30.sp, FontWeight.Bold, Color.White.copy(alpha = 0.5f), Modifier.offset(0.dp, 34.dp).width(192.dp), align = TextAlign.Center)
+            else -> PText(initials(panel.title), 30.sp, FontWeight.Bold, Color.White.copy(alpha = 0.5f), Modifier.offset(0.dp, 34.dp).width(192.dp), align = TextAlign.Center)
         }
         val state = preview?.state ?: LivePreview.State.NONE
         // the player's surface is there from the start of a preview, so its first pictures have somewhere to go;
@@ -298,6 +301,46 @@ private fun ListHead(model: LiveModel) {
         PText(env.timeAt((start + n * LiveGrid.HALF_HOUR) * 1000), 13.5.sp, FontWeight.Normal, p.text.copy(alpha = 0.7f), Modifier.offset(GRID_X + px(LiveGrid.SLOT) * n, 184.dp).width(100.dp))
     }
     Box(Modifier.offset(GRID_X, 206.dp).size(px(model.width), 1.dp).background(p.text.copy(alpha = 0.25f)))
+}
+
+// ---- the Series page's list ------------------------------------------------------------------------------------------
+
+/**
+ * A category's series, or a series' episodes (the skin draws them as the channels without a guide): the episode's
+ * number, its picture on the plate, its name and its line on a row of its own.
+ */
+@Composable
+private fun SeriesList(model: LiveModel) {
+    val lit = model.area == LiveModel.Area.CHANNELS
+    val scroll by animateDpAsState(-ROW * model.chanFirst, tween(200, easing = FastOutSlowInEasing), label = "seriesRows")
+    val first = model.chanFirst
+    val rows = model.seriesRows
+    Box(Modifier.offset(LIST_X, LIST_Y).size(670.dp, 314.dp).clip(RoundedCornerShape(0.dp))) {
+        for (i in (first - 1).coerceAtLeast(0)..(first + LiveGrid.ROWS).coerceAtMost(rows.size - 1)) {
+            SeriesRowView(rows[i], lit && i == model.chanAt, Modifier.offset(y = ROW * i + scroll))
+        }
+    }
+}
+
+@Composable
+private fun SeriesRowView(r: com.prismtv.tv.live.SeriesRow, focused: Boolean, modifier: Modifier) {
+    val p = LocalPalette.current
+    Box(modifier.size(650.dp, ROW)) {
+        if (r.number.isNotEmpty()) PText(r.number, 11.sp, FontWeight.Medium, p.text.copy(alpha = if (focused) 1f else 0.5f), Modifier.offset(0.dp, 12.dp).width(35.dp), align = TextAlign.End)
+        Box(Modifier.offset(46.dp, 3.5.dp).size(56.dp, 31.dp).clip(RoundedCornerShape(7.dp)).background(Color.White.copy(alpha = if (focused) 0.2f else 0.12f))) {
+            val thumb = rememberPicture(r.thumb.ifEmpty { null }, 200)
+            if (thumb != null) Canvas(Modifier.fillMaxSize()) { drawFit(thumb, size) }
+            else PText(initials(r.title), 11.sp, FontWeight.Bold, p.text.copy(alpha = 0.6f), Modifier.offset(0.dp, 8.dp).width(56.dp), align = TextAlign.Center)
+        }
+        val row = RoundedCornerShape(10.dp)
+        Box(
+            Modifier.offset(108.dp, 1.dp).size(537.dp, 36.dp).clip(row)
+                .background(if (focused) Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)) else Brush.verticalGradient(listOf(p.rowIdle, p.rowIdle))),
+        )
+        val ink = if (focused) p.focusText else p.text
+        PText(r.title, 12.5.sp, FontWeight.Medium, ink, Modifier.offset(124.dp, 11.dp).width(240.dp))
+        PText(r.line, 11.sp, FontWeight.Normal, ink.copy(alpha = if (focused) 0.75f else 0.6f), Modifier.offset(372.dp, 12.dp).width(260.dp), align = TextAlign.End)
+    }
 }
 
 // ---- the channels and their programmes -------------------------------------------------------------------------------

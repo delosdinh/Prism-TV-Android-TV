@@ -7,6 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.live.Cell
 import com.prismtv.core.live.Channel
+import com.prismtv.core.live.SeriesCategory
+import com.prismtv.core.live.SeriesEpisode
+import com.prismtv.core.live.SeriesEpisodes
+import com.prismtv.core.live.SeriesShow
 import com.prismtv.core.live.Channels
 import com.prismtv.core.live.Guide
 import com.prismtv.core.live.LiveGrid
@@ -20,8 +24,26 @@ import com.prismtv.tv.menu.PopRow
 /** What the Live TV page shows: every channel of every source, and what the guides say is on them. */
 class LiveData(val channels: List<Channel>, val guide: Guide)
 
-/** A category: its name, how many channels it has, and the source it comes from ("" for none). */
+/** A category: its name, how many channels it has (-1: not counted), and the source it comes from ("" for none). */
 data class LiveCategory(val name: String, val count: Int, val source: String = "")
+
+/** A line of the Series page's list: a series (its year and genres) or an episode (its number, code and date). */
+data class SeriesRow(val title: String, val line: String, val thumb: String, val number: String = "")
+
+/**
+ * The guide's Series page (the rail's Series button; the add-on's guide._series): what it reads from your add-ons
+ * (network; kept copies first), and what OK on a series or an episode does.
+ */
+interface LiveSeries {
+    suspend fun categories(): List<SeriesCategory>
+    suspend fun shows(cat: SeriesCategory): List<SeriesShow>
+    suspend fun episodes(show: SeriesShow): SeriesEpisodes
+
+    /** A series with an IMDb or TMDb id: its own title page; [otherwise] when TMDb doesn't know it. */
+    fun openTitle(show: SeriesShow, otherwise: () -> Unit)
+
+    fun play(show: SeriesShow, episode: SeriesEpisode)
+}
 
 /**
  * The lines beside the small screen: the focused channel's programme on now (the red live dot), or the programme
@@ -69,13 +91,18 @@ class LiveModel(
     private val close: () -> Unit,
     /** The rail's Sports button: the Sport page (scores, and the sport channels of your guide). */
     private val sport: () -> Unit = {},
+    /** The rail's Series button: your add-ons' series (none: the button isn't there). */
+    private val series: LiveSeries? = null,
     private val background: (suspend () -> Unit) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     enum class Area { RAIL, CATS, CHANNELS, SCHEDULE }
 
+    /** What the page lists: channels, or (the rail's Series) a category's series or a series' episodes. */
+    enum class Mode { LIVE, SHOWS, EPISODES }
+
     enum class RailButton(val label: String) {
-        HOME("Home"), SEARCH("Search"), ALL("Channels"), NOGUIDE("No guide"), RECENT("Recently watched"), SPORT("Sports"), ADD("Add sources")
+        HOME("Home"), SEARCH("Search"), ALL("Channels"), NOGUIDE("No guide"), RECENT("Recently watched"), SERIES("Series"), SPORT("Sports"), ADD("Add sources")
     }
 
     var loading by mutableStateOf(false)
@@ -158,6 +185,29 @@ class LiveModel(
     var schedFirst by mutableIntStateOf(0)
         private set
 
+    var mode by mutableStateOf(Mode.LIVE)
+        private set
+
+    /** The Series page's list: a category's series, or a series' episodes. */
+    var seriesRows by mutableStateOf<List<SeriesRow>>(emptyList())
+        private set
+
+    /** The categories' heading. */
+    val heading: String get() = if (mode == Mode.LIVE) "Live TV" else "Series"
+
+    /** The list (with its heading and the panel) is shown. */
+    val listShown: Boolean get() = if (mode == Mode.LIVE) rows.isNotEmpty() else listName.isNotEmpty()
+
+    private var seriesCats: List<SeriesCategory> = emptyList()
+    private var shows: List<SeriesShow> = emptyList()
+    private var episodes: List<SeriesEpisode> = emptyList()
+    private var showing: SeriesShow? = null
+    private var showPos = 0
+    private var showsName = ""
+    private var showsInfo = ""
+    private var seriesAsk = 0
+    private var liveKeep: String? = null
+
     private var chans: List<Channel> = emptyList()
     var guide: Guide = Guide.NONE
         private set
@@ -171,13 +221,15 @@ class LiveModel(
     private var shown = false
 
     /** A long press: the focused channel's menu. */
-    val canHold: Boolean get() = area == Area.CHANNELS && rows.isNotEmpty()
+    val canHold: Boolean get() = mode == Mode.LIVE && area == Area.CHANNELS && rows.isNotEmpty()
 
-    val rail: List<RailButton> get() = RailButton.entries.filter { it != RailButton.NOGUIDE || split }
+    val rail: List<RailButton>
+        get() = RailButton.entries.filter { (it != RailButton.NOGUIDE || split) && (it != RailButton.SERIES || series != null) }
 
     /** The rail's view that is open (its button on a faint disc). */
     val railTab: RailButton
         get() = when {
+            mode != Mode.LIVE -> RailButton.SERIES
             groups.getOrNull(open) == RECENT_KEY -> RailButton.RECENT
             scope == UNGUIDED -> RailButton.NOGUIDE
             else -> RailButton.ALL
@@ -204,6 +256,8 @@ class LiveModel(
     fun open() {
         now = clock() / 1000
         sched = null
+        // Live TV opens on its channels
+        if (mode != Mode.LIVE) leaveSeries()
         if (!shown) {
             loading = true
             empty = ""
@@ -359,7 +413,7 @@ class LiveModel(
     private fun catScroll() {
         if (catAt < catFirst) catFirst = catAt
         if (catAt > catFirst + CAT_ROWS - 1) catFirst = catAt - CAT_ROWS + 1
-        catFirst = catFirst.coerceIn(0, (groups.size - CAT_ROWS).coerceAtLeast(0))
+        catFirst = catFirst.coerceIn(0, (categories.size - CAT_ROWS).coerceAtLeast(0))
     }
 
     private fun fill(index: Int) {
@@ -389,7 +443,7 @@ class LiveModel(
 
     /** The categories and the list again (a favourite changed, a channel was watched), staying where it was. */
     private fun relist() {
-        if (!shown) return
+        if (!shown || mode != Mode.LIVE) return
         val key = groups.getOrNull(open)
         val pos = chanAt
         val first = chanFirst
@@ -422,8 +476,8 @@ class LiveModel(
     fun onKey(k: Nav): Boolean {
         when (area) {
             Area.RAIL -> railKey(k)
-            Area.CATS -> catsKey(k)
-            Area.CHANNELS -> channelsKey(k)
+            Area.CATS -> if (mode == Mode.LIVE) catsKey(k) else seriesCatsKey(k)
+            Area.CHANNELS -> if (mode == Mode.LIVE) channelsKey(k) else seriesListKey(k)
             Area.SCHEDULE -> schedKey(k)
         }
         return true
@@ -461,15 +515,22 @@ class LiveModel(
     private fun press(b: RailButton) {
         when (b) {
             RailButton.HOME -> close()
-            RailButton.SEARCH -> if (shown) search() else say(NO_CHANNELS)
+            RailButton.SEARCH -> if (mode != Mode.LIVE) searchSeries() else if (shown) search() else say(NO_CHANNELS)
             RailButton.ADD -> addSources()
             RailButton.SPORT -> sport()
+            RailButton.SERIES -> if (shown) openSeries(focus = true)
             else -> if (shown) openTab(b, focus = true)
         }
     }
 
     private fun openTab(b: RailButton, focus: Boolean) {
+        if (b == RailButton.SERIES) {
+            openSeries(focus)
+            return
+        }
         if (b == RailButton.NOGUIDE && !split) return
+        // the channels again, on the view asked for
+        if (mode != Mode.LIVE) toLive(focusList = false)
         val want = if (b == RailButton.RECENT) RECENT_KEY else ""
         var other: String? = null
         if (split && (b == RailButton.ALL || b == RailButton.NOGUIDE)) {
@@ -673,6 +734,7 @@ class LiveModel(
     /** The lines beside the small screen for the focused channel. */
     val panel: LivePanel?
         get() {
+            if (mode != Mode.LIVE) return seriesPanel()
             val ch = rows.getOrNull(chanAt) ?: return null
             val art = ch.art.takeIf { it.isNotEmpty() && it != ch.logo }.orEmpty()
             val group = splitGroup(ch.group).first
@@ -743,6 +805,252 @@ class LiveModel(
         play(ch, nowNext(ch).first?.title.orEmpty())
     }
 
+    // ---- the Series page (guide._series, _fill_shows, _open_show, _back_to_shows; iptv.play_episode) -------------
+
+    /**
+     * The rail's Series: the series catalogues of your add-ons as categories, the first one's series listed. As the
+     * focus passes over the button it opens if it can (nothing said when there are none); OK goes into it.
+     */
+    private fun openSeries(focus: Boolean) {
+        val src = series ?: return
+        if (mode != Mode.LIVE) {
+            if (focus) focusOn(Area.CATS)
+            return
+        }
+        val ask = ++seriesAsk
+        background {
+            val cats = guarded { src.categories() }.orEmpty()
+            if (ask != seriesAsk || mode != Mode.LIVE) return@background
+            if (cats.isEmpty()) {
+                if (focus) say(NO_SERIES)
+                return@background
+            }
+            // only while it is still wanted: OK was pressed, or the focus is still on the button
+            if (!focus && !(area == Area.RAIL && rail.getOrNull(railAt) == RailButton.SERIES)) return@background
+            liveKeep = groups.getOrNull(open) ?: ""
+            mode = Mode.SHOWS
+            seriesCats = cats
+            val multi = cats.map { it.addon }.distinct().size > 1
+            categories = cats.map { LiveCategory(it.label, -1, if (multi) it.addonName else "") }
+            val n = cats.size
+            categoriesLine = "$n categor${if (n == 1) "y" else "ies"}"
+            gridOn = false
+            wide = false
+            cursor = null
+            catAt = 0
+            catFirst = 0
+            open = -1
+            fillShows(0)
+            if (focus) focusOn(Area.CATS)
+        }
+    }
+
+    private fun fillShows(index: Int) {
+        val src = series ?: return
+        val cat = seriesCats.getOrNull(index) ?: return
+        if (mode == Mode.SHOWS && open == index) return
+        mode = Mode.SHOWS
+        showing = null
+        open = index
+        listName = cat.label
+        listInfo = "Finding series…"
+        shows = emptyList()
+        seriesRows = emptyList()
+        chanAt = 0
+        chanFirst = 0
+        val ask = ++seriesAsk
+        background {
+            val found = guarded { src.shows(cat) }.orEmpty()
+            if (ask != seriesAsk || mode != Mode.SHOWS || open != index) return@background
+            showShows(found, cat.label, "${found.size} series" + if (cat.addonName.isNotEmpty()) "  ·  ${cat.addonName}" else "")
+        }
+    }
+
+    private fun showRow(s: SeriesShow) = SeriesRow(s.name, s.line.ifEmpty { s.description.lineSequence().firstOrNull().orEmpty().take(90) }, s.poster.ifEmpty { s.logo })
+
+    private fun showShows(found: List<SeriesShow>, name: String, info: String) {
+        shows = found
+        showsName = name
+        showsInfo = info
+        seriesRows = found.map(::showRow)
+        listName = name
+        listInfo = info
+        chanAt = 0
+        chanFirst = 0
+        // an empty list can't hold the focus
+        if (found.isEmpty() && area == Area.CHANNELS) focusOn(Area.CATS)
+    }
+
+    /** OK on a series: a series TMDb knows opens its own title page; the others list their episodes here. */
+    private fun openShow(pos: Int) {
+        val src = series ?: return
+        val show = shows.getOrNull(pos) ?: return
+        if (show.standard) src.openTitle(show) { listEpisodes(show, pos) } else listEpisodes(show, pos)
+    }
+
+    private fun listEpisodes(show: SeriesShow, pos: Int) {
+        val src = series ?: return
+        val ask = ++seriesAsk
+        background {
+            val data = guarded { src.episodes(show) } ?: SeriesEpisodes(emptyList())
+            if (ask != seriesAsk || mode != Mode.SHOWS) return@background
+            if (data.episodes.isEmpty()) {
+                say("No episodes for ${show.name.ifEmpty { "this series" }}")
+                return@background
+            }
+            val full = show.copy(description = show.description.ifEmpty { data.description }, art = show.art.ifEmpty { data.art })
+            shows = shows.map { if (it.id == show.id) full else it }
+            showing = full
+            showPos = pos
+            episodes = data.episodes
+            mode = Mode.EPISODES
+            seriesRows = data.episodes.map { e ->
+                SeriesRow(e.title, listOf(e.code, e.released).filter { it.isNotEmpty() }.joinToString("  ·  "), e.thumb.ifEmpty { full.poster }, "${e.episode}")
+            }
+            val seasons = data.episodes.map { it.season }.distinct().size
+            listName = full.name
+            listInfo = "${data.episodes.size} episodes" + if (seasons > 1) "  ·  $seasons seasons" else ""
+            chanAt = 0
+            chanFirst = 0
+            focusOn(Area.CHANNELS)
+        }
+    }
+
+    private fun backToShows() {
+        seriesAsk++
+        mode = Mode.SHOWS
+        showing = null
+        episodes = emptyList()
+        seriesRows = shows.map(::showRow)
+        listName = showsName
+        listInfo = showsInfo
+        chanAt = showPos.coerceIn(0, (shows.size - 1).coerceAtLeast(0))
+        chanFirst = 0
+        scroll()
+        focusOn(if (shows.isNotEmpty()) Area.CHANNELS else Area.CATS)
+    }
+
+    /** The Series page's state put away (the channels' own come back with [live] or [relist]). */
+    private fun leaveSeries() {
+        seriesAsk++
+        mode = Mode.LIVE
+        seriesRows = emptyList()
+        shows = emptyList()
+        episodes = emptyList()
+        showing = null
+        seriesCats = emptyList()
+        open = groups.indexOf(liveKeep ?: "")
+    }
+
+    /** Back to the channels, on the category open before (the add-on's _live). */
+    private fun toLive(focusList: Boolean) {
+        leaveSeries()
+        if (!shown) return
+        live(keep = liveKeep ?: "")
+        if (focusList) focusOn(if (rows.isNotEmpty()) Area.CHANNELS else Area.CATS)
+    }
+
+    private fun seriesCatsKey(k: Nav) {
+        when (k) {
+            Nav.UP, Nav.DOWN -> {
+                val way = if (k == Nav.UP) -1 else 1
+                if (seriesCats.size > 1) {
+                    catAt = (catAt + way + seriesCats.size) % seriesCats.size
+                    catScroll()
+                    fillShows(catAt)
+                    motion.moved(0f, way.toFloat())
+                } else {
+                    motion.bumped(0f, way.toFloat())
+                }
+            }
+            Nav.RIGHT, Nav.OK -> {
+                if (mode == Mode.EPISODES && open != catAt) fillShows(catAt)
+                if (seriesRows.isNotEmpty()) {
+                    focusOn(Area.CHANNELS)
+                    motion.moved(1f, 0f)
+                } else {
+                    motion.bumped(1f, 0f)
+                }
+            }
+            Nav.LEFT -> {
+                focusOn(Area.RAIL)
+                railAt = rail.indexOf(RailButton.SERIES).coerceAtLeast(0)
+                motion.moved(-1f, 0f)
+            }
+            Nav.BACK -> if (mode == Mode.EPISODES) backToShows() else toLive(focusList = true)
+            else -> Unit
+        }
+    }
+
+    private fun seriesListKey(k: Nav) {
+        when (k) {
+            Nav.UP, Nav.DOWN -> {
+                val way = if (k == Nav.UP) -1 else 1
+                val n = seriesRows.size
+                if (n > 1) {
+                    chanAt = (chanAt + way + n) % n
+                    scroll()
+                    motion.moved(0f, way.toFloat())
+                } else {
+                    motion.bumped(0f, way.toFloat())
+                }
+            }
+            Nav.LEFT -> {
+                focusOn(Area.CATS)
+                motion.moved(-1f, 0f)
+            }
+            Nav.RIGHT -> motion.bumped(1f, 0f)
+            Nav.OK -> when (mode) {
+                Mode.SHOWS -> openShow(chanAt)
+                Mode.EPISODES -> {
+                    val show = showing
+                    val e = episodes.getOrNull(chanAt)
+                    if (show != null && e != null) series?.play(show, e)
+                }
+                Mode.LIVE -> Unit
+            }
+            Nav.BACK -> if (mode == Mode.EPISODES) backToShows() else toLive(focusList = true)
+            else -> Unit
+        }
+    }
+
+    /** The lines beside the small screen for the series or the episode in focus. */
+    private fun seriesPanel(): LivePanel? {
+        if (mode == Mode.EPISODES) {
+            val s = showing ?: return null
+            val e = episodes.getOrNull(chanAt) ?: return null
+            return LivePanel(
+                s.logo, e.thumb.ifEmpty { s.art.ifEmpty { s.poster } }, live = false, meta = "${e.code}  ·  ${e.title}", title = s.name,
+                sub = "", runs = null, progress = null, after = emptyList(), description = e.plot.ifEmpty { s.description },
+            )
+        }
+        val s = shows.getOrNull(chanAt) ?: return null
+        return LivePanel(
+            s.logo, s.art.ifEmpty { s.poster }, live = false,
+            meta = listOf("Series", s.year, s.genres.joinToString(", ")).filter { it.isNotEmpty() }.joinToString("  ·  "),
+            title = s.name, sub = "", runs = null, progress = null, after = emptyList(), description = s.description,
+        )
+    }
+
+    /** Search on the Series page: the series of the category open whose names hold the words. */
+    private fun searchSeries() {
+        type(TextAsk("Search series", doneLabel = "Search") { typed ->
+            val text = typed.trim().lowercase()
+            if (text.isEmpty()) return@TextAsk
+            val found = shows.filter { it.name.lowercase().contains(text) }
+            if (found.isEmpty()) {
+                say("No series match “${typed.trim()}” here")
+                return@TextAsk
+            }
+            seriesAsk++
+            mode = Mode.SHOWS
+            showing = null
+            open = -1
+            showShows(found, "Search", "“${typed.trim()}”")
+            focusOn(Area.CHANNELS)
+        })
+    }
+
     companion object {
         const val GUIDED = "guide"
         const val UNGUIDED = "noguide"
@@ -757,10 +1065,11 @@ class LiveModel(
         const val CAT_ROWS = 14
         const val SCHED_ROWS = 10
 
-        private val TABS = setOf(RailButton.ALL, RailButton.NOGUIDE, RailButton.RECENT)
+        private val TABS = setOf(RailButton.ALL, RailButton.NOGUIDE, RailButton.RECENT, RailButton.SERIES)
 
         const val NO_CHANNELS = "No live channels yet. Add an IPTV playlist, an Xtream login or an add-on with live TV: Add sources, on the left."
         const val COULD_NOT = "Your live TV sources didn’t answer. Try again in a moment."
+        const val NO_SERIES = "None of your add-ons has TV series for this page"
 
         /** "Sports · My add-on" is the category Sports from the source My add-on. */
         fun splitGroup(group: String): Pair<String, String> {

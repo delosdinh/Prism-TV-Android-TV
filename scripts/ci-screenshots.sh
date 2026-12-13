@@ -337,9 +337,19 @@ sleep 0.8
 shot "sport-channels"
 fresh --es prism.action live
 sleep 1.5
-again --es prism.keys left,left,down,down,down,down,down
+again --es prism.keys left,left,up,up
 sleep 1
 shot "live-rail-sport"
+# the rail's Series (made-up series of a made-up add-on): a category's series, then a series' episodes
+fresh --es prism.action live
+sleep 1.5
+again --es prism.keys left,left,down,down,down,down,down,ok
+again --es prism.keys right
+sleep 0.5
+shot "live-series"
+again --es prism.keys ok
+sleep 1
+shot "live-series-episodes"
 # Photos (made-up photos: CI has no media servers): the library, a photo in focus, a photo on the whole screen, Albums
 fresh --es prism.set.appearance dark --es prism.action photos
 sleep 2

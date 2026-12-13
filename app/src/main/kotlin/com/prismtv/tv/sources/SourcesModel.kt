@@ -34,9 +34,14 @@ data class PlayItem(
     val startAtMs: Long? = null,
     /** A live channel (the IPTV tab): no place kept, nothing sent to an account or a party, no Up Next. */
     val live: Boolean = false,
+    /**
+     * An episode of an add-on's own series (the guide's Series page: no TMDb or IMDb id): no place kept, nothing sent
+     * to an account or a party, no Up Next; it can be seeked like any file.
+     */
+    val untracked: Boolean = false,
 ) {
     /** A title of Prism TV's: its place is kept, accounts and the party hear of it, Up Next and Skip intro apply. */
-    val tracked: Boolean get() = !trailer && !live && title.server == null
+    val tracked: Boolean get() = !trailer && !live && !untracked && title.server == null
 
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"

@@ -583,7 +583,7 @@ class PlayerModel(
     }
 
     private fun keep(force: Boolean) {
-        if (isTrailer || isLive) return
+        if (isTrailer || isLive || item?.untracked == true) return
         val p = item ?: return
         if (!started || durationMs <= 0) return
         val now = clock()
@@ -603,7 +603,7 @@ class PlayerModel(
     private val percent: Double get() = if (durationMs > 0) positionMs * 100.0 / durationMs else 0.0
 
     private fun tell(what: String, pct: Double = percent) {
-        if (isTrailer || isLive) return
+        if (isTrailer || isLive || item?.untracked == true) return
         serverRef?.let { ref ->
             tellServer(ref, what, atEnd = what == "stop" && pct >= 100.0)
             return

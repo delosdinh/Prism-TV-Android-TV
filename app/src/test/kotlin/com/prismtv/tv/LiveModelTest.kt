@@ -23,6 +23,23 @@ class LiveModelTest {
     private var menu: List<PopRow> = emptyList()
     private var closed = 0
 
+    private val opened = ArrayList<String>()
+    private val episodesPlayed = ArrayList<String>()
+    private var said = ""
+
+    private val series = object : com.prismtv.tv.live.LiveSeries {
+        override suspend fun categories() = com.prismtv.core.live.SampleSeries.categories()
+        override suspend fun shows(cat: com.prismtv.core.live.SeriesCategory) =
+            com.prismtv.core.live.SampleSeries.shows(cat).let { if (cat.cat == "new") it + com.prismtv.core.live.SeriesShow("tt0903747", "Known Show", addon = "x") else it }
+        override suspend fun episodes(show: com.prismtv.core.live.SeriesShow) = com.prismtv.core.live.SampleSeries.episodes(show)
+        override fun openTitle(show: com.prismtv.core.live.SeriesShow, otherwise: () -> Unit) {
+            opened += show.name
+        }
+        override fun play(show: com.prismtv.core.live.SeriesShow, episode: com.prismtv.core.live.SeriesEpisode) {
+            episodesPlayed += "${show.name} ${episode.code}"
+        }
+    }
+
     private fun model(channels: List<Channel>? = SampleLive.channels()) = LiveModel(
         FocusMotion(),
         loadChannels = { channels },
@@ -35,6 +52,7 @@ class LiveModelTest {
         say = {},
         addSources = {},
         close = { closed++ },
+        series = series,
         background = { f -> runBlocking { f() } },
         clock = { now * 1000 },
     ).also { it.open() }
@@ -124,6 +142,71 @@ class LiveModelTest {
         assertTrue(m.categories.any { it.name == "Recently Watched" })
         assertEquals(fav.id, LiveTv.ids(store[LiveTv.RECENT].orEmpty()).first())
     }
+
+    @Test
+    fun theSeriesPageListsTheAddonsSeriesAndTheirEpisodes() {
+        val m = model()
+        m.onKey(Nav.LEFT)
+        m.onKey(Nav.LEFT)
+        assertEquals(LiveModel.Area.RAIL, m.area)
+        // Home, Search, With guide, No guide, Recently watched, Series: it opens as the focus reaches it
+        repeat(5) { m.onKey(Nav.DOWN) }
+        assertEquals(LiveModel.RailButton.SERIES, m.rail[m.railAt])
+        assertEquals(LiveModel.Mode.SHOWS, m.mode)
+        assertEquals(LiveModel.Area.RAIL, m.area)
+        assertEquals("Series", m.heading)
+        assertEquals(LiveModel.RailButton.SERIES, m.railTab)
+        assertEquals(listOf("New series", "Romance", "Thrillers"), m.categories.map { it.name })
+        assertEquals("New series", m.listName)
+        assertEquals("7 series  ·  Drama Box", m.listInfo)
+        assertEquals("Moon River", m.seriesRows[0].title)
+        assertEquals("2025  ·  Drama", m.seriesRows[0].line)
+        assertFalse(m.canHold)
+        m.onKey(Nav.OK)
+        assertEquals(LiveModel.Area.CATS, m.area)
+        m.onKey(Nav.DOWN)
+        assertEquals("Romance", m.listName)
+        assertEquals("The Lantern House", m.seriesRows[0].title)
+        m.onKey(Nav.UP)
+        m.onKey(Nav.RIGHT)
+        assertEquals(LiveModel.Area.CHANNELS, m.area)
+        assertEquals("Series  ·  2025  ·  Drama", m.panel!!.meta)
+        // a series of its own: its episodes, in order
+        m.onKey(Nav.OK)
+        assertEquals(LiveModel.Mode.EPISODES, m.mode)
+        assertEquals("Moon River", m.listName)
+        assertEquals("12 episodes  ·  2 seasons", m.listInfo)
+        assertEquals(SeriesRowCheck("Episode 1", "S1 E1  ·  2024-01-11", "1"), m.seriesRows[0].let { SeriesRowCheck(it.title, it.line, it.number) })
+        m.onKey(Nav.DOWN)
+        assertEquals("S1 E2  ·  Episode 2", m.panel!!.meta)
+        m.onKey(Nav.OK)
+        assertEquals(listOf("Moon River S1 E2"), episodesPlayed)
+        // Back: the series again, on the one opened; Back again: the channels on the category open before
+        m.onKey(Nav.BACK)
+        assertEquals(LiveModel.Mode.SHOWS, m.mode)
+        assertEquals("Moon River", m.seriesRows[m.chanAt].title)
+        // a series TMDb knows opens its own title page
+        m.onKey(Nav.UP)
+        m.onKey(Nav.OK)
+        assertEquals(listOf("Known Show"), opened)
+        m.onKey(Nav.BACK)
+        assertEquals(LiveModel.Mode.LIVE, m.mode)
+        assertEquals("Live TV", m.heading)
+        // (passing the rail's views opened them: No guide's All Channels was open when Series opened)
+        assertEquals("All Channels", m.listName)
+        assertEquals(LiveModel.UNGUIDED, m.scope)
+        assertEquals(LiveModel.Area.CHANNELS, m.area)
+        // a channel tab of the rail brings the channels back too
+        m.onKey(Nav.LEFT)
+        m.onKey(Nav.LEFT)
+        repeat(5) { m.onKey(Nav.DOWN) }
+        assertEquals(LiveModel.Mode.SHOWS, m.mode)
+        m.onKey(Nav.UP)
+        assertEquals(LiveModel.Mode.LIVE, m.mode)
+        assertEquals(LiveModel.RailButton.RECENT, m.rail[m.railAt])
+    }
+
+    private data class SeriesRowCheck(val title: String, val line: String, val number: String)
 
     @Test
     fun noChannelsPointsToAddSources() {

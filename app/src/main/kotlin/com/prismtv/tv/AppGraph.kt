@@ -485,6 +485,23 @@ class AppGraph(
         addSources = { liveSourcesMenu() },
         close = { screen = Screen.HOME },
         sport = { openSport() },
+        series = object : com.prismtv.tv.live.LiveSeries {
+            override suspend fun categories() =
+                if (sampleLive) com.prismtv.core.live.SampleSeries.categories()
+                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { liveTv.seriesCategories() }
+
+            override suspend fun shows(cat: com.prismtv.core.live.SeriesCategory) =
+                if (sampleLive) com.prismtv.core.live.SampleSeries.shows(cat)
+                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { liveTv.seriesShows(cat) }
+
+            override suspend fun episodes(show: com.prismtv.core.live.SeriesShow) =
+                if (sampleLive) com.prismtv.core.live.SampleSeries.episodes(show)
+                else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { liveTv.seriesEpisodes(show) }
+
+            override fun openTitle(show: com.prismtv.core.live.SeriesShow, otherwise: () -> Unit) = openSeriesTitle(show, otherwise)
+
+            override fun play(show: com.prismtv.core.live.SeriesShow, episode: com.prismtv.core.live.SeriesEpisode) = playSeriesEpisode(show, episode)
+        },
         background = background,
         clock = clockMs,
     )
@@ -510,7 +527,8 @@ class AppGraph(
             return
         }
         val front = screen == Screen.LIVE && !pop.isOpen && !keyboard.isOpen && !musicSaver.open && offer == null
-        val onList = live.area == com.prismtv.tv.live.LiveModel.Area.CHANNELS || live.area == com.prismtv.tv.live.LiveModel.Area.SCHEDULE
+        val onList = live.mode == com.prismtv.tv.live.LiveModel.Mode.LIVE &&
+            (live.area == com.prismtv.tv.live.LiveModel.Area.CHANNELS || live.area == com.prismtv.tv.live.LiveModel.Area.SCHEDULE)
         val wanted = store["live_preview"] != "false" && store["lite_mode"] != "true"
         val busy = player.item != null || music.player.playing || music.player.loading
         livePreview.tick(if (front && onList) live.rows.getOrNull(live.chanAt) else null, wanted && !busy)
@@ -602,6 +620,61 @@ class AppGraph(
             if (list.isEmpty()) {
                 player.stopAndClose(keepPlace = false)
                 show("Nothing to play on ${ch.name} right now.")
+                return@background
+            }
+            startPlaying(item, list, 0, fallBack = true, from = Screen.LIVE)
+        }
+    }
+
+    /**
+     * A series of the guide's Series page with an IMDb or TMDb id: its own title page (seasons, sources, trailers);
+     * [otherwise] when TMDb doesn't know it (or there is no TMDb key).
+     */
+    private fun openSeriesTitle(show: com.prismtv.core.live.SeriesShow, otherwise: () -> Unit) {
+        val b = browse
+        if (b == null) {
+            otherwise()
+            return
+        }
+        background {
+            val page = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val found = if (show.id.startsWith("tmdb:")) show.id.substringAfter(':').substringBefore(':').toIntOrNull()?.let { Kind.TV to it }
+                    else tmdb?.findImdb(show.id.substringBefore(':'))
+                    found?.let { (kind, id) -> b.details(kind, id) }
+                }.getOrNull()
+            }
+            if (screen != Screen.LIVE) return@background
+            if (page == null) otherwise() else openTitle(page)
+        }
+    }
+
+    /**
+     * An episode of an add-on's series (the add-on's iptv.play_episode): the streams of its own add-on, else of the
+     * others that answer for its id, best first, tried in turn. Nothing is kept or sent: it has no TMDb id.
+     */
+    private fun playSeriesEpisode(show: com.prismtv.core.live.SeriesShow, ep: com.prismtv.core.live.SeriesEpisode) {
+        livePreview.stop()
+        val item = PlayItem(
+            Title(Kind.TV, title = show.name, plot = ep.plot.ifEmpty { show.description }, poster = show.poster, fanart = show.art, landscape = show.art, logo = show.logo),
+            season = ep.season, episode = ep.episode, episodeName = ep.title, still = ep.thumb, untracked = true,
+        )
+        val ask = ++liveAsk
+        playerFrom = Screen.LIVE
+        quietForVideo()
+        if (sampleLive) {
+            show("Made-up series have nothing to play.")
+            return
+        }
+        player.finding(item, "Finding a stream…")
+        screen = Screen.PLAYER
+        background {
+            val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { liveTv.episodeStreams(show, ep) }.getOrDefault(emptyList()) }
+            if (ask != liveAsk || screen != Screen.PLAYER || player.item != item || player.source != null) return@background
+            val list = Sources.arrange(found.filter { it.url.isNotEmpty() }.mapIndexed { i, s -> Sources.describe(s, i) })
+            if (list.isEmpty()) {
+                player.stopAndClose(keepPlace = false)
+                show("No stream for this episode")
                 return@background
             }
             startPlaying(item, list, 0, fallBack = true, from = Screen.LIVE)
@@ -756,6 +829,8 @@ class AppGraph(
             Screen.TITLE -> title.keep().let { k -> trail += { title.restore(k); screen = Screen.TITLE } }
             Screen.FOLDER -> folder.keep().let { k -> trail += { folder.restore(k); screen = Screen.FOLDER } }
             Screen.UPCOMING -> trail += { screen = Screen.UPCOMING }
+            // a series of the guide's Series page opens its title page: Back returns to the guide
+            Screen.LIVE -> trail += { screen = Screen.LIVE }
             else -> {
                 trail.clear()
                 browseFrom = if (screen == Screen.SEARCH) Screen.SEARCH else Screen.HOME

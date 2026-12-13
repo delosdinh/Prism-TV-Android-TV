@@ -236,6 +236,46 @@ class LiveTv(
             .flatMap { runCatching { it.streams(http, ch.metaType, ch.metaId) }.getOrDefault(emptyList()) }
     }
 
+    // ---- the guide's Series page (iptv.series_categories, series_items, series_episodes, play_episode) -------------
+
+    /** The series catalogues of your add-ons that give live TV or use their own ids; kept 3 hours. */
+    fun seriesCategories(): List<SeriesCategory> {
+        val all = addons()
+        if (all.isEmpty()) return emptyList()
+        val key = "live:seriescats:${Channels.idOf(all.joinToString(" ") { Series.linkOf(it) })}"
+        return Series.readCategories(kept(key, Series.TTL_MS) { Series.categories(all).takeIf { it.isNotEmpty() }?.let(Series::writeCategories) })
+    }
+
+    /** The series in a category; kept 3 hours. */
+    fun seriesShows(cat: SeriesCategory): List<SeriesShow> {
+        val key = "live:series:${Channels.idOf(cat.addon)}:${cat.cat}:${cat.genre}"
+        return Series.readShows(kept(key, Series.TTL_MS) {
+            val a = addons().firstOrNull { Series.linkOf(it) == cat.addon } ?: return@kept null
+            // nothing answered: not kept (an older copy, if any, stands in)
+            val metas = a.catalog(http, cat.type, cat.cat, genre = cat.genre.ifEmpty { null }).ifEmpty { return@kept null }
+            Series.writeShows(Series.shows(metas, cat))
+        })
+    }
+
+    /** A series' episodes from its add-on; kept 3 hours. */
+    fun seriesEpisodes(show: SeriesShow): SeriesEpisodes {
+        val key = "live:episodes:${Channels.idOf(show.addon)}:${show.id}"
+        return Series.readEpisodes(kept(key, Series.TTL_MS) {
+            val a = addons().firstOrNull { Series.linkOf(it) == show.addon } ?: return@kept null
+            Series.writeEpisodes(Series.episodes(a.meta(http, show.type, show.id) ?: return@kept null))
+        })
+    }
+
+    /** An episode's streams: from its own add-on, else from the others that answer for its id. */
+    fun episodeStreams(show: SeriesShow, ep: SeriesEpisode): List<Stream> {
+        val all = addons()
+        val own = all.firstOrNull { Series.linkOf(it) == show.addon }
+        val first = own?.let { runCatching { it.streams(http, show.type, ep.id) }.getOrDefault(emptyList()) }.orEmpty()
+        if (first.isNotEmpty()) return first
+        return all.filter { it !== own && it.supports("stream", show.type, ep.id) }
+            .flatMap { runCatching { it.streams(http, show.type, ep.id) }.getOrDefault(emptyList()) }
+    }
+
     /** Every source and guide is read afresh next time (the guide's Refresh); an old copy still stands in if one fails. */
     fun forget() {
         forgotAt = now()
