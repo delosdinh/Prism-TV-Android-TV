@@ -96,6 +96,9 @@ interface Platform : ControlCentreModel.Asks {
     /** The Play edition: no Software update. */
     val play: Boolean
 
+    /** The box shows the time in 24 hours (its own setting). */
+    val h24: Boolean get() = false
+
     /** The version installed (Settings › System › Check for updates shows it). */
     val versionName: String
 
@@ -2504,7 +2507,8 @@ class AppGraph(
         profiles = { profiles.open() },
         avatar = { profiles.avatar },
         weatherShown = { weatherOn },
-        openWeather = { weatherMenu() },
+        // OK on the card: the Weather page (the skin's); with no weather yet, where it is for
+        openWeather = { if (weatherNow != null) openWeather() else weatherMenu() },
         weatherNow = { weatherNow },
         fahrenheitNow = { fahrenheit },
     )
@@ -2534,7 +2538,7 @@ class AppGraph(
      * The weather asked for again every half hour while Prism TV is open (the launcher's), at once when the place
      * changes, five minutes after an answer that didn't come. Nothing about the place is logged.
      */
-    fun weatherTick(force: Boolean = false) {
+    fun weatherTick(force: Boolean = false, fresh: Boolean = false) {
         val choice = store[com.prismtv.core.weather.WeatherWords.PLACE]
         if (choice != weatherFor) weatherFound = null
         if (choice == com.prismtv.core.weather.WeatherWords.OFF) {
@@ -2547,10 +2551,33 @@ class AppGraph(
         weatherFor = choice
         weatherAt = now
         background {
-            val w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { source.forChoice(choice) }.getOrNull() }
+            val w = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { source.forChoice(choice, fresh) }.getOrNull() }
             if (store[com.prismtv.core.weather.WeatherWords.PLACE] != choice) return@background
             if (w != null) weatherFound = w else weatherAt = clockMs() - WEATHER_MS + WEATHER_RETRY_MS
         }
+    }
+
+    /**
+     * The Weather page (OK on the Control Centre's card): Change Location is the weather's choices, Refresh asks again
+     * now, OK on Highlights reads the forecast in words in full. Back returns to the Control Centre.
+     */
+    val weatherPage = com.prismtv.tv.weather.WeatherModel(
+        motion,
+        weatherNow = { weatherNow },
+        fahrenheitNow = { fahrenheit },
+        h24Now = { platform.h24 },
+        changePlace = { weatherMenu() },
+        refresh = {
+            show("Asking for the weather again…")
+            weatherTick(force = true, fresh = true)
+        },
+        readAll = { place, text -> pop.show(listOf(PopRow("Close") {}), heading = place, note = text, wide = true) },
+        close = { screen = Screen.CONTROL_CENTRE },
+    )
+
+    fun openWeather() {
+        weatherPage.open()
+        screen = Screen.WEATHER
     }
 
     /** What Weather… shows on its right: Automatic, the place picked, or Off. */
@@ -2924,6 +2951,7 @@ class AppGraph(
             Screen.PLAYER -> player.onKey(k)
             Screen.PARTY -> party.onKey(k)
             Screen.UPCOMING -> upcoming.onKey(k)
+            Screen.WEATHER -> weatherPage.onKey(k)
             Screen.LIVE -> live.onKey(k)
             Screen.SPORT -> sport.onKey(k)
             Screen.PHOTOS -> photosPage.onKey(k)

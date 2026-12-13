@@ -80,7 +80,7 @@ class WeatherTest {
         val source = WeatherSource(http, MemoryCache(), clock = { now })
         val w = source.forChoice("")!!
         assertEquals("Town", w.place)
-        assertTrue(http.urls.any { it.contains("latitude=-27.470") && it.contains("forecast_days=4") })
+        assertTrue(http.urls.any { it.contains("latitude=-27.470") && it.contains("forecast_days=7") })
         val asked = http.urls.size
         source.forChoice("")
         assertEquals(asked, http.urls.size)

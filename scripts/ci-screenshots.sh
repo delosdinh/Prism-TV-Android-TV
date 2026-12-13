@@ -136,6 +136,16 @@ shot "cc-weather"
 again --es prism.keys ok
 sleep 0.8
 shot "cc-weather-menu"
+# the Weather page (made-up weather): the sky, the 7-day card and the tiles; Highlights in focus; Today by the hour
+fresh --es prism.sample on --es prism.action weather
+sleep 1.5
+shot "weather-page"
+again --es prism.keys up
+sleep 0.6
+shot "weather-highlights"
+again --es prism.keys right,ok
+sleep 0.8
+shot "weather-hours"
 # The Accounts page (Settings › Accounts), TMDb's card menu and the keyboard, in each look
 for look in light:light middle:balanced dark:dark; do
   fresh --es prism.set.appearance "${look%%:*}" --es prism.action accounts --es prism.keys down,right

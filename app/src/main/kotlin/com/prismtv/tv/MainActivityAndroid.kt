@@ -304,6 +304,7 @@ class MainActivity : ComponentActivity() {
             }
             "home" -> graph.goHome()
             "cc" -> graph.openControlCentre()
+            "weather" -> graph.openWeather()
             "accounts" -> graph.openAccounts()
             "search" -> graph.openSearch()
             "upcoming" -> graph.openUpcoming()
@@ -418,6 +419,7 @@ class MainActivity : ComponentActivity() {
     /** What Prism TV asks of the box. */
     private inner class AndroidPlatform : Platform {
         override val play: Boolean = BuildConfig.PLAY
+        override val h24: Boolean get() = DateFormat.is24HourFormat(this@MainActivity)
         override val engine: Engine get() = this@MainActivity.engine
         override val trailerVideo: com.prismtv.tv.home.TrailerVideo get() = this@MainActivity.trailerVideo
         override val previewVideo: com.prismtv.tv.home.TrailerVideo get() = this@MainActivity.previewVideo

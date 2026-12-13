@@ -140,6 +140,10 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         AnimatedVisibility(cc, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {
                             ControlCentreScreen(graph.cc, LocalEnv.current.clock)
                         }
+                        // the Weather page (the skin's: it fades in 300 ms and out 220 ms), over Home and the Control Centre
+                        AnimatedVisibility(graph.screen == Screen.WEATHER, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
+                            WeatherScreen(graph.weatherPage)
+                        }
                         // a card's long-press menu, and the lists it leads to (the skin's: it fades in and out in place)
                         AnimatedVisibility(graph.pop.isOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
                             PopMenuView(graph.pop)
