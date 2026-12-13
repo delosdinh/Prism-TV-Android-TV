@@ -149,10 +149,25 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
     val from = remember(stageTick) {
         spot?.takeIf { model.staged && model.slideFrom == 0 && it.w > 0f }?.let { Rect(it.x, it.y, it.x + it.w, it.y + it.h) }
     }
-    val grow = remember(stageTick) { Animatable(if (from != null) 0f else 1f) }
+    // what grows: the stage's own picture, else any copy of it in memory, else the card's own picture (Home's copy);
+    // with none in memory at all the stage fades in where it stands rather than a grey screen with no card on it
+    val source = LocalEnv.current.pictures
+    val cardPicture = remember(stageTick) { spot?.picture?.takeIf { from != null }?.let { source.cached(it, spot.pictureWidth) } }
+    val growPicture = picture ?: cardPicture
+    val fadeIn = remember(stageTick) { from != null && growPicture == null }
+    val grow = remember(stageTick) { Animatable(if (from != null && !fadeIn) 0f else 1f) }
+    // the surround (FF48484C) comes as the card starts to grow, over the page it grew from (the skin: 60 ms in,
+    // 380 ms, sine), so the card grows over the grey
+    val veil = remember(stageTick) { Animatable(if (from != null) 0f else 1f) }
     LaunchedEffect(stageTick) {
         launch { slide.animateTo(0f, tween(SLIDE_MS, easing = SlideEase)) }
         launch { grow.animateTo(1f, tween(GROW_MS, easing = GrowEase)) }
+        launch {
+            if (veil.value < 1f) {
+                delay(VEIL_AT)
+                veil.animateTo(1f, tween(VEIL_MS, easing = SineOut))
+            }
+        }
         launch {
             if (sidesIn.value < 1f) {
                 delay(SIDES_AT)
@@ -174,9 +189,8 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
         page = {
             Box(Modifier.fillMaxSize()) {
                 if (model.canStage) {
-                    // the surround (FF48484C) waits until the card has grown
-                    val surround = if (growing) ((grow.value - 0.55f) / 0.45f).coerceIn(0f, 1f) else stage
-                    if (surround > 0.001f) Box(Modifier.fillMaxSize().alpha(surround).background(SURROUND))
+                    val surround = veil.value * stage
+                    if (surround > 0.001f) Canvas(Modifier.fillMaxSize()) { drawRect(SURROUND, alpha = surround) }
                     if (stage > 0.001f) StageSides(model.sides, slide.value, sidesIn.value, stage)
                 }
                 Box(
@@ -187,7 +201,7 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
                             scaleY = k
                             transformOrigin = TransformOrigin(0.5f, STAGE_CY / PIC_H)
                             translationX = slide.value * PITCH.toPx()
-                            alpha = if (growing) 0f else 1f
+                            alpha = if (growing) 0f else if (fadeIn) veil.value else 1f
                             if (stage > 0.001f) {
                                 clip = true
                                 shape = RoundedCornerShape(topStart = STAGE_RADIUS / STAGE * stage, topEnd = STAGE_RADIUS / STAGE * stage)
@@ -236,7 +250,7 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
                     }
                 }
                 // the picture on its way from the card to the stage: only it moves
-                if (growing && from != null) GrowingCard(picture, from, grow.value)
+                if (growing && from != null) GrowingCard(growPicture, from, grow.value)
             }
         },
         over = {
@@ -267,6 +281,9 @@ private const val SLIDE_MS = 520
 private const val SIDES_AT = 700L
 private const val SIDES_MS = 620
 private val SURROUND = Color(0xFF48484C)
+private const val VEIL_AT = 60L
+private const val VEIL_MS = 380
+private val SineOut = CubicBezierEasing(0.61f, 1f, 0.88f, 1f)
 
 /** How far a card's picture lags its card as the stage slides one card along (a card's place from the middle, times this). */
 private val PARALLAX = 60.dp
@@ -337,15 +354,22 @@ fun StageShrink(model: TitleModel) {
     val picture = rememberPictureNow(t.fanart.ifEmpty { t.landscape }, 1920)
     val spot = LocalCardSpot.current ?: return
     val run = remember(tick) { Animatable(1f) }
+    // the grey goes first (the skin: 120 ms), so the row shows while the card goes back into it
+    val veil = remember(tick) { Animatable(1f) }
     var done by remember(tick) { mutableStateOf(false) }
     LaunchedEffect(tick) {
+        launch { veil.animateTo(0f, tween(VEIL_OUT_MS, easing = SineOut)) }
         delay(SHRINK_WAIT)
         run.animateTo(0f, tween(SHRINK_MS, easing = ShrinkEase))
         done = true
     }
-    if (done || picture == null || spot.w <= 0f) return
+    if (done) return
+    if (veil.value > 0.001f) Canvas(Modifier.fillMaxSize()) { drawRect(SURROUND, alpha = veil.value) }
+    if (picture == null || spot.w <= 0f) return
     GrowingCard(picture, Rect(spot.x, spot.y, spot.x + spot.w, spot.y + spot.h), run.value)
 }
+
+private const val VEIL_OUT_MS = 120
 
 @Composable
 private fun TitleWords(t: Title, model: TitleModel) {

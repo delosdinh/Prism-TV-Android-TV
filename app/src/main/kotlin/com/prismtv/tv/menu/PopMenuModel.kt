@@ -37,11 +37,17 @@ class CardSpot {
     @Volatile var h = 0f
     @Volatile var stamp = 0L
 
-    fun set(x: Float, y: Float, w: Float, h: Float) {
+    /** The card's own picture and the width it was asked at (a card stage grows out of it when nothing larger is in memory). */
+    @Volatile var picture: String? = null
+    @Volatile var pictureWidth = 0
+
+    fun set(x: Float, y: Float, w: Float, h: Float, picture: String? = null, pictureWidth: Int = 0) {
         this.x = x
         this.y = y
         this.w = w
         this.h = h
+        this.picture = picture
+        this.pictureWidth = pictureWidth
         stamp = System.nanoTime()
     }
 

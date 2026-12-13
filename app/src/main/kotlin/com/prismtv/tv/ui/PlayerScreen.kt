@@ -128,14 +128,16 @@ fun PlayerScreen(model: PlayerModel) {
         val loading = model.status.isNotEmpty()
         if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
         val panel = model.panel
-        AnimatedVisibility(shown && item != null && !loading && !panel, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
+        // (the sources panel takes the controls' place: they went on under it, through it)
+        val clear = model.sourcePanel == null
+        AnimatedVisibility(shown && clear && item != null && !loading && !panel, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
             if (item != null) Controls(model)
         }
-        AnimatedVisibility(shown && model.buttonsOpen && !loading && !panel, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+        AnimatedVisibility(shown && clear && model.buttonsOpen && !loading && !panel, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             Buttons(model)
         }
         // Settings › Playback › Player controls › Glass panel (the skin's 0.99.107 layout)
-        AnimatedVisibility(shown && item != null && !loading && panel, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+        AnimatedVisibility(shown && clear && item != null && !loading && panel, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
             if (item != null) GlassPanel(model)
         }
         model.menu?.let { TrackList(it) }
@@ -425,7 +427,10 @@ private fun TrackList(m: TrackMenu) {
  */
 @Composable
 private fun SourcePanel(model: PlayerModel, at: Int) {
-    val ink = glassText(GlassRole.BAR)
+    // the source list's own colours (its rows are the list's): the palette's panel under them, so they read over any
+    // film (glass over a video can only be tinted)
+    val p = LocalPalette.current
+    val ink = p.text
     val f = glassFocus(LocalLook.current.glassLook)
     val rows = model.sourceRows
     val count = rows.size + 1
@@ -435,7 +440,12 @@ private fun SourcePanel(model: PlayerModel, at: Int) {
             Modifier
                 .offset(x = 472.dp, y = 16.dp)
                 .size(472.dp, 508.dp)
-                .glass(RoundedCornerShape(28.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true),
+                .glass(RoundedCornerShape(28.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                .background(
+                    Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)),
+                    RoundedCornerShape(28.dp),
+                    alpha = p.panelAlpha.coerceAtLeast(0.86f),
+                ),
         ) {
             PText("Sources", 19.sp, FontWeight.SemiBold, ink, Modifier.offset(x = 20.dp, y = 14.dp))
             PText(

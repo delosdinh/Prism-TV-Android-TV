@@ -137,13 +137,13 @@ internal val LocalCardSpot = staticCompositionLocalOf<CardSpot?> { null }
 
 /** The focused card tells [LocalCardSpot] where its picture is (its size at rest: [high] dp tall, its words left out). */
 @Composable
-internal fun spotOf(focused: Boolean, high: Dp): Modifier {
+internal fun spotOf(focused: Boolean, high: Dp, picture: String? = null, pictureWidth: Int = 0): Modifier {
     val spot = LocalCardSpot.current ?: return Modifier
     if (!focused) return Modifier
     val d = LocalDensity.current.density
     return Modifier.onGloballyPositioned { c ->
         val p = c.positionInRoot()
-        spot.set(p.x / d, p.y / d, c.size.width / d, high.value)
+        spot.set(p.x / d, p.y / d, c.size.width / d, high.value, picture, pictureWidth)
     }
 }
 
@@ -166,7 +166,8 @@ internal fun Card(
     val lift = ((grow - 1f) / (size.grow - 1f)).coerceIn(0f, 1f)
     val w = rememberWobble(focused, sway)
     val url = cardUrl(t, shape)
-    val picture = rememberPicture(url, cardPictureWidth(shape, size))
+    val pictureWidth = cardPictureWidth(shape, size)
+    val picture = rememberPicture(url, pictureWidth)
     // (the skin's) the black shadow falls back to a fifth while the card's coloured glow shows under it (CardGlowUnder)
     val glowing = focused && hasGlow(t, shape)
     val shade by animateFloatAsState(
@@ -174,7 +175,7 @@ internal fun Card(
     )
     val logo = if (shape == Shape.LANDSCAPE || rank > 0) rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 400) else null
     val round = RoundedCornerShape(size.corner)
-    Box(modifier.size(size.w, size.h + 30.dp).then(spotOf(focused, size.h))) {
+    Box(modifier.size(size.w, size.h + 30.dp).then(spotOf(focused, size.h, url, pictureWidth))) {
         Box(
             Modifier
                 .size(size.w, size.h)

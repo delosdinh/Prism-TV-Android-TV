@@ -15,6 +15,9 @@ interface PictureSource {
     /** Already in memory, at this width or larger: shown at once. */
     fun cached(url: String, maxWidth: Int): ImageBitmap?
 
+    /** Any copy of it already in memory, the largest first (shown until the size asked for comes). */
+    fun cachedAny(url: String): ImageBitmap? = null
+
     /** The picture, at most about [maxWidth] pixels wide; null when it cannot be had. */
     suspend fun load(url: String, maxWidth: Int): ImageBitmap?
 }
@@ -25,6 +28,8 @@ class AppPictures(private val backdrops: List<ImageBitmap>, private val other: P
         if (url.startsWith(LOCAL)) backdrops.getOrNull(url.removePrefix(LOCAL).toIntOrNull() ?: -1) else null
 
     override fun cached(url: String, maxWidth: Int): ImageBitmap? = local(url) ?: other?.cached(url, maxWidth)
+
+    override fun cachedAny(url: String): ImageBitmap? = local(url) ?: other?.cachedAny(url)
 
     override suspend fun load(url: String, maxWidth: Int): ImageBitmap? = local(url) ?: other?.load(url, maxWidth)
 
@@ -45,12 +50,18 @@ fun rememberPicture(url: String?, maxWidth: Int): ImageBitmap? {
 
 /**
  * The picture at [url], from memory in the very frame [url] changes when it is there (the card stage's neighbours:
- * the card that slides to the middle shows its picture at once, not the one before for a frame).
+ * the card that slides to the middle shows its picture at once, not the one before for a frame). Until the size
+ * asked for is in memory, any smaller copy already there stands in (the card stage grows out of Home's copy).
  */
 @Composable
 fun rememberPictureNow(url: String?, maxWidth: Int): ImageBitmap? {
     val source = LocalEnv.current.pictures
-    val now = remember(url, maxWidth, source) { url?.takeIf { it.isNotEmpty() }?.let { source.cached(it, maxWidth) } }
-    val later = rememberPicture(url, maxWidth)
-    return now ?: later
+    val u = url?.takeIf { it.isNotEmpty() }
+    val exact = remember(u, maxWidth, source) { u?.let { source.cached(it, maxWidth) } }
+    val near = remember(u, source) { if (exact != null) null else u?.let { source.cachedAny(it) } }
+    // (kept with the address it is for: a state from the address before is never shown for the new one)
+    val loaded by produceState<Pair<String?, ImageBitmap?>>(null to null, u, maxWidth, source) {
+        if (u != null && exact == null) value = u to source.load(u, maxWidth)
+    }
+    return exact ?: loaded.second.takeIf { loaded.first == u } ?: near
 }

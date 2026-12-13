@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
@@ -29,8 +30,19 @@ import java.security.MessageDigest
  */
 class WebPictures(context: Context) : PictureSource {
     private val dir = File(context.cacheDir, "pictures").apply { mkdirs() }
+    private val held = HashMap<String, WeakReference<Bitmap>>()
     private val memory = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+
+        // a picture pushed out of memory may still be on the screen (Home's backdrop, a card): it is found again
+        // while something holds it, so the card stage grows out of it at once instead of loading it again
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) {
+            if (!evicted) return
+            synchronized(held) {
+                if (held.size > 300) held.values.removeAll { it.get() == null }
+                held[key] = WeakReference(oldValue)
+            }
+        }
     }
     private val waiting = HashMap<String, CompletableDeferred<Bitmap?>>()
 
@@ -42,12 +54,23 @@ class WebPictures(context: Context) : PictureSource {
     /** The widths pictures are kept at, so near sizes share one copy. */
     private fun bucket(maxWidth: Int): Int = WIDTHS.firstOrNull { it >= maxWidth } ?: WIDTHS.last()
 
-    override fun cached(url: String, maxWidth: Int): ImageBitmap? = memory.get(key(url, bucket(maxWidth)))?.asImageBitmap()
+    /** In memory, or pushed out of it but still held by something on the screen (put back in then). */
+    private fun inMemory(k: String): Bitmap? {
+        memory.get(k)?.let { return it }
+        val b = synchronized(held) { held.remove(k)?.get() } ?: return null
+        memory.put(k, b)
+        return b
+    }
+
+    override fun cached(url: String, maxWidth: Int): ImageBitmap? = inMemory(key(url, bucket(maxWidth)))?.asImageBitmap()
+
+    override fun cachedAny(url: String): ImageBitmap? =
+        WIDTHS.reversed().firstNotNullOfOrNull { inMemory(key(url, it)) }?.asImageBitmap()
 
     override suspend fun load(url: String, maxWidth: Int): ImageBitmap? {
         val width = bucket(maxWidth)
         val k = key(url, width)
-        memory.get(k)?.let { return it.asImageBitmap() }
+        inMemory(k)?.let { return it.asImageBitmap() }
         val (mine, wait) = synchronized(waiting) {
             waiting[k]?.let { false to it } ?: (true to CompletableDeferred<Bitmap?>().also { waiting[k] = it })
         }
@@ -58,6 +81,7 @@ class WebPictures(context: Context) : PictureSource {
             null
         } catch (e: OutOfMemoryError) {
             memory.evictAll()
+            synchronized(held) { held.clear() }
             null
         }
         made?.let { memory.put(k, it) }
