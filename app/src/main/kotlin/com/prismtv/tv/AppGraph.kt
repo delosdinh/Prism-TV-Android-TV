@@ -913,6 +913,8 @@ class AppGraph(
 
         override fun settingsChanged() = this@AppGraph.settingsChanged()
 
+        override val versionName get() = platform.versionName
+
         override fun accountsChanged() {
             accounts.refresh()
             this@AppGraph.settingsChanged()
@@ -2370,6 +2372,12 @@ class AppGraph(
         }
         "phone" -> {
             openPhone(withSwitch = false)
+            true
+        }
+        // a backup is a file kept on the phone and chosen there (a TV box has nowhere handy to keep one)
+        "backup", "restore" -> {
+            openPhone(withSwitch = false)
+            show("Backups are made on your phone: in the phone app, Settings › System › Backup and restore.")
             true
         }
         else -> false

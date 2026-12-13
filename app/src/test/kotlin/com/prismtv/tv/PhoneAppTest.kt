@@ -91,6 +91,26 @@ class PhoneAppTest {
     }
 
     @Test
+    fun aBackupSavedOnThePhoneComesBackWhole() {
+        store["appearance"] = "dark"
+        store["tmdb_api_key"] = "my-key"
+        store["phone_key"] = "boxkey000000"
+        val file = graph.phoneApi.handle(PhoneRequest("GET", "backup", emptyMap(), emptyMap(), ByteArray(0)))
+        assertTrue(file.fileName.startsWith("prismtv-backup-"))
+        val text = String(file.body)
+        assertFalse(text.contains("boxkey000000"))          // the box's own key stays with the box
+        store["appearance"] = "light"
+        store["mdblist_api_key"] = "later"
+        val r = ask("POST", "api/restore", text)
+        assertTrue(r["ok"].bool == true)
+        assertEquals("dark", store["appearance"])
+        assertEquals("my-key", store["tmdb_api_key"])
+        assertEquals("", store["mdblist_api_key"])
+        assertEquals("boxkey000000", store["phone_key"])
+        assertFalse(ask("POST", "api/restore", "{\"settings\": {}}")["ok"].bool == true)
+    }
+
+    @Test
     fun thePhoneTypesIntoTheKeyboardButNeverReadsAPassword() {
         var typed = ""
         graph.keyboard.open(TextAsk("Server address", "http://", done = { typed = it }))

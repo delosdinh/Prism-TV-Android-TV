@@ -24,6 +24,7 @@ import com.prismtv.core.phone.PhoneLink
 import com.prismtv.core.phone.PhoneRequest
 import com.prismtv.core.phone.PhoneSettings
 import com.prismtv.core.phone.obj
+import com.prismtv.core.settings.Backup
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sync.MediaRef
@@ -40,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
 
@@ -78,6 +80,9 @@ interface PhoneTv {
     fun settingsChanged()
     /** A key, a sign-in or a sync choice changed: the Accounts page and Home follow. */
     fun accountsChanged()
+
+    /** The version installed (written into a backup). */
+    val versionName: String
 }
 
 /**
@@ -104,6 +109,7 @@ class PhoneApi(
     private suspend fun route(r: PhoneRequest): PhoneAnswer {
         if (r.method == "GET") return when (r.route) {
             "", "index.html" -> PhoneAnswer.html(page())
+            "backup" -> backup()
             "api/keyboard" -> ok(keyboard())
             "api/hubs" -> ok(hubs())
             "api/addable" -> ok(PhoneJson.addable(layout(), r.q("hub")))
@@ -136,7 +142,7 @@ class PhoneApi(
             "api/signin" -> ok(startSignIn(b["service"].str))
             "api/keys" -> ok(keys(b))
             "api/check" -> ok(obj())
-            "api/restore" -> ok(obj("text" to "Backups aren’t in Prism TV for Android TV yet."))
+            "api/restore" -> ok(restore(b))
             else -> PhoneAnswer.NOT_FOUND
         }
     }
@@ -526,6 +532,34 @@ class PhoneApi(
             }
         }
         return flowJson(f)
+    }
+
+    // ------------------------------------------------------------------------------------------- backups
+
+    /** The backup as a file the phone keeps (the add-on's phone "backup"): it holds the sign-ins; never logged. */
+    private suspend fun backup(): PhoneAnswer {
+        val stored = onMain { tv.store.values.value }
+        val now = clock()
+        val text = Backup.make(stored, tv.versionName, now, ZoneId.systemDefault()).toString()
+        return PhoneAnswer(200, "application/json; charset=utf-8", text.toByteArray(), Backup.fileName(now, ZoneId.systemDefault()))
+    }
+
+    /** A backup file chosen on the phone, put back (the add-on's backup.apply): this app's, or the add-on's settings. */
+    private suspend fun restore(b: JsonObject): JsonObject {
+        val parts = Backup.unpack(b) ?: return obj("ok" to false, "text" to "That file is not a Prism TV backup.")
+        val spec = PhoneSettings.spec(all = true)
+        val keys = AccountsModel.KEYS.values.flatten().map { it.id }.toSet()
+        val text = onMain {
+            Backup.apply(
+                parts, tv.store.values.value,
+                accept = { id, v -> if (id in keys) v.trim().takeIf { it.isNotEmpty() } else PhoneSettings.accept(id, v, spec) },
+                write = { id, v -> tv.store[id] = v ?: tv.store.default(id) },
+            ).also {
+                rowsKept.clear()
+                tv.accountsChanged()
+            }
+        }
+        return obj("ok" to true, "text" to text)
     }
 
     fun close() {

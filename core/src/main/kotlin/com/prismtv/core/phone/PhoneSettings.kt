@@ -25,7 +25,10 @@ object PhoneSettings {
 
     /** Rows that open something the phone app cannot: left out rather than listed as "On the TV". */
     private val LEFT_OUT_ACTIONS = setOf("phone")
-    private val LEFT_OUT_MENUS = setOf("backup")
+    private val LEFT_OUT_MENUS = emptySet<String>()
+
+    /** Sub-menus the page draws itself (backups are saved to and chosen on the phone). */
+    private val PHONE_MENUS = setOf("backup")
 
     data class Spec(val tabs: List<JsonObject>, val changeable: Map<String, JsonObject>)
 
@@ -43,12 +46,12 @@ object PhoneSettings {
         return mutableMapOf("id" to id, "label" to label, "help" to help, "deps" to all, "any" to any.ifEmpty { null })
     }
 
-    private fun row(r: Row): Map<String, Any?>? = when (r) {
-        is Row.Toggle -> if (!r.listed || r.id in NOT_ON_PHONE) null else base(r.id, r.label, r.help, r.visible) + mapOf("kind" to "bool", "default" to r.default)
-        is Row.Pick -> if (!r.listed) null else base(r.id, r.label, r.help, r.visible) + mapOf(
+    private fun row(r: Row, all: Boolean): Map<String, Any?>? = when (r) {
+        is Row.Toggle -> if (!all && (!r.listed || r.id in NOT_ON_PHONE)) null else base(r.id, r.label, r.help, r.visible) + mapOf("kind" to "bool", "default" to r.default)
+        is Row.Pick -> if (!all && !r.listed) null else base(r.id, r.label, r.help, r.visible) + mapOf(
             "kind" to "pick", "default" to r.default, "options" to r.choices.map { mapOf("value" to it.value, "label" to it.name) },
         )
-        is Row.Number -> if (!r.listed) null else base(r.id, r.label, r.help, r.visible) + mapOf(
+        is Row.Number -> if (!all && !r.listed) null else base(r.id, r.label, r.help, r.visible) + mapOf(
             "kind" to "int", "min" to r.min, "step" to r.step, "max" to r.max, "default" to r.default,
         )
         is Row.Action -> if (r.action in LEFT_OUT_ACTIONS || r.action.startsWith("kodi:")) null
@@ -73,18 +76,19 @@ object PhoneSettings {
                 }
             }
             if (inner.isNotEmpty()) base("", r.label.removeSuffix("…"), r.help, r.visible) + mapOf("kind" to "menu", "switches" to inner)
-            // the add-on's page draws Help and diagnostics from its connection checks, which the TV's Accounts page
-            // shows here: on the phone it is a row that says it is on the TV
-            else base("", r.label, r.help, r.visible) + mapOf("kind" to "tv", "act" to "settings_menu", "menu" to "")
+            // the add-on's page also draws Help and diagnostics from its connection checks, which the TV's Accounts
+            // page shows here: on the phone that one is a row that says it is on the TV
+            else base("", r.label, r.help, r.visible) + mapOf("kind" to "tv", "act" to "settings_menu", "menu" to if (r.menu in PHONE_MENUS) r.menu else "")
         }
         is Row.Text, is Row.Status -> null
     }
 
-    fun spec(): Spec {
+    /** The phone's Settings as rows; [all]: also the rows the TV keeps off its lists (a backup's values are checked against those too). */
+    fun spec(all: Boolean = false): Spec {
         val changeable = LinkedHashMap<String, JsonObject>()
         val tabs = AndroidCatalogue.tabs.mapNotNull { tab ->
             val groups = tab.groups.mapNotNull { g ->
-                val rows = g.rows.mapNotNull(::row)
+                val rows = g.rows.mapNotNull { row(it, all) }
                 if (rows.isEmpty()) null else obj("name" to g.label, "rows" to rows)
             }
             if (groups.isEmpty()) null else obj("id" to tab.name.lowercase(), "name" to tab.name, "groups" to groups)
@@ -123,6 +127,21 @@ object PhoneSettings {
             (o["switches"] as? JsonArray)?.forEach { need((it as JsonObject)["deps"]) }
         }
         return obj("tabs" to s.tabs, "values" to JsonObject(values))
+    }
+
+    /**
+     * A setting's stored text checked against its row (its kind, its choices, its range): the text to keep, or null
+     * when the row isn't one of these or the value isn't one it can hold (a backup made by the Kodi add-on).
+     */
+    fun accept(id: String, text: String, s: Spec = spec()): String? {
+        val row = s.changeable[id] ?: return null
+        return when (row["kind"].str) {
+            "bool" -> text.takeIf { it == "true" || it == "false" }
+            "int" -> text.toDoubleOrNull()?.toInt()?.let { n ->
+                n.coerceIn(row["min"].str.toInt(), row["max"].str.toInt()).toString()
+            }
+            else -> text.takeIf { t -> (row["options"] as JsonArray).any { (it as JsonObject)["value"].str == t } }
+        }
     }
 
     /**

@@ -126,8 +126,13 @@ object AndroidCatalogue {
         is Row.Stored -> if (row.id in LATER_SETTINGS) null else ANDROID_ROWS[row.id] ?: row
         // Kodi's picture folders are Kodi's own
         is Row.SwitchMenu -> if (row.menu == "photo_sources") row.copy(help = PHOTO_SOURCES_HELP) else row
+        // a backup is kept on the phone and chosen there: the box has nowhere handy for a file
+        is Row.SubMenu -> if (row.menu == "backup") row.copy(help = BACKUP_HELP) else row
         else -> row
     }
+
+    private const val BACKUP_HELP =
+        "Your settings, sign-ins, Home rows and the look in one file, kept on your phone through the phone app, and read back from it (a backup from the Kodi add-on gives its settings and Home rows)."
 
     private const val PHOTO_SOURCES_HELP =
         "Where the Photos page’s pictures come from: Plex, Jellyfin and Emby. Switch Photos on in Home › Hubs and pages."
