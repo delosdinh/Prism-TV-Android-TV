@@ -80,8 +80,13 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         AnimatedVisibility(graph.screen == Screen.FOLDER, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
                             FolderScreen(graph.folder)
                         }
-                        AnimatedVisibility(graph.screen == Screen.TITLE, enter = fadeIn(tween(260)), exit = fadeOut(tween(220))) {
-                            TitleScreen(graph.title)
+                        // a card stage grows out of its card: no fade over it (only the picture travels)
+                        AnimatedVisibility(
+                            graph.screen == Screen.TITLE,
+                            enter = if (graph.title.staged) fadeIn(tween(1)) else fadeIn(tween(260)),
+                            exit = fadeOut(tween(220)),
+                        ) {
+                            TitleScreen(graph.title, trailer = graph.cardTrailer)
                         }
                         AnimatedVisibility(graph.screen == Screen.ACCOUNTS, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                             AccountsScreen(graph.accounts, home)

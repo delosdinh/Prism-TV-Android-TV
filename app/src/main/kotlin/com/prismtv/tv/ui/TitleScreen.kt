@@ -80,7 +80,21 @@ import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.pictures.rememberPicture
 import com.prismtv.tv.title.TitleButton
 import com.prismtv.tv.title.TitleModel
+import com.prismtv.tv.home.CardTrailer
 import com.prismtv.tv.title.TitlePart
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 // The add-on's title page halved into dp (prismtv-title.xml): the words 55 in; the logo's box 105 down (300 x 85),
 // the facts 202, the synopsis 253 (400 wide), the crew 335, the buttons 366 (36 high; Play a pill, the rest round);
@@ -107,32 +121,104 @@ private fun heightOf(p: TitlePart): Dp = when (p) {
 }
 
 @Composable
-fun TitleScreen(model: TitleModel) {
+fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
     val t = model.title ?: return
     val look = LocalLook.current
     LaunchedEffect(model.opened) { model.load() }
     LaunchedEffect(model.wantedSeason) { model.wantedSeason?.let { model.loadSeason(it) } }
     val backdrop = rememberBackdrop(look.blurLevel)
     val picture = rememberPicture(t.fanart.ifEmpty { t.landscape }, 1920)
+    // the card stage (gen_pages.py): 1 the card, 0 the full page; the page zooms between the two in 420 ms
+    val stage by animateFloatAsState(if (model.staged) 1f else 0f, tween(STAGE_MS, easing = InOut), label = "stage")
+    val stageTick = model.stageTick
+    // Left / Right: the stage slides one card along (520 ms, quick at first, soft at the end)
+    val slide = remember(stageTick) { Animatable(model.slideFrom.toFloat()) }
+    // the side cards slide in once the card has grown; after Left / Right they are there already
+    val sidesIn = remember(stageTick) { Animatable(if (model.slideFrom != 0) 1f else 0f) }
+    // the card grows out of the card pressed on Home (the skin's grow_effects, GROW_MS)
+    val spot = LocalCardSpot.current
+    val from = remember(stageTick) {
+        spot?.takeIf { model.staged && model.slideFrom == 0 && it.w > 0f }?.let { Rect(it.x, it.y, it.x + it.w, it.y + it.h) }
+    }
+    val grow = remember(stageTick) { Animatable(if (from != null) 0f else 1f) }
+    LaunchedEffect(stageTick) {
+        launch { slide.animateTo(0f, tween(SLIDE_MS, easing = SlideEase)) }
+        launch { grow.animateTo(1f, tween(GROW_MS, easing = GrowEase)) }
+        launch {
+            if (sidesIn.value < 1f) {
+                delay(SIDES_AT)
+                sidesIn.animateTo(1f, tween(SIDES_MS, easing = SlideEase))
+            }
+        }
+        // the card's words come in a moment after it (0.9 s after Left / Right)
+        if (!model.textIn) {
+            delay(if (model.slideFrom != 0) 900 else 1250)
+            model.textIn = true
+        }
+    }
+    val words by animateFloatAsState(if (model.textIn) 1f else 0f, tween(300), label = "stageWords")
+    val growing = grow.value < 0.999f
     // the seasons' side bar sees the page really behind it
     GlassOver(
         open = model.seasonMenu || model.rateMenu,
         page = {
-            Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
-                PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
-                CompositionLocalProvider(LocalBackdrop provides backdrop) {
-                    val parts = model.parts.drop(1)
-                    // where each row starts, and how far the page has gone up to bring the focused one to its place
-                    val tops = parts.runningFold(0.dp) { y, p -> y + heightOf(p) }
-                    val at = parts.indexOf(if (model.part == TitlePart.EPISODES) TitlePart.SEASONS else model.part)
-                    val lift by animateDpAsState(if (at < 0) 0.dp else PARTS_TOP + tops[at] - PART_AT, tween(380, easing = Ease), label = "lift")
-                    Box(Modifier.fillMaxSize().offset(y = -lift)) {
-                        TitleWords(t, model)
-                        parts.forEachIndexed { i, p ->
-                            Box(Modifier.offset(y = PARTS_TOP + tops[i])) { Part(model, t, p) }
+            Box(Modifier.fillMaxSize()) {
+                if (model.canStage) {
+                    // the surround (FF48484C) waits until the card has grown
+                    val surround = if (growing) ((grow.value - 0.55f) / 0.45f).coerceIn(0f, 1f) else stage
+                    if (surround > 0.001f) Box(Modifier.fillMaxSize().alpha(surround).background(SURROUND))
+                    if (stage > 0.001f) StageSides(model.sides, slide.value, sidesIn.value, stage)
+                }
+                Box(
+                    Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(PIC_H)
+                        .graphicsLayer {
+                            val k = 1f - (1f - STAGE) * stage
+                            scaleX = k
+                            scaleY = k
+                            transformOrigin = TransformOrigin(0.5f, STAGE_CY / PIC_H)
+                            translationX = slide.value * PITCH.toPx()
+                            alpha = if (growing) 0f else 1f
+                            if (stage > 0.001f) {
+                                clip = true
+                                shape = RoundedCornerShape(topStart = STAGE_RADIUS / STAGE * stage, topEnd = STAGE_RADIUS / STAGE * stage)
+                            }
+                        }
+                        .background(Color(0xFF0E1015)),
+                ) {
+                    // the card's own trailer, behind its words, zoomed past the bars many trailers carry; the picture
+                    // gives way to it once its first pictures are out
+                    if (trailer?.shown == true) {
+                        val zoom = trailer.zoom
+                        Box(Modifier.fillMaxWidth().height(PAGE_H).background(Color.Black).graphicsLayer { scaleX = zoom; scaleY = zoom }) {
+                            LocalEnv.current.trailer(Modifier.fillMaxSize())
+                        }
+                    }
+                    val pictureShown by animateFloatAsState(if (trailer?.live == true) 0f else 1f, tween(500), label = "cardTrailer")
+                    PicturePage(
+                        backdrop, picture, moving = look.backdropMotion && !look.lite && !model.canStage,
+                        shades = { homeShades(Size(it.width, it.height * PAGE_H.value / PIC_H.value)) },
+                        pictureAlpha = pictureShown,
+                    )
+                    CompositionLocalProvider(LocalBackdrop provides backdrop) {
+                        val parts = model.parts.drop(1)
+                        // where each row starts, and how far the page has gone up to bring the focused one to its place
+                        val tops = parts.runningFold(0.dp) { y, p -> y + heightOf(p) }
+                        val at = parts.indexOf(if (model.part == TitlePart.EPISODES) TitlePart.SEASONS else model.part)
+                        val lift by animateDpAsState(if (at < 0) 0.dp else PARTS_TOP + tops[at] - PART_AT, tween(380, easing = Ease), label = "lift")
+                        Box(Modifier.fillMaxSize().offset(y = -lift)) {
+                            // on the card only its words show, and those a moment after it
+                            Box(Modifier.alpha(if (model.canStage) words else 1f)) { TitleWords(t, model) }
+                            // the rows below come with the full page
+                            if (stage < 0.999f) Box(Modifier.alpha(1f - stage)) {
+                                parts.forEachIndexed { i, p ->
+                                    Box(Modifier.offset(y = PARTS_TOP + tops[i])) { Part(model, t, p) }
+                                }
+                            }
                         }
                     }
                 }
+                // the picture on its way from the card to the stage: only it moves
+                if (growing && from != null) GrowingCard(picture, from, grow.value)
             }
         },
         over = {
@@ -147,6 +233,69 @@ fun TitleScreen(model: TitleModel) {
         },
     )
 }
+
+// The card stage (gen_pages.py, halved): the page drawn at 89 % about (960, 400) px, its picture 1210 px tall so the
+// card runs past the bottom of the screen; the card's top corners 44 px round; the neighbours 1739 px apart (75 px of
+// each shows, 30 px from the card); the surround FF48484C. Timings measured on his Apple TV videos (0.60.0).
+private const val STAGE = 0.89f
+private val STAGE_CY = 200.dp
+private val PIC_H = 605.dp
+private val PAGE_H = 540.dp
+private val PITCH = 869.5.dp
+private val STAGE_RADIUS = 22.dp
+private const val STAGE_MS = 420
+private const val GROW_MS = 560
+private const val SLIDE_MS = 520
+private const val SIDES_AT = 700L
+private const val SIDES_MS = 620
+private val SURROUND = Color(0xFF48484C)
+private val InOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+private val SlideEase = CubicBezierEasing(0.2f, 0.7f, 0.3f, 1f)
+private val GrowEase = CubicBezierEasing(0.3f, 0.05f, 0.15f, 1f)
+
+/** Where the card stands on the stage, in dp on the screen. */
+private val StageRect = Rect(
+    480f - 480f * STAGE, STAGE_CY.value * (1f - STAGE),
+    480f + 480f * STAGE, STAGE_CY.value * (1f - STAGE) + PIC_H.value * STAGE,
+)
+
+/** The titles beside the card: their pictures, round-cornered like it, peeking in at the sides. */
+@Composable
+private fun StageSides(sides: Pair<Title?, Title?>, slide: Float, shown: Float, stage: Float) {
+    val left = rememberPicture(sides.first?.let { it.fanart.ifEmpty { it.landscape } }, 1920)
+    val right = rememberPicture(sides.second?.let { it.fanart.ifEmpty { it.landscape } }, 1920)
+    Canvas(Modifier.fillMaxSize().alpha(stage * shown)) {
+        val r = CornerRadius(STAGE_RADIUS.toPx())
+        listOf(-1 to left, 1 to right).forEach { (n, pic) ->
+            pic ?: return@forEach
+            val dx = (n + slide) * PITCH.toPx() + n * (1f - shown) * 40.dp.toPx()
+            val box = Rect(StageRect.left.dp.toPx() + dx, StageRect.top.dp.toPx(), StageRect.right.dp.toPx() + dx, StageRect.bottom.dp.toPx())
+            val path = Path().apply { addRoundRect(RoundRect(box, r, r, CornerRadius.Zero, CornerRadius.Zero)) }
+            clipPath(path) {
+                drawPicture(pic, coverRect(IntSize(pic.width, pic.height), box.size, 1.04f).translate(box.topLeft))
+            }
+        }
+    }
+}
+
+/** The pressed card's picture growing to the stage (the skin's one zoom about the point that stays put). */
+@Composable
+private fun GrowingCard(picture: ImageBitmap?, from: Rect, t: Float) {
+    picture ?: return
+    Canvas(Modifier.fillMaxSize()) {
+        val a = Rect(from.left.dp.toPx(), from.top.dp.toPx(), from.right.dp.toPx(), from.bottom.dp.toPx())
+        val b = Rect(StageRect.left.dp.toPx(), StageRect.top.dp.toPx(), StageRect.right.dp.toPx(), StageRect.bottom.dp.toPx())
+        val box = Rect(lerp(a.left, b.left, t), lerp(a.top, b.top, t), lerp(a.right, b.right, t), lerp(a.bottom, b.bottom, t))
+        val r = CornerRadius(lerp(8.dp.toPx(), STAGE_RADIUS.toPx(), t))
+        // the card's own corners all round at first; the stage's bottom ones are past the screen's edge
+        val path = Path().apply { addRoundRect(RoundRect(box, r, r, r, r)) }
+        clipPath(path) {
+            drawPicture(picture, coverRect(IntSize(picture.width, picture.height), box.size, 1.04f).translate(box.topLeft))
+        }
+    }
+}
+
+private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
 @Composable
 private fun TitleWords(t: Title, model: TitleModel) {
@@ -171,7 +320,8 @@ private fun TitleWords(t: Title, model: TitleModel) {
         val crew = crewLine(t)
         if (crew.isNotEmpty()) PText(crew, 12.sp, FontWeight.Normal, Color(0xCCD2D9E6), Modifier.offset(y = CREW_TOP), shadow = true)
         Row(Modifier.offset(y = BUTTONS_TOP), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            model.buttons.forEachIndexed { i, b ->
+            // the card shows Play alone (the skin's stage hides the other buttons)
+            (if (model.staged) model.buttons.take(1) else model.buttons).forEachIndexed { i, b ->
                 val on = model.part == TitlePart.BUTTONS && i == model.buttonAt
                 if (b == TitleButton.PLAY) {
                     GlassButton(model.playLabel, Icons.Rounded.PlayArrow, on, Modifier.widthIn(min = 100.dp), height = 36.dp, textSize = 13.5.sp)

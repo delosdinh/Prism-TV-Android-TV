@@ -53,8 +53,6 @@ object AndroidCatalogue {
         "font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card", "live_preview",
         // the side menu, the bar's menu tab and Kodi's profiles are not built in the app (the bar is flat)
         "nav_position", "more_name", "profile_ask",
-        // a title opens straight on its page here (no card first), so there is no card for a trailer to play in
-        "trailer_card", "trailer_zoom",
         // the screensaver on Android is the launcher's (or Android's own), not Prism TV's
         "music_saver",
     )

@@ -234,3 +234,115 @@ class HomeTrailer(
         }
     }
 }
+
+/**
+ * A title card's own trailer (the add-on's TitleWindow._card_trailer, Settings › Playback › Trailers › Trailer on a
+ * title's card): two seconds after the card stage's words have come in, the trailer plays in the card behind them
+ * (looked up while the words are on show, so it starts when the wait is over), zoomed by Trailer zoom to hide the
+ * black bars many trailers carry. Down keeps it playing on the full page; Left / Right (another title), Back into
+ * the row and Play stop it. Shares Home's player: only one of the two plays at a time.
+ */
+class CardTrailer(
+    private val store: SettingsStore,
+    private val video: TrailerVideo,
+    private val find: (Title, (String?) -> Unit) -> Unit,
+    private val now: () -> Long = System::currentTimeMillis,
+) {
+    /** The trailer's surface is up in the card. */
+    var shown by mutableStateOf(false)
+        private set
+
+    /** Its first pictures are out: the card's picture gives way to it. */
+    var live by mutableStateOf(false)
+        private set
+
+    /** Trailer zoom: 1 (Off) to 1.35 (Most). */
+    val zoom: Float get() = (store["trailer_zoom"].toIntOrNull()?.takeIf { it in 100..145 } ?: 135) / 100f
+
+    private var playingFor = ""
+    private var doneFor = ""
+    private var readyFor = ""
+    private var readySince = 0L
+    private var foundFor = ""
+    private var found: String? = null
+    private var looked = false
+    private var started = 0L
+    private var liveAt = 0L
+    private var volume = 0f
+    private var raise = false
+
+    /**
+     * [t]: the title on the page; [ready]: the card stage with its words on show; [open]: the page is in front (and
+     * opened as a card).
+     */
+    fun tick(t: Title?, ready: Boolean, open: Boolean) {
+        val key = if (open) HomeTrailer.keyOf(t).takeIf { t?.kind != Kind.EPISODE }.orEmpty() else ""
+        if (playingFor.isNotEmpty()) {
+            if (key != playingFor) {
+                stop()
+                return
+            }
+            val at = video.positionMs
+            if (video.over || (at < 0 && now() - started > HomeTrailer.START_WAIT_MS)) {
+                stop()
+                return
+            }
+            if (!live && at >= HomeTrailer.LIVE_AT_MS) {
+                live = true
+                liveAt = now()
+            } else if (live && raise && now() - liveAt > HomeTrailer.LIVE_AT_MS) {
+                video.volume(volume)
+                raise = false
+            }
+            return
+        }
+        if (store["trailer_card"] == "false" || key.isEmpty() || key == doneFor || t == null) return
+        if (!ready) {
+            if (key != readyFor) readySince = 0
+            return
+        }
+        if (key != readyFor || readySince == 0L) {
+            readyFor = key
+            readySince = now()
+        }
+        // looked up while the words are on show
+        if (foundFor != key) {
+            foundFor = key
+            found = null
+            looked = false
+            find(t) { url ->
+                if (foundFor != key) return@find
+                found = url
+                looked = true
+                if (url == null) doneFor = key
+            }
+        }
+        if (!looked || now() - readySince < AFTER_MS) return
+        val url = found ?: return
+        val level = store["trailer_level"].toIntOrNull()?.coerceIn(0, 100) ?: 60
+        volume = level / 100f
+        raise = level > 0
+        playingFor = key
+        started = now()
+        live = false
+        shown = true
+        video.start(url, volume * 0.7f)
+    }
+
+    fun stop() {
+        if (playingFor.isEmpty()) return
+        video.stop()
+        doneFor = playingFor
+        playingFor = ""
+        shown = false
+        live = false
+        raise = false
+    }
+
+    val playing: Boolean get() = playingFor.isNotEmpty()
+
+    private companion object {
+        /** The card's words are on show this long before its trailer starts (CARD_TRAILER_AFTER). */
+        const val AFTER_MS = 2_000L
+    }
+}

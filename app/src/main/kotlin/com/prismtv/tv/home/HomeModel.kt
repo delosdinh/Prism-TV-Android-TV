@@ -168,6 +168,35 @@ class HomeModel(
     val focused: Title?
         get() = if (area == HomeArea.ROWS) rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt)) else spotTitle
 
+    /** The cards beside the focused one in its row (a title's card stage shows their pictures at its sides). */
+    fun focusedSides(): Pair<Title?, Title?> {
+        if (area != HomeArea.ROWS) return null to null
+        val r = rows.getOrNull(rowAt) ?: return null to null
+        val i = cardAt(rowAt)
+        return r.titles.getOrNull(i - 1) to r.titles.getOrNull(i + 1)
+    }
+
+    /**
+     * Left / Right on a title's card stage: the row moves one card along under it (no going round: the stage has no
+     * card past the row's ends). The new focused title, or null at an end.
+     */
+    fun slideCard(way: Int): Title? {
+        if (area != HomeArea.ROWS) return null
+        val row = rows.getOrNull(rowAt) ?: return null
+        val to = cardAt(rowAt) + way
+        if (to !in row.titles.indices) return null
+        cardAts[rowKey(rowAt)] = to
+        val full = FULL.getValue(row.spec.shape)
+        val first = firstAt(rowAt)
+        firsts[rowKey(rowAt)] = when {
+            to < first -> to
+            to > first + full - 1 -> (to - full + 1).coerceAtLeast(0)
+            else -> first
+        }
+        lastMove = FocusMotion.now()
+        return row.titles[to]
+    }
+
     /** Home's picture: the focused title's backdrop. */
     val backdrop: String?
         get() = pinnedPicture?.let { "local:$it" } ?: focused?.let { it.fanart.ifEmpty { it.landscape } }

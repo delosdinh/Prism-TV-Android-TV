@@ -368,6 +368,12 @@ class AppGraph(
         actions = titleActions(),
         trailer = { playTrailer(it) },
         setting = { store[it] },
+        // Left / Right on a card stage: Home's row moves one card along under it
+        swipe = { way ->
+            val next = home.focusedSides().let { if (way < 0) it.first else it.second }
+            if (next == null || pageOf(next) == null) null
+            else home.slideCard(way)?.let(::pageOf)?.let { it to stageSides() }
+        },
     )
 
     /** The Upcoming calendar (the bar's Upcoming tab): Back returns to Home, Back from a title's page to the calendar. */
@@ -711,11 +717,7 @@ class AppGraph(
             playServer(t, fromStart = false)
             return
         }
-        val page = when (t.kind) {
-            Kind.MOVIE, Kind.TV -> t
-            Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
-            else -> null
-        }
+        val page = pageOf(t)
         if ((t.kind == Kind.FOLDER && t.folder != null) || (t.kind == Kind.PERSON && t.tmdb != 0)) {
             leaving()
             folder.open(t)
@@ -723,9 +725,24 @@ class AppGraph(
             return
         }
         if (page == null) return
+        // a card in Home's rows opens as the card stage, its neighbours beside it (the skin's pt.zoom / pt.stage);
+        // the Spotlight, Search and the other pages open the whole page at once
+        val staged = screen == Screen.HOME && home.area == com.prismtv.tv.home.HomeArea.ROWS && home.focused?.key == t.key
+        val sides = if (staged) stageSides() else null
         leaving()
-        title.open(page)
+        if (sides != null) title.openStaged(page, sides) else title.open(page)
         screen = Screen.TITLE
+    }
+
+    /** The pages of the cards beside the focused one in Home's row (none for a card that has no page). */
+    private fun stageSides(): Pair<Title?, Title?> = home.focusedSides().let { (a, b) -> a?.let(::pageOf) to b?.let(::pageOf) }
+
+    /** The page a card opens: a film's or a show's (an episode's is its show's); null for anything else. */
+    private fun pageOf(t: Title): Title? = when {
+        t.server != null -> null
+        t.kind == Kind.MOVIE || t.kind == Kind.TV -> t
+        t.kind == Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
+        else -> null
     }
 
     val samples = SamplesModel(close = { screen = Screen.HOME })
@@ -1378,25 +1395,27 @@ class AppGraph(
      * Trailers on Home (Settings › Playback › Trailers): rest on a title and its trailer plays behind the page. From
      * IMDb whatever Trailers from says (YouTube's player may not be drawn under the rows).
      */
-    val homeTrailer = com.prismtv.tv.home.HomeTrailer(
-        store, platform.trailerVideo,
-        find = { t, done ->
-            background {
-                val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching {
-                        val title = showOf(t)
-                        val imdb = title.imdb.ifEmpty { feed().details(title)?.imdb.orEmpty() }
-                        if (imdb.isEmpty()) null else trailers.find(imdb, com.prismtv.core.play.Trailers.maxHeight(store["trailer_from"]))
-                    }.getOrNull()
-                }
-                done(url)
+    private val homeTrailerFind: (Title, (String?) -> Unit) -> Unit = { t, done ->
+        background {
+            val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val title = showOf(t)
+                    val imdb = title.imdb.ifEmpty { feed().details(title)?.imdb.orEmpty() }
+                    if (imdb.isEmpty()) null else trailers.find(imdb, com.prismtv.core.play.Trailers.maxHeight(store["trailer_from"]))
+                }.getOrNull()
             }
-        },
-        now = clockMs,
-    )
+            done(url)
+        }
+    }
+
+    val homeTrailer = com.prismtv.tv.home.HomeTrailer(store, platform.trailerVideo, find = homeTrailerFind, now = clockMs)
+
+    /** A title card's own trailer (Settings › Playback › Trailers › Trailer on a title's card). */
+    val cardTrailer = com.prismtv.tv.home.CardTrailer(store, platform.trailerVideo, find = homeTrailerFind, now = clockMs)
 
     /** Home's trailer looks at what is in front (twice a second, and after each key). */
     fun trailerTick() {
+        cardTrailer.tick(title.title, ready = title.staged && title.textIn, open = screen == Screen.TITLE && title.canStage && !sampleTitles)
         val onHome = screen == Screen.HOME && offer == null && !startingUp
         val focused = if (home.area == com.prismtv.tv.home.HomeArea.ROWS || home.area == com.prismtv.tv.home.HomeArea.SPOTLIGHT) home.focused else null
         val busy = player.item != null || music.player.playing || sampleTitles

@@ -4,6 +4,7 @@ import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Title
 import com.prismtv.core.settings.MemoryBackend
 import com.prismtv.core.settings.SettingsStore
+import com.prismtv.tv.home.CardTrailer
 import com.prismtv.tv.home.HomeTrailer
 import com.prismtv.tv.home.TrailerVideo
 import org.junit.Assert.assertEquals
@@ -139,5 +140,42 @@ class HomeTrailerTest {
         // an episode's trailer is its show's; the bar has none
         assertEquals("tv:77", HomeTrailer.keyOf(Title(Kind.EPISODE, tmdb = 77, title = "Pilot")))
         assertEquals("", HomeTrailer.keyOf(null))
+    }
+
+    @Test
+    fun aCardsTrailerStartsTwoSecondsAfterItsWordsAndStopsWithAnotherTitle() {
+        val card = CardTrailer(store, video, find = { t, done -> asked += t.title; done("https://trailers.invalid/c${t.tmdb}.mp4") }, now = { clock })
+        fun step(ms: Long, t: Title?, ready: Boolean, open: Boolean = true) {
+            var left = ms
+            while (left > 0) {
+                clock += 250
+                left -= 250
+                card.tick(t, ready, open)
+            }
+        }
+        // the card's words not on show yet: nothing
+        step(5_000, film, ready = false)
+        assertNull(video.url)
+        // looked up as soon as the words are in; played two seconds later
+        step(250, film, ready = true)
+        assertEquals(listOf("A Film"), asked)
+        step(1_500, film, ready = true)
+        assertNull(video.url)
+        step(500, film, ready = true)
+        assertEquals("https://trailers.invalid/c603.mp4", video.url)
+        assertEquals(1.35f, card.zoom, 0.001f)
+        video.at = 700
+        step(250, film, ready = false)
+        assertTrue(card.live)
+        // Down (the full page, no longer the card) keeps it; another title stops it
+        step(1_000, film, ready = false)
+        assertTrue(card.playing)
+        step(250, other, ready = true)
+        assertNull(video.url)
+        assertFalse(card.shown)
+        // switched off in Settings: never
+        store["trailer_card"] = "false"
+        step(5_000, other, ready = true)
+        assertNull(video.url)
     }
 }

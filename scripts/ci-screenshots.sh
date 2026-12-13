@@ -200,6 +200,23 @@ shot "home-bar-both"
 fresh --es prism.sample on --es prism.set.nav_style icons --es prism.action home
 sleep 1
 shot "home-bar-icons"
+# The card stage (the skin's pt.stage): OK on a card of Home's rows grows it into a large card with its neighbours
+# peeking in; its words come in a moment later; Right slides to the next title; Down opens the full page
+fresh --es prism.sample on --es prism.action home
+again --es prism.keys down
+again --es prism.keys down,right
+# (sent without again's wait: the card is pictured before its words come in)
+timeout 90 adb shell am start -W -n "$ACT" --es prism.keys ok >/dev/null 2>&1
+sleep 0.8
+shot "stage-card"
+sleep 1.5
+shot "stage-words"
+again --es prism.keys right
+sleep 1.5
+shot "stage-next"
+again --es prism.keys down
+sleep 1
+shot "stage-full"
 # OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
 for look in dark:dark light:light; do
   # keys only once Home has its rows (sent with the start, they came before the rows and moved the bar)

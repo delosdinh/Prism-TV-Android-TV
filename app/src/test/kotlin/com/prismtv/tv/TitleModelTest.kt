@@ -110,4 +110,42 @@ class TitleModelTest {
         keys(Nav.BACK, Nav.BACK)
         assertEquals(Screen.HOME, graph.screen)
     }
+
+    @Test
+    fun aCardInHomesRowsOpensAsTheCardStageWithItsNeighbours() {
+        runBlocking { graph.home.load(graph.home.shownHub) }
+        keys(Nav.DOWN, Nav.DOWN, Nav.RIGHT)
+        val row = graph.home.rows[graph.home.rowAt].titles
+        assertEquals(1, graph.home.cardAt(graph.home.rowAt))
+        keys(Nav.OK)
+        assertEquals(Screen.TITLE, graph.screen)
+        assertTrue(model.staged && model.canStage)
+        assertFalse(model.textIn)
+        assertEquals(row[0].showTitle.ifEmpty { row[0].title }, model.sides.first?.title)
+        // Right: the row moves under it and the next title slides in
+        keys(Nav.RIGHT)
+        assertEquals(2, graph.home.cardAt(graph.home.rowAt))
+        assertEquals(1, model.slideFrom)
+        assertTrue(model.staged)
+        // OK before the words: the full page; Up at its top: the card again; Down: the full page
+        runBlocking { model.load() }
+        keys(Nav.OK)
+        assertFalse(model.staged)
+        keys(Nav.UP)
+        assertTrue(model.staged)
+        keys(Nav.DOWN, Nav.DOWN)
+        assertFalse(model.staged)
+        assertTrue(model.part != TitlePart.BUTTONS)
+        // Back: the top of the page, then the card, then back into its row
+        keys(Nav.BACK)
+        assertEquals(TitlePart.BUTTONS, model.part)
+        keys(Nav.BACK)
+        assertTrue(model.staged)
+        keys(Nav.BACK)
+        assertEquals(Screen.HOME, graph.screen)
+        // the Spotlight opens the whole page at once
+        keys(Nav.UP, Nav.UP)
+        graph.openTitle(graph.home.spotTitle!!)
+        assertFalse(model.staged || model.canStage)
+    }
 }

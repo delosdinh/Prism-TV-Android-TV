@@ -77,7 +77,92 @@ class TitleModel(
     /** The title's trailer (Settings › Playback › Trailers from). */
     private val trailer: (Title) -> Unit = { say("Trailers come in a later step.") },
     private val setting: (String) -> String = { "" },
+    /**
+     * Left / Right on the card stage: the row it came from moves one card along; the title now in focus there and
+     * its own neighbours, or null at the row's end.
+     */
+    private val swipe: (Int) -> Pair<Title, Pair<Title?, Title?>>? = { null },
 ) {
+    /**
+     * The card stage (the skin's pt.stage, like the Apple TV app): a title opened from a card in Home's rows first
+     * shows as a large rounded card, its neighbours' pictures peeking in at the sides; its words come in a moment
+     * later with Play alone. Down (or OK before the words) opens the full page; Left / Right go to the titles beside
+     * it; Up and Back put it back in its row.
+     */
+    var staged by mutableStateOf(false)
+        private set
+
+    /** It opened as a card (pt.stagecan): Back and Up at the top of the full page bring the card back. */
+    var canStage by mutableStateOf(false)
+        private set
+
+    /** The card's words are on show (the screen brings them in 1.25 s after it opens, 0.9 s after Left / Right). */
+    var textIn by mutableStateOf(true)
+
+    /** The titles beside it in its row (their pictures peek in at the sides of the card). */
+    var sides by mutableStateOf<Pair<Title?, Title?>>(null to null)
+        private set
+
+    /** The side the card came in from by Left / Right (-1, 1), or 0: it grew out of its card. */
+    var slideFrom by mutableIntStateOf(0)
+        private set
+
+    /** Bumped each time a card opens or slides in (the screen's timers start again). */
+    var stageTick by mutableIntStateOf(0)
+        private set
+
+    /** Opens [t] as a card stage with [sides] beside it (a card in Home's rows). */
+    fun openStaged(t: Title, sides: Pair<Title?, Title?>) {
+        open(t)
+        canStage = true
+        staged = true
+        textIn = false
+        this.sides = sides
+        slideFrom = 0
+        stageTick++
+    }
+
+    private fun stageKey(k: Nav) {
+        when (k) {
+            Nav.LEFT, Nav.RIGHT -> {
+                val way = if (k == Nav.LEFT) -1 else 1
+                val got = swipe(way)
+                if (got == null) {
+                    motion.bumped(way.toFloat(), 0f)
+                    return
+                }
+                motion.moved(way.toFloat(), 0f)
+                stack.clear()
+                stack += got.first
+                show(got.first)
+                sides = got.second
+                slideFrom = way
+                textIn = false
+                stageTick++
+            }
+            // the card shows its picture alone: OK opens the full page; once its words are on show, OK plays
+            Nav.OK -> if (textIn) activate() else {
+                staged = false
+                textIn = true
+                motion.moved(0f, 1f)
+            }
+            Nav.DOWN -> {
+                staged = false
+                textIn = true
+                motion.moved(0f, 1f)
+            }
+            Nav.PLAY_PAUSE -> playTitle(list = false)
+            Nav.UP, Nav.BACK -> {
+                // back into its row (the card stays a card as it fades)
+                motion.moved(0f, -1f)
+                stack.clear()
+                title = null
+                close()
+            }
+            else -> Unit
+        }
+    }
+
     /** Settings › Home › Spoilers for the episodes not watched yet: show, blur (their pictures) or hide (and their words). */
     val spoilers: String get() = setting("spoilers").ifEmpty { "show" }
 
@@ -167,6 +252,10 @@ class TitleModel(
     fun first(p: TitlePart): Int = first[p] ?: 0
 
     fun open(t: Title, over: Boolean = false) {
+        staged = false
+        canStage = false
+        sides = null to null
+        textIn = true
         if (!over) stack.clear()
         stack += t
         show(t)
@@ -403,8 +492,18 @@ class TitleModel(
             rateKey(k)
             return true
         }
+        if (staged) {
+            stageKey(k)
+            return true
+        }
         val list = parts
         val i = list.indexOf(part).coerceAtLeast(0)
+        // the full page of a title that opened as a card: Up and Back at its top bring the card back
+        if (canStage && part == TitlePart.BUTTONS && (k == Nav.UP || k == Nav.BACK)) {
+            staged = true
+            motion.moved(0f, -1f)
+            return true
+        }
         when (k) {
             Nav.UP -> if (i > 0) {
                 part = list[i - 1]
