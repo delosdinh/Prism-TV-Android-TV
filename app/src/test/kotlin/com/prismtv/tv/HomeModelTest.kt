@@ -282,4 +282,33 @@ class HomeModelTest {
         assertEquals("none", m.cardTitles)
         assertTrue(m.hidePlot)
     }
+
+    @Test
+    fun aCutSynopsisTakesTheFocusAboveTheButtonsAndOpensInFull() {
+        val full = mutableListOf<String>()
+        val m = HomeModel(store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {}, feed = { source }, fullText = { full += it.title })
+        runBlocking { m.load(m.shownHub) }
+        m.onKey(Nav.DOWN)
+        assertEquals(HomeArea.SPOTLIGHT, m.area)
+        // not cut: Up goes to the bar
+        m.cut(false)
+        m.onKey(Nav.UP)
+        assertEquals(HomeArea.BAR, m.area)
+        // cut ("… MORE"): Up from the buttons is the synopsis; OK shows it all; Down back to the buttons
+        m.onKey(Nav.DOWN)
+        m.cut(true)
+        m.onKey(Nav.UP)
+        assertTrue(m.plotFocused)
+        assertEquals(HomeArea.SPOTLIGHT, m.area)
+        m.onKey(Nav.OK)
+        assertEquals(listOf(m.spotTitle!!.title), full)
+        m.onKey(Nav.DOWN)
+        assertFalse(m.plotFocused)
+        assertEquals(0, m.buttonAt)
+        // Up from the synopsis: the bar
+        m.onKey(Nav.UP)
+        m.onKey(Nav.UP)
+        assertEquals(HomeArea.BAR, m.area)
+        assertFalse(m.plotFocused)
+    }
 }

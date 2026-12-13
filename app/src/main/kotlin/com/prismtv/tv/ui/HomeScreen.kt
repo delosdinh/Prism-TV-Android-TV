@@ -190,7 +190,10 @@ fun HomeScreen(
                 val words by animateFloatAsState(if (bigRow) 0f else 1f, tween(200), label = "words")
                 val title = model.focused
                 if (title != null && words > 0.01f) {
-                    Hero(title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0, plot = !model.hidePlot)
+                    Hero(
+                        title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0, plot = !model.hidePlot,
+                        plotFocused = model.plotFocused, onCut = if (!inRows) model::cut else null,
+                    )
                 } else if (title == null) {
                     model.trouble?.let { Trouble(it) }
                 }
@@ -215,7 +218,7 @@ fun HomeScreen(
  * three lines of synopsis. A turn takes the words away at once; they come back as the new picture lands.
  */
 @Composable
-internal fun Hero(t: Title, modifier: Modifier, turning: Boolean, plot: Boolean = true) {
+internal fun Hero(t: Title, modifier: Modifier, turning: Boolean, plot: Boolean = true, plotFocused: Boolean = false, onCut: ((Boolean) -> Unit)? = null) {
     val shown = remember(t.key) { Animatable(0f) }
     LaunchedEffect(t.key) {
         if (turning) delay(500)
@@ -239,9 +242,64 @@ internal fun Hero(t: Title, modifier: Modifier, turning: Boolean, plot: Boolean 
             }
         }
         if (plot && t.plot.isNotEmpty()) {
-            PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = PLOT_TOP).width(410.dp), maxLines = 3, lineHeight = 16.sp, shadow = true)
+            if (onCut == null) {
+                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = PLOT_TOP).width(PLOT_W), maxLines = 3, lineHeight = 16.sp, shadow = true)
+            } else SpotPlot(t.plot, plotFocused, onCut)
+        } else if (onCut != null) {
+            LaunchedEffect(t.key) { onCut(false) }
         }
     }
+}
+
+private val PLOT_W = 410.dp
+
+/**
+ * The Spotlight's synopsis, three lines at most (the add-on's textfit): one that is cut ends in "… MORE" (bold, as
+ * tvOS) and can take the focus, a frosted plate behind it (the skin's 8110 on epi_glass); OK then shows all of it.
+ */
+@Composable
+private fun SpotPlot(text: String, focused: Boolean, onCut: (Boolean) -> Unit) {
+    val scale = LocalLook.current.textSize.scale
+    val style = TextStyle(
+        fontFamily = Inter, fontSize = 11.5.sp * scale, fontWeight = FontWeight.Normal, color = Color(0xCCE1E7F0),
+        lineHeight = 16.sp * scale, shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.35f), androidx.compose.ui.geometry.Offset(0f, 1.5f), 10f),
+    )
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val width = with(LocalDensity.current) { PLOT_W.roundToPx() }
+    val (shown, cut) = remember(text, scale, width) {
+        fun fits(s: androidx.compose.ui.text.AnnotatedString) =
+            !measurer.measure(s, style, maxLines = 3, constraints = androidx.compose.ui.unit.Constraints(maxWidth = width)).hasVisualOverflow
+        val whole = androidx.compose.ui.text.AnnotatedString(text)
+        if (fits(whole)) whole to false else {
+            val words = text.split(' ').filter { it.isNotEmpty() }
+            var lo = 0
+            var hi = words.size
+            while (lo < hi) {
+                val mid = (lo + hi + 1) / 2
+                if (fits(withMore(words.take(mid)))) lo = mid else hi = mid - 1
+            }
+            withMore(words.take(lo)) to true
+        }
+    }
+    LaunchedEffect(cut) { onCut(cut) }
+    val lit by animateFloatAsState(if (focused) 1f else 0f, tween(180), label = "plotLit")
+    if (lit > 0.01f) {
+        Box(
+            Modifier.offset(x = (-8).dp, y = PLOT_TOP - 5.dp).size(PLOT_W + 16.dp, 57.dp).graphicsLayer { alpha = lit }
+                .clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.26f))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.08f))), RoundedCornerShape(12.dp)),
+        )
+    }
+    BasicText(shown, Modifier.offset(y = PLOT_TOP).width(PLOT_W), style = style, maxLines = 3)
+}
+
+/** The words that fit, then "… MORE" in bold. */
+private fun withMore(words: List<String>) = androidx.compose.ui.text.buildAnnotatedString {
+    append(words.joinToString(" ").trimEnd(',', ';', ':', '.', ' ', '-'))
+    append("… ")
+    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold))
+    append("MORE")
+    pop()
 }
 
 /** A state or tag in its colour (the skin's pill_tag, 30 px high, capitals). */

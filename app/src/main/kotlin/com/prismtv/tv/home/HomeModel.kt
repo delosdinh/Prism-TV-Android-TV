@@ -64,7 +64,24 @@ class HomeModel(
     private val watchedFilms: () -> Set<Int> = { emptySet() },
     /** A hub this profile's restrictions take away (left off the bar). */
     private val hubHidden: (String) -> Boolean = { false },
+    /** OK on the Spotlight's cut synopsis: all of it (the add-on's fulltext). */
+    private val fullText: (Title) -> Unit = {},
 ) {
+    /** The Spotlight's synopsis was cut to its three lines ("… MORE"): it can take the focus (the skin's 8110). */
+    var plotCut by mutableStateOf(false)
+        private set
+
+    private var onPlot by mutableStateOf(false)
+
+    /** The cut synopsis has the focus (Up from the Spotlight's buttons). */
+    val plotFocused: Boolean get() = area == HomeArea.SPOTLIGHT && onPlot && plotCut && !hidePlot
+
+    /** What the synopsis on show turned out to be (drawn three lines at most). */
+    fun cut(on: Boolean) {
+        plotCut = on
+        if (!on) onPlot = false
+    }
+
     /** Settings › Home › Card titles: below (the default), on (the picture) or none. */
     var cardTitles by mutableStateOf("below")
         private set
@@ -459,6 +476,7 @@ class HomeModel(
     /** Back to the bar (in side mode, the side menu on the open hub's row: the menu tab's when it is one of its). */
     private fun toBar() {
         area = HomeArea.BAR
+        onPlot = false
         if (side) {
             val items = sideItems
             val at = items.indexOfFirst { it.id == shownHub }.takeIf { it >= 0 } ?: items.indexOfFirst { it.id == MORE && menuHubOpen }
@@ -491,6 +509,7 @@ class HomeModel(
 
     private fun toRows(row: Int) {
         area = HomeArea.ROWS
+        onPlot = false
         rowAt = row
         turnWay = 0
         motion.moved(0f, 1f)
@@ -568,6 +587,26 @@ class HomeModel(
     }
 
     private fun spot(k: Nav) {
+        // the cut synopsis: OK shows all of it, Down goes back to the buttons, Up and Back as from them
+        if (plotFocused) {
+            when (k) {
+                Nav.UP -> {
+                    onPlot = false
+                    if (side) up() else toBar()
+                }
+                Nav.DOWN -> {
+                    onPlot = false
+                    motion.moved(0f, 1f)
+                }
+                Nav.OK -> spotTitle?.let(fullText)
+                Nav.BACK -> toBar()
+                Nav.LEFT -> motion.bumped(-1f, 0f)
+                Nav.RIGHT -> motion.bumped(1f, 0f)
+                else -> Unit
+            }
+            return
+        }
+        onPlot = false
         when (k) {
             Nav.LEFT -> if (buttonAt > 0) {
                 buttonAt--
@@ -581,8 +620,11 @@ class HomeModel(
             } else {
                 turnSpot(1)
             }
-            // in side mode Up opens the Control Centre (the skin's 9241) and Back goes to the side menu
-            Nav.UP -> if (side) up() else toBar()
+            // Up: the synopsis when it was cut (the skin's 8110), else in side mode the Control Centre (9241), else the bar
+            Nav.UP -> if (plotCut && !hidePlot) {
+                onPlot = true
+                motion.moved(0f, -1f)
+            } else if (side) up() else toBar()
             Nav.BACK -> toBar()
             Nav.DOWN -> if (rows.isNotEmpty()) toRows(0) else motion.bumped(0f, 1f)
             Nav.PLAY_PAUSE -> spotTitle?.let(playSpot)

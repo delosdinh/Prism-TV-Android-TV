@@ -341,6 +341,8 @@ class AppGraph(
         playSpot = { playSpot(it) },
         watchedFilms = { watchData.watched().movies.values.mapNotNull { it.first.ids["tmdb"]?.toIntOrNull() }.toSet() },
         hubHidden = { lock.limits.hubHidden(it) },
+        // MORE on the Spotlight's cut synopsis: all of it over the dimmed screen (the add-on's fulltext)
+        fullText = { t -> fullText = com.prismtv.tv.home.FullText(t.title, t.meta, t.plot) },
     )
 
     /** Search, from the bar's last tab. Back returns to Home. */
@@ -2548,6 +2550,10 @@ class AppGraph(
         pop.show(rows, heading = "Sleep Timer")
     }
 
+    /** The Spotlight's synopsis in full (MORE), over the dimmed screen; null while shut. */
+    var fullText by mutableStateOf<com.prismtv.tv.home.FullText?>(null)
+        private set
+
     // ---- the notifications (the add-on's alerts): new and coming-this-week episodes of the shows you watch, under
     // the Control Centre and counted by the bell on the bar
 
@@ -3001,6 +3007,11 @@ class AppGraph(
             when {
                 keyboard.isOpen -> keyboard.onKey(k)
                 pop.isOpen -> pop.onKey(k)
+                // the whole synopsis: OK or Back closes it (FullTextWindow), nothing else goes past it
+                fullText != null -> {
+                    if (k == Nav.OK || k == Nav.BACK || k == Nav.MENU) fullText = null
+                    true
+                }
                 else -> onScreenKey(k)
             }
         } finally {

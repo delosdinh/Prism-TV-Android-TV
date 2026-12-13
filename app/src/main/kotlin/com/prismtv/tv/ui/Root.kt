@@ -144,6 +144,13 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         AnimatedVisibility(graph.screen == Screen.WEATHER, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
                             WeatherScreen(graph.weatherPage)
                         }
+                        // the Spotlight's whole synopsis (MORE)
+                        val full = graph.fullText
+                        AnimatedVisibility(full != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
+                            val shown = remember { androidx.compose.runtime.mutableStateOf(full) }
+                            if (full != null) shown.value = full
+                            shown.value?.let { FullTextScreen(it) }
+                        }
                         // a card's long-press menu, and the lists it leads to (the skin's: it fades in and out in place)
                         AnimatedVisibility(graph.pop.isOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
                             PopMenuView(graph.pop)

@@ -17,6 +17,10 @@ object SampleFeed : Feed {
     private const val PLOT = "A made-up title for Prism TV's own pictures. Add your TMDb key in Settings › Accounts " +
         "and Home fills with real films and shows."
 
+    /** The second title's synopsis runs long on purpose: the Spotlight cuts it to "… MORE" (CI pictures that). */
+    private const val LONG_PLOT = PLOT + " This one runs longer on purpose, so the Spotlight can show how a synopsis " +
+        "that is cut ends in MORE, and how all of it opens when you press OK on it. Nothing here is a real show."
+
     fun title(i: Int, kind: Kind = if (i % 3 == 1) Kind.TV else Kind.MOVIE): Title {
         val name = NAMES[i % NAMES.size]
         val tv = kind == Kind.TV
@@ -25,7 +29,7 @@ object SampleFeed : Feed {
             tmdb = 900_000 + i,
             title = name,
             year = 2020 + i % 7,
-            plot = PLOT,
+            plot = if (i == 1) LONG_PLOT else PLOT,
             genres = GENRES[i % GENRES.size],
             poster = "sample:poster/$i",
             // the app's own pictures, each with the name that suits it (dusk, the coast, the aurora)

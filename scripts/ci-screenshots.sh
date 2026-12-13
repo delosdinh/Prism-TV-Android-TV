@@ -147,6 +147,15 @@ shot "cc-notes-clear"
 again --es prism.keys right,up
 sleep 0.6
 shot "cc-notes-clear-all"
+# the Spotlight's second title has a long made-up synopsis: cut to "… MORE", Up gives it the focus, OK shows all of it
+fresh --es prism.action home --es prism.keys down,right,right
+sleep 1.5
+again --es prism.keys up
+sleep 0.6
+shot "home-spotlight-more"
+again --es prism.keys ok
+sleep 0.6
+shot "home-spotlight-fulltext"
 # the Sleep Timer's list of times (OK on it while it is off)
 fresh --es prism.action home --es prism.keys back
 again --es prism.keys right,down,down,ok
