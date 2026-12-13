@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SettingsModelTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:19:40.266Z" hostname="runnervm5g69j" time="0.01">
+<testsuite name="com.prismtv.tv.SettingsModelTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:51:47.013Z" hostname="runnervm5g69j" time="0.01">
   <properties/>
   <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>

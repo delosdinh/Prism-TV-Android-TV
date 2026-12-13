@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.SegmentsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:19:12.063Z" hostname="runnervm5g69j" time="0.006">
+<testsuite name="com.prismtv.core.play.SegmentsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:51:23.030Z" hostname="runnervm5g69j" time="0.008">
   <properties/>
-  <testcase name="answersAreKeptAndALengthThatDoesNotMatchIsAskedAgainWithout" classname="com.prismtv.core.play.SegmentsTest" time="0.006"/>
+  <testcase name="answersAreKeptAndALengthThatDoesNotMatchIsAskedAgainWithout" classname="com.prismtv.core.play.SegmentsTest" time="0.008"/>
   <testcase name="overlappingSubmissionsBecomeOneStretch" classname="com.prismtv.core.play.SegmentsTest" time="0.0"/>
   <testcase name="theQueryNamesTheTitleAndTheEpisode" classname="com.prismtv.core.play.SegmentsTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>

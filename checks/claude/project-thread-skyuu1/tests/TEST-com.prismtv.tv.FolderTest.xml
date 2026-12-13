@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.FolderTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:19:38.872Z" hostname="runnervm5g69j" time="0.029">
+<testsuite name="com.prismtv.tv.FolderTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:51:45.687Z" hostname="runnervm5g69j" time="0.024">
   <properties/>
-  <testcase name="aSearchsResultsPageHasMoviesShowsAndPeopleTabs" classname="com.prismtv.tv.FolderTest" time="0.013"/>
-  <testcase name="tabsOverPostersMoreAsTheFocusNearsTheEnd" classname="com.prismtv.tv.FolderTest" time="0.009"/>
+  <testcase name="aSearchsResultsPageHasMoviesShowsAndPeopleTabs" classname="com.prismtv.tv.FolderTest" time="0.011"/>
+  <testcase name="tabsOverPostersMoreAsTheFocusNearsTheEnd" classname="com.prismtv.tv.FolderTest" time="0.008"/>
   <testcase name="aCollectionsFolderGetsItsTabsFromTheCollection" classname="com.prismtv.tv.FolderTest" time="0.002"/>
-  <testcase name="aCollectionHasOneTabAndEnds" classname="com.prismtv.tv.FolderTest" time="0.005"/>
+  <testcase name="aCollectionHasOneTabAndEnds" classname="com.prismtv.tv.FolderTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
