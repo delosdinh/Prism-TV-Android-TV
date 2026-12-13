@@ -109,21 +109,25 @@ class ControlCentreModelTest {
     }
 
     @Test
-    fun sleepTimerStepsAndEnds() {
-        model.open()
-        keys(Nav.RIGHT, Nav.DOWN, Nav.DOWN)
-        assertEquals(CcItem.SLEEP, model.focus)
-        keys(Nav.OK)
-        assertEquals(15, model.sleepMinutes)
-        assertEquals(15, model.sleepLeft(model.sleepEnds - 14 * 60_000L - 1))
-        keys(Nav.OK)
-        assertEquals(30, model.sleepMinutes)
-        model.tick(model.sleepEnds + 1)
-        assertEquals(0, model.sleepMinutes)
+    fun sleepTimerAsksForATimeCancelsAndEnds() {
+        var menus = 0
+        val m = ControlCentreModel(store, FocusMotion(), asks, { said += it }, { closed++ }, { settings++ }, sleepMenu = { menus++ })
+        m.open()
+        m.onKey(Nav.RIGHT); m.onKey(Nav.DOWN); m.onKey(Nav.DOWN)
+        assertEquals(CcItem.SLEEP, m.focus)
+        m.onKey(Nav.OK)                         // off: the list of times
+        assertEquals(1, menus)
+        m.startSleep(15)
+        assertEquals("Sleep in 15 minutes", said.last())
+        assertEquals(15, m.sleepLeft(m.sleepEnds - 14 * 60_000L - 1))
+        m.onKey(Nav.OK)                         // running: OK cancels it
+        assertEquals(0L, m.sleepEnds)
+        assertEquals(1, menus)
+        m.startSleep(30)
+        m.tick(m.sleepEnds + 1)
+        assertEquals(0, m.sleepMinutes)
         assertEquals(listOf("sleep"), asked)
-        repeat(ControlCentreModel.SLEEP_STEPS.size) { keys(Nav.OK) }
-        assertEquals(0, model.sleepMinutes)
-        assertEquals(0L, model.sleepEnds)
+        assertEquals(listOf("5 minutes", "1 hour", "1.5 hours", "2 hours"), listOf(5, 60, 90, 120).map(ControlCentreModel::sleepLabel))
     }
 
     private class FakeMusic : CcNowPlaying {

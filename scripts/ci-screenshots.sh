@@ -147,6 +147,11 @@ shot "cc-notes-clear"
 again --es prism.keys right,up
 sleep 0.6
 shot "cc-notes-clear-all"
+# the Sleep Timer's list of times (OK on it while it is off)
+fresh --es prism.action home --es prism.keys back
+again --es prism.keys right,down,down,ok
+sleep 0.8
+shot "cc-sleep-menu"
 # Settings › System › Help and diagnostics: Diagnostics' answer (no keys on CI), then Share the log's code
 fresh --es prism.action diagnostics
 sleep 6

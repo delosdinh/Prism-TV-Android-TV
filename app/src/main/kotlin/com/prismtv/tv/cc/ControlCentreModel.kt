@@ -130,6 +130,11 @@ class ControlCentreModel(
     private val clearNote: (CcNote) -> Unit = {},
     /** OK on Clear All. */
     private val clearAll: () -> Unit = {},
+    /**
+     * OK on Sleep Timer while it is off: the times to pick from (the skin's sleep_timer: 5 minutes to 2 hours, then
+     * Custom…); the one picked comes back through [startSleep].
+     */
+    private val sleepMenu: () -> Unit = {},
 ) {
     /** Every notification (the bell counts them all); the first [ROWS] stand under Watch Party. */
     val notes: List<CcNote> get() = notesNow()
@@ -283,7 +288,8 @@ class ControlCentreModel(
             CcItem.NETWORK -> if (!ask.openNetworkSettings()) say("Android’s network settings didn’t open.")
             CcItem.DND -> store[DND_ID] = (!dnd).toString()
             CcItem.PHONE -> phone()
-            CcItem.SLEEP -> stepSleep()
+            // off: the list of times; running: OK cancels it (the pill says Cancel in focus, the skin's PTSleepSub)
+            CcItem.SLEEP -> if (sleepEnds != 0L) stopSleep() else sleepMenu()
             CcItem.REFRESH -> refreshRows()
             CcItem.SOUNDS -> store[SOUNDS_ID] = (!sounds).toString()
             CcItem.SAVER -> {
@@ -319,11 +325,17 @@ class ControlCentreModel(
         }
     }
 
-    /** OK on Sleep Timer: the next step (Off, 15, 30, 45, 60, 90, 120 minutes, then Off), counted from now. */
-    private fun stepSleep(now: Long = FocusMotion.now()) {
-        val i = SLEEP_STEPS.indexOf(sleepMinutes)
-        sleepMinutes = SLEEP_STEPS[(i + 1) % SLEEP_STEPS.size]
-        sleepEnds = if (sleepMinutes == 0) 0L else now + sleepMinutes * 60_000L
+    /** The Sleep Timer runs for [minutes] from now (a time picked from its list). */
+    fun startSleep(minutes: Int, now: Long = FocusMotion.now()) {
+        if (minutes <= 0) return
+        sleepMinutes = minutes
+        sleepEnds = now + minutes * 60_000L
+        say("Sleep in ${sleepLabel(minutes)}")
+    }
+
+    private fun stopSleep() {
+        sleepMinutes = 0
+        sleepEnds = 0L
     }
 
     companion object {
@@ -333,7 +345,16 @@ class ControlCentreModel(
         /** Interface sounds on or off (Settings › Sounds › Interface sounds). */
         const val SOUNDS_ID = "snd_on"
 
-        val SLEEP_STEPS = listOf(0, 15, 30, 45, 60, 90, 120)
+        /** The Sleep Timer's times (actions.SLEEP_TIMES), then Custom…. */
+        val SLEEP_TIMES = listOf(5, 10, 15, 30, 45, 60, 90, 120)
+
+        /** "30 minutes", "1 hour", "1.5 hours" (actions.sleep_label). */
+        fun sleepLabel(minutes: Int): String = when {
+            minutes < 60 -> "$minutes minutes"
+            minutes == 60 -> "1 hour"
+            minutes % 60 == 0 -> "${minutes / 60} hours"
+            else -> "${(minutes / 60.0).toString().trimEnd('0').trimEnd('.')} hours"
+        }
 
         /** Notifications shown under Watch Party (the skin's 9281..9289). */
         const val ROWS = com.prismtv.core.sync.Alerts.ROWS

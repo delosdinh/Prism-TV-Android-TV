@@ -2529,11 +2529,24 @@ class AppGraph(
         // OK on a notification: its show's page (actions.alert_open)
         openNote = { n -> alertsShown.firstOrNull { Alerts.key(it) == n.key }?.let { t -> screen = Screen.HOME; openTitle(t) } },
         clearNote = { n -> clearAlerts(alertsShown.filter { Alerts.key(it) == n.key }) },
+        sleepMenu = { sleepMenu() },
         clearAll = {
             clearAlerts(alertsShown)
             show("Notifications cleared")
         },
     )
+
+    /** The Sleep Timer's times (the add-on's sleep_timer): 5 minutes to 2 hours, then Custom… (minutes typed). */
+    private fun sleepMenu() {
+        val rows = com.prismtv.tv.cc.ControlCentreModel.SLEEP_TIMES.map { m ->
+            PopRow(com.prismtv.tv.cc.ControlCentreModel.sleepLabel(m)) { cc.startSleep(m) }
+        } + PopRow("Custom…") {
+            keyboard.open(com.prismtv.tv.keyboard.TextAsk("Minutes until sleep", hint = "Minutes", doneLabel = "Start") { typed ->
+                typed.trim().toIntOrNull()?.let { cc.startSleep(it.coerceAtMost(24 * 60)) }
+            })
+        }
+        pop.show(rows, heading = "Sleep Timer")
+    }
 
     // ---- the notifications (the add-on's alerts): new and coming-this-week episodes of the shows you watch, under
     // the Control Centre and counted by the bell on the bar

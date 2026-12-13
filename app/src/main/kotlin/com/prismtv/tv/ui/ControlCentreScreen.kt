@@ -281,9 +281,15 @@ private fun Grid(model: ControlCentreModel, dim: Color, minute: Int) {
     Pill(model.focus == CcItem.DND, right, CC_TOP + ROW + GAP, dim, Icons.Rounded.DarkMode, model.dnd, PURPLE, "Do Not", "Disturb", both = true)
     Pill(model.focus == CcItem.PHONE, CC_X, SECOND_TOP, dim, Icons.Rounded.PhoneIphone, model.phoneRunning, BLUE, "Phone", if (model.phoneRunning) "On" else "Off")
     val left = remember(minute, model.sleepEnds) { model.sleepLeft() }
+    // the skin's PTSleepSub: Sleep Timer while off; while it runs, the minutes left, and Cancel in focus
+    val sleepFocused = model.focus == CcItem.SLEEP
     Pill(
-        model.focus == CcItem.SLEEP, right, SECOND_TOP, dim, Icons.Rounded.Timer, left > 0, ORANGE,
-        "Sleep", if (left > 0) "$left min" else "Off",
+        sleepFocused, right, SECOND_TOP, dim, Icons.Rounded.Timer, left > 0, ORANGE,
+        "Sleep", when {
+            left > 0 && sleepFocused -> "Cancel"
+            left > 0 -> "$left min"
+            else -> "Timer"
+        }, both = true,
     )
 
     val circles = listOf(
