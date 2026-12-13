@@ -46,6 +46,13 @@ fun coverRect(picture: IntSize, box: Size, scale: Float = 1f): Rect {
     return Rect(Offset((box.width - w) / 2f, (box.height - h) / 2f), Size(w, h))
 }
 
+/** [this] (a picture's cover rectangle in a [box]) moved [dx] across, never so far that the box's edge shows. */
+fun Rect.panned(dx: Float, box: Size): Rect {
+    if (dx == 0f) return this
+    val spare = ((width - box.width) / 2f).coerceAtLeast(0f)
+    return translate(dx.coerceIn(-spare, spare), 0f)
+}
+
 fun DrawScope.drawPicture(picture: ImageBitmap, rect: Rect, alpha: Float = 1f) {
     drawImage(
         picture,
@@ -99,6 +106,10 @@ fun PicturePage(
     pictureAlpha: Float = 1f,
     /** The shades' strength (gone with Home's page while its trailer is full screen). */
     shadesAlpha: Float = 1f,
+    /** A new picture takes the place of the one before at once, with no fade (the card stage sliding along). */
+    instant: Boolean = false,
+    /** How far the picture is moved across inside the page, in pixels (the card stage's parallax), at most its spare. */
+    pan: (() -> Float)? = null,
 ) {
     val look = LocalLook.current
     var shown by remember { mutableStateOf(picture) }
@@ -107,6 +118,13 @@ fun PicturePage(
     var sweep by remember { mutableStateOf(0) }
     LaunchedEffect(picture) {
         if (picture == shown) return@LaunchedEffect
+        if (instant && picture != null) {
+            before = null
+            shown = picture
+            sweep = 0
+            fade.snapTo(1f)
+            return@LaunchedEffect
+        }
         before = shown
         shown = picture
         sweep = if (before != null && picture != null && !look.lite) way else 0
@@ -124,21 +142,25 @@ fun PicturePage(
         1.04f
     }
     Canvas(modifier.fillMaxSize().backdropSource(backdrop)) {
-        val now = shown
+        // (a picture taking the place of another at once is drawn from the frame it comes, not the next)
+        val swapNow = instant && picture != null && picture != shown
+        val now = if (swapNow) picture else shown
+        val was = if (swapNow || instant) null else before
+        val dx = pan?.invoke() ?: 0f
         if (pictureAlpha < 0.999f) {
-            faded(pictureAlpha) { drawPicturePart(now, empty, fade.value, scale, sweep, before) }
+            faded(pictureAlpha) { drawPicturePart(now, empty, fade.value, scale, sweep, was, dx) }
         } else if (now == null) {
             empty()
         } else {
-            val t = fade.value
-            val rect = coverRect(IntSize(now.width, now.height), size, scale)
-            if (sweep != 0) {
+            val t = if (swapNow) 1f else fade.value
+            val rect = coverRect(IntSize(now.width, now.height), size, scale).panned(dx, size)
+            if (sweep != 0 && !swapNow) {
                 // the turn: the old picture drifts under, the new one pushes in from the side, both opaque
-                before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).translate(-sweep * size.width * SWEEP_DRIFT * t, 0f)) }
+                was?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).translate(-sweep * size.width * SWEEP_DRIFT * t, 0f)) }
                 drawPicture(now, rect.translate(sweep * size.width * (1f - t), 0f))
             } else {
-                before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale)) }
-                drawPicture(now, rect, alpha = if (before != null) t else 1f)
+                was?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).panned(dx, size)) }
+                drawPicture(now, rect, alpha = if (was != null) t else 1f)
             }
         }
         shades?.let { f -> faded(shadesAlpha) { f(this, size) } }
@@ -147,13 +169,13 @@ fun PicturePage(
 }
 
 /** The picture as PicturePage draws it, for the faded case (Home's trailer under it). */
-private fun DrawScope.drawPicturePart(now: ImageBitmap?, empty: DrawScope.() -> Unit, t: Float, scale: Float, sweep: Int, before: ImageBitmap?) {
+private fun DrawScope.drawPicturePart(now: ImageBitmap?, empty: DrawScope.() -> Unit, t: Float, scale: Float, sweep: Int, before: ImageBitmap?, dx: Float = 0f) {
     if (now == null) {
         empty()
         return
     }
-    val rect = coverRect(IntSize(now.width, now.height), size, scale)
-    before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).translate(-sweep * size.width * SWEEP_DRIFT * t, 0f)) }
+    val rect = coverRect(IntSize(now.width, now.height), size, scale).panned(dx, size)
+    before?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).translate(-sweep * size.width * SWEEP_DRIFT * t, 0f).panned(dx, size)) }
     drawPicture(now, if (sweep != 0) rect.translate(sweep * size.width * (1f - t), 0f) else rect, alpha = if (before != null && sweep == 0) t else 1f)
 }
 

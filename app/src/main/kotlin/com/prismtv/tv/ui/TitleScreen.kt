@@ -9,6 +9,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -93,6 +94,8 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
+import com.prismtv.tv.pictures.rememberPictureNow
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.delay
@@ -119,7 +122,7 @@ private fun heightOf(p: TitlePart): Dp = when (p) {
     TitlePart.EPISODES -> 250.dp
     TitlePart.CAST -> 150.dp
     TitlePart.MORE -> 200.dp
-    TitlePart.FACTS -> 130.dp
+    TitlePart.FACTS -> 135.dp
 }
 
 @Composable
@@ -129,7 +132,11 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
     LaunchedEffect(model.opened) { model.load() }
     LaunchedEffect(model.wantedSeason) { model.wantedSeason?.let { model.loadSeason(it) } }
     val backdrop = rememberBackdrop(look.blurLevel)
-    val picture = rememberPicture(t.fanart.ifEmpty { t.landscape }, 1920)
+    // the picture the title came with (the card's, the one Home showed) stays while its page is open: the details
+    // that come a moment later can name another backdrop, which swapped in under the words
+    val art = t.fanart.ifEmpty { t.landscape }
+    val firstArt = remember(t.key) { art }
+    val picture = rememberPictureNow(firstArt.ifEmpty { art }, 1920)
     // the card stage (gen_pages.py): 1 the card, 0 the full page; the page zooms between the two in 420 ms
     val stage by animateFloatAsState(if (model.staged) 1f else 0f, tween(STAGE_MS, easing = InOut), label = "stage")
     val stageTick = model.stageTick
@@ -158,7 +165,8 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
             model.textIn = true
         }
     }
-    val words by animateFloatAsState(if (model.textIn) 1f else 0f, tween(300), label = "stageWords")
+    // (the words go at once when the card slides along: the new title's words never fade out)
+    val words by animateFloatAsState(if (model.textIn) 1f else 0f, if (model.textIn) tween(300) else snap(), label = "stageWords")
     val growing = grow.value < 0.999f
     // the seasons' side bar sees the page really behind it
     GlassOver(
@@ -196,10 +204,18 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
                         }
                     }
                     val pictureShown by animateFloatAsState(if (trailer?.live == true) 0f else 1f, tween(500), label = "cardTrailer")
+                    // the shades reach the card's foot on the stage (they stopped at the page's foot, a line across
+                    // the card's lower end), the page's foot on the full page
+                    val shadeTo = (PAGE_H.value + (PIC_H.value - PAGE_H.value) * stage) / PIC_H.value
+                    val parallaxPx = with(LocalDensity.current) { PARALLAX.toPx() } / STAGE
                     PicturePage(
                         backdrop, picture, moving = look.backdropMotion && !look.lite && !model.canStage,
-                        shades = { homeShades(Size(it.width, it.height * PAGE_H.value / PIC_H.value)) },
+                        shades = { homeShades(Size(it.width, it.height * shadeTo)) },
                         pictureAlpha = pictureShown,
+                        // on the stage a new title's picture comes with its card, at once; as the cards slide the
+                        // picture moves a little slower than its card (the Apple TV app's parallax)
+                        instant = model.canStage,
+                        pan = { -slide.value * parallaxPx },
                     )
                     CompositionLocalProvider(LocalBackdrop provides backdrop) {
                         val parts = model.parts.drop(1)
@@ -251,6 +267,9 @@ private const val SLIDE_MS = 520
 private const val SIDES_AT = 700L
 private const val SIDES_MS = 620
 private val SURROUND = Color(0xFF48484C)
+
+/** How far a card's picture lags its card as the stage slides one card along (a card's place from the middle, times this). */
+private val PARALLAX = 60.dp
 private val InOut = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 private val SlideEase = CubicBezierEasing(0.2f, 0.7f, 0.3f, 1f)
 private val GrowEase = CubicBezierEasing(0.3f, 0.05f, 0.15f, 1f)
@@ -264,8 +283,8 @@ private val StageRect = Rect(
 /** The titles beside the card: their pictures, round-cornered like it, peeking in at the sides. */
 @Composable
 private fun StageSides(sides: Pair<Title?, Title?>, slide: Float, shown: Float, stage: Float) {
-    val left = rememberPicture(sides.first?.let { it.fanart.ifEmpty { it.landscape } }, 1920)
-    val right = rememberPicture(sides.second?.let { it.fanart.ifEmpty { it.landscape } }, 1920)
+    val left = rememberPictureNow(sides.first?.let { it.fanart.ifEmpty { it.landscape } }, 1920)
+    val right = rememberPictureNow(sides.second?.let { it.fanart.ifEmpty { it.landscape } }, 1920)
     Canvas(Modifier.fillMaxSize().alpha(stage * shown)) {
         val r = CornerRadius(STAGE_RADIUS.toPx())
         listOf(-1 to left, 1 to right).forEach { (n, pic) ->
@@ -274,7 +293,9 @@ private fun StageSides(sides: Pair<Title?, Title?>, slide: Float, shown: Float, 
             val box = Rect(StageRect.left.dp.toPx() + dx, StageRect.top.dp.toPx(), StageRect.right.dp.toPx() + dx, StageRect.bottom.dp.toPx())
             val path = Path().apply { addRoundRect(RoundRect(box, r, r, CornerRadius.Zero, CornerRadius.Zero)) }
             clipPath(path) {
-                drawPicture(pic, coverRect(IntSize(pic.width, pic.height), box.size, 1.04f).translate(box.topLeft))
+                // the parallax: the picture lags its card by its place from the middle
+                val pan = -(n + slide) * PARALLAX.toPx()
+                drawPicture(pic, coverRect(IntSize(pic.width, pic.height), box.size, 1.04f).panned(pan, box.size).translate(box.topLeft))
             }
         }
     }
@@ -313,7 +334,7 @@ private val ShrinkEase = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 fun StageShrink(model: TitleModel) {
     val t = model.shrinkFrom ?: return
     val tick = model.shrinkTick
-    val picture = rememberPicture(t.fanart.ifEmpty { t.landscape }, 1920)
+    val picture = rememberPictureNow(t.fanart.ifEmpty { t.landscape }, 1920)
     val spot = LocalCardSpot.current ?: return
     val run = remember(tick) { Animatable(1f) }
     var done by remember(tick) { mutableStateOf(false) }
@@ -541,9 +562,10 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
                 }
             }
         }
-        // EPISODE n, the name, the plot and the line: 4 dp in and 11 dp lower on the plate while focused
+        // EPISODE n, the name, the plot and the line (the skin's 268 px, 6 dp under the still; 135 dp on the plate, so
+        // the line ends inside it): 2 dp in and 11 dp lower on the plate while focused
         Column(
-            Modifier.offset(x = 7.dp + 2.dp * raised, y = 134.dp + 11.dp * raised).width(EP_W - 18.dp)
+            Modifier.offset(x = 7.dp + 2.dp * raised, y = 124.dp + 11.dp * raised).width(EP_W - 18.dp)
                 .graphicsLayer { alpha = if (chosen) 0.72f + 0.28f * raised else 1f },
         ) {
             val number = e.episode?.let { (if ((e.season ?: 1) == 0) "Special $it" else "Episode $it") } ?: ""
@@ -611,16 +633,14 @@ private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
 /** The facts, three to a line: what each is, and its value. */
 @Composable
 private fun Facts(facts: List<Pair<String, String>>) {
-    Column(Modifier.padding(start = X, end = X)) {
+    // the add-on's Information (prismtv-title.xml group 601): up to eight, four across 215 dp apart in two lines,
+    // 41 and 87 dp down, each 200 dp wide on one line (three across ran into Cast & Crew with seven facts)
+    Box(Modifier.fillMaxWidth().padding(start = X)) {
         PText("Information", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), shadow = true)
-        facts.chunked(3).forEach { line ->
-            Row(Modifier.padding(top = 10.dp)) {
-                line.forEach { (what, value) ->
-                    Column(Modifier.width(280.dp)) {
-                        PText(what, 11.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.6f), shadow = true)
-                        PText(value, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 2, shadow = true)
-                    }
-                }
+        facts.take(8).forEachIndexed { i, (what, value) ->
+            Column(Modifier.offset(x = 5.dp + 215.dp * (i % 4), y = 41.dp + 46.dp * (i / 4)).width(200.dp)) {
+                PText(what, 11.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.6f), maxLines = 1, shadow = true)
+                PText(value, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 1, shadow = true)
             }
         }
     }

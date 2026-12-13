@@ -3,6 +3,7 @@ package com.prismtv.tv.pictures
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import com.prismtv.tv.ui.LocalEnv
 
@@ -40,4 +41,16 @@ fun rememberPicture(url: String?, maxWidth: Int): ImageBitmap? {
         value = if (url.isNullOrEmpty()) null else source.cached(url, maxWidth) ?: source.load(url, maxWidth)
     }
     return picture
+}
+
+/**
+ * The picture at [url], from memory in the very frame [url] changes when it is there (the card stage's neighbours:
+ * the card that slides to the middle shows its picture at once, not the one before for a frame).
+ */
+@Composable
+fun rememberPictureNow(url: String?, maxWidth: Int): ImageBitmap? {
+    val source = LocalEnv.current.pictures
+    val now = remember(url, maxWidth, source) { url?.takeIf { it.isNotEmpty() }?.let { source.cached(it, maxWidth) } }
+    val later = rememberPicture(url, maxWidth)
+    return now ?: later
 }

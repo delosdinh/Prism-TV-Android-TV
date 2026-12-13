@@ -304,6 +304,23 @@ again --es prism.keys back
 timeout 90 adb shell am start -n "$ACT" --es prism.keys back >/dev/null 2>&1
 sleep 0.15
 shot "stage-shrink"
+# The card stage in motion on API 30 (the Shield's Android 11; his video of 13 Dec 2026: the grow flashed, the slide
+# looked like a cross-fade): a recording of OK (the grow), Right (the slide) and Back (the shrink), for its frames
+if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "30" ]; then
+  fresh --es prism.sample on --es prism.action home
+  again --es prism.keys down
+  again --es prism.keys down,right
+  timeout 30 adb shell screenrecord --size 960x540 --bit-rate 2000000 --time-limit 9 /sdcard/stage.mp4 &
+  REC=$!
+  sleep 1
+  timeout 30 adb shell am start -n "$ACT" --es prism.keys ok >/dev/null 2>&1
+  sleep 2.5
+  timeout 30 adb shell am start -n "$ACT" --es prism.keys right >/dev/null 2>&1
+  sleep 2.5
+  timeout 30 adb shell am start -n "$ACT" --es prism.keys back >/dev/null 2>&1
+  wait "$REC"
+  timeout 60 adb pull /sdcard/stage.mp4 "$OUT/stage-motion.mp4" >/dev/null 2>&1 && echo "stage-motion.mp4" || echo "stage-motion: no recording"
+fi
 # OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
 for look in dark:dark light:light; do
   # keys only once Home has its rows (sent with the start, they came before the rows and moved the bar)
