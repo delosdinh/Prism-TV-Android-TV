@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.MusicSaverTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T16:05:08.624Z" hostname="runnervm5g69j" time="0.029">
+<testsuite name="com.prismtv.tv.MusicSaverTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T16:59:58.756Z" hostname="runnervm5g69j" time="0.027">
   <properties/>
-  <testcase name="withoutAScreensaverOnTheBoxNothingIsKeptOnOrOpened" classname="com.prismtv.tv.MusicSaverTest" time="0.007"/>
-  <testcase name="theControlCentresScreensaverIsTheMusicOneWhileMusicPlaysElseTheBoxs" classname="com.prismtv.tv.MusicSaverTest" time="0.006"/>
-  <testcase name="whileMusicPlaysTheScreenStaysOnAndTheMusicScreensaverOpensAfterTheBoxsTime" classname="com.prismtv.tv.MusicSaverTest" time="0.005"/>
-  <testcase name="photosChangeEveryTwelveSeconds" classname="com.prismtv.tv.MusicSaverTest" time="0.011"/>
+  <testcase name="withoutAScreensaverOnTheBoxNothingIsKeptOnOrOpened" classname="com.prismtv.tv.MusicSaverTest" time="0.008"/>
+  <testcase name="theControlCentresScreensaverIsTheMusicOneWhileMusicPlaysElseTheBoxs" classname="com.prismtv.tv.MusicSaverTest" time="0.005"/>
+  <testcase name="whileMusicPlaysTheScreenStaysOnAndTheMusicScreensaverOpensAfterTheBoxsTime" classname="com.prismtv.tv.MusicSaverTest" time="0.006"/>
+  <testcase name="photosChangeEveryTwelveSeconds" classname="com.prismtv.tv.MusicSaverTest" time="0.008"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
