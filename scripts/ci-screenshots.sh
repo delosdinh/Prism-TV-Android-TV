@@ -136,6 +136,17 @@ shot "cc-weather"
 again --es prism.keys ok
 sleep 0.8
 shot "cc-weather-menu"
+# the notifications under Watch Party (made up): the first in focus, its Clear box (Left), then Clear All (Up)
+fresh --es prism.sample on --es prism.action home --es prism.keys back
+again --es prism.keys down,down,down,down,down
+sleep 0.8
+shot "cc-notes"
+again --es prism.keys left
+sleep 0.6
+shot "cc-notes-clear"
+again --es prism.keys right,up
+sleep 0.6
+shot "cc-notes-clear-all"
 # the Weather page (made-up weather): the sky, the 7-day card and the tiles; Highlights in focus; Today by the hour
 fresh --es prism.sample on --es prism.action weather
 sleep 1.5

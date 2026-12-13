@@ -26,6 +26,7 @@ import com.prismtv.design.motion.FocusMotion
 import com.prismtv.core.accounts.Accounts
 import com.prismtv.core.accounts.Keep
 import com.prismtv.core.accounts.KeyCheck
+import com.prismtv.core.sync.Alerts
 import com.prismtv.core.sync.MdblistSource
 import com.prismtv.core.sync.NuvioSource
 import com.prismtv.core.sync.SimklSource
@@ -282,6 +283,7 @@ class AppGraph(
             if (field == value) return
             field = value
             home.reload()
+            alertsTick()
         }
 
     fun tmdbKey(): TmdbKey = TmdbKey(store[AndroidCatalogue.TMDB_KEY], store[AndroidCatalogue.TMDB_TOKEN]).normal()
@@ -1999,11 +2001,15 @@ class AppGraph(
         watchData.onRefreshed = {
             background { home.refresh() }
             publishCards()
+            alertsAt = Long.MIN_VALUE / 2
+            background { alertsTick() }
         }
         progress.stopped = { p, percent ->
             watchData.stopped(p.ref, percent)
             background { home.refresh() }
             publishCards()
+            alertsAt = Long.MIN_VALUE / 2
+            background { alertsTick() }
         }
     }
 
@@ -2511,7 +2517,76 @@ class AppGraph(
         openWeather = { if (weatherNow != null) openWeather() else weatherMenu() },
         weatherNow = { weatherNow },
         fahrenheitNow = { fahrenheit },
+        notesNow = {
+            val today = java.time.LocalDate.now()
+            alertsShown.map { com.prismtv.tv.cc.CcNote(Alerts.key(it), Alerts.title(it), Alerts.whenWords(it, today), Alerts.picture(it)) }
+        },
+        // OK on a notification: its show's page (actions.alert_open)
+        openNote = { n -> alertsShown.firstOrNull { Alerts.key(it) == n.key }?.let { t -> screen = Screen.HOME; openTitle(t) } },
+        clearNote = { n -> clearAlerts(alertsShown.filter { Alerts.key(it) == n.key }) },
+        clearAll = {
+            clearAlerts(alertsShown)
+            show("Notifications cleared")
+        },
     )
+
+    // ---- the notifications (the add-on's alerts): new and coming-this-week episodes of the shows you watch, under
+    // the Control Centre and counted by the bell on the bar
+
+    private var alertsFound: List<Title> = emptyList()
+    private var alertsAt = Long.MIN_VALUE / 2
+    private var alertsFor: String? = null
+    private val alertsLoading = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The notifications on show, cleared ones left out; none with no main source on the Sync page (sync_main). */
+    var alertsShown by mutableStateOf<List<Title>>(emptyList())
+        private set
+
+    private fun showAlerts() {
+        alertsShown = Alerts.shown(if (sampleTitles) Alerts.sample(java.time.LocalDate.now()) else alertsFound, store[Alerts.DISMISSED])
+    }
+
+    /** Cleared: they go, and stay away (the add-on's _dismiss). */
+    private fun clearAlerts(items: List<Title>) {
+        if (items.isEmpty()) return
+        store[Alerts.DISMISSED] = Alerts.dismiss(store[Alerts.DISMISSED], items)
+        showAlerts()
+    }
+
+    /**
+     * The list made again every six hours while Prism TV is open (the add-on's service kept it that long), at once
+     * when the main source changes or what you watched did, ten minutes after a try that failed.
+     */
+    fun alertsTick(force: Boolean = false) {
+        val source = if (sampleTitles) "sample" else watchData.source
+        if (source != alertsFor) {
+            alertsFound = emptyList()
+            alertsFor = source
+            alertsAt = Long.MIN_VALUE / 2
+            showAlerts()
+        }
+        if (source == null || sampleTitles) return
+        val rows = watchRows ?: return
+        if (tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return
+        val now = clockMs()
+        if (!force && now - alertsAt < Alerts.FRESH_MS) return
+        if (!alertsLoading.compareAndSet(false, true)) return
+        alertsAt = now
+        background {
+            try {
+                val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { Alerts.pick(rows.nextUp(Alerts.ASK, includeUpcoming = true), java.time.LocalDate.now()) }.getOrNull()
+                }
+                if (alertsFor != source) return@background
+                if (found != null) {
+                    alertsFound = found
+                    showAlerts()
+                } else alertsAt = clockMs() - Alerts.FRESH_MS + ALERTS_RETRY_MS
+            } finally {
+                alertsLoading.set(false)
+            }
+        }
+    }
 
     // ---- the weather (the skin read Kodi's weather add-on; here Open-Meteo, for the place Settings says)
 
@@ -2865,6 +2940,7 @@ class AppGraph(
     }
 
     fun openControlCentre(at: com.prismtv.tv.cc.CcItem = com.prismtv.tv.cc.CcItem.POWER) {
+        alertsTick()
         cc.open(at)
         screen = Screen.CONTROL_CENTRE
     }
@@ -3154,6 +3230,7 @@ class AppGraph(
         if (screen == Screen.HOME && home.trouble == TmdbTrouble.OFFLINE) home.reload()
         autoCheck()
         weatherTick()
+        alertsTick()
         offerWaiting()
         if (clockMs() - lastPublish > PUBLISH_MS) publishCards()
     }
@@ -3162,6 +3239,7 @@ class AppGraph(
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
         const val WEATHER_MS = 30L * 60 * 1000
         const val WEATHER_RETRY_MS = 5L * 60 * 1000
+        const val ALERTS_RETRY_MS = 10L * 60 * 1000
 
         /** The box's screensaver time is read again after this long (saver_tick: five minutes). */
         const val SAVER_READ_MS = 5L * 60 * 1000

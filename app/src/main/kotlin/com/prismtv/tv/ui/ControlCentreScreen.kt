@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.layout.ContentScale
 import com.prismtv.core.music.MusicWords
+import com.prismtv.tv.cc.CcNote
 import com.prismtv.tv.cc.CcNowPlaying
 import com.prismtv.tv.pictures.rememberPicture
 import androidx.compose.animation.core.CubicBezierEasing
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Landscape
@@ -133,6 +135,18 @@ private val WX_SHORT = 42.dp
 private val WX_DAY = 36.dp
 private val WX_DAYS_X = CC_W - 5.dp - WX_DAY * 2
 
+/**
+ * The notifications (the skin's, 1080p px / 2): a heading 20 dp tall with Clear All (76 dp in focus), then cards of a
+ * pill's height; a card's Clear box is 56 dp wide.
+ */
+private val NOTE_HEAD = 20.dp
+private val NOTE_H = ROW
+private val NOTE_CLEAR_W = 56.dp
+private val CLEAR_ALL_W = 76.dp
+
+/** The skin's CC_DARK: the words on a white focus. */
+private val CC_DARK = Color(0xFF111111)
+
 /** The column is a list that scrolls (the skin's grouplist, its foot 12 px over the screen's): the focus stays in view. */
 private val CC_FOOT = 534.dp
 
@@ -180,7 +194,7 @@ fun ControlCentreScreen(model: ControlCentreModel, clock: () -> String) {
         ) {
             Banner(model, clock, dim)
             val playing = model.nowPlaying != null
-            val scroll by animateDpAsState(ccScroll(model.focus, playing, model.weatherCard, model.weather != null), tween(320, easing = CUBIC_OUT), label = "ccScroll")
+            val scroll by animateDpAsState(ccScroll(model.focus, model.noteAt, playing, model.weatherCard, model.weather != null), tween(320, easing = CUBIC_OUT), label = "ccScroll")
             // what scrolls goes under the line above, as the skin's list ends at its top
             Box(
                 Modifier
@@ -308,22 +322,123 @@ private fun Grid(model: ControlCentreModel, dim: Color, minute: Int) {
     val weather = model.weather
     if (model.weatherCard) WeatherCard(model.focus == CcItem.WEATHER, under, dim, weather, model.fahrenheit)
     val party = model.party
+    val partyY = under + weatherSpace(model.weatherCard, weather != null)
     Pill(
-        model.focus == CcItem.PARTY, CC_X, under + weatherSpace(model.weatherCard, weather != null), dim, Icons.Rounded.Groups,
+        model.focus == CcItem.PARTY, CC_X, partyY, dim, Icons.Rounded.Groups,
         party != null, BLUE, "Watch Party", party ?: "Join with a code", width = CC_W,
     )
+    // the notifications under it: their heading with Clear All, then a card each
+    val notes = model.notes.take(model.noteRows)
+    if (notes.isNotEmpty()) {
+        val headY = partyY + ROW + GAP
+        NotesHeading(model.focus == CcItem.CLEAR_ALL, headY, dim)
+        notes.forEachIndexed { i, note ->
+            NoteCard(
+                note, headY + NOTE_HEAD + GAP + (NOTE_H + GAP) * i, dim,
+                focused = model.focus == CcItem.NOTE && model.noteAt == i,
+                open = model.focus == CcItem.NOTE_CLEAR && model.noteAt == i,
+            )
+        }
+    }
+}
+
+/**
+ * The notifications' heading (the skin's, 0.99.58: white on the dimmed picture, not on glass) and Clear All: a small
+ * glass x at the right that opens into a white pill with its words while in focus (the launcher's).
+ */
+@Composable
+private fun NotesHeading(focused: Boolean, y: Dp, dim: Color) {
+    val open by animateFloatAsState(if (focused) 1f else 0.26f, tween(180, easing = CUBIC_OUT), label = "clearAll")
+    Box(Modifier.offset(CC_X, y).size(CC_W, NOTE_HEAD)) {
+        PText(
+            "Notifications", 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.95f),
+            Modifier.offset(3.dp, 0.dp).width(150.dp).height(NOTE_HEAD).wrapContentHeight(Alignment.CenterVertically), shadow = true,
+        )
+        if (!focused && open < 0.3f) {
+            Box(
+                Modifier.align(Alignment.TopEnd).size(NOTE_HEAD).glass(CircleShape, role = GlassRole.CONTROL, veil = dim),
+                contentAlignment = Alignment.Center,
+            ) {
+                PIcon(Icons.Rounded.Close, glassText(), 9.dp)
+            }
+        } else {
+            // the pill grows from the x's place at the right edge (the skin's zoom from 26 % about its right end)
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .size(CLEAR_ALL_W, NOTE_HEAD)
+                    .graphicsLayer {
+                        scaleX = open
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+                    }
+                    .clip(RoundedCornerShape(NOTE_HEAD / 2))
+                    .background(Color.White),
+                contentAlignment = Alignment.Center,
+            ) {
+                PText("Clear All", 11.sp, FontWeight.Medium, CC_DARK.copy(alpha = ((open - 0.26f) / 0.74f).coerceIn(0f, 1f)))
+            }
+        }
+    }
+}
+
+/**
+ * A notification's card (the skin's, 1080p px / 2): the episode's picture at the left, "Show  ·  S1 E2" and when it
+ * is out beside it. Left or Right ([open]) slides it 66 dp aside and its Clear box comes in at the right, fading in
+ * and growing from 70 %; OK there clears it.
+ */
+@Composable
+private fun NoteCard(note: CcNote, y: Dp, dim: Color, focused: Boolean, open: Boolean) {
+    val slide by animateDpAsState(if (open) NOTE_CLEAR_W + GAP else 0.dp, tween(190, easing = CUBIC_OUT), label = "noteSlide")
+    val shown by animateFloatAsState(if (open) 1f else 0f, tween(190, easing = CUBIC_OUT), label = "noteClear")
+    if (shown > 0.01f) {
+        Box(
+            Modifier
+                .offset(CC_X + CC_W - NOTE_CLEAR_W, y)
+                .size(NOTE_CLEAR_W, NOTE_H)
+                .graphicsLayer {
+                    alpha = shown
+                    val z = 0.7f + 0.3f * shown
+                    scaleX = z
+                    scaleY = z
+                }
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.White.copy(alpha = 0.95f)),
+        ) {
+            PIcon(Icons.Rounded.Close, CC_DARK, 14.dp, Modifier.offset(21.dp, 9.dp))
+            PText(
+                "Clear", 11.sp, FontWeight.Medium, CC_DARK,
+                Modifier.offset(0.dp, 24.dp).width(NOTE_CLEAR_W).height(14.dp).wrapContentHeight(Alignment.CenterVertically), align = TextAlign.Center,
+            )
+        }
+    }
+    Lit(focused, Modifier.offset(CC_X - slide, y).size(CC_W, NOTE_H), RoundedCornerShape(18.dp), dim) { f ->
+        val ink = inkOf(f)
+        val soft = ink.copy(alpha = if (f) 0.60f else 0.70f)
+        Box(Modifier.fillMaxSize()) {
+            val pic = rememberPicture(note.picture.takeIf { it.isNotEmpty() }, 240)
+            Box(Modifier.offset(9.dp, 7.5.dp).size(55.dp, 31.dp).clip(RoundedCornerShape(4.dp)).background(Color(0xFF262A35))) {
+                if (pic != null) Image(pic, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+            }
+            PText(note.title, 12.sp, FontWeight.Medium, ink, Modifier.offset(71.dp, 7.5.dp).width(CC_W - 82.dp).height(16.dp).wrapContentHeight(Alignment.CenterVertically))
+            PText(note.whenText, 11.sp, FontWeight.Medium, soft, Modifier.offset(71.dp, 23.dp).width(CC_W - 82.dp).height(15.dp).wrapContentHeight(Alignment.CenterVertically))
+        }
+    }
 }
 
 /** The room the weather's card takes over Watch Party. */
 private fun weatherSpace(shown: Boolean, full: Boolean): Dp = if (!shown) 0.dp else (if (full) WX_H else WX_SHORT) + GAP
 
 /** How far the column is scrolled for [focus]: none until what has the focus would pass the list's foot. */
-private fun ccScroll(focus: CcItem, playing: Boolean, weatherShown: Boolean, weatherFull: Boolean): Dp {
+private fun ccScroll(focus: CcItem, noteAt: Int, playing: Boolean, weatherShown: Boolean, weatherFull: Boolean): Dp {
     val under = if (playing) PARTY_TOP_PLAYING else PARTY_TOP
+    val party = under + weatherSpace(weatherShown, weatherFull)
+    val head = party + ROW + GAP
     val bottom = when {
         focus.onCard -> UNDER_CIRCLES + NP_H
         focus == CcItem.WEATHER -> under + (if (weatherFull) WX_H else WX_SHORT)
-        focus == CcItem.PARTY -> under + weatherSpace(weatherShown, weatherFull) + ROW
+        focus == CcItem.PARTY -> party + ROW
+        focus == CcItem.CLEAR_ALL -> head + NOTE_HEAD
+        focus == CcItem.NOTE || focus == CcItem.NOTE_CLEAR -> head + NOTE_HEAD + GAP + (NOTE_H + GAP) * noteAt + NOTE_H
         else -> 0.dp
     }
     return (bottom + 4.dp - CC_FOOT).coerceAtLeast(0.dp)

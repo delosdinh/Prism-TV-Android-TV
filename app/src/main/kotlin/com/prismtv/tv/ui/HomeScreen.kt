@@ -138,7 +138,7 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 @Composable
 fun HomeScreen(
     model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null,
-    avatar: String = "", who: String = "", weather: Weather? = null, fahrenheit: Boolean = false,
+    avatar: String = "", who: String = "", weather: Weather? = null, fahrenheit: Boolean = false, alerts: Int = 0,
 ) {
     val env = LocalEnv.current
     val look = LocalLook.current
@@ -203,7 +203,7 @@ fun HomeScreen(
                     SideMenu(model, focused = !ccOpen && model.area == HomeArea.BAR, avatar = avatar, who = who, clock = env.clock)
                 } else if (shown > 0.01f) Box(Modifier.alpha(shown)) {
                     HubBar(model, ccOpen)
-                    RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party, avatar = avatar, weather = weather, fahrenheit = fahrenheit)
+                    RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party, avatar = avatar, weather = weather, fahrenheit = fahrenheit, alerts = alerts)
                 }
             }
         }
@@ -570,9 +570,12 @@ private val HUB_ICONS: Map<String, ImageVector> = mapOf(
     "addons" to Icons.Rounded.Extension, "photos" to Icons.Rounded.PhotoLibrary,
 )
 
+/** The notifications' badge on the bell (iOS's system red, the skin's badge.png). */
+private val BADGE_RED = Color(0xFFFF3B30)
+
 /** The right capsule: the time, the alerts bell and the profile picture. On Kodi it is where the Control Centre opens. */
 @Composable
-private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, avatar: String = "", weather: Weather? = null, fahrenheit: Boolean = false) {
+private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, avatar: String = "", weather: Weather? = null, fahrenheit: Boolean = false, alerts: Int = 0) {
     val look = LocalLook.current
     val p = LocalPalette.current
     val f = glassFocus(look.glassLook)
@@ -619,8 +622,18 @@ private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, 
                 } else {
                     Spacer(Modifier.width(9.dp))
                 }
-                PIcon(Icons.Rounded.Notifications, ink, 15.dp)
-                Spacer(Modifier.width(9.dp))
+                // the bell, with the notifications' count on a red badge at its top right (the skin's 18 dp group:
+                // the badge 11 dp at 8, 5.5)
+                Box(Modifier.size(18.dp, BAR_H)) {
+                    PIcon(Icons.Rounded.Notifications, ink, 15.dp, Modifier.align(Alignment.CenterStart))
+                    if (alerts > 0) Box(
+                        Modifier.offset(8.dp, 5.5.dp).size(11.dp).clip(CircleShape).background(BADGE_RED),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        PText(if (alerts > 99) "99" else "$alerts", 9.sp, FontWeight.SemiBold, Color.White, align = androidx.compose.ui.text.style.TextAlign.Center, scaled = false)
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
                 // the profile's own picture (the launcher's Prism avatar), else the plain one in the accent colour
                 if (hasAvatar(avatar)) AvatarDisc(avatar, 23.dp)
                 else Box(

@@ -221,4 +221,48 @@ class ControlCentreModelTest {
         k(Nav.UP, Nav.DOWN)
         assertEquals(CcItem.PARTY, m.focus)
     }
+
+    @Test
+    fun theNotificationsStandUnderWatchPartyAndSlideAsideToClear() {
+        val notes = (1..3).map { com.prismtv.tv.cc.CcNote("k$it", "Show $it  ·  S1 E$it", "Today", "") }.toMutableList()
+        val opened = ArrayList<String>()
+        var cleared = 0
+        val m = ControlCentreModel(
+            store, FocusMotion(), asks, { said += it }, { closed++ }, { settings++ },
+            notesNow = { notes }, openNote = { opened += it.key }, clearNote = { n -> notes.removeAll { it.key == n.key } },
+            clearAll = { cleared++; notes.clear() },
+        )
+        fun k(vararg ks: Nav) = ks.forEach { m.onKey(it) }
+        m.open()
+        k(Nav.DOWN, Nav.DOWN, Nav.DOWN)         // Phone, the first circle, Watch Party
+        assertEquals(CcItem.PARTY, m.focus)
+        k(Nav.DOWN)                             // the first notification
+        assertEquals(CcItem.NOTE to 0, m.focus to m.noteAt)
+        k(Nav.UP)                               // Clear All above it, Watch Party above that
+        assertEquals(CcItem.CLEAR_ALL, m.focus)
+        k(Nav.UP)
+        assertEquals(CcItem.PARTY, m.focus)
+        k(Nav.DOWN, Nav.DOWN, Nav.DOWN)         // down the rows; the last stays
+        assertEquals(CcItem.NOTE to 2, m.focus to m.noteAt)
+        k(Nav.DOWN)
+        assertEquals(CcItem.NOTE to 2, m.focus to m.noteAt)
+        k(Nav.UP, Nav.OK)                       // OK opens its show
+        assertEquals(listOf("k2"), opened)
+        k(Nav.LEFT)                             // its Clear box; Back or Right slides it back
+        assertEquals(CcItem.NOTE_CLEAR to 1, m.focus to m.noteAt)
+        k(Nav.BACK)
+        assertEquals(CcItem.NOTE to 1, m.focus to m.noteAt)
+        assertEquals(0, closed)
+        k(Nav.RIGHT, Nav.OK)                    // cleared: the same row holds the next one
+        assertEquals(listOf("k1", "k3"), notes.map { it.key })
+        assertEquals(CcItem.NOTE to 1, m.focus to m.noteAt)
+        k(Nav.LEFT, Nav.OK)                     // the last one went: the row above
+        assertEquals(CcItem.NOTE to 0, m.focus to m.noteAt)
+        k(Nav.UP, Nav.OK)                       // Clear All: every one, and Power takes the focus
+        assertEquals(1, cleared)
+        assertEquals(CcItem.POWER, m.focus)
+        // none: Down from Watch Party stays
+        k(Nav.DOWN, Nav.DOWN, Nav.DOWN, Nav.DOWN)
+        assertEquals(CcItem.PARTY, m.focus)
+    }
 }

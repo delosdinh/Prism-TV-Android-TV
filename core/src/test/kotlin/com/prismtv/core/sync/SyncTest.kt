@@ -238,6 +238,11 @@ class SyncTest {
         box = emptyList()
         assertEquals(emptyList<String>(), rows.continueEpisodes().map { it.title })
         assertEquals(listOf("S2 E1 · Seven Thirty-Seven"), rows.nextUp().map { it.subtitle })
+        // for the notifications, S1 E3 (out in May) stays when it comes within 45 days
+        val later = WatchRows(data, Browse(Tmdb(tmdbWeb, { TmdbKey(apiKey = "k") }, MemoryCache())), today = { LocalDate.parse("2027-04-28") })
+        assertEquals(listOf("S1 E3 · Sat 1 May", "S2 E1 · Seven Thirty-Seven"), later.nextUp(includeUpcoming = true).map { it.subtitle })
+        assertEquals(listOf("S2 E1 · Seven Thirty-Seven"), later.nextUp().map { it.subtitle })
+        assertEquals(listOf("S2 E1 · Seven Thirty-Seven"), rows.nextUp(includeUpcoming = true).map { it.subtitle })
         // the account is asked again behind the kept copy once it is stale
         now += 200_000
         trakt.places = emptyList()

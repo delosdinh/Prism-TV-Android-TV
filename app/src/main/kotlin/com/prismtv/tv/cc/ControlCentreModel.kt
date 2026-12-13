@@ -51,13 +51,23 @@ enum class CcItem {
     WEATHER,
 
     /** Watch Party, a wide pill under the circles (the skin's 9247: join with a code, or the party's page). */
-    PARTY;
+    PARTY,
+
+    /**
+     * The notifications under Watch Party (the skin's 9280..9299): Clear All (the small x beside their heading that
+     * opens into a pill in focus), a notification's card ([ControlCentreModel.noteAt] says which), and its Clear box
+     * (Left or Right on the card slides it aside and shows it).
+     */
+    CLEAR_ALL, NOTE, NOTE_CLEAR;
 
     val circle: Boolean get() = this == REFRESH || this == SOUNDS || this == SAVER || this == ANDROID
 
     /** Part of Now Playing's card. */
     val onCard: Boolean get() = this == NP_ART || this == NP_PREV || this == NP_PLAY || this == NP_STOP || this == NP_NEXT
 }
+
+/** A notification's row: "Show  ·  S1 E2", when (Today, Out now, Sat 19 Dec), its picture; [key] says which. */
+data class CcNote(val key: String, val title: String, val whenText: String, val picture: String)
 
 /** What the Control Centre's Now Playing card shows and does: the music playing (the app has no video under it). */
 interface CcNowPlaying {
@@ -112,7 +122,25 @@ class ControlCentreModel(
     private val weatherNow: () -> Weather? = { null },
     /** Temperatures in Fahrenheit (Settings › System › Temperature). */
     private val fahrenheitNow: () -> Boolean = { false },
+    /** The notifications (new and coming-this-week episodes of the shows you watch), all of them. */
+    private val notesNow: () -> List<CcNote> = { emptyList() },
+    /** OK on a notification: its show's page. */
+    private val openNote: (CcNote) -> Unit = {},
+    /** OK on its Clear box: it goes, and stays away. */
+    private val clearNote: (CcNote) -> Unit = {},
+    /** OK on Clear All. */
+    private val clearAll: () -> Unit = {},
 ) {
+    /** Every notification (the bell counts them all); the first [ROWS] stand under Watch Party. */
+    val notes: List<CcNote> get() = notesNow()
+
+    /** The rows there are (the skin's nine at most). */
+    val noteRows: Int get() = minOf(notes.size, ROWS)
+
+    /** The notification in focus, or whose Clear box is (0 = the first). */
+    var noteAt by mutableIntStateOf(0)
+        private set
+
     /** The weather's card stands under the circles (or Now Playing). */
     val weatherCard: Boolean get() = weatherShown()
 
@@ -171,6 +199,7 @@ class ControlCentreModel(
      */
     fun open(at: CcItem = CcItem.POWER) {
         focus = at
+        noteAt = 0
         lastButton = CcItem.NP_PREV
         refreshNetwork()
     }
@@ -179,6 +208,14 @@ class ControlCentreModel(
     fun cardGone() {
         if (focus.onCard && nowPlaying == null) focus = CcItem.REFRESH
         if (focus == CcItem.WEATHER && !weatherCard) focus = CcItem.PARTY
+        val rows = noteRows
+        if ((focus == CcItem.NOTE || focus == CcItem.NOTE_CLEAR) && noteAt >= rows) {
+            if (rows > 0) {
+                focus = CcItem.NOTE
+                noteAt = rows - 1
+            } else focus = CcItem.POWER
+        }
+        if (focus == CcItem.CLEAR_ALL && rows == 0) focus = CcItem.POWER
     }
 
     fun refreshNetwork() {
@@ -201,14 +238,16 @@ class ControlCentreModel(
 
     fun onKey(k: Nav): Boolean {
         when (k) {
-            Nav.BACK, Nav.MENU -> close()
+            // Back on a Clear box: back to its card (the skin's onback); elsewhere the Control Centre closes
+            Nav.BACK -> if (focus == CcItem.NOTE_CLEAR) focus = CcItem.NOTE else close()
+            Nav.MENU -> close()
             Nav.OK -> {
                 cardGone()
                 press(focus)
             }
             Nav.UP, Nav.DOWN, Nav.LEFT, Nav.RIGHT -> {
                 cardGone()
-                val to = next(focus, k, nowPlaying != null, lastButton, weatherCard)
+                val (to, row) = noteKey(focus, noteAt, k, noteRows) ?: (next(focus, k, nowPlaying != null, lastButton, weatherCard) to noteAt)
                 if (to.onCard && to != CcItem.NP_ART) lastButton = to
                 val (dx, dy) = when (k) {
                     Nav.UP -> 0f to -1f
@@ -216,8 +255,9 @@ class ControlCentreModel(
                     Nav.LEFT -> -1f to 0f
                     else -> 1f to 0f
                 }
-                if (to == focus) motion.bumped(dx, dy) else {
+                if (to == focus && row == noteAt) motion.bumped(dx, dy) else {
                     focus = to
+                    noteAt = row
                     motion.moved(dx, dy)
                 }
             }
@@ -261,6 +301,21 @@ class ControlCentreModel(
                 cardGone()
             }
             CcItem.NP_NEXT -> music?.next()
+            CcItem.NOTE -> notes.getOrNull(noteAt)?.let(openNote)
+            CcItem.NOTE_CLEAR -> {
+                val note = notes.getOrNull(noteAt) ?: return
+                clearNote(note)
+                // the same row holds the next one now; else the last row there is; none left: Power
+                val row = com.prismtv.core.sync.Alerts.focusAfter(noteAt, notes.size)
+                if (row < 0) focus = CcItem.POWER else {
+                    focus = CcItem.NOTE
+                    noteAt = row
+                }
+            }
+            CcItem.CLEAR_ALL -> {
+                clearAll()
+                focus = CcItem.POWER
+            }
         }
     }
 
@@ -279,6 +334,30 @@ class ControlCentreModel(
         const val SOUNDS_ID = "snd_on"
 
         val SLEEP_STEPS = listOf(0, 15, 30, 45, 60, 90, 120)
+
+        /** Notifications shown under Watch Party (the skin's 9281..9289). */
+        const val ROWS = com.prismtv.core.sync.Alerts.ROWS
+
+        /**
+         * Where a key goes among the notifications ([rows] of them; null: not theirs, [next] says). Down from Watch
+         * Party goes to the first; Up from the first to Clear All, Up from there to Watch Party, Down or Left from it
+         * back to the first. Up and Down go from row to row; Left or Right on a card opens its Clear box, Left or Right
+         * there slides it back (the skin's pt.notify.open). Up and Down from a Clear box go on as from its card.
+         */
+        fun noteKey(from: CcItem, at: Int, k: Nav, rows: Int): Pair<CcItem, Int>? = when (from) {
+            CcItem.PARTY -> if (k == Nav.DOWN && rows > 0) CcItem.NOTE to 0 else null
+            CcItem.CLEAR_ALL -> when (k) {
+                Nav.UP -> CcItem.PARTY to at
+                Nav.DOWN, Nav.LEFT -> (if (rows > 0) CcItem.NOTE else from) to 0
+                else -> from to at
+            }
+            CcItem.NOTE, CcItem.NOTE_CLEAR -> when (k) {
+                Nav.UP -> if (at == 0) CcItem.CLEAR_ALL to 0 else CcItem.NOTE to at - 1
+                Nav.DOWN -> if (at + 1 < rows) CcItem.NOTE to at + 1 else from to at
+                else -> (if (from == CcItem.NOTE) CcItem.NOTE_CLEAR else CcItem.NOTE) to at
+            }
+            else -> null
+        }
 
         private val CIRCLES = listOf(CcItem.REFRESH, CcItem.SOUNDS, CcItem.SAVER, CcItem.ANDROID)
 

@@ -94,10 +94,11 @@ class WatchRows(
 
     /**
      * The next episode of each show, most recently watched show first, with anything that aired today in front.
-     * Episodes not out yet are left out. A show whose stopped episode comes after the last one finished waits in
-     * Continue Watching instead.
+     * Episodes not out yet are left out ([includeUpcoming]: those out within [UPCOMING_DAYS] stay, for the
+     * notifications, their line "S2 E5 · Sat 19 Dec"). A show whose stopped episode comes after the last one finished
+     * waits in Continue Watching instead.
      */
-    suspend fun nextUp(limit: Int = 20): List<Title> {
+    suspend fun nextUp(limit: Int = 20, includeUpcoming: Boolean = false): List<Title> {
         val watched = data.watched()
         val paused = HashMap<String, MutableList<Pair<Int, Int>>>()
         for (p in data.playback()) {
@@ -113,7 +114,7 @@ class WatchRows(
         }.sortedWith(compareByDescending<Triple<String, String, Pair<Int, Int>>> { it.first }.thenByDescending { it.second }).take(limit * 2)
         val day = today().toString()
         val gone = hidden()
-        val found = parallel(shows) { row -> nextEpisode(watched, row.second, row.third, day) }
+        val found = parallel(shows) { row -> nextEpisode(watched, row.second, row.third, day, includeUpcoming) }
         val out = shows.zip(found).mapNotNull { (row, t) ->
             t ?: return@mapNotNull null
             val mark = HideMark("next_up", "tv:${row.second}", "${t.season}:${t.episode}")
@@ -122,7 +123,7 @@ class WatchRows(
         return (out.filter { it.airDate.take(10) == day } + out.filter { it.airDate.take(10) != day }).take(limit)
     }
 
-    private fun nextEpisode(watched: Watched, key: String, last: Pair<Int, Int>, day: String): Title? {
+    private fun nextEpisode(watched: Watched, key: String, last: Pair<Int, Int>, day: String, upcoming: Boolean = false): Title? {
         val s = show(watched.showIds[key].orEmpty()) ?: return null
         val seen = watched.episodes[key].orEmpty()
         for ((season, after) in listOf(last.first to last.second, last.first + 1 to 0)) {
@@ -132,9 +133,11 @@ class WatchRows(
                 val n = ep["episode_number"].int ?: 0
                 if (n <= after || (season to n) in seen) continue
                 val air = ep["air_date"].str
-                if (air.isEmpty() || air > day) return null
+                if (air.isEmpty()) return null
                 val t = Titles.episode(s, ep)
-                return t.copy(subtitle = "S$season E$n" + if (t.title.isNotEmpty()) " · ${t.title}" else "")
+                if (air <= day) return t.copy(subtitle = "S$season E$n" + if (t.title.isNotEmpty()) " · ${t.title}" else "")
+                if (upcoming && air <= today().plusDays(UPCOMING_DAYS).toString()) return t.copy(subtitle = "S$season E$n · ${UpcomingCalendar.niceDate(air)}")
+                return null
             }
         }
         return null
@@ -261,6 +264,9 @@ class WatchRows(
 }
 
 /** Where a title's Play starts: an episode ([season], [episode]) for a show, and where it was stopped ([percent], 0 for none). */
+/** How far ahead Next Episodes looks for an episode not out yet, for the notifications (library.UPCOMING_DAYS). */
+const val UPCOMING_DAYS = 45L
+
 data class PlayTarget(val season: Int? = null, val episode: Int? = null, val percent: Double = 0.0)
 
 /** A show's episodes as watched: (season, episode) finished, and those stopped part-way with their per cent. */
