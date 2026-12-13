@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import com.prismtv.tv.pictures.AppPictures
 import com.prismtv.tv.pictures.PictureSource
+import com.prismtv.tv.trailer.YoutubeModel
 
 /**
  * What the screens take from the box: the app's own pictures and the clock's words.
@@ -22,6 +23,8 @@ class Env(
     val pictures: PictureSource = AppPictures(backdrops),
     /** The video's surface (the box's player draws on it); nothing in tests and on the desktop. */
     val video: @Composable (Modifier) -> Unit = {},
+    /** YouTube's own player for a trailer (the box's WebView); nothing in tests and on the desktop. */
+    val youtube: @Composable (YoutubeModel, Modifier) -> Unit = { _, _ -> },
 )
 
 val LocalEnv = staticCompositionLocalOf { Env() }

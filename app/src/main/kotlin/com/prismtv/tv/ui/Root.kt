@@ -122,6 +122,9 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                     if (graph.partyOverPlayer) PartyScreen(graph.party, home)
                     Notice(graph.notice, noticeShown)
                 }
+                // a YouTube trailer: YouTube's own player (a WebView), also outside the glass's picture-taking, with
+                // nothing drawn over it (YouTube's rule)
+                if (graph.screen == Screen.YOUTUBE) YoutubeScreen(graph.youtube)
             }
         }
     }

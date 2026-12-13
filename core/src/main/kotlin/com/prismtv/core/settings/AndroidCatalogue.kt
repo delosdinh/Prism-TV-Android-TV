@@ -11,6 +11,7 @@ import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.RateMatch
 import com.prismtv.core.play.ResolutionMatch
 import com.prismtv.core.play.SubtitleStyle
+import com.prismtv.core.play.Trailers
 
 /**
  * Settings as the Android app shows them: the Kodi add-on's catalogue ([Catalogue], generated) with what differs on
@@ -60,6 +61,24 @@ object AndroidCatalogue {
         "textsize" to "Makes the text in Prism TV smaller or larger, like Text Size on Apple TV.",
     )
 
+    /**
+     * Stored rows that read otherwise on Android. Trailers from: YouTube trailers play in YouTube's own player inside
+     * Prism TV (Trung, 10 Dec 2026: "Are we able to play trailers in the app from YouTube source?") or in the box's
+     * YouTube app; there is no Kodi YouTube add-on to sign in to.
+     */
+    private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
+        Row.Pick(
+            "trailer_from", "Trailers from",
+            "IMDb: direct links in Prism TV’s player, the quickest to start; a lower quality starts faster on a slow connection. YouTube: in YouTube’s own player inside Prism TV, which picks the quality itself. YouTube app: in the box’s YouTube app, at its quality (up to 4K there); Back comes back to Prism TV.",
+            "imdb1080",
+            listOf(
+                Choice("imdb1080", "IMDb, 1080p"), Choice("imdb720", "IMDb, 720p"), Choice("imdb480", "IMDb, 480p"),
+                Choice(Trailers.YOUTUBE_HERE, "YouTube"), Choice(Trailers.YOUTUBE_APP, "YouTube app"),
+            ),
+            null, true,
+        ),
+    ).associateBy { it.id }
+
     /** Kodi's "Profile name and picture (Kodi: Profiles)" opens Prism TV's own profile editor here. */
     private fun adapt(row: Row): Row? = when (row) {
         is Row.Action -> when {
@@ -68,7 +87,7 @@ object AndroidCatalogue {
             row.action in ANDROID_HELP -> row.copy(help = ANDROID_HELP.getValue(row.action))
             else -> row
         }
-        is Row.Stored -> if (row.id in LATER_SETTINGS) null else row
+        is Row.Stored -> if (row.id in LATER_SETTINGS) null else ANDROID_ROWS[row.id] ?: row
         else -> row
     }
 
@@ -248,6 +267,7 @@ object AndroidCatalogue {
                 }
             }
         }
+        ANDROID_ROWS.values.forEach { put(it.id, it.defaultText) }
         put(TEXT_SIZE.id, TEXT_SIZE.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
@@ -264,6 +284,7 @@ object AndroidCatalogue {
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {
         Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it) } } }
+        putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
         PLAYER_ROWS.forEach { put(it.id, it) }

@@ -399,6 +399,17 @@ for look in middle:balanced light:light; do
   done
 done
 
+# a YouTube trailer in YouTube's own player inside Prism TV (YouTube's sample video from its API documentation): what
+# the player said (ready, its states: 1 playing, 3 loading; errors), no picture of the video. Then OK pauses (2) and
+# Back closes it.
+fresh --es prism.action youtube
+sleep 25
+again --es prism.keys ok
+sleep 3
+timeout 30 adb logcat -d -s PrismYT:I > "$OUT/youtube.txt" 2>&1 || true
+again --es prism.keys back
+shot "youtube-closed"
+
 timeout 30 adb logcat -d -b crash > "$OUT/debug-crash.txt" 2>&1 || true
 
 if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then

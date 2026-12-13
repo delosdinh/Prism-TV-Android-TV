@@ -114,6 +114,9 @@ interface Platform : ControlCentreModel.Asks {
     /** A YouTube video in the box's YouTube app (trailers from YouTube). False when no app takes it. */
     fun openYoutube(key: String): Boolean = false
 
+    /** The app's id (YouTube's player inside Prism TV names it as its address). */
+    val appId: String get() = "com.prismtv.tv"
+
     /**
      * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
      * the launcher's widgets and Spotlight read. Blocking: called off the main thread.
@@ -724,8 +727,8 @@ class AppGraph(
     private var trailerAsk = 0
 
     /**
-     * A title's trailer (an episode's is its show's): from IMDb in Prism TV's player, or from YouTube in the box's
-     * YouTube app, as Settings › Playback › Trailers from says (trailers.lookup).
+     * A title's trailer (an episode's is its show's): from IMDb in Prism TV's player, or from YouTube in YouTube's own
+     * player inside Prism TV or in the box's YouTube app, as Settings › Playback › Trailers from says (trailers.lookup).
      */
     fun playTrailer(t: Title) {
         val title = showOf(t)
@@ -740,6 +743,7 @@ class AppGraph(
                 if (ask != trailerAsk) return@background
                 when {
                     key.isEmpty() -> show("No trailer found.")
+                    from == com.prismtv.core.play.Trailers.YOUTUBE_HERE -> playYoutube(key, title.title)
                     !platform.openYoutube(key) -> show("Trailers from YouTube need the YouTube app on this box.")
                 }
                 return@background
@@ -759,6 +763,22 @@ class AppGraph(
             screen = Screen.PLAYER
             player.startTrailer(PlayItem(title.copy(progress = 0, subtitle = "", hide = null)), url)
         }
+    }
+
+    /** Where Back from a YouTube trailer goes. */
+    private var youtubeFrom = Screen.TITLE
+
+    /** A trailer in YouTube's own player inside Prism TV (Trailers from › YouTube). */
+    val youtube = com.prismtv.tv.trailer.YoutubeModel(
+        appId = platform.appId,
+        say = ::show,
+        openApp = { platform.openYoutube(it) },
+        close = { if (screen == Screen.YOUTUBE) screen = youtubeFrom },
+    )
+
+    fun playYoutube(key: String, name: String) {
+        if (screen != Screen.YOUTUBE) youtubeFrom = screen
+        if (youtube.open(key, name)) screen = Screen.YOUTUBE else show("No trailer found.")
     }
 
     /**
@@ -1413,6 +1433,7 @@ class AppGraph(
             Screen.PARTY -> party.onKey(k)
             Screen.UPCOMING -> upcoming.onKey(k)
             Screen.EDIT_HOME -> editHome.onKey(k)
+            Screen.YOUTUBE -> youtube.onKey(k)
         }
         return used
     }

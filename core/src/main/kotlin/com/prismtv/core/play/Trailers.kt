@@ -88,8 +88,16 @@ object Trailers {
         return 0
     }
 
-    /** Settings › Playback › Trailers from: "youtube", else IMDb up to the height it names (imdb1080, imdb720, imdb480). */
-    fun fromYoutube(setting: String): Boolean = setting == "youtube"
+    /**
+     * Settings › Playback › Trailers from: IMDb up to the height it names (imdb1080, imdb720, imdb480), or YouTube:
+     * "youtube" plays in YouTube's own player inside Prism TV ([YoutubeEmbed]), "youtube_app" in the box's YouTube app.
+     */
+    fun fromYoutube(setting: String): Boolean = setting == YOUTUBE_HERE || setting == YOUTUBE_APP
+
+    const val YOUTUBE_HERE = "youtube"
+    const val YOUTUBE_APP = "youtube_app"
+
+    fun isYoutubeKey(key: String): Boolean = YOUTUBE_KEY.matches(key)
 
     fun maxHeight(setting: String): Int = setting.removePrefix("imdb").toIntOrNull() ?: 1080
 

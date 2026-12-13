@@ -42,6 +42,7 @@ import com.prismtv.tv.pictures.AppPictures
 import com.prismtv.tv.settings.StepsKind
 import com.prismtv.tv.ui.Env
 import com.prismtv.tv.ui.LocalEnv
+import com.prismtv.tv.trailer.YoutubeView
 import com.prismtv.tv.ui.PrismRoot
 import com.prismtv.tv.update.InstallEvent
 import com.prismtv.tv.update.UpdateInfo
@@ -86,6 +87,7 @@ class MainActivity : ComponentActivity() {
                     timeAt = ::timeAt,
                     version = BuildConfig.VERSION_NAME,
                     video = { m -> VideoSurface(m) },
+                    youtube = { m, mod -> YoutubeView(m, mod) },
                 )
             }
             CompositionLocalProvider(LocalEnv provides env) { PrismRoot(graph) }
@@ -135,8 +137,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // the app left the screen (Home pressed, the box asleep): the film pauses and its place is kept
+        // the app left the screen (Home pressed, the box asleep): the film pauses and its place is kept; a YouTube
+        // trailer closes
         graph.player.paused()
+        graph.youtube.finish()
         // and the launcher's cards are brought up to date for when it shows
         graph.publishCards()
     }
@@ -243,6 +247,8 @@ class MainActivity : ComponentActivity() {
             "upcoming" -> graph.openUpcoming()
             "edit_home" -> graph.openEditHome(extras.getString("prism.tab"))
             "edit_bar" -> graph.openEditBar()
+            // YouTube's player inside Prism TV with YouTube's own sample video (its API documentation's), for CI
+            "youtube" -> if (BuildConfig.DEBUG) graph.playYoutube(extras.getString("prism.key") ?: "M7lc1UVf-VE", "YouTube’s sample video")
         }
         if (BuildConfig.DEBUG) {
             // prism.keys: keys in order; "hold" is OK held (a card's menu)
@@ -360,7 +366,9 @@ class MainActivity : ComponentActivity() {
 
         override fun openAndroidSettings(): Boolean = start(Intent(Settings.ACTION_SETTINGS))
 
-        /** A trailer in the box's YouTube app (the add-on's trailer_from = youtube): the TV app first. */
+        override val appId: String get() = packageName
+
+        /** A trailer in the box's YouTube app (Trailers from › YouTube app): the TV app first. */
         override fun openYoutube(key: String): Boolean {
             if (key.isBlank()) return false
             val web = android.net.Uri.parse("https://www.youtube.com/watch?v=$key")
