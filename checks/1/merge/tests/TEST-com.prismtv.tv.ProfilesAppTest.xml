@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.ProfilesAppTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-13T12:27:30.515Z" hostname="ip-10-0-130-211" time="0.024">
+  <properties/>
+  <testcase name="aProfileIsAddedChangedAndSwitchedTo" classname="com.prismtv.tv.ProfilesAppTest" time="0.01"/>
+  <testcase name="aRemovedProfileTakesItsSettingsWithIt" classname="com.prismtv.tv.ProfilesAppTest" time="0.001"/>
+  <testcase name="aRestrictedProfileHidesWhatItShouldAndAsksForItsPin" classname="com.prismtv.tv.ProfilesAppTest" time="0.006"/>
+  <testcase name="withMoreThanOneProfileItAsksWhoIsWatchingOnceHomeIsUp" classname="com.prismtv.tv.ProfilesAppTest" time="0.002"/>
+  <testcase name="restrictionsAreTurnedOffAndRemovedWithThePin" classname="com.prismtv.tv.ProfilesAppTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

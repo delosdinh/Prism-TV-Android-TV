@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.CustomRowsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T11:32:54.974Z" hostname="runnervm5g69j" time="0.188">
+<testsuite name="com.prismtv.core.browse.CustomRowsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T12:27:00.825Z" hostname="ip-10-0-130-211" time="0.154">
   <properties/>
-  <testcase name="listLinksAreReadAsTheAddOnReadsThem" classname="com.prismtv.core.browse.CustomRowsTest" time="0.009"/>
-  <testcase name="aListRowNeedsItsKeyAndATraktListReadsItsTitles" classname="com.prismtv.core.browse.CustomRowsTest" time="0.136"/>
+  <testcase name="listLinksAreReadAsTheAddOnReadsThem" classname="com.prismtv.core.browse.CustomRowsTest" time="0.007"/>
+  <testcase name="aListRowNeedsItsKeyAndATraktListReadsItsTitles" classname="com.prismtv.core.browse.CustomRowsTest" time="0.109"/>
   <testcase name="aMadeRowIsKeptInTheLayoutAsTheAddOnKeepsIt" classname="com.prismtv.core.browse.CustomRowsTest" time="0.031"/>
-  <testcase name="keysNamesAndDiscoverWordsAreTheAddOns" classname="com.prismtv.core.browse.CustomRowsTest" time="0.011"/>
+  <testcase name="keysNamesAndDiscoverWordsAreTheAddOns" classname="com.prismtv.core.browse.CustomRowsTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

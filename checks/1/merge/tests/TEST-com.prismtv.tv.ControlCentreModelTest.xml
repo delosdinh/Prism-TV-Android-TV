@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-13T11:33:24.132Z" hostname="runnervm5g69j" time="0.009">
+<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-13T12:27:29.079Z" hostname="ip-10-0-130-211" time="0.007">
   <properties/>
   <testcase name="settingsButtonOpensPrismTvSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.003"/>
   <testcase name="nowPlayingCardStandsBetweenTheCirclesAndWatchParty" classname="com.prismtv.tv.ControlCentreModelTest" time="0.002"/>
@@ -8,7 +8,7 @@
   <testcase name="sleepTimerStepsAndEnds" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
   <testcase name="powerSaysSoWhenTheLauncherCannot" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
   <testcase name="opensOnPowerWithTheNetworkLookedAt" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
-  <testcase name="backCloses" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
+  <testcase name="backCloses" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
