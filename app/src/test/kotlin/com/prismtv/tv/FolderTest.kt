@@ -3,6 +3,7 @@ package com.prismtv.tv
 import com.prismtv.core.browse.Folder
 import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.browse.SourceRows
 import com.prismtv.core.browse.Title
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.folder.FolderModel
@@ -52,6 +53,20 @@ class FolderTest {
         assertEquals(listOf("All"), model.tabs.map { it.name })
         runBlocking { repeat(5) { model.more() } }
         assertEquals(60, model.shown.size)
+    }
+
+    @Test
+    fun aCollectionsFolderGetsItsTabsFromTheCollection() {
+        val tile = Title(kind = Kind.FOLDER, title = "Networks", folder = Folder(SourceRows.FOLDER, null, "sample" + SourceRows.SEP + "f0"))
+        model.open(tile)
+        assertTrue(model.tabs.isEmpty())
+        runBlocking { model.more() }
+        assertEquals("Sample Collection", model.line)
+        assertEquals(6, model.tabs.size)
+        assertEquals(20, model.shown.size)
+        // many tabs: Left from the first goes round to the last
+        model.onKey(Nav.LEFT)
+        assertEquals(5, model.tabAt)
     }
 
     @Test

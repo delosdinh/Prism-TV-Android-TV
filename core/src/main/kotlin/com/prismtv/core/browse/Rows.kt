@@ -4,8 +4,47 @@ package com.prismtv.core.browse
 enum class Shape { LANDSCAPE, POSTER, BIG }
 
 /** One row of a hub, as the add-on's layout keeps it. */
-data class RowSpec(val id: String, val shape: Shape, val top10: Boolean = false, val hidden: Boolean = false) {
-    val title: String get() = Rows.title(id)
+data class RowSpec(
+    val id: String,
+    val shape: Shape,
+    val top10: Boolean = false,
+    val hidden: Boolean = false,
+    /** A row from an add-on or a collection ([id] [ADDON]): the add-on's link (it can hold a key: never shown or logged), or [KAPTAIN]. */
+    val src: String = "",
+    /** Its catalogues, [type, id] each ("all>movie": the films of a mixed one); a collection's: [[its id, ""]]. */
+    val cats: List<List<String>> = emptyList(),
+    /** Its own name (Edit Home and the row's heading). */
+    val name: String = "",
+    /** A short id that stays the same (the add-on's addon_key). */
+    val k: String = "",
+    /** Follows the add-on's catalogues as they are now: "" no, "true" its Because You Watched ones, "random" its random lists. */
+    val live: String = "",
+    /** The add-on's own name. */
+    val srcName: String = "",
+) {
+    val title: String get() = if (id == ADDON) name.ifEmpty { "Add-on row" } else Rows.title(id)
+
+    /** The row's own key in a hub: its id, or an add-on row's [k]. */
+    val uid: String get() = if (id == ADDON) "$ADDON:$k" else id
+
+    /** A collection's row: its folders as tiles. */
+    val collection: Boolean get() = id == ADDON && src == KAPTAIN
+
+    companion object {
+        const val ADDON = "addon"
+        const val KAPTAIN = "kaptain"
+
+        /** The add-on's addon_key: the first ten hex digits of SHA-1 over "src|type/id,type/id". */
+        fun keyOf(src: String, cats: List<List<String>>): String {
+            val text = src + "|" + cats.joinToString(",") { it.take(2).joinToString("/") }
+            val d = java.security.MessageDigest.getInstance("SHA-1").digest(text.toByteArray())
+            return d.joinToString("") { "%02x".format(it) }.take(10)
+        }
+
+        /** A row of an add-on's catalogues, or of a collection's folders ([src] [KAPTAIN], [cats] [[its id, ""]]). */
+        fun addon(src: String, cats: List<List<String>>, name: String, shape: Shape = Shape.LANDSCAPE, live: String = "", srcName: String = "") =
+            RowSpec(ADDON, shape, src = src, cats = cats, name = name, k = keyOf(src, cats), live = live, srcName = srcName)
+    }
 }
 
 /** A row filled: its spec and its cards (an empty row is not shown). */
@@ -78,7 +117,11 @@ object Rows {
      * Episodes, Recently Watched: [own] answers null for the others); empty for the rows whose build step has not
      * come yet.
      */
-    suspend fun load(browse: Browse, spec: RowSpec, own: (suspend (String) -> List<Title>?)? = null): List<Title> {
+    suspend fun load(browse: Browse, spec: RowSpec, own: (suspend (String) -> List<Title>?)? = null, sources: SourceRows? = null): List<Title> {
+        if (spec.id == RowSpec.ADDON) {
+            val got = sources?.row(spec).orEmpty()
+            return if (spec.top10) browse.cleanPosters(got.take(10)) else got
+        }
         own?.invoke(spec.id)?.let { return if (spec.top10) browse.cleanPosters(it.take(10)) else it }
         val titles = when (spec.id) {
             "trending_all" -> browse.trending("all")

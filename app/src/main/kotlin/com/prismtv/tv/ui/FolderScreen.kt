@@ -18,6 +18,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -75,12 +79,18 @@ fun FolderScreen(model: FolderModel) {
                 PText(model.line, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), Modifier.padding(start = 56.dp, top = 60.dp).widthIn(max = 440.dp), shadow = true)
             }
             model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = false) }
-            if (model.empty.isNotEmpty()) {
-                PText(model.empty, 15.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), Modifier.padding(start = HERO_X).offset(y = 240.dp), shadow = true)
+            val words = model.empty.ifEmpty { model.tabEmpty }
+            if (words.isNotEmpty()) {
+                PText(words, 15.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), Modifier.padding(start = HERO_X).offset(y = 240.dp), shadow = true)
             }
             val f = glassFocus(look.glassLook)
-            Row(Modifier.padding(start = HERO_X).offset(y = 325.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                model.tabs.forEachIndexed { i, tab ->
+            // a collection's folder can have many tabs: the row slides to keep the focused one in sight
+            val tabRow = rememberLazyListState()
+            LaunchedEffect(model.tabAt, model.tabs.size) {
+                if (model.tabs.size > 1) tabRow.animateScrollToItem((model.tabAt - 2).coerceAtLeast(0))
+            }
+            LazyRow(Modifier.offset(y = 325.dp), state = tabRow, contentPadding = PaddingValues(start = HERO_X, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(model.tabs) { i, tab ->
                     val focused = model.onTabs && i == model.tabAt
                     val active = i == model.tabAt
                     Box(

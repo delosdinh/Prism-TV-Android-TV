@@ -49,6 +49,7 @@ import com.prismtv.core.play.ResolutionMatch
 import com.prismtv.core.play.Segments
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.AddonLinks
+import com.prismtv.core.browse.SourceRows
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sources.Sources
 import com.prismtv.core.stremio.Addon
@@ -378,6 +379,18 @@ class AppGraph(
         menu = { rows, heading, at -> pop.show(rows, heading = heading, at = at) },
         changed = { settingsChanged() },
         close = { screen = Screen.SETTINGS },
+        choices = { collections ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val s = if (sampleTitles) null else sourceRows
+                when {
+                    s == null -> if (sampleTitles) SampleFeed.rowChoices(collections) else emptyList()
+                    collections -> s.collectionChoices()
+                    else -> s.catalogChoices()
+                }
+            }
+        },
+        background = background,
+        notice = { show(it) },
     )
 
     fun openEditBar() {
@@ -829,6 +842,24 @@ class AppGraph(
     /** The add-ons asked for streams: typed on the Add-ons card, then Nuvio's and Stremio's. */
     private val addonLinks = AddonLinks(accountsData)
 
+    /** Home rows from the person's add-ons and from collections (Edit Home's Add a Row: Your add-ons, Collections). */
+    val sourceRows: SourceRows? = browse?.let { b ->
+        web?.let { w ->
+            SourceRows(
+                w.http, w.cache, b,
+                links = { runCatching { addonLinks.forRows() }.getOrDefault(emptyList()).map { it.first } },
+                sourceOf = { link -> runCatching { addonLinks.forRows() }.getOrDefault(emptyList()).firstOrNull { it.first == link }?.second ?: SourceRows.TYPED },
+                setting = { store[it] },
+                nuvioCollections = { accountsData.nuvio.collections() },
+                traktId = { accountsData.trakt.clientId },
+            )
+        }
+    }
+
+    init {
+        tmdbFeed?.sources = sourceRows
+    }
+
     // ------------------------------------------------------------------------------------------- the phone app
 
     /** Prism TV is on the screen (MainActivity's onStart to onStop): the phone app runs only then. */
@@ -914,6 +945,9 @@ class AppGraph(
         override fun settingsChanged() = this@AppGraph.settingsChanged()
 
         override val versionName get() = platform.versionName
+        override fun rowChoices(): List<com.prismtv.core.browse.RowChoice> =
+            if (sampleTitles) SampleFeed.rowChoices(true) + SampleFeed.rowChoices(false)
+            else sourceRows?.let { runCatching { it.collectionChoices() }.getOrDefault(emptyList()) + runCatching { it.catalogChoices() }.getOrDefault(emptyList()) }.orEmpty()
 
         override fun accountsChanged() {
             accounts.refresh()

@@ -10,6 +10,7 @@ import com.prismtv.core.accounts.Trakt
 import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.HomeLayout
 import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.RowChoice
 import com.prismtv.core.browse.Title
 import com.prismtv.core.live.Channel
 import com.prismtv.core.live.Guide
@@ -83,6 +84,9 @@ interface PhoneTv {
 
     /** The version installed (written into a backup). */
     val versionName: String
+
+    /** Rows from the collections and the person's add-ons, as Edit Home's Add a Row lists them (blocking, network). */
+    fun rowChoices(): List<RowChoice> = emptyList()
 }
 
 /**
@@ -112,7 +116,7 @@ class PhoneApi(
             "backup" -> backup()
             "api/keyboard" -> ok(keyboard())
             "api/hubs" -> ok(hubs())
-            "api/addable" -> ok(PhoneJson.addable(layout(), r.q("hub")))
+            "api/addable" -> ok(PhoneJson.addable(layout(), r.q("hub"), withContext(Dispatchers.IO) { runCatching { tv.rowChoices() }.getOrDefault(emptyList()) }))
             "api/row" -> ok(row(r.q("hub"), r.q("index").toIntOrNull() ?: -1))
             "api/stats" -> ok(PhoneJson.stats(runCatching { tv.stats() }.getOrNull()))
             "api/tvsettings" -> ok(PhoneSettings.page { tv.store[it] })
@@ -131,7 +135,7 @@ class PhoneApi(
         return when (r.route) {
             "api/type" -> ok(type(b))
             "api/rows" -> ok(edit(PhoneJson.rowsOp(layout(), b)))
-            "api/add" -> ok(edit(PhoneJson.add(layout(), b)))
+            "api/add" -> ok(edit(withContext(Dispatchers.IO) { PhoneJson.add(layout(), b) { runCatching { tv.rowChoices() }.getOrDefault(emptyList()) } }))
             "api/hub" -> ok(hubOn(b))
             "api/play" -> ok(play(b))
             "api/play_source" -> ok(playSource(b))
@@ -198,7 +202,7 @@ class PhoneApi(
         val now = clock()
         val rows = rowsKept[hub]?.takeIf { now - it.first < ROWS_KEPT_MS }?.second
             ?: runCatching { tv.feed().hub(hub).rows }.getOrDefault(emptyList()).also { rowsKept[hub] = now to it }
-        val titles = rows.firstOrNull { it.spec.id == spec.id }?.titles.orEmpty()
+        val titles = rows.firstOrNull { it.spec.uid == spec.uid }?.titles.orEmpty()
         return obj("title" to spec.title, "items" to titles.take(40).map(PhoneJson::card))
     }
 

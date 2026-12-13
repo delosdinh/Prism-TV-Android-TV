@@ -125,7 +125,7 @@ class HomeModel(
 
     fun firstAt(row: Int): Int = firsts[rowKey(row)] ?: 0
 
-    private fun rowKey(row: Int) = "$shownHub/${rows.getOrNull(row)?.spec?.id}"
+    private fun rowKey(row: Int) = "$shownHub/${rows.getOrNull(row)?.spec?.uid}"
 
     /** The title the page is about: the focused card in the rows, else the Spotlight's. */
     val focused: Title?
@@ -159,7 +159,7 @@ class HomeModel(
     suspend fun refresh() {
         val source = feed()
         for (hub in feeds.keys.toList()) {
-            val keepRow = if (hub == shownHub && area == HomeArea.ROWS) rows.getOrNull(rowAt)?.spec?.id else null
+            val keepRow = if (hub == shownHub && area == HomeArea.ROWS) rows.getOrNull(rowAt)?.spec?.uid else null
             val got = try {
                 withContext(Dispatchers.IO) { source.hub(hub) }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -170,12 +170,12 @@ class HomeModel(
             if (hub !in feeds) continue         // reloaded meanwhile (the key changed)
             feeds[hub] = got
             for (r in got.rows) {
-                val key = "$hub/${r.spec.id}"
+                val key = "$hub/${r.spec.uid}"
                 cardAts[key]?.let { if (it >= r.titles.size) cardAts[key] = (r.titles.size - 1).coerceAtLeast(0) }
                 firsts[key]?.let { if (it >= r.titles.size) firsts[key] = 0 }
             }
             if (hub == shownHub) {
-                keepRow?.let { id -> rows.indexOfFirst { it.spec.id == id }.takeIf { it >= 0 }?.let { rowAt = it } }
+                keepRow?.let { id -> rows.indexOfFirst { it.spec.uid == id }.takeIf { it >= 0 }?.let { rowAt = it } }
                 if (spotAt >= spotlight.size) spotAt = 0
                 if (rowAt >= rows.size) rowAt = (rows.size - 1).coerceAtLeast(0)
                 if (area == HomeArea.ROWS && rows.isEmpty()) area = HomeArea.BAR

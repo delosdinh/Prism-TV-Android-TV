@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
@@ -186,5 +188,7 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "link" -> Icons.Rounded.Link
     "vpn_key" -> Icons.Rounded.VpnKey
     "refresh" -> Icons.Rounded.Refresh
+    "extension" -> Icons.Rounded.Extension
+    "view_carousel" -> Icons.Rounded.ViewCarousel
     else -> null
 }

@@ -42,12 +42,40 @@ object HomeLayout {
             rows.mapNotNull { e ->
                 val o = e as? JsonObject ?: return@mapNotNull null
                 val id = (o["id"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+                if (id == RowSpec.ADDON) return@mapNotNull addonRow(o)
                 if (id !in Rows.NAMES) return@mapNotNull null
                 val shape = Shape.entries.firstOrNull { it.name.equals((o["shape"] as? JsonPrimitive)?.contentOrNull, true) } ?: defaultShape(id)
                 RowSpec(id, shape, top10 = (o["top10"] as? JsonPrimitive)?.booleanOrNull == true && id in TOP10_OK,
                     hidden = (o["hidden"] as? JsonPrimitive)?.booleanOrNull == true)
-            }.distinctBy { it.id }
+            }.distinctBy { it.uid }
         }
+    }
+
+    /**
+     * An add-on's or a collection's row as the add-on's rows.clean keeps it: its link, up to 30 catalogues, its name
+     * and key, whether it follows the add-on's changing catalogues. Groups of catalogues are not in the app yet.
+     */
+    private fun addonRow(o: JsonObject): RowSpec? {
+        val src = (o["src"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        if (src.isEmpty() || src == "group" || src.startsWith("kodi:") || (o["group"] as? JsonPrimitive)?.booleanOrNull == true) return null
+        val cats = (o["cats"] as? JsonArray).orEmpty().mapNotNull { c ->
+            (c as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.size >= 2 }?.take(2)
+        }.take(30)
+        if (cats.isEmpty()) return null
+        val shape = Shape.entries.firstOrNull { it.name.equals((o["shape"] as? JsonPrimitive)?.contentOrNull, true) } ?: Shape.LANDSCAPE
+        val name = (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { "Add-on row" }.take(80)
+        val live = when (val l = o["live"] as? JsonPrimitive) {
+            null -> if (name == "Because You Watched") "true" else ""
+            else -> if (l.contentOrNull == "random") "random" else if (l.booleanOrNull == true) "true" else ""
+        }
+        return RowSpec(
+            RowSpec.ADDON, shape,
+            top10 = (o["top10"] as? JsonPrimitive)?.booleanOrNull == true && src != RowSpec.KAPTAIN,
+            hidden = (o["hidden"] as? JsonPrimitive)?.booleanOrNull == true,
+            src = src, cats = cats, name = name,
+            k = (o["k"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { RowSpec.keyOf(src, cats) },
+            live = live, srcName = (o["src_name"] as? JsonPrimitive)?.contentOrNull.orEmpty().take(60),
+        )
     }
 
     fun write(layout: Map<String, List<RowSpec>>): String = JsonObject(
@@ -58,6 +86,14 @@ object HomeLayout {
                     put("shape", JsonPrimitive(r.shape.name.lowercase()))
                     put("hidden", JsonPrimitive(r.hidden))
                     if (r.top10) put("top10", JsonPrimitive(true))
+                    if (r.id == RowSpec.ADDON) {
+                        put("src", JsonPrimitive(r.src))
+                        put("cats", JsonArray(r.cats.map { c -> JsonArray(c.map(::JsonPrimitive)) }))
+                        put("title", JsonPrimitive(r.name))
+                        put("k", JsonPrimitive(r.k))
+                        if (r.live == "random") put("live", JsonPrimitive("random")) else if (r.live == "true") put("live", JsonPrimitive(true))
+                        if (r.srcName.isNotEmpty()) put("src_name", JsonPrimitive(r.srcName))
+                    }
                 })
             })
         },
@@ -86,7 +122,7 @@ object HomeLayout {
     fun setTop10(layout: Map<String, List<RowSpec>>, hub: String, index: Int, on: Boolean) = edit(layout, hub) { rows ->
         if (index !in rows.indices) return@edit
         val r = rows[index]
-        rows[index] = if (on && r.id in TOP10_OK) r.copy(top10 = true, shape = Shape.POSTER) else r.copy(top10 = false)
+        rows[index] = if (on && canTop10(r)) r.copy(top10 = true, shape = Shape.POSTER) else r.copy(top10 = false)
     }
 
     fun remove(layout: Map<String, List<RowSpec>>, hub: String, index: Int) = edit(layout, hub) { rows ->
@@ -96,6 +132,14 @@ object HomeLayout {
     fun add(layout: Map<String, List<RowSpec>>, hub: String, id: String) = edit(layout, hub) { rows ->
         if (id in Rows.NAMES && rows.none { it.id == id }) rows += RowSpec(id, defaultShape(id))
     }
+
+    /** An add-on's or a collection's row, once in a hub (rows.add_addon_row). */
+    fun addRow(layout: Map<String, List<RowSpec>>, hub: String, row: RowSpec) = edit(layout, hub) { rows ->
+        if (rows.none { it.uid == row.uid }) rows += row
+    }
+
+    /** Rows that can show as a numbered Top 10: ranked lists, and add-on rows (not a collection's folders). */
+    fun canTop10(r: RowSpec) = r.id in TOP10_OK || (r.id == RowSpec.ADDON && !r.collection)
 
     fun reset(layout: Map<String, List<RowSpec>>, hub: String) = layout + (hub to Rows.DEFAULTS[hub].orEmpty())
 

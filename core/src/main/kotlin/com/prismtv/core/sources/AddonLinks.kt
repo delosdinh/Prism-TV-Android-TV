@@ -13,8 +13,11 @@ class AddonLinks(private val accounts: Accounts, private val clock: () -> Long =
     private val kept = HashMap<String, Kept>()
 
     /** (link, name) from the signed-in accounts whose add-ons are used, in that order. Network (kept 30 min). */
-    fun fromAccounts(): List<Pair<String, String>> {
-        val out = ArrayList<Pair<String, String>>()
+    fun fromAccounts(): List<Pair<String, String>> = byAccount().map { it.first }
+
+    /** (link, name) with the account it comes from ("nuvio" or "stremio"). */
+    private fun byAccount(): List<Pair<Pair<String, String>, String>> {
+        val out = ArrayList<Pair<Pair<String, String>, String>>()
         for (id in listOf("nuvio", "stremio")) {
             if (accounts.keep["${id}_addons"].ifEmpty { "true" } != "true" || !accounts.signedIn(id)) continue
             val now = clock()
@@ -24,7 +27,7 @@ class AddonLinks(private val accounts: Accounts, private val clock: () -> Long =
                 if (fresh != null && fresh.isNotEmpty()) synchronized(kept) { kept[id] = Kept(now, fresh) }
                 fresh ?: old?.rows.orEmpty()
             }
-            out.addAll(rows)
+            rows.forEach { out.add(it to id) }
         }
         return out
     }
@@ -49,12 +52,25 @@ class AddonLinks(private val accounts: Accounts, private val clock: () -> Long =
         return out
     }
 
+    /**
+     * Every add-on in use, switched off for sources or not, as (link, where it comes from: [TYPED_SOURCE], "Nuvio" or
+     * "Stremio"), for Home rows from add-ons (the add-on's addon_rows uses every add-on). Network the first time in 30
+     * minutes.
+     */
+    fun forRows(): List<Pair<String, String>> {
+        val out = typed(accounts.keep[TYPED]).map { it to TYPED_SOURCE }.toMutableList()
+        val seen = out.map { same(it.first) }.toMutableSet()
+        for ((row, id) in byAccount()) if (seen.add(same(row.first))) out.add(row.first to if (id == "nuvio") "Nuvio" else "Stremio")
+        return out
+    }
+
     /** The account lists are read again next time (after a sign-in or out, or a change on the Add-ons card). */
     fun forget() = synchronized(kept) { kept.clear() }
 
     companion object {
         const val TYPED = "addon_links"
         const val OFF = "source_addons_off"
+        const val TYPED_SOURCE = "Typed links"
         private const val KEEP_MS = 30 * 60 * 1000L
 
         /** The links typed in Settings: separated by spaces, commas or bars. */

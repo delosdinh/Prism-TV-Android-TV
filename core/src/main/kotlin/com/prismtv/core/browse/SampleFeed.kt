@@ -52,7 +52,8 @@ object SampleFeed : Feed {
         val specs = HomeLayout.read(layoutText())[id].orEmpty().filter { !it.hidden }
         val rows = specs.mapIndexed { r, spec ->
             val start = r * 5
-            val made = tiles(spec.id) ?: serverCards(spec.id, start) ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) }
+            val made = (if (spec.collection) sampleFolders(spec) else tiles(spec.id)) ?: serverCards(spec.id, start)
+                ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) }
             // Continue Watching: how far each was watched, as the line on the card and the words under it
             FilledRow(spec, if (!spec.id.startsWith("continue_")) made else made.mapIndexed { i, t ->
                 val pct = 12 + (i * 23) % 80
@@ -102,6 +103,36 @@ object SampleFeed : Feed {
         val kind = if (row.endsWith("_tv")) Kind.TV else Kind.MOVIE
         Title(kind = Kind.FOLDER, title = name, subtitle = if (target == "provider") name else "",
             folder = Folder(target, kind, "${i + 1}"), landscape = "sample:landscape/${i * 5 + 2}", fanart = "local:${2 - i % 3}")
+    }
+
+    /** A made-up collection's folders ("Networks", "Studios"...), each opening a folder page with made-up tabs. */
+    private fun sampleFolders(spec: RowSpec): List<Title> {
+        val cid = spec.cats.firstOrNull()?.firstOrNull().orEmpty()
+        return SAMPLE_FOLDERS.mapIndexed { i, name ->
+            Title(kind = Kind.FOLDER, title = name, subtitle = name, landscape = if (spec.shape == Shape.POSTER) "" else "sample:landscape/${i * 5 + 3}",
+                poster = "sample:poster/${i * 5 + 3}", fanart = "local:${i % 3}", folder = Folder(SourceRows.FOLDER, null, cid + SourceRows.SEP + "f$i"))
+        }
+    }
+
+    private val SAMPLE_FOLDERS = listOf("Networks", "Studios", "Decades", "Franchises", "Award Winners", "Hidden Gems")
+
+    override suspend fun folderTabs(f: Folder): Pair<List<String>, String>? =
+        if (f.target == SourceRows.FOLDER) listOf("Popular", "Newest", "Top Rated", "Shows", "Hidden Gems", "From an add-on") to "Sample Collection" else null
+
+    /** Edit Home's Add a Row in the pictures: a made-up collection, and two made-up add-ons' catalogues. */
+    fun rowChoices(collections: Boolean): List<RowChoice> = if (collections) {
+        listOf(RowChoice("Sample Collection", "Collections", SourceRows.COLLECTIONS,
+            RowSpec.addon(RowSpec.KAPTAIN, listOf(listOf("sample", "")), "Sample Collection", srcName = "Collections")))
+    } else {
+        val one = "https://addon-one.invalid/manifest.json"
+        val two = "https://addon-two.invalid/manifest.json"
+        listOf(
+            RowChoice("Because You Watched", "Sample Add-on", "Nuvio", RowSpec.addon(one, listOf(listOf("movie", "byw")), "Because You Watched", live = "true", srcName = "Sample Add-on")),
+            RowChoice("Trending (Movies & Shows)", "Sample Add-on", "Nuvio", RowSpec.addon(one, listOf(listOf("movie", "trend"), listOf("series", "trend")), "Trending", srcName = "Sample Add-on")),
+            RowChoice("Trending (Movies)", "Sample Add-on", "Nuvio", RowSpec.addon(one, listOf(listOf("movie", "trend")), "Trending", srcName = "Sample Add-on")),
+            RowChoice("Trending (Shows)", "Sample Add-on", "Nuvio", RowSpec.addon(one, listOf(listOf("series", "trend")), "Trending", srcName = "Sample Add-on")),
+            RowChoice("New on Disc (Movies)", "Another Add-on", "Stremio", RowSpec.addon(two, listOf(listOf("movie", "disc")), "New on Disc", srcName = "Another Add-on")),
+        )
     }
 
     override suspend fun search(text: String): Found {

@@ -220,6 +220,28 @@ shot "edit-home-menu"
 fresh --es prism.set.appearance dark --es prism.action edit_bar --es prism.keys down,down
 sleep 1
 shot "edit-bar-dark"
+# Add a Row (made-up add-ons and collection): its three lists, Your add-ons' sources, one source's rows
+fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok
+sleep 0.8
+shot "add-row"
+again --es prism.keys down,down,ok
+sleep 1
+shot "add-row-sources"
+again --es prism.keys ok
+sleep 0.8
+shot "add-row-addon"
+# the made-up collection added and moved to the top of Watch Now; then Home's row of its folders and a folder's page
+again --es prism.keys back,ok,down,ok
+again --es prism.keys ok
+again --es prism.keys ok,up,up,up,up,up,up,up,ok
+again --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+sleep 1.5
+shot "home-collection-row"
+again --es prism.keys ok
+sleep 2
+shot "folder-collection"
 # The Upcoming calendar (made-up titles): the days in Dark and Light, a day's "+N more" focused, its whole-day list
 for look in dark:dark light:light; do
   fresh --es prism.set.appearance "${look%%:*}" --es prism.sample on --es prism.action upcoming

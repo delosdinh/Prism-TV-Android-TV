@@ -1,0 +1,147 @@
+package com.prismtv.core.browse
+
+import com.prismtv.core.net.HttpAnswer
+import com.prismtv.core.net.MemoryCache
+import com.prismtv.core.net.parseJson
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Home rows from add-ons and collections (the add-on's addon_rows.py and kaptain.py), over made-up answers. */
+class SourceRowsTest {
+    private val manifest = """{"id": "one", "name": "Add-on One", "catalogs": [
+        {"type": "movie", "id": "trend", "name": "Trending"},
+        {"type": "series", "id": "trend", "name": "Trending"},
+        {"type": "all", "id": "mix", "name": "Mixed"},
+        {"type": "movie", "id": "byw1", "name": "Because you watched Alpha"},
+        {"type": "movie", "id": "find", "name": "Search", "extra": [{"name": "search", "isRequired": true}]},
+        {"type": "tv", "id": "ch", "name": "Channels"}
+    ]}"""
+
+    private val collections = """{"collections": [{"id": "c1", "title": "Mega", "folders": [{"id": "f1", "title": "NBC",
+        "coverImageUrl": "https://image.tmdb.org/t/p/w300/x.jpg", "tileShape": "POSTER", "sources": [
+            {"provider": "tmdb", "tmdbSourceType": "NETWORK", "tmdbId": "6", "mediaType": "TV", "title": "Shows"},
+            {"provider": "tmdb", "tmdbSourceType": "DISCOVER", "mediaType": "MOVIE", "title": "Films",
+             "sortBy": "vote_average.desc", "filters": {"withGenres": [28], "voteCountGte": 200}},
+            {"provider": "trakt", "traktListId": "123", "title": "A Trakt list"}
+        ]}]}, {"id": "empty", "title": "No folders", "folders": []}]}"""
+
+    private fun web() = FakeWeb { url ->
+        when {
+            url == "https://one.example/manifest.json" -> HttpAnswer(200, manifest)
+            url == "https://one.example/catalog/movie/trend.json" ->
+                HttpAnswer(200, """{"metas": [{"id": "tmdb:11", "type": "movie", "name": "A"}, {"id": "tmdb:12", "type": "movie", "name": "B"}]}""")
+            url == "https://one.example/catalog/series/trend.json" ->
+                HttpAnswer(200, """{"metas": [{"id": "tmdb:tv:22", "type": "series", "name": "C"}, {"id": "tmdb:11", "type": "movie", "name": "A again"}]}""")
+            url == "https://col.example/c.json" -> HttpAnswer(200, collections)
+            else -> HttpAnswer(404, "")
+        }
+    }
+
+    private fun rows(web: FakeWeb, settings: Map<String, String> = emptyMap()) = SourceRows(
+        web, MemoryCache(), Browse(Tmdb(web, { TmdbKey(apiKey = "k") }, MemoryCache())),
+        links = { listOf("https://one.example/manifest.json") },
+        sourceOf = { "Nuvio" },
+        setting = { settings[it].orEmpty() },
+    )
+
+    @Test
+    fun anAddonsCataloguesAreOfferedAsTheAddOnOffersThem() {
+        val choices = rows(web()).catalogChoices()
+        assertEquals(
+            listOf("Because You Watched", "Trending (Movies & Shows)", "Trending (Movies)", "Trending (Shows)",
+                "Mixed (Movies & Shows)", "Mixed (Movies only)", "Mixed (Shows only)"),
+            choices.map { it.title },
+        )
+        assertTrue(choices.all { it.addon == "Add-on One" && it.source == "Nuvio" })
+        assertEquals("true", choices[0].row.live)
+        assertEquals(listOf(listOf("movie", "trend"), listOf("series", "trend")), choices[1].row.cats)
+        assertEquals(listOf(listOf("all>movie", "mix")), choices[5].row.cats)
+        // each row its own key; add-on rows can be a Top 10
+        assertEquals(choices.size, choices.map { it.row.uid }.distinct().size)
+        assertTrue(HomeLayout.canTop10(choices[1].row))
+    }
+
+    @Test
+    fun anAddOnRowMergesItsCataloguesAndShowsEachTitleOnce() = runBlocking {
+        val r = rows(web())
+        val both = r.catalogChoices().first { it.title == "Trending (Movies & Shows)" }.row
+        val titles = r.row(both)
+        assertEquals(listOf(11, 22, 12), titles.map { it.tmdb })
+        assertEquals(listOf(Kind.MOVIE, Kind.TV, Kind.MOVIE), titles.map { it.kind })
+    }
+
+    @Test
+    fun aCollectionIsARowOfItsFoldersAndAFolderHasATabPerSource() = runBlocking {
+        val web = web()
+        val r = rows(web, mapOf("collections_url" to "https://col.example/c.json", "collections_nuvio" to "false"))
+        val choices = r.collectionChoices()
+        assertEquals(listOf("Mega"), choices.map { it.title })
+        val row = choices[0].row
+        assertTrue(row.collection)
+        assertEquals(Shape.POSTER, row.shape)
+        assertFalse(HomeLayout.canTop10(row))
+        val tiles = r.folderTiles("c1")
+        assertEquals(1, tiles.size)
+        assertEquals(Kind.FOLDER, tiles[0].kind)
+        assertEquals("https://image.tmdb.org/t/p/w1280/x.jpg", tiles[0].poster)
+        val ref = tiles[0].folder!!.id
+        assertEquals(SourceRows.FOLDER, tiles[0].folder!!.target)
+        // a Trakt list needs a Trakt app's id: without one it is left out
+        assertEquals(listOf("Shows", "Films") to "Mega", r.folderTabs(ref))
+        assertNull(r.folderTabs("c1" + SourceRows.SEP + "gone"))
+        // the collection file is asked once (kept a day)
+        r.collectionChoices()
+        assertEquals(1, web.asked.count { it.first == "https://col.example/c.json" })
+    }
+
+    @Test
+    fun aFoldersFiltersBecomeTmdbsDiscoverWords() {
+        val r = rows(web())
+        val films = parseJson("""{"sortBy": "vote_average.desc", "filters": {"withGenres": [28], "voteCountGte": 200, "year": 1999}}""") as JsonObject
+        assertEquals(
+            mapOf("sort_by" to "vote_average.desc", "with_genres" to "28", "vote_count.gte" to "200", "primary_release_year" to "1999"),
+            r.discoverParams(films, "movie"),
+        )
+        // Action is Action & Adventure for shows; an odd sort is TMDb's popular
+        val shows = parseJson("""{"sortBy": "drop table", "filters": {"withGenres": "28|18"}}""") as JsonObject
+        assertEquals(mapOf("sort_by" to "popularity.desc", "with_genres" to "10759,18"), r.discoverParams(shows, "tv"))
+    }
+
+    @Test
+    fun addOnAndCollectionRowsAreKeptInTheLayout() {
+        val one = RowSpec.addon("https://one.example/manifest.json", listOf(listOf("movie", "trend"), listOf("series", "trend")), "Trending", live = "", srcName = "Add-on One")
+        val col = RowSpec.addon(RowSpec.KAPTAIN, listOf(listOf("c1", "")), "Mega", shape = Shape.POSTER, srcName = "Collections")
+        var l = HomeLayout.read("")
+        l = HomeLayout.addRow(l, "movies", one)
+        l = HomeLayout.addRow(l, "movies", one)
+        l = HomeLayout.addRow(l, "movies", col)
+        val n = l.getValue("movies").size
+        l = HomeLayout.setTop10(l, "movies", n - 2, true)
+        l = HomeLayout.setTop10(l, "movies", n - 1, true)
+        val back = HomeLayout.read(HomeLayout.write(l)).getValue("movies")
+        assertEquals(l.getValue("movies").size, back.size)
+        val a = back[back.size - 2]
+        val c = back.last()
+        assertEquals(one.uid, a.uid)
+        assertEquals(one.src, a.src)
+        assertEquals(one.cats, a.cats)
+        assertEquals("Trending", a.title)
+        assertEquals("Add-on One", a.srcName)
+        assertTrue(a.top10)
+        assertTrue(c.collection)
+        assertFalse(c.top10)
+        assertEquals(Shape.POSTER, c.shape)
+    }
+
+    @Test
+    fun catalogueTitlesTakeTurns() {
+        val a = listOf("a1", "a2", "a3").map { Title(kind = Kind.MOVIE, title = it) }
+        val b = listOf("b1").map { Title(kind = Kind.MOVIE, title = it) }
+        assertEquals(listOf("a1", "b1", "a2", "a3"), SourceRows.interleave(listOf(a, b)).map { it.title })
+    }
+}

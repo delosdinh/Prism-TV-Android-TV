@@ -2,6 +2,7 @@ package com.prismtv.core.phone
 
 import com.prismtv.core.browse.HomeLayout
 import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.RowChoice
 import com.prismtv.core.browse.RowSpec
 import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
@@ -74,10 +75,10 @@ object PhoneJson {
                 "id" to hub, "name" to HomeLayout.HUB_NAMES[hub], "enabled" to (hub == "watch" || enabled(hub)),
                 "rows" to layout[hub].orEmpty().mapIndexed { n, r ->
                     obj(
-                        "index" to n, "title" to r.title, "source" to "Built in", "shape" to r.shape.name.lowercase(),
+                        "index" to n, "title" to r.title, "source" to rowSource(r), "shape" to r.shape.name.lowercase(),
                         "style" to HomeLayout.SHAPE_NAMES[r.shape],
                         "shapes" to Shape.entries.filter { it != r.shape }.map { listOf(it.name.lowercase(), HomeLayout.SHAPE_USE[it]) },
-                        "top10" to r.top10, "can_top10" to (r.id in HomeLayout.TOP10_OK), "group" to false, "posters" to false,
+                        "top10" to r.top10, "can_top10" to HomeLayout.canTop10(r), "group" to false, "posters" to false,
                         "hidden" to r.hidden, "named" to false,
                     )
                 },
@@ -108,19 +109,44 @@ object PhoneJson {
         }
     }
 
-    /** The rows a hub can add (phone._addable): Prism TV's own rows. */
-    fun addable(layout: Map<String, List<RowSpec>>, hub: String): JsonObject = obj(
-        "choices" to HomeLayout.addable(layout, hub).map { id ->
-            obj("type" to "builtin", "id" to id, "title" to com.prismtv.core.browse.Rows.title(id), "from" to "Built in", "source" to "Built in")
-        },
-    )
+    /** Where a row comes from, under its name on the Rows tab: Built in, Collections, or the add-on's name. */
+    private fun rowSource(r: RowSpec): String = when {
+        r.id != RowSpec.ADDON -> "Built in"
+        r.collection -> "Collections"
+        else -> r.srcName.ifEmpty { "An add-on" }
+    }
 
-    /** A row added from the phone (phone._add), or null for none. */
-    fun add(layout: Map<String, List<RowSpec>>, body: JsonObject): Map<String, List<RowSpec>>? {
+    /**
+     * The rows a hub can add (phone._addable): Prism TV's own rows, then the collections' and the add-ons' ([extra],
+     * as Edit Home's Add a Row lists them). An add-on's link never goes to the phone (it can hold a key): a choice
+     * carries its row's key, found again among the choices when it comes back.
+     */
+    fun addable(layout: Map<String, List<RowSpec>>, hub: String, extra: List<RowChoice> = emptyList()): JsonObject {
+        val present = layout[hub].orEmpty().map { it.uid }.toSet()
+        return obj(
+            "choices" to HomeLayout.addable(layout, hub).map { id ->
+                obj("type" to "builtin", "id" to id, "title" to com.prismtv.core.browse.Rows.title(id), "from" to "Built in", "source" to "Built in")
+            } + extra.filter { it.row.uid !in present }.map { c ->
+                obj("type" to "extra", "k" to c.row.uid, "title" to c.title, "from" to c.addon, "source" to c.source,
+                    "shape" to c.row.shape.name.lowercase(), "name" to c.row.name, "groupable" to false)
+            },
+        )
+    }
+
+    /** A row added from the phone (phone._add), or null for none; [extra] as for [addable]. */
+    fun add(layout: Map<String, List<RowSpec>>, body: JsonObject, extra: () -> List<RowChoice> = { emptyList() }): Map<String, List<RowSpec>>? {
         val hub = body["hub"].str
         val c = body["choice"] as? JsonObject ?: return null
-        if (hub !in layout || c["type"].str != "builtin") return null
-        return HomeLayout.add(layout, hub, c["id"].str)
+        if (hub !in layout) return null
+        return when (c["type"].str) {
+            "builtin" -> HomeLayout.add(layout, hub, c["id"].str)
+            "extra" -> {
+                val k = c["k"].str
+                val found = extra().firstOrNull { it.row.uid == k } ?: return null
+                HomeLayout.addRow(layout, hub, found.row)
+            }
+            else -> null
+        }
     }
 
     // ----------------------------------------------------------------------------------------------- stats

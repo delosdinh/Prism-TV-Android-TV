@@ -6,9 +6,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.BarOrder
 import com.prismtv.core.browse.HomeLayout
+import com.prismtv.core.browse.RowChoice
 import com.prismtv.core.browse.RowSpec
 import com.prismtv.core.browse.Rows
 import com.prismtv.core.browse.Shape
+import com.prismtv.core.browse.SourceRows
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
@@ -31,6 +33,15 @@ class EditHomeModel(
     /** After a change is kept: Home follows. */
     private val changed: () -> Unit,
     private val close: () -> Unit,
+    /**
+     * Add a Row's rows from the person's add-ons (false) or from collections (true): network, so asked on a worker.
+     * None where there is no web (tests).
+     */
+    private val choices: suspend (Boolean) -> List<RowChoice> = { emptyList() },
+    /** Runs a job off the keys (the app's lifecycle scope). */
+    private val background: (suspend () -> Unit) -> Unit = {},
+    /** A short note at the top of the screen. */
+    private val notice: (String) -> Unit = {},
 ) {
     val hubs = HomeLayout.HUBS
 
@@ -238,14 +249,28 @@ class EditHomeModel(
                 keep(HomeLayout.remove(layout, hub, at))
                 rowAt = rowAt.coerceAtMost((rows.size - 1).coerceAtLeast(0))
             })
-            if (row.id in HomeLayout.TOP10_OK) {
+            if (HomeLayout.canTop10(row)) {
                 add(PopRow.of(if (row.top10) "Show as a normal row" else "Show as Top 10") { keep(HomeLayout.setTop10(layout, hub, at, !row.top10)) })
             }
         }
         menu(list, row.title, 0)
     }
 
+    /**
+     * Add a Row (the add-on's addrow.py, as lists): Built In, Collections and Your Add-ons; Your Add-ons asks which
+     * source first when the add-ons come from more than one (Nuvio, Stremio, typed links), as the add-on does.
+     * Make Your Own is not built yet.
+     */
     private fun addRow() {
+        val where = HomeLayout.HUB_NAMES[hub]
+        menu(listOf(
+            PopRow("Built in", "view_carousel") { builtIn() },
+            PopRow("Collections", "folder_open") { fromSources(true) },
+            PopRow("Your add-ons", "extension") { fromSources(false) },
+        ), "Add a row to $where", 0)
+    }
+
+    private fun builtIn() {
         val can = HomeLayout.addable(layout, hub)
         if (can.isEmpty()) {
             menu(listOf(PopRow.of("Done") {}), "Every row is in ${HomeLayout.HUB_NAMES[hub]} already", 0)
@@ -256,6 +281,53 @@ class EditHomeModel(
             rowAt = rows.size - 1
             area = EditArea.ROWS
         } }, "Add a row to ${HomeLayout.HUB_NAMES[hub]}", 0)
+    }
+
+    /** Set while Collections or Your Add-ons is being asked for (a second OK waits for the same answer). */
+    private var asking = false
+
+    private fun fromSources(collections: Boolean) {
+        if (asking) return
+        asking = true
+        notice(if (collections) "Looking at the collections…" else "Looking at your add-ons…")
+        background {
+            val found = try {
+                choices(collections)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            } finally {
+                asking = false
+            }
+            if (found.isEmpty()) {
+                menu(listOf(PopRow.of("Done") {}), if (collections) "Nothing to add here: sign in to Nuvio, or add a Collections link (Settings › Sources)"
+                else "Nothing to add here: none of your add-ons has a film or show catalogue for Home", 0)
+                return@background
+            }
+            if (collections) pick(found, "Collections") else {
+                val groups = found.groupBy { it.source }.toList().sortedBy { SourceRows.SOURCE_ORDER.indexOf(it.first).let { i -> if (i < 0) 99 else i } }
+                if (groups.size == 1) pick(found, groups[0].first)
+                else menu(groups.map { (source, list) -> PopRow("$source  ·  ${list.size} ${if (list.size == 1) "row" else "rows"}", "extension") { pick(list, source) } },
+                    "Your add-ons", 0)
+            }
+        }
+    }
+
+    /** One source's rows: the add-on's name beside each when the source holds more than one add-on. */
+    private fun pick(list: List<RowChoice>, heading: String) {
+        val present = rows.map { it.uid }.toSet()
+        val many = list.map { it.addon }.distinct().size > 1
+        menu(list.map { c ->
+            val added = c.row.uid in present
+            val words = c.title + (if (many) "  ·  ${c.addon}" else "") + if (added) "  ·  Added" else ""
+            PopRow(words, if (added) "check_circle" else "add_circle") {
+                if (added) return@PopRow
+                keep(HomeLayout.addRow(layout, hub, c.row))
+                rowAt = rows.size - 1
+                area = EditArea.ROWS
+            }
+        }, heading, 0)
     }
 
     private fun keepBar(now: List<String>) {

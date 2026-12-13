@@ -720,6 +720,9 @@ class AccountsModel(
             "simkl" to listOf(appId(Simkl.CLIENT_ID, "Simkl", "Paste the Client ID of your own Simkl app")),
             "addons" to listOf(
                 Key("addon_links", "the extra add-on links", "Extra add-on links", "Manifest links (…/manifest.json), separated by spaces", "Type extra add-on links…", "Change the extra add-on links…", "Remove the extra add-on links"),
+                // Home rows from collections (Edit Home › Add a row › Collections): links only, the box has no handy files
+                Key("collections_url", "the collections link", "Collections link", "Empty = Kaptain’s Mega Collection", "Use a collections link…", "Change the collections link…", "Go back to the default collections"),
+                Key("aiometa_config", "the AIOMetadata config", "AIOMetadata config link", "The link AIOMetadata’s export gives you", "Use an AIOMetadata config…", "Change the AIOMetadata config…", "Remove the AIOMetadata config"),
             ),
             "nuvio" to listOf(
                 Key("nuvio_url", "the self-hosted server", "Nuvio server address (a self-hosted one)", "https://…", "Use a self-hosted Nuvio server…", "Change the self-hosted server…", "Go back to Nuvio’s own server"),

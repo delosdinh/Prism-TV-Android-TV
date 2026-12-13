@@ -465,7 +465,7 @@ function filterAdd() {
   // (0.79.0) a menu per source (Built in, Collections, Nuvio, Stremio, Typed links) instead of one long list;
   // a search looks through all of them
   const q = $('#sheetSearch').value.toLowerCase();
-  // the app adds Prism TV's own rows (rows made from filters, groups of catalogues and add-on folders are not built yet)
+  // the app adds Prism TV's own rows, the collections' and the add-ons' (rows made from filters and groups of catalogues are not built yet)
   const head = '';
   const sources = [];
   state.addable.forEach(c => { const s = c.source || 'Built in'; if (!sources.includes(s)) sources.push(s); });

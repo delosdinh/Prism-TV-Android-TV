@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.Found
 import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.SourceRows
 import com.prismtv.core.browse.Title
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
@@ -19,6 +20,8 @@ import kotlinx.coroutines.withContext
  * its cards are people (round pictures), as a search's People tab.
  */
 data class FolderTab(val name: String, val sort: String?, val people: Boolean = false)
+
+private const val NOTHING = "Nothing here right now (it may need an add-on you don’t have)."
 
 /**
  * A browse page (the add-on's RowsWindow: "tabs over one row of posters, more as you scroll"): a genre's, a streaming
@@ -63,6 +66,9 @@ class FolderModel(
 
     val shown: List<Title> get() = titles[tabAt].orEmpty()
 
+    /** The tab on show has come back with nothing (a collection's source that needs an add-on the person hasn't got). */
+    val tabEmpty: String get() = if (empty.isEmpty() && tile?.folder?.target == SourceRows.FOLDER && tabAt in ended && shown.isEmpty()) NOTHING else ""
+
     val focused: Title? get() = shown.getOrNull(if (onTabs) 0 else at)
 
     /** The card in focus, for its long-press menu; null on the tabs. */
@@ -74,6 +80,8 @@ class FolderModel(
         empty = ""
         tabs = when {
             t.kind == Kind.PERSON -> emptyList()
+            // a collection's folder: its tabs come with the collection (more() asks for them)
+            t.folder?.target == SourceRows.FOLDER -> emptyList()
             t.folder?.target == "collection" -> listOf(FolderTab("All", null))
             else -> listOf(FolderTab("Popular", null), FolderTab("Top Rated", "top"), FolderTab("New", "new"))
         }
@@ -122,6 +130,21 @@ class FolderModel(
             return
         }
         val f = t.folder ?: return
+        if (f.target == SourceRows.FOLDER && tabs.isEmpty()) {
+            if (empty.isNotEmpty()) return
+            val got = runCatching { feed().folderTabs(f) }.getOrNull()
+            if (tile?.folder != f) return
+            if (got == null) {
+                empty = "This collection has changed: open it again from Home."
+                return
+            }
+            line = got.second
+            tabs = got.first.mapIndexed { i, name -> FolderTab(name, i.toString()) }
+            if (tabs.isEmpty()) {
+                empty = NOTHING
+                return
+            }
+        }
         val tab = tabAt
         if (tab in ended) return
         val page = (pages[tab] ?: 0) + 1

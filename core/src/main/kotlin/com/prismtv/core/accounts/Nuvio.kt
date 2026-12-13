@@ -132,6 +132,23 @@ class Nuvio(
         return id.ifEmpty { keep.json(TOKEN)("user_id").str }
     }
 
+    /**
+     * The profile's collections as Nuvio's apps sync them (sync_pull_collections: one collections_json per profile,
+     * in the collection file's format; also those sent to Nuvio from kaptain.stream). Null when not signed in or
+     * not answered; an empty list when the account has none. Network.
+     */
+    fun collections(profile: Int = 1): kotlinx.serialization.json.JsonElement? {
+        if (!ready()) return null
+        val h = headers() ?: return null
+        val a = http.post("$url/rest/v1/rpc/sync_pull_collections", "{\"p_profile_id\":$profile}", h)
+        if (!a.ok) return null
+        val rows = parseJson(a.body)
+        val first = (rows as? kotlinx.serialization.json.JsonArray)?.firstOrNull() ?: rows
+        val blob = (first as? JsonObject)?.get("collections_json") ?: return kotlinx.serialization.json.JsonArray(emptyList())
+        val list = if (blob is kotlinx.serialization.json.JsonPrimitive && blob.isString) parseJson(blob.content) else blob
+        return list as? kotlinx.serialization.json.JsonArray ?: kotlinx.serialization.json.JsonArray(emptyList())
+    }
+
     /** The account's add-ons, in its order, switched-on ones only: (manifest link, name). Network. */
     fun addons(profile: Int = 1): List<Pair<String, String>> {
         if (!ready()) return emptyList()

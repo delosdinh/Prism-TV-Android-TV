@@ -47,6 +47,9 @@ interface Feed {
 
     /** A person's page (a [Kind.PERSON] title, from a cast row or the search); null when it cannot be had. */
     suspend fun person(p: Title): PersonPage? = null
+
+    /** A collection folder's tabs and the collection's name ([folder] then takes the tab's number as its sort); null when it is gone. */
+    suspend fun folderTabs(f: Folder): Pair<List<String>, String>? = null
 }
 
 /** Lists taken in turn (films and shows side by side), each title once. */
@@ -69,6 +72,9 @@ class TmdbFeed(
     /** The rows that follow what you watch (Continue Watching, Next Episodes, Recently Watched): their titles by row id. */
     @Volatile var own: (suspend (String) -> List<Title>?)? = null
 
+    /** Rows from the person's add-ons and collections, and the collections' folders. */
+    @Volatile var sources: SourceRows? = null
+
     override val trouble: TmdbTrouble? get() = browse.tmdb.trouble
 
     override suspend fun hub(id: String): HubFeed = coroutineScope {
@@ -79,7 +85,7 @@ class TmdbFeed(
             async {
                 gate.withPermit {
                     try {
-                        Rows.load(browse, spec, own)
+                        Rows.load(browse, spec, own, sources)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -96,7 +102,11 @@ class TmdbFeed(
 
     override suspend fun episodes(show: Title, season: Int): List<Title> = browse.episodes(show, season)
 
-    override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = browse.open(f, page, sort)
+    override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> =
+        if (f.target == SourceRows.FOLDER) sources?.folderPage(f.id, sort?.toIntOrNull() ?: 0, page).orEmpty() else browse.open(f, page, sort)
+
+    override suspend fun folderTabs(f: Folder): Pair<List<String>, String>? =
+        if (f.target == SourceRows.FOLDER) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sources?.folderTabs(f.id) } else null
 
     override suspend fun person(p: Title): PersonPage? = if (p.tmdb > 0) browse.person(p.tmdb) else null
 

@@ -100,7 +100,7 @@ object AndroidCatalogue {
             "How loud the interface sounds are, from 10 to 100. Films, shows and music keep their own volume.",
             100, 10, 10, 100, Visible.All(listOf(Cond("snd_on", "true", false))), true,
         ),
-        // the phone app runs while Prism TV is open (Kodi's ran as long as Kodi did); collections aren't in the app yet
+        // the phone app runs while Prism TV is open (Kodi's ran as long as Kodi did)
         Row.Toggle(
             "phone_app", "Phone app",
             "Arrange rows, paste keys, browse and play on the TV, and see your viewing stats from your phone (on the same Wi-Fi, while Prism TV is open).",
@@ -112,6 +112,17 @@ object AndroidCatalogue {
             "Lyrics on Now Playing, line by line as the song plays, from LRCLIB (a free, open lyrics database).",
             "web", listOf(Choice("off", "Off"), Choice("web", "Look online")),
             Visible.All(listOf(Cond("hub_music", "true", false))), true,
+        ),
+        // the box has no handy place for a file: a collection and an AIOMetadata export are read from a link
+        Row.Text(
+            "collections_url", "Collections link",
+            "Empty = Kaptain’s Mega Collection. Or a link to a collection file (Nuvio’s collection format, as kaptain.stream exports it).",
+            "", false, null, false,
+        ),
+        Row.Text(
+            "aiometa_config", "AIOMetadata config link",
+            "Optional: a link to the file AIOMetadata’s export gives you; collection tabs that use its catalogues are then read straight from TMDb and Trakt.",
+            "", false, null, false,
         ),
     ).associateBy { it.id }
 
