@@ -60,6 +60,25 @@ jobs:
           echo "GRADLE_VERSION_ARGS=$ARGS" >> "$GITHUB_ENV"
           echo "Version $VN ($VC), signed: $PRISM_SIGNED"
 
+      # Dolby Vision profile 7 as 8.1 (native/dovi: libdovi, Rust) for each processor. If it fails the APKs are still
+      # built without it (profile 7 then plays as before); its log goes to ci-results either way.
+      - name: Dolby Vision library
+        id: dovi
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash scripts/build-dovi.sh 2>&1 | tee dovi-log.txt
+
+      - name: Publish the Dolby Vision library's log
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p dovi-out
+          cp dovi-log.txt dovi-out/ 2>/dev/null || echo "no log" > dovi-out/dovi-log.txt
+          echo "${{ steps.dovi.outcome }}" > dovi-out/outcome.txt
+          bash scripts/publish-ci-results.sh dovi-out "build/${GITHUB_REF_NAME}/dovi" || true
+
       - name: Build debug APKs
         run: |
           set -o pipefail
@@ -235,6 +254,13 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon :core:test :party:test :app:testGithubDebugUnitTest 2>&1 | tee checks-log.txt
 
+      - name: Dolby Vision library tests
+        if: always()
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          (cd native/dovi && cargo test --locked 2>&1) | tee -a checks-log.txt
+
       - name: Lint
         if: always()
         continue-on-error: true
@@ -251,7 +277,7 @@ jobs:
           cp app/build/test-results/testGithubDebugUnitTest/*.xml out/tests/ 2>/dev/null || true
           cp core/build/test-results/test/*.xml out/tests/ 2>/dev/null || true
           cp party/build/test-results/test/*.xml out/tests/ 2>/dev/null || true
-          grep -E "tests completed|FAILED|BUILD (SUCCESSFUL|FAILED)|What went wrong|^e: " -A3 checks-log.txt > out/summary.txt || true
+          grep -E "tests completed|test result|FAILED|BUILD (SUCCESSFUL|FAILED)|What went wrong|^e: " -A3 checks-log.txt > out/summary.txt || true
           bash scripts/publish-ci-results.sh out "checks/${GITHUB_REF_NAME}"
 
       - name: Fail if the unit tests didn't pass

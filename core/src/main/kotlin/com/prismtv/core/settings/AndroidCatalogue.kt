@@ -7,6 +7,7 @@ import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.DvMode
+import com.prismtv.core.play.DvPlan
 import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.RateMatch
 import com.prismtv.core.play.ResolutionMatch
@@ -160,6 +161,13 @@ object AndroidCatalogue {
         DvMode.AUTO.stored, DvMode.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.DOLBY_DECODER), true,
     )
 
+    /** Profile 7 as 8.1 (libdovi; Trung, 13 Dec 2026: "work on the playback things like ... Dolby vision"). */
+    private val DV_CONVERT_ROW = Row.Toggle(
+        DvPlan.CONVERT_7, "Profile 7 as 8.1",
+        "This box’s Dolby Vision decoder takes profile 8 but not profile 7, the profile of UHD Blu-ray remuxes. On: they play in Dolby Vision as profile 8.1, its scene-by-scene picture data kept and the enhancement layer left out (the few discs with a full enhancement layer lose its extra detail), as Kodi does. Off: their HDR10 picture. Only with Dolby Vision on Auto.",
+        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
     private val RATE_ROW = Row.Pick(
         RateMatch.ID, "Match frame rate",
         "The TV switches to the video’s own frame rate (24 frames a second for most films), so motion is smooth, as Match Frame Rate on Apple TV. The screen goes black for a moment while it switches. When a video starts: the TV stays on that rate after. When it starts and stops: it goes back as the video ends.",
@@ -237,6 +245,7 @@ object AndroidCatalogue {
             "Dolby Vision and HDR", listOf(
                 Row.Action(DISPLAY_CAPS, "This TV and box", "What the TV shows and what the box decodes, as Android reports them. The rows here show only what can be used with them.", null),
                 DV_ROW,
+                DV_CONVERT_ROW,
             ),
         ),
         Group("Video", listOf(RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
@@ -343,6 +352,7 @@ object AndroidCatalogue {
         "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),
         "menu:${Surround.MENU}" to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
+        DvPlan.CONVERT_7 to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         RateMatch.ID to Glyph("slow_motion_video", 0x5AC8FA, 0x0A84FF),
         ResolutionMatch.ID to Glyph("hd", 0x5AC8FA, 0x0A84FF),
         SubtitleStyle.SIZE to Glyph("format_size", 0x5AC8FA, 0x0A6CFF),

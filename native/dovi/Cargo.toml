@@ -1,0 +1,21 @@
+[package]
+name = "prismdovi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Prism TV: Dolby Vision profile 7 to 8.1 for Android's decoders, with libdovi (dolby_vision)"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# quietvoid's libdovi (MIT): parses, converts and writes Dolby Vision RPUs
+dolby_vision = { version = "=3.4.0", default-features = false }
+jni = { version = "0.21", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

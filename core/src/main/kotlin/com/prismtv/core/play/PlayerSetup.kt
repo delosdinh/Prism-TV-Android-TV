@@ -25,10 +25,15 @@ data class BoxCaps(
     val heapMb: Int = 256,
     /** Every mode the TV offers (resolution and refresh rate), for Match resolution. */
     val modes: List<ScreenMode> = emptyList(),
+    /** Prism TV's Dolby Vision library (libdovi) is in the app for this box's processor. */
+    val dovi: Boolean = false,
 ) {
     enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
 
     val dolbyDecoder: Boolean get() = dvProfiles.isNotEmpty()
+
+    /** Profile 7 can be played as 8.1: the Dolby Vision decoder takes 8 but not 7, and the library is in. */
+    val dv7As81: Boolean get() = dovi && 8 in dvProfiles && 7 !in dvProfiles
 
     /** The TV shows Dolby Vision: true, false, or null when Android doesn't say. */
     val tvDolby: Boolean? get() = tvHdr?.let { Hdr.DOLBY_VISION in it }
@@ -50,6 +55,7 @@ data class BoxCaps(
 
     private fun answerOf(id: String): String? = when (id) {
         DOLBY_DECODER -> dolbyDecoder.toString()
+        DV_CONVERT -> dv7As81.toString()
         RATE_SWITCHING -> rateSwitching.toString()
         TUNNELLING -> tunnelling.toString()
         PASSTHROUGH -> passthrough.isNotEmpty().toString()
@@ -83,6 +89,7 @@ data class BoxCaps(
 
     companion object {
         const val DOLBY_DECODER = "cap.dolby_decoder"
+        const val DV_CONVERT = "cap.dv_convert"
         const val RATE_SWITCHING = "cap.rate_switching"
         const val TUNNELLING = "cap.tunnelling"
         const val PASSTHROUGH = "cap.passthrough"
@@ -250,6 +257,18 @@ object DvPlan {
         DvMode.NATIVE -> DvRoute.DOLBY_FIRST
         DvMode.AUTO -> if (caps.tvDolby == false) DvRoute.HDR10_FIRST else DvRoute.DOLBY_FIRST
     }
+
+    /** Settings › Playback › Profile 7 as 8.1 (on by default). */
+    const val CONVERT_7 = "dv_p7_81"
+
+    /**
+     * Profile 7 (UHD Blu-ray remuxes) played as Dolby Vision 8.1 (libdovi, as dovi_tool's mode 2 and Kodi's own
+     * conversion): only in Auto, when Dolby Vision is going to the Dolby Vision decoder, that decoder takes profile 8 but
+     * not 7, and Settings allow it. Otherwise profile 7 plays as before (its HDR10 picture on a box without a decoder
+     * for it). "As it is" leaves the video as it is.
+     */
+    fun convert7(mode: DvMode, caps: BoxCaps, allowed: Boolean): Boolean =
+        allowed && mode == DvMode.AUTO && caps.dv7As81 && route(mode, caps) == DvRoute.DOLBY_FIRST
 }
 
 /** When the TV's refresh rate is changed to the video's (Nuvio's "Refresh rate switching"). */
@@ -286,6 +305,8 @@ data class BufferSetup(
  */
 data class PlayerSetup(
     val dv: DvRoute = DvRoute.DOLBY_FIRST,
+    /** Profile 7 goes to the decoder as 8.1 ([DvPlan.convert7]). */
+    val convert7: Boolean = false,
     val tunnelling: Boolean = false,
     val passthrough: Boolean = true,
     /** With [passthrough]: the formats that go out as they are (Settings › Formats sent as they are); the rest are decoded. */
@@ -337,6 +358,7 @@ data class PlayerSetup(
             }
             return PlayerSetup(
                 dv = DvPlan.route(DvMode.of(values(DvMode.ID)), caps),
+                convert7 = DvPlan.convert7(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_7) != "false"),
                 tunnelling = caps.tunnelling && values(TUNNELLING) == "true",
                 passthrough = values(PASSTHROUGH) != "false" && values(DOWNMIX) != "true",
                 surround = Surround.entries.filter { values(it.id) != "false" }.toSet(),

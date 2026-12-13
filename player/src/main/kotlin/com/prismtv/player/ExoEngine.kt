@@ -30,6 +30,13 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.video.VideoRendererEventListener
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.FormatHolder
+import androidx.media3.exoplayer.Renderer
+import android.os.Handler
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioSink
@@ -93,6 +100,9 @@ class ExoEngine(private val context: Context) : Engine {
      */
     @Volatile private var dolbyOnly = false
 
+    /** The video playing is profile 7 going to the decoder as 8.1 (Stream info says so). */
+    @Volatile private var converted = false
+
     /** The Playback settings in use, and the ones Media3's player was made with. */
     @Volatile private var current = PlayerSetup()
     private var madeWith: List<Any> = current.buildKey()
@@ -142,7 +152,8 @@ class ExoEngine(private val context: Context) : Engine {
             .setBackBuffer(b.behindMs, true)
             .setTargetBufferBytes(if (b.bytes > 0) b.bytes else C.LENGTH_UNSET)
             .build()
-        val renderers = Renderers(context, s).setEnableDecoderFallback(true).setMediaCodecSelector(selector)
+        val renderers = Renderers(context, s, convert7 = { current.convert7 }, converted = { converted = it })
+            .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
         return ExoPlayer.Builder(context, renderers)
             .setTrackSelector(tracks)
@@ -158,7 +169,33 @@ class ExoEngine(private val context: Context) : Engine {
      * Media3's renderers, with the sound settings: stereo sound mixes every channel count down to two; with surround
      * sound off (or stereo on), Dolby and DTS are never sent as they are, so the box's own decoders take them.
      */
-    private class Renderers(context: Context, private val s: PlayerSetup) : DefaultRenderersFactory(context) {
+    private class Renderers(
+        context: Context,
+        private val s: PlayerSetup,
+        private val convert7: () -> Boolean,
+        private val converted: (Boolean) -> Unit,
+    ) : DefaultRenderersFactory(context) {
+        /** Media3's video renderer, as one that can play Dolby Vision profile 7 as 8.1 ([DoviVideoRenderer]). */
+        override fun buildVideoRenderers(
+            context: Context,
+            extensionRendererMode: Int,
+            mediaCodecSelector: MediaCodecSelector,
+            enableDecoderFallback: Boolean,
+            eventHandler: Handler,
+            eventListener: VideoRendererEventListener,
+            allowedVideoJoiningTimeMs: Long,
+            out: ArrayList<Renderer>,
+        ) {
+            super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+            if (!Dovi.ready) return
+            val at = out.indexOfFirst { it.javaClass == MediaCodecVideoRenderer::class.java }
+            if (at < 0) return
+            out[at] = DoviVideoRenderer(
+                context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
+                eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, convert7, converted,
+            )
+        }
+
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
             val b = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
@@ -180,6 +217,56 @@ class ExoEngine(private val context: Context) : Engine {
             Surround.TRUEHD -> listOf(MimeTypes.AUDIO_TRUEHD)
             Surround.DTS -> listOf(MimeTypes.AUDIO_DTS)
             Surround.DTS_HD -> listOf(MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_X)
+        }
+    }
+
+    /**
+     * Media3's video renderer that plays Dolby Vision profile 7 as 8.1 when [convert7] says so (Settings › Playback ›
+     * Profile 7 as 8.1, on a box whose Dolby Vision decoder takes 8 but not 7): the video is told to the decoders as
+     * profile 8, and every access unit's RPU is rewritten as 8.1 with the enhancement layer left out on its way in
+     * (libdovi, [Dovi]). Anything that can't be converted goes in as it was.
+     */
+    private class DoviVideoRenderer(
+        context: Context,
+        adapters: MediaCodecAdapter.Factory,
+        selector: MediaCodecSelector,
+        joiningMs: Long,
+        fallback: Boolean,
+        handler: Handler?,
+        listener: VideoRendererEventListener?,
+        maxDropped: Int,
+        private val convert7: () -> Boolean,
+        private val converted: (Boolean) -> Unit,
+    ) : MediaCodecVideoRenderer(context, adapters, selector, joiningMs, fallback, handler, listener, maxDropped) {
+        private var rewriting = false
+
+        /** [f] told as profile 8 when it is profile 7 and the conversion is on, else null. */
+        private fun as81(f: Format): Format? {
+            if (f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION || !convert7()) return null
+            val parts = f.codecs?.split('.') ?: return null
+            if (parts.size < 3 || parts[1].toIntOrNull() != 7) return null
+            return f.buildUpon().setCodecs(parts[0] + ".08." + parts[2]).build()
+        }
+
+        override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int =
+            super.supportsFormat(mediaCodecSelector, as81(format) ?: format)
+
+        override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
+            val to = formatHolder.format?.let(::as81)
+            rewriting = to != null
+            converted(rewriting)
+            if (to != null) formatHolder.format = to
+            return super.onInputFormatChanged(formatHolder)
+        }
+
+        override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
+            super.onQueueInputBuffer(buffer)
+            if (!rewriting || buffer.isEncrypted) return
+            val data = buffer.data ?: return
+            if (!data.isDirect || !data.hasRemaining()) return
+            val at = data.position()
+            val n = Dovi.rewrite(data, at, data.remaining(), true)
+            if (n >= 0) data.limit(at + n)
         }
     }
 
@@ -424,6 +511,7 @@ class ExoEngine(private val context: Context) : Engine {
         videoFormat = null
         decoder = ""
         dolbyOnly = false
+        converted = false
         subtitlesChecked = false
         audioDecoder = ""
         dropped = 0
@@ -545,7 +633,11 @@ class ExoEngine(private val context: Context) : Engine {
         val dv = dvProfile(f)
         val codec = when {
             f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> {
-                val name = "Dolby Vision" + if (dv != null) " profile $dv" else ""
+                val name = "Dolby Vision" + when {
+                    converted -> " profile 7, played as 8.1"
+                    dv != null -> " profile $dv"
+                    else -> ""
+                }
                 if (dvDecoded() == false) "$name, played as HDR10" else name
             }
             f.sampleMimeType == "video/hevc" -> "HEVC"
