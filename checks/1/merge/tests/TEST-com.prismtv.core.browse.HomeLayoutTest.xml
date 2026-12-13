@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.HomeLayoutTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:19:08.486Z" hostname="runnervm5g69j" time="0.012">
+<testsuite name="com.prismtv.core.browse.HomeLayoutTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:52:07.911Z" hostname="ip-10-0-135-138" time="0.017">
   <properties/>
-  <testcase name="editsAreKeptAndReadBack" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.012"/>
+  <testcase name="editsAreKeptAndReadBack" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.017"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
