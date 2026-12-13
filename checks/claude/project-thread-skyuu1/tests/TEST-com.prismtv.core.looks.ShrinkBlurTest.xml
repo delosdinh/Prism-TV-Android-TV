@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.ShrinkBlurTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T01:46:30.883Z" hostname="runnervm5g69j" time="0.042">
+<testsuite name="com.prismtv.core.looks.ShrinkBlurTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T02:22:55.999Z" hostname="runnervm5g69j" time="0.042">
   <properties/>
   <testcase name="workingTheStepsOutIsQuickEnoughForTheFirstFrame" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.029"/>
-  <testcase name="theStepsSpreadAPixelAsFarAsTheSkinsGaussian" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.012"/>
-  <testcase name="theSmallestCopyIsStillAPictureNotAPixel" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.0"/>
+  <testcase name="theStepsSpreadAPixelAsFarAsTheSkinsGaussian" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.01"/>
+  <testcase name="theSmallestCopyIsStillAPictureNotAPixel" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.002"/>
   <testcase name="halvingSpreadsAPixelTwiceAsFarEachStep" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
