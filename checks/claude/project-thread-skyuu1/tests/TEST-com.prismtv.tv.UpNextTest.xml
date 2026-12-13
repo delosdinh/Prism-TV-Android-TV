@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.UpNextTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-13T07:08:07.606Z" hostname="runnervm5g69j" time="0.046">
+<testsuite name="com.prismtv.tv.UpNextTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-13T07:12:10.271Z" hostname="runnervm5g69j" time="0.069">
   <properties/>
-  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
-  <testcase name="keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
-  <testcase name="theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
-  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
-  <testcase name="theGlassPanelHasItsOwnRowWithTheBarAbove" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
-  <testcase name="withoutAutoplayTheCardSaysUpNextAndGoes" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
-  <testcase name="theCardComesUpNearTheEndAndCountsDownToTheNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.009"/>
+  <testcase name="keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.012"/>
+  <testcase name="theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext" classname="com.prismtv.tv.UpNextTest" time="0.01"/>
+  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
+  <testcase name="theGlassPanelHasItsOwnRowWithTheBarAbove" classname="com.prismtv.tv.UpNextTest" time="0.009"/>
+  <testcase name="withoutAutoplayTheCardSaysUpNextAndGoes" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="theCardComesUpNearTheEndAndCountsDownToTheNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
   <testcase name="theVideoWaitsWhileTheTvSwitchesItsMode" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
