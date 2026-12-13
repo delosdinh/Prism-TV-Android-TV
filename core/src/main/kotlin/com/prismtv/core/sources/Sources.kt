@@ -186,7 +186,8 @@ object Sources {
     private val SIZE = rx("""(\d+(?:[.,]\d+)?)\s*(TB|GB|GiB|MB|MiB)\b(?!\s*/\s*s\b)""")
     private val TEN_BIT = rx("""\b(10[ .-]?bit|hi10p?)\b""")
     private val IMAX = rx("""\bimax\b""")
-    private val USENET = rx("""\b(usenet|nzb|easynews)\b""")
+    /** A source from Usenet (sources._USENET: its add-on's words for it). */
+    private val USENET = rx("""(usenet|\bnzbs?\b|nzbdav|nzbhydra|\bnewsgroups?\b|\beasynews\b|\bnntp\b)""")
     private val DV7 = rx("""\b(dv|dovi|dolby[ .-]?vision)[ .-]?(p|profile[ .-]?)?0?7\b|\bdv7\b|\bp7\b|\b(fel|mel)\b""")
     private val MULTI = rx("""\b(multi(?![ .-]?sub)|dual[ .-]?audio)\b""")
 

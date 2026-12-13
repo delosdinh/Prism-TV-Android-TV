@@ -38,6 +38,16 @@ class SourcesTest {
     }
 
     @Test
+    fun aUsenetSourceIsTaggedFirstByItsAddonsWords() {
+        for (words in listOf("Usenet 1080p", "NzbDAV · 4K", "via NZBHydra", "2 NZBs", "Newsgroup", "Easynews+", "NNTP server")) {
+            val s = Sources.describe(stream(words, "Film.2023.1080p.WEB-DL"))
+            assertTrue(words, s.usenet)
+            assertEquals(words, "USENET", s.chips.first().label)
+        }
+        assertFalse(Sources.describe(stream("Torrentio 1080p", "Film.2023.1080p.WEB-DL")).usenet)
+    }
+
+    @Test
     fun notCachedIsNotReady() {
         val s = Sources.describe(stream("[RD download] Example", "Film.2023.1080p.WEB-DL.DDP5.1.H.264 not cached"))
         assertEquals(false, s.cached)
