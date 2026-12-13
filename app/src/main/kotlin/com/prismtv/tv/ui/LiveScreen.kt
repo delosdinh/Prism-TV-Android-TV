@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Schedule
@@ -157,12 +158,14 @@ private fun Rail(model: LiveModel) {
 }
 
 private fun railIcon(b: LiveModel.RailButton, split: Boolean): ImageVector = when (b) {
-    // the skin's hub_home, icon_search, hub_guide (with guide) or hub_live, hub_live, icon_clock, icon_plus
+    // the skin's hub_home, icon_search, hub_guide (with guide) or hub_live, hub_live, icon_clock, hub_trophy, icon_plus
     LiveModel.RailButton.HOME -> Icons.Rounded.Home
     LiveModel.RailButton.SEARCH -> Icons.Rounded.Search
     LiveModel.RailButton.ALL -> if (split) Icons.Rounded.ViewTimeline else Icons.Rounded.LiveTv
     LiveModel.RailButton.NOGUIDE -> Icons.Rounded.LiveTv
     LiveModel.RailButton.RECENT -> Icons.Rounded.Schedule
+    // the skin's hub_trophy
+    LiveModel.RailButton.SPORT -> Icons.Rounded.EmojiEvents
     LiveModel.RailButton.ADD -> Icons.Rounded.Add
 }
 
@@ -269,11 +272,11 @@ private fun Preview(model: LiveModel, fold: Float, preview: LivePreview?) {
     if (info.isNotEmpty()) PText(info, 13.5.sp, FontWeight.Normal, p.text.copy(alpha = 0.7f), Modifier.offset(498.dp, 112.dp).width(432.dp), maxLines = 3, lineHeight = 17.sp)
 }
 
-private fun initials(name: String): String =
+internal fun initials(name: String): String =
     name.split(' ').filter { it.isNotEmpty() }.take(2).joinToString("") { it.take(1).uppercase() }
 
 /** A logo kept whole inside [box], in its middle (Kodi's aspectratio keep). */
-private fun DrawScope.drawFit(picture: ImageBitmap, box: Size) {
+internal fun DrawScope.drawFit(picture: ImageBitmap, box: Size) {
     val k = minOf(box.width / picture.width, box.height / picture.height)
     val w = picture.width * k
     val h = picture.height * k

@@ -67,13 +67,15 @@ class LiveModel(
     private val say: (String) -> Unit,
     private val addSources: () -> Unit,
     private val close: () -> Unit,
+    /** The rail's Sports button: the Sport page (scores, and the sport channels of your guide). */
+    private val sport: () -> Unit = {},
     private val background: (suspend () -> Unit) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     enum class Area { RAIL, CATS, CHANNELS, SCHEDULE }
 
     enum class RailButton(val label: String) {
-        HOME("Home"), SEARCH("Search"), ALL("Channels"), NOGUIDE("No guide"), RECENT("Recently watched"), ADD("Add sources")
+        HOME("Home"), SEARCH("Search"), ALL("Channels"), NOGUIDE("No guide"), RECENT("Recently watched"), SPORT("Sports"), ADD("Add sources")
     }
 
     var loading by mutableStateOf(false)
@@ -190,6 +192,9 @@ class LiveModel(
 
     /** Where the time picked is across the grid (px). */
     val cursorX: Int get() = LiveGrid.xOf(cursor ?: now, gridStart, width)
+
+    /** Every channel of every source (the Sport page matches games to them). */
+    val channels: List<Channel> get() = chans
 
     /** The programme on [ch] now, and the next one. */
     fun nowNext(ch: Channel): Pair<Programme?, Programme?> = guide.nowNext(ch.tvgId, now)
@@ -458,6 +463,7 @@ class LiveModel(
             RailButton.HOME -> close()
             RailButton.SEARCH -> if (shown) search() else say(NO_CHANNELS)
             RailButton.ADD -> addSources()
+            RailButton.SPORT -> sport()
             else -> if (shown) openTab(b, focus = true)
         }
     }

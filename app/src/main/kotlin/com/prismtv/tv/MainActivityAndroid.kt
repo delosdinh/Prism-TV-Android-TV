@@ -315,6 +315,8 @@ class MainActivity : ComponentActivity() {
             "music" -> if (BuildConfig.DEBUG) graph.openSampleMusic(extras.getString("prism.page") ?: "home")
             // the Live TV page with made-up channels and programmes (debug builds: CI has no live TV sources)
             "live" -> if (BuildConfig.DEBUG) graph.openSampleLive()
+            // the guide's Sport page with made-up games over the made-up channels (debug builds)
+            "sport" -> if (BuildConfig.DEBUG) graph.openSampleSport()
             // the Photos page with made-up photos (debug builds: CI has no media servers)
             "photos" -> if (BuildConfig.DEBUG) graph.openSamplePhotos()
             // the viewing stats page with made-up numbers (debug builds: CI has no watch history)

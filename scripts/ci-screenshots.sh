@@ -321,6 +321,25 @@ shot "live-sources"
 fresh --es prism.action live
 sleep 4
 shot "live-nopreview"
+# the guide's Sport page (made-up games and channels): today's scores; a game picked (no channel names its teams: the
+# sport channels to pick from); a league chosen; Live Channels; and the rail's Sports button on the guide
+fresh --es prism.action sport
+sleep 1.5
+shot "sport-scores"
+again --es prism.keys ok
+sleep 0.8
+shot "sport-pick"
+again --es prism.keys back,up,right,ok
+sleep 0.8
+shot "sport-league"
+again --es prism.keys up,up,up,right,ok
+sleep 0.8
+shot "sport-channels"
+fresh --es prism.action live
+sleep 1.5
+again --es prism.keys left,left,down,down,down,down,down
+sleep 1
+shot "live-rail-sport"
 # Photos (made-up photos: CI has no media servers): the library, a photo in focus, a photo on the whole screen, Albums
 fresh --es prism.set.appearance dark --es prism.action photos
 sleep 2

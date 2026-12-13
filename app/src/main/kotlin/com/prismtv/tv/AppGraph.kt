@@ -484,6 +484,7 @@ class AppGraph(
         say = ::show,
         addSources = { liveSourcesMenu() },
         close = { screen = Screen.HOME },
+        sport = { openSport() },
         background = background,
         clock = clockMs,
     )
@@ -520,6 +521,44 @@ class AppGraph(
         trailerTick()
         saverTick()
         liveTick()
+        if (screen == Screen.SPORT) sport.tick()
+    }
+
+    /** The guide's Sport page (its rail's Sports button): scores from ESPN, channels from your own guide. */
+    val sport = com.prismtv.tv.live.SportModel(
+        motion,
+        loadGames = { day ->
+            val zone = java.time.ZoneId.systemDefault()
+            if (sampleLive) com.prismtv.core.live.SampleSport.games(day, zone, java.time.Instant.ofEpochMilli(clockMs()).atZone(zone).toLocalDate())
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.prismtv.core.live.Sport.games(web?.http ?: NoWeb, web?.cache ?: sportCache, day, zone, clockMs())
+            }
+        },
+        guideRows = {
+            val now = clockMs() / 1000
+            live.channels.map { ch -> live.guide.nowNext(ch.tvgId, now).let { (on, next) -> com.prismtv.core.live.GuideRow(ch, on, next) } }
+        },
+        play = { ch, now -> playLive(ch, now) },
+        menu = { rows, heading -> pop.show(rows, heading = heading, wide = true) },
+        say = ::show,
+        close = { screen = Screen.LIVE },
+        background = background,
+        today = { java.time.Instant.ofEpochMilli(clockMs()).atZone(java.time.ZoneId.systemDefault()).toLocalDate() },
+        clock = clockMs,
+    )
+
+    private val sportCache by lazy { com.prismtv.core.net.MemoryCache() }
+
+    fun openSport() {
+        livePreview.leave()
+        sport.open()
+        screen = Screen.SPORT
+    }
+
+    /** Debug builds (CI's pictures): the Sport page with made-up games, over the made-up channels. */
+    fun openSampleSport() {
+        openSampleLive()
+        openSport()
     }
 
     fun openLive() {
@@ -2352,6 +2391,7 @@ class AppGraph(
         Screen.PARTY -> listOf(party.which, party.at)
         Screen.LIVE -> with(live) { listOf(area, railAt, catAt, chanAt, cursor, gridShift, schedAt) }
         Screen.PHOTOS -> with(photosPage) { listOf(area, tabAt, at, viewing, viewAt) }
+        Screen.SPORT -> with(sport) { listOf(area, tabAt, dayAt, leagueAt, gameAt, chanAt) }
         Screen.STATS -> listOf(stats.at)
         Screen.PHONE -> listOf(phone.at)
         else -> emptyList()
@@ -2385,6 +2425,10 @@ class AppGraph(
             }
             Screen.ALBUM, Screen.UPCOMING -> Cue.FocusLarge
             Screen.PHOTOS -> if (photosPage.area == com.prismtv.tv.photos.PhotosModel.Area.TABS) Cue.FocusSmall else Cue.FocusLarge
+            Screen.SPORT -> when (sport.area) {
+                com.prismtv.tv.live.SportModel.Area.GAMES, com.prismtv.tv.live.SportModel.Area.CHANNELS -> Cue.FocusLarge
+                else -> Cue.FocusSmall
+            }
             Screen.LIVE -> when (live.area) {
                 com.prismtv.tv.live.LiveModel.Area.RAIL -> Cue.FocusApp
                 else -> Cue.FocusSmall
@@ -2561,6 +2605,7 @@ class AppGraph(
             Screen.PARTY -> party.onKey(k)
             Screen.UPCOMING -> upcoming.onKey(k)
             Screen.LIVE -> live.onKey(k)
+            Screen.SPORT -> sport.onKey(k)
             Screen.PHOTOS -> photosPage.onKey(k)
             Screen.STATS -> stats.onKey(k)
             Screen.PHONE -> phone.onKey(k)
