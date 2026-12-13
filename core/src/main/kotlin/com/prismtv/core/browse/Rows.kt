@@ -150,6 +150,23 @@ object Rows {
 
     fun title(id: String): String = NAMES[id] ?: id
 
+    /** Where a built-in row's titles come from, under its name on Add a Row (addrow.WHERE). */
+    fun whereFrom(id: String): String = when {
+        id in OWN -> "From what you watch"
+        id.startsWith("watchlist_") -> "From your watchlist"
+        id.startsWith("plex_") -> "From Plex"
+        id.startsWith("jellyfin_") -> "From Jellyfin"
+        id.startsWith("emby_") -> "From Emby"
+        id.startsWith("live_") -> "From your IPTV add-ons"
+        id == "collections" -> "Built-in collections"
+        else -> "From TMDb"
+    }
+
+    private val OWN = setOf(
+        "continue_movies", "continue_episodes", "next_up", "recent_movies", "recent_shows", "recommended",
+        "recommended_movies", "recommended_shows",
+    )
+
     private fun r(id: String, top10: Boolean = false) = RowSpec(id, if (top10) Shape.POSTER else Shape.LANDSCAPE, top10)
 
     /** His order for each hub (the add-on's DEFAULTS, 0.80.0); a Top 10 row starts as posters. */

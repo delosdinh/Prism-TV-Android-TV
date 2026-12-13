@@ -100,6 +100,9 @@ class TmdbFeed(
 
     override suspend fun details(t: Title): Title? = if (t.tmdb > 0) browse.details(t.kind, t.tmdb) else null
 
+    /** One row's titles, as Home would show them (Add a Row's preview). */
+    suspend fun row(spec: RowSpec): List<Title> = Rows.load(browse, spec, own, sources)
+
     override suspend fun episodes(show: Title, season: Int): List<Title> = browse.episodes(show, season)
 
     override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = when (f.target) {

@@ -331,25 +331,27 @@ shot "edit-home-menu"
 fresh --es prism.set.appearance dark --es prism.action edit_bar --es prism.keys down,down
 sleep 1
 shot "edit-bar-dark"
-# Add a Row (made-up add-ons and collection): its four lists, Your add-ons' sources, one source's rows
+# Add a Row (made-up add-ons and collection): the page on Built In with a row's preview, Your Add-ons' sources, one
+# source's rows
 fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok
-sleep 0.8
+sleep 1
 shot "add-row"
-again --es prism.keys down,down,ok
+again --es prism.keys back,right,right,down
 sleep 1
 shot "add-row-sources"
 again --es prism.keys ok
-sleep 0.8
+sleep 1
 shot "add-row-addon"
 # Group catalogues into one row: two made-up catalogues ticked, named, moved to the top of Watch Now; then Home's
 # row of catalogue tiles and a tile's page
-again --es prism.keys ok
+again --es prism.keys down,ok
 again --es prism.keys down,down,ok,down,ok
 sleep 0.6
 shot "add-row-group"
 again --es prism.keys down,ok
 sleep 1
 again --es prism.done 1
+again --es prism.keys back,back,back
 again --es prism.keys ok,up,up,up,up,up,up,up,ok
 again --es prism.action home
 again --es prism.keys down
@@ -359,16 +361,18 @@ shot "home-group-row"
 again --es prism.keys ok
 sleep 2
 shot "folder-catalogue"
-# Make Your Own: the builder's fields (from filters)
-fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok,up,ok
-sleep 0.8
+# Make Your Own: the builder's fields (from filters) and the preview of the row they make
+fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok
+again --es prism.keys back,left,down
+sleep 1
 shot "make-row"
-fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok,down,down,ok
+# the made-up collection added from the Collections tab and moved to the top of Watch Now; then Home's row of its
+# folders and a folder's page
+fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok
+again --es prism.keys back,right,down
 sleep 1
 again --es prism.keys ok
-# the made-up collection added and moved to the top of Watch Now; then Home's row of its folders and a folder's page
-again --es prism.keys back,ok,down,ok
-again --es prism.keys ok
+again --es prism.keys back,back
 again --es prism.keys ok,up,up,up,up,up,up,up,ok
 again --es prism.action home
 again --es prism.keys down

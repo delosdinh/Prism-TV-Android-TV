@@ -46,8 +46,24 @@ class EditHomeModel(
     private val builder: RowBuilder? = null,
     /** The keyboard, for a group's name. */
     private val ask: (com.prismtv.tv.keyboard.TextAsk) -> Unit = {},
+    /** A row's titles for Add a Row's preview; null when they could not be had. */
+    private val preview: suspend (RowSpec) -> List<com.prismtv.core.browse.Title>? = { null },
 ) {
     val hubs = HomeLayout.HUBS
+
+    /** Add a Row's page (over Edit Home), and Edit… on a made row. */
+    val adding = AddRowModel(
+        motion, choices, preview, background, notice, builder,
+        present = { h -> layout[h].orEmpty().map { it.uid }.toSet() },
+        add = { h, row ->
+            keep(if (row.id == RowSpec.ADDON || row.id == RowSpec.CUSTOM) HomeLayout.addRow(layout, h, row) else HomeLayout.add(layout, h, row.id))
+            rowAt = rows.size - 1
+            area = EditArea.ROWS
+        },
+        group = { list -> chooseGroup(list, emptySet()) },
+        replace = { at, row -> keep(HomeLayout.replace(layout, hub, at, row)) },
+        closed = {},
+    )
 
     var layout by mutableStateOf(HomeLayout.read(""))
         private set
@@ -112,6 +128,7 @@ class EditHomeModel(
     }
 
     fun open(hubId: String? = null) {
+        if (adding.isOpen) adding.close()
         bar = false
         layout = HomeLayout.read(store[HomeLayout.ID])
         hubAt = hubs.indexOf(hubId).coerceAtLeast(0)
@@ -128,6 +145,7 @@ class EditHomeModel(
     }
 
     fun onKey(k: Nav): Boolean {
+        if (adding.isOpen) return adding.onKey(k)
         moving?.let { return onMoving(k, it) }
         when (area) {
             EditArea.TABS -> onTabs(k)
@@ -139,6 +157,7 @@ class EditHomeModel(
 
     /** Hold OK (the add-on's long-press): a row's options, or a hub switched on or off. */
     fun onHold() {
+        if (adding.isOpen) return
         when (area) {
             EditArea.ROWS -> if (moving == null) { if (bar) pageMenu() else rowMenu() }
             EditArea.TABS -> toggleHub()
@@ -265,7 +284,7 @@ class EditHomeModel(
             add(PopRow.of(if (row.hidden) "Show this row" else "Hide this row") { keep(HomeLayout.toggleHidden(layout, hub, at)) })
             others.forEach { s -> add(PopRow.of(HomeLayout.SHAPE_USE.getValue(s)) { keep(HomeLayout.setShape(layout, hub, at, s)) }) }
             if (row.id == RowSpec.CUSTOM && builder != null) {
-                add(PopRow("Edit…", "tune") { builder.start(hub, row) { made -> keep(HomeLayout.replace(layout, hub, at, made)) } })
+                add(PopRow("Edit…", "tune") { adding.open(hub, at to row) })
             }
             add(PopRow.of("Move") { moving = at })
             add(PopRow("Remove from ${HomeLayout.HUB_NAMES[hub]}", "delete", red = true) {
@@ -284,95 +303,8 @@ class EditHomeModel(
         menu(list, row.title, 0)
     }
 
-    /**
-     * Add a Row (the add-on's addrow.py, as lists): Built In, Collections, Your Add-ons and Make Your Own; Your
-     * Add-ons asks which source first when the add-ons come from more than one (Nuvio, Stremio, typed links), as
-     * the add-on does.
-     */
-    private fun addRow() {
-        val where = HomeLayout.HUB_NAMES[hub]
-        menu(listOf(
-            PopRow("Built in", "view_carousel") { builtIn() },
-            PopRow("Collections", "folder_open") { fromSources(true) },
-            PopRow("Your add-ons", "extension") { fromSources(false) },
-        ) + listOfNotNull(builder?.let { b -> PopRow("Make your own", "add_circle") { b.start(hub, null, ::addMade) } }), "Add a row to $where", 0)
-    }
-
-    /** A made row from the builder: added once (the same choices twice are one row). */
-    private fun addMade(row: RowSpec) {
-        if (rows.any { it.uid == row.uid }) {
-            notice("That row is already on ${HomeLayout.HUB_NAMES[hub]}")
-            return
-        }
-        keep(HomeLayout.addRow(layout, hub, row))
-        rowAt = rows.size - 1
-        area = EditArea.ROWS
-    }
-
-    private fun builtIn() {
-        val can = HomeLayout.addable(layout, hub)
-        if (can.isEmpty()) {
-            menu(listOf(PopRow.of("Done") {}), "Every row is in ${HomeLayout.HUB_NAMES[hub]} already", 0)
-            return
-        }
-        menu(can.map { id -> PopRow.of(Rows.title(id)) {
-            keep(HomeLayout.add(layout, hub, id))
-            rowAt = rows.size - 1
-            area = EditArea.ROWS
-        } }, "Add a row to ${HomeLayout.HUB_NAMES[hub]}", 0)
-    }
-
-    /** Set while Collections or Your Add-ons is being asked for (a second OK waits for the same answer). */
-    private var asking = false
-
-    private fun fromSources(collections: Boolean) {
-        if (asking) return
-        asking = true
-        notice(if (collections) "Looking at the collections…" else "Looking at your add-ons…")
-        background {
-            val found = try {
-                choices(collections)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                emptyList()
-            } finally {
-                asking = false
-            }
-            if (found.isEmpty()) {
-                menu(listOf(PopRow.of("Done") {}), if (collections) "Nothing to add here: sign in to Nuvio, or add a Collections link (Settings › Sources)"
-                else "Nothing to add here: none of your add-ons has a film or show catalogue for Home", 0)
-                return@background
-            }
-            if (collections) pick(found, "Collections") else {
-                val groups = found.groupBy { it.source }.toList().sortedBy { SourceRows.SOURCE_ORDER.indexOf(it.first).let { i -> if (i < 0) 99 else i } }
-                if (groups.size == 1) pick(found, groups[0].first)
-                else menu(groups.map { (source, list) -> PopRow("$source  ·  ${list.size} ${if (list.size == 1) "row" else "rows"}", "extension") { pick(list, source) } },
-                    "Your add-ons", 0)
-            }
-        }
-    }
-
-    /**
-     * One source's rows: the add-on's name beside each when the source holds more than one add-on; first, with more
-     * than one catalogue, Group catalogues into one row (Add a Row's group row).
-     */
-    private fun pick(list: List<RowChoice>, heading: String) {
-        val present = rows.map { it.uid }.toSet()
-        val many = list.map { it.addon }.distinct().size > 1
-        val catalogues = list.filter { it.source != SourceRows.COLLECTIONS }
-        val group = if (catalogues.size > 1) listOf(PopRow("Group catalogues into one row…", "dashboard_customize") { chooseGroup(catalogues, emptySet()) }) else emptyList()
-        menu(group + list.map { c ->
-            val added = c.row.uid in present
-            val words = c.title + (if (many) "  ·  ${c.addon}" else "") + if (added) "  ·  Added" else ""
-            PopRow(words, if (added) "check_circle" else "add_circle") {
-                if (added) return@PopRow
-                keep(HomeLayout.addRow(layout, hub, c.row))
-                rowAt = rows.size - 1
-                area = EditArea.ROWS
-            }
-        }, heading, 0)
-    }
+    /** Add a Row (the add-on's addrow.py page): Built In, Collections, Your Add-ons and Make Your Own. */
+    private fun addRow() = adding.open(hub)
 
     /**
      * Group catalogues into one row: tick the catalogues (each a tile in the row, opening its titles), then name the

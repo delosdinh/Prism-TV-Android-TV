@@ -59,6 +59,8 @@ private val RowShape = RoundedCornerShape(14.dp)
 /** Edit Home: the hubs as tabs, the open hub's tile and what it shows on the left, its rows as pills on the right. */
 @Composable
 fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
+    // Add a Row's page (and Edit… on a made row) over it
+    if (model.adding.isOpen) return AddRowScreen(model.adding, home)
     val look = LocalLook.current
     val p = LocalPalette.current
     Box(Modifier.fillMaxSize()) {

@@ -22,10 +22,14 @@ interface RowFinder {
     fun listName(url: String): String = ""
 }
 
+/** One of the builder's fields on Add a Row's page: its name, its value on the right, a line under it, or a button. */
+data class BuilderRow(val label: String, val value: String = "", val sub: String = "", val action: Boolean = false, val run: () -> Unit)
+
 /**
- * Make Your Own (the add-on's addrow.py builder, as lists): a row from filters (genre, streaming service, original
- * language, decade, rating, order), a person, a studio or a list link (MDBList, Trakt, TMDb); its name, cards and Top
- * 10; then Add this row (or Save changes for a made row being edited). Each field opens its choices and comes back.
+ * Make Your Own (the add-on's addrow.py builder): a row from filters (genre, streaming service, original language,
+ * decade, rating, order), a person, a studio or a list link (MDBList, Trakt, TMDb); its name, cards and Top 10; then
+ * Add This Row (or Save Changes for a made row being edited). Its fields are Add a Row's Make Your Own tab ([page]),
+ * or a list of their own; each field opens its choices and comes back.
  */
 class RowBuilder(
     private val menu: (List<PopRow>, String, Int) -> Unit,
@@ -40,11 +44,26 @@ class RowBuilder(
     private var top10 = false
     private var editing = false
     private var hubName = ""
-    private var done: (RowSpec) -> Unit = {}
+    /** The row made: true when it was taken (a row already there is not). */
+    private var done: (RowSpec) -> Boolean = { true }
+
+    /** Add a Row's page shows the fields (its Make Your Own tab); null: they are a list of their own. */
+    private var page: ((List<BuilderRow>, Int) -> Unit)? = null
+
+    /** The row as the choices make it now (Add a Row's preview); null until it can make one. */
+    fun current(): RowSpec? = RowSpec.custom(q, name, shape, top10)
+
+    /** The preview's name and the line under it (addrow._preview's for Make Your Own). */
+    fun previewWords(): Pair<String, String> {
+        val ready = CustomRows.clean(q)
+        return name.ifEmpty { if (ready != null) CustomRows.describe(ready) else "Your Row" } to
+            if (ready != null) CustomRows.sourceLabel(ready) else "Choose what the row shows"
+    }
 
     /** Opens the builder for [hub] (a new row), or for [edit] (a made row: its choices filled in). */
-    fun start(hub: String, edit: RowSpec?, done: (RowSpec) -> Unit) {
+    fun start(hub: String, edit: RowSpec?, page: ((List<BuilderRow>, Int) -> Unit)? = null, done: (RowSpec) -> Boolean) {
         this.done = done
+        this.page = page
         hubName = HomeLayout.HUB_NAMES[hub].orEmpty()
         editing = edit?.q != null
         if (edit?.q != null) {
@@ -63,8 +82,11 @@ class RowBuilder(
 
     private fun label(pairs: List<Pair<String, String>>, key: String) = pairs.firstOrNull { it.first == key }?.second.orEmpty()
 
+    /** The fields again (the page asks after a choice elsewhere). */
+    fun refresh(at: Int) = show(at)
+
     private fun show(at: Int) {
-        val rows = ArrayList<PopRow>()
+        val rows = ArrayList<BuilderRow>()
         rows += field("Make a row from", label(CustomRows.KINDS, q.type)) { pickType() }
         when (q.type) {
             "filters" -> {
@@ -85,7 +107,8 @@ class RowBuilder(
                 rows += field("Show", if (q.media == "tv") "Shows" else "Movies") { pickMedia(2) }
                 rows += field("Order", label(CustomRows.SORTS, q.sort)) { pickSort() }
             }
-            else -> rows += field("List link", if (q.url.isEmpty()) "Type a link…" else shortLink(q.url)) { typeLink() }
+            else -> rows += field("List link", if (q.url.isEmpty()) "Type a link…" else shortLink(q.url),
+                "MDBList, Trakt or TMDb list. Easier from the phone app (Rows › Add a Row).") { typeLink() }
         }
         val ready = CustomRows.clean(q)
         val title = name.ifEmpty { if (ready != null) CustomRows.describe(ready) else "" }
@@ -97,15 +120,22 @@ class RowBuilder(
             show(shapeAt)
         }
         val topAt = rows.size
-        rows += field("Show as Top 10", if (top10) "On" else "Off") {
+        rows += field("Show as Top 10", if (top10) "On" else "Off", "The first ten as posters with big rank numbers") {
             top10 = !top10
             show(topAt)
         }
-        rows += PopRow(if (editing) "Save changes" else "Add this row", if (editing) "check_circle" else "add_circle") { finish() }
-        menu(rows, if (editing) "Edit row" else "Make your own row", at.coerceIn(0, rows.size - 1))
+        val page = page
+        if (page != null) {
+            rows += BuilderRow(if (editing) "Save Changes" else "Add This Row", action = true) { finish() }
+            page(rows, at.coerceIn(0, rows.size - 1))
+            return
+        }
+        val list = rows.map { PopRow("${it.label}  ·  ${it.value}", null, run = it.run) } +
+            PopRow(if (editing) "Save changes" else "Add this row", if (editing) "check_circle" else "add_circle") { finish() }
+        menu(list, if (editing) "Edit row" else "Make your own row", at.coerceIn(0, list.size - 1))
     }
 
-    private fun field(words: String, value: String, run: () -> Unit) = PopRow("$words  ·  $value", null, run = run)
+    private fun field(words: String, value: String, sub: String = "", run: () -> Unit) = BuilderRow(words, value, sub, run = run)
 
     private fun shortLink(url: String): String {
         val bare = url.substringAfter("://")
@@ -248,11 +278,17 @@ class RowBuilder(
                 "list" -> "Type a list link first"
                 else -> "Choose what the row shows first"
             })
-            show(0)
+            if (page == null) show(0)
             return
         }
-        done(row)
+        if (!done(row)) return
         if (!editing) notice("Added to $hubName: ${row.title}")
+        // on the page: a fresh row of the same kind, ready for the next one (addrow._add_custom)
+        if (page != null && !editing) {
+            q = RowQuery(q.type, media = q.media.ifEmpty { "movie" })
+            name = ""
+            show(0)
+        }
     }
 
     private companion object {

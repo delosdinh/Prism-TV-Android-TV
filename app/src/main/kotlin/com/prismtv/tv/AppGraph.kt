@@ -463,6 +463,11 @@ class AppGraph(
             finder = { rowFinder },
         ),
         ask = { keyboard.open(it) },
+        // Add a Row's preview: the row's first titles (made-up ones in the pictures)
+        preview = { spec ->
+            if (sampleTitles) (0 until 6).map { SampleFeed.title(it + spec.uid.hashCode().mod(8)) }
+            else tmdbFeed?.let { f -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { f.row(spec) } }
+        },
     )
 
     /** Make Your Own's questions to TMDb (genres, services, people, studios) and the lists' names. */
