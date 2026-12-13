@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.HomeModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:35:04.873Z" hostname="runnervm5g69j" time="0.052">
+<testsuite name="com.prismtv.tv.HomeModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-13T15:20:30.408Z" hostname="runnervm5g69j" time="0.042">
   <properties/>
-  <testcase name="theMenuTabHoldsThePagesKeptInItAndItsHubsShowAsTheirRowsTakeTheFocus" classname="com.prismtv.tv.HomeModelTest" time="0.015"/>
+  <testcase name="theMenuTabHoldsThePagesKeptInItAndItsHubsShowAsTheirRowsTakeTheFocus" classname="com.prismtv.tv.HomeModelTest" time="0.012"/>
   <testcase name="aRowScrollsOnlyWhenTheFocusWouldLeaveTheScreenAndRemembersItsPlace" classname="com.prismtv.tv.HomeModelTest" time="0.003"/>
-  <testcase name="downGoesFromTheBarToTheSpotlightThenTheRowsOneAtATime" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
-  <testcase name="leftOnPlayAndRightOnMoreInfoTurnTheSpotlightRoundItsEnds" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
+  <testcase name="downGoesFromTheBarToTheSpotlightThenTheRowsOneAtATime" classname="com.prismtv.tv.HomeModelTest" time="0.003"/>
+  <testcase name="leftOnPlayAndRightOnMoreInfoTurnTheSpotlightRoundItsEnds" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
   <testcase name="viewAllEndsATmdbRowTheHeroGoesQuietAndThePictureStays" classname="com.prismtv.tv.HomeModelTest" time="0.003"/>
-  <testcase name="aCutSynopsisTakesTheFocusAboveTheButtonsAndOpensInFull" classname="com.prismtv.tv.HomeModelTest" time="0.006"/>
-  <testcase name="watchedFilmsAreFadedOrLeftOutOfTheRowsAndCardTitlesFollowTheSetting" classname="com.prismtv.tv.HomeModelTest" time="0.006"/>
-  <testcase name="theSideMenuHoldsSearchTheHubsAndTheMenuTabAndTucksAwayBesideTheContent" classname="com.prismtv.tv.HomeModelTest" time="0.01"/>
+  <testcase name="aCutSynopsisTakesTheFocusAboveTheButtonsAndOpensInFull" classname="com.prismtv.tv.HomeModelTest" time="0.003"/>
+  <testcase name="watchedFilmsAreFadedOrLeftOutOfTheRowsAndCardTitlesFollowTheSetting" classname="com.prismtv.tv.HomeModelTest" time="0.004"/>
+  <testcase name="theSideMenuHoldsSearchTheHubsAndTheMenuTabAndTucksAwayBesideTheContent" classname="com.prismtv.tv.HomeModelTest" time="0.007"/>
   <testcase name="withoutAKeyTheSpotlightShowsTheMadeUpTitlesAndTheRowsStayEmpty" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
-  <testcase name="eachTabShowsItsHubAndSearchKeepsTheOneBefore" classname="com.prismtv.tv.HomeModelTest" time="0.004"/>
+  <testcase name="eachTabShowsItsHubAndSearchKeepsTheOneBefore" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
