@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.SourceRowsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-13T10:43:23.228Z" hostname="runnervm5g69j" time="0.101">
+<testsuite name="com.prismtv.core.browse.SourceRowsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-13T11:32:56.200Z" hostname="runnervm5g69j" time="0.056">
   <properties/>
-  <testcase name="anAddOnRowMergesItsCataloguesAndShowsEachTitleOnce" classname="com.prismtv.core.browse.SourceRowsTest" time="0.04"/>
-  <testcase name="anAddonsCataloguesAreOfferedAsTheAddOnOffersThem" classname="com.prismtv.core.browse.SourceRowsTest" time="0.012"/>
-  <testcase name="catalogueTitlesTakeTurns" classname="com.prismtv.core.browse.SourceRowsTest" time="0.01"/>
-  <testcase name="aFoldersFiltersBecomeTmdbsDiscoverWords" classname="com.prismtv.core.browse.SourceRowsTest" time="0.007"/>
-  <testcase name="addOnAndCollectionRowsAreKeptInTheLayout" classname="com.prismtv.core.browse.SourceRowsTest" time="0.009"/>
-  <testcase name="aCollectionIsARowOfItsFoldersAndAFolderHasATabPerSource" classname="com.prismtv.core.browse.SourceRowsTest" time="0.018"/>
+  <testcase name="anAddOnRowMergesItsCataloguesAndShowsEachTitleOnce" classname="com.prismtv.core.browse.SourceRowsTest" time="0.031"/>
+  <testcase name="anAddonsCataloguesAreOfferedAsTheAddOnOffersThem" classname="com.prismtv.core.browse.SourceRowsTest" time="0.002"/>
+  <testcase name="catalogueTitlesTakeTurns" classname="com.prismtv.core.browse.SourceRowsTest" time="0.005"/>
+  <testcase name="aFoldersFiltersBecomeTmdbsDiscoverWords" classname="com.prismtv.core.browse.SourceRowsTest" time="0.003"/>
+  <testcase name="addOnAndCollectionRowsAreKeptInTheLayout" classname="com.prismtv.core.browse.SourceRowsTest" time="0.005"/>
+  <testcase name="aCollectionIsARowOfItsFoldersAndAFolderHasATabPerSource" classname="com.prismtv.core.browse.SourceRowsTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
