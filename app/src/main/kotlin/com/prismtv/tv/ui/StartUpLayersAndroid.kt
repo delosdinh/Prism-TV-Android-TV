@@ -1,5 +1,6 @@
 package com.prismtv.tv.ui
 
+import android.content.Context
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.view.TextureView
@@ -26,6 +27,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.RawResourceDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import com.prismtv.tv.R
+import java.nio.ByteBuffer
 
 /**
  * The start-up screen's background and travelling light. The skin shows his background and, over it, 96 pictures of
@@ -82,18 +84,37 @@ fun StartUpLogo(modifier: Modifier) {
 @Composable
 fun StartUpRibbon(modifier: Modifier) {
     AndroidView(
-        factory = { ctx ->
-            ImageView(ctx).apply {
-                scaleType = ImageView.ScaleType.FIT_XY
-                val ribbon = runCatching { ImageDecoder.decodeDrawable(ImageDecoder.createSource(ctx.resources, R.raw.boot_ribbon)) }.getOrNull()
-                setImageDrawable(ribbon)
-                (ribbon as? AnimatedImageDrawable)?.apply {
-                    repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                    start()
-                }
-            }
-        },
+        factory = { RibbonView(it) },
         modifier = modifier,
         onRelease = { view -> (view.drawable as? AnimatedImageDrawable)?.stop() },
     )
+}
+
+/**
+ * Plays the ribbon decoded at exactly the view's size. A moving picture decoded from a resource is drawn at its own
+ * size scaled for the screen's density, whatever the view's bounds (seen on the TV emulators: 576 px in a 324 px
+ * square), so it is read without density and decoded at the size it is shown at once that size is known.
+ */
+private class RibbonView(context: Context) : ImageView(context) {
+    private var decodedAt = 0 to 0
+
+    init {
+        scaleType = ImageView.ScaleType.FIT_XY
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w <= 0 || h <= 0 || decodedAt == (w to h)) return
+        decodedAt = w to h
+        (drawable as? AnimatedImageDrawable)?.stop()
+        val ribbon = runCatching {
+            val bytes = resources.openRawResource(R.raw.boot_ribbon).use { it.readBytes() }
+            ImageDecoder.decodeDrawable(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, _, _ -> decoder.setTargetSize(w, h) }
+        }.getOrNull()
+        setImageDrawable(ribbon)
+        (ribbon as? AnimatedImageDrawable)?.apply {
+            repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+            start()
+        }
+    }
 }
