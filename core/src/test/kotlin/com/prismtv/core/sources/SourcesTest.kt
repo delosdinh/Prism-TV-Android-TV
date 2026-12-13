@@ -130,4 +130,16 @@ class SourcesTest {
         progress.scrobble(Playing(603, "tt0133093"), "start", 1.0)
         assertEquals(listOf("https://api.trakt.tv/scrobble/start"), web.asked.map { it.second })
     }
+
+    @Test
+    fun aSizeReadsAsTheAddonWritesItAndTheFileSizeAgrees() {
+        // AIOStreams' line says 57.9 GB and sends the file's size in bytes: both read 57.9 GB (not 53.9, in 1024s)
+        assertEquals("57.9 GB", Sources.describe(stream("[TB⚡] AIOStreams 4K", "📦 57.9 GB 📊 71.2 Mbps ⚡Ready (TB)", size = 57_900_000_000L)).size)
+        assertEquals("57.9 GB", Sources.describe(stream("A", "Film 2160p REMUX 57.9 GB")).size)
+        assertEquals("57.9 GB", Sources.describe(stream("A", "Film 2160p REMUX 53.92 GiB")).size)
+        assertEquals("700 MB", Sources.describe(stream("A", "Film 480p 700 MB")).size)
+        // its cached mark: AIOStreams' "⚡Ready" is cached, "❌ Not Ready" is not
+        assertEquals(true, Sources.describe(stream("AIOStreams 4K", "⚡Ready (TB) 🔍STorz")).cached)
+        assertEquals(false, Sources.describe(stream("AIOStreams 4K", "❌ Not Ready (TB) 🔍STorz")).cached)
+    }
 }

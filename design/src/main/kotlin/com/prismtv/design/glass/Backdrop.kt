@@ -149,6 +149,12 @@ private class Shrunk {
 /** The page's backdrop for the glass on it; null where a page has none (glass is then tinted only). */
 val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
 
+/**
+ * The whole Home screen (its picture, rows and bar) as Settings-type pages see it behind them, blurred as Prism TV
+ * Launcher's Settings ([com.prismtv.core.looks.DesignChoice.SETTINGS_BACKDROP]); null where nothing records it.
+ */
+val LocalHomeScene = staticCompositionLocalOf<Backdrop?> { null }
+
 /** Liquid Glass blurs what is inside it this much: 20 px at 1080p in the Kodi skin (prismtv/lens.py BLUR). */
 const val LIQUID_SIGMA_DP = 10f
 
@@ -190,9 +196,13 @@ fun pillowSaturation(s: Float): ColorFilter {
     )
 }
 
-/** The backdrop of a page, its blurs set for the blur level (Settings › Appearance › Settings background). */
+/**
+ * The backdrop of a page, its blurs set for the blur level (Settings › Appearance › Settings background). [launcher]:
+ * the Frosted copy blurred as Prism TV Launcher blurs what is behind its Settings (its uiBlurRadius and uiSaturation:
+ * the radius handed to Android's blur as it is, the colour lifted with Android's own saturation matrix).
+ */
 @Composable
-fun rememberBackdrop(level: BlurLevel): Backdrop {
+fun rememberBackdrop(level: BlurLevel, launcher: Boolean = false): Backdrop {
     val sharp = rememberGraphicsLayer()
     val liquid = rememberGraphicsLayer()
     val frosted = rememberGraphicsLayer()
@@ -203,17 +213,22 @@ fun rememberBackdrop(level: BlurLevel): Backdrop {
     val deepLens = LocalLook.current.choices.launcher(DesignChoice.LIQUID_LENS)
     SideEffect {
         val liquidLift = if (deepLens) LauncherLiquidSaturation else pillowSaturation(LIQUID_SATURATION)
-        val frostedLift = if (level.saturation != 1f) pillowSaturation(level.saturation) else null
+        val frostedLift = when {
+            launcher -> if (level.saturation > 1.01f) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(level.saturation) }) else null
+            level.saturation != 1f -> pillowSaturation(level.saturation)
+            else -> null
+        }
+        val frostedSigmaDp = if (launcher) level.launcherSigmaDp else level.sigmaDp
         if (GlassPlatform.liveBlur) {
             val rl = blurRadiusFor(LIQUID_SIGMA_DP * density)
             liquid.renderEffect = BlurEffect(rl, rl, TileMode.Clamp)
             liquid.colorFilter = liquidLift
-            val rf = blurRadiusFor(level.sigmaDp * density)
+            val rf = if (launcher) level.launcherRadiusDp * density else blurRadiusFor(level.sigmaDp * density)
             frosted.renderEffect = BlurEffect(rf, rf, TileMode.Clamp)
             frosted.colorFilter = frostedLift
         } else {
             backdrop.liquidSigma = LIQUID_SIGMA_DP * density
-            backdrop.frostedSigma = level.sigmaDp * density
+            backdrop.frostedSigma = frostedSigmaDp * density
             backdrop.liquidLift = liquidLift
             backdrop.frostedLift = frostedLift
         }

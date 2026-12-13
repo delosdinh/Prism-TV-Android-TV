@@ -62,10 +62,14 @@ data class Source(
         else -> "SD"
     }
 
+    /**
+     * In thousands, as the add-ons write it (Trung, 13 Dec 2026: the row said 53.9 GB where AIOStreams' own line said
+     * 57.9 GB, the same file counted in 1024s): a written "57.9 GB" and a file of 57.9 billion bytes both read 57.9 GB.
+     */
     val size: String get() = when {
         bytes <= 0 -> ""
-        bytes >= GB -> String.format(java.util.Locale.ROOT, "%.1f GB", bytes / GB.toDouble())
-        else -> "${bytes / MB} MB"
+        bytes >= GB_SHOWN -> String.format(java.util.Locale.ROOT, "%.1f GB", bytes / GB_SHOWN.toDouble())
+        else -> "${bytes / MB_SHOWN} MB"
     }
 
     /** Cached, Not cached (the service would download it first) or the service alone (the skin's words). */
@@ -117,15 +121,16 @@ data class Source(
                 "5.1" -> 1.0
                 else -> 0.0
             }
-            val gb = bytes / GB.toDouble()
+            // the size as written (thousands): the add-on's steps for its written sizes
+            val gb = bytes / GB_SHOWN.toDouble()
             // size counts in steps of a quarter (a clearly larger file wins), then exactly as the last word
             val step = if (gb >= 1) (ln(gb) / ln(1.25)).toInt().toDouble() else -1.0
             return listOf(playable, RES_RANK[resolution] ?: 0.0, src, step, if (imax) 1.0 else 0.0, picture, ch, sound, Math.round(gb * 100) / 100.0)
         }
 
     companion object {
-        private const val GB = 1024L * 1024 * 1024
-        private const val MB = 1024L * 1024
+        private const val GB_SHOWN = 1_000_000_000L
+        private const val MB_SHOWN = 1_000_000L
         private val SOURCE_RANK = mapOf("remux" to 4.0, "bluray" to 3.0, "web-dl" to 2.0, "webrip" to 1.5, "hdtv" to 1.0)
         private val RES_RANK = mapOf(2160 to 4.0, 1440 to 3.5, 1080 to 3.0, 720 to 2.0, 480 to 1.0)
     }
@@ -201,10 +206,13 @@ object Sources {
 
     private fun bytesOf(value: String, unit: String): Long {
         val v = value.replace(',', '.').toDoubleOrNull() ?: return 0
+        // GB, TB and MB are thousands (as the add-ons count them); GiB and MiB 1024s
         val k = when (unit.uppercase()) {
-            "TB" -> 1024.0 * 1024 * 1024 * 1024
-            "GB", "GIB" -> 1024.0 * 1024 * 1024
-            else -> 1024.0 * 1024
+            "TB" -> 1e12
+            "GB" -> 1e9
+            "GIB" -> 1024.0 * 1024 * 1024
+            "MIB" -> 1024.0 * 1024
+            else -> 1e6
         }
         return (v * k).toLong()
     }

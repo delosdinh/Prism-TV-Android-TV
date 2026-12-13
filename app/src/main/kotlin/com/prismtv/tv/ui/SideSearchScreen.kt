@@ -51,6 +51,7 @@ import com.prismtv.core.keyboard.SideGrid
 import com.prismtv.core.keyboard.SideKey
 import com.prismtv.core.keyboard.SideKind
 import com.prismtv.core.looks.GlassLook
+import com.prismtv.core.looks.glassLook
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.SettingsBackdrop
@@ -101,8 +102,10 @@ fun SideSearchScreen(model: SearchModel, home: Backdrop?) {
         delay(450)
         model.search(kb.text)
     }
-    // Clear glass has no keyboard colour of its own: the backdrop's shade (the launcher's)
-    val c = keyColours(look.keyboard?.let { look.keyboardGlass } ?: if (look.glassLook == GlassLook.CLEAR) (if (p.isDark) GlassLook.DARK else GlassLook.LIGHT) else look.glassLook)
+    // Clear glass has no keyboard colour of its own: the keys take the System colour's (Trung, 13 Dec 2026: the
+    // focused key was the Dark keyboard's grey on Balanced, "not following the theme colour"; the launcher's backdrop
+    // shade made Balanced grey)
+    val c = keyColours(look.keyboard?.let { look.keyboardGlass } ?: if (look.glassLook == GlassLook.CLEAR) look.appearance.glassLook() else look.glassLook)
     val slide = remember { Animatable(0f) }
     LaunchedEffect(Unit) { slide.animateTo(1f, tween(250, easing = CUBIC_OUT)) }
     Box(Modifier.fillMaxSize()) {

@@ -34,6 +34,8 @@ import com.prismtv.core.looks.MaterialDesign
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassText
 import com.prismtv.design.glass.glass
+import com.prismtv.design.glass.LocalHomeScene
+import com.prismtv.design.glass.backdropSource
 import com.prismtv.design.glass.rememberBackdrop
 import com.prismtv.design.motion.LocalFocusMotion
 import com.prismtv.design.theme.LocalPalette
@@ -54,6 +56,10 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
     PrismTheme(look) {
         CompositionLocalProvider(LocalFocusMotion provides graph.motion, LocalCardSpot provides graph.cardSpot) {
             val home = rememberBackdrop(look.blurLevel)
+            // the whole Home screen, for the launcher's Settings background (Settings › System › Design choices)
+            val sceneWanted = look.choices.launcher(com.prismtv.core.looks.DesignChoice.SETTINGS_BACKDROP)
+            val scene = rememberBackdrop(look.settingsBackground.blurLevel ?: look.blurLevel, launcher = true)
+            remember(scene) { scene.hasPicture = true }
             var noticeShown by remember { mutableStateOf(false) }
             LaunchedEffect(graph.noticeTick) {
                 if (graph.notice == null) return@LaunchedEffect
@@ -64,10 +70,13 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
             val cc = graph.screen == Screen.CONTROL_CENTRE
             // The Control Centre, the keyboard, the notice and the pop-up see the page really behind them, blurred.
             Box(Modifier.fillMaxSize()) {
+                CompositionLocalProvider(LocalHomeScene provides if (sceneWanted) scene else null) {
                 GlassOver(
                     open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null || graph.pop.isOpen,
                     page = {
-                        HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc, party = graph.party.room?.members?.size ?: 0, trailer = graph.homeTrailer, avatar = graph.profiles.avatar, who = graph.profiles.active.shownName, weather = graph.weatherNow, fahrenheit = graph.fahrenheit, alerts = graph.alertsShown.size)
+                        Box(if (sceneWanted) Modifier.fillMaxSize().backdropSource(scene) else Modifier.fillMaxSize()) {
+                            HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc, party = graph.party.room?.members?.size ?: 0, trailer = graph.homeTrailer, avatar = graph.profiles.avatar, who = graph.profiles.active.shownName, weather = graph.weatherNow, fahrenheit = graph.fahrenheit, alerts = graph.alertsShown.size)
+                        }
                         AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                             SettingsScreen(graph.settings, home)
                         }
@@ -162,6 +171,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         graph.offer?.let { UpdatePopup(it) }
                     },
                 )
+                }
                 // the player above everything, outside the glass's picture-taking: the video's surface shows through a
                 // hole the app's drawing leaves, which a layer would fill (no fade on it for the same reason)
                 if (graph.screen == Screen.PLAYER || graph.partyOverPlayer) {

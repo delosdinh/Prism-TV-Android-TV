@@ -17,6 +17,8 @@ class DesignChoicesTest {
         val launcher = setOf(
             DesignChoice.LIQUID_TINT, DesignChoice.LIQUID_LENS, DesignChoice.LIQUID_RIM, DesignChoice.FROSTED_RIM,
             DesignChoice.OPAQUE,
+            // his word of 13 Dec 2026: "Make like the launchers (blurriness)"
+            DesignChoice.SETTINGS_BACKDROP,
         )
         val d = DesignChoices.DEFAULT
         DesignChoice.entries.forEach { c ->
@@ -72,5 +74,14 @@ class DesignChoicesTest {
         assertTint(0x30343D, 1f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.OPAQUE, GlassRole.BAR, choices = a, system = Appearance.DARK))
         // B keeps his pick for Clear Frosted in Clear Glass
         assertTint(0x30343D, 0.28f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR))
+    }
+
+    @Test
+    fun theLauncherBlursBehindSettingsLessThanTheSkinAtEachStep() {
+        // its uiBlurRadius 18 / 28 / 40 dp handed to Android's blur (sigma 0.57735 r + 0.5 in pixels, 2 px a dp)
+        assertEquals(10.64f, BlurLevel.HIGH.launcherSigmaDp, 0.01f)
+        assertEquals(16.42f, BlurLevel.MEDIUM.launcherSigmaDp, 0.01f)
+        assertEquals(23.34f, BlurLevel.LOW.launcherSigmaDp, 0.01f)
+        BlurLevel.entries.forEach { assertTrue(it.name, it.launcherSigmaDp < it.sigmaDp) }
     }
 }

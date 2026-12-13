@@ -105,6 +105,19 @@ enum class BlurLevel(val stored: String, val sigmaAt480: Float, val saturation: 
     /** The Gaussian's spread in dp on Android TV's 960 x 540 dp screen (480 px = a quarter of 1920 px = half of 960 dp). */
     val sigmaDp: Float get() = sigmaAt480 * 2f
 
+    /**
+     * Prism TV Launcher's blur behind Settings for the same step (its uiBlurRadius: High 18, Medium 28, Low 40 dp), a
+     * radius as Android's blur takes it ([DesignChoice.SETTINGS_BACKDROP]'s launcher side).
+     */
+    val launcherRadiusDp: Float get() = when (this) {
+        HIGH -> 18f
+        MEDIUM -> 28f
+        LOW -> 40f
+    }
+
+    /** That radius as a Gaussian's spread in dp (Skia: sigma = 0.57735 r + 0.5, in pixels; 2 px a dp at 1080p). */
+    val launcherSigmaDp: Float get() = (0.57735f * launcherRadiusDp * 2f + 0.5f) / 2f
+
     companion object {
         const val ID = "blur_level"
         val DEFAULT = MEDIUM

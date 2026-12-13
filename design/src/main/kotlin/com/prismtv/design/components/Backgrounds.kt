@@ -10,8 +10,11 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import com.prismtv.core.looks.Appearance
+import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.design.glass.Backdrop
+import com.prismtv.design.glass.LocalHomeScene
+import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.PrismPalette
 
 /**
@@ -51,9 +54,12 @@ fun DrawScope.plainBackground(p: PrismPalette) {
     }
 }
 
-/** The veil over Home's blurred picture behind Settings (tools/design.py colours(): ds_veil, _hi, _lo). */
-fun settingsVeil(p: PrismPalette, level: SettingsBackground): Color {
-    val step = if (p.appearance == Appearance.DARK) 0.10f else 0f
+/**
+ * The veil over Home's blurred picture behind Settings (tools/design.py colours(): ds_veil, _hi, _lo). [launcher]:
+ * Prism TV Launcher's settingsVeil (its theme's: no extra step for Dark).
+ */
+fun settingsVeil(p: PrismPalette, level: SettingsBackground, launcher: Boolean = false): Color {
+    val step = if (p.appearance == Appearance.DARK && !launcher) 0.10f else 0f
     val light = p.appearance == Appearance.LIGHT
     val a = when (level) {
         SettingsBackground.HIGH -> (if (light) 0.42f else 0.50f) + step
@@ -69,14 +75,16 @@ fun settingsVeil(p: PrismPalette, level: SettingsBackground): Color {
  */
 @Composable
 fun SettingsBackdrop(p: PrismPalette, level: SettingsBackground, home: Backdrop?, modifier: Modifier) {
+    // the launcher's side: the whole Home screen behind, frosted as its Settings (when something records it)
+    val scene = if (LocalLook.current.choices.launcher(DesignChoice.SETTINGS_BACKDROP)) LocalHomeScene.current else null
     Canvas(modifier) {
-        val b = home
+        val b = scene ?: home
         if (level == SettingsBackground.PLAIN || b == null || !b.hasPicture) {
             plainBackground(p)
             return@Canvas
         }
         drawLayer(b.frostedBlur)
-        drawRect(settingsVeil(p, level))
+        drawRect(settingsVeil(p, level, launcher = scene != null))
         // the soft light: centred a quarter in from the left, half-way down, half the width across (BLUR_GLOW)
         val r = size.width * 0.5f
         drawRect(

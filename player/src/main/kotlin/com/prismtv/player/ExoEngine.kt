@@ -45,6 +45,7 @@ import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
@@ -56,6 +57,9 @@ import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.Surround
 import com.prismtv.core.play.SubtitleStyle
 import java.util.Locale
+
+/** How many times a failed read of the film is tried again from where it stopped (Media3's own: 3). */
+private const val RETRIES = 6
 
 /**
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
@@ -158,7 +162,9 @@ class ExoEngine(private val context: Context) : Engine {
         return ExoPlayer.Builder(context, renderers)
             .setTrackSelector(tracks)
             .setLoadControl(load)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
+            // a dropped connection is tried again from where it stopped a few more times than Media3's three (Kodi's
+            // reader reconnects too): a debrid server closing a long read stopped the film (Trung, 13 Dec 2026)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(RETRIES)))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .build()

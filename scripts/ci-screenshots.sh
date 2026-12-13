@@ -778,6 +778,13 @@ for look in middle:balanced light:light; do
   done
 done
 
+# the Settings background both ways (Trung, 13 Dec 2026: "Make like the launchers"): over Home on the test picture
+for side in launcher skin; do
+  fresh --es prism.set.backdrop_motion false --ei prism.picture 3 --es prism.set.ds_settings_bg "$side" --es prism.action settings --es prism.tab System
+  front || { sleep 4; fresh --es prism.set.backdrop_motion false --ei prism.picture 3 --es prism.set.ds_settings_bg "$side" --es prism.action settings --es prism.tab System; }
+  shot "choice-settings-bg-$side"
+done
+
 # a YouTube trailer in YouTube's own player inside Prism TV (YouTube's sample video from its API documentation): what
 # the player said (ready, its states: 1 playing, 3 loading; errors), no picture of the video. Then OK pauses (2) and
 # Back closes it.

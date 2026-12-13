@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -48,6 +49,7 @@ import com.prismtv.design.components.SwitchStyle
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.components.glassText
 import com.prismtv.design.components.plainBackground
+import com.prismtv.design.glass.backdropSource
 import com.prismtv.design.glass.LiquidInside
 import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
@@ -202,9 +204,14 @@ fun BackdropPreview(level: SettingsBackground = LocalLook.current.settingsBackgr
     val look = LocalLook.current
     val p = LocalPalette.current
     val b = rememberBackdrop(level.blurLevel ?: look.blurLevel)
+    // the launcher's side blurs the picture as its Settings would (the step's own radius), not the live Home behind
+    val scene = rememberBackdrop(level.blurLevel ?: look.blurLevel, launcher = true)
     Box(Modifier.fillMaxSize()) {
-        PicturePage(b, env.backdrops.getOrNull(picture), moving = false)
-        SettingsBackdrop(p, level, b, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().backdropSource(scene)) { PicturePage(b, env.backdrops.getOrNull(picture), moving = false) }
+        SideEffect { scene.hasPicture = b.hasPicture }
+        CompositionLocalProvider(com.prismtv.design.glass.LocalHomeScene provides scene) {
+            SettingsBackdrop(p, level, b, Modifier.fillMaxSize())
+        }
         if (small) MiniSettings(rowWidth = 300.dp, tile = 64.dp, gap = 18.dp, side = 18.dp) else MiniSettings()
     }
 }

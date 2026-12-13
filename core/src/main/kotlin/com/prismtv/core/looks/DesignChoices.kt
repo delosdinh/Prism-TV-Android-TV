@@ -83,6 +83,13 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
         "A lighter fill (50 % Light, 42 % Balanced, 50 % Dark), a faint rim in Dark only.",
         // Claude, on his rule: the lighter of the two
         Side.SKIN,
+    ),
+    /** Trung, 13 Dec 2026, of the app on his TV: "The settings background is not like the launchers. Make like the launchers (blurriness)." */
+    SETTINGS_BACKDROP(
+        "ds_settings_bg", "Settings background",
+        "The whole Home screen behind it frosted, its rows too, as the launcher's Settings: blurred 18, 28 or 40 dp by the step, under its veil.",
+        "Only Home's picture, blurred as the Kodi skin's (a Gaussian of 18, 24 or 40 dp by the step), under the skin's veil.",
+        Side.LAUNCHER,
     );
 
     companion object {
