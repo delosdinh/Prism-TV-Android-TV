@@ -310,6 +310,11 @@ private fun Results(model: SearchModel, ink: Color, soft: Color) {
             Box(Modifier.offset(RESULTS_X, RESULTS_Y + scroll)) {
                 val from = ((model.first - 1) * 3).coerceAtLeast(0)
                 val to = minOf(results.size - 1, (model.first + 4) * 3 - 1)
+                // the focused result's glow under the grid (the skin's page_glow)
+                val size = cardSize(Shape.LANDSCAPE)
+                for (i in from..to) key("glow", i) {
+                    CardGlowUnder(results[i], Shape.LANDSCAPE, model.inResults && i == model.at, size, Modifier.offset(RESULT_STEP_X * (i % 3), RESULT_STEP_Y * (i / 3)))
+                }
                 for (i in from..to) key(i) {
                     val t = results[i]
                     val focused = model.inResults && i == model.at

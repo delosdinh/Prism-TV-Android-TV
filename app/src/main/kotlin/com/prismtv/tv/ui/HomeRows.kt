@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.FilledRow
 import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
+import com.prismtv.core.looks.CardGlow
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.RankNumber
 import com.prismtv.design.motion.growSpec
@@ -62,6 +63,16 @@ internal fun cardSize(shape: Shape): CardSize = when (shape) {
     Shape.LANDSCAPE -> CardSize(150.dp, 84.5.dp, 163.dp, 1.20f, 9.dp, 8.dp)
     Shape.BIG -> CardSize(258.dp, 330.dp, 271.dp, 1.06f, 0.dp, 12.dp)
 }
+
+/** The picture a title's card shows in [shape]: a wide card's landscape picture (else its backdrop), else the poster. */
+internal fun cardUrl(t: Title, shape: Shape): String = when (shape) {
+    Shape.LANDSCAPE -> t.landscape.ifEmpty { t.fanart }
+    else -> t.poster
+}
+
+/** How wide a card's picture is asked for (its glow is made from the same one). */
+internal fun cardPictureWidth(shape: Shape, size: CardSize): Int =
+    if (shape == Shape.LANDSCAPE || size.w > 90.dp) 400 else if (shape == Shape.BIG) 640 else 240
 
 /** A browse page's posters (a genre's, a service's, a person's: gen_rows_xml.poster, 200 x 300 px, 226 px apart). */
 internal val PAGE_POSTER = CardSize(100.dp, 150.dp, 113.dp, 1.15f, 0.dp, 8.75.dp)
@@ -89,6 +100,10 @@ internal fun HomeRow(
         Box(Modifier.offset(x = LIST_X + CARD_X + scroll, y = 33.dp)) {
             val from = (firstAt - 1).coerceAtLeast(0)
             val to = minOf(row.titles.size - 1, firstAt + HOME_FULL_MAX + 1)
+            // the focused card's glow first, under every card of the row (the skin draws it under the rows)
+            for (i in from..to) key("glow", i) {
+                CardGlowUnder(row.titles[i], row.spec.shape, lit && i == cardAt, size, Modifier.offset(x = size.step * i))
+            }
             // keyed by place in the row: each card keeps its own grow, shrink and tilt as the row scrolls (unkeyed, the
             // same slot stayed focused while the row moved under it, so the card that came in never grew or leaned)
             for (i in from..to) key(i) {
@@ -136,11 +151,13 @@ internal fun Card(
     val grow by animateFloatAsState(if (focused) size.grow else 1f, growSpec(focused, sway), label = "cardGrow")
     val lift = ((grow - 1f) / (size.grow - 1f)).coerceIn(0f, 1f)
     val w = rememberWobble(focused, sway)
-    val url = when (shape) {
-        Shape.LANDSCAPE -> t.landscape.ifEmpty { t.fanart }
-        else -> t.poster
-    }
-    val picture = rememberPicture(url, if (shape == Shape.LANDSCAPE || size.w > 90.dp) 400 else if (shape == Shape.BIG) 640 else 240)
+    val url = cardUrl(t, shape)
+    val picture = rememberPicture(url, cardPictureWidth(shape, size))
+    // (the skin's) the black shadow falls back to a fifth while the card's coloured glow shows under it (CardGlowUnder)
+    val glowing = focused && hasGlow(t, shape)
+    val shade by animateFloatAsState(
+        if (glowing) CardGlow.SHADOW_WITH_GLOW else 1f, tween(if (glowing) CardGlow.RISE_MS else CardGlow.FALL_MS), label = "cardShade",
+    )
     val logo = if (shape == Shape.LANDSCAPE || rank > 0) rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 400) else null
     val round = RoundedCornerShape(size.corner)
     Box(modifier.size(size.w, size.h + 30.dp).then(spotOf(focused, size.h))) {
@@ -152,6 +169,8 @@ internal fun Card(
                     scaleX = grow
                     scaleY = grow
                     shadowElevation = (3f + 22f * lift).dp.toPx()
+                    ambientShadowColor = Color.Black.copy(alpha = shade)
+                    spotShadowColor = Color.Black.copy(alpha = shade)
                     // the launcher's lift: the focused card rises a little as it grows
                     translationY = -3.dp.toPx() * lift
                     this.shape = round
