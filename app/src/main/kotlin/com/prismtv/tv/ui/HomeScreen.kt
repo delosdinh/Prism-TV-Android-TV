@@ -51,6 +51,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.rounded.ChangeHistory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -288,6 +292,11 @@ private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean, wideRow: Bo
 private fun HubBar(model: HomeModel, ccOpen: Boolean) {
     val hubs = model.hubs
     val onBar = model.area == HomeArea.BAR && !ccOpen
+    val inMenu = onBar && model.menuAt >= 0
+    // where the menu tab stands (its drop-down starts at the tab, the skin's "window should start at the tab")
+    var tabX by remember { mutableStateOf(-1f) }
+    val density = LocalDensity.current.density
+    Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().padding(top = BAR_TOP), contentAlignment = Alignment.TopCenter) {
         Row(
             Modifier
@@ -299,14 +308,65 @@ private fun HubBar(model: HomeModel, ccOpen: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             hubs.forEachIndexed { i, hub ->
-                val focused = onBar && i == model.barAt
-                val active = !onBar && i == model.barAt
-                if (hub.id == HomeModel.SEARCH) {
-                    Box(Modifier.width(1.dp).height(13.dp).background(glassText(GlassRole.BAR).copy(alpha = 0.35f)))
-                    Spacer(Modifier.width(6.dp))
-                    Tab(null, focused, active)
-                } else {
-                    Tab(hub.title, focused, active, icon = HUB_ICONS[hub.id], style = model.navStyle)
+                // in the menu, its tab stays selected (the skin's MORE_LIT), the row in focus is the menu's
+                val focused = onBar && !inMenu && i == model.barAt
+                val active = (!onBar || inMenu) && i == model.barAt
+                when (hub.id) {
+                    HomeModel.SEARCH -> {
+                        Box(Modifier.width(1.dp).height(13.dp).background(glassText(GlassRole.BAR).copy(alpha = 0.35f)))
+                        Spacer(Modifier.width(6.dp))
+                        Tab(null, focused, active)
+                    }
+                    HomeModel.MORE -> Tab(
+                        hub.title, focused, active, icon = Icons.Rounded.ChangeHistory, style = model.navStyle,
+                        modifier = Modifier.onGloballyPositioned { tabX = it.positionInRoot().x / density },
+                    )
+                    else -> Tab(hub.title, focused, active, icon = HUB_ICONS[hub.id], style = model.navStyle)
+                }
+            }
+        }
+    }
+    if (tabX >= 0f) MenuDrop(model, open = model.menuOpen && !ccOpen, x = tabX.dp)
+    }
+}
+
+/**
+ * The menu tab's drop-down (the skin's menu_drop, 0.99.4: "The drop down should be Liquid Glass and window should
+ * start at the tab"): the side menu's glass plate 5 dp under the bar, from the tab's left edge, a row per page kept
+ * in it (150 x 32 dp, 2 dp apart, 7 dp in), the page's symbol 10 dp in and its name 35 dp in. It slides 6 dp down
+ * and fades in (200 ms) as the tab takes the focus, and fades out (120 ms).
+ */
+@Composable
+private fun MenuDrop(model: HomeModel, open: Boolean, x: androidx.compose.ui.unit.Dp) {
+    val list = model.menuHubs
+    val look = LocalLook.current
+    val f = glassFocus(look.glassLook)
+    androidx.compose.animation.AnimatedVisibility(
+        visible = open && list.isNotEmpty(),
+        modifier = Modifier.offset(x = x, y = BAR_TOP + BAR_H + 5.dp),
+        enter = fadeIn(tween(160)) + slideInVertically(tween(200, easing = Drop)) { -it / 20 },
+        exit = fadeOut(tween(120)),
+    ) {
+        Column(
+            Modifier
+                .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true)
+                .padding(7.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            list.forEachIndexed { n, hub ->
+                val lit = n == model.menuAt
+                val ink = if (lit) f.text else glassText(GlassRole.BAR).copy(alpha = 0.85f)
+                Row(
+                    Modifier
+                        .size(150.dp, 32.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .then(if (lit) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom))) else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Spacer(Modifier.width(10.dp))
+                    HUB_ICONS[hub.id]?.let { PIcon(it, ink, 16.dp) }
+                    Spacer(Modifier.width(9.dp))
+                    PText(hub.title, 13.5.sp, FontWeight.Medium, ink)
                 }
             }
         }
@@ -314,7 +374,7 @@ private fun HubBar(model: HomeModel, ccOpen: Boolean) {
 }
 
 @Composable
-private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVector? = null, style: String = "text") {
+private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVector? = null, style: String = "text", modifier: Modifier = Modifier) {
     val look = LocalLook.current
     val f = glassFocus(look.glassLook)
     val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "tab")
@@ -328,7 +388,7 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVe
     }
     val shape = RoundedCornerShape(TAB_H / 2)
     Box(
-        Modifier
+        modifier
             .wobble(w, shift = 4f, tilt = 0f, bump = 5f)
             .height(TAB_H)
             .widthIn(min = TAB_H)

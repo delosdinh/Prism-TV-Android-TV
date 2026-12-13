@@ -5,8 +5,10 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.BarOrder
 import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.FilledRow
+import com.prismtv.core.browse.HomeLayout
 import com.prismtv.core.browse.HubFeed
 import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.SampleFeed
@@ -96,12 +98,43 @@ class HomeModel(
         return f.copy(rows = rows)
     }
 
-    /** The hub bar: Watch Now, the hubs switched on in Settings › Home › Hubs and pages (the skin's order), Search. */
+    /** The pages switched on in Settings › Home › Hubs and pages, in Edit the Bar's order (not those taken away). */
+    private fun pagesOn(): List<String> = BarOrder.read(store[BarOrder.ID]).filter { store.bool(BarOrder.onId(it)) && !hubHidden(it) }
+
+    private fun inMenu(page: String) = store.bool(BarOrder.menuId(page))
+
+    /**
+     * The hub bar: Watch Now, the pages kept in the bar, the menu tab (the skin's Prism tab) while it holds a page,
+     * Search.
+     */
     val hubs: List<Hub>
-        get() = listOf(Hub("watch", "Watch Now")) +
-            com.prismtv.core.browse.BarOrder.read(store[com.prismtv.core.browse.BarOrder.ID]).filter { store.bool("hub_$it") && !hubHidden(it) }
-                .map { Hub(it, com.prismtv.core.browse.BarOrder.NAMES.getValue(it)) } +
-            Hub(SEARCH, "Search")
+        get() {
+            val on = pagesOn()
+            val tab = if (on.any(::inMenu)) listOf(Hub(MORE, menuName)) else emptyList()
+            return listOf(Hub("watch", "Watch Now")) + on.filterNot(::inMenu).map { Hub(it, BarOrder.NAMES.getValue(it)) } + tab + Hub(SEARCH, "Search")
+        }
+
+    /** The menu tab's rows: the pages kept in it, in Edit the Bar's order (kodi_env.more_hubs). */
+    val menuHubs: List<Hub> get() = pagesOn().filter(::inMenu).map { Hub(it, BarOrder.NAMES.getValue(it)) }
+
+    /** The menu tab's name: Prism, More, Extras or Explore (Settings › Home). */
+    val menuName: String get() = BarOrder.moreName(store[BarOrder.MORE_NAME])
+
+    /** The menu row in focus, or -1 (the focus is not in the menu). */
+    var menuAt by mutableIntStateOf(-1)
+        private set
+
+    /**
+     * Back in the menu shuts it, the focus on its tab (Down then goes to the hub's rows); it stays shut until the
+     * tab loses the focus, or OK on the tab opens it again (the skin's pt.more.shut, 0.99.5).
+     */
+    private var menuShut by mutableStateOf(false)
+
+    /** The menu tab's drop-down shows: its tab in focus (unless shut), or the focus in it. */
+    val menuOpen: Boolean get() = area == HomeArea.BAR && hubs.getOrNull(barAt)?.id == MORE && (menuAt >= 0 || !menuShut)
+
+    /** The open hub is one kept in the menu tab: the tab is then the selected one. */
+    val menuHubOpen: Boolean get() = menuHubs.any { it.id == shownHub }
 
     var area by mutableStateOf(HomeArea.BAR)
         private set
@@ -273,14 +306,67 @@ class HomeModel(
     }
 
     private fun focusTab(i: Int) {
+        if (i != barAtRaw) menuShut = false
         barAtRaw = i
+        menuAt = -1
         val id = hubs[i].id
-        if (id != SEARCH && id != shownHub) {
-            shownHub = id
-            spotAt = 0
-            rowAt = 0
-            turnWay = 0
+        // a hub with rows shows as its tab takes the focus; a page (Music, Upcoming...) opens on OK, the menu tab
+        // shows its drop-down: the rows on show stay (the skin's TOP changes only for hubs)
+        if (id != SEARCH && id != MORE && (id in HomeLayout.HUBS || id == "watch")) showHub(id)
+    }
+
+    private fun showHub(id: String) {
+        if (id == shownHub) return
+        shownHub = id
+        spotAt = 0
+        rowAt = 0
+        turnWay = 0
+    }
+
+    /**
+     * The menu tab's drop-down (the skin's menu_drop): a hub with rows shows as its row takes the focus, and OK goes
+     * into its rows; a page opens on OK. Up from the first row, Left, Right and Back go back to the tab; Back shuts it.
+     */
+    private fun menu(k: Nav) {
+        val list = menuHubs
+        if (list.isEmpty()) {
+            menuAt = -1
+            return
         }
+        when (k) {
+            Nav.UP -> if (menuAt > 0) focusMenu(menuAt - 1) else {
+                menuAt = -1
+                motion.moved(0f, -1f)
+            }
+            Nav.DOWN -> if (menuAt < list.size - 1) focusMenu(menuAt + 1) else motion.bumped(0f, 1f)
+            Nav.LEFT, Nav.RIGHT -> {
+                menuAt = -1
+                motion.moved(if (k == Nav.LEFT) -1f else 1f, 0f)
+            }
+            Nav.BACK -> {
+                menuAt = -1
+                menuShut = true
+                motion.moved(0f, -1f)
+            }
+            Nav.OK -> {
+                val id = list[menuAt.coerceIn(0, list.size - 1)].id
+                menuAt = -1
+                menuShut = true
+                if (!openPage(id)) {
+                    showHub(id)
+                    down()
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun focusMenu(n: Int) {
+        val step = if (n > menuAt) 1f else -1f
+        menuAt = n
+        val id = menuHubs.getOrNull(n)?.id ?: return
+        if (id in HomeLayout.HUBS) showHub(id)
+        motion.moved(0f, step)
     }
 
     /** Down from the bar or the capsule: the Spotlight's buttons, else the rows. */
@@ -304,7 +390,20 @@ class HomeModel(
     }
 
     private fun bar(k: Nav) {
+        if (menuAt >= 0) return menu(k)
         val n = hubs.size
+        if (hubs.getOrNull(barAt)?.id == MORE) {
+            // the menu tab: Down goes in while its drop-down shows (else to the open hub), OK opens it again
+            when (k) {
+                Nav.DOWN -> if (!menuShut && menuHubs.isNotEmpty()) return focusMenu(0) else return down()
+                Nav.OK -> {
+                    menuShut = false
+                    if (menuHubs.isNotEmpty()) focusMenu(0)
+                    return
+                }
+                else -> Unit
+            }
+        }
         when (k) {
             // the bar is a rail (Trung, 13 Dec 2026): Left on the first tab goes round to the capsule at the far right
             Nav.LEFT -> if (barAt > 0) {
@@ -459,6 +558,9 @@ class HomeModel(
 
     companion object {
         const val SEARCH = "search"
+
+        /** The menu tab at the bar's end (the skin's Prism tab, "more"). */
+        const val MORE = "more"
         const val TURN_MS = 9_000L
 
         /** Cards wholly on the screen in a row (the skin's list: 1840 px wide from 80, the first card 30 in). */

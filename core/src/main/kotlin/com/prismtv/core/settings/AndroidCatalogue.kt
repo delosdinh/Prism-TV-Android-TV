@@ -50,8 +50,8 @@ object AndroidCatalogue {
      */
     private val LATER_SETTINGS = setOf(
         "font_family", "yt_suggest", "kb_suggest", "kb_card",
-        // the side menu and the bar's menu tab are not built in the app (the bar is flat)
-        "nav_position", "more_name",
+        // the side menu is not built in the app (the bar's menu tab is)
+        "nav_position",
     )
 
     /**

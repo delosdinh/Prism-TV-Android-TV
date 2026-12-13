@@ -94,7 +94,7 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
         Box(Modifier.offset(135.dp, 120.dp).size(190.dp).glass(RoundedCornerShape(36.dp), GlassRole.BAR), contentAlignment = Alignment.Center) {
             PIcon(if (model.bar) Icons.Rounded.ViewWeek else hubIcon(model.hub), p.text, 84.dp)
         }
-        PText(if (model.bar) "The bar" else HomeLayout.HUB_NAMES[model.hub].orEmpty(), 18.sp, FontWeight.SemiBold, p.text, Modifier.offset(65.dp, 330.dp).width(330.dp), align = TextAlign.Center)
+        PText(if (model.bar) "The bar and the ${model.menuName} menu" else HomeLayout.HUB_NAMES[model.hub].orEmpty(), 18.sp, FontWeight.SemiBold, p.text, Modifier.offset(65.dp, 330.dp).width(330.dp), align = TextAlign.Center)
         PText(model.info, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(65.dp, 358.dp).width(330.dp), align = TextAlign.Center)
         PText(model.hint, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(75.dp, 395.dp).width(310.dp), maxLines = 4, align = TextAlign.Center)
         Row(Modifier.offset(65.dp, 486.dp).width(330.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
@@ -113,11 +113,13 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
         if (model.bar) {
             val first = (model.rowAt - ROWS_SHOWN + 2).coerceIn(0, (model.pages.size - ROWS_SHOWN).coerceAtLeast(0))
             Column(Modifier.offset(LIST_X, LIST_TOP), verticalArrangement = Arrangement.spacedBy(ROW_STEP - ROW_H)) {
-                model.pages.drop(first).take(ROWS_SHOWN).forEachIndexed { n, id ->
+                model.pages.drop(first).take(ROWS_SHOWN).forEachIndexed { n, page ->
                     val i = first + n
-                    val on = model.hubOn(id)
+                    val off = page.place == BarOrder.Place.OFF
+                    // the skin's row: its name, where it sits ("Tab 2 after Watch Now"), its place's word on the right
                     EditRow(
-                        BarOrder.NAMES[id].orEmpty(), if (on) "In the bar" else "Off", "", wide = true, dim = !on,
+                        BarOrder.NAMES[page.id].orEmpty(), BarOrder.where(model.pages, i, model.menuName),
+                        BarOrder.placeWord(page.place, model.menuName), wide = page.place == BarOrder.Place.BAR, dim = off,
                         focused = model.area == EditArea.ROWS && model.rowAt == i, moving = model.moving == i,
                     )
                 }

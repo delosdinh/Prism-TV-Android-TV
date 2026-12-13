@@ -600,11 +600,15 @@ shot "folder-tabs"
 again --es prism.keys down,right,right
 sleep 1.5
 shot "folder-posters"
-# The Servers hub (made-up Plex, Jellyfin and Emby rows): the seventh tab, then its rows
-fresh --es prism.sample on --es prism.action home --es prism.keys right,right,right,right,right,right
+# The bar's menu tab (Prism): its drop-down (Upcoming, Servers, IPTV); then the Servers hub (made-up Plex,
+# Jellyfin and Emby rows) as its row takes the focus, and its rows
+fresh --es prism.sample on --es prism.action home --es prism.keys right,right,right,right,right
+sleep 1.5
+shot "home-menu-tab"
+again --es prism.keys down,down
 sleep 1.5
 shot "home-servers-bar"
-again --es prism.keys down,down
+again --es prism.keys ok,down
 sleep 1.5
 shot "home-servers-rows"
 again --es prism.keys down,down,down

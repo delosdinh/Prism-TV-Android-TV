@@ -60,12 +60,16 @@ class EditHomeModel(
     var buttonAt by mutableIntStateOf(0)
         private set
 
-    /** Edit the Bar (the same page with one list: the pages in the bar's order, each in the bar or off). */
+    /**
+     * Edit the Bar (the add-on's baredit.py: the same page with one list): every page in its order, the bar's first,
+     * then the menu tab's, then the ones off. OK picks a page up; Up and Down carry it along the bar, over its end
+     * into the menu, over the menu's end to Off; OK drops it. Hold OK puts a page straight into a place.
+     */
     var bar by mutableStateOf(false)
         private set
 
-    /** The bar's pages in order (Edit the Bar's list). */
-    var pages by mutableStateOf(BarOrder.read(""))
+    /** The bar's pages in order, each where it sits (Edit the Bar's list). */
+    var pages by mutableStateOf(BarOrder.defaults())
         private set
 
     /** The row being moved, or null. */
@@ -78,15 +82,18 @@ class EditHomeModel(
     /** How many rows the list has (Edit the Bar: pages). */
     private val count: Int get() = if (bar) pages.size else rows.size
 
-    /** "8 of 10 rows shown"; Edit the Bar: "6 of 8 pages in the bar". */
+    /** The menu tab's name (Prism, More, Extras or Explore). */
+    val menuName: String get() = BarOrder.moreName(store[BarOrder.MORE_NAME])
+
+    /** "8 of 10 rows shown"; Edit the Bar: "5 in the bar  ·  3 in the Prism menu  ·  1 off". */
     val info: String
-        get() = if (bar) "${pages.count { hubOn(it) }} of ${pages.size} pages in the bar"
+        get() = if (bar) BarOrder.summary(pages, menuName)
         else "${rows.count { !it.hidden }} of ${rows.size} rows shown"
 
     val hint: String
         get() = when {
             moving != null -> "Move with up and down. Press OK to drop it here."
-            bar -> "OK picks a page up  ·  Up and Down carry it along the bar  ·  Hold OK to switch a page on or off. Watch Now is always first."
+            bar -> "OK picks a page up  ·  Up and Down carry it along the bar, into the $menuName menu, and to Off  ·  OK drops it. Watch Now is always first."
             else -> "OK moves a row  ·  Hold OK on a row for its options  ·  Back goes up to the hubs  ·  Hold OK on a hub to switch it on or off"
         }
 
@@ -97,7 +104,7 @@ class EditHomeModel(
     /** Edit the Bar (Settings › Home › Edit the bar). */
     fun openBar() {
         bar = true
-        pages = BarOrder.read(store[BarOrder.ID])
+        pages = BarOrder.pages(BarOrder.read(store[BarOrder.ID]), ::hubOn) { store.bool(BarOrder.menuId(it)) }
         rowAt = 0
         buttonAt = 0
         moving = null
@@ -226,8 +233,17 @@ class EditHomeModel(
             Nav.UP, Nav.DOWN -> {
                 val step = if (k == Nav.UP) -1 else 1
                 val to = at + step
-                if (to in 0 until count) {
-                    if (bar) keepBar(BarOrder.move(pages, at, step)) else keep(HomeLayout.move(layout, hub, at, step))
+                if (bar) {
+                    // along its place, or over its end into the next place (the list's end: nothing)
+                    val (now, there) = BarOrder.moved(pages, at, step)
+                    if (now == pages) motion.bumped(0f, step.toFloat()) else {
+                        keepBar(now)
+                        moving = there
+                        rowAt = there
+                        motion.moved(0f, step.toFloat())
+                    }
+                } else if (to in 0 until count) {
+                    keep(HomeLayout.move(layout, hub, at, step))
                     moving = to
                     rowAt = to
                     motion.moved(0f, step.toFloat())
@@ -394,27 +410,30 @@ class EditHomeModel(
         })
     }
 
-    private fun keepBar(now: List<String>) {
+    /** The settings the bar reads (bar_order, hub_<page>, more_<page>), only those that changed. */
+    private fun keepBar(now: List<BarOrder.Page>) {
         pages = now
-        store[BarOrder.ID] = BarOrder.write(now)
+        BarOrder.changes(now).forEach { (id, value) -> if (store[id] != value) store[id] = value }
         changed()
     }
 
-    /** Hold OK on a page: switch it on or off, or move it. */
+    /** Hold OK on a page: put it in the bar, in the menu tab or off, or move it. */
     private fun pageMenu() {
         val at = rowAt
-        val id = pages.getOrNull(at) ?: return
-        val on = hubOn(id)
-        menu(
-            listOf(
-                PopRow.of(if (on) "Switch off" else "Switch on") {
-                    store[HUB + id] = (!on).toString()
-                    changed()
-                },
-                PopRow.of("Move") { moving = at },
-            ),
-            BarOrder.NAMES[id].orEmpty(), 0,
-        )
+        val page = pages.getOrNull(at) ?: return
+        val places = BarOrder.Place.entries.filter { it != page.place }.map { place ->
+            val words = when (place) {
+                BarOrder.Place.BAR -> "Put it in the bar"
+                BarOrder.Place.MENU -> "Put it in the $menuName menu"
+                BarOrder.Place.OFF -> "Switch it off"
+            }
+            PopRow(words, when (place) { BarOrder.Place.BAR -> "view_carousel"; BarOrder.Place.MENU -> "menu_open"; BarOrder.Place.OFF -> "do_not_disturb_on" }) {
+                val now = BarOrder.placed(pages, at, place)
+                keepBar(now)
+                rowAt = now.indexOfFirst { it.id == page.id }.coerceAtLeast(0)
+            }
+        }
+        menu(places + PopRow.of("Move") { moving = at }, BarOrder.NAMES[page.id].orEmpty(), 0)
     }
 
     private fun askReset() {
@@ -422,13 +441,12 @@ class EditHomeModel(
             menu(
                 listOf(
                     PopRow("Reset", "replay", red = true) {
-                        BarOrder.NAMES.keys.forEach { store[HUB + it] = (it != "photos").toString() }
-                        keepBar(BarOrder.read(""))
+                        keepBar(BarOrder.defaults())
                         rowAt = 0
                     },
                     PopRow.of("Cancel") {},
                 ),
-                "Put the bar back to its default pages and order?", 1,
+                "Put the bar and the $menuName menu back to their default pages and order?", 1,
             )
             return
         }

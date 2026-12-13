@@ -110,6 +110,62 @@ class HomeModelTest {
     }
 
     @Test
+    fun theMenuTabHoldsThePagesKeptInItAndItsHubsShowAsTheirRowsTakeTheFocus() {
+        val pages = mutableListOf<String>()
+        val m = HomeModel(store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {}, openPage = { id -> (id in setOf("upcoming", "iptv", "music")).also { if (it) pages += id } })
+        // his bar: Watch Now, Movies, TV Shows, Discover, Music, then the menu tab (Upcoming, Servers, IPTV) and Search
+        assertEquals(listOf("watch", "movies", "tv", "discover", "music", HomeModel.MORE, HomeModel.SEARCH), m.hubs.map { it.id })
+        assertEquals("Prism", m.hubs[5].title)
+        assertEquals(listOf("upcoming", "servers", "iptv"), m.menuHubs.map { it.id })
+        // a page's tab leaves the hub on show; the menu tab shows its drop-down as it takes the focus
+        repeat(3) { m.onKey(Nav.RIGHT) }
+        assertEquals("discover", m.shownHub)
+        m.onKey(Nav.RIGHT)
+        assertEquals("discover", m.shownHub)
+        assertFalse(m.menuOpen)
+        m.onKey(Nav.RIGHT)
+        assertTrue(m.menuOpen)
+        assertEquals(-1, m.menuAt)
+        // Down goes in; Servers shows as its row takes the focus (Upcoming, a page, does not)
+        m.onKey(Nav.DOWN)
+        assertEquals(0, m.menuAt)
+        assertEquals("discover", m.shownHub)
+        m.onKey(Nav.DOWN)
+        assertEquals("servers", m.shownHub)
+        assertTrue(m.menuHubOpen)
+        // OK goes into its rows; Up comes back to the tab with the menu shut, so Down goes to the rows again
+        runBlocking { m.load(m.shownHub) }
+        m.onKey(Nav.OK)
+        assertEquals(HomeArea.SPOTLIGHT, m.area)
+        m.onKey(Nav.UP)
+        assertEquals(HomeArea.BAR, m.area)
+        assertEquals(HomeModel.MORE, m.hubs[m.barAt].id)
+        assertFalse(m.menuOpen)
+        m.onKey(Nav.DOWN)
+        assertEquals(HomeArea.SPOTLIGHT, m.area)
+        // OK on the tab opens it again; a page opens on OK; Back in the menu shuts it
+        m.onKey(Nav.UP)
+        m.onKey(Nav.OK)
+        assertEquals(0, m.menuAt)
+        m.onKey(Nav.OK)
+        assertEquals(listOf("upcoming"), pages)
+        m.onKey(Nav.OK)
+        m.onKey(Nav.BACK)
+        assertEquals(-1, m.menuAt)
+        assertFalse(m.menuOpen)
+        // Up from the first row and Left go back to the tab; its name is the person's
+        m.onKey(Nav.OK)
+        m.onKey(Nav.UP)
+        assertEquals(-1, m.menuAt)
+        assertTrue(m.menuOpen)
+        store["more_name"] = "Extras"
+        assertEquals("Extras", m.hubs[m.barAt].title)
+        // with nothing kept in it the tab is not there
+        listOf("upcoming", "servers", "iptv").forEach { store["more_$it"] = "false" }
+        assertFalse(m.hubs.any { it.id == HomeModel.MORE })
+    }
+
+    @Test
     fun withoutAKeyTheSpotlightShowsTheMadeUpTitlesAndTheRowsStayEmpty() {
         source = object : Feed {
             override suspend fun hub(id: String) = HubFeed(emptyList(), emptyList())

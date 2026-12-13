@@ -221,4 +221,92 @@ object BarOrder {
         if (index !in order.indices || to !in order.indices) return order
         return order.toMutableList().also { it[index] = order[to]; it[to] = order[index] }
     }
+
+    // ------------------------------------------------------------------ the menu tab (the skin's Prism tab, 0.99.3)
+
+    /** Where a page sits: a tab of the bar, a row of the menu tab at the bar's end, or switched off. */
+    enum class Place { BAR, MENU, OFF }
+
+    data class Page(val id: String, val place: Place)
+
+    /**
+     * The pages kept in the menu tab until moved (kodi_env.BAR's third field; his bar, 23 Nov 2026: Watch Now,
+     * Movies, TV Shows, Discover, Music and the menu tab; in it Upcoming, Servers, IPTV and Photos).
+     */
+    val MENU_FIRST = setOf("upcoming", "servers", "iptv", "photos")
+
+    /** The menu tab's names (Settings › Home › The bar's menu tab; he: "I like more or extra but prism is good idea"). */
+    val MORE_NAMES = listOf("Prism", "More", "Extras", "Explore")
+    const val MORE_NAME = "more_name"
+
+    fun moreName(stored: String): String = stored.takeIf { it in MORE_NAMES } ?: MORE_NAMES[0]
+
+    /** A page's switch (hub_<page>) and its menu switch (more_<page>). */
+    fun onId(page: String) = "hub_$page"
+    fun menuId(page: String) = "more_$page"
+
+    /** Every page where it sits now (baredit.current): the bar's first, then the menu's, then the ones off. */
+    fun pages(order: List<String>, on: (String) -> Boolean, inMenu: (String) -> Boolean): List<Page> =
+        sections(order.map { Page(it, if (!on(it)) Place.OFF else if (inMenu(it)) Place.MENU else Place.BAR) })
+
+    /** His order and places (baredit.defaults): Photos off. */
+    fun defaults(): List<Page> = sections(NAMES.keys.map { Page(it, if (it == "photos") Place.OFF else if (it in MENU_FIRST) Place.MENU else Place.BAR) })
+
+    /** The pages grouped: the bar's, then the menu's, then the ones off, each keeping its order. */
+    fun sections(pages: List<Page>): List<Page> = Place.entries.flatMap { want -> pages.filter { it.place == want } }
+
+    /**
+     * [pages] after the page at [at] is carried one place up (-1) or down (+1), and where it is then (baredit.moved):
+     * inside its section it changes places with its neighbour; at the section's end it goes over into the next
+     * section, staying where it is in the list; at the list's end nothing happens.
+     */
+    fun moved(pages: List<Page>, at: Int, step: Int): Pair<List<Page>, Int> {
+        val out = pages.toMutableList()
+        val page = out.getOrNull(at) ?: return pages to at
+        val to = at + step
+        if (to in out.indices && out[to].place == page.place) {
+            out[at] = out[to]
+            out[to] = page
+            return out to to
+        }
+        val section = page.place.ordinal + step
+        if (section in Place.entries.indices) out[at] = page.copy(place = Place.entries[section])
+        return out to at
+    }
+
+    /** One page put somewhere else (Edit the Bar's hold-OK menu): it goes to the end of that section. */
+    fun placed(pages: List<Page>, at: Int, place: Place): List<Page> {
+        val page = pages.getOrNull(at) ?: return pages
+        return sections(pages.filterIndexed { i, _ -> i != at } + page.copy(place = place))
+    }
+
+    /** The settings [pages] stand for (baredit.changes): the order, each page's switch, and (unless off) its menu switch. */
+    fun changes(pages: List<Page>): Map<String, String> = buildMap {
+        put(ID, write(pages.map { it.id }))
+        for (p in pages) {
+            put(onId(p.id), (p.place != Place.OFF).toString())
+            // a page switched off keeps where it sat
+            if (p.place != Place.OFF) put(menuId(p.id), (p.place == Place.MENU).toString())
+        }
+    }
+
+    /** "5 in the bar  ·  3 in the Prism menu  ·  1 off" (baredit.summary). */
+    fun summary(pages: List<Page>, menu: String): String {
+        fun n(p: Place) = pages.count { it.place == p }
+        return "${n(Place.BAR)} in the bar  ·  ${n(Place.MENU)} in the $menu menu  ·  ${n(Place.OFF)} off"
+    }
+
+    /** A row's second line: its place counted within its section (baredit.where). */
+    fun where(pages: List<Page>, at: Int, menu: String): String {
+        val page = pages.getOrNull(at) ?: return ""
+        if (page.place == Place.OFF) return "Switched off"
+        val n = pages.take(at + 1).count { it.place == page.place }
+        return if (page.place == Place.BAR) "Tab $n after Watch Now" else "Row $n of the $menu menu"
+    }
+
+    fun placeWord(place: Place, menu: String): String = when (place) {
+        Place.BAR -> "In the bar"
+        Place.MENU -> "$menu menu"
+        Place.OFF -> "Off"
+    }
 }
