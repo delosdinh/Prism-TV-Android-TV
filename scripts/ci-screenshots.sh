@@ -147,6 +147,13 @@ shot "cc-notes-clear"
 again --es prism.keys right,up
 sleep 0.6
 shot "cc-notes-clear-all"
+# Settings › System › Help and diagnostics: Diagnostics' answer (no keys on CI), then Share the log's code
+fresh --es prism.action diagnostics
+sleep 6
+shot "help-diagnostics"
+fresh --es prism.action share_log
+sleep 2
+shot "help-share-log"
 # the Weather page (made-up weather): the sky, the 7-day card and the tiles; Highlights in focus; Today by the hour
 fresh --es prism.sample on --es prism.action weather
 sleep 1.5

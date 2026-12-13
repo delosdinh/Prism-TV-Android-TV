@@ -100,6 +100,9 @@ interface Platform : ControlCentreModel.Asks {
     /** The box shows the time in 24 hours (its own setting). */
     val h24: Boolean get() = false
 
+    /** This app's own lines in the box's log (Android lets an app read only its own); blocking. Null when unreadable. */
+    fun appLog(): String? = null
+
     /** The version installed (Settings › System › Check for updates shows it). */
     val versionName: String
 
@@ -1257,6 +1260,7 @@ class AppGraph(
         override fun settingsChanged() = this@AppGraph.settingsChanged()
 
         override val versionName get() = platform.versionName
+        override fun maskedLog(): String = this@AppGraph.maskedLog()
         override val rowFinder get() = this@AppGraph.rowFinder
         override suspend fun madeRow(q: com.prismtv.core.browse.RowQuery): List<Title> =
             if (sampleTitles) (0 until 12).map { SampleFeed.title(it) } else sourceRows?.custom(q).orEmpty()
@@ -1278,8 +1282,9 @@ class AppGraph(
         api = phoneApi,
         changed = {
             background {
-                phoneRunning = phoneHost.running
+                // the code page first: whoever waits on the switch finds the page with the address on it
                 phone.refresh()
+                phoneRunning = phoneHost.running
             }
         },
     )
@@ -3156,6 +3161,14 @@ class AppGraph(
             weatherMenu()
             true
         }
+        "diagnostics" -> {
+            diagnostics()
+            true
+        }
+        "share_log" -> {
+            shareLog()
+            true
+        }
         // a backup is a file kept on the phone and chosen there (a TV box has nowhere handy to keep one)
         "backup", "restore" -> {
             openPhone(withSwitch = false)
@@ -3163,6 +3176,47 @@ class AppGraph(
             true
         }
         else -> false
+    }
+
+    /**
+     * Diagnostics (the add-on's): TMDb, each account that keeps what you watch, and the add-on links typed in (named
+     * when they answer, by host when not), in a wide pop.
+     */
+    fun diagnostics() {
+        show("Checking…")
+        background {
+            val lines = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val tmdbState = when (runCatching { tmdb?.check() ?: TmdbTrouble.OFFLINE }.getOrDefault(TmdbTrouble.OFFLINE)) {
+                    null -> "OK"
+                    TmdbTrouble.KEY_REFUSED -> "key refused"
+                    TmdbTrouble.NO_KEY -> "no key yet"
+                    TmdbTrouble.OFFLINE -> "no answer (network)"
+                }
+                val trackers = accountsData.sync.rows().map { com.prismtv.core.diag.Diagnostics.Tracker(it.name, it.on, it.main, it.send) }
+                val links = com.prismtv.core.sources.AddonLinks.typed(store[com.prismtv.core.sources.AddonLinks.TYPED])
+                com.prismtv.core.diag.Diagnostics.lines(tmdbState, trackers, links) { link ->
+                    com.prismtv.core.stremio.Addon.load(accountsData.http, link)?.name
+                }
+            }
+            pop.show(listOf(PopRow("Close") {}), heading = "Prism TV diagnostics", note = lines.joinToString("\n"), wide = true)
+        }
+    }
+
+    /** Share the log: the phone app turned on if it is off, then the QR code of the masked log on its server. */
+    fun shareLog() {
+        if (!lock.unlocked) return lock.unlockThen { shareLog() }
+        val wasOff = !store.bool(com.prismtv.tv.phone.PhoneHost.SETTING)
+        if (wasOff) store[com.prismtv.tv.phone.PhoneHost.SETTING] = "true"
+        phoneHost.follow(shown, recheck = true)
+        phoneFrom = Screen.SETTINGS
+        phone.openLog(withSwitch = wasOff)
+        screen = Screen.PHONE
+    }
+
+    /** The app's log (Android keeps this app's own lines), masked with every private setting of this profile. */
+    fun maskedLog(): String {
+        val log = runCatching { platform.appLog() }.getOrNull() ?: return "The log could not be read."
+        return com.prismtv.core.diag.LogMask.page(log, com.prismtv.core.diag.LogMask.secrets(store.values.value))
     }
 
     private fun lookForUpdate(automatic: Boolean): Boolean {

@@ -66,6 +66,9 @@ object AndroidCatalogue {
         TextSize.entries.map { Choice(it.stored, it.title) }, visible = null, listed = false,
     )
 
+    /** Help and diagnostics: the app's own log, not Kodi's. */
+    private const val HELP_HELP = "Test the connections, or share Prism TV’s log with private parts masked."
+
     /** Help lines that say something else on Android (Kodi reloads its skin for these; Android does not). */
     private val ANDROID_HELP = mapOf(
         "textsize" to "Makes the text in Prism TV smaller or larger, like Text Size on Apple TV.",
@@ -170,7 +173,11 @@ object AndroidCatalogue {
         // Kodi's picture folders are Kodi's own
         is Row.SwitchMenu -> if (row.menu == "photo_sources") row.copy(help = PHOTO_SOURCES_HELP) else row
         // a backup is kept on the phone and chosen there: the box has nowhere handy for a file
-        is Row.SubMenu -> if (row.menu == "backup") row.copy(help = BACKUP_HELP) else row
+        is Row.SubMenu -> when (row.menu) {
+            "backup" -> row.copy(help = BACKUP_HELP)
+            "help" -> row.copy(help = HELP_HELP)
+            else -> row
+        }
         else -> row
     }
 

@@ -85,6 +85,9 @@ interface PhoneTv {
     /** The version installed (written into a backup). */
     val versionName: String
 
+    /** The app's log with its private parts masked (Share the log); blocking. */
+    fun maskedLog(): String = "The log could not be read."
+
     /** Rows from the collections and the person's add-ons, as Edit Home's Add a Row lists them (blocking, network). */
     fun rowChoices(): List<RowChoice> = emptyList()
 
@@ -120,6 +123,8 @@ class PhoneApi(
         if (r.method == "GET") return when (r.route) {
             "", "index.html" -> PhoneAnswer.html(page())
             "backup" -> backup()
+            // the app's log, masked on the box (the add-on's sharelog): the phone saves it or sends it on
+            "log" -> PhoneAnswer(200, "text/plain; charset=utf-8", withContext(Dispatchers.IO) { tv.maskedLog() }.toByteArray(), "prismtv-masked.log")
             "api/keyboard" -> ok(keyboard())
             "api/hubs" -> ok(hubs())
             "api/addable" -> ok(PhoneJson.addable(layout(), r.q("hub"), withContext(Dispatchers.IO) { runCatching { tv.rowChoices() }.getOrDefault(emptyList()) }))

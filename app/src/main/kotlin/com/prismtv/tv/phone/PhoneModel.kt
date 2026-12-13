@@ -30,10 +30,24 @@ class PhoneModel(
 
     private var setup = false
     private var switch = false
+    private var log = false
 
     /** [withSwitch]: from the Control Centre's Phone pill, with Turn Off. */
     fun open(withSwitch: Boolean) {
         setup = false
+        log = false
+        switch = withSwitch
+        at = 0
+        build()
+    }
+
+    /**
+     * Share the log (Settings › System › Help and diagnostics): the QR code of the app's log, masked, on the phone app's
+     * server (the add-on's sharelog.share). [withSwitch]: the phone app was turned on for it (Turn Off is offered).
+     */
+    fun openLog(withSwitch: Boolean) {
+        setup = false
+        log = true
         switch = withSwitch
         at = 0
         build()
@@ -49,6 +63,16 @@ class PhoneModel(
         if (where.isEmpty()) {
             page = SignInPage(HEADING, NOT_RUNNING, buttons = listOf(CardAction("Done") { close() }))
             at = 0
+            return
+        }
+        if (log) {
+            val url = where + "log"
+            val buttons = buildList {
+                add(CardAction("Done") { close() })
+                if (switch) add(CardAction("Turn Off") { turnOff() })
+            }
+            page = SignInPage(LOG_HEADING, LOG_STEPS + url, qr = runCatching { QrCode.of(url) }.getOrNull(), buttons = buttons)
+            at = at.coerceIn(0, buttons.size - 1)
             return
         }
         val link = if (setup) "$where#setup" else where
@@ -92,6 +116,9 @@ class PhoneModel(
             "see your viewing stats. It works while Prism TV is open.\n\nOr open "
         const val SETUP_STEPS = "Scan with a phone on the same Wi-Fi. The phone app opens on its Accounts page: paste your keys " +
             "and links, and tap Sign In for Nuvio, Trakt and Simkl.\n\nOr open "
+        const val LOG_HEADING = "Your log, private parts masked"
+        const val LOG_STEPS = "Scan with a phone on the same Wi-Fi: the log opens with links, keys and places already masked. " +
+            "Save it or send it on from there.\n\nOr open "
         const val NOT_RUNNING = "The phone app isn’t running: the box has no address on a home network (Wi-Fi or Ethernet)."
     }
 }

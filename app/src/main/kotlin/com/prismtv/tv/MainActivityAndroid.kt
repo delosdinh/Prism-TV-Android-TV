@@ -305,6 +305,15 @@ class MainActivity : ComponentActivity() {
             "home" -> graph.goHome()
             "cc" -> graph.openControlCentre()
             "weather" -> graph.openWeather()
+            // Settings › System › Help and diagnostics: Diagnostics' answer, and Share the log's code
+            "diagnostics" -> {
+                graph.openSettings()
+                graph.diagnostics()
+            }
+            "share_log" -> {
+                graph.openSettings()
+                graph.shareLog()
+            }
             "accounts" -> graph.openAccounts()
             "search" -> graph.openSearch()
             "upcoming" -> graph.openUpcoming()
@@ -420,6 +429,15 @@ class MainActivity : ComponentActivity() {
     private inner class AndroidPlatform : Platform {
         override val play: Boolean = BuildConfig.PLAY
         override val h24: Boolean get() = DateFormat.is24HourFormat(this@MainActivity)
+
+        // Android hands an app only its own lines of the log (no permission needed): those still in the box's buffer,
+        // this run's and the runs before it
+        override fun appLog(): String? = runCatching {
+            val p = ProcessBuilder("logcat", "-d", "-v", "threadtime").redirectErrorStream(true).start()
+            val text = p.inputStream.bufferedReader().use { it.readText() }
+            p.waitFor()
+            text
+        }.getOrNull()
         override val engine: Engine get() = this@MainActivity.engine
         override val trailerVideo: com.prismtv.tv.home.TrailerVideo get() = this@MainActivity.trailerVideo
         override val previewVideo: com.prismtv.tv.home.TrailerVideo get() = this@MainActivity.previewVideo

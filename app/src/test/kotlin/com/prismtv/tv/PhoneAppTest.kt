@@ -33,6 +33,8 @@ class PhoneAppTest {
 
         // the tests' own machine stands in for the box's home network
         override fun homeAddress(): InetAddress = InetAddress.getLoopbackAddress()
+
+        override fun appLog(): String = "12-13 10:00 I Prism: asked https://addon.example/abc/manifest.json with my-own-key-123\n"
     }
 
     private val store = SettingsStore(MemoryBackend())
@@ -88,6 +90,29 @@ class PhoneAppTest {
         assertEquals(Screen.CONTROL_CENTRE, graph.screen)
         waitFor { !graph.phoneRunning }
         assertFalse(graph.phoneRunning)
+    }
+
+    @Test
+    fun shareTheLogShowsTheMaskedLogsCodeAndThePhoneGetsItMasked() {
+        store["phone_app"] = "false"
+        store["tmdb_api_key"] = "my-own-key-123"
+        graph.shown(true)
+        graph.openSettings()
+        graph.shareLog()
+        assertEquals("true", store["phone_app"])                 // turned on for it, Turn Off offered
+        waitFor { graph.phoneRunning }
+        graph.phone.refresh()
+        val page = graph.phone.page!!
+        assertEquals("Your log, private parts masked", page.heading)
+        assertTrue(page.steps, page.steps.endsWith("/log"))
+        assertEquals(listOf("Done", "Turn Off"), page.buttons.map { it.label })
+        val log = String(graph.phoneApi.handle(PhoneRequest("GET", "log", emptyMap(), emptyMap(), ByteArray(0))).body)
+        assertTrue(log, log.startsWith("Prism TV: the app's log"))
+        assertFalse(log, "my-own-key-123" in log || "addon.example" in log)
+        graph.onKey(Nav.BACK)
+        assertEquals(Screen.SETTINGS, graph.screen)
+        graph.shown(false)
+        waitFor { !graph.phoneRunning }
     }
 
     @Test
