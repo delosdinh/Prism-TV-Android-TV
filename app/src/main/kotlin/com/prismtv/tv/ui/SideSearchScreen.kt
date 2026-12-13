@@ -298,14 +298,14 @@ private fun SideCap(k: SideKey, focused: Boolean, on: Boolean, kb: SideKeyboardM
     }
 }
 
-/** What was found, three across to the right of the keys, with "Results for" over them; or why there is nothing. */
+/** What was found, three across to the right of the keys, with the skin's "Top Results" over them; or why there is nothing. */
 @Composable
 private fun Results(model: SearchModel, ink: Color, soft: Color) {
     val text = model.side.text
     val results = model.results
     when {
         results.isNotEmpty() -> {
-            PText("Results for “${model.searched.trim()}”", 13.5.sp, FontWeight.Medium, soft, Modifier.offset(RESULTS_X, 22.dp).width(450.dp))
+            PText("Top Results", 13.5.sp, FontWeight.Medium, soft, Modifier.offset(RESULTS_X, 22.dp).width(450.dp))
             val scroll by animateDpAsState(-(RESULT_STEP_Y * model.first), tween(220, easing = CUBIC_OUT), label = "resultsScroll")
             Box(Modifier.offset(RESULTS_X, RESULTS_Y + scroll)) {
                 val from = ((model.first - 1) * 3).coerceAtLeast(0)
@@ -326,6 +326,6 @@ private fun Results(model: SearchModel, ink: Color, soft: Color) {
         text.isNotBlank() && model.trouble == TmdbTrouble.NO_KEY ->
             PText("Add your own TMDb key in Settings › Accounts to search.", 15.sp, FontWeight.Medium, ink, Modifier.offset(RESULTS_X, RESULTS_Y).width(500.dp), maxLines = 2)
         text.isNotBlank() && model.searched == text ->
-            PText("Nothing found for “${model.searched.trim()}”.", 15.sp, FontWeight.Medium, ink, Modifier.offset(RESULTS_X, RESULTS_Y).width(500.dp), maxLines = 2)
+            PText("No results", 15.sp, FontWeight.Medium, ink, Modifier.offset(RESULTS_X, RESULTS_Y).width(500.dp), maxLines = 2)
     }
 }
