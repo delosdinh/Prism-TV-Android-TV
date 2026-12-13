@@ -289,7 +289,20 @@ class AppGraph(
     private fun baseFeed(): Feed = if (sampleTitles) SampleFeed else tmdbFeed ?: SampleFeed
 
     /** A title's age rating for a restricted profile: its own, else looked up once from its details and kept. */
-    private val certs by lazy { TitleCerts(web?.cache ?: com.prismtv.core.net.MemoryCache(), { t -> baseFeed().details(t) }, clockMs) }
+    private val certs by lazy { TitleCerts(web?.cache ?: com.prismtv.core.net.MemoryCache(), ::certOf, clockMs) }
+
+    /** A film's or a show's age rating from TMDb's small answers (not the whole page's details); the made-up titles' own. */
+    private suspend fun certOf(kind: Kind, id: Int): String? {
+        val t = tmdb
+        if (sampleTitles || t == null) return SampleFeed.details(Title(kind, id, "")).cert
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (kind == Kind.MOVIE) t.get("/movie/$id/release_dates", ttlMs = 30L * 86_400_000)?.let {
+                com.prismtv.core.browse.Titles.certMovie(kotlinx.serialization.json.JsonObject(mapOf("release_dates" to it)))
+            } else t.get("/tv/$id/content_ratings", ttlMs = 30L * 86_400_000)?.let {
+                com.prismtv.core.browse.Titles.certTv(kotlinx.serialization.json.JsonObject(mapOf("content_ratings" to it)))
+            }
+        }
+    }
     private val siftedSample by lazy { RestrictedFeed(SampleFeed, { lock.limits }, certs) }
     private val siftedTmdb by lazy { tmdbFeed?.let { RestrictedFeed(it, { lock.limits }, certs) } }
 

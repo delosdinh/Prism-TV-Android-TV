@@ -155,10 +155,16 @@ object Restrictions {
 }
 
 /**
- * A title's age rating: its own (a title page's details carry it), else looked up once from its details (an
- * episode's from its show) and kept for 30 days. Empty when it has none or cannot be had now (asked again later).
+ * A title's age rating: its own (a title page's details carry it), else looked up once ([lookup]: TMDb's small
+ * release dates / content ratings answer; an episode's from its show) and kept for 30 days. Empty when it has none
+ * or cannot be had now (asked again later).
  */
-class TitleCerts(private val cache: Cache, private val details: suspend (Title) -> Title?, private val clockMs: () -> Long) {
+class TitleCerts(
+    private val cache: Cache,
+    /** The rating of a film ([Kind.MOVIE]) or a show ([Kind.TV]) with that TMDb id; null when not answered. Network. */
+    private val lookup: suspend (Kind, Int) -> String?,
+    private val clockMs: () -> Long,
+) {
     suspend fun of(t: Title): String {
         if (t.cert.isNotEmpty()) return t.cert
         if (t.tmdb <= 0 || !Restrictions.rated(t)) return ""
@@ -168,10 +174,9 @@ class TitleCerts(private val cache: Cache, private val details: suspend (Title) 
         return withContext(Dispatchers.IO) {
             val now = clockMs()
             cache.read(key)?.takeIf { it.until > now }?.body ?: run {
-                val full = runCatching { details(Title(kind = kind, tmdb = t.tmdb, title = t.showTitle.ifEmpty { t.title })) }.getOrNull()
-                    ?: return@withContext ""
-                cache.write(key, Kept(full.cert, now + Restrictions.CERT_KEEP_MS))
-                full.cert
+                val found = runCatching { lookup(kind, t.tmdb) }.getOrNull() ?: return@withContext ""
+                cache.write(key, Kept(found, now + Restrictions.CERT_KEEP_MS))
+                found
             }
         }
     }

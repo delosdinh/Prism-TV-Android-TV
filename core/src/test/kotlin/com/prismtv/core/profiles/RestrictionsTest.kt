@@ -87,9 +87,9 @@ class RestrictionsTest {
             override suspend fun search(text: String) = Found(listOf(kids, teen), emptyList(), listOf(Title(Kind.PERSON, 9, "Someone")))
         }
         val asked = mutableListOf<String>()
-        val certs = TitleCerts(MemoryCache(), { t ->
-            asked += "${t.kind.path}:${t.tmdb}"
-            t.copy(cert = if (t.tmdb == 2) "PG-13" else "TV-Y")
+        val certs = TitleCerts(MemoryCache(), { kind, id ->
+            asked += "${kind.path}:$id"
+            if (id == 2) "PG-13" else "TV-Y"
         }, { 1_000L })
         var limits = Limits(pin = "x", on = true, hide = mapOf("addons" to true), maxAge = 7)
         val feed = RestrictedFeed(inner, { limits }, certs)
