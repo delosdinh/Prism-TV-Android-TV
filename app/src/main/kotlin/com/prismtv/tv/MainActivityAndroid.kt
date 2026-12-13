@@ -83,6 +83,8 @@ class MainActivity : ComponentActivity() {
         com.prismtv.tv.music.MusicPlayback.onNext = { graph.music.player.next() }
         com.prismtv.tv.music.MusicPlayback.onPrevious = { graph.music.player.previous() }
         handle(intent, fresh = savedInstanceState == null)
+        // the start-up piece when Prism TV opens fresh (once per run of the app; not over a film it was asked to play)
+        if (savedInstanceState == null && graph.screen != Screen.PLAYER) graph.hello()
         setContent {
             // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)
             val detail = if (BuildConfig.DEBUG) resources.getIdentifier("backdrop_detail", "drawable", packageName) else 0
@@ -162,6 +164,7 @@ class MainActivity : ComponentActivity() {
         com.prismtv.tv.music.MusicPlayback.onPrevious = null
         com.prismtv.tv.music.MusicPlayback.letGo()
         dictation.release()
+        graph.stopSounds()
         exo?.release()
         exo = null
         super.onDestroy()
@@ -408,6 +411,12 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun dictate(on: Boolean, heard: (com.prismtv.tv.keyboard.Heard) -> Unit) = dictation.dictate(on, heard)
+
+        override fun sound(cue: com.prismtv.core.sound.Cue, volume: Float) = (application as PrismTvApp).sounds.play(cue, volume)
+
+        override fun hello(file: String, volume: Float) = (application as PrismTvApp).sounds.hello(file, volume)
+
+        override fun stopHello() = (application as PrismTvApp).sounds.stopHello()
 
         /** A trailer in the box's YouTube app (Trailers from › YouTube app): the TV app first. */
         override fun openYoutube(key: String): Boolean {

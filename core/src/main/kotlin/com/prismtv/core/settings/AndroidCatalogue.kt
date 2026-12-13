@@ -27,6 +27,7 @@ object AndroidCatalogue {
         "kodi:ActivateWindow(settings)",
         "kodi:ActivateWindow(addonbrowser)",
         "kodi:ActivateWindow(Weather)",
+        "sound_set",                    // other sound sets are Kodi add-ons: the app has Prism TV's own (or none)
     )
 
     /** Groups left out on Android. */
@@ -38,7 +39,7 @@ object AndroidCatalogue {
      * Hubs left out on Android: YouTube (Trung, 9 Dec 2026: "i don't think youtube is necessary") and Add-ons (rows
      * from other Kodi add-ons; Kodi only).
      */
-    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi")
+    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot")
 
     /**
      * Settings left out for now: Inter is the only font until the owner's own font files can be loaded; YouTube's
@@ -88,6 +89,12 @@ object AndroidCatalogue {
             "ABC: the letters in alphabetical order down the left, six across, with suggestions, auto-correction and a microphone key, and what you search for beside it; every edge wraps round. Android’s keyboard: the box’s own keyboard, as for names, links and passwords.",
             "abc", listOf(Choice("abc", "ABC, down the side"), Choice("qwerty", "Android’s keyboard")),
             null, true,
+        ),
+        // the sounds' volume is heard at once on Android (Kodi took it as Settings closed)
+        Row.Number(
+            "snd_volume", "Sound volume",
+            "How loud the interface sounds are, from 10 to 100. Films, shows and music keep their own volume.",
+            100, 10, 10, 100, Visible.All(listOf(Cond("snd_on", "true", false))), true,
         ),
         // the app reads no lyrics out of the song's own file (Kodi did): lyrics come from LRCLIB or not at all
         Row.Pick(

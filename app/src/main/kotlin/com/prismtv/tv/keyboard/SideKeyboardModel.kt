@@ -1,5 +1,6 @@
 package com.prismtv.tv.keyboard
 
+import com.prismtv.core.sound.Cue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -283,7 +284,19 @@ class SideKeyboardModel(
         return true
     }
 
+    /** Where a key's own sound goes (the launcher's keyboard sounds). */
+    var sound: (Cue) -> Unit = {}
+
     private fun press(key: SideKey, now: Long) {
+        sound(
+            when (key.kind) {
+                SideKind.CHAR, SideKind.SPACE -> Cue.Key
+                SideKind.DELETE -> Cue.Delete
+                SideKind.CLEAR -> Cue.Clear
+                SideKind.ABC, SideKind.NUMBERS, SideKind.SYMBOLS -> Cue.Toggle
+                SideKind.MIC, SideKind.SEARCH -> Cue.Click
+            },
+        )
         when (key.kind) {
             SideKind.CHAR -> type(if (shift || capsLock) key.label.uppercase() else key.label)
             SideKind.ABC -> if (layer != SideGrid.LETTERS) {

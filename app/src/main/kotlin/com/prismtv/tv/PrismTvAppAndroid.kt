@@ -25,12 +25,16 @@ class PrismTvApp : Application() {
     lateinit var pictures: WebPictures
         private set
 
+    /** The interface sounds, loaded once for the app's life. */
+    val sounds by lazy { com.prismtv.tv.sound.UiSounds(this) }
+
     override fun onCreate() {
         super.onCreate()
         store = SettingsStore(PrefsBackend(this))
         val answers = DiskCache(File(cacheDir, "answers"))
         web = Web(UrlHttp(), LayeredCache(MemoryCache(), answers))
         pictures = WebPictures(this)
+        sounds.hashCode()  // loaded now, so the first move is heard
         // answers gone stale over a week ago go, and the whole stays under 40 MB
         thread(name = "tidy", isDaemon = true) { runCatching { answers.tidy(System.currentTimeMillis(), 7L * 24 * 3_600_000, 40L * 1024 * 1024) } }
     }

@@ -1,5 +1,6 @@
 package com.prismtv.tv.keyboard
 
+import com.prismtv.core.sound.Cue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,9 @@ data class TextAsk(
 class KeyboardModel(private val motion: FocusMotion) {
     /** Android's keyboard types (shown by MainActivity's text box); Prism TV's own keys are not drawn. */
     var system by mutableStateOf(false)
+
+    /** Where a key's own sound goes (typing, delete, clear, shift and 123: the launcher's keyboard sounds). */
+    var sound: (Cue) -> Unit = {}
 
     /** Counts the asks to show Android's keyboard again (OK on the field once it was put away). */
     var showAgain by mutableIntStateOf(0)
@@ -159,6 +163,15 @@ class KeyboardModel(private val motion: FocusMotion) {
     }
 
     private fun press(k: Key) {
+        sound(
+            when (k.kind) {
+                KeyKind.CHAR, KeyKind.SPACE -> Cue.Key
+                KeyKind.DELETE -> Cue.Delete
+                KeyKind.CLEAR -> Cue.Clear
+                KeyKind.SHIFT, KeyKind.LAYER -> Cue.Toggle
+                KeyKind.DONE -> Cue.Click
+            },
+        )
         when (k.kind) {
             KeyKind.CHAR -> {
                 text += shown(k)

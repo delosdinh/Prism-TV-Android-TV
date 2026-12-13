@@ -112,6 +112,11 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
+    // The interface sounds are lossless FLAC. SoundPool opens them straight from the APK, which only works for files
+    // stored uncompressed (FLAC isn't on the build's own list): the launcher's set-up.
+    androidResources {
+        noCompress += "flac"
+    }
 }
 
 // Robolectric's Android jars come through Gradle (and its cache), not fetched while tests run: Maven Central

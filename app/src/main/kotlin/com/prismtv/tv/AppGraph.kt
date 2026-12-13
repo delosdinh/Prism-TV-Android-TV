@@ -15,6 +15,8 @@ import com.prismtv.core.net.Cache
 import com.prismtv.core.net.Http
 import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsStore
+import com.prismtv.core.sound.Cue
+import com.prismtv.core.sound.Sounds
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.core.accounts.Accounts
 import com.prismtv.core.accounts.Keep
@@ -71,7 +73,10 @@ import com.prismtv.tv.menu.PopMenuModel
 import com.prismtv.tv.menu.PopRow
 import com.prismtv.core.browse.Link
 import com.prismtv.core.net.str
+import com.prismtv.tv.home.HomeArea
 import com.prismtv.tv.home.HomeModel
+import com.prismtv.tv.music.MusicModel
+import com.prismtv.tv.title.TitlePart
 import com.prismtv.tv.looks.LooksModel
 import com.prismtv.tv.samples.SamplesModel
 import com.prismtv.tv.settings.SettingsModel
@@ -130,6 +135,15 @@ interface Platform : ControlCentreModel.Asks {
     fun dictate(on: Boolean, heard: (com.prismtv.tv.keyboard.Heard) -> Unit) {
         if (on) heard(com.prismtv.tv.keyboard.Heard.Failed("Voice typing isn’t available on this box."))
     }
+
+    /** Plays an interface sound (Prism TV Originals) at [volume] (0..1). None in tests. */
+    fun sound(cue: com.prismtv.core.sound.Cue, volume: Float) = Unit
+
+    /** Plays the start-up piece [file] (res/raw) at [volume], once. */
+    fun hello(file: String, volume: Float) = Unit
+
+    /** Stops the start-up piece (a film, a trailer or music begins). */
+    fun stopHello() = Unit
 
     /**
      * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
@@ -867,7 +881,7 @@ class AppGraph(
             }
             playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
             screen = Screen.PLAYER
-            music.stopForVideo()
+            quietForVideo()
             player.startTrailer(PlayItem(title.copy(progress = 0, subtitle = "", hide = null)), url)
         }
     }
@@ -886,7 +900,7 @@ class AppGraph(
     fun playYoutube(key: String, name: String) {
         if (screen != Screen.YOUTUBE) youtubeFrom = screen
         if (youtube.open(key, name)) {
-            music.stopForVideo()
+            quietForVideo()
             screen = Screen.YOUTUBE
         } else {
             show("No trailer found.")
@@ -1340,7 +1354,7 @@ class AppGraph(
         val from = if (screen == Screen.PLAYER) playerFrom else screen
         // the skin's loading page while the add-ons are asked (Back there goes back to the page)
         playerFrom = from
-        music.stopForVideo()
+        quietForVideo()
         player.finding(p)
         screen = Screen.PLAYER
         worker.launch {
@@ -1379,7 +1393,7 @@ class AppGraph(
         playerFrom = from
         // the player's screen first: a source that fails at once goes straight back to the list
         screen = Screen.PLAYER
-        music.stopForVideo()
+        quietForVideo()
         player.start(p, list, at, fallBack)
     }
 
@@ -1479,12 +1493,127 @@ class AppGraph(
         }
     }
 
+    /** A film or trailer begins: the music and the start-up piece stop. */
+    private fun quietForVideo() {
+        music.stopForVideo()
+        platform.stopHello()
+    }
+
     fun show(text: String) {
         notice = text
         noticeTick++
+        cue(Cue.Notify)
+    }
+
+    // ---------------------------------------------------------------- sounds (the launcher's way)
+
+    /** The cue chosen by whatever handled the key being pressed; else [onKey] infers one. */
+    private var keyCue: Cue? = null
+    private var inKey = false
+    private var lastTickAt = 0L
+
+    /**
+     * Plays [c] now (Settings › Sounds decides whether and how loud), or, while a key is being handled, in place of
+     * the sound that key would make. Silent while a video plays (Kodi's own "only when playback is stopped").
+     */
+    fun cue(c: Cue) {
+        if (inKey) {
+            keyCue = c
+            return
+        }
+        if (videoUp()) return
+        val read = store.reader()
+        val chosen = Sounds.pick(c, read) ?: return
+        if (chosen.isFocus) {
+            val now = FocusMotion.now()
+            if (now - lastTickAt < Sounds.FOCUS_GAP_MS) return
+            lastTickAt = now
+        }
+        platform.sound(chosen, Sounds.volume(chosen, read))
+    }
+
+    private fun videoUp(): Boolean = screen == Screen.PLAYER || screen == Screen.YOUTUBE || (screen == Screen.PARTY && player.item != null)
+
+    /** What is on the screen: a different one after a key is a page or a layer that opened or closed. */
+    private fun surface(): List<Any?> = listOf(screen, pop.isOpen, keyboard.isOpen, offer != null, settings.onSections, search.sideMode && search.side.accents != null)
+
+    /** Where the focus is on screens whose models tell [motion] nothing (a change after an arrow is a move). */
+    private fun focusSig(): List<Any?> = when (screen) {
+        Screen.SETTINGS -> listOf(settings.tab, settings.onSections, settings.listAt, settings.stepAt)
+        Screen.MUSIC -> with(music.page) { listOf(area, railAt, rowAt, cardAt[rowAt], gridAt) }
+        Screen.ALBUM -> with(music.album) { listOf(focus, at) }
+        Screen.NOW_PLAYING -> with(music.nowPlaying) { listOf(mode, focus, listAt) }
+        Screen.PARTY -> listOf(party.which, party.at)
+        else -> emptyList()
+    }
+
+    /** The sound for a move, by what has the focus (the skin's sound windows; the launcher's focusCue). */
+    private fun focusCue(): Cue = when {
+        keyboard.isOpen -> Cue.FocusKey
+        pop.isOpen -> Cue.FocusSmall
+        else -> when (screen) {
+            Screen.HOME -> when (home.area) {
+                HomeArea.BAR -> Cue.FocusApp
+                HomeArea.CAPSULE -> Cue.FocusSmall
+                HomeArea.SPOTLIGHT, HomeArea.ROWS -> Cue.FocusLarge
+            }
+            Screen.SEARCH -> when {
+                search.inResults -> Cue.FocusLarge
+                search.sideMode && search.side.row >= 0 -> Cue.FocusKey
+                !search.sideMode && !search.keys.system && search.suggestAt < 0 -> Cue.FocusKey
+                else -> Cue.FocusSmall
+            }
+            Screen.FOLDER -> if (folder.onTabs) Cue.FocusSmall else Cue.FocusLarge
+            Screen.TITLE -> when (title.part) {
+                TitlePart.EPISODES, TitlePart.CAST, TitlePart.MORE -> Cue.FocusLarge
+                else -> Cue.FocusSmall
+            }
+            Screen.MUSIC -> when (music.page.area) {
+                MusicModel.Area.RAIL -> Cue.FocusApp
+                MusicModel.Area.SEARCH -> Cue.FocusSmall
+                MusicModel.Area.ROWS, MusicModel.Area.GRID -> Cue.FocusLarge
+            }
+            Screen.ALBUM, Screen.UPCOMING -> Cue.FocusLarge
+            else -> Cue.FocusSmall
+        }
+    }
+
+    /**
+     * The sound a key made, when what handled it chose none (the launcher's onKey): the Control Centre unfolds and
+     * folds with its own; a setting that changed toggles; OK clicks, Back goes back; an arrow that opened something
+     * opens, and one that moved the focus ticks by what is in focus now.
+     */
+    private fun inferredCue(k: Nav, used: Boolean, before: List<Any?>, screenBefore: Screen, tick: Int, sig: List<Any?>, values: Map<String, String>): Cue? {
+        val opened = surface() != before
+        val moved = (motion.tick != tick && !motion.edge) || focusSig() != sig
+        val arrow = k == Nav.UP || k == Nav.DOWN || k == Nav.LEFT || k == Nav.RIGHT
+        return when {
+            screen == Screen.CONTROL_CENTRE && screenBefore != Screen.CONTROL_CENTRE -> Cue.RevealRight
+            screenBefore == Screen.CONTROL_CENTRE && screen != Screen.CONTROL_CENTRE && k == Nav.BACK -> Cue.HideRight
+            store.values.value !== values && (k == Nav.OK || arrow) &&
+                (screenBefore == Screen.SETTINGS || screenBefore == Screen.CONTROL_CENTRE) -> Cue.Toggle
+            k == Nav.OK -> if (used) Cue.Click else null
+            k == Nav.BACK -> if (used) Cue.Back else null
+            opened -> Cue.Open
+            arrow && moved -> focusCue()
+            else -> null
+        }
+    }
+
+    /** The page goes away: the start-up piece stops with it. */
+    fun stopSounds() = platform.stopHello()
+
+    /** The start-up piece, once, when Prism TV opens fresh (Settings › Sounds › Start-up sound). */
+    fun hello() {
+        val read = store.reader()
+        val file = Sounds.hello(read) ?: return
+        platform.hello(file, Sounds.level(read))
     }
 
     init {
+        keyboard.sound = ::cue
+        search.keys.sound = ::cue
+        search.side.sound = ::cue
         lastFeedStamp = feedStamp()
         // After an update, say once which app it was: both apps are called Prism TV, and Android closes an app
         // that updates itself, which leaves the launcher on the screen (Trung, 9 Dec 2026: "the current update
@@ -1532,11 +1661,26 @@ class AppGraph(
             }
             return true
         }
-        val used = when {
-            keyboard.isOpen -> keyboard.onKey(k)
-            pop.isOpen -> pop.onKey(k)
-            else -> onScreenKey(k)
+        val before = surface()
+        val screenBefore = screen
+        val tick = motion.tick
+        val sig = focusSig()
+        val values = store.values.value
+        keyCue = null
+        inKey = true
+        val used = try {
+            when {
+                keyboard.isOpen -> keyboard.onKey(k)
+                pop.isOpen -> pop.onKey(k)
+                else -> onScreenKey(k)
+            }
+        } finally {
+            inKey = false
         }
+        val sound = keyCue ?: inferredCue(k, used, before, screenBefore, tick, sig, values)
+        keyCue = null
+        sound?.let(::cue)
+        if (music.player.playing) platform.stopHello()
         // a setting may have changed: the look follows at once (a LookState equal to the last changes nothing)
         settingsChanged()
         settings.notice?.let {
