@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,13 +70,22 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
             }
             val cc = graph.screen == Screen.CONTROL_CENTRE
             // The Control Centre, the keyboard, the notice and the pop-up see the page really behind them, blurred.
+            // a film playing on behind the pages (Back from the player): its surface under everything, Home see-through
+            // over it where its picture was (the skin's videowindow); glass over it is tinted only
+            val filmBehind = graph.filmBehind
+            SideEffect {
+                home.overVideo = filmBehind
+                scene.overVideo = filmBehind
+            }
             Box(Modifier.fillMaxSize()) {
+                if (filmBehind) LocalEnv.current.videoBehind(Modifier.fillMaxSize())
                 CompositionLocalProvider(LocalHomeScene provides if (sceneWanted) scene else null) {
                 GlassOver(
                     open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null || graph.pop.isOpen,
+                    overVideo = filmBehind,
                     page = {
                         Box(if (sceneWanted) Modifier.fillMaxSize().backdropSource(scene) else Modifier.fillMaxSize()) {
-                            HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc, party = graph.party.room?.members?.size ?: 0, trailer = graph.homeTrailer, avatar = graph.profiles.avatar, who = graph.profiles.active.shownName, weather = graph.weatherNow, fahrenheit = graph.fahrenheit, alerts = graph.alertsShown.size)
+                            HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc, party = graph.party.room?.members?.size ?: 0, trailer = graph.homeTrailer, avatar = graph.profiles.avatar, who = graph.profiles.active.shownName, weather = graph.weatherNow, fahrenheit = graph.fahrenheit, alerts = graph.alertsShown.size, filmBehind = filmBehind)
                         }
                         AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                             SettingsScreen(graph.settings, home)

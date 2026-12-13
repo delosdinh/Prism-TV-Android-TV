@@ -23,6 +23,8 @@ class Env(
     val pictures: PictureSource = AppPictures(backdrops),
     /** The video's surface (the box's player draws on it); nothing in tests and on the desktop. */
     val video: @Composable (Modifier) -> Unit = {},
+    /** The same film's surface behind the pages while browsing, grown to fill the screen; nothing in tests. */
+    val videoBehind: @Composable (Modifier) -> Unit = {},
     /** YouTube's own player for a trailer (the box's WebView); nothing in tests and on the desktop. */
     val youtube: @Composable (YoutubeModel, Modifier) -> Unit = { _, _ -> },
     /** Home's trailer, behind the page (the box's small player); nothing in tests and on the desktop. */

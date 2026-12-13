@@ -140,6 +140,8 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 fun HomeScreen(
     model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null,
     avatar: String = "", who: String = "", weather: Weather? = null, fahrenheit: Boolean = false, alerts: Int = 0,
+    /** A film plays on behind Home (Back from the player): it shows where the picture was, under the shades. */
+    filmBehind: Boolean = false,
 ) {
     val env = LocalEnv.current
     val look = LocalLook.current
@@ -164,7 +166,7 @@ fun HomeScreen(
     if (wanted != null) picture = wanted else if (model.backdrop == null) picture = null
     // the trailer (the skin's PTTrailerLive / PTTrailerIdle): the picture fades into it once it plays, and the page
     // fades away (1.2 s) when it goes full screen
-    val pictureShown by animateFloatAsState(if (trailer?.live == true) 0f else 1f, tween(600), label = "trailerLive")
+    val pictureShown by animateFloatAsState(if (trailer?.live == true || filmBehind) 0f else 1f, tween(if (filmBehind) 1 else 600), label = "trailerLive")
     val pageShown by animateFloatAsState(if (trailer?.going == true) 0f else 1f, tween(1200), label = "trailerGoing")
     Box(Modifier.fillMaxSize()) {
         if (trailer?.shown == true) {

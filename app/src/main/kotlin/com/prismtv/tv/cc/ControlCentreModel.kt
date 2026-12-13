@@ -69,7 +69,7 @@ enum class CcItem {
 /** A notification's row: "Show  ·  S1 E2", when (Today, Out now, Sat 19 Dec), its picture; [key] says which. */
 data class CcNote(val key: String, val title: String, val whenText: String, val picture: String)
 
-/** What the Control Centre's Now Playing card shows and does: the music playing (the app has no video under it). */
+/** What the Control Centre's Now Playing card shows and does: the music playing, or a film playing on behind the pages. */
 interface CcNowPlaying {
     /** The song playing; null: nothing plays and no card shows. */
     val song: MusicItem?
@@ -83,6 +83,9 @@ interface CcNowPlaying {
 
     /** OK on the cover: the Control Centre closes and Now Playing opens. */
     fun open()
+
+    /** A film or an episode plays behind the pages (not a song): the side buttons go back and forward 10 seconds. */
+    val film: Boolean get() = false
 }
 
 /**

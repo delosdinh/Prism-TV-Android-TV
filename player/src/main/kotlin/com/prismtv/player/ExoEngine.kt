@@ -377,28 +377,41 @@ class ExoEngine(private val context: Context) : Engine {
      * scope film keeps its bars; nothing is stretched), the subtitles at the foot of the picture, as Kodi's "bottom of
      * the video".
      */
-    fun videoView(context: Context): View {
+    fun videoView(context: Context, behind: Boolean = false): View {
         val outer = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
-        val box = AspectRatioFrameLayout(context).apply { setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+        // [behind]: behind the pages while browsing, grown to fill the screen with no bars and no subtitles (the skin's
+        // videowindow on Home)
+        val box = AspectRatioFrameLayout(context).apply {
+            setResizeMode(if (behind) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT)
+        }
         val view = SurfaceView(context)
-        val subs = SubtitleView(context)
+        val subs = SubtitleView(context).apply { if (behind) visibility = View.GONE }
         val fill = ViewGroup.LayoutParams.MATCH_PARENT
         box.addView(view, FrameLayout.LayoutParams(fill, fill))
         box.addView(subs, FrameLayout.LayoutParams(fill, fill))
         outer.addView(box, FrameLayout.LayoutParams(fill, fill, Gravity.CENTER))
         frame = box
         subtitleView = subs
+        shownIn = outer
         if (aspect > 0f) box.setAspectRatio(aspect)
         style(subs, current.subtitleStyle)
         attach(view)
         return outer
     }
 
-    /** The player screen went: the surface and the subtitles let go. */
-    fun detachVideo() {
+    /** The view [videoView] made last: the one the video is drawn in now. */
+    private var shownIn: View? = null
+
+    /**
+     * [view] (one [videoView] made) went: the surface and the subtitles let go, unless the video has moved on to a newer
+     * view already (full screen and behind the pages swap views; the new one is made before the old one goes).
+     */
+    fun detachVideo(view: View? = null) {
+        if (view != null && view !== shownIn) return
         attach(null)
         subtitleView = null
         frame = null
+        shownIn = null
     }
 
     /** Settings › Playback › Subtitle style on the subtitles drawn. */

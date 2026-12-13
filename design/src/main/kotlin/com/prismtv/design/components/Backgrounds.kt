@@ -79,7 +79,8 @@ fun SettingsBackdrop(p: PrismPalette, level: SettingsBackground, home: Backdrop?
     val scene = if (LocalLook.current.choices.launcher(DesignChoice.SETTINGS_BACKDROP)) LocalHomeScene.current else null
     Canvas(modifier) {
         val b = scene ?: home
-        if (level == SettingsBackground.PLAIN || b == null || !b.hasPicture) {
+        // (a film playing under the page can't be read back to frost: the plain background then)
+        if (level == SettingsBackground.PLAIN || b == null || !b.hasPicture || b.overVideo) {
             plainBackground(p)
             return@Canvas
         }

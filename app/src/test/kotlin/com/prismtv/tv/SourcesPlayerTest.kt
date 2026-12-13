@@ -245,4 +245,74 @@ class SourcesPlayerTest {
         assertEquals(2, graph.sources.at)
         assertEquals(600_000L, graph.progress.resumeAt(SampleSources.item.playing))
     }
+    @Test
+    fun backWhilePlayingBrowsesHomeWithTheFilmPlayingBehind() {
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        val p = graph.player
+        engine.positionMs = 600_000
+        // Back hides the controls when they are up, then goes Home with the film playing on (Kodi's Back from a film)
+        if (p.controls) keys(Nav.BACK)
+        keys(Nav.BACK)
+        assertEquals(Screen.HOME, graph.screen)
+        assertTrue(graph.filmBehind)
+        assertTrue(engine.isPlaying)
+        assertEquals(0, engine.stopped)
+        // the remote's Play / Pause is the film's from the pages
+        keys(Nav.PLAY_PAUSE)
+        assertFalse(engine.isPlaying)
+        keys(Nav.PLAY_PAUSE)
+        assertTrue(engine.isPlaying)
+        // the Control Centre's Now Playing card is the film's: Back and Forward 10 seconds, OK on the picture = full screen
+        graph.openControlCentre(com.prismtv.tv.cc.CcItem.NP_PREV)
+        val card = graph.cc.nowPlaying!!
+        assertTrue(card.film)
+        assertEquals(p.item!!.heading, card.song!!.title)
+        keys(Nav.OK)
+        assertEquals(590_000L, engine.positionMs)
+        card.open()
+        assertEquals(Screen.PLAYER, graph.screen)
+        assertFalse(graph.filmBehind)
+        assertTrue(p.controls)
+        // paused, Back still stops it and goes back to the list
+        keys(Nav.PLAY_PAUSE, Nav.BACK)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertNull(p.item)
+        assertEquals(1, engine.stopped)
+    }
+
+    @Test
+    fun stoppedBehindThePagesThePageStaysAndTheSettingTurnsItOff() {
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        val p = graph.player
+        if (p.controls) keys(Nav.BACK)
+        keys(Nav.BACK)
+        assertTrue(graph.filmBehind)
+        // another film started from the pages: the one behind stops first, its place kept
+        engine.positionMs = 900_000
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        assertEquals(1, engine.stopped)
+        assertEquals(900_000L, graph.progress.resumeAt(SampleSources.item.playing))
+        assertEquals(Screen.PLAYER, graph.screen)
+        assertFalse(graph.filmBehind)
+        if (p.controls) keys(Nav.BACK)
+        keys(Nav.BACK)
+        assertTrue(graph.filmBehind)
+        // Stop on the Control Centre's card: the film ends, Home stays
+        graph.openControlCentre(com.prismtv.tv.cc.CcItem.NP_STOP)
+        keys(Nav.OK)
+        assertNull(p.item)
+        assertFalse(graph.filmBehind)
+        assertTrue(graph.screen == Screen.HOME || graph.screen == Screen.CONTROL_CENTRE)
+        // Settings › Playback › Browse while playing off: Back stops, as before
+        graph.store[com.prismtv.core.settings.AndroidCatalogue.BACK_BROWSE] = "false"
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        if (p.controls) keys(Nav.BACK)
+        keys(Nav.BACK)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertNull(p.item)
+    }
 }

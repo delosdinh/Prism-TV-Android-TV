@@ -2219,6 +2219,32 @@ class AppGraph(
     /** Where Back from the player goes: the source list, or the title's page (Play the first source). */
     private var playerFrom = Screen.TITLE
 
+    /** Back was pressed in a playing film: it plays on behind the pages (until it ends, stops or comes back in front). */
+    private var behind by mutableStateOf(false)
+
+    /**
+     * A film plays on behind the pages (Back from the player while it played; Trung, 13 Dec 2026: "it still plays in
+     * the backdrop and you can browse the hub"): Home shows it where its picture was, as the skin's videowindow.
+     */
+    val filmBehind: Boolean get() = behind && player.item != null && screen != Screen.PLAYER
+
+    /** Settings › Playback › Back during a film: browse with it playing (on), or stop it (off). */
+    private fun browseWhilePlaying(): Boolean {
+        if (store[AndroidCatalogue.BACK_BROWSE] == "false") return false
+        behind = true
+        leaving()
+        screen = Screen.HOME
+        return true
+    }
+
+    /** The film back in front, full screen (Now Playing's card in the Control Centre). */
+    fun backToFilm() {
+        if (player.item == null) return
+        behind = false
+        screen = Screen.PLAYER
+        player.backInFront()
+    }
+
     val player: PlayerModel = PlayerModel(
         worker,
         engine = { sampleEngine ?: platform.engine },
@@ -2231,9 +2257,15 @@ class AppGraph(
         },
         close = {
             sampleEngine = null
-            screen = playerFrom
-            // Recently Watched has the channel first now
-            if (playerFrom == Screen.LIVE) live.returned()
+            if (behind && screen != Screen.PLAYER) {
+                // it ended or stopped behind the pages: the page in front stays
+                behind = false
+            } else {
+                behind = false
+                screen = playerFrom
+                // Recently Watched has the channel first now
+                if (playerFrom == Screen.LIVE) live.returned()
+            }
         },
         clock = clockMs,
         played = ::rememberSource,
@@ -2272,6 +2304,7 @@ class AppGraph(
         events = { party.event(it) },
         party = { party.people },
         watchParty = { party.start() },
+        browse = ::browseWhilePlaying,
         toServer = { ref, what, at, length, paused ->
             val took = mediaServers.report(ref, what, at, length, paused)
             if (what == "stop") {
@@ -2499,6 +2532,9 @@ class AppGraph(
     }
 
     private fun startPlaying(p: PlayItem, list: List<Source>, at: Int, fallBack: Boolean, from: Screen) {
+        // a film playing on behind the pages stops first, its place kept (and the accounts told)
+        if (filmBehind) player.stopAndClose(keepPlace = true, leave = false)
+        behind = false
         playerFrom = from
         // the player's screen first: a source that fails at once goes straight back to the list
         screen = Screen.PLAYER
@@ -2554,16 +2590,22 @@ class AppGraph(
         watchParty = { party.join(done = { if (screen == Screen.CONTROL_CENTRE) screen = Screen.HOME }) },
         partyLine = { party.pillLine },
         refreshRows = ::refreshRows,
+        // Now Playing's card: the music, or a film playing on behind the pages (the skin's card shows both: its poster,
+        // Back 10 / Play / Stop / Forward 10; OK on the picture = the player full screen)
         music = object : com.prismtv.tv.cc.CcNowPlaying {
-            override val song get() = music.player.now
-            override val playing get() = music.player.playing || music.player.loading
-            override val positionMs get() = music.player.positionMs
-            override val durationMs get() = music.player.durationMs
-            override fun previous() = music.player.previous()
-            override fun toggle() = music.player.toggle()
-            override fun stop() = music.player.stop()
-            override fun next() = music.player.next()
+            override val film get() = filmBehind
+            override val song get() = if (filmBehind) player.item?.let { p ->
+                com.prismtv.core.music.MusicItem("film", com.prismtv.core.music.MusicKind.TRACK, "${p.title.tmdb}:${p.season}:${p.episode}", title = p.heading, artist = p.line, art = p.title.poster)
+            } else music.player.now
+            override val playing get() = if (filmBehind) player.playing || player.buffering else music.player.playing || music.player.loading
+            override val positionMs get() = if (filmBehind) player.positionMs else music.player.positionMs
+            override val durationMs get() = if (filmBehind) player.durationMs else music.player.durationMs
+            override fun previous() = if (filmBehind) player.nudge(back = true) else music.player.previous()
+            override fun toggle() = if (filmBehind) player.togglePlay() else music.player.toggle()
+            override fun stop() = if (filmBehind) player.stopAndClose(keepPlace = true) else music.player.stop()
+            override fun next() = if (filmBehind) player.nudge(back = false) else music.player.next()
             override fun open() {
+                if (filmBehind) return backToFilm()
                 screen = Screen.HOME
                 music.openNowPlaying()
             }
@@ -3064,6 +3106,11 @@ class AppGraph(
                 // the whole synopsis: OK or Back closes it (FullTextWindow), nothing else goes past it
                 fullText != null -> {
                     if (k == Nav.OK || k == Nav.BACK || k == Nav.MENU) fullText = null
+                    true
+                }
+                // a film playing on behind the pages: Play / Pause is its (Kodi's)
+                k == Nav.PLAY_PAUSE && filmBehind -> {
+                    player.togglePlay()
                     true
                 }
                 else -> onScreenKey(k)

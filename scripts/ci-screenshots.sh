@@ -590,6 +590,15 @@ shot "player-sources-down"
 player --es prism.set.appearance light --es prism.at 600
 again --es prism.keys up,right,right,right,right,right,right,right,ok
 shot "player-sources-light"
+# Back during a film (his ask of 13 Dec 2026): Home with the film playing on behind it (CI has no video: black under
+# Home's shades), then the Control Centre's Now Playing card for the film (Back 10 / Play / Stop / Forward 10)
+player --es prism.at 600
+again --es prism.keys back,back
+sleep 1
+shot "home-film-behind"
+again --es prism.action cc
+sleep 1
+shot "cc-film-playing"
 player --es prism.at 70
 sleep 1
 shot "player-skip"

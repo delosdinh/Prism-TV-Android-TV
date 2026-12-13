@@ -106,6 +106,11 @@ class PlayerModel(
     /** The Watch Party button: a party with what plays, or the party's page. */
     private val watchParty: () -> Unit = {},
     /**
+     * Back while the film plays with its controls hidden: Home with the film playing on behind it (Kodi's Back from a
+     * film; Trung, 13 Dec 2026). False: Back stops as before.
+     */
+    private val browse: () -> Boolean = { false },
+    /**
      * A media server's card (the Servers hub): where it plays goes back to its server instead of the accounts ("start",
      * "progress" every ten seconds, "pause", "stop"; the place and the length in ms, paused). Off the main thread.
      */
@@ -716,6 +721,11 @@ class PlayerModel(
                     controlsUntil = 0
                     return true
                 }
+                // playing on behind the pages (paused, Back still stops: the place is kept)
+                playing && started && !isTrailer && browse() -> {
+                    closeButtons()
+                    return true
+                }
                 else -> {
                     stopAndClose(keepPlace = true)
                     return true
@@ -971,6 +981,20 @@ class PlayerModel(
         nextUp = null
         closeButtons()
         if (leave) close()
+    }
+
+    /** Play / Pause from the pages while the film plays on behind them. */
+    fun togglePlay() {
+        if (item != null) toggle(engine())
+    }
+
+    /** Back or Forward 10 seconds from the Control Centre's Now Playing card while the film plays behind the pages. */
+    fun nudge(back: Boolean) = seekBy(engine(), if (back) -SEEK_MS else SEEK_MS)
+
+    /** Back to full screen from the pages: the controls show for a moment. */
+    fun backInFront() {
+        closeButtons()
+        show()
     }
 
     /** The app went to the background: pause, and keep the place. */

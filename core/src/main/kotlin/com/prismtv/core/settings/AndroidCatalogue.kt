@@ -325,6 +325,19 @@ object AndroidCatalogue {
         Group("Buffer", BUFFER_ROWS),
     )
 
+    /**
+     * Back while a film plays (Trung, 13 Dec 2026: "browse whilst playing like hitting the back icon, it still plays in
+     * the backdrop and you can browse the hub"): Home comes up with the film playing behind it. Kodi's skin did the
+     * same (the film behind Home, its Now Playing card in the Control Centre).
+     */
+    const val BACK_BROWSE = "back_browse"
+
+    private val BACK_ROW = Row.Toggle(
+        BACK_BROWSE, "Browse while playing",
+        "Back during a film or an episode goes to Home with it still playing behind the pages, its sound on. Play/Pause works from there, and Now Playing in the Control Centre brings it back to full screen. Back while it is paused stops it. Off: Back stops it.",
+        true, null, true,
+    )
+
     /** The player's own rows, after "Languages and subtitles" on the Playback page. */
     private val PLAYER_ROWS: List<Row.Stored> = PLAYER_GROUPS.flatMap { g -> g.rows.filterIsInstance<Row.Stored>() }
 
@@ -369,7 +382,7 @@ object AndroidCatalogue {
     val tabs: List<Tab> = Catalogue.tabs.map { tab ->
         val groups = tab.groups.filter { it.label !in LEFT_OUT_GROUPS }.mapNotNull { g ->
             if (tab.name == "System" && g.label == "Kodi") return@mapNotNull ANDROID_GROUP
-            val rows = g.rows.mapNotNull(::adapt)
+            val rows = g.rows.mapNotNull(::adapt) + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
             if (rows.isEmpty()) null else g.copy(rows = rows)
         }
         val placed = when (tab.name) {
@@ -409,6 +422,7 @@ object AndroidCatalogue {
         put(WeatherWords.PLACE, "")
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW.default)
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
+        put(BACK_BROWSE, BACK_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -428,6 +442,7 @@ object AndroidCatalogue {
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
         PLAYER_ROWS.forEach { put(it.id, it) }
+        put(BACK_BROWSE, BACK_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
@@ -437,6 +452,7 @@ object AndroidCatalogue {
         WeatherWords.UNIT to Glyph("thermostat", 0x5AB8FF, 0x2B7BE4),
         "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x3D9BFF, 0x0A5FE0),
         UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
+        BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),

@@ -67,6 +67,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "panorama" -> Icons.Rounded.Panorama
     "phone_iphone" -> Icons.Rounded.PhoneIphone
     "photo_library" -> Icons.Rounded.PhotoLibrary
+    "picture_in_picture" -> Icons.Rounded.PictureInPicture
     "place" -> Icons.Rounded.Place
     "play_arrow" -> Icons.Rounded.PlayArrow
     "play_circle" -> Icons.Rounded.PlayCircle

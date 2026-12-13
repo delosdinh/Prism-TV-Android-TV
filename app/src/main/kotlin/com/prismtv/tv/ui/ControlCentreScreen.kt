@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Forward10
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
@@ -520,7 +523,7 @@ private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: 
             if (artFocused) Box(Modifier.matchParentSize().clip(RoundedCornerShape(7.dp)).background(Color.White))
             Box(Modifier.size(51.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF262A35)), contentAlignment = Alignment.Center) {
                 if (cover != null) Image(cover, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                else PIcon(Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
+                else PIcon(if (music.film) Icons.Rounded.Movie else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
             }
         }
         PText("NOW PLAYING", 12.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 8.dp).width(NP_W).height(14.dp))
@@ -535,10 +538,10 @@ private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: 
             (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
         PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
         Row(Modifier.offset(NP_TEXT, 83.dp).height(24.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            CardButton(Icons.Rounded.SkipPrevious, model.focus == CcItem.NP_PREV, ink)
+            CardButton(if (music.film) Icons.Rounded.Replay10 else Icons.Rounded.SkipPrevious, model.focus == CcItem.NP_PREV, ink)
             CardButton(if (music.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, model.focus == CcItem.NP_PLAY, ink)
             CardButton(Icons.Rounded.Stop, model.focus == CcItem.NP_STOP, ink)
-            CardButton(Icons.Rounded.SkipNext, model.focus == CcItem.NP_NEXT, ink)
+            CardButton(if (music.film) Icons.Rounded.Forward10 else Icons.Rounded.SkipNext, model.focus == CcItem.NP_NEXT, ink)
         }
     }
 }

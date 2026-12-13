@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -26,11 +27,14 @@ import com.prismtv.design.theme.LocalLook
 fun GlassOver(
     open: Boolean,
     modifier: Modifier = Modifier.fillMaxSize(),
+    /** A film plays under the page: nothing can be read back from it, so the glass over it is tinted only. */
+    overVideo: Boolean = false,
     page: @Composable () -> Unit,
     over: @Composable () -> Unit,
 ) {
     val behind = rememberBackdrop(LocalLook.current.blurLevel)
     remember(behind) { behind.hasPicture = true }
+    SideEffect { behind.overVideo = overVideo }
     val frame = remember { mutableLongStateOf(0L) }
     LaunchedEffect(open) {
         while (open) withFrameMillis { frame.longValue = it }

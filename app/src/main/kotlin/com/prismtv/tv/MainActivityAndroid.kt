@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
                     timeAt = ::timeAt,
                     version = BuildConfig.VERSION_NAME,
                     video = { m -> VideoSurface(m) },
+                    videoBehind = { m -> VideoSurface(m, behind = true) },
                     youtube = { m, mod -> YoutubeView(m, mod) },
                     trailer = { m -> trailerVideo.Surface(m) },
                     livePreview = { m -> previewVideo.Surface(m) },
@@ -170,10 +171,12 @@ class MainActivity : ComponentActivity() {
      * it, given to the player while it is shown.
      */
     @Composable
-    private fun VideoSurface(modifier: Modifier) {
+    private fun VideoSurface(modifier: Modifier, behind: Boolean = false) {
         val e = engine
-        AndroidView(factory = { e.videoView(it) }, modifier = modifier)
-        DisposableEffect(e) { onDispose { e.detachVideo() } }
+        // this view only: the film may have moved to a newer one already (the player and Home's backdrop swap)
+        val made = remember { arrayOfNulls<android.view.View>(1) }
+        AndroidView(factory = { c -> e.videoView(c, behind).also { made[0] = it } }, modifier = modifier)
+        DisposableEffect(e) { onDispose { e.detachVideo(made[0]) } }
     }
 
     override fun onStart() {
