@@ -119,6 +119,15 @@ media3 = "1.5.1"
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-exoplayer-hls than 1.5.1 is available: 1.11.1 [GradleDependency]
 media3 = "1.5.1"
          ~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-session than 1.5.1 is available: 1.11.1 [GradleDependency]
+media3 = "1.5.1"
+         ~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-session than 1.5.1 is available: 1.11.1 [GradleDependency]
+media3 = "1.5.1"
+         ~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-session than 1.5.1 is available: 1.11.1 [GradleDependency]
+media3 = "1.5.1"
+         ~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-ui than 1.5.1 is available: 1.11.1 [GradleDependency]
 media3 = "1.5.1"
          ~~~~~~~
@@ -154,13 +163,13 @@ testCore = "1.6.1"
    However, you may simply not be aware that a more recent version is
    available, and that is what this lint check helps find.
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:286: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:300: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                  ~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:287: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:301: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
                                                        ~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:287: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:301: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
                                                                         ~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/launcher/TvCardsAndroid.kt:59: Error: BaseProgram.getId can only be called from within the same library (androidx.tvprovider:tvprovider) [RestrictedApi]
@@ -265,22 +274,22 @@ testCore = "1.6.1"
 
    You can add your own API restrictions with the @RestrictTo annotation.
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:50: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
-robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
-                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:50: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
-robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
-                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:50: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:51: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:51: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:51: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:52: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:51: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:52: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:51: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:52: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -336,10 +345,10 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
    Identifier: androidx.compose.runtime
    Feedback: https://issuetracker.google.com/issues/new?component=612128
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/AndroidManifest.xml:39: Warning: Should not restrict activity to fixed orientation. This may not be suitable for different form factors, causing the app to be letterboxed. [DiscouragedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/AndroidManifest.xml:43: Warning: Should not restrict activity to fixed orientation. This may not be suitable for different form factors, causing the app to be letterboxed. [DiscouragedApi]
             android:screenOrientation="landscape"
             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:79: Warning: Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. R.foo.bar) than by name (e.g. getIdentifier("bar", "foo", null)). [DiscouragedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:85: Warning: Use of this function is discouraged because resource reflection makes it harder to perform build optimizations and compile-time verification of code. It is much more efficient to retrieve resources by identifier (e.g. R.foo.bar) than by name (e.g. getIdentifier("bar", "foo", null)). [DiscouragedApi]
             val detail = if (BuildConfig.DEBUG) resources.getIdentifier("backdrop_detail", "drawable", packageName) else 0
                                                           ~~~~~~~~~~~~~
 
@@ -347,7 +356,19 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
    Discouraged APIs are allowed and are not deprecated, but they may be unfit
    for common use (e.g. due to slow performance or subtle behavior).
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/AndroidManifest.xml:26: Warning: The attribute android:allowBackup is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute android:dataExtractionRules specifying an @xml resource which configures cloud backups and device transfers on Android 12 and higher. [DataExtractionRules]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/AndroidManifest.xml:59: Warning: Exported service does not require permission [ExportedService]
+        <service
+         ~~~~~~~
+
+   Explanation for issues of type "ExportedService":
+   Exported services (services which either set exported=true or contain an
+   intent-filter and do not specify exported=false) should define a permission
+   that an entity must have in order to launch the service or bind to it.
+   Without this, any application can use this service.
+
+   https://goo.gle/ExportedService
+
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/AndroidManifest.xml:30: Warning: The attribute android:allowBackup is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute android:dataExtractionRules specifying an @xml resource which configures cloud backups and device transfers on Android 12 and higher. [DataExtractionRules]
         android:allowBackup="false"
                              ~~~~~
 
@@ -435,6 +456,9 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
    lint.unused-resources.exclude-tests =true.
    ,
 
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/AlbumScreen.kt:92: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+        Box(Modifier.offset(y = scroll)) {
+                     ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/FolderScreen.kt:118: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
                                 ~~~~~~
@@ -450,6 +474,21 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:247: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         modifier = Modifier.fillMaxSize().offset(y = top),
                                           ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/MusicScreen.kt:200: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+    Box(Modifier.offset(y = TOP + scroll)) {
+                 ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/MusicScreen.kt:216: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+    Box(Modifier.offset(x = LEFT + shift, y = 23.dp)) {
+                 ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/MusicScreen.kt:229: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+    Box(Modifier.offset(x = SEARCH_X, y = TOP + scroll)) {
+                 ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/NowPlayingScreen.kt:158: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+                    Modifier.offset(y = LYRIC_ROW * i + scroll).width(W), maxLines = 2,
+                             ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/NowPlayingScreen.kt:203: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+            Box(Modifier.offset(y = 50.dp * i + scroll).size(W + 14.dp, 50.dp).then(if (on) Modifier.clip(RoundedCornerShape(13.dp)).background(Color.White) else Modifier)) {
+                         ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/PlayerScreen.kt:247: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                 .offset(x = 28.dp, y = P_TOP + drop)
                  ~~~~~~
@@ -505,12 +544,15 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
 
    https://developer.android.com/guide/practices/screens_support.html
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:374: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:390: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
             val web = android.net.Uri.parse("https://www.youtube.com/watch?v=$key")
                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:376: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:392: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
                 start(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:$key"))) ||
                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/music/MusicPlaybackAndroid.kt:171: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+            .apply { if (art.startsWith("http")) setArtworkUri(Uri.parse(art)) }
+                                                               ~~~~~~~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/PrismTvAppAndroid.kt:49: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
         prefs.edit().apply { if (value == null) remove(id) else putString(id, value) }.apply()
         ~~~~~~~~~~~~
@@ -595,4 +637,4 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
    </lint>
    ```
 
-34 errors, 82 warnings
+34 errors, 93 warnings
