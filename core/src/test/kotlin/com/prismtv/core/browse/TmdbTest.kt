@@ -112,7 +112,7 @@ class TmdbTest {
         assertTrue(top.all { it.poster.endsWith("/clean.jpg") })
         // rows that wait for their build step are empty, so they do not show
         assertTrue(Rows.load(browse, RowSpec("continue_movies", Shape.LANDSCAPE)).isEmpty())
-        assertEquals(listOf("watch", "movies", "tv", "discover"), Rows.DEFAULTS.keys.toList())
+        assertEquals(listOf("watch", "movies", "tv", "discover", "servers"), Rows.DEFAULTS.keys.toList())
     }
 
     @Test

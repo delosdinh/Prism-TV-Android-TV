@@ -15,10 +15,10 @@ import kotlinx.serialization.json.contentOrNull
 object HomeLayout {
     const val ID = "home_layout"
 
-    /** The hubs with rows of their own, in Edit Home's order (the add-on's ROW_HUBS without Servers: not built). */
-    val HUBS = listOf("watch", "movies", "tv", "discover")
+    /** The hubs with rows of their own, in Edit Home's order (the add-on's ROW_HUBS). */
+    val HUBS = listOf("watch", "movies", "tv", "discover", "servers")
 
-    val HUB_NAMES = mapOf("watch" to "Watch Now", "movies" to "Movies", "tv" to "TV Shows", "discover" to "Discover")
+    val HUB_NAMES = mapOf("watch" to "Watch Now", "movies" to "Movies", "tv" to "TV Shows", "discover" to "Discover", "servers" to "Servers")
 
     /** Card styles, as Edit Home names them (rows.SHAPE_NAMES, SHAPE_USE). */
     val SHAPE_NAMES = mapOf(Shape.LANDSCAPE to "Wide cards", Shape.POSTER to "Posters", Shape.BIG to "Big posters")

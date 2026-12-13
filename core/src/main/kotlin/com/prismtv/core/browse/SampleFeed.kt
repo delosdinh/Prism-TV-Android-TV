@@ -52,7 +52,7 @@ object SampleFeed : Feed {
         val specs = HomeLayout.read(layoutText())[id].orEmpty().filter { !it.hidden }
         val rows = specs.mapIndexed { r, spec ->
             val start = r * 5
-            val made = tiles(spec.id) ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) }
+            val made = tiles(spec.id) ?: serverCards(spec.id, start) ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) }
             // Continue Watching: how far each was watched, as the line on the card and the words under it
             FilledRow(spec, if (!spec.id.startsWith("continue_")) made else made.mapIndexed { i, t ->
                 val pct = 12 + (i * 23) % 80
@@ -60,6 +60,28 @@ object SampleFeed : Feed {
             })
         }
         return HubFeed(if (id == "watch" || id == "discover") (0 until 6).map { title(it) } else (3 until 9).map { title(it) }, rows)
+    }
+
+    /**
+     * A media server's row (the Servers hub), made up: films with their year, or episodes with the show's name on the
+     * card and "S1 E2 · Episode 2" under it; Continue Watching, On Deck and Next Up part-watched.
+     */
+    private fun serverCards(row: String, start: Int): List<Title>? {
+        if (row !in com.prismtv.core.servers.MediaServers.ROWS) return null
+        val server = row.substringBefore('_')
+        val episodes = row.endsWith("_episodes") || row.endsWith("_shows") || row.endsWith("_nextup")
+        val partly = row.endsWith("_resume") || row.endsWith("_ondeck") || row.endsWith("_nextup")
+        return (0 until 10).map { n ->
+            val t = title(start + n, if (episodes) Kind.TV else Kind.MOVIE)
+            val ep = n % 8 + 1
+            t.copy(
+                kind = if (episodes) Kind.EPISODE else Kind.MOVIE, tmdb = 0, showTitle = if (episodes) t.title else "",
+                season = if (episodes) 1 else null, episode = if (episodes) ep else null,
+                subtitle = if (episodes) "S1 E$ep · Episode $ep" else t.year.toString(),
+                progress = if (partly) 15 + n * 17 % 70 else 0,
+                server = ServerRef(server, "sample${start + n}", if (episodes) "Episode $ep" else ""),
+            )
+        }
     }
 
     private val FOLDERS = mapOf(

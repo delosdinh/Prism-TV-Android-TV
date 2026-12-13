@@ -52,8 +52,16 @@ object CardMenus {
         return if (s.listed) MenuRow("Remove from Watchlist", MenuDo.WATCHLIST_REMOVE) else MenuRow("Add to Watchlist", MenuDo.WATCHLIST_ADD)
     }
 
+    /**
+     * A media server's card (the Servers hub): the add-on gives it no menu and asks "Resume where you left off?" as it
+     * plays; here OK resumes, as every Continue Watching card does, and the menu offers the start.
+     */
+    fun server(t: Title): List<MenuRow> =
+        if (t.progress > 0) listOf(MenuRow("Resume", MenuDo.RESUME), MenuRow("Play from the beginning", MenuDo.RESTART)) else emptyList()
+
     /** A card on Home (and the browse pages' cards). Empty for a card with no menu (a person, a folder). */
     fun home(t: Title, s: CardState): List<MenuRow> {
+        if (t.server != null) return server(t)
         if (t.kind !in setOf(Kind.MOVIE, Kind.TV, Kind.EPISODE)) return emptyList()
         val resume = t.progress > 0
         return buildList {

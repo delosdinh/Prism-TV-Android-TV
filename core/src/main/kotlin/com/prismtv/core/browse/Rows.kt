@@ -12,9 +12,9 @@ data class RowSpec(val id: String, val shape: Shape, val top10: Boolean = false,
 data class FilledRow(val spec: RowSpec, val titles: List<Title>)
 
 /**
- * Every row Prism TV can show and each hub's default rows (the add-on's rows.py). Rows that need an account
- * (Continue Watching, Watchlist, Recommended, the media servers) or Live TV come with their build steps; until then
- * they are empty, and an empty row is not shown, as in Kodi.
+ * Every row Prism TV can show and each hub's default rows (the add-on's rows.py). The rows that follow what you
+ * watch and the media servers' rows come from the loader given to [load]; Live TV's are not built. An empty row is
+ * not shown, as in Kodi.
  */
 object Rows {
     val NAMES: Map<String, String> = linkedMapOf(
@@ -45,7 +45,7 @@ object Rows {
         "genres_tv" to "TV Genres",
         "providers_movie" to "Streaming Services",
         "providers_tv" to "Streaming Services · Shows",
-    )
+    ) + com.prismtv.core.servers.MediaServers.NAMES
 
     fun title(id: String): String = NAMES[id] ?: id
 
@@ -60,6 +60,8 @@ object Rows {
             "on_the_air", "recommended_shows", "popular_tv", "top_rated_tv", "coming_soon_tv", "genres_tv").map { r(it) },
         "discover" to listOf(r("trending_movies", true), r("trending_tv", true), r("new_releases", true), r("new_shows", true),
             r("providers_movie"), r("popular_movies", true), r("popular_tv", true), r("coming_soon"), r("coming_soon_tv")),
+        // (0.76.0) Jellyfin and Emby beside Plex; a server not signed in to gives empty rows, which are not shown
+        "servers" to com.prismtv.core.servers.MediaServers.NAMES.keys.map { r(it) },
     )
 
     /** The Spotlight's source per hub: its setting, and what "Same as Watch Now" means. */

@@ -41,6 +41,12 @@ data class Folder(val target: String, val kind: Kind?, val id: String)
 data class HideMark(val row: String, val key: String, val mark: String)
 
 /**
+ * A card from your own media server (the Servers hub: Plex, Jellyfin, Emby): which server ("plex", "jellyfin",
+ * "emby"), the item's key there, and an episode's own name (the card carries the show's).
+ */
+data class ServerRef(val server: String, val key: String, val episodeName: String = "")
+
+/**
  * A title as the cards and pages show it (the add-on's item dicts, items.py). The page's extras (cast, facts,
  * seasons) are filled only from a title's full details.
  */
@@ -96,11 +102,13 @@ data class Title(
     val recommendations: List<Title> = emptyList(),
     /** Set on a card of Continue Watching or Next Episodes: its menu can remove it from there. */
     val hide: HideMark? = null,
+    /** Set on a card of the Servers hub: it plays the server's own file. */
+    val server: ServerRef? = null,
 ) {
     /** The line under a title: year, two genres, run time, age rating, rating, a show's seasons. */
     val meta: String get() = Titles.metaLine(this)
 
     /** A stable key for lists. */
-    val key: String get() = "${kind.path}:${if (tmdb != 0) tmdb.toString() else folder?.id ?: title}" +
+    val key: String get() = server?.let { "server:${it.server}:${it.key}" } ?: "${kind.path}:${if (tmdb != 0) tmdb.toString() else folder?.id ?: title}" +
         (if (kind == Kind.EPISODE) ":$season:$episode" else "")
 }

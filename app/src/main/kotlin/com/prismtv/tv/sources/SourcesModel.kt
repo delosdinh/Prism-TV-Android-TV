@@ -30,6 +30,8 @@ data class PlayItem(
     val fromStart: Boolean = false,
     /** A trailer: from the start, no place kept, nothing sent to an account or a party, no subtitles, no Up Next. */
     val trailer: Boolean = false,
+    /** A media server's file (its [Title.server]): where its server says it was stopped, ms. */
+    val startAtMs: Long? = null,
 ) {
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"

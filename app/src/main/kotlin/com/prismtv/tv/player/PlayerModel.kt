@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.ServerRef
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.Segments
@@ -100,6 +101,11 @@ class PlayerModel(
     private val party: () -> String? = { null },
     /** The Watch Party button: a party with what plays, or the party's page. */
     private val watchParty: () -> Unit = {},
+    /**
+     * A media server's card (the Servers hub): where it plays goes back to its server instead of the accounts ("start",
+     * "progress" every ten seconds, "pause", "stop"; the place and the length in ms, paused). Off the main thread.
+     */
+    private val toServer: (ServerRef, String, Long, Long, Boolean) -> Unit = { _, _, _, _, _ -> },
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -217,9 +223,11 @@ class PlayerModel(
                 PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10 -> durationMs > 0
                 PlayerButton.SKIP -> durationMs > 0 || nextUp != null
                 // while a title of Prism TV's plays (the skin's pt.playing.tmdb), or in a party
-                PlayerButton.PARTY -> !isTrailer && ((item?.title?.tmdb ?: 0) > 0 || party() != null)
+                PlayerButton.PARTY -> !isTrailer && serverRef == null && ((item?.title?.tmdb ?: 0) > 0 || party() != null)
                 // a trailer: the transport, Stop and Stream info only
-                PlayerButton.STREAMS, PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
+                // a server's file has one source: no Streams button (its own subtitles and audio tracks still show)
+                PlayerButton.STREAMS -> !isTrailer && serverRef == null
+                PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
                 else -> true
             }
         }
@@ -239,7 +247,7 @@ class PlayerModel(
         }
 
     /** The loading page while the add-ons are asked for [p] (Play the first source); Back leaves. */
-    fun finding(p: PlayItem) {
+    fun finding(p: PlayItem, words: String = "Finding sources…") {
         engine()?.let {
             it.listener = null
             it.stop()
@@ -252,7 +260,7 @@ class PlayerModel(
         positionMs = 0
         durationMs = 0
         about = ""
-        status = "Finding sources…"
+        status = words
     }
 
     /** Plays [list] from [at]; [fallBack]: on failure the next source is tried (Play the first source). */
@@ -270,9 +278,10 @@ class PlayerModel(
         handled.clear()
         nextUp = null
         outside = null
-        val here = if (p.fromStart || p.trailer) 0L else progress().resumeAt(p.playing)
+        // a media server's file starts where its server says it was stopped (its own place, not this box's)
+        val here = if (p.fromStart || p.trailer) 0L else p.title.server?.let { p.startAtMs ?: 0L } ?: progress().resumeAt(p.playing)
         // this box's own place first; else where the account says it was stopped (a Continue Watching card)
-        resumePercent = if (!p.fromStart && here == 0L && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
+        resumePercent = if (!p.fromStart && here == 0L && p.title.server == null && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
         openCurrent(here)
     }
 
@@ -310,7 +319,7 @@ class PlayerModel(
         }
         val p = item
         val subs = outside
-        if (p != null && subs == null && !p.trailer) {
+        if (p != null && subs == null && !p.trailer && p.title.server == null) {
             // the add-ons' subtitles first (once a title, a few seconds at most): Android's player takes them as the
             // video opens
             worker.launch {
@@ -344,7 +353,7 @@ class PlayerModel(
             val p = item
             val s = source
             // far too short to be the title: the debrid service's "not cached yet, downloading" clip (0.51.0)
-            if (p != null && s != null && !p.trailer && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
+            if (p != null && s != null && !p.trailer && p.title.server == null && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
                 notReady(s)
                 didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
                 return
@@ -359,9 +368,9 @@ class PlayerModel(
             started = true
             held = false
             status = ""
-            if (p != null && s != null && !p.trailer) played(p, s)
+            if (p != null && s != null && !p.trailer && p.title.server == null) played(p, s)
             tell("start")
-            if (p != null && !p.trailer) lookAhead(p)
+            if (p != null && !p.trailer && p.title.server == null) lookAhead(p)
             tellParty("started")
         } else if (was && !isPlaying && !ended && !isBuffering) {
             tell("pause")
@@ -379,7 +388,7 @@ class PlayerModel(
             endTold = true
             tellParty("ended")
             tell("stop", 100.0)
-            item?.takeIf { !it.trailer }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
+            item?.takeIf { !it.trailer && it.title.server == null }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
             val card = upNext
             if (card != null && card.autoplay) {
                 upNext = null
@@ -537,9 +546,22 @@ class PlayerModel(
     /** What a trailer plays is nobody's business: no party, no account, no kept place. */
     private val isTrailer: Boolean get() = item?.trailer == true
 
-    /** Tells the Watch Party (not for a trailer). */
+    /** A media server's file: its place goes to its server only (no party, no account, nothing kept here). */
+    private val serverRef: ServerRef? get() = item?.title?.server
+
+    /** Tells the Watch Party (not for a trailer, nor a server's file: the others' boxes cannot open it). */
     private fun tellParty(what: String) {
-        if (!isTrailer) events(what)
+        if (!isTrailer && serverRef == null) events(what)
+    }
+
+    /** Tells the server where its file is ("start", "progress", "pause", "stop"); at the end, its whole length. */
+    private fun tellServer(ref: ServerRef, what: String, atEnd: Boolean = false) {
+        // the first progress report ten seconds after the start
+        if (what == "start") lastKept = clock()
+        val at = if (atEnd && durationMs > 0) durationMs else positionMs
+        val length = durationMs
+        val paused = what == "pause" || (!playing && what == "progress")
+        worker.launch { io { toServer(ref, what, at, length, paused) } }
     }
 
     /** A trailer from a title's page (Settings › Playback › Trailers from IMDb): played as it is, from the start. */
@@ -553,6 +575,14 @@ class PlayerModel(
         val p = item ?: return
         if (!started || durationMs <= 0) return
         val now = clock()
+        serverRef?.let { ref ->
+            // the server hears every ten seconds while it plays; a stop or a pause is told by tell()
+            if (!force && now - lastKept >= KEEP_EVERY_MS) {
+                lastKept = now
+                tellServer(ref, "progress")
+            }
+            return
+        }
         if (!force && now - lastKept < KEEP_EVERY_MS) return
         lastKept = now
         progress().keepPlace(p.playing, positionMs, durationMs)
@@ -562,6 +592,10 @@ class PlayerModel(
 
     private fun tell(what: String, pct: Double = percent) {
         if (isTrailer) return
+        serverRef?.let { ref ->
+            tellServer(ref, what, atEnd = what == "stop" && pct >= 100.0)
+            return
+        }
         val p = item?.playing ?: return
         val pr = progress()
         // the place and the length in seconds (Nuvio keeps real times)

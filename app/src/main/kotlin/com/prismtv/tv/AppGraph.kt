@@ -15,6 +15,7 @@ import com.prismtv.core.net.Cache
 import com.prismtv.core.net.Http
 import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsStore
+import com.prismtv.core.servers.MediaServers
 import com.prismtv.core.sound.Cue
 import com.prismtv.core.sound.Sounds
 import com.prismtv.design.motion.FocusMotion
@@ -322,6 +323,11 @@ class AppGraph(
             music.open()
             true
         }
+        "servers" -> {
+            // rows like the other hubs; with no server signed in there are none, so say where they come from
+            if (!mediaServers.signedIn()) show("Sign in to Plex, Jellyfin or Emby in Settings › Accounts to see your servers here.")
+            false
+        }
         in LATER_HUBS -> {
             show("${LATER_HUBS[id]} comes in a later step.")
             true
@@ -437,6 +443,10 @@ class AppGraph(
      * opens its page instead.
      */
     private fun playCard(t: Title): Boolean {
+        if (t.server != null) {
+            playServer(t, fromStart = false)
+            return true
+        }
         if (t.imdb.isEmpty() || t.kind !in setOf(Kind.MOVIE, Kind.EPISODE)) return false
         val item = if (t.kind == Kind.EPISODE) {
             PlayItem(
@@ -454,6 +464,11 @@ class AppGraph(
 
     /** OK on a card or More Info: a film's or a show's page (an episode opens its show's), a browse page or a person's. */
     fun openTitle(t: Title) {
+        if (t.server != null) {
+            // a server's card plays (the add-on's play_plex / play_server): it has no page
+            playServer(t, fromStart = false)
+            return
+        }
         val page = when (t.kind) {
             Kind.MOVIE, Kind.TV -> t
             Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
@@ -500,6 +515,9 @@ class AppGraph(
 
     /** Every account and key of the profile in use (until profiles come, the one profile's settings). */
     val accountsData = Accounts(web?.http ?: NoWeb, Keep({ store[it] }, { id, v -> store[id] = v }), nuvioKey, platform.versionName)
+
+    /** The Servers hub's rows and playing from Plex, Jellyfin and Emby (the profile's own sign-ins). */
+    val mediaServers = MediaServers(web?.http ?: NoWeb, accountsData.plex, accountsData.jellyfin, accountsData.emby)
 
     private val worker = object : Worker {
         override fun launch(block: suspend Worker.() -> Unit) = background { block() }
@@ -912,6 +930,10 @@ class AppGraph(
      * from where it was stopped unless [fromStart]; [list]: Choose a source.
      */
     private fun cardPlay(t: Title, list: Boolean, fromStart: Boolean) {
+        if (t.server != null) {
+            playServer(t, fromStart)
+            return
+        }
         val resume = if (fromStart) 0.0 else t.progress.toDouble()
         val item = when (t.kind) {
             Kind.EPISODE -> PlayItem(showOf(t), season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = resume, fromStart = fromStart)
@@ -1023,11 +1045,12 @@ class AppGraph(
     private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it, hidden = { hiddenRows.snapshot() }) }
 
     /** What the watch rows depend on (the main source, who is signed in): when it changes, Home's rows follow. */
-    private fun watchStamp(): String = watchData.source + "|" + accountsData.sync.rows().joinToString(",") { "${it.id}:${it.read}" }
+    private fun watchStamp(): String = watchData.source + "|" + accountsData.sync.rows().joinToString(",") { "${it.id}:${it.read}" } +
+        "|" + listOf(accountsData.plex.ready(), accountsData.jellyfin.ready(), accountsData.emby.ready()).joinToString(",")
     private var lastWatchStamp = ""
 
     init {
-        tmdbFeed?.own = { id -> watchRows?.load(id) }
+        tmdbFeed?.own = { id -> mediaServers.row(id) ?: watchRows?.load(id) }
         // an account brought news behind a kept copy, or something stopped playing here: the rows load again in place
         watchData.onRefreshed = {
             background { home.refresh() }
@@ -1230,6 +1253,14 @@ class AppGraph(
         events = { party.event(it) },
         party = { party.people },
         watchParty = { party.start() },
+        toServer = { ref, what, at, length, paused ->
+            val took = mediaServers.report(ref, what, at, length, paused)
+            if (what == "stop") {
+                // the server's Continue Watching and Next Up changed: its rows are read again
+                mediaServers.forget()
+                if (took) background { home.refresh() }
+            }
+        },
     )
 
     /**
@@ -1389,6 +1420,42 @@ class AppGraph(
         return null
     }
 
+    private var serverAsk = 0
+
+    /**
+     * A Servers hub card (the add-on's plex.play / mediaserver.play): the server's own file as it is, from where the
+     * server says it was stopped ([fromStart]: from the beginning), and the place told back to the server as it plays.
+     */
+    private fun playServer(t: Title, fromStart: Boolean) {
+        val ref = t.server ?: return
+        val name = when (ref.server) {
+            MediaServers.PLEX -> "Plex"
+            else -> accountsData.server(ref.server).name
+        }
+        val item = PlayItem(
+            t.copy(progress = 0, subtitle = "", hide = null), season = t.season, episode = t.episode,
+            episodeName = ref.episodeName, still = t.landscape, fromStart = fromStart,
+        )
+        val ask = ++serverAsk
+        val from = if (screen == Screen.PLAYER) playerFrom else screen
+        leaving()
+        playerFrom = from
+        quietForVideo()
+        player.finding(item, "Starting…")
+        screen = Screen.PLAYER
+        background {
+            val got = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { mediaServers.stream(ref) }.getOrNull() }
+            if (ask != serverAsk || screen != Screen.PLAYER || player.item != item || player.source != null) return@background
+            if (got == null) {
+                player.stopAndClose(keepPlace = false)
+                show("$name didn’t answer, or this has no file to play.")
+                return@background
+            }
+            val stream = com.prismtv.core.stremio.Stream(got.url, got.headers, name, "", "", "", 0, name)
+            startPlaying(item.copy(startAtMs = if (fromStart) 0L else got.resumeMs), listOf(Sources.describe(stream, 0)), 0, fallBack = false, from = from)
+        }
+    }
+
     private fun startPlaying(p: PlayItem, list: List<Source>, at: Int, fallBack: Boolean, from: Screen) {
         playerFrom = from
         // the player's screen first: a source that fails at once goes straight back to the list
@@ -1459,6 +1526,7 @@ class AppGraph(
      */
     private fun refreshRows(done: String = "Rows refreshed") {
         show("Refreshing the rows…")
+        mediaServers.forget()
         background {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { watchData.refresh(force = true) } }
             refreshWatchlist(force = true)
@@ -1727,7 +1795,10 @@ class AppGraph(
         if (watch != lastWatchStamp) {
             val first = lastWatchStamp.isEmpty()
             lastWatchStamp = watch
-            if (!first) background { home.refresh() }
+            if (!first) {
+                mediaServers.forget()
+                background { home.refresh() }
+            }
         }
     }
 
@@ -1875,7 +1946,7 @@ class AppGraph(
 
         /** An episode's plot longer than its card's three lines: its menu offers the full synopsis. */
         /** Hubs the app does not fill yet (the add-on's Servers, IPTV and Photos pages). */
-        private val LATER_HUBS = mapOf("servers" to "Servers", "iptv" to "IPTV", "photos" to "Photos")
+        private val LATER_HUBS = mapOf("iptv" to "IPTV", "photos" to "Photos")
 
         const val SYNOPSIS_CUT = 140
 

@@ -7,6 +7,7 @@ import com.prismtv.core.net.invoke
 import com.prismtv.core.net.parseJson
 import com.prismtv.core.net.str
 import com.prismtv.core.net.withQuery
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.util.UUID
 
@@ -31,6 +32,19 @@ class MediaServer(val kind: String, private val http: Http, private val keep: Ke
         if (!ready()) return null
         val a = http.get(withQuery(url + path, params), headers())
         return if (a.ok) parseJson(a.body) as? JsonObject else null
+    }
+
+    /** An answer of the signed-in server, whatever its shape (a list or an object), or null. Blocking. */
+    fun getAny(path: String, params: Map<String, Any?> = emptyMap()): JsonElement? {
+        if (!ready()) return null
+        val a = http.get(withQuery(url + path, params), headers())
+        return if (a.ok) parseJson(a.body) else null
+    }
+
+    /** Sends [values] as JSON to the signed-in server ([path] after its address); true when it took them. Blocking. */
+    fun postJson(path: String, values: Map<String, Any?>): Boolean {
+        if (!ready()) return false
+        return http.post(url + path, body(values), headers()).ok
     }
 
     fun ready(): Boolean = keep.json(id).let { it("url").str.isNotEmpty() && it("token").str.isNotEmpty() && it("user_id").str.isNotEmpty() }
