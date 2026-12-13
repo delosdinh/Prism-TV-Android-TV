@@ -31,6 +31,27 @@ class PopMenuTest {
         assertEquals(listOf("10"), ran)
     }
 
+    @Test fun aShortPlainListInTheMiddleIsAnActionSheet() {
+        val pop = PopMenuModel(FocusMotion())
+        pop.show(listOf(PopRow("Open") {}, PopRow("Later") {}), heading = "Prism TV", note = "Choose where your watch history comes from.")
+        assertTrue(pop.sheet)
+        // more than six, a symbol, a red row, a card's place, a long note or a wide list: the menu as before
+        pop.show((1..7).map { PopRow("$it") {} }, heading = "Seven")
+        assertFalse(pop.sheet)
+        pop.show(listOf(PopRow.of("Play") {}, PopRow("Later") {}), heading = "Symbols")
+        assertFalse(pop.sheet)
+        pop.show(listOf(PopRow("Remove", red = true) {}), heading = "Red")
+        assertFalse(pop.sheet)
+        pop.show(listOf(PopRow("A") {}), place = MenuPlace(MenuPlace.Mode.BELOW, 10f, 10f), heading = "Placed")
+        assertFalse(pop.sheet)
+        pop.show(listOf(PopRow("A") {}), heading = "Long", note = "x".repeat(PopMenuModel.SHEET_NOTE + 1))
+        assertFalse(pop.sheet)
+        pop.show(listOf(PopRow("A") {}), heading = "Wide", wide = true)
+        assertFalse(pop.sheet)
+        pop.show(listOf(PopRow("A") {}))
+        assertFalse(pop.sheet)
+    }
+
     @Test fun backCloses() {
         val pop = PopMenuModel(FocusMotion())
         pop.show(listOf(PopRow.of("Remove from Watchlist") {}))

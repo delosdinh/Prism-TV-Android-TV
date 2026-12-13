@@ -185,6 +185,12 @@ shot "welcome"
 again --es prism.keys down,ok
 sleep 0.8
 shot "welcome-type-key"
+# Done with a (made-up) key in and no watch history source: the question, as the design page's action sheet
+fresh --es prism.set.tmdb_api_key made-up --es prism.action welcome
+sleep 2
+again --es prism.keys ok
+sleep 0.8
+shot "welcome-sheet"
 # the Weather page (made-up weather): the sky, the 7-day card and the tiles; Highlights in focus; Today by the hour
 fresh --es prism.sample on --es prism.action weather
 sleep 1.5

@@ -89,6 +89,22 @@ class PopMenuModel(private val motion: FocusMotion) {
         isOpen = false
     }
 
+    /** A short pick list in the middle: the design page's action sheet (menus.pick), not a card's menu. */
+    val sheet: Boolean get() = sheetFits(rows, place, heading, note, wide)
+
+    companion object {
+        /** Choices an action sheet holds (gen_dialogs SHEET_MAX); a longer list is the menu as before. */
+        const val SHEET_MAX = 6
+
+        /** Words under a sheet's heading it can hold (a line or two); longer words keep the menu's wide panel. */
+        const val SHEET_NOTE = 110
+
+        /** Plain words only: a row with a symbol, a picture, a note or in red keeps the menu's look. */
+        fun sheetFits(rows: List<PopRow>, place: MenuPlace?, heading: String, note: String, wide: Boolean): Boolean =
+            place == null && !wide && heading.isNotEmpty() && rows.size in 1..SHEET_MAX && note.length <= SHEET_NOTE &&
+                rows.all { it.symbol == null && it.avatar == null && it.note.isEmpty() && !it.red }
+    }
+
     fun onKey(k: Nav): Boolean {
         when (k) {
             // the list goes round (Trung, 13 Dec 2026: "Most menus should be a rail"; the skin's lists do)

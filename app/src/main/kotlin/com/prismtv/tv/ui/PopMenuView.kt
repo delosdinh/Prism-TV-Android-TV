@@ -1,5 +1,7 @@
 package com.prismtv.tv.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,7 +65,9 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -75,10 +80,13 @@ import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.MenuPlace
 import com.prismtv.core.looks.GlassLook
 import com.prismtv.core.looks.GlassRole
+import com.prismtv.core.looks.MaterialDesign
+import com.prismtv.design.components.GlassButton
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalLook
+import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.menu.PopMenuModel
 
 /**
@@ -89,6 +97,7 @@ import com.prismtv.tv.menu.PopMenuModel
  */
 @Composable
 fun PopMenuView(model: PopMenuModel) {
+    if (model.sheet) return ActionSheet(model)
     val look = LocalLook.current.glassLook
     val pale = look == GlassLook.LIGHT
     val ink = if (pale) Color(0xFF111114) else Color.White
@@ -175,6 +184,47 @@ fun PopMenuView(model: PopMenuModel) {
         }
     }
 }
+
+/**
+ * A short pick list (the add-on's menus.pick, his design page's action sheet; gen_dialogs.sheet, 1080p px / 2): a
+ * Frosted panel 318 dp wide with 32 dp corners, the heading in the middle (15.5 sp) and a line under it (12 sp), then
+ * one full-width button per choice, 278 x 44 dp and 8 dp apart: glass at rest, the bright surface in focus. The screen
+ * dims by 35 %; it opens from 90 % of its size (200 ms).
+ */
+@Composable
+private fun ActionSheet(model: PopMenuModel) {
+    val p = LocalPalette.current
+    val appear = remember { Animatable(0.9f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, tween(200, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f))) }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .graphicsLayer {
+                    scaleX = appear.value
+                    scaleY = appear.value
+                }
+                .width(SHEET_W.dp)
+                .glass(RoundedCornerShape(32.dp), material = MaterialDesign.FROSTED, shadow = true)
+                .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            PText(model.heading, 15.5.sp, FontWeight.Medium, p.text, Modifier.fillMaxWidth().height(22.dp), align = TextAlign.Center)
+            Spacer(Modifier.height(3.dp))
+            PText(
+                model.note, 12.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth().heightIn(min = 16.dp),
+                align = TextAlign.Center, maxLines = 3, lineHeight = 16.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            model.rows.forEachIndexed { i, r ->
+                if (i > 0) Spacer(Modifier.height(8.dp))
+                GlassButton(r.words, null, focused = i == model.at, modifier = Modifier.width(SHEET_BTN_W.dp), height = 44.dp, textSize = 14.5.sp)
+            }
+        }
+    }
+}
+
+private const val SHEET_W = 318f
+private const val SHEET_BTN_W = 278f
 
 private const val HEAD_H = 32f
 private const val NOTE_W = 440f
