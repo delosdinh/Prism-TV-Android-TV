@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.CardGlowTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T07:41:36.944Z" hostname="runnervm5g69j" time="0.107">
+<testsuite name="com.prismtv.core.looks.CardGlowTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T08:35:40.432Z" hostname="runnervm5g69j" time="0.082">
   <properties/>
-  <testcase name="anEmptyPictureGivesTheCardsOwnColour" classname="com.prismtv.core.looks.CardGlowTest" time="0.001"/>
-  <testcase name="theMaskLiesUnderTheCard" classname="com.prismtv.core.looks.CardGlowTest" time="0.081"/>
-  <testcase name="theGlowIsThePictureThroughTheMask" classname="com.prismtv.core.looks.CardGlowTest" time="0.006"/>
-  <testcase name="thePictureKeepsItsColoursAndStrengthensThem" classname="com.prismtv.core.looks.CardGlowTest" time="0.018"/>
+  <testcase name="anEmptyPictureGivesTheCardsOwnColour" classname="com.prismtv.core.looks.CardGlowTest" time="0.0"/>
+  <testcase name="theMaskLiesUnderTheCard" classname="com.prismtv.core.looks.CardGlowTest" time="0.06"/>
+  <testcase name="theGlowIsThePictureThroughTheMask" classname="com.prismtv.core.looks.CardGlowTest" time="0.009"/>
+  <testcase name="thePictureKeepsItsColoursAndStrengthensThem" classname="com.prismtv.core.looks.CardGlowTest" time="0.012"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
