@@ -152,6 +152,12 @@ interface Platform : ControlCentreModel.Asks {
      * the launcher's widgets and Spotlight read. Blocking: called off the main thread.
      */
     fun publishCards(cards: LauncherCards) = Unit
+
+    /** The box's address on its home network (Wi-Fi or Ethernet), for the phone app; null when it has none. */
+    fun homeAddress(): java.net.InetAddress? = null
+
+    /** The main thread, for the phone app's actions on the TV (tests: the caller's own). */
+    val main: kotlin.coroutines.CoroutineContext get() = kotlinx.coroutines.Dispatchers.Unconfined
 }
 
 /** What the launcher's widgets and Spotlight show from Prism TV. */
@@ -822,6 +828,171 @@ class AppGraph(
 
     /** The add-ons asked for streams: typed on the Add-ons card, then Nuvio's and Stremio's. */
     private val addonLinks = AddonLinks(accountsData)
+
+    // ------------------------------------------------------------------------------------------- the phone app
+
+    /** Prism TV is on the screen (MainActivity's onStart to onStop): the phone app runs only then. */
+    var shown = false
+        private set
+
+    fun shown(on: Boolean) {
+        shown = on
+        phoneHost.follow(on, recheck = true)
+    }
+
+    /** A language chosen on the phone for one play (the title it was chosen for, its code). */
+    private var audioOnce: Pair<PlayItem, String>? = null
+
+    /** What the phone app does on the TV and reads from it (the add-on's phone.py, on the TV's side). */
+    private val phoneTv = object : com.prismtv.tv.phone.PhoneTv {
+        override val store get() = this@AppGraph.store
+        override val accounts get() = this@AppGraph.accounts
+        override val accountsData get() = this@AppGraph.accountsData
+
+        override fun feed(): Feed = this@AppGraph.feed()
+
+        override fun watched() = watchData.watched()
+
+        override suspend fun stats() = viewingStats()
+
+        override fun channels() = liveTv.channels()
+
+        override fun guide() = liveTv.guide()
+
+        override fun check(id: String) = accountsData.check(id) {
+            when (tmdb?.check() ?: TmdbTrouble.OFFLINE) {
+                null -> com.prismtv.core.accounts.Check(true, "Working")
+                TmdbTrouble.KEY_REFUSED -> com.prismtv.core.accounts.Check(false, "Key refused")
+                TmdbTrouble.NO_KEY -> com.prismtv.core.accounts.Check(false, "No key yet")
+                TmdbTrouble.OFFLINE -> com.prismtv.core.accounts.Check(false, "No answer (network)")
+            }
+        }
+
+        override suspend fun sources(p: PlayItem) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val l = addonLinks.forStreams()
+            if (l.isEmpty()) emptyList() else orderSources(p, findSources(l, p).flatMap { it.sources })
+        }
+
+        override fun open(t: Title) {
+            closeForPhone()
+            openTitle(t)
+        }
+
+        override fun play(kind: Kind, tmdb: Int, season: Int?, episode: Int?, resume: Boolean) = playFromPhone(kind, tmdb, season, episode, resume)
+
+        override fun playSource(p: PlayItem, list: List<Source>, at: Int, language: String) {
+            closeForPhone()
+            audioOnce = language.trim().takeIf { it.isNotEmpty() }?.let { p to it }
+            sourcesFrom = screen
+            startPlaying(p, list, at, fallBack = false, from = screen)
+        }
+
+        override fun playChannel(ch: com.prismtv.core.live.Channel) {
+            closeForPhone()
+            playLive(ch, "")
+        }
+
+        override fun keyboard(): Triple<Boolean, String, String>? {
+            if (screen == Screen.SEARCH && search.sideMode && !search.inResults) return Triple(true, search.side.text, "Search")
+            val k = typing ?: return null
+            val a = k.ask ?: return Triple(true, k.text, "Search")
+            // a password's text never leaves the box
+            return Triple(true, if (a.secret) "" else k.text, a.title)
+        }
+
+        override fun type(text: String, done: Boolean) {
+            if (screen == Screen.SEARCH && search.sideMode && !search.inResults) {
+                search.side.replaceText(text)
+                if (done) search.side.pressSearch()
+                return
+            }
+            val k = typing ?: return
+            k.replace(text)
+            if (done) k.submit()
+        }
+
+        override fun settingsChanged() = this@AppGraph.settingsChanged()
+
+        override fun accountsChanged() {
+            accounts.refresh()
+            this@AppGraph.settingsChanged()
+        }
+    }
+
+    internal val phoneApi: com.prismtv.tv.phone.PhoneApi = com.prismtv.tv.phone.PhoneApi(phoneTv, platform.main, clockMs)
+
+    private val phoneHost: com.prismtv.tv.phone.PhoneHost = com.prismtv.tv.phone.PhoneHost(
+        store,
+        homeAddress = { platform.homeAddress() },
+        api = phoneApi,
+        changed = {
+            background {
+                phoneRunning = phoneHost.running
+                phone.refresh()
+            }
+        },
+    )
+
+    /** Settings › Accounts › Open the phone app, and the Control Centre's Phone pill: the code to scan. */
+    val phone: com.prismtv.tv.phone.PhoneModel = com.prismtv.tv.phone.PhoneModel(
+        motion,
+        address = { phoneHost.link },
+        turnOff = {
+            store[com.prismtv.tv.phone.PhoneHost.SETTING] = "false"
+            phoneHost.follow(shown)
+            show("Phone app off")
+            screen = phoneFrom
+        },
+        close = { screen = phoneFrom },
+    )
+
+    private var phoneFrom = Screen.SETTINGS
+
+    /** The phone app is running (the Control Centre's Phone pill). */
+    var phoneRunning by mutableStateOf(false)
+        private set
+
+    /** [withSwitch]: from the Control Centre (it turns the phone app on first, and offers Turn Off). */
+    fun openPhone(withSwitch: Boolean) {
+        if (withSwitch && !store.bool(com.prismtv.tv.phone.PhoneHost.SETTING)) store[com.prismtv.tv.phone.PhoneHost.SETTING] = "true"
+        phoneHost.follow(shown, recheck = true)
+        phoneFrom = if (screen == Screen.CONTROL_CENTRE) Screen.CONTROL_CENTRE else Screen.SETTINGS
+        phone.open(withSwitch)
+        screen = Screen.PHONE
+    }
+
+    /** Before the phone starts something on the TV: the code page, a menu or the Control Centre make way. */
+    private fun closeForPhone() {
+        if (screen == Screen.PHONE || screen == Screen.CONTROL_CENTRE) screen = Screen.HOME
+    }
+
+    /** Play on TV from the phone: a film or a show as Spotlight's Play does, an episode from where it was stopped. */
+    private fun playFromPhone(kind: Kind, tmdb: Int, season: Int?, episode: Int?, resume: Boolean) {
+        val b = browse ?: return
+        background {
+            val page = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { b.details(if (kind == Kind.MOVIE) Kind.MOVIE else Kind.TV, tmdb) }.getOrNull()
+            }
+            if (page == null) {
+                show("Couldn’t open that title. Check the TMDb key in Settings › Accounts.")
+                return@background
+            }
+            closeForPhone()
+            if (player.item != null) player.stopAndClose(keepPlace = true)
+            if (season == null || episode == null || page.kind == Kind.MOVIE) {
+                playSpot(page)
+                return@background
+            }
+            val rows = watchRows
+            val (ep, aim) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { b.episodes(page, season).firstOrNull { it.episode == episode } }.getOrNull() to
+                    (if (resume) runCatching { rows?.showTarget(tmdb) }.getOrNull() else null)
+            }
+            val percent = aim?.takeIf { it.season == season && it.episode == episode }?.percent ?: 0.0
+            leaving()
+            play(PlayItem(page, season, episode, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = percent), false)
+        }
+    }
 
     /** Where each title was stopped, and the trackers told what plays. */
     val progress = Progress(accountsData.keep, accountsData)
@@ -1504,7 +1675,12 @@ class AppGraph(
         clock = clockMs,
         played = ::rememberSource,
         notReady = ::sourceNotReady,
-        setup = { p -> PlayerSetup.from(store.reader(), platform.caps, p.title.language) },
+        setup = { p ->
+            val read = store.reader()
+            // a language chosen on the phone for this one play (the add-on's pt.audio.once)
+            val once = audioOnce?.takeIf { it.first == p }?.second
+            PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps, p.title.language)
+        },
         screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         streams = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
@@ -1796,6 +1972,8 @@ class AppGraph(
                 music.openNowPlaying()
             }
         },
+        phone = { openPhone(withSwitch = true) },
+        phoneOn = { phoneRunning },
     )
 
     /**
@@ -1895,6 +2073,7 @@ class AppGraph(
         Screen.LIVE -> with(live) { listOf(area, railAt, catAt, chanAt, cursor, gridShift, schedAt) }
         Screen.PHOTOS -> with(photosPage) { listOf(area, tabAt, at, viewing, viewAt) }
         Screen.STATS -> listOf(stats.at)
+        Screen.PHONE -> listOf(phone.at)
         else -> emptyList()
     }
 
@@ -2089,6 +2268,7 @@ class AppGraph(
             Screen.LIVE -> live.onKey(k)
             Screen.PHOTOS -> photosPage.onKey(k)
             Screen.STATS -> stats.onKey(k)
+            Screen.PHONE -> phone.onKey(k)
             Screen.EDIT_HOME -> editHome.onKey(k)
             Screen.YOUTUBE -> youtube.onKey(k)
             Screen.MUSIC -> music.page.onKey(k)
@@ -2101,6 +2281,7 @@ class AppGraph(
     /** After settings change (a key, the look, what Home shows): everything that depends on them follows. */
     fun settingsChanged() {
         looks.changed()
+        phoneHost.follow(shown)
         val stamp = feedStamp()
         if (stamp != lastFeedStamp) {
             lastFeedStamp = stamp
@@ -2187,6 +2368,10 @@ class AppGraph(
             openStats()
             true
         }
+        "phone" -> {
+            openPhone(withSwitch = false)
+            true
+        }
         else -> false
     }
 
@@ -2249,6 +2434,7 @@ class AppGraph(
     /** Every half minute: Automatic follows the sun at a quiet moment (Home showing, nothing open). */
     fun tick() {
         cc.tick()
+        phoneHost.follow(shown, recheck = true)
         looks.tick(quiet = quiet)
         // no network a moment ago: Home looks again while it is in front
         if (screen == Screen.HOME && home.trouble == TmdbTrouble.OFFLINE) home.reload()

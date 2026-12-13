@@ -67,6 +67,7 @@ object AndroidCatalogue {
     /** Help lines that say something else on Android (Kodi reloads its skin for these; Android does not). */
     private val ANDROID_HELP = mapOf(
         "textsize" to "Makes the text in Prism TV smaller or larger, like Text Size on Apple TV.",
+        "phone" to "Scan the code with your phone's camera. The phone app works on the same Wi-Fi as this box while Prism TV is open: arrange rows, browse and play on the TV, pick sources, sign in, and see your stats.",
     )
 
     /**
@@ -98,6 +99,12 @@ object AndroidCatalogue {
             "snd_volume", "Sound volume",
             "How loud the interface sounds are, from 10 to 100. Films, shows and music keep their own volume.",
             100, 10, 10, 100, Visible.All(listOf(Cond("snd_on", "true", false))), true,
+        ),
+        // the phone app runs while Prism TV is open (Kodi's ran as long as Kodi did); collections aren't in the app yet
+        Row.Toggle(
+            "phone_app", "Phone app",
+            "Arrange rows, paste keys, browse and play on the TV, and see your viewing stats from your phone (on the same Wi-Fi, while Prism TV is open).",
+            true, null, true,
         ),
         // the app reads no lyrics out of the song's own file (Kodi did): lyrics come from LRCLIB or not at all
         Row.Pick(

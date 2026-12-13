@@ -158,8 +158,15 @@ class MainActivity : ComponentActivity() {
         DisposableEffect(e) { onDispose { e.detachVideo() } }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // the phone app answers while Prism TV is on the screen
+        graph.shown(true)
+    }
+
     override fun onStop() {
         super.onStop()
+        graph.shown(false)
         // the app left the screen (Home pressed, the box asleep): the film pauses and its place is kept; a YouTube
         // trailer closes
         graph.player.paused()
@@ -288,6 +295,8 @@ class MainActivity : ComponentActivity() {
             "photos" -> if (BuildConfig.DEBUG) graph.openSamplePhotos()
             // the viewing stats page with made-up numbers (debug builds: CI has no watch history)
             "stats" -> if (BuildConfig.DEBUG) graph.openSampleStats()
+            // the phone app's code page (debug builds: CI pictures it on the emulator's own address)
+            "phone" -> if (BuildConfig.DEBUG) graph.openPhone(withSwitch = false)
         }
         if (BuildConfig.DEBUG) {
             // prism.keys: keys in order; "hold" is OK held (a card's menu)
@@ -443,6 +452,27 @@ class MainActivity : ComponentActivity() {
             return start(Intent(Intent.ACTION_VIEW, web).setPackage("com.google.android.youtube.tv")) ||
                 start(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:$key"))) ||
                 start(Intent(Intent.ACTION_VIEW, web))
+        }
+
+        override val main: kotlin.coroutines.CoroutineContext get() = Dispatchers.Main.immediate
+
+        /**
+         * The box's address on its home network, for the phone app: the Wi-Fi's or the Ethernet's (a VPN's is passed
+         * over, as are addresses outside the home ranges).
+         */
+        override fun homeAddress(): java.net.InetAddress? {
+            val cm = getSystemService(ConnectivityManager::class.java) ?: return null
+            @Suppress("DEPRECATION")
+            val nets = (listOfNotNull(cm.activeNetwork) + cm.allNetworks).distinct()
+            for (n in nets) {
+                val caps = cm.getNetworkCapabilities(n) ?: continue
+                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
+                if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) continue
+                val found = cm.getLinkProperties(n)?.linkAddresses.orEmpty().map { it.address }
+                    .firstOrNull { com.prismtv.core.phone.PhoneServer.isLocal(it) && !it.isLinkLocalAddress }
+                if (found != null) return found
+            }
+            return null
         }
 
         override fun network(): NetState {

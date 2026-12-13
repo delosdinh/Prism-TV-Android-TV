@@ -230,7 +230,7 @@ private fun Grid(model: ControlCentreModel, dim: Color, minute: Int) {
         on = net.connected, tint = BLUE, line1 = net.title, line2 = net.subtitle,
     )
     Pill(model.focus == CcItem.DND, right, CC_TOP + ROW + GAP, dim, Icons.Rounded.DarkMode, model.dnd, PURPLE, "Do Not", "Disturb", both = true)
-    Pill(model.focus == CcItem.PHONE, CC_X, SECOND_TOP, dim, Icons.Rounded.PhoneIphone, false, BLUE, "Phone", "Off")
+    Pill(model.focus == CcItem.PHONE, CC_X, SECOND_TOP, dim, Icons.Rounded.PhoneIphone, model.phoneRunning, BLUE, "Phone", if (model.phoneRunning) "On" else "Off")
     val left = remember(minute, model.sleepEnds) { model.sleepLeft() }
     Pill(
         model.focus == CcItem.SLEEP, right, SECOND_TOP, dim, Icons.Rounded.Timer, left > 0, ORANGE,

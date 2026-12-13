@@ -281,6 +281,13 @@ shot "stats-2"
 again --es prism.keys right
 sleep 0.8
 shot "stats-3"
+# The phone app's code page (the emulator's own address), then turned to the phone's Accounts page
+fresh --es prism.action phone
+sleep 2
+shot "phone"
+again --es prism.keys up,ok
+sleep 0.8
+shot "phone-setup"
 # The Music hub (made-up music: CI has no music sources): Listen Now in Dark and Light, a card in focus, its menu,
 # Albums as a grid, an album, Now Playing, its Lyrics and Up Next
 for look in dark:dark light:light; do

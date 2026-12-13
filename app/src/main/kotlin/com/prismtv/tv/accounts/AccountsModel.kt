@@ -130,6 +130,9 @@ class AccountsModel(
         changed()
     }
 
+    /** A key, a sign-in or a sync choice changed somewhere else (the phone app): the cards say it again. */
+    fun refresh() = bump()
+
     /** Whether the service is set up, and its card's line (accounts.connected and status_line). */
     fun state(s: Service): Pair<Boolean, String> {
         @Suppress("UNUSED_EXPRESSION") changes

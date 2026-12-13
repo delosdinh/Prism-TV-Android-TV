@@ -1,0 +1,97 @@
+package com.prismtv.tv.phone
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.accounts.QrCode
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+import com.prismtv.tv.accounts.CardAction
+import com.prismtv.tv.accounts.SignInPage
+
+/**
+ * "Prism TV on your phone" (the add-on's phone.show_qr): the code to scan and the address, on the sign-in page's
+ * layout. Its button turns the code to the phone app's Accounts page and back; from the Control Centre it also has
+ * Turn Off. Done (focused first, as the skin's) or Back closes it.
+ */
+class PhoneModel(
+    private val motion: FocusMotion,
+    /** The phone app's address now ("http://ip:port/key/"), "" when it isn't running. */
+    private val address: () -> String,
+    private val turnOff: () -> Unit,
+    private val close: () -> Unit,
+) {
+    var page by mutableStateOf<SignInPage?>(null)
+        private set
+
+    var at by mutableIntStateOf(0)
+        private set
+
+    private var setup = false
+    private var switch = false
+
+    /** [withSwitch]: from the Control Centre's Phone pill, with Turn Off. */
+    fun open(withSwitch: Boolean) {
+        setup = false
+        switch = withSwitch
+        at = 0
+        build()
+    }
+
+    /** The address may come a moment after the phone app was switched on: the page follows. */
+    fun refresh() {
+        if (page != null) build()
+    }
+
+    private fun build() {
+        val where = address()
+        if (where.isEmpty()) {
+            page = SignInPage(HEADING, NOT_RUNNING, buttons = listOf(CardAction("Done") { close() }))
+            at = 0
+            return
+        }
+        val link = if (setup) "$where#setup" else where
+        val buttons = buildList {
+            add(CardAction("Done") { close() })
+            if (switch) add(CardAction("Turn Off") { turnOff() })
+            add(CardAction(if (setup) "Phone app home" else "Accounts on the phone") { turn() })
+        }
+        page = SignInPage(HEADING, (if (setup) SETUP_STEPS else HOME_STEPS) + link, qr = runCatching { QrCode.of(link) }.getOrNull(), buttons = buttons)
+        at = at.coerceIn(0, buttons.size - 1)
+    }
+
+    private fun turn() {
+        setup = !setup
+        build()
+    }
+
+    /** Up and Down go round the buttons; OK presses; Back closes. */
+    fun onKey(k: Nav): Boolean {
+        val p = page ?: return false
+        val n = p.buttons.size
+        when (k) {
+            Nav.UP -> {
+                at = (at - 1 + n) % n
+                motion.moved(0f, -1f)
+            }
+            Nav.DOWN -> {
+                at = (at + 1) % n
+                motion.moved(0f, 1f)
+            }
+            Nav.OK -> p.buttons.getOrNull(at)?.run?.invoke()
+            Nav.BACK -> close()
+            else -> Unit
+        }
+        return true
+    }
+
+    companion object {
+        const val HEADING = "Prism TV on your phone"
+        const val HOME_STEPS = "Scan with a phone on the same Wi-Fi. Arrange rows, paste keys, browse and play on the TV, and " +
+            "see your viewing stats. It works while Prism TV is open.\n\nOr open "
+        const val SETUP_STEPS = "Scan with a phone on the same Wi-Fi. The phone app opens on its Accounts page: paste your keys " +
+            "and links, and tap Sign In for Nuvio, Trakt and Simkl.\n\nOr open "
+        const val NOT_RUNNING = "The phone app isn’t running: the box has no address on a home network (Wi-Fi or Ethernet)."
+    }
+}

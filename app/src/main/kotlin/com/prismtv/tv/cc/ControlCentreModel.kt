@@ -89,7 +89,14 @@ class ControlCentreModel(
     private val refreshRows: () -> Unit = {},
     /** The music playing, for Now Playing's card (null: no card). */
     private val music: CcNowPlaying? = null,
+    /** The Phone pill: the phone app's code (turning it on first), with Turn Off. */
+    private val phone: () -> Unit = {},
+    /** The phone app is running (the pill says On, its icon blue). */
+    private val phoneOn: () -> Boolean = { false },
 ) {
+    /** The phone app is running: the Phone pill says On. */
+    val phoneRunning: Boolean get() = phoneOn()
+
     /** What the Control Centre asks of the box. */
     interface Asks {
         fun network(): NetState
@@ -203,7 +210,7 @@ class ControlCentreModel(
             CcItem.POWER -> if (!ask.powerMenu()) say("Power needs the next Prism TV Launcher.")
             CcItem.NETWORK -> if (!ask.openNetworkSettings()) say("Android’s network settings didn’t open.")
             CcItem.DND -> store[DND_ID] = (!dnd).toString()
-            CcItem.PHONE -> say("The phone remote comes in a later step.")
+            CcItem.PHONE -> phone()
             CcItem.SLEEP -> stepSleep()
             CcItem.REFRESH -> refreshRows()
             CcItem.SOUNDS -> store[SOUNDS_ID] = (!sounds).toString()

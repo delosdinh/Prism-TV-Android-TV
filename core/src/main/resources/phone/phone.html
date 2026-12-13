@@ -1,0 +1,809 @@
+<!doctype html>
+<!-- Prism TV for Android TV: the phone app, served by the box on your Wi-Fi (the Kodi add-on's phone page, adapted:
+     the links are the app's own, and only Prism TV's own rows can be added). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Prism TV</title>
+<style>
+/* (0.90.0) every field's text is at least 16 px: an iPhone zooms the whole page into a field with smaller text and
+   leaves it zoomed, with the page's edges cut off (his photo, after typing a key) */
+input,textarea,select{font-size:16px}
+:root{--bg:#f2f2f7;--card:#fff;--text:#1c1c1e;--dim:#8e8e93;--line:rgba(60,60,67,.18);--blue:#0a84ff;--red:#ff3b30;
+--green:#30d158;--glass:rgba(249,249,251,.72);--fill:rgba(120,120,128,.12)}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f2f2f7;--dim:#98989f;--line:rgba(84,84,88,.6);
+--glass:rgba(30,30,32,.72);--fill:rgba(120,120,128,.24)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:17px -apple-system,system-ui,sans-serif;
+padding:0 0 calc(96px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;padding:calc(12px + env(safe-area-inset-top)) 20px 10px;background:var(--glass);
+-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}
+h1{font-size:34px;font-weight:700;margin:6px 0 10px;letter-spacing:-.4px}
+h2{font-size:22px;font-weight:700;margin:22px 20px 8px}
+.seg{display:flex;gap:2px;background:var(--fill);border-radius:10px;padding:2px;overflow-x:auto}
+.seg button{flex:1 0 auto;border:0;background:none;color:var(--text);font:600 14px -apple-system,system-ui,sans-serif;padding:7px 12px;border-radius:8px}
+.seg button.on{background:var(--card);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));display:flex;
+gap:4px;padding:6px;border-radius:999px;background:var(--glass);border:1px solid var(--line);
+-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.tabbar button{border:0;background:none;color:var(--text);font:600 11px -apple-system,system-ui,sans-serif;padding:6px 9px;border-radius:999px;
+display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabbar button svg{width:24px;height:24px;fill:currentColor}
+.tabbar button.on{color:var(--blue);background:var(--fill)}
+.row{margin:4px 0 18px}.row h3{font-size:19px;font-weight:700;margin:0 20px 8px}
+.strip{display:flex;gap:12px;overflow-x:auto;padding:0 20px 4px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.strip::-webkit-scrollbar{display:none}
+.tile{flex:0 0 auto;width:200px;scroll-snap-align:start;border:0;background:none;padding:0;color:inherit;text-align:left}
+.tile.poster{width:118px}
+.tile .img{width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--fill) center/cover no-repeat}
+.tile.poster .img{aspect-ratio:2/3}
+.tile .t{font-size:13px;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .s{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list{margin:0 16px;background:var(--card);border-radius:14px;overflow:hidden}
+.item{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:.5px solid var(--line);min-height:52px}
+.item:first-child{border-top:0}.item .grow{flex:1;min-width:0}
+.item .name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .sub{font-size:13px;color:var(--dim)}.item.off .name{color:var(--dim)}
+.ic{border:0;background:var(--fill);color:var(--text);width:34px;height:34px;border-radius:50%;font:600 15px -apple-system,system-ui,sans-serif;
+display:inline-flex;align-items:center;justify-content:center}
+.ic.red{color:var(--red)}
+.handle{width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;color:var(--dim);
+touch-action:none;cursor:grab;font-size:22px;user-select:none;-webkit-user-select:none}
+.item.dragging{position:relative;z-index:3;background:var(--card);transform:scale(1.03);border-radius:12px;
+box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.btn{display:block;width:calc(100% - 32px);margin:12px 16px;border:0;border-radius:14px;padding:14px;font:600 17px -apple-system,system-ui,sans-serif;
+background:var(--blue);color:#fff;text-align:center;text-decoration:none}
+.btn.grey{background:var(--card);color:var(--blue)}
+.toggle{appearance:none;width:51px;height:31px;border-radius:999px;background:var(--fill);position:relative;transition:.2s}
+.toggle:checked{background:var(--green)}
+.toggle:after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;
+box-shadow:0 2px 4px rgba(0,0,0,.25);transition:.2s}.toggle:checked:after{left:22px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--red);flex:0 0 auto}.dot.ok{background:var(--green)}
+.note{color:var(--dim);font-size:13px;margin:6px 32px 0}
+.grp{font-size:13px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;margin:22px 32px 6px}
+.backlink{border:0;background:none;color:var(--blue);font:17px -apple-system,system-ui,sans-serif;padding:14px 16px 0;cursor:pointer}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.35);display:none;align-items:flex-end}
+.sheet.open{display:flex}
+.sheet .panel{width:100%;max-height:86vh;overflow:auto;background:var(--bg);border-radius:14px 14px 0 0;
+padding:12px 0 calc(20px + env(safe-area-inset-bottom))}
+.sheet .bar{display:flex;align-items:center;justify-content:space-between;padding:4px 16px 10px}
+.sheet .bar b{font-size:17px}.sheet .bar button{border:0;background:none;color:var(--blue);font:600 17px -apple-system,system-ui,sans-serif}
+input.search{width:calc(100% - 32px);margin:0 16px 12px;padding:10px 12px;border:0;border-radius:10px;background:var(--fill);
+color:var(--text);font:17px -apple-system,system-ui,sans-serif}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px}
+.stat{background:var(--card);border-radius:14px;padding:14px}.stat b{display:block;font-size:28px}
+.stat span{color:var(--dim);font-size:13px}
+.chart{background:var(--card);border-radius:14px;margin:0 16px;padding:14px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px}.bars div{flex:1;background:var(--blue);border-radius:3px 3px 0 0;
+min-height:2px}.axis{display:flex;gap:3px;font-size:10px;color:var(--dim);margin-top:4px}.axis span{flex:1;text-align:center}
+.hbar{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:14px}.hbar span:first-child{width:110px;flex:0 0 auto;
+white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hbar i{display:block;height:10px;border-radius:5px;background:var(--blue)}
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0}.split div:first-child{background:var(--blue)}
+.split div:last-child{background:#ff9f0a}
+.code{font:700 40px ui-monospace,Menlo,monospace;letter-spacing:6px;text-align:center;margin:18px 0 6px;-webkit-user-select:all;user-select:all}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.chip{font:700 11px -apple-system,system-ui,sans-serif;
+padding:3px 7px;border-radius:6px;color:#fff}.chip.dark{color:#111}
+.qual{font:700 13px -apple-system,system-ui,sans-serif;padding:4px 8px;border-radius:8px;background:#f5a524;color:#111}
+.hero{width:100%;aspect-ratio:16/9;background:var(--fill) center/cover no-repeat;border-radius:14px}
+.field{display:block;margin:0;padding:12px 14px;border-top:.5px solid var(--line)}.field:first-child{border-top:0}
+.field b{display:block;font-weight:500}.field small{display:block;color:var(--dim);font-size:13px;margin:2px 0 8px}
+.field input,.field textarea{width:100%;padding:10px;border-radius:10px;border:0;background:var(--fill);color:var(--text);
+font:16px ui-monospace,Menlo,monospace}.saved{color:var(--green);font-size:13px;font-weight:600;margin-left:6px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(16px + env(safe-area-inset-top));z-index:30;
+background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);
+padding:10px 18px;border-radius:999px;font:600 15px -apple-system,system-ui,sans-serif;opacity:0;transition:.25s;pointer-events:none}
+.toast.show{opacity:1}
+.empty{color:var(--dim);text-align:center;padding:40px 20px}
+.still{width:104px;aspect-ratio:16/9;border-radius:8px;background:var(--fill) center/cover no-repeat;flex:0 0 auto}
+.tick{color:var(--green);font-weight:700}
+.face{flex:0 0 auto;width:84px;border:0;background:none;padding:0;color:inherit;text-align:center}
+.face .img{width:84px;height:84px;border-radius:50%;background:var(--fill) center/cover no-repeat}
+.face .t{font-size:12px;font-weight:600;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field select{width:100%;padding:10px;border-radius:10px;border:0;background:var(--fill);color:var(--text);
+font:16px -apple-system,system-ui,sans-serif;-webkit-appearance:none;appearance:none}
+.field input.plain{font:16px -apple-system,system-ui,sans-serif}
+.pick{display:flex;align-items:center;gap:8px;padding:8px 0}.pick .grow{flex:1}
+.spin{width:28px;height:28px;margin:40px auto;border-radius:50%;border:3px solid var(--fill);border-top-color:var(--dim);
+animation:r 1s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px}
+.acct{position:relative;display:block;text-align:left;border:0;background:var(--card);color:var(--text);border-radius:16px;padding:14px;
+font:15px -apple-system,system-ui,sans-serif;min-height:132px}
+.acct img,.acct .mark,.acctHead img,.acctHead .mark{display:block;width:44px;height:44px;object-fit:contain;margin-bottom:10px}
+.mark{border-radius:12px;background:var(--fill);font:700 22px -apple-system,system-ui,sans-serif;line-height:44px;text-align:center;color:var(--dim)}
+.acct .dot{position:absolute;top:16px;right:16px}.dot.off{background:var(--line)}
+.acct b{display:block;font-size:17px}.acct small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+.acct i{display:block;font-style:normal;color:var(--dim);font-size:12px;margin-top:6px;opacity:.8}
+.acctHead{display:flex;align-items:center;gap:14px;margin:0 20px 14px}.acctHead img,.acctHead .mark{margin:0;flex:0 0 auto}
+.acctHead b{display:block}.acctHead small{display:block;color:var(--dim);font-size:13px}
+.sw{flex:0 0 auto;width:51px;height:31px;border-radius:16px;border:0;background:var(--line);position:relative;padding:0}
+.sw i{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+.sw.on{background:var(--green)}.sw.on i{left:22px}
+#sheetBody .btn{margin-top:10px}#sheetBody .list{margin-top:10px}
+/* (0.99.67) the TV's Settings: a slider row */
+.tvrange{width:100%;accent-color:var(--blue);margin:6px 0 2px}.tvnum{float:right;color:var(--dim);font-weight:500}
+[data-tvtab]{cursor:pointer}
+</style>
+</head>
+<body>
+<header><h1 id="title">Home</h1><div class="seg" id="hubs"></div></header>
+<main id="main"><div class="spin"></div></main>
+<nav class="tabbar" id="tabbar">
+<button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
+<button data-tab="search"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Search</button>
+<button data-tab="live"><svg viewBox="0 0 24 24"><path d="M3 6h18v11H3zM8 20h8v-1.5H8zM7 3l5 3 5-3" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Live</button>
+<button data-tab="rows"><svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zm0 5.5h18v3H3zM3 16h18v3H3z"/></svg>Rows</button>
+<button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Settings</button>
+<button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Stats</button>
+</nav>
+<div class="sheet" id="sheet"><div class="panel"><div class="bar"><b id="sheetTitle">Add a row</b>
+<button onclick="closeSheet()">Done</button></div><input class="search" id="sheetSearch" placeholder="Search" oninput="filterAdd()">
+<div id="sheetBody"></div></div></div>
+<!-- Type on the TV: shown while a keyboard is open on the TV -->
+<div class="sheet" id="kb"><div class="panel"><div class="bar"><b id="kbTitle">Type on the TV</b>
+<span><button onclick="kbHide()">Hide</button> <button onclick="kbDone()">Done</button></span></div>
+<input class="search" id="kbText" placeholder="Type here" oninput="kbType()" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" onkeydown="if(event.key==='Enter')kbDone()">
+<p style="margin:0 16px 18px;opacity:.6;font-size:14px">What you type appears in the box on the TV. Done presses its Done.</p></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const base = location.pathname.replace(/\/(index\.html)?$/, '/');
+let state = {tab: location.hash.startsWith('#setup') ? 'settings' : 'home', hub: 'watch', hubs: [], addable: [], items: {},
+  openCard: location.hash.startsWith('#setup=') ? location.hash.slice(7) : '',
+  tvtab: location.hash.startsWith('#setup') ? 'accounts' : ''};      // (0.99.73) the TV's QR: Settings › Accounts
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path, body) {
+  const r = await fetch(base + 'api/' + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body)} : {});
+  if (!r.ok) throw new Error('The box said ' + r.status);
+  return r.json();
+}
+// -- Type on the TV: while a keyboard is open on the TV, a sheet with a text field; every change is sent whole
+let kb = {open: false, quiet: 0, timer: null};
+async function kbPoll() {
+  if (document.hidden) return;
+  let k; try { k = await api('keyboard'); } catch (e) { return; }
+  if (k.open && !kb.open && Date.now() > kb.quiet) {
+    kb.open = true; $('#kbText').value = k.text || ''; $('#kbTitle').textContent = k.title || 'Type on the TV';
+    $('#kb').classList.add('open');
+  } else if (!k.open) { kb.quiet = 0; if (kb.open) { kb.open = false; $('#kb').classList.remove('open'); } }
+}
+function kbType() { clearTimeout(kb.timer); kb.timer = setTimeout(() => api('type', {text: $('#kbText').value}).catch(() => {}), 120); }
+async function kbDone() { clearTimeout(kb.timer); try { await api('type', {text: $('#kbText').value, done: true}); } catch (e) {}
+  kb.open = false; $('#kb').classList.remove('open'); }
+function kbHide() { kb.open = false; kb.quiet = Date.now() + 3600000; $('#kb').classList.remove('open'); }
+setInterval(kbPoll, 1500);
+function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.add('show');
+  clearTimeout(t.timer); t.timer = setTimeout(() => t.classList.remove('show'), 2200); }
+function spin() { $('#main').innerHTML = '<div class="spin"></div>'; }
+function hubBar(show) {
+  const bar = $('#hubs'); bar.style.display = show ? 'flex' : 'none';
+  if (!show) return;
+  const list = state.tab === 'home' ? state.hubs.filter(h => h.enabled) : state.hubs;
+  if (!list.find(h => h.id === state.hub)) state.hub = list.length ? list[0].id : 'watch';
+  bar.innerHTML = list.map(h => `<button class="${h.id === state.hub ? 'on' : ''}" data-hub="${h.id}">${esc(h.name)}</button>`).join('');
+}
+$('#hubs').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.hub = b.dataset.hub; render(); };
+$('#tabbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.tab;
+  if (state.tab === 'settings') state.tvtab = '';      // (0.99.73) the Settings tab starts at its list of tabs
+  document.querySelectorAll('#tabbar button').forEach(x => x.classList.toggle('on', x === b)); render(); };
+async function loadHubs() { state.hubs = (await api('hubs')).hubs; }
+function hub() { return state.hubs.find(h => h.id === state.hub) || {rows: []}; }
+
+async function render() {
+  const names = {home: 'Home', search: 'Search', live: 'Live TV', rows: 'Rows', settings: 'Settings', stats: 'Stats'};
+  $('#title').textContent = names[state.tab];
+  window.scrollTo(0, 0);
+  try {
+    if (state.tab === 'home') await renderHome();
+    else if (state.tab === 'search') renderSearch();
+    else if (state.tab === 'live') await renderLive();
+    else if (state.tab === 'rows') await renderRows();
+    else if (state.tab === 'settings') await renderSettings();
+    else await renderStats();
+  } catch (err) { $('#main').innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
+}
+
+async function renderHome() {
+  hubBar(true); spin(); await loadHubs(); hubBar(true);
+  const rows = hub().rows.filter(r => !r.hidden);
+  if (!rows.length) { $('#main').innerHTML = '<p class="empty">No rows in this hub.</p>'; return; }
+  $('#main').innerHTML = rows.map(r => `<section class="row" id="r${r.index}"><h3>${esc(r.title)}</h3>
+    <div class="strip"><div class="spin" style="margin:20px"></div></div></section>`).join('');
+  const myHub = state.hub;
+  for (const r of rows) {
+    api(`row?hub=${myHub}&index=${r.index}`).then(data => {
+      if (state.tab !== 'home' || state.hub !== myHub) return;
+      const el = document.querySelector(`#r${r.index} .strip`);
+      if (!el) return;
+      if (!data.items.length) { el.parentNode.remove(); return; }
+      el.innerHTML = tiles(myHub + ':' + r.index, data.items, r.shape !== 'landscape');
+    }).catch(() => {});
+  }
+}
+function tiles(key, items, poster) {
+  state.items[key] = items;
+  return items.map((it, n) => `<button class="tile ${poster ? 'poster' : ''}" data-key="${key}" data-n="${n}" data-url="${esc(it.url)}">
+    <div class="img" style="background-image:url('${esc(poster ? (it.poster || it.art) : it.art)}')"></div>
+    <div class="t">${esc(it.title)}</div><div class="s">${esc(it.subtitle)}</div></button>`).join('');
+}
+function faces(people) {
+  return people.map(p => `<button class="face" data-person="${p.id}" data-name="${esc(p.name)}">
+    <div class="img" style="background-image:url('${esc(p.photo)}')"></div><div class="t">${esc(p.name)}</div></button>`).join('');
+}
+async function tapCard(e) {
+  const p = e.target.closest('[data-person]'); if (p) { personSheet(+p.dataset.person, p.dataset.name); return true; }
+  const t = e.target.closest('.tile'); if (!t) return false;
+  const it = (state.items[t.dataset.key] || [])[+t.dataset.n];
+  if (it && it.kind === 'tv') { showSheet(it); return true; }
+  if (!it || !['movie', 'episode'].includes(it.kind)) {
+    const res = await api('play', {url: t.dataset.url});
+    toast(res.ok ? 'Opening on your TV' : 'That can’t open on the TV');
+    return true;
+  }
+  titleSheet(it);
+  return true;
+}
+$('#main').addEventListener('click', tapCard);
+
+// -- Live TV ----------------------------------------------------------------
+async function renderLive(group) {
+  hubBar(false);
+  $('#main').innerHTML = '<div class="spin"></div>';
+  const data = await api('live' + (group ? '?group=' + encodeURIComponent(group) : (state.liveGroup ? '?group=' + encodeURIComponent(state.liveGroup) : '')));
+  if (!data.groups.length) { $('#main').innerHTML = '<p class="empty">No channels. Set up IPTV in Settings › Media on the TV, or add an add-on with live TV.</p>'; return; }
+  state.liveGroup = data.group;
+  // (0.99.73) each logo as a lazy picture: up to 400 channels, and the phone fetched every logo at once
+  const row = c => `<div class="item" data-ch="${esc(c.id)}"><div class="still" style="width:64px;aspect-ratio:1;background-color:var(--fill);display:flex">${c.logo ? `<img src="${esc(c.logo)}" loading="lazy" decoding="async" alt="" style="width:100%;height:100%;object-fit:contain" onerror="this.remove()">` : ''}</div>
+    <div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${c.now ? 'Now: ' + esc(c.now) : ''}${c.next ? (c.now ? ' · ' : '') + 'Next: ' + esc(c.next) : ''}</div></div>
+    <span style="color:var(--blue);font-weight:600">Play</span></div>`;
+  $('#main').innerHTML = `<label class="field" style="margin:12px 16px 0;background:none;padding:0"><select id="liveGroup">${data.groups.map(g => `<option ${g === data.group ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></label>
+    ${data.recent.length ? `<h2>Recently Watched</h2><div class="list">${data.recent.map(row).join('')}</div>` : ''}
+    <h2>${esc(data.group)}</h2><div class="list">${data.channels.map(row).join('') || '<p class="sub" style="padding:12px">No channels in this group.</p>'}</div>`;
+  $('#liveGroup').onchange = e => renderLive(e.target.value);
+}
+$('#main').addEventListener('click', async e => {
+  const ch = e.target.closest('[data-ch]'); if (!ch) return;
+  const res = await api('channel', {id: ch.dataset.ch});
+  toast(res.ok ? 'Playing on your TV' : 'That channel can’t play');
+});
+
+// -- Search ---------------------------------------------------------------
+function renderSearch() {
+  hubBar(false);
+  const q = state.searchText || '';
+  $('#main').innerHTML = `<input class="search" id="q" type="search" placeholder="Movies, shows and people" value="${esc(q)}"
+    autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" style="margin-top:12px"><div id="results"></div>`;
+  const box = $('#q');
+  box.oninput = () => { clearTimeout(state.searchTimer); state.searchTimer = setTimeout(runSearch, 350); };
+  box.onkeydown = e => { if (e.key === 'Enter') { box.blur(); runSearch(); } };
+  if (q) runSearch(); else { $('#results').innerHTML = '<p class="empty">Search your movies and shows, then play them on the TV.</p>'; box.focus(); }
+}
+async function runSearch() {
+  const box = $('#q'); if (!box) return;
+  const q = box.value.trim(); state.searchText = q;
+  if (q.length < 2) { $('#results').innerHTML = ''; return; }
+  $('#results').innerHTML = '<div class="spin"></div>';
+  let data;
+  try { data = await api('search?q=' + encodeURIComponent(q)); } catch (err) { $('#results').innerHTML = `<p class="empty">${esc(err.message)}</p>`; return; }
+  if (q !== state.searchText) return;
+  const part = (name, html) => html ? `<section class="row"><h3>${name}</h3><div class="strip">${html}</div></section>` : '';
+  const html = part('Movies', data.movies.length && tiles('s:movies', data.movies, true)) +
+    part('Shows', data.shows.length && tiles('s:shows', data.shows, true)) + part('People', data.people.length && faces(data.people));
+  $('#results').innerHTML = html || '<p class="empty">Nothing found.</p>';
+}
+async function personSheet(id, name) {
+  openSheet(name, '<div class="spin"></div>');
+  const data = await api('person?id=' + id);
+  const part = (title, key, items) => items.length ? `<section class="row"><h3>${title}</h3><div class="strip">${tiles(key, items, true)}</div></section>` : '';
+  $('#sheetBody').innerHTML = (part('Movies', 'p:movies', data.movies) + part('Shows', 'p:shows', data.shows)) || '<p class="empty">Nothing found.</p>';
+  $('#sheetBody').onclick = tapCard;
+}
+
+// -- A show: seasons and episodes ----------------------------------------------
+async function showSheet(it) {
+  openSheet(it.title, '<div class="spin"></div>');
+  let data;
+  try { data = await api('show?tmdb=' + it.tmdb); } catch (err) { $('#sheetBody').innerHTML = `<p class="empty">${esc(err.message)}</p>`; return; }
+  if (!data.seasons.length) { $('#sheetBody').innerHTML = '<p class="empty">No episodes listed yet.</p>'; return; }
+  const first = data.seasons.find(x => x.number > 0 && x.watched < x.episodes) || data.seasons[0];
+  $('#sheetBody').innerHTML = `<div style="margin:0 16px"><div class="hero" style="background-image:url('${esc(data.art || it.art)}')"></div>
+    <p class="note" style="margin:10px 4px 0">${esc(data.year)}${data.plot ? ' · ' + esc(data.plot.slice(0, 180)) + (data.plot.length > 180 ? '…' : '') : ''}</p></div>
+    <button class="btn" id="ssPlay">Play on TV</button><button class="btn grey" id="ssOpen">Open on TV</button>
+    <div class="seg" id="seasons" style="margin:14px 16px 10px">${data.seasons.map(x => `<button data-season="${x.number}" class="${x.number === first.number ? 'on' : ''}">${esc(x.number ? 'Season ' + x.number : x.name)}</button>`).join('')}</div>
+    <div id="eps"><div class="spin"></div></div>`;
+  $('#ssPlay').onclick = async () => { await api('play', {url: data.play}); closeSheet(); toast('Starting on your TV'); };
+  $('#ssOpen').onclick = async () => { await api('play', {url: data.open}); closeSheet(); toast('Opening on your TV'); };
+  const load = async n => {
+    document.querySelectorAll('#seasons button').forEach(b => b.classList.toggle('on', +b.dataset.season === n));
+    $('#eps').innerHTML = '<div class="spin"></div>';
+    const s = await api(`season?tmdb=${it.tmdb}&season=${n}`);
+    state.eps = s.episodes;
+    $('#eps').innerHTML = `<div class="list">${s.episodes.map((e, i) => `<div class="item" data-ep="${i}">
+      <div class="still" style="background-image:url('${esc(e.still || data.art)}')"></div>
+      <div class="grow"><div class="name">${e.episode}. ${esc(e.title)}</div>
+      <div class="sub">${[e.air ? new Date(e.air).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : '', e.runtime ? e.runtime + 'm' : ''].filter(Boolean).join(' · ')}${e.watched ? ' · <span class="tick">✓ Watched</span>' : ''}</div></div></div>`).join('')}</div>`;
+  };
+  $('#seasons').onclick = e => { const b = e.target.closest('button'); if (b) load(+b.dataset.season); };
+  $('#eps').onclick = e => {
+    const row = e.target.closest('[data-ep]'); if (!row) return;
+    const ep = state.eps[+row.dataset.ep];
+    titleSheet({kind: 'episode', tmdb: it.tmdb, season: ep.season, episode: ep.episode, title: data.title,
+      episode_title: ep.title, art: ep.still ? ep.still.replace('/w300/', '/w780/') : data.art, url: data.open});
+  };
+  load(first.number);
+}
+function playUrl(it) {
+  const q = new URLSearchParams({kind: it.kind, tmdb: it.tmdb});
+  if (it.kind === 'episode') { q.set('season', it.season); q.set('episode', it.episode); }
+  if (it.resume) q.set('resume', '1');
+  return 'prism://play?' + q.toString();
+}
+function openSheet(title, html) {
+  $('#sheetTitle').textContent = title; $('#sheetSearch').style.display = 'none';
+  $('#sheetBody').innerHTML = html; $('#sheet').classList.add('open');
+  $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
+}
+function titleSheet(it) {
+  const sub = it.kind === 'episode' ? `S${it.season} E${it.episode}${it.episode_title ? ' · ' + esc(it.episode_title) : ''}` : esc(it.subtitle);
+  openSheet(it.title, `<div style="margin:0 16px"><div class="hero" style="background-image:url('${esc(it.art || it.poster)}')"></div>
+    <p class="note" style="margin:10px 4px 0">${sub}</p></div>
+    <button class="btn" id="tsPlay">${it.resume ? 'Resume on TV' : 'Play on TV'}</button>
+    <button class="btn grey" id="tsChoose">Choose a Source</button>
+    <button class="btn grey" id="tsOpen">Open on TV</button>`);
+  $('#tsPlay').onclick = async () => { await api('play', {url: playUrl(it)}); closeSheet(); toast('Starting on your TV'); };
+  $('#tsOpen').onclick = async () => { await api('play', {url: it.url}); closeSheet(); toast('Opening on your TV'); };
+  $('#tsChoose').onclick = () => sourcesSheet(it);
+}
+async function sourcesSheet(it) {
+  openSheet('Sources', '<div class="spin"></div><p class="note" style="text-align:center">Searching your add-ons…</p>');
+  const q = new URLSearchParams({kind: it.kind, tmdb: it.tmdb, season: it.season || '', episode: it.episode || ''});
+  let data;
+  try { data = await api('sources?' + q.toString()); } catch (err) { data = {error: err.message}; }
+  if (data.error) { $('#sheetBody').innerHTML = `<p class="empty">${esc(data.error)}</p>`; return; }
+  if (!data.sources.length) { $('#sheetBody').innerHTML = '<p class="empty">No sources found.</p>'; return; }
+  $('#sheetTitle').textContent = data.title;
+  const colour = {'4K': '#f5a524', '1080p': '#4b8df2', '720p': '#34c759'};
+  $('#sheetBody').innerHTML = `<p class="note" style="margin:0 32px 10px">${esc(data.subtitle)} · ${data.sources.length} sources · best first</p>
+    <div class="list">${data.sources.map(src => `<div class="item" data-src="${src.id}" style="align-items:flex-start">
+      <span class="qual" style="background:${colour[src.quality] || '#8e8e93'}">${esc(src.quality || '?')}</span>
+      <div class="grow"><div class="name" style="white-space:normal">${esc(src.size)}${src.status ? ' <span class="sub">· ' + esc(src.status) + '</span>' : ''}</div>
+      <div class="chips">${src.second ? `<span class="chip" style="background:#0a84ff">${esc(data.second.slice(0, 3).toUpperCase())}</span>` : ''}${src.tags.map(t => `<span class="chip ${t.dark ? 'dark' : ''}" style="background:${t.bg}">${esc(t.label)}</span>`).join('')}</div>
+      <div class="sub" style="margin-top:4px;word-break:break-all">${esc(src.release)}</div>
+      ${src.second ? `<button class="ic" style="width:auto;padding:0 12px;margin-top:8px;border-radius:999px;color:var(--blue)" data-lang="${src.id}">Play in ${esc(data.second)}</button>` : ''}
+      </div></div>`).join('')}</div>`;
+  $('#sheetBody').onclick = async e => {
+    const lang = e.target.closest('[data-lang]');
+    const row = e.target.closest('[data-src]'); if (!row) return;
+    const res = await api('play_source', {id: lang ? lang.dataset.lang : row.dataset.src, resume: it.resume,
+                                          lang: lang ? data.second_code : ''});
+    closeSheet(); toast(res.ok ? 'Starting on your TV' : 'That source has gone; search again');
+  };
+}
+
+
+async function renderRows() {
+  hubBar(true); spin(); await loadHubs(); hubBar(true);
+  const h = hub();
+  const toggle = h.id === 'watch' ? '' : `<div class="list" style="margin-bottom:16px"><div class="item"><div class="grow">
+    <div class="name">Show ${esc(h.name)} on the TV</div></div><input type="checkbox" class="toggle" id="hubOn" ${h.enabled ? 'checked' : ''}></div></div>`;
+  $('#main').innerHTML = toggle + `<div class="list" id="rowList">${h.rows.map(r => `<div class="item ${r.hidden ? 'off' : ''}" data-index="${r.index}">
+      <div class="grow"><div class="name">${esc(r.title)}</div><div class="sub">${esc(r.source)} · ${esc(r.style || (r.shape === 'poster' ? 'Posters' : 'Wide cards'))}${r.top10 ? ' · Top 10' : ''}${r.hidden ? ' · Hidden' : ''}</div></div>
+      <button class="ic" data-op="more" data-i="${r.index}">⋯</button><span class="handle" aria-label="Drag to move">≡</span></div>`).join('') ||
+      '<div class="item"><div class="grow sub">No rows yet.</div></div>'}</div>
+    <button class="btn" id="addRow">Add a Row</button>
+    <p class="note">Drag ≡ to move a row. Changes show on the TV straight away.</p>`;
+  sortable($('#rowList'), async order => {
+    if (order.every((n, i) => n === i)) return;
+    state.hubs = (await api('rows', {hub: h.id, op: 'order', order})).hubs; renderRows();
+  });
+  const on = $('#hubOn');
+  if (on) on.onchange = async () => { state.hubs = (await api('hub', {hub: h.id, enabled: on.checked})).hubs; };
+  $('#addRow').onclick = openAdd;
+  $('#main').querySelectorAll('[data-op]').forEach(b => b.onclick = async () => {
+    let op = b.dataset.op;
+    const r = h.rows.find(x => x.index == b.dataset.i);
+    if (op === 'more') op = await chooseRowAction(r);
+    if (!op) return;
+    if (op === 'remove' && !confirm(`Remove “${r.title}” from ${h.name}?`)) return;
+    let title = '';
+    if (op === 'rename') { title = (prompt('Row name', r.title) || '').trim(); if (!title) return; }
+    state.hubs = (await api('rows', {hub: h.id, op, index: +b.dataset.i, title})).hubs;
+    renderRows();
+  });
+}
+function sortable(list, done) {
+  list.querySelectorAll('.handle').forEach(handle => handle.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    const item = handle.closest('.item');
+    handle.setPointerCapture(e.pointerId);
+    item.classList.add('dragging');
+    const move = ev => {
+      if (ev.clientY < 90) window.scrollBy(0, -12); else if (ev.clientY > innerHeight - 130) window.scrollBy(0, 12);
+      const prev = item.previousElementSibling, next = item.nextElementSibling;
+      if (prev && ev.clientY < prev.getBoundingClientRect().top + prev.offsetHeight / 2) list.insertBefore(item, prev);
+      else if (next && ev.clientY > next.getBoundingClientRect().top + next.offsetHeight / 2) list.insertBefore(next, item);
+    };
+    const up = () => {
+      handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up); item.classList.remove('dragging');
+      done([...list.querySelectorAll('.item')].map(x => +x.dataset.index));
+    };
+    handle.addEventListener('pointermove', move); handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  }));
+}
+function chooseRowAction(r) {
+  return new Promise(done => {
+    $('#sheetTitle').textContent = r.title; $('#sheetSearch').style.display = 'none';
+    // (0.99.73, he: "Top 10 and big posters options not in the phone app") the same choices as Edit Home on the TV:
+    // the two card styles the row does not have, Top 10, and a group's catalogue tiles or posters
+    const shapes = (r.shapes || [['shape', r.shape === 'poster' ? 'Use wide cards' : 'Use posters']]).map(([s, label]) =>
+      [s === 'shape' ? s : 'shape_' + s, label]);
+    const acts = [['up', 'Move up'], ['down', 'Move down'], ['hide', r.hidden ? 'Show this row' : 'Hide this row'], ...shapes,
+      ...(r.can_top10 ? [[r.top10 ? 'top10_off' : 'top10_on', r.top10 ? 'Show as a normal row' : 'Show as Top 10']] : []),
+      ...(r.group ? [[r.posters ? 'posters_off' : 'posters_on', r.posters ? 'Show as catalogue tiles' : 'Show all titles as posters']] : []),
+      ...(r.named ? [['rename', 'Rename']] : []), ['remove', 'Remove']];
+    $('#sheetBody').innerHTML = '<div class="list">' + acts.map(([op, label]) => `<div class="item" data-act="${op}">
+      <div class="grow name" style="color:${op === 'remove' ? 'var(--red)' : 'var(--blue)'}">${label}</div></div>`).join('') + '</div>';
+    $('#sheetBody').onclick = e => { const it = e.target.closest('[data-act]'); if (!it) return; closeSheet(); done(it.dataset.act); };
+    $('#sheet').onclick = e => { if (e.target.id === 'sheet') { closeSheet(); done(null); } };
+    $('#sheet').classList.add('open');
+  });
+}
+async function openAdd() {
+  $('#sheetTitle').textContent = 'Add a Row'; $('#sheetSearch').style.display = ''; $('#sheetSearch').value = '';
+  $('#sheetBody').innerHTML = '<div class="spin"></div>'; $('#sheet').classList.add('open');
+  $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
+  state.addable = (await api('addable?hub=' + state.hub)).choices;
+  state.addSource = null;
+  filterAdd();
+}
+function filterAdd() {
+  // (0.79.0) a menu per source (Built in, Collections, Nuvio, Stremio, Typed links) instead of one long list;
+  // a search looks through all of them
+  const q = $('#sheetSearch').value.toLowerCase();
+  // the app adds Prism TV's own rows (rows made from filters, groups of catalogues and add-on folders are not built yet)
+  const head = '';
+  const sources = [];
+  state.addable.forEach(c => { const s = c.source || 'Built in'; if (!sources.includes(s)) sources.push(s); });
+  if (!q && sources.length > 1 && !state.addSource) {
+    $('#sheetBody').innerHTML = head + `<h2 style="font-size:15px;color:var(--dim);font-weight:600;text-transform:uppercase;margin:16px 32px 6px">Add from</h2>
+      <div class="list">${sources.map(s => { const mine = state.addable.filter(c => (c.source || 'Built in') === s);
+        const from = [...new Set(mine.map(c => c.from).filter(f => f && f !== s))];
+        return `<div class="item" data-source="${esc(s)}"><div class="grow"><div class="name">${esc(s)}</div>
+          <div class="sub">${mine.length} row${mine.length === 1 ? '' : 's'}${from.length ? ' · ' + esc(from.slice(0, 3).join(', ')) + (from.length > 3 ? '…' : '') : ''}</div></div>
+          <span style="color:var(--dim);font-size:22px">›</span></div>`; }).join('')}</div>`;
+  } else {
+    const groups = {};
+    state.addable.forEach((c, i) => {
+      if (q ? !(c.title + ' ' + c.from + ' ' + (c.source || '')).toLowerCase().includes(q)
+            : (state.addSource && (c.source || 'Built in') !== state.addSource)) return;
+      (groups[c.from || 'Built in'] = groups[c.from || 'Built in'] || []).push([c, i]); });
+    const names = Object.keys(groups);
+    $('#sheetBody').innerHTML = (q ? '' : (sources.length > 1 ? `<button class="btn grey" id="allSources">‹ All sources</button>` : head)) +
+      (names.length ? names.map(g => `<h2 style="font-size:15px;color:var(--dim);font-weight:600;
+      text-transform:uppercase;margin:16px 32px 6px">${esc(g)}</h2><div class="list">${groups[g].map(([c, i]) =>
+      `<div class="item" data-add="${i}"><div class="grow name">${esc(c.title)}</div><span style="color:var(--blue);font-size:24px">+</span></div>`).join('')}</div>`).join('')
+      : '<p class="empty">Nothing to add.</p>');
+  }
+  const all = $('#allSources'); if (all) all.onclick = e => { e.stopPropagation(); state.addSource = null; filterAdd(); };
+  $('#sheetBody').onclick = async e => {
+    const menu = e.target.closest('[data-source]');
+    if (menu) { state.addSource = menu.dataset.source; filterAdd(); return; }
+    const it = e.target.closest('[data-add]'); if (!it) return;
+    const c = state.addable[+it.dataset.add];
+    state.hubs = (await api('add', {hub: state.hub, choice: c})).hubs;
+    toast(`Added “${c.title}”`); closeSheet(); renderRows();
+  };
+}
+function copyText(text) {
+  // The page is plain http on your Wi-Fi, where browsers switch the clipboard API off. Copy the old way, inside
+  // the tap: select the text and run the copy command, filling the clipboard from the copy event as well
+  // (iPhone Safari copies from a selected page element more reliably than from a hidden text box).
+  let ok = false;
+  const onCopy = e => { try { e.clipboardData.setData('text/plain', text); e.preventDefault(); ok = true; } catch (err) {} };
+  document.addEventListener('copy', onCopy);
+  const sel = window.getSelection();
+  const span = document.createElement('span');
+  span.textContent = text;
+  span.style.cssText = 'position:fixed;top:0;left:0;white-space:pre;font-size:16px;color:transparent;' +
+                       '-webkit-user-select:text;user-select:text;pointer-events:none';
+  document.body.appendChild(span);
+  try {
+    const range = document.createRange(); range.selectNodeContents(span);
+    sel.removeAllRanges(); sel.addRange(range);
+    if (document.execCommand('copy')) ok = true;
+  } catch (err) {}
+  sel.removeAllRanges();
+  document.body.removeChild(span);
+  if (!ok) {
+    const box = document.createElement('textarea');
+    box.value = text; box.style.cssText = 'position:fixed;top:0;left:0;opacity:0.01;font-size:16px';
+    document.body.appendChild(box);
+    try {
+      box.focus(); box.select(); box.setSelectionRange(0, text.length);
+      if (document.execCommand('copy')) ok = true;
+    } catch (err) {}
+    box.blur(); document.body.removeChild(box);
+  }
+  document.removeEventListener('copy', onCopy);
+  if (!ok && navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text); ok = true; }
+  return ok;
+}
+function closeSheet() { $('#sheet').classList.remove('open'); }
+
+async function renderSettings() {
+  // (0.99.73, he: "The phone app settings doesn't seem to be 100% matching the new settings layout path") the TV's
+  // Settings in the TV's places: its seven tabs, each one a page with the TV's groups and rows in the TV's order.
+  // Accounts and sync (0.78.0's cards), Backup and restore and Help and diagnostics sit where the TV has them
+  // (Accounts; System › Data); Edit Home rows and Edit the bar open the Rows tab, Viewing stats the Stats tab; a
+  // row only the TV can open says so
+  hubBar(false); spin();
+  try { tv = await api('tvsettings'); } catch (err) { tv = {tabs: [], values: {}}; }
+  const tab = tv.tabs.find(t => t.id === state.tvtab);
+  if (tab) return settingsTab(tab, true);
+  state.tvtab = '';
+  if (!tv.tabs.length) return settingsTab(SETTINGS_FALLBACK, false);    // the box did not say: its accounts at least
+  $('#title').textContent = 'Settings';
+  $('#main').innerHTML =`<div class="list" style="margin-top:16px">${tv.tabs.map(t => `<div class="item" data-tvtab="${esc(t.id)}">
+    <div class="grow"><div class="name">${esc(t.name)}</div><div class="sub">${esc(t.groups.map(g => g.name).filter(Boolean).slice(0, 3).join(' · '))}</div></div>
+    <span style="color:var(--dim);font-size:22px">›</span></div>`).join('')}</div>
+    <p class="note">The same Settings as on the TV, in the same places. Changes go to the TV as you make them.</p>`;
+  $('#main').querySelectorAll('[data-tvtab]').forEach(b => b.onclick = () => { state.tvtab = b.dataset.tvtab; window.scrollTo(0, 0); renderSettings(); });
+}
+const SETTINGS_FALLBACK = {id: 'accounts', name: 'Settings', groups: [
+  {name: 'Accounts', rows: [{kind: 'tv', act: 'accounts', menu: '', label: 'Accounts and sync…', deps: []}]},
+  {name: 'Data', rows: [{kind: 'tv', act: 'settings_menu', menu: 'backup', label: 'Backup and restore…', deps: []},
+                        {kind: 'tv', act: 'settings_menu', menu: 'help', label: 'Help and diagnostics…', deps: []}]}]};
+function goTab(name) {
+  state.tab = name;
+  document.querySelectorAll('#tabbar button').forEach(x => x.classList.toggle('on', x.dataset.tab === name)); render();
+}
+async function settingsTab(tab, back) {
+  $('#title').textContent = tab.name;
+  const wants = new Set();
+  tab.groups.forEach(g => g.rows.forEach(r => { if (r.kind === 'tv' && tvShown(r)) wants.add(r.menu || r.act); }));
+  const [acc, s] = await Promise.all([wants.has('accounts') ? api('accounts') : null, wants.has('help') ? api('status') : null]);
+  if (acc) state.cards = acc.cards;
+  const main = $('#main');
+  const paint = () => {
+    const y = window.scrollY;
+    main.innerHTML = (back ? '<button class="backlink" id="tvBack">‹ Settings</button>' : '') +
+      tab.groups.map(g => tvGroup(g, acc, s)).join('') + '<p class="note" style="margin-bottom:20px">Changes go to the TV as you make them.</p>';
+    wire();
+    window.scrollTo(0, y);
+  };
+  const send = async (sid, value) => {
+    try { const r = await api('tvsetting', {id: sid, value}); if (r.ok) tv.values[sid] = r.value; else toast(r.error || 'The TV did not take it'); }
+    catch (err) { toast('The TV did not take it'); }
+    paint();
+  };
+  const wire = () => {
+    if ($('#tvBack')) $('#tvBack').onclick = () => { state.tvtab = ''; window.scrollTo(0, 0); renderSettings(); };
+    main.querySelectorAll('[data-tv]').forEach(b => b.onclick = () => send(b.dataset.tv, !b.classList.contains('on')));
+    main.querySelectorAll('[data-tvpick]').forEach(x => x.onchange = () => send(x.dataset.tvpick, x.value));
+    main.querySelectorAll('[data-tvint]').forEach(x => {
+      x.oninput = () => { document.getElementById('n_' + x.dataset.tvint).textContent = x.value; };
+      x.onchange = () => send(x.dataset.tvint, +x.value); });
+    main.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => goTab(b.dataset.goto));
+    main.querySelectorAll('[data-card]').forEach(b => b.onclick = () => accountSheet(b.dataset.card));
+    main.querySelectorAll('[data-sync]').forEach(b => b.onclick = async () => {
+      if (b.dataset.sync === 'combined' && !b.classList.contains('on') &&
+          !confirm('This reads the whole watch history of every signed-in account. The first time, and after a new install, that can take several minutes. One account as the main source is quicker. Use it?')) return;
+      await api('account', {service: b.dataset.id, do: b.dataset.sync}); renderSettings(); });
+    if ($('#check')) $('#check').onclick = async () => { $('#check').textContent = 'Checking…'; await api('check', {}); renderSettings(); };
+    // (0.99.18) backup and restore (backup.py on the box): the file is made on the box and saved by the browser; a
+    // chosen file is read here and sent back whole
+    if ($('#bkGet')) $('#bkGet').onclick = () => { if (confirm('The backup holds your sign-ins. Anyone who has the file can use those accounts. Save it to this phone?')) location.href = base + 'backup'; };
+    if ($('#bkPut')) $('#bkPut').onclick = () => $('#bkFile').click();
+    if ($('#bkFile')) $('#bkFile').onchange = async e => {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      let data = null;
+      try { data = JSON.parse(await file.text()); } catch (err) {}
+      if (!data || !(data['prismtv-backup'] || data.settings)) { toast('That file is not a Prism TV backup'); return; }
+      if (!confirm('Restore ' + (data.made_text ? 'the backup of ' + data.made_text : 'this backup') + '? It replaces what is set on the TV now.')) return;
+      $('#bkPut').textContent = 'Restoring…';
+      try { const r = await api('restore', data); toast(r.text || 'Done'); } catch (err) { toast('The box did not take it: ' + err.message); }
+      renderSettings();
+    };
+  };
+  paint();
+  if (state.openCard && acc) { const id = state.openCard; state.openCard = ''; accountSheet(id); }    // the TV's QR named a service
+}
+// -- (0.99.67, his ask: "extend the phone apps settings to be able to change the settings in add-on") the TV's own
+// Settings (phone_settings.py on the box): every tab, its switches, choices and sliders, shown and hidden by the same
+// rules as on the TV; a change goes to the TV at once
+let tv = null;
+function tvHolds([id, op, want]) {
+  const v = tv.values[id]; const now = typeof v === 'boolean' ? (v ? 'true' : 'false') : String(v);
+  return op === '!is' ? now !== want : now === want;
+}
+// a row is on show while all of its rules hold and (0.99.73) one of its "any of these" rules does, as on the TV
+function tvShown(r) { return (r.deps || []).every(tvHolds) && (!(r.any || []).length || r.any.some(tvHolds)); }
+// (0.99.73) a group as the TV has it: its rows in a list, broken where a row opens the phone's own page in place
+function tvGroup(g, acc, s) {
+  let out = '', run = '';
+  const flush = () => { if (run) out += `<div class="list">${run}</div>`; run = ''; };
+  g.rows.forEach(r => {
+    const block = r.kind === 'tv' && tvShown(r) ? tvBlock(r, acc, s) : '';
+    if (block) { flush(); out += block; } else run += tvRow(r);
+  });
+  flush();
+  return out ? `<h2 class="grp">${esc(g.name)}</h2>` + out : '';
+}
+function tvBlock(r, acc, s) {
+  if (r.act === 'accounts' && acc) return `<div class="cards">${acc.cards.map(cardHtml).join('')}</div>
+    <p class="note">Tap a service to sign in, paste its key or choose what it syncs. Keys stay on your box.</p>
+    <div class="list" style="margin-top:14px"><div class="item">
+      <div class="grow"><div class="name">All accounts, combined</div>
+      <div class="sub">Read every signed-in account: each title once, its latest position. Slower: the first time it can take several minutes.</div></div>
+      <button class="sw ${acc.sync.combined ? 'on' : ''}" data-sync="combined" data-id="all"><i></i></button></div>
+    ${acc.sync.rows.map(x => `<div class="item ${x.on ? '' : 'off'}">
+      <div class="grow"><div class="name">${esc(x.name)}</div>
+      <div class="sub">${x.on ? (x.main ? 'Main source: Continue Watching comes from here' : [x.read ? 'Read' : '', x.send ? 'Progress sent here' : ''].filter(Boolean).join(' · ') || 'Signed in, not synced') : 'Not signed in'}</div></div>
+      ${x.on ? `<button class="ic" style="width:auto;padding:0 12px;border-radius:999px;${x.main ? 'background:var(--blue);color:#fff' : 'color:var(--blue)'}" data-sync="main" data-id="${x.id}">Main</button>
+      ${x.main ? '' : `<button class="sw ${x.send ? 'on' : ''}" data-sync="send" data-id="${x.id}"><i></i></button>`}` : ''}</div>`).join('')}</div>
+    <p class="note">${esc(acc.sync.line)}. The switch sends what you watch to that service as well.</p>`;
+  if (r.menu === 'backup') return `<p class="note" style="margin-top:12px"><b>Backup and restore.</b> One file with your settings, sign-ins, Home rows, Live TV sources and the look, to put back on this box or a new one. The file holds your sign-ins: keep it private.</p>
+    <button class="btn grey" id="bkGet">Save a Backup to This Phone</button>
+    <button class="btn grey" id="bkPut">Restore from a Backup…</button>
+    <input type="file" id="bkFile" accept=".json,application/json" hidden>`;
+  if (r.menu === 'help' && s) return `<p class="note" style="margin:12px 32px 6px"><b>Help and diagnostics.</b> How each service answered. Sharing the log is on the TV.</p>
+    <div class="list">${s.services.map(x => `<div class="item">
+      <span class="dot ${x.ok ? 'ok' : ''}"></span><div class="grow"><div class="name">${esc(x.name)}</div>
+      <div class="sub">${esc(x.text || 'Not checked yet')}</div></div></div>`).join('')}</div>
+    <p class="note">${s.checked ? 'Checked ' + esc(s.checked) : ''}</p>
+    <button class="btn grey" id="check">Check All Connections</button>`;
+  return '';
+}
+const TV_GOTO = {edit_home: ['rows', 'In Rows on this phone'], edit_bar: ['rows', 'In Rows on this phone: Show on the TV'],
+                 stats: ['stats', 'In Stats on this phone']};
+function tvRow(r) {
+  if (!tvShown(r)) return '';
+  if (r.kind === 'tv') {
+    const to = TV_GOTO[r.act];
+    if (to) return `<div class="item" data-goto="${to[0]}"><div class="grow"><div class="name">${esc(r.label.replace(/…$/, ''))}</div>
+      <div class="sub">${to[1]}</div></div><span style="color:var(--dim);font-size:22px">›</span></div>`;
+    return `<div class="item off"><div class="grow"><div class="name">${esc(r.label)}</div><div class="sub">On the TV</div></div></div>`;
+  }
+  const small = r.help ? `<small>${esc(r.help)}</small>` : '';
+  if (r.kind === 'bool') return `<div class="item"><div class="grow"><div class="name">${esc(r.label)}</div>${r.help ? `<div class="sub">${esc(r.help)}</div>` : ''}</div>
+    <button class="sw ${tv.values[r.id] ? 'on' : ''}" data-tv="${esc(r.id)}"><i></i></button></div>`;
+  if (r.kind === 'pick') return `<div class="field"><b>${esc(r.label)}</b>${small}
+    <select data-tvpick="${esc(r.id)}">${r.options.map(o => `<option value="${esc(o.value)}" ${String(tv.values[r.id]) === o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></div>`;
+  if (r.kind === 'int') return `<div class="field"><b>${esc(r.label)} <span class="tvnum" id="n_${esc(r.id)}">${esc(tv.values[r.id])}</span></b>${small}
+    <input type="range" class="tvrange" min="${r.min}" max="${r.max}" step="${r.step}" value="${esc(tv.values[r.id])}" data-tvint="${esc(r.id)}"></div>`;
+  if (r.kind === 'menu') return `<div class="field"><b>${esc(r.label)}</b>${small}</div>` + r.switches.map(tvRow).join('');
+  return '';
+}
+function cardHtml(c) {
+  const mark = c.logo ? `<img src="${base}logo/${c.id}.png" alt="">` : `<span class="mark">${esc(c.name[0])}</span>`;
+  return `<button class="acct" data-card="${c.id}">${mark}<span class="dot ${c.on ? 'ok' : 'off'}"></span>
+    <b>${esc(c.name)}</b><small>${esc(c.line)}</small><i>${esc(c.role)}</i></button>`;
+}
+function accountSheet(id) {
+  const c = state.cards.find(x => x.id === id);
+  if (!c) return;
+  const names = {};
+  state.cards.forEach(x => names[x.id] = x.name);
+  const rows = [];
+  if (c.signin) rows.push(c.needs_id ? (c.app ? `<div class="list"><div class="field"><b>One time: ${esc(c.name)} needs a free app of your own</b>
+      <small>It takes a minute. After this, signing in is one tap.</small></div>
+      <div class="field"><b>1. Open ${esc(c.name)}'s new-app page</b><small>Sign in to ${esc(c.name)} there if asked.</small>
+        <a class="btn" style="margin:6px 0 0;width:100%" href="${esc(c.app.url)}" target="_blank" rel="noopener">Open ${esc(c.name)}</a></div>
+      <div class="field"><b>2. Fill it in</b><small>${esc(c.app.note)}${c.app.redirect ? ' Redirect URI:' : ''}</small>
+        ${c.app.redirect ? `<input readonly value="${esc(c.app.redirect)}" id="appRedirect"><button class="btn grey" style="margin:6px 0 0;width:100%" id="copyRedirect">Copy the Redirect URI</button>` : ''}</div>
+      <div class="field"><b>3. Paste its Client ID below and save</b><small>Then the Sign In button appears here.</small></div></div>`
+      : `<p class="note" style="margin:0 20px 10px">${esc(c.name)} needs its app ID first: paste it below and save.</p>`)
+    : `<button class="btn" id="aSignin">Sign In to ${esc(c.name)}</button>`);
+  if (c.server) rows.push(`<div class="list"><label class="field"><b>Server address</b><small>For example 192.168.1.10:8096</small>
+      <input id="srvUrl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="http://"></label>
+      <label class="field"><b>User name</b><input id="srvUser" class="plain" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><b>Password</b><small>Handed to your server over your home network; not kept.</small>
+      <input id="srvPass" class="plain" type="password" autocomplete="off"></label></div>
+      <button class="btn" id="aServer">Sign In to ${esc(c.name)}</button>`);
+  if (c.fields.length) rows.push(`<div class="list">${c.fields.map(f => `<label class="field"><b>${esc(c.app && f.key.endsWith('_client_id') ? c.name + ' Client ID' : f.label)}${f.set ? '<span class="saved">saved</span>' : ''}</b>
+      <small>${c.app && f.key.endsWith('_client_id') ? 'From the app you just made (steps above).' : esc(f.hint)}</small>${f.multi ? `<textarea rows="3" data-key="${f.key}" autocapitalize="off" spellcheck="false"></textarea>`
+        : `<input data-key="${f.key}" autocapitalize="off" autocomplete="off" spellcheck="false">`}</label>`).join('')}</div>
+      <button class="btn" id="aSave">Save to Prism TV</button>`);
+  if (c.toggles.length) rows.push(`<div class="list">${c.toggles.map(g => `<div class="item"><div class="grow"><div class="name" style="white-space:normal">${esc(g.label)}</div></div>
+      <button class="sw ${g.on ? 'on' : ''}" data-do="${g.do}" aria-pressed="${g.on}"><i></i></button></div>`).join('')}</div>`);
+  if (c.check) rows.push(`<button class="btn grey" data-do="check">Check the Connection</button>`);
+  if (c.signout) rows.push(`<button class="btn grey" style="color:var(--red)" data-do="signout">Sign Out of ${esc(c.name)}</button>`);
+  openSheet(c.name, `<div class="acctHead">${c.logo ? `<img src="${base}logo/${c.id}.png" alt="">` : `<span class="mark">${esc(c.name[0])}</span>`}
+      <div><b>${esc(c.line)}</b><small>${esc(c.role)}</small></div></div>${rows.join('')}`);
+  const body = $('#sheetBody');
+  const again = card => { state.cards = state.cards.map(x => x.id === card.id ? card : x); accountSheet(card.id);
+    const tile = $('#main').querySelector(`[data-card="${card.id}"]`);
+    if (tile) { tile.outerHTML = cardHtml(card); $('#main').querySelector(`[data-card="${card.id}"]`).onclick = () => accountSheet(card.id); } };
+  body.querySelectorAll('[data-do]').forEach(b => b.onclick = async () => {
+    if (b.dataset.do === 'check') b.textContent = 'Checking…';
+    const card = await api('account', {service: c.id, do: b.dataset.do});
+    if (card.said) toast(c.name + ': ' + card.said);
+    if (['main', 'send', 'signout'].includes(b.dataset.do)) { closeSheet(); renderSettings(); return; }
+    again(card);
+  });
+  if ($('#aSignin')) $('#aSignin').onclick = () => signInSheet(c.id, c.name);
+  if ($('#copyRedirect')) $('#copyRedirect').onclick = () => toast(copyText(c.app.redirect) ? 'Copied' : 'Press and hold the text to copy it');
+  if ($('#aSave')) $('#aSave').onclick = async () => {
+    const values = {};
+    body.querySelectorAll('[data-key]').forEach(el => { if (el.value.trim()) values[el.dataset.key] = el.value.trim(); });
+    if (!Object.keys(values).length) { toast('Nothing to save'); return; }
+    const res = await api('keys', values);
+    toast(res.saved && res.saved.length ? 'Saved: ' + res.saved.join(', ') : 'Nothing new');
+    again(await api('account', {service: c.id, do: 'show'}));
+  };
+  if ($('#aServer')) $('#aServer').onclick = async () => {
+    $('#aServer').textContent = 'Signing in…';
+    const res = await api('server', {service: c.id, url: $('#srvUrl').value, user: $('#srvUser').value, password: $('#srvPass').value});
+    if (res.ok) { toast(c.name + ' connected'); again(res.card); } else { toast(res.error || 'Sign-in didn’t work'); $('#aServer').textContent = 'Sign In to ' + c.name; }
+  };
+}
+async function signInSheet(service, name) {
+  openSheet('Sign in to ' + name, '<div class="spin"></div>');
+  let flow = await api('signin', {service});
+  const draw = () => {
+    if (flow.status === 'failed' && !flow.code) {
+      $('#sheetBody').innerHTML = `<p class="empty">${esc(flow.error || 'Couldn’t start the sign-in.')}</p>`; return;
+    }
+    const done = flow.status === 'ok';
+    $('#sheetBody').innerHTML = done ? `<p class="empty" style="color:var(--green);font-size:20px">✓ ${esc(name)} is connected</p>`
+      : (flow.nocode ? `<p class="note" style="text-align:center;margin:0 24px">Tap the button, sign in to ${esc(name)} if asked, and approve. The code is already in the link.</p>
+        <a class="btn" href="${esc(flow.url)}" target="_blank" rel="noopener">Open ${esc(name)}</a>`
+      : `<p class="note" style="text-align:center;margin:0 24px">Open the link, sign in to ${esc(name)} if asked, and enter this code:</p>
+        <div class="code">${esc(flow.code || '')}</div>
+        <button class="btn grey" id="copyCode">Copy Code</button>
+        <a class="btn" href="${esc(flow.url)}" target="_blank" rel="noopener">Open ${esc(name)}</a>`) + `
+        <p class="note" style="text-align:center">${flow.status === 'pending' ? 'Waiting for you to approve…' : esc(flow.status === 'expired' ? 'The code expired. Close and try again.' : 'Sign-in didn’t complete. Try again.')}</p>`;
+    const c = $('#copyCode');
+    if (c) c.onclick = () => toast(copyText(flow.code || '') ? 'Code copied' : 'Press and hold the code to copy it');
+  };
+  draw();
+  const timer = setInterval(async () => {
+    if (!$('#sheet').classList.contains('open')) { clearInterval(timer); return; }
+    try { flow = Object.assign(flow, await api('signin?service=' + service)); } catch (err) { return; }
+    draw();
+    if (flow.status !== 'pending') { clearInterval(timer); if (flow.status === 'ok') { toast(name + ' connected'); renderSettings(); } }
+  }, 2500);
+}
+
+async function renderStats() {
+  hubBar(false); spin();
+  const s = await api('stats');
+  if (!s.movies && !s.episodes) { $('#main').innerHTML = '<p class="empty">No viewing history yet. Sign in to Nuvio, Simkl or Trakt in Settings.</p>'; return; }
+  const max = a => Math.max(1, ...a);
+  const hours = s.by_hour, hm = max(hours), dm = max(s.by_day.map(d => d.count)), gm = max(s.genres.map(g => g.count)),
+    mm = max(s.months.map(m => m.count));
+  const total = s.split.movies + s.split.episodes || 1;
+  const peak = hours.indexOf(Math.max(...hours));
+  const fmt = h => (h % 12 || 12) + (h < 12 ? 'am' : 'pm');
+  $('#main').innerHTML = `<div class="stats" style="margin-top:12px">
+      <div class="stat"><b>${s.hours.toLocaleString()}</b><span>hours watched</span></div>
+      <div class="stat"><b>${s.movies.toLocaleString()}</b><span>films</span></div>
+      <div class="stat"><b>${s.episodes.toLocaleString()}</b><span>episodes</span></div>
+      <div class="stat"><b>${s.shows.toLocaleString()}</b><span>shows</span></div></div>
+    <h2>TV and Film</h2><div class="chart"><div class="split"><div style="flex:${s.split.episodes}"></div><div style="flex:${s.split.movies}"></div></div>
+      <div class="sub" style="font-size:14px;color:var(--dim)">TV episodes ${Math.round(100 * s.split.episodes / total)}% · Films ${Math.round(100 * s.split.movies / total)}%</div></div>
+    <h2>Time of Day</h2><div class="chart"><div class="bars">${hours.map(v => `<div style="height:${100 * v / hm}%"></div>`).join('')}</div>
+      <div class="axis">${hours.map((v, h) => `<span>${h % 6 ? '' : fmt(h)}</span>`).join('')}</div>
+      <p class="note" style="margin:8px 0 0">You watch most around ${fmt(peak)}.</p></div>
+    <h2>Day of Week</h2><div class="chart"><div class="bars">${s.by_day.map(d => `<div style="height:${100 * d.count / dm}%"></div>`).join('')}</div>
+      <div class="axis">${s.by_day.map(d => `<span>${esc(d.label)}</span>`).join('')}</div></div>
+    <h2>Genres</h2><div class="chart">${s.genres.map(g => `<div class="hbar"><span>${esc(g.label)}</span>
+      <i style="width:${Math.max(4, 60 * g.count / gm)}%"></i></div>`).join('')}</div>
+    <h2>Last 12 Months</h2><div class="chart"><div class="bars">${s.months.map(m => `<div style="height:${100 * m.count / mm}%"></div>`).join('')}</div>
+      <div class="axis">${s.months.map(m => `<span>${esc(m.label[0])}</span>`).join('')}</div></div>
+    <h2>Most Watched Shows</h2><div class="list">${s.top_shows.map(t => `<div class="item">
+      <div style="width:40px;height:60px;border-radius:6px;background:var(--fill) center/cover url('${esc(t.poster)}')"></div>
+      <div class="grow"><div class="name">${esc(t.title)}</div><div class="sub">${t.episodes} episodes</div></div></div>`).join('')}</div>
+    <p class="note">From ${esc(s.source || 'your history')}. Times use when each title was marked watched.</p>`;
+}
+document.querySelectorAll('#tabbar button').forEach(x => x.classList.toggle('on', x.dataset.tab === state.tab));
+render();
+</script>
+</body>
+</html>

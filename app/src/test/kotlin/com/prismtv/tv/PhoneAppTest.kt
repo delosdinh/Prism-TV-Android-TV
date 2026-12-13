@@ -1,0 +1,108 @@
+package com.prismtv.tv
+
+import com.prismtv.core.net.bool
+import com.prismtv.core.net.parseJson
+import com.prismtv.core.net.str
+import com.prismtv.core.phone.PhoneAnswer
+import com.prismtv.core.phone.PhoneRequest
+import com.prismtv.core.settings.MemoryBackend
+import com.prismtv.core.settings.SettingsStore
+import com.prismtv.tv.cc.NetState
+import com.prismtv.tv.keyboard.TextAsk
+import kotlinx.serialization.json.JsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.InetAddress
+
+/** The phone app on the TV's side: it runs while Prism TV is shown, its code page, and typing from the phone. */
+class PhoneAppTest {
+    private class FakePlatform : Platform {
+        override val play = false
+        override val versionName = "0.1.40"
+        override fun checkForUpdate(automatic: Boolean) = false
+        override fun installUpdate() = Unit
+        override fun leave() = Unit
+        override fun network() = NetState(NetState.Kind.ETHERNET)
+        override fun openNetworkSettings() = true
+        override fun openAndroidSettings() = true
+        override fun powerMenu() = true
+        override fun startScreensaver() = true
+        override fun sleep() = true
+
+        // the tests' own machine stands in for the box's home network
+        override fun homeAddress(): InetAddress = InetAddress.getLoopbackAddress()
+    }
+
+    private val store = SettingsStore(MemoryBackend())
+    private val graph = AppGraph(store, FakePlatform(), minutesNow = { 12 * 60 })
+
+    private fun waitFor(what: () -> Boolean) {
+        val until = System.currentTimeMillis() + 5_000
+        while (!what() && System.currentTimeMillis() < until) Thread.sleep(20)
+    }
+
+    private fun ask(method: String, route: String, body: String = ""): JsonObject {
+        val a: PhoneAnswer = graph.phoneApi.handle(PhoneRequest(method, route, emptyMap(), emptyMap(), body.toByteArray()))
+        assertEquals(200, a.status)
+        return parseJson(String(a.body)) as JsonObject
+    }
+
+    @Test
+    fun itRunsWhileShownAndTheCodePageTurnsToAccounts() {
+        graph.shown(true)
+        waitFor { graph.phoneRunning }
+        assertTrue(graph.phoneRunning)
+        graph.openSettings()
+        graph.openPhone(withSwitch = false)
+        assertEquals(Screen.PHONE, graph.screen)
+        val page = graph.phone.page!!
+        val key = store["phone_key"]
+        assertEquals(12, key.length)
+        assertTrue(page.steps, Regex("http://127\\.0\\.0\\.1:4714\\d/$key/$").containsMatchIn(page.steps))
+        assertEquals(listOf("Done", "Accounts on the phone"), page.buttons.map { it.label })
+        graph.onKey(Nav.UP)                     // round to the last button
+        graph.onKey(Nav.OK)
+        assertTrue(graph.phone.page!!.steps.endsWith("/$key/#setup"))
+        assertEquals("Phone app home", graph.phone.page!!.buttons.last().label)
+        graph.onKey(Nav.BACK)
+        assertEquals(Screen.SETTINGS, graph.screen)
+        graph.shown(false)
+        waitFor { !graph.phoneRunning }
+        assertFalse(graph.phoneRunning)
+    }
+
+    @Test
+    fun theControlCentresPillTurnsItOnAndOff() {
+        store["phone_app"] = "false"
+        graph.shown(true)
+        graph.openControlCentre()
+        graph.openPhone(withSwitch = true)
+        assertEquals("true", store["phone_app"])
+        waitFor { graph.phoneRunning }
+        assertEquals(listOf("Done", "Turn Off", "Accounts on the phone"), graph.phone.page!!.buttons.map { it.label })
+        graph.onKey(Nav.DOWN)
+        graph.onKey(Nav.OK)
+        assertEquals("false", store["phone_app"])
+        assertEquals(Screen.CONTROL_CENTRE, graph.screen)
+        waitFor { !graph.phoneRunning }
+        assertFalse(graph.phoneRunning)
+    }
+
+    @Test
+    fun thePhoneTypesIntoTheKeyboardButNeverReadsAPassword() {
+        var typed = ""
+        graph.keyboard.open(TextAsk("Server address", "http://", done = { typed = it }))
+        val k = ask("GET", "api/keyboard")
+        assertTrue(k["open"].bool == true)
+        assertEquals("http://", k["text"].str)
+        assertEquals("Server address", k["title"].str)
+        ask("POST", "api/type", """{"text":"http://jelly.local","done":true}""")
+        assertEquals("http://jelly.local", typed)
+        assertFalse(ask("GET", "api/keyboard")["open"].bool == true)
+
+        graph.keyboard.open(TextAsk("Password", "hunter2", secret = true, done = {}))
+        assertEquals("", ask("GET", "api/keyboard")["text"].str)
+    }
+}
