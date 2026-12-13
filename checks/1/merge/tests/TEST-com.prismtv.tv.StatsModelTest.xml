@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.StatsModelTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-13T08:36:29.411Z" hostname="runnervm5g69j" time="0.022">
+<testsuite name="com.prismtv.tv.StatsModelTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:19:37.018Z" hostname="runnervm5g69j" time="0.017">
   <properties/>
-  <testcase name="pagesTurnAndStopAtTheEnds" classname="com.prismtv.tv.StatsModelTest" time="0.021"/>
+  <testcase name="pagesTurnAndStopAtTheEnds" classname="com.prismtv.tv.StatsModelTest" time="0.016"/>
   <testcase name="noHistory" classname="com.prismtv.tv.StatsModelTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
