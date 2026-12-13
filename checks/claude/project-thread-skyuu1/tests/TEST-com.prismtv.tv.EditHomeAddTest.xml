@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.EditHomeAddTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T09:51:45.617Z" hostname="runnervm5g69j" time="0.068">
+<testsuite name="com.prismtv.tv.EditHomeAddTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T10:43:53.774Z" hostname="runnervm5g69j" time="0.076">
   <properties/>
-  <testcase name="aCollectionIsARowOfItsFolders" classname="com.prismtv.tv.EditHomeAddTest" time="0.024"/>
-  <testcase name="aRowIsMadeFromFiltersAndFromAPersonAndCanBeEdited" classname="com.prismtv.tv.EditHomeAddTest" time="0.029"/>
-  <testcase name="anAddOnsRowIsAddedFromItsSourcesList" classname="com.prismtv.tv.EditHomeAddTest" time="0.013"/>
+  <testcase name="aCollectionIsARowOfItsFolders" classname="com.prismtv.tv.EditHomeAddTest" time="0.027"/>
+  <testcase name="aRowIsMadeFromFiltersAndFromAPersonAndCanBeEdited" classname="com.prismtv.tv.EditHomeAddTest" time="0.034"/>
+  <testcase name="anAddOnsRowIsAddedFromItsSourcesList" classname="com.prismtv.tv.EditHomeAddTest" time="0.014"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
