@@ -197,11 +197,11 @@ class SourcesPlayerTest {
         assertEquals(600_000L, engine.positionMs)
         keys(Nav.UP)
         assertFalse(p.onBar)
-        // Subtitles: Off and the video's two; OK on the second turns it on
+        // Subtitles: Off, the video's two and more from your add-ons; OK on the second turns it on
         repeat(3) { keys(Nav.RIGHT) }
         assertEquals(PlayerButton.SUBTITLES, p.buttons[p.buttonAt])
         keys(Nav.OK)
-        assertEquals(listOf("Off", "English", "French · Forced"), p.menu!!.tracks.map { it.name })
+        assertEquals(listOf("Off", "English", "French · Forced", "More from my add-ons…"), p.menu!!.tracks.map { it.name })
         keys(Nav.DOWN, Nav.DOWN, Nav.OK)
         assertNull(p.menu)
         assertEquals("0:1", engine.subtitlesChosen)

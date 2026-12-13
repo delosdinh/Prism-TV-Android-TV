@@ -47,7 +47,7 @@ class SampleEngine(private val atMs: Long) : Engine {
     override val about: String = "3840×2160 · HEVC · Dolby Vision · E-AC-3 Atmos 7.1"
 
     private val audio = listOf("English · Dolby Atmos 7.1", "English · Dolby Digital 5.1", "Vietnamese · AAC 2.0")
-    private val subtitles = listOf("English", "English · SDH", "Vietnamese · Subtitles add-on")
+    private val subtitles = mutableListOf("English", "English · SDH", "Vietnamese · Subtitles add-on")
 
     override val audioTracks: List<Engine.Track>
         get() = audio.mapIndexed { i, n -> Engine.Track("a$i", n, i == audioAt) }
@@ -61,6 +61,13 @@ class SampleEngine(private val atMs: Long) : Engine {
 
     override fun chooseSubtitles(id: String?) {
         subtitlesAt = id?.removePrefix("s")?.toIntOrNull()
+    }
+
+    override fun addSubtitleNow(sub: Engine.OutsideSubtitle): Boolean {
+        if (sub.text.isNullOrEmpty()) return false
+        subtitles += sub.label
+        subtitlesAt = subtitles.size - 1
+        return true
     }
 
     override val details: List<Pair<String, String>> = listOf(
@@ -82,5 +89,14 @@ class SampleEngine(private val atMs: Long) : Engine {
 
         /** A made-up intro (1:00 to 2:00) and credits (from 43:00). */
         val segments = mapOf("intro" to listOf(Segments.Span(60.0, 120.0)), "credits" to listOf(Segments.Span(2580.0, null)))
+
+        /** Made-up offers for Subtitles › More from my add-ons (no link is real; nothing is downloaded). */
+        val offers = listOf("en" to "English", "en" to "English", "fr" to "French", "es" to "Spanish", "vi" to "Vietnamese").mapIndexed { i, (code, n) ->
+            Engine.OutsideSubtitle("sample:sub:$i", code, "$n · Made-up subtitles")
+        }
+
+        /** A made-up offer "downloaded": a two-line subtitle. */
+        fun fetched(o: Engine.OutsideSubtitle): Engine.OutsideSubtitle =
+            o.copy(text = "1\n00:00:01,000 --> 00:00:04,000\nMade-up line\n", kind = "srt")
     }
 }

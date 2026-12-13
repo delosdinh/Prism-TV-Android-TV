@@ -93,6 +93,10 @@ class PlayerModel(
     private val playNext: (PlayItem) -> Unit = {},
     /** Your subtitle add-ons' subtitles for [PlayItem], downloaded (off the main thread; empty when off). */
     private val subtitlesFor: suspend (PlayItem) -> List<Engine.OutsideSubtitle> = { emptyList() },
+    /** Every subtitle your add-ons offer for [PlayItem], not yet downloaded, yours first (Subtitles › More…). */
+    private val subtitleOffers: suspend (PlayItem) -> List<Engine.OutsideSubtitle> = { emptyList() },
+    /** One offer downloaded and checked; null when it can't be had. */
+    private val fetchSubtitle: suspend (Engine.OutsideSubtitle) -> Engine.OutsideSubtitle? = { null },
     /** TheIntroDB's intro, recap and credits times for [PlayItem] of this length (s) (off the main thread). */
     private val segmentsOf: suspend (PlayItem, Double) -> Map<String, List<Segments.Span>> = { _, _ -> emptyMap() },
     /** Watch Party hears the player: "started", "paused", "resumed", "seeked", "stopped", "ended" (party.py event). */
@@ -791,7 +795,9 @@ class PlayerModel(
             PlayerButton.STOP -> stopAndClose(keepPlace = true)
             PlayerButton.SUBTITLES -> {
                 val tracks = e?.subtitleTracks.orEmpty()
-                val all = listOf(Engine.Track(OFF, "Off", tracks.none { it.chosen })) + tracks
+                // (the add-on's subtitles.py while a video plays) more from your add-ons, in any language
+                val more = if (item?.tracked == true && item?.title?.imdb.orEmpty().isNotEmpty()) listOf(Engine.Track(MORE, "More from my add-ons…", false)) else emptyList()
+                val all = listOf(Engine.Track(OFF, "Off", tracks.none { it.chosen })) + tracks + more
                 menu = TrackMenu("Subtitles", subtitles = true, all, all.indexOfFirst { it.chosen }.coerceAtLeast(0))
             }
             PlayerButton.AUDIO -> {
@@ -808,6 +814,36 @@ class PlayerModel(
                 val all = list
                 stopAndClose(keepPlace = true, leave = false)
                 streams(p, all, s)
+            }
+        }
+    }
+
+    /** Subtitles › More from my add-ons: what they offer, last listed. */
+    private var offers: List<Engine.OutsideSubtitle> = emptyList()
+
+    private fun lookForSubtitles() {
+        val p = item ?: return
+        say("Looking for subtitles in your add-ons…")
+        worker.launch {
+            val got = runCatching { subtitleOffers(p) }.getOrNull().orEmpty()
+            if (item !== p) return@launch
+            if (got.isEmpty()) return@launch say("None of your add-ons has subtitles for this.")
+            offers = got
+            menu = TrackMenu("Subtitles from your add-ons", subtitles = true, got.mapIndexed { i, o -> Engine.Track("$OFFER$i", o.label, false) }, 0)
+        }
+    }
+
+    private fun addOffer(o: Engine.OutsideSubtitle) {
+        val p = item ?: return
+        say("Adding ${o.label}…")
+        worker.launch {
+            val full = runCatching { fetchSubtitle(o) }.getOrNull()
+            if (item !== p) return@launch
+            val e = engine()
+            when {
+                full == null -> say("That subtitle couldn’t be downloaded: try another.")
+                e?.addSubtitleNow(full) == true -> say("Subtitles: ${o.label}")
+                else -> say("Subtitles can’t be added to this video.")
             }
         }
     }
@@ -830,8 +866,13 @@ class PlayerModel(
             Nav.OK -> {
                 val t = m.tracks[m.at]
                 val e = engine()
-                if (m.subtitles) e?.chooseSubtitles(t.id.takeIf { it != OFF }) else e?.chooseAudio(t.id)
                 menu = null
+                when {
+                    t.id == MORE -> lookForSubtitles()
+                    t.id.startsWith(OFFER) -> offers.getOrNull(t.id.removePrefix(OFFER).toIntOrNull() ?: -1)?.let(::addOffer)
+                    m.subtitles -> e?.chooseSubtitles(t.id.takeIf { it != OFF })
+                    else -> e?.chooseAudio(t.id)
+                }
             }
             Nav.BACK, Nav.MENU, Nav.LEFT, Nav.RIGHT -> menu = null
             Nav.PLAY_PAUSE -> toggle(engine())
@@ -934,6 +975,10 @@ class PlayerModel(
 
         /** The Subtitles list's "Off". */
         const val OFF = "off"
+
+        /** The Subtitles list's "More from my add-ons…", and its offers' ids. */
+        const val MORE = "more"
+        const val OFFER = "offer:"
         const val KEEP_EVERY_MS = 10_000L
 
         /** 1:02:05, or 2:05 under an hour. */

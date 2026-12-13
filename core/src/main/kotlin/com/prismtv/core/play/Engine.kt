@@ -61,4 +61,10 @@ interface Engine {
 
     /** Subtitles from add-ons for the next video [open]ed (they join its own in the Subtitles list). */
     fun addSubtitles(list: List<OutsideSubtitle>) = Unit
+
+    /**
+     * A subtitle from an add-on added while the video plays ([OutsideSubtitle.text] downloaded): the video opens again
+     * where it was with it chosen. False when it cannot be added.
+     */
+    fun addSubtitleNow(sub: OutsideSubtitle): Boolean = false
 }

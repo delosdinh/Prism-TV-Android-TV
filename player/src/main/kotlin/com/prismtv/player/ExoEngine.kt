@@ -323,7 +323,10 @@ class ExoEngine(private val context: Context) : Engine {
             override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
             override fun onPlaybackStateChanged(playbackState: Int) = tell()
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = awake()
-            override fun onTracksChanged(tracks: Tracks) = subtitlesForAudio(tracks)
+            override fun onTracksChanged(tracks: Tracks) {
+                pickWanted(tracks)
+                subtitlesForAudio(tracks)
+            }
             override fun onCues(cueGroup: CueGroup) {
                 subtitleView?.setCues(cueGroup.cues)
             }
@@ -419,6 +422,47 @@ class ExoEngine(private val context: Context) : Engine {
         listener?.videoShape(
             Engine.Shape(format.frameRate.takeIf { it > 0f }, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0)),
         )
+    }
+
+    /** The label of the subtitle just added from an add-on: chosen once the player lists it. */
+    private var wanted: String? = null
+
+    override fun addSubtitleNow(sub: Engine.OutsideSubtitle): Boolean {
+        val item = player.currentMediaItem ?: return false
+        val had = item.localConfiguration?.subtitleConfigurations.orEmpty()
+        val uri = if (sub.text != null) saved(100 + had.size, sub) ?: return false else Uri.parse(sub.url)
+        val config = MediaItem.SubtitleConfiguration.Builder(uri)
+            .setMimeType(if (sub.text != null) mimeOfKind(sub.kind) else subtitleMime(sub.url))
+            .setLanguage(sub.language.ifEmpty { null })
+            .setLabel(sub.label)
+            .build()
+        subtitleLinks = subtitleLinks + sub.url
+        wanted = sub.label
+        // the video opens again where it was (Media3 takes subtitles from outside as the item is prepared)
+        val at = player.currentPosition
+        val going = player.playWhenReady
+        player.setMediaItem(item.buildUpon().setSubtitleConfigurations(had + config).build(), at)
+        player.prepare()
+        player.playWhenReady = going
+        return true
+    }
+
+    /** The subtitle just added, chosen as soon as the player lists it (its label is its add-on's name). */
+    private fun pickWanted(tracks: Tracks) {
+        val label = wanted ?: return
+        for (g in tracks.groups) {
+            if (g.type != C.TRACK_TYPE_TEXT) continue
+            for (i in 0 until g.length) {
+                if (g.getTrackFormat(i).label != label || !g.isTrackSupported(i)) continue
+                wanted = null
+                subtitlesChecked = true
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+                    .build()
+                return
+            }
+        }
     }
 
     override fun addSubtitles(list: List<Engine.OutsideSubtitle>) {
@@ -532,6 +576,7 @@ class ExoEngine(private val context: Context) : Engine {
         shapeTold = false
         aspect = 0f
         subtitleView?.setCues(emptyList())
+        wanted = null
         streamHeaders = headers
         subtitleLinks = outside.map { it.url }.toSet()
         val subs = outside.mapIndexedNotNull { i, o ->

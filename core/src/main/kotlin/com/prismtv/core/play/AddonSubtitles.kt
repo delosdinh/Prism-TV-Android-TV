@@ -70,6 +70,20 @@ object AddonSubtitles {
     const val MORE = 12
 
     /**
+     * Subtitles › More from my add-ons, while a video plays (the add-on's subtitles.py list): every offer, each link
+     * once, yours first in your order (the add-ons' best first), then the other languages by name; at most [max].
+     */
+    fun listed(offers: List<Offer>, languages: List<String>, max: Int = LISTED): List<Offer> {
+        val once = offers.distinctBy { it.url }
+        val mine = languages.distinct().flatMap { l -> once.filter { it.language == l } }
+        val rest = once.filter { it.language !in languages }.sortedBy { Languages.NAMES[it.language] ?: "~${it.language}" }
+        return (mine + rest).take(max)
+    }
+
+    /** At most this many in More from my add-ons (a list on a TV, not a search). */
+    const val LISTED = 40
+
+    /**
      * A downloaded subtitle as text, or null when it isn't one (an error page in HTML or JSON, or a packed file the
      * download didn't unpack).
      */

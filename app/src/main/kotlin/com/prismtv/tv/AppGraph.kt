@@ -2183,6 +2183,8 @@ class AppGraph(
         nextEpisode = { p -> if (sampleEngine != null) SampleEngine.next.takeIf { p == SampleEngine.item } else nextEpisode(p) },
         playNext = { next -> play(next, list = false, auto = true) },
         subtitlesFor = { p -> if (sampleEngine != null) emptyList() else addonSubtitles(p) },
+        subtitleOffers = { p -> if (sampleEngine != null) SampleEngine.offers else addonSubtitleOffers(p) },
+        fetchSubtitle = { o -> if (sampleEngine != null) SampleEngine.fetched(o) else fetchAddonSubtitle(o) },
         segmentsOf = { p, length ->
             val film = !p.isEpisode
             if (sampleEngine != null) {
@@ -2315,6 +2317,25 @@ class AppGraph(
             }.mapNotNull { it.await() }
         }
     }
+
+    /** Subtitles › More from my add-ons (while a video plays): everything they offer, yours first, not downloaded. */
+    private suspend fun addonSubtitleOffers(p: PlayItem): List<Engine.OutsideSubtitle> {
+        val (type, id) = AddonSubtitles.stremioId(p.title.imdb, p.season, p.episode) ?: return emptyList()
+        val mine = listOf(store["lang_main"].ifEmpty { "en" }, store["lang_second"]).filter { it.isNotEmpty() && it != "none" }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            AddonSubtitles.listed(AddonSubtitles.find(http, addonLinks.forStreams(), type, id, manifests, waitS = 8), mine).map { o ->
+                val name = com.prismtv.core.sources.Languages.NAMES[o.language] ?: o.language.ifEmpty { "Unknown language" }
+                Engine.OutsideSubtitle(o.url, o.language, "$name · ${o.addon}")
+            }
+        }
+    }
+
+    /** One of those downloaded and checked (null when it isn't a subtitle). */
+    private suspend fun fetchAddonSubtitle(o: Engine.OutsideSubtitle): Engine.OutsideSubtitle? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { http.get(o.url) }.getOrNull()?.takeIf { it.ok }?.body?.let(AddonSubtitles::asText)
+                ?.let { o.copy(text = it, kind = AddonSubtitles.kind(it)) }
+        }
 
     /**
      * Play on a title's page or an episode: the source list, or (Settings › Playback › When you press Play: Play the
