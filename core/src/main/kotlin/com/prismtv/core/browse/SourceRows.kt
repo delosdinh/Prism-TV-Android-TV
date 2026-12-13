@@ -248,6 +248,12 @@ class SourceRows(
         return collectionList(data)
     }
 
+    /** Settings › Sources › Sync collections now: the collections are read again next time (Nuvio's and the link's). */
+    fun forgetCollections() {
+        val link = setting("collections_url").trim().ifEmpty { DEFAULT_COLLECTIONS }
+        for (key in listOf("kaptain:nuvio", "kaptain:$link")) cache.write(key, Kept("", 0))
+    }
+
     private fun collectionList(data: JsonElement?): List<JsonObject> {
         val list = if (data is JsonObject) (data["collections"] ?: data["items"]) else data
         return list.objs.filter { it["folders"].objs.isNotEmpty() }

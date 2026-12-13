@@ -2,6 +2,7 @@ package com.prismtv.tv
 
 import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.HubFeed
+import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.SampleFeed
 import com.prismtv.core.browse.TmdbTrouble
 import com.prismtv.core.settings.MemoryBackend
@@ -11,6 +12,7 @@ import com.prismtv.tv.home.HomeArea
 import com.prismtv.tv.home.HomeModel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -128,5 +130,35 @@ class HomeModelTest {
         assertTrue(model.spotlight.isEmpty())
         assertNull(model.focused)
         assertEquals(TmdbTrouble.KEY_REFUSED, model.trouble)
+    }
+
+    @Test
+    fun watchedFilmsAreFadedOrLeftOutOfTheRowsAndCardTitlesFollowTheSetting() {
+        var seen = emptySet<Int>()
+        val m = HomeModel(
+            store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {}, feed = { source }, openTitle = {},
+            watchedFilms = { seen },
+        )
+        runBlocking { m.load(m.shownHub) }
+        val films = m.rows.flatMap { it.titles }.filter { it.kind == Kind.MOVIE && it.tmdb != 0 }
+        assertTrue(films.isNotEmpty())
+        val film = films.first()
+        seen = setOf(film.tmdb)
+        // Normal: as they are
+        assertFalse(m.rows.flatMap { it.titles }.any { it.seen })
+        store["watched_display"] = "faded"
+        m.reload(); runBlocking { m.load(m.shownHub) }
+        val faded = m.rows.flatMap { it.titles }.filter { it.tmdb == film.tmdb && it.kind == Kind.MOVIE }
+        assertTrue(faded.isNotEmpty() && faded.all { it.seen })
+        assertTrue(m.rows.flatMap { it.titles }.filter { it.seen }.all { it.tmdb == film.tmdb })
+        store["watched_display"] = "hidden"
+        m.reload(); runBlocking { m.load(m.shownHub) }
+        assertFalse(m.rows.flatMap { it.titles }.any { it.tmdb == film.tmdb && it.kind == Kind.MOVIE })
+        // card titles and the banner's plot
+        assertEquals("below", m.cardTitles)
+        store["card_titles"] = "none"; store["hide_plot"] = "true"
+        m.settingsChanged()
+        assertEquals("none", m.cardTitles)
+        assertTrue(m.hidePlot)
     }
 }

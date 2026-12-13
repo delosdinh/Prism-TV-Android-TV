@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -286,16 +287,20 @@ private fun Episodes(model: TitleModel, lit: Boolean) {
     Box(Modifier.fillMaxWidth().offset(x = X + scroll, y = 10.dp)) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(eps.size - 1, first + 5)) key(i) {
             val mark = (eps[i].season ?: 0) to (eps[i].episode ?: 0)
+            val watched = mark in model.marks.watched
+            val part = model.marks.part[mark] ?: 0
+            // spoilers (windows.py): an episode not watched nor begun shows a blurred picture, and with Hide no name or plot
+            val spoil = if (watched || part > 0) "show" else model.spoilers
             EpisodeCard(
-                eps[i], focused = lit && i == at, chosen = i == at, Modifier.offset(x = EP_STEP * i),
-                watched = mark in model.marks.watched, part = model.marks.part[mark] ?: 0,
+                if (spoil == "hide") eps[i].copy(title = "", plot = "") else eps[i], focused = lit && i == at, chosen = i == at, Modifier.offset(x = EP_STEP * i),
+                watched = watched, part = part, blur = spoil == "blur" || spoil == "hide",
             )
         }
     }
 }
 
 @Composable
-private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: Modifier, watched: Boolean = false, part: Int = 0) {
+private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: Modifier, watched: Boolean = false, part: Int = 0, blur: Boolean = false) {
     val look = LocalLook.current
     val sway = look.focusSway && !look.lite
     val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, sway), label = "epGrow")
@@ -303,7 +308,9 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
     val w = rememberWobble(focused, sway)
     // the chosen episode's words: on their plate while the episodes have the focus, else in line (0.46.0)
     val raised by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "epWords")
-    val picture = rememberPicture(e.still.ifEmpty { e.landscape }, 400)
+    // a blurred still is TMDb's smallest one, stretched (the add-on's w92), softened further where Android can blur
+    val still = e.still.ifEmpty { e.landscape }
+    val picture = rememberPicture(if (blur) still.replace(Regex("/t/p/[a-z0-9]+/"), "/t/p/w92/") else still, if (blur) 92 else 400)
     val mins = Titles.runtimeText(e.runtime)
     Box(modifier.width(EP_W).height(240.dp).then(spotOf(focused, 233.dp))) {
         if (chosen && raised > 0.01f) {
@@ -333,7 +340,7 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
                     if (lift > 0.01f && !look.lite) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
                 },
         ) {
-            if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
+            if (picture != null) Canvas(if (blur) Modifier.fillMaxSize().blur(12.dp) else Modifier.fillMaxSize()) { drawCover(picture, this.size) }
             if (mins.isNotEmpty()) {
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))))
                 Row(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {

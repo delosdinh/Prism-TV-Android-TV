@@ -285,6 +285,7 @@ class AppGraph(
         openPage = ::openPage,
         playCard = ::playCard,
         playSpot = { playSpot(it) },
+        watchedFilms = { watchData.watched().movies.values.mapNotNull { it.first.ids["tmdb"]?.toIntOrNull() }.toSet() },
     )
 
     /** Search, from the bar's last tab. Back returns to Home. */
@@ -362,6 +363,7 @@ class AppGraph(
         watchParty = { party.start() },
         actions = titleActions(),
         trailer = { playTrailer(it) },
+        setting = { store[it] },
     )
 
     /** The Upcoming calendar (the bar's Upcoming tab): Back returns to Home, Back from a title's page to the calendar. */
@@ -2339,6 +2341,9 @@ class AppGraph(
     /** After settings change (a key, the look, what Home shows): everything that depends on them follows. */
     fun settingsChanged() {
         looks.changed()
+        home.settingsChanged()
+        // Image quality: High asks TMDb for full-size backdrops (the add-on's big_images)
+        tmdb?.bigImages = store["image_quality"] == "high"
         phoneHost.follow(shown)
         val stamp = feedStamp()
         if (stamp != lastFeedStamp) {
@@ -2402,6 +2407,11 @@ class AppGraph(
         }
         "refresh_all" -> {
             refreshRows()
+            true
+        }
+        "sync_collections" -> {
+            sourceRows?.forgetCollections()
+            refreshRows(done = "Collections read again")
             true
         }
         "clear_cache" -> {
@@ -2533,6 +2543,6 @@ class AppGraph(
         const val MAX_TRAIL = 24
 
         /** The settings that change Home's titles besides the key. */
-        val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count", HomeLayout.ID)
+        val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count", HomeLayout.ID, "watched_display", "image_quality")
     }
 }

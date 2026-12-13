@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.FilledRow
 import com.prismtv.core.browse.Shape
@@ -93,6 +94,8 @@ private val CARD_X = 15.dp
 internal fun HomeRow(
     row: FilledRow, cardAt: Int, firstAt: Int, lit: Boolean, modifier: Modifier = Modifier, name: String = row.spec.title,
     size: CardSize = cardSize(row.spec.shape), captions: Boolean = true,
+    /** Settings › Home › Card titles: below, on (the picture) or none. */
+    titles: String = "below",
 ) {
     val scroll by animateDpAsState(-(size.step * firstAt), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "rowScroll")
     Box(modifier.fillMaxWidth()) {
@@ -114,7 +117,7 @@ internal fun HomeRow(
                 val shift by animateDpAsState(aside, tween(if (lit) GROW_MS else SHRINK_MS), label = "room")
                 Card(
                     t, row.spec.shape, if (row.spec.top10) i + 1 else 0, focused, lit,
-                    Modifier.offset(x = size.step * i + shift), size, captions,
+                    Modifier.offset(x = size.step * i + shift), size, captions, titles,
                 )
             }
         }
@@ -144,6 +147,8 @@ private const val HOME_FULL_MAX = 10
 internal fun Card(
     t: Title, shape: Shape, rank: Int, focused: Boolean, rowLit: Boolean, modifier: Modifier = Modifier,
     size: CardSize = cardSize(shape), caption: Boolean = true,
+    /** Where the title is written (the skin's pt.cardtitles): below the card, on its picture, or none. */
+    titles: String = "below",
 ) {
     val look = LocalLook.current
     // the launcher's grow and shrink (springs), at the skin's sizes
@@ -204,17 +209,32 @@ internal fun Card(
                 Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent))))
                 RankNumber(rank, 23.dp, end = true, Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 7.dp).size(80.dp, 23.dp))
             }
+            if (caption && titles == "on" && shape == Shape.POSTER && rank == 0) {
+                // the title on the poster, over a shade at its foot (the skin's card_titles "on")
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))))
+                PText(t.title, 12.sp, FontWeight.SemiBold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), maxLines = 3, shadow = true)
+            }
             if (t.progress > 0) WatchedLine(t.progress, poster = shape != Shape.LANDSCAPE)
+            if (t.seen) {
+                // a watched film with Watched movies set to Faded (the skin: 60 % black over the card, a tick at its corner)
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
+                Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp)) {
+                    com.prismtv.design.components.PIcon(androidx.compose.material.icons.Icons.Rounded.Check, Color.White, 20.dp)
+                }
+            }
         }
         // the poster's name under it (a Top 10 poster carries its number instead); it rides down as the card grows
-        if (!caption) {
-            // a browse page's posters have no names under them (the page's top shows the focused one's)
+        if (!caption || titles == "none") {
+            // a browse page's posters have no names under them (the page's top shows the focused one's); nor any card
+            // with Card titles set to None
         } else if (shape == Shape.POSTER && rank == 0) {
+            if (titles != "on") {
             val ride = size.h * (grow - 1f) / 2f
             PText(
                 t.title, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else if (rowLit) 0.7f else 0.6f),
                 Modifier.width(size.w).offset(y = size.h + 4.dp + ride), shadow = true,
             )
+            }
         } else if (shape == Shape.LANDSCAPE && rank == 0 && t.subtitle.isNotEmpty()) {
             val ride = size.h * (grow - 1f) / 2f
             PText(

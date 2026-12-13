@@ -150,7 +150,7 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
             val words by animateFloatAsState(if (bigRow) 0f else 1f, tween(200), label = "words")
             val title = model.focused
             if (title != null && words > 0.01f) {
-                Hero(title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0)
+                Hero(title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0, plot = !model.hidePlot)
             } else if (title == null) {
                 model.trouble?.let { Trouble(it) }
             }
@@ -172,7 +172,7 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
  * three lines of synopsis. A turn takes the words away at once; they come back as the new picture lands.
  */
 @Composable
-internal fun Hero(t: Title, modifier: Modifier, turning: Boolean) {
+internal fun Hero(t: Title, modifier: Modifier, turning: Boolean, plot: Boolean = true) {
     val shown = remember(t.key) { Animatable(0f) }
     LaunchedEffect(t.key) {
         if (turning) delay(500)
@@ -195,7 +195,7 @@ internal fun Hero(t: Title, modifier: Modifier, turning: Boolean) {
                 Pill(t.tag, Color(bg), Color(ink))
             }
         }
-        if (t.plot.isNotEmpty()) {
+        if (plot && t.plot.isNotEmpty()) {
             PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = PLOT_TOP).width(410.dp), maxLines = 3, lineHeight = 16.sp, shadow = true)
         }
     }
@@ -253,7 +253,7 @@ private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean, wideRow: Bo
         label = "row",
     ) { r ->
         val row = rows.getOrNull(r) ?: return@AnimatedContent
-        HomeRow(row, model.cardAt(r), model.firstAt(r), lit = inRows && r == model.rowAt)
+        HomeRow(row, model.cardAt(r), model.firstAt(r), lit = inRows && r == model.rowAt, titles = model.cardTitles)
     }
 }
 

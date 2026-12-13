@@ -104,6 +104,8 @@ data class Title(
     val hide: HideMark? = null,
     /** Set on a card of the Servers hub: it plays the server's own file. */
     val server: ServerRef? = null,
+    /** A film watched already, on Home with Watched movies set to Faded: the card is dimmed and ticked. */
+    val seen: Boolean = false,
 ) {
     /** The line under a title: year, two genres, run time, age rating, rating, a show's seasons. */
     val meta: String get() = Titles.metaLine(this)

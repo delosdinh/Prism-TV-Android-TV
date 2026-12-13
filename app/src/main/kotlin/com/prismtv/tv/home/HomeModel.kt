@@ -56,7 +56,39 @@ class HomeModel(
     private val playCard: (Title) -> Boolean = { false },
     /** Spotlight's Play: as Play on the title's page (Resume where it was stopped; a show's next episode). */
     private val playSpot: (Title) -> Unit = { openTitle(it) },
+    /** The TMDb ids of the films watched (for Watched movies: Faded or Hidden); empty with no watch source. */
+    private val watchedFilms: () -> Set<Int> = { emptySet() },
 ) {
+    /** Settings › Home › Card titles: below (the default), on (the picture) or none. */
+    var cardTitles by mutableStateOf("below")
+        private set
+
+    /** Settings › Home › Spoilers › Hide plot summaries: Home's synopsis left out. */
+    var hidePlot by mutableStateOf(false)
+        private set
+
+    /** Settings changed: how Home's cards and words show follows (the rows themselves reload by the feed's stamp). */
+    fun settingsChanged() {
+        cardTitles = store["card_titles"].ifEmpty { "below" }
+        hidePlot = store["hide_plot"] == "true"
+    }
+
+    /**
+     * Watched movies (the add-on's _apply_watched_style): Faded dims and ticks a watched film's card, Hidden leaves
+     * it out of the rows (a row left empty goes); Normal and no watch source leave the rows as they are.
+     */
+    private fun styled(f: HubFeed): HubFeed {
+        val style = store["watched_display"].ifEmpty { "normal" }
+        if (style == "normal") return f
+        val seen = runCatching { watchedFilms() }.getOrDefault(emptySet())
+        if (seen.isEmpty()) return f
+        fun watched(t: Title) = t.kind == Kind.MOVIE && t.tmdb in seen
+        val rows = f.rows.map { r ->
+            r.copy(titles = if (style == "hidden") r.titles.filterNot(::watched) else r.titles.map { if (watched(it)) it.copy(seen = true) else it })
+        }.filter { it.titles.isNotEmpty() }
+        return f.copy(rows = rows)
+    }
+
     /** The hub bar: Watch Now, the hubs switched on in Settings › Home › Hubs and pages (the skin's order), Search. */
     val hubs: List<Hub>
         get() = listOf(Hub("watch", "Watch Now")) +
@@ -142,7 +174,7 @@ class HomeModel(
     suspend fun load(hub: String) {
         val source = feed()
         // off the main thread: TMDb's genres and logos are looked up as the titles are made
-        val got = withContext(Dispatchers.IO) { source.hub(hub) }
+        val got = styled(withContext(Dispatchers.IO) { source.hub(hub) })
         feeds[hub] = got
         trouble = source.trouble
         if (hub == shownHub) {
@@ -161,7 +193,7 @@ class HomeModel(
         for (hub in feeds.keys.toList()) {
             val keepRow = if (hub == shownHub && area == HomeArea.ROWS) rows.getOrNull(rowAt)?.spec?.uid else null
             val got = try {
-                withContext(Dispatchers.IO) { source.hub(hub) }
+                styled(withContext(Dispatchers.IO) { source.hub(hub) })
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

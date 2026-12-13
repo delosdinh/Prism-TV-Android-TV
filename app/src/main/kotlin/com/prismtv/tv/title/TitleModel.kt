@@ -76,7 +76,11 @@ class TitleModel(
     private val actions: TitleActions = object : TitleActions {},
     /** The title's trailer (Settings › Playback › Trailers from). */
     private val trailer: (Title) -> Unit = { say("Trailers come in a later step.") },
+    private val setting: (String) -> String = { "" },
 ) {
+    /** Settings › Home › Spoilers for the episodes not watched yet: show, blur (their pictures) or hide (and their words). */
+    val spoilers: String get() = setting("spoilers").ifEmpty { "show" }
+
     /** Where Play starts (Resume, or a show's next episode); null: from the start (a show: S1 E1). */
     var target by mutableStateOf<PlayTarget?>(null)
         private set
