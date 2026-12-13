@@ -166,6 +166,71 @@ class HomeModelTest {
     }
 
     @Test
+    fun theSideMenuHoldsSearchTheHubsAndTheMenuTabAndTucksAwayBesideTheContent() {
+        store["nav_position"] = "side"
+        val went = mutableListOf<String>()
+        val m = HomeModel(
+            store, FocusMotion(), openSettings = {}, back = { went += "power" }, up = { went += "profile" },
+            capsule = { went += "capsule" }, say = {}, feed = { source }, openTitle = {},
+            openSearch = { went += "search" }, openPage = { id -> (id in setOf("upcoming", "music")).also { if (it) went += id } },
+        )
+        runBlocking { m.load(m.shownHub) }
+        // Search first, then Watch Now, the bar's pages and the menu tab; Home opens on the content, the menu tucked away
+        assertEquals(listOf(HomeModel.SEARCH, "watch", "movies", "tv", "discover", "music", HomeModel.MORE), m.sideItems.map { it.id })
+        assertEquals(HomeArea.SPOTLIGHT, m.area)
+        // Back goes to the menu on the open hub's row; Down shows the next hub; Right goes to its content
+        m.onKey(Nav.BACK)
+        assertEquals(HomeArea.BAR, m.area)
+        assertEquals("watch", m.sideItems[m.sideAt].id)
+        m.onKey(Nav.DOWN)
+        assertEquals("movies", m.shownHub)
+        runBlocking { m.load(m.shownHub) }
+        m.onKey(Nav.RIGHT)
+        assertEquals(HomeArea.SPOTLIGHT, m.area)
+        // Up from the top of the content: the Control Centre on the profile; Back on the menu: on Power
+        m.onKey(Nav.UP)
+        assertEquals(listOf("profile"), went)
+        m.onKey(Nav.BACK)
+        assertEquals("movies", m.sideItems[m.sideAt].id)
+        m.onKey(Nav.BACK)
+        assertEquals(listOf("profile", "power"), went)
+        // Back in the Control Centre comes back to the content, not the menu
+        m.afterControlCentre()
+        assertEquals(HomeArea.SPOTLIGHT, m.area)
+        // Left on a row's first card goes to the menu (a row goes round only at its other end)
+        m.onKey(Nav.DOWN)
+        assertEquals(HomeArea.ROWS, m.area)
+        m.onKey(Nav.LEFT)
+        assertEquals(HomeArea.BAR, m.area)
+        // the menu tab's row shows its fly-out; Right goes in, Servers shows as its row takes the focus
+        repeat(4) { m.onKey(Nav.DOWN) }
+        assertEquals(HomeModel.MORE, m.sideItems[m.sideAt].id)
+        assertTrue(m.menuOpen)
+        m.onKey(Nav.RIGHT)
+        assertEquals(0, m.menuAt)
+        m.onKey(Nav.UP)
+        assertEquals(0, m.menuAt)
+        m.onKey(Nav.DOWN)
+        assertEquals("servers", m.shownHub)
+        // Right in the fly-out goes on to Servers' content; Back comes back to the menu tab's row, the fly-out shut
+        runBlocking { m.load(m.shownHub) }
+        m.onKey(Nav.RIGHT)
+        assertTrue(m.area != HomeArea.BAR)
+        m.onKey(Nav.BACK)
+        assertEquals(HomeModel.MORE, m.sideItems[m.sideAt].id)
+        assertFalse(m.menuOpen)
+        // OK on a page's row opens it; at the top Search opens on OK and Up goes no further
+        m.onKey(Nav.UP)
+        m.onKey(Nav.OK)
+        assertEquals("music", went.last())
+        repeat(6) { m.onKey(Nav.UP) }
+        assertEquals(0, m.sideAt)
+        m.onKey(Nav.OK)
+        assertEquals("search", went.last())
+        assertFalse("capsule" in went)
+    }
+
+    @Test
     fun withoutAKeyTheSpotlightShowsTheMadeUpTitlesAndTheRowsStayEmpty() {
         source = object : Feed {
             override suspend fun hub(id: String) = HubFeed(emptyList(), emptyList())

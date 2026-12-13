@@ -320,6 +320,8 @@ class AppGraph(
         // Back on the bar and OK on the right capsule: Prism TV's own Control Centre, over Home (Trung, 9 Dec 2026:
         // "it should open within the app", not the launcher's)
         back = { openControlCentre() },
+        // beside the side menu, Up from the top of the content: the Control Centre on the profile's ring (9241)
+        up = { openControlCentre(com.prismtv.tv.cc.CcItem.PROFILE) },
         capsule = { openControlCentre() },
         say = ::show,
         feed = ::feed,
@@ -2474,7 +2476,10 @@ class AppGraph(
             override fun startScreensaver(): Boolean = openMusicSaver() || platform.startScreensaver()
         },
         say = ::show,
-        close = { screen = Screen.HOME },
+        close = {
+            screen = Screen.HOME
+            home.afterControlCentre()
+        },
         openSettings = { openSettings() },
         watchParty = { party.join(done = { if (screen == Screen.CONTROL_CENTRE) screen = Screen.HOME }) },
         partyLine = { party.pillLine },
@@ -2728,8 +2733,8 @@ class AppGraph(
         screen = Screen.HOME
     }
 
-    fun openControlCentre() {
-        cc.open()
+    fun openControlCentre(at: com.prismtv.tv.cc.CcItem = com.prismtv.tv.cc.CcItem.POWER) {
+        cc.open(at)
         screen = Screen.CONTROL_CENTRE
     }
 

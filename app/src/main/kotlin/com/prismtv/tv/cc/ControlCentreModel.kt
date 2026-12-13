@@ -144,9 +144,12 @@ class ControlCentreModel(
     /** The card's button last in focus (the skin's grouplist 9260 keeps it); Previous at first. */
     private var lastButton = CcItem.NP_PREV
 
-    /** Opened from the bar or the capsule: Power in focus, the network looked at afresh. */
-    fun open() {
-        focus = CcItem.POWER
+    /**
+     * Opened from the bar or the capsule: Power in focus ([at]: the profile's ring when Up from the content beside the
+     * side menu opens it, the skin's 9241), the network looked at afresh.
+     */
+    fun open(at: CcItem = CcItem.POWER) {
+        focus = at
         lastButton = CcItem.NP_PREV
         refreshNetwork()
     }

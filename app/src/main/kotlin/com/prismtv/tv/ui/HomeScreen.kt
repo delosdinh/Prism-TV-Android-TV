@@ -51,12 +51,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.TextStyle
+import com.prismtv.design.theme.Inter
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.rounded.ChangeHistory
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.border
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -129,7 +134,7 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** Home: the picture with its shades, the hub bar, the right capsule, the Spotlight or the focused title's words, the rows. */
 @Composable
-fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null, avatar: String = "") {
+fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null, avatar: String = "", who: String = "") {
     val env = LocalEnv.current
     val look = LocalLook.current
     // the hub on show is loaded (again after a new key)
@@ -189,7 +194,9 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
                 // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
                 // open: its own line (time, date, Settings, profile) takes the capsule's place
                 val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
-                if (shown > 0.01f) Box(Modifier.alpha(shown)) {
+                if (model.side) {
+                    SideMenu(model, focused = !ccOpen && model.area == HomeArea.BAR, avatar = avatar, who = who, clock = env.clock)
+                } else if (shown > 0.01f) Box(Modifier.alpha(shown)) {
                     HubBar(model, ccOpen)
                     RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party, avatar = avatar)
                 }
@@ -320,13 +327,15 @@ private fun HubBar(model: HomeModel, ccOpen: Boolean) {
                     HomeModel.MORE -> Tab(
                         hub.title, focused, active, icon = Icons.Rounded.ChangeHistory, style = model.navStyle,
                         modifier = Modifier.onGloballyPositioned { tabX = it.positionInRoot().x / density },
+                        // cut glass while in focus, its menu open, or one of its hubs the open one (MORE_LIT)
+                        prism = (onBar && i == model.barAt) || model.menuHubOpen,
                     )
                     else -> Tab(hub.title, focused, active, icon = HUB_ICONS[hub.id], style = model.navStyle)
                 }
             }
         }
     }
-    if (tabX >= 0f) MenuDrop(model, open = model.menuOpen && !ccOpen, x = tabX.dp)
+    if (tabX >= 0f) MenuDrop(model, open = model.menuOpen && !ccOpen, x = tabX.dp, y = BAR_TOP + BAR_H + 5.dp)
     }
 }
 
@@ -337,13 +346,13 @@ private fun HubBar(model: HomeModel, ccOpen: Boolean) {
  * and fades in (200 ms) as the tab takes the focus, and fades out (120 ms).
  */
 @Composable
-private fun MenuDrop(model: HomeModel, open: Boolean, x: androidx.compose.ui.unit.Dp) {
+private fun MenuDrop(model: HomeModel, open: Boolean, x: androidx.compose.ui.unit.Dp, y: androidx.compose.ui.unit.Dp) {
     val list = model.menuHubs
     val look = LocalLook.current
     val f = glassFocus(look.glassLook)
     androidx.compose.animation.AnimatedVisibility(
         visible = open && list.isNotEmpty(),
-        modifier = Modifier.offset(x = x, y = BAR_TOP + BAR_H + 5.dp),
+        modifier = Modifier.offset(x = x, y = y),
         enter = fadeIn(tween(160)) + slideInVertically(tween(200, easing = Drop)) { -it / 20 },
         exit = fadeOut(tween(120)),
     ) {
@@ -373,20 +382,77 @@ private fun MenuDrop(model: HomeModel, open: Boolean, x: androidx.compose.ui.uni
     }
 }
 
+/**
+ * The menu tab's word while lit (gen_textures.SPECTRUM: his "Spectral identity" swatch, made bright so it reads on
+ * the pearl pill, his pick B2 of 7 Dec 2026), and the pill's pearl white, left to right.
+ */
+private val SPECTRUM = listOf(
+    0xFF41A9F5, 0xFF75A1F8, 0xFF8F9BF9, 0xFFA395F9, 0xFFBE8AF9, 0xFFD97CF8, 0xFFF871C9, 0xFFF87B8C, 0xFFF48526, 0xFFDC930C, 0xFF0ABB45,
+).map { Color(it) }
+private val PEARL = listOf(Color(0xFFE4EAF6), Color(0xFFEEE0DA))
+
+/**
+ * The menu tab's lit pill (gen_textures.crystal_pill and prism_glow, 0.99.16 to 0.99.96): pearl white, the word's
+ * colours as a soft haze that breathes (12 % to 17 % over 2.6 s), a gloss along the top, a bright rim, and a soft
+ * white glow round it.
+ */
 @Composable
-private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVector? = null, style: String = "text", modifier: Modifier = Modifier) {
+private fun CrystalPill(modifier: Modifier, moving: Boolean) {
+    val haze = if (moving) {
+        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "prism")
+        t.animateFloat(0.12f, 0.17f, androidx.compose.animation.core.infiniteRepeatable(tween(2600), androidx.compose.animation.core.RepeatMode.Reverse), label = "haze").value
+    } else 0.12f
+    val shape = RoundedCornerShape(TAB_H / 2)
+    Box(modifier) {
+        // the glow: 5 dp of soft white round the pill
+        for (k in 1..3) {
+            Box(Modifier.matchParentSize().padding(0.dp).graphicsLayer { scaleX = 1f + k * 0.05f; scaleY = 1f + k * 0.12f }
+                .background(Color.White.copy(alpha = 0.10f), shape))
+        }
+        Box(Modifier.matchParentSize().clip(shape).background(Brush.horizontalGradient(PEARL)))
+        Box(Modifier.matchParentSize().clip(shape).alpha(haze * 2f).background(Brush.horizontalGradient(listOf(Color.Transparent) + SPECTRUM.map { it.copy(alpha = 0.5f) } + Color.Transparent)))
+        Box(Modifier.matchParentSize().clip(shape).background(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.42f), 0.45f to Color.White.copy(alpha = 0f))))
+        Box(Modifier.matchParentSize().border(0.5.dp, Color.White.copy(alpha = 0.84f), shape))
+    }
+}
+
+@Composable
+private fun Tab(
+    title: String?, focused: Boolean, active: Boolean, icon: ImageVector? = null, style: String = "text", modifier: Modifier = Modifier,
+    prism: Boolean = false,
+) {
     val look = LocalLook.current
     val f = glassFocus(look.glassLook)
-    val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "tab")
+    val lit by animateFloatAsState(if (focused || prism) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "tab")
     val w = rememberWobble(focused, look.focusSway)
     // The skin (PTNavCol): focused, the appearance's focused text on the bright pill; the open hub, Apple's blue
     // (light on light glass, dark on the rest; Trung, 9 Dec 2026: "the text of the selected tab" blue, as in Kodi)
     val ink = when {
+        prism -> Color(0xFF1C1C1E)
         focused -> f.text
         active -> if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
         else -> glassText(GlassRole.BAR)
     }
     val shape = RoundedCornerShape(TAB_H / 2)
+    if (prism && title != null) {
+        Box(modifier.wobble(w, shift = 4f, tilt = 0f, bump = 5f).height(TAB_H).widthIn(min = TAB_H), contentAlignment = Alignment.Center) {
+            CrystalPill(Modifier.matchParentSize().alpha(lit), moving = !look.lite)
+            val words = TextStyle(
+                fontFamily = Inter, fontSize = 13.5.sp * look.textSize.scale, fontWeight = FontWeight.Medium,
+                brush = Brush.horizontalGradient(SPECTRUM),
+            )
+            when {
+                style == "icons" && icon != null -> Box(Modifier.width(33.dp), contentAlignment = Alignment.Center) { PIcon(icon, SPECTRUM[3], 13.dp) }
+                style != "text" && icon != null -> Row(Modifier.padding(start = 9.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon(icon, SPECTRUM[0], 13.dp)
+                    Spacer(Modifier.width(4.dp))
+                    BasicText(title, style = words, maxLines = 1)
+                }
+                else -> BasicText(title, Modifier.padding(horizontal = 14.dp), style = words, maxLines = 1)
+            }
+        }
+        return
+    }
     Box(
         modifier
             .wobble(w, shift = 4f, tilt = 0f, bump = 5f)
@@ -412,6 +478,83 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVe
             }
         }
     }
+}
+
+/**
+ * The side menu (Settings › Home › Bar position: Side; the skin's group 9500, 0.80.0 and 0.99.14): the bar on its
+ * side, a floating glass plate 20 dp in and 24 dp down, 210 dp wide and as tall as its rows; the profile's picture
+ * (36 dp) with its name and the time at its top; then Search, Watch Now, the bar's pages and the menu tab's row
+ * (186 x 32 dp rows, 2 dp apart, from 89 dp down), the menu tab's fly-out beside its row. With the focus on the
+ * content it slides 260 dp away to the left and fades (360 ms); with the focus on it the screen dims 35 %.
+ */
+@Composable
+private fun SideMenu(model: HomeModel, focused: Boolean, avatar: String, who: String, clock: () -> String) {
+    val look = LocalLook.current
+    val p = LocalPalette.current
+    val f = glassFocus(look.glassLook)
+    val dim by animateFloatAsState(if (focused) 0.35f else 0f, tween(300), label = "sideDim")
+    val shown by animateFloatAsState(if (focused) 1f else 0f, tween(300), label = "sideShown")
+    val shift by animateDpAsState(if (focused) 0.dp else (-260).dp, tween(360, easing = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)), label = "sideShift")
+    if (dim > 0.005f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
+    if (shown < 0.01f) return
+    var time by remember { mutableStateOf(clock()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            time = clock()
+            delay(5_000)
+        }
+    }
+    val items = model.sideItems
+    val ink = glassText(GlassRole.BAR)
+    val blue = if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
+    Box(Modifier.fillMaxSize().offset(x = shift).alpha(shown)) {
+        Box(Modifier.offset(20.dp, 24.dp).size(210.dp, (76 + items.size * 34).dp).glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true))
+        Box(Modifier.offset(35.dp, 39.dp)) {
+            if (hasAvatar(avatar)) AvatarDisc(avatar, 36.dp)
+            else Box(Modifier.size(36.dp).clip(CircleShape).background(ink.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                PIcon(Icons.Rounded.Person, ink, 24.dp)
+            }
+        }
+        PText(who.ifEmpty { "Main" }, 15.5.sp, FontWeight.Medium, ink, Modifier.offset(80.dp, 40.dp).width(135.dp))
+        PText(time, 13.5.sp, FontWeight.Normal, ink.copy(alpha = 0.7f), Modifier.offset(80.dp, 58.dp).width(135.dp))
+        Column(Modifier.offset(32.dp, 89.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            items.forEachIndexed { i, hub ->
+                val lit = focused && model.menuAt < 0 && i == model.sideAt
+                val open = hub.id == model.shownHub && !lit
+                val prism = hub.id == HomeModel.MORE && ((focused && i == model.sideAt) || model.menuHubOpen)
+                val rowInk = when {
+                    prism -> Color(0xFF1C1C1E)
+                    lit -> f.text
+                    open -> blue
+                    else -> ink.copy(alpha = 0.85f)
+                }
+                val shape = RoundedCornerShape(16.dp)
+                Box(Modifier.size(186.dp, 32.dp), contentAlignment = Alignment.CenterStart) {
+                    when {
+                        prism -> CrystalPill(Modifier.matchParentSize(), moving = !look.lite)
+                        lit -> Box(Modifier.matchParentSize().clip(shape).background(Brush.verticalGradient(listOf(f.top, f.bottom))))
+                        open -> Box(Modifier.matchParentSize().clip(shape).background(ink.copy(alpha = 0.14f)))
+                    }
+                    val icon = when (hub.id) {
+                        HomeModel.SEARCH -> Icons.Rounded.Search
+                        HomeModel.MORE -> Icons.Rounded.ChangeHistory
+                        else -> HUB_ICONS[hub.id]
+                    }
+                    icon?.let { PIcon(it, if (prism) SPECTRUM[0] else rowInk, 16.dp, Modifier.offset(x = 11.dp)) }
+                    if (prism) {
+                        BasicText(
+                            hub.title, Modifier.offset(x = 38.dp), maxLines = 1,
+                            style = TextStyle(fontFamily = Inter, fontSize = 13.5.sp * look.textSize.scale, fontWeight = FontWeight.Medium, brush = Brush.horizontalGradient(SPECTRUM)),
+                        )
+                    } else {
+                        PText(hub.title, 13.5.sp, FontWeight.Medium, rowInk, Modifier.offset(x = 38.dp).width(140.dp))
+                    }
+                }
+            }
+        }
+    }
+    // the menu tab's fly-out beside its row (where its rows fit below; higher when the menu is long)
+    MenuDrop(model, open = model.menuOpen && focused, x = 236.dp, y = 82.dp + (model.flyRow * 34).dp)
 }
 
 /** The skin's hub icons (hub_<name>_26x26.png) as the nearest rounded symbols. */

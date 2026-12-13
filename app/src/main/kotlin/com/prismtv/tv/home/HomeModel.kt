@@ -40,6 +40,8 @@ class HomeModel(
     private val openSettings: () -> Unit,
     /** Back on the bar. */
     private val back: () -> Unit,
+    /** Beside the side menu, Up from the top of the content: the Control Centre on the profile (the skin's 9241). */
+    private val up: () -> Unit = back,
     /** OK on the right capsule. */
     private val capsule: () -> Unit,
     private val say: (String) -> Unit,
@@ -130,8 +132,33 @@ class HomeModel(
      */
     private var menuShut by mutableStateOf(false)
 
-    /** The menu tab's drop-down shows: its tab in focus (unless shut), or the focus in it. */
-    val menuOpen: Boolean get() = area == HomeArea.BAR && hubs.getOrNull(barAt)?.id == MORE && (menuAt >= 0 || !menuShut)
+    /** The menu tab's drop-down (the side menu's fly-out) shows: its tab in focus (unless shut), or the focus in it. */
+    val menuOpen: Boolean
+        get() = area == HomeArea.BAR && (if (side) sideItems.getOrNull(sideAt) else hubs.getOrNull(barAt))?.id == MORE && (menuAt >= 0 || !menuShut)
+
+    /**
+     * Settings › Home › Bar position: a bar across the top, or a menu down the left side (the skin's side menu,
+     * 0.80.0 / 0.99.14): the bar on its side, which tucks away to the left while the content has the focus.
+     */
+    val side: Boolean get() = store["nav_position"] == "side"
+
+    /** The side menu's rows: Search, Watch Now, the bar's pages, then the menu tab (the bar on its side). */
+    val sideItems: List<Hub> get() = hubs.let { h -> h.filter { it.id == SEARCH } + h.filter { it.id != SEARCH } }
+
+    private var sideAtRaw by mutableIntStateOf(1)
+
+    /** The side menu's row in focus (or, off it, the open hub's). */
+    val sideAt: Int get() = sideAtRaw.coerceIn(0, (sideItems.size - 1).coerceAtLeast(0))
+
+    /** How many rows down the side menu's fly-out stands: beside the menu tab's row where it fits (kodi_env.side_fly_row). */
+    val flyRow: Int
+        get() {
+            val inBar = hubs.count { it.id != "watch" && it.id != SEARCH && it.id != MORE }
+            return maxOf(0, minOf(2 + inBar, 12 - menuHubs.size))
+        }
+
+    /** Home opens with the focus on the content in side mode (the skin's onload); a key on the menu ends that. */
+    private var sideTouched = false
 
     /** The open hub is one kept in the menu tab: the tab is then the selected one. */
     val menuHubOpen: Boolean get() = menuHubs.any { it.id == shownHub }
@@ -250,6 +277,10 @@ class HomeModel(
             if (spotAt >= spotlight.size) spotAt = 0
             if (rowAt >= rows.size) rowAt = 0
             if (area == HomeArea.ROWS && rows.isEmpty()) area = HomeArea.BAR
+            // side mode opens on the content, the menu tucked away (the skin's onload: the Spotlight, else the rows)
+            if (side && !sideTouched && area == HomeArea.BAR) {
+                if (spotlight.isNotEmpty()) area = HomeArea.SPOTLIGHT else if (rows.isNotEmpty()) area = HomeArea.ROWS
+            }
         }
     }
 
@@ -297,7 +328,7 @@ class HomeModel(
             return true
         }
         when (area) {
-            HomeArea.BAR -> bar(k)
+            HomeArea.BAR -> if (side) sideKey(k) else bar(k)
             HomeArea.CAPSULE -> onCapsule(k)
             HomeArea.SPOTLIGHT -> spot(k)
             HomeArea.ROWS -> row(k)
@@ -334,14 +365,23 @@ class HomeModel(
             return
         }
         when (k) {
-            Nav.UP -> if (menuAt > 0) focusMenu(menuAt - 1) else {
+            Nav.UP -> if (menuAt > 0) focusMenu(menuAt - 1) else if (side) motion.bumped(0f, -1f) else {
                 menuAt = -1
                 motion.moved(0f, -1f)
             }
             Nav.DOWN -> if (menuAt < list.size - 1) focusMenu(menuAt + 1) else motion.bumped(0f, 1f)
-            Nav.LEFT, Nav.RIGHT -> {
+            // the side menu's fly-out: Right goes on to the open hub's content, Left back to the menu tab's row
+            Nav.RIGHT -> if (side) {
                 menuAt = -1
-                motion.moved(if (k == Nav.LEFT) -1f else 1f, 0f)
+                menuShut = true
+                down()
+            } else {
+                menuAt = -1
+                motion.moved(1f, 0f)
+            }
+            Nav.LEFT -> {
+                menuAt = -1
+                motion.moved(-1f, 0f)
             }
             Nav.BACK -> {
                 menuAt = -1
@@ -359,6 +399,73 @@ class HomeModel(
             }
             else -> Unit
         }
+    }
+
+    /**
+     * The side menu (the skin's group 9300): Up and Down along its rows; a hub shows as its row takes the focus, Right
+     * or OK goes to its content; a page opens on OK; the menu tab's row shows its fly-out, Right or OK goes in;
+     * Back opens the Control Centre.
+     */
+    private fun sideKey(k: Nav) {
+        sideTouched = true
+        if (menuAt >= 0) return menu(k)
+        val items = sideItems
+        val id = items.getOrNull(sideAt)?.id ?: return
+        when (k) {
+            Nav.UP, Nav.DOWN -> {
+                val way = if (k == Nav.UP) -1 else 1
+                if (sideAt + way in items.indices) focusSide(sideAt + way) else motion.bumped(0f, way.toFloat())
+            }
+            Nav.RIGHT -> if (id == MORE && !menuShut && menuHubs.isNotEmpty()) focusMenu(0) else down()
+            Nav.OK -> when (id) {
+                SEARCH -> openSearch()
+                MORE -> {
+                    menuShut = false
+                    if (menuHubs.isNotEmpty()) focusMenu(0)
+                }
+                else -> if (!openPage(id)) down()
+            }
+            Nav.BACK -> back()
+            Nav.LEFT -> motion.bumped(-1f, 0f)
+            else -> Unit
+        }
+    }
+
+    private fun focusSide(i: Int) {
+        val way = if (i > sideAtRaw) 1f else -1f
+        if (i != sideAtRaw) menuShut = false
+        sideAtRaw = i
+        menuAt = -1
+        val id = sideItems[i].id
+        if (id in HomeLayout.HUBS) showHub(id)
+        motion.moved(0f, way)
+    }
+
+    /**
+     * The Control Centre closed. Beside the side menu, Back there goes to the content, as the skin's (the Spotlight,
+     * else the rows); with the bar across the top, the focus is where it was.
+     */
+    fun afterControlCentre() {
+        if (!side || area != HomeArea.BAR) return
+        menuAt = -1
+        if (spotlight.isNotEmpty()) {
+            area = HomeArea.SPOTLIGHT
+            buttonAt = 0
+        } else if (rows.isNotEmpty()) {
+            area = HomeArea.ROWS
+        }
+    }
+
+    /** Back to the bar (in side mode, the side menu on the open hub's row: the menu tab's when it is one of its). */
+    private fun toBar() {
+        area = HomeArea.BAR
+        if (side) {
+            val items = sideItems
+            val at = items.indexOfFirst { it.id == shownHub }.takeIf { it >= 0 } ?: items.indexOfFirst { it.id == MORE && menuHubOpen }
+            if (at >= 0) sideAtRaw = at
+            menuAt = -1
+        }
+        motion.moved(if (side) -1f else 0f, if (side) 0f else -1f)
     }
 
     private fun focusMenu(n: Int) {
@@ -474,10 +581,9 @@ class HomeModel(
             } else {
                 turnSpot(1)
             }
-            Nav.UP, Nav.BACK -> {
-                area = HomeArea.BAR
-                motion.moved(0f, -1f)
-            }
+            // in side mode Up opens the Control Centre (the skin's 9241) and Back goes to the side menu
+            Nav.UP -> if (side) up() else toBar()
+            Nav.BACK -> toBar()
             Nav.DOWN -> if (rows.isNotEmpty()) toRows(0) else motion.bumped(0f, 1f)
             Nav.PLAY_PAUSE -> spotTitle?.let(playSpot)
             Nav.OK -> if (buttonAt == 0) spotTitle?.let(playSpot) else spotTitle?.let(openTitle)
@@ -489,8 +595,8 @@ class HomeModel(
         val row = rows.getOrNull(rowAt) ?: return
         val at = cardAt(rowAt)
         when (k) {
-            // a row goes round at its ends (the skin's 0.99.19, his word: no stop and no bump there)
-            Nav.LEFT, Nav.RIGHT -> {
+            // beside the side menu, Left on a row's first card goes to the menu (the skin's onleft 9300)
+            Nav.LEFT, Nav.RIGHT -> if (side && k == Nav.LEFT && at == 0) toBar() else {
                 val way = if (k == Nav.LEFT) -1 else 1
                 val n = row.titles.size
                 if (n > 1) {
@@ -520,10 +626,8 @@ class HomeModel(
                     buttonAt = 0
                     motion.moved(0f, -1f)
                 }
-                else -> {
-                    area = HomeArea.BAR
-                    motion.moved(0f, -1f)
-                }
+                side -> up()
+                else -> toBar()
             }
             Nav.DOWN -> if (rowAt < rows.size - 1) {
                 rowAt++
@@ -532,10 +636,7 @@ class HomeModel(
             } else {
                 motion.bumped(0f, 1f)
             }
-            Nav.BACK -> {
-                area = HomeArea.BAR
-                motion.moved(0f, -1f)
-            }
+            Nav.BACK -> toBar()
             Nav.OK -> row.titles.getOrNull(at)?.let { t ->
                 if (!((t.progress > 0 || t.kind == Kind.EPISODE) && playCard(t))) openTitle(t)
             }

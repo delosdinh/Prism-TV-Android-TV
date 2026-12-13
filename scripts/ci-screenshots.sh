@@ -614,6 +614,20 @@ shot "home-servers-rows"
 again --es prism.keys down,down,down
 sleep 1.5
 shot "home-servers-episodes"
+# the side menu (Settings > Home > Bar position: Side menu): Home opens on the content with the menu tucked away;
+# Back brings it out on Watch Now; the menu tab's row shows its fly-out; Right, Down: Servers beside it
+fresh --es prism.sample on --es prism.set.nav_position side --es prism.action home
+sleep 1.5
+shot "home-side-content"
+again --es prism.keys back
+sleep 1.5
+shot "home-side-menu"
+again --es prism.keys down,down,down,down,down
+sleep 1.5
+shot "home-side-prism"
+again --es prism.keys right,down
+sleep 1.5
+shot "home-side-servers"
 
 for m in glass_clear glass classic_clear classic solid; do
   fresh --es prism.set.control_style "$m" --es prism.action home
