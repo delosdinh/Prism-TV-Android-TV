@@ -178,6 +178,13 @@ shot "help-diagnostics"
 fresh --es prism.action share_log
 sleep 2
 shot "help-share-log"
+# the welcome (no TMDb key at a start): the phone app's setup code, then Type a key's list
+fresh --es prism.action welcome
+sleep 2
+shot "welcome"
+again --es prism.keys down,ok
+sleep 0.8
+shot "welcome-type-key"
 # the Weather page (made-up weather): the sky, the 7-day card and the tiles; Highlights in focus; Today by the hour
 fresh --es prism.sample on --es prism.action weather
 sleep 1.5
@@ -782,7 +789,10 @@ if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
   adb logcat -c || true
   adb shell am start -W -n "$ACT" >/dev/null 2>&1
   sleep 8
+  # no TMDb key on CI: the welcome comes once Home is up (Back closes it)
   shot "release-home"
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+  shot "release-after-welcome"
   adb shell input keyevent KEYCODE_DPAD_DOWN; sleep 2
   shot "release-spotlight"
   adb shell input keyevent KEYCODE_MENU; sleep 3

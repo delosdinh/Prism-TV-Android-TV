@@ -1302,10 +1302,57 @@ class AppGraph(
             show("Phone app off")
             screen = phoneFrom
         },
-        close = { screen = phoneFrom },
+        close = {
+            screen = phoneFrom
+            if (phone.welcome) afterWelcome()
+        },
+        read = { store[it] },
+        typeKey = ::welcomeTypeKey,
     )
 
     private var phoneFrom = Screen.SETTINGS
+
+    /** The welcome was looked at in this run of Prism TV (it comes at most once a start, as the add-on's). */
+    private var welcomeChecked = false
+
+    /**
+     * The welcome (the add-on's actions.first_run): once Home is up after a start, while no TMDb key is set, the phone
+     * app's setup page headed "Welcome to Prism TV". [force]: debug builds' picture of it.
+     */
+    fun welcomeAtStart(force: Boolean = false) {
+        if (!force && (welcomeChecked || sampleTitles)) return
+        welcomeChecked = true
+        if (!force && !com.prismtv.core.settings.FirstRun.due { store[it] }) return
+        phoneHost.follow(shown, recheck = true)
+        phoneFrom = Screen.HOME
+        phone.openWelcome()
+        screen = Screen.PHONE
+    }
+
+    /** The welcome's Type a key (link.type_keys): which, then the keyboard; it says what was saved. */
+    private fun welcomeTypeKey() {
+        val rows = com.prismtv.core.settings.FirstRun.TYPED.map { (field, label) ->
+            PopRow(label) {
+                keyboard.open(com.prismtv.tv.keyboard.TextAsk(label, doneLabel = "Save", secret = field != "addon_links") { typed ->
+                    val put = com.prismtv.core.settings.FirstRun.store(field, typed) { store[it] }
+                    if (put.isNotEmpty()) {
+                        put.forEach { (k, v) -> store[k] = v }
+                        settingsChanged()
+                    }
+                })
+            }
+        }
+        pop.show(rows, heading = "Type a key")
+    }
+
+    /** After the welcome: with a key in and no watch history source picked, the question that leads to it. */
+    private fun afterWelcome() {
+        if (!com.prismtv.core.settings.FirstRun.askMain { store[it] }) return
+        pop.show(
+            listOf(PopRow("Open") { openAccounts() }, PopRow("Later") {}),
+            heading = "Prism TV", note = com.prismtv.core.settings.FirstRun.MAIN_NOTE,
+        )
+    }
 
     /** The phone app is running (the Control Centre's Phone pill). */
     var phoneRunning by mutableStateOf(false)
@@ -2925,8 +2972,9 @@ class AppGraph(
         val first = loaded && home.rows.take(StartUp.SOME).all { it.titles.isNotEmpty() }
         if (StartUp.done(loaded, first, clockMs() - startUpAt) || screen != Screen.HOME) {
             startingUp = false
-            // the add-on's question once Home is up after a start (with more than one profile)
+            // the add-on's question once Home is up after a start (with more than one profile), then its welcome
             if (screen == Screen.HOME && !pop.isOpen) profiles.askAtStart()
+            if (screen == Screen.HOME && !pop.isOpen) welcomeAtStart()
         }
     }
 
@@ -3075,6 +3123,8 @@ class AppGraph(
     /** After settings change (a key, the look, what Home shows): everything that depends on them follows. */
     fun settingsChanged() {
         looks.changed()
+        // the welcome says what has been saved, from the phone or the remote
+        if (screen == Screen.PHONE && phone.welcome) phone.refresh()
         home.settingsChanged()
         // Image quality: High asks TMDb for full-size backdrops (the add-on's big_images)
         tmdb?.bigImages = store["image_quality"] == "high"

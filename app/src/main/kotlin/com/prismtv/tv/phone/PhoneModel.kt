@@ -21,6 +21,10 @@ class PhoneModel(
     private val address: () -> String,
     private val turnOff: () -> Unit,
     private val close: () -> Unit,
+    /** A setting's value (the welcome says what has been saved). */
+    private val read: (String) -> String = { "" },
+    /** The welcome's Type a key (link.type_keys). */
+    private val typeKey: () -> Unit = {},
 ) {
     var page by mutableStateOf<SignInPage?>(null)
         private set
@@ -32,10 +36,16 @@ class PhoneModel(
     private var switch = false
     private var log = false
 
+    /** The welcome (actions.first_run): open while no TMDb key is set at a start. */
+    var welcome = false
+        private set
+    private var before: Map<String, String> = emptyMap()
+
     /** [withSwitch]: from the Control Centre's Phone pill, with Turn Off. */
     fun open(withSwitch: Boolean) {
         setup = false
         log = false
+        welcome = false
         switch = withSwitch
         at = 0
         build()
@@ -48,10 +58,28 @@ class PhoneModel(
     fun openLog(withSwitch: Boolean) {
         setup = false
         log = true
+        welcome = false
         switch = withSwitch
         at = 0
         build()
     }
+
+    /**
+     * The welcome (link.phone_setup "Welcome to Prism TV"): the code to the phone app's Accounts page, what has been
+     * saved since it opened, and Type a key for the remote. Done or Back closes it.
+     */
+    fun openWelcome() {
+        setup = true
+        log = false
+        switch = false
+        welcome = true
+        before = com.prismtv.core.settings.FirstRun.snapshot(read)
+        at = 0
+        build()
+    }
+
+    /** What was saved since the welcome opened (its status line). */
+    fun saved(): List<String> = if (welcome) com.prismtv.core.settings.FirstRun.saved(before, read) else emptyList()
 
     /** The address may come a moment after the phone app was switched on: the page follows. */
     fun refresh() {
@@ -60,6 +88,19 @@ class PhoneModel(
 
     private fun build() {
         val where = address()
+        if (welcome) {
+            val names = saved()
+            val status = if (names.isEmpty()) "" else "Saved: " + names.joinToString(", ")
+            val buttons = listOf(CardAction("Done") { close() }, CardAction("Type a key") { typeKey() })
+            page = if (where.isEmpty()) {
+                SignInPage(com.prismtv.core.settings.FirstRun.HEADING, WELCOME_OFF, status = status, buttons = buttons)
+            } else {
+                val link = "$where#setup"
+                SignInPage(com.prismtv.core.settings.FirstRun.HEADING, WELCOME_STEPS + link, qr = runCatching { QrCode.of(link) }.getOrNull(), status = status, buttons = buttons)
+            }
+            at = at.coerceIn(0, buttons.size - 1)
+            return
+        }
         if (where.isEmpty()) {
             page = SignInPage(HEADING, NOT_RUNNING, buttons = listOf(CardAction("Done") { close() }))
             at = 0
@@ -119,6 +160,11 @@ class PhoneModel(
         const val LOG_HEADING = "Your log, private parts masked"
         const val LOG_STEPS = "Scan with a phone on the same Wi-Fi: the log opens with links, keys and places already masked. " +
             "Save it or send it on from there.\n\nOr open "
+        const val WELCOME_STEPS = "Scan with a phone on the same Wi-Fi. The Prism TV app opens on your phone: paste your keys " +
+            "and links, and tap Sign In for Nuvio, Trakt and Simkl.\n\nKeep it: it is always in Settings › Accounts › Open the " +
+            "phone app, for arranging rows, browsing and playing, and your viewing stats.\n\nOr open "
+        const val WELCOME_OFF = "Titles, pictures and rows come from TMDb: add your own key. Type it with the remote, or switch " +
+            "on Settings › Accounts › Phone app to paste it from your phone (on the same Wi-Fi)."
         const val NOT_RUNNING = "The phone app isn’t running: the box has no address on a home network (Wi-Fi or Ethernet)."
     }
 }

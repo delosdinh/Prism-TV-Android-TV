@@ -116,6 +116,46 @@ class PhoneAppTest {
     }
 
     @Test
+    fun theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved() {
+        graph.shown(true)
+        waitFor { graph.phoneRunning }
+        graph.welcomeAtStart()
+        assertEquals(Screen.PHONE, graph.screen)
+        graph.phone.refresh()
+        val page = graph.phone.page!!
+        assertEquals("Welcome to Prism TV", page.heading)
+        assertTrue(page.steps, page.steps.endsWith("#setup"))
+        assertEquals(listOf("Done", "Type a key"), page.buttons.map { it.label })
+        // pasted on the phone: the page says so
+        store["mdblist_api_key"] = "abc"
+        graph.settingsChanged()
+        assertEquals("Saved: MDBList", graph.phone.page!!.status)
+        // Type a key with the remote: TMDb's short key goes in its own setting
+        graph.onKey(Nav.DOWN)
+        graph.onKey(Nav.OK)
+        assertTrue(graph.pop.isOpen)
+        graph.onKey(Nav.OK)
+        assertTrue(graph.keyboard.isOpen)
+        graph.keyboard.type("0123456789abcdef0123456789abcdef")
+        graph.keyboard.submit()
+        assertEquals("0123456789abcdef0123456789abcdef", store["tmdb_api_key"])
+        assertEquals("Saved: TMDb, MDBList", graph.phone.page!!.status)
+        // Done: no source for the watch history yet, so the add-on's question
+        graph.onKey(Nav.UP)
+        graph.onKey(Nav.OK)
+        assertEquals(Screen.HOME, graph.screen)
+        assertTrue(graph.pop.isOpen)
+        assertEquals(listOf("Open", "Later"), graph.pop.rows.map { it.words })
+        graph.onKey(Nav.BACK)
+        // once a start
+        store["tmdb_api_key"] = ""
+        graph.welcomeAtStart()
+        assertEquals(Screen.HOME, graph.screen)
+        graph.shown(false)
+        waitFor { !graph.phoneRunning }
+    }
+
+    @Test
     fun aBackupSavedOnThePhoneComesBackWhole() {
         store["appearance"] = "dark"
         store["tmdb_api_key"] = "my-key"

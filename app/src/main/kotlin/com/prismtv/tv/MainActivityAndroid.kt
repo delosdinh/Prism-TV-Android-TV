@@ -314,6 +314,11 @@ class MainActivity : ComponentActivity() {
                 graph.openSettings()
                 graph.shareLog()
             }
+            // the welcome (no TMDb key at a start)
+            "welcome" -> {
+                graph.goHome()
+                graph.welcomeAtStart(force = true)
+            }
             "accounts" -> graph.openAccounts()
             "search" -> graph.openSearch()
             "upcoming" -> graph.openUpcoming()
