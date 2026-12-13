@@ -49,13 +49,48 @@ class Plex(private val http: Http, private val keep: Keep) {
         return Check(true, if (name.isNotEmpty()) "Signed in as $name" else "Signed in")
     }
 
-    fun signOut() = keep.putJson(TOKEN, emptyMap())
+    fun signOut() {
+        keep.putJson(TOKEN, emptyMap())
+        found = null
+    }
+
+    @Volatile private var found: Triple<String, String, Long>? = null
+
+    /**
+     * (address, token) of the first server that answers, owned ones first, local connections first (plex.server):
+     * kept a day. Null when signed out or none answers. Blocking.
+     */
+    fun server(now: Long = System.currentTimeMillis()): Pair<String, String>? {
+        val token = keep.json(TOKEN)("token").str
+        if (token.isEmpty()) return null
+        found?.let { if (it.third > now) return it.first to it.second }
+        val a = http.get("$API/resources?includeHttps=1&includeRelay=1", headers(token))
+        val servers = (parseJson(a.body) as? kotlinx.serialization.json.JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .filter { "server" in it("provides").str }
+            .sortedBy { it("owned").str != "true" }
+        for (srv in servers) {
+            val access = srv("accessToken").str.ifEmpty { token }
+            val conns = (srv("connections") as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+                .sortedWith(compareBy({ it("local").str != "true" }, { it("relay").str == "true" }))
+            for (c in conns) {
+                val uri = c("uri").str.trimEnd('/')
+                if (uri.isEmpty()) continue
+                if (http.get("$uri/identity", headers(access)).ok) {
+                    found = Triple(uri, access, now + DAY_MS)
+                    return uri to access
+                }
+            }
+        }
+        return null
+    }
 
     companion object {
         const val API = "https://plex.tv/api/v2"
         const val PRODUCT = "Prism TV"
         const val TOKEN = "plex_token"
         const val CLIENT = "plex_client_id"
+        const val DAY_MS = 24 * 3_600_000L
         const val STEPS = "Scan the code, or go to plex.tv/link on any device, and enter the code below. This page closes by itself once you approve."
     }
 }

@@ -24,6 +24,15 @@ class MediaServer(val kind: String, private val http: Http, private val keep: Ke
     val url: String get() = keep.json(id)("url").str
     val user: String get() = keep.json(id)("user").str
 
+    val userId: String get() = keep.json(id)("user_id").str
+
+    /** An answer of the signed-in server as JSON ([path] after its address), or null. */
+    fun getJson(path: String, params: Map<String, Any?> = emptyMap()): JsonObject? {
+        if (!ready()) return null
+        val a = http.get(withQuery(url + path, params), headers())
+        return if (a.ok) parseJson(a.body) as? JsonObject else null
+    }
+
     fun ready(): Boolean = keep.json(id).let { it("url").str.isNotEmpty() && it("token").str.isNotEmpty() && it("user_id").str.isNotEmpty() }
 
     private fun deviceId(): String = keep[DEVICE].ifEmpty { UUID.randomUUID().toString().also { keep[DEVICE] = it } }
