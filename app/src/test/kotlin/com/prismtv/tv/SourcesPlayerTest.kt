@@ -214,10 +214,35 @@ class SourcesPlayerTest {
         keys(Nav.BACK)
         assertFalse(p.buttonsOpen)
         assertEquals(Screen.PLAYER, graph.screen)
-        // Streams: the source list on the source that played, its place kept
+        // Streams: the panel from the right, on the source playing; the film plays on under it
+        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT)
+        assertEquals(PlayerButton.STREAMS, p.buttons[p.buttonAt])
+        keys(Nav.OK)
+        assertEquals(1, p.sourcePanel)
+        assertEquals(1, p.playingAt)
+        assertEquals(Screen.PLAYER, graph.screen)
+        assertTrue(engine.isPlaying)
+        // Back closes it; OK on the source playing closes it too
+        keys(Nav.BACK)
+        assertNull(p.sourcePanel)
+        keys(Nav.OK, Nav.OK)
+        assertNull(p.sourcePanel)
+        assertEquals(1, engine.opened.size)
+        // another source plays from where this one is
+        keys(Nav.OK, Nav.DOWN, Nav.OK)
+        assertNull(p.sourcePanel)
+        assertEquals(2, p.playingAt)
+        assertEquals("https://example.invalid/sample/2.mkv" to 600_000L, engine.opened.last().first to engine.opened.last().second)
+        assertEquals(Screen.PLAYER, graph.screen)
+        // Up from the top goes round to All sources…: the source list on the source playing, its place kept
+        assertFalse(p.buttonsOpen)
         keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.OK)
+        assertEquals(2, p.sourcePanel)
+        keys(Nav.UP, Nav.UP, Nav.UP)
+        assertEquals(p.sourceRows.size, p.sourcePanel)
+        keys(Nav.OK)
         assertEquals(Screen.SOURCES, graph.screen)
-        assertEquals(1, graph.sources.at)
+        assertEquals(2, graph.sources.at)
         assertEquals(600_000L, graph.progress.resumeAt(SampleSources.item.playing))
     }
 }

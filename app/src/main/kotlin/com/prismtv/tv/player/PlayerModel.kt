@@ -209,7 +209,21 @@ class PlayerModel(
     var info by mutableStateOf<List<Pair<String, String>>?>(null)
         private set
 
-    val controls: Boolean get() = controlsUntil > clock() || !playing || menu != null || info != null
+    /**
+     * The Streams button's panel from the right, while open: the row in focus ([sourceRows]: the sources found, then
+     * All sources…). Trung, 13 Dec 2026: "source button on playing title should be like a floating thing from the
+     * right" and "should also show which source is playing". The film plays on under it.
+     */
+    var sourcePanel by mutableStateOf<Int?>(null)
+        private set
+
+    /** The panel's sources: the ones this title's list held as it started (the one playing is [playingAt]). */
+    val sourceRows: List<Source> get() = list
+
+    /** Which of [sourceRows] plays now. */
+    val playingAt: Int get() = index
+
+    val controls: Boolean get() = controlsUntil > clock() || !playing || menu != null || info != null || sourcePanel != null
 
     /**
      * Settings › Playback › Player controls: the glass panel (the skin's 0.99.107 layout, his pick from its sample) or
@@ -279,6 +293,7 @@ class PlayerModel(
         tried = 0
         upNext = null
         upNextAsked = false
+        sourcePanel = null
         skip = null
         segments = emptyMap()
         creditsAt = null
@@ -657,6 +672,11 @@ class PlayerModel(
             show()
             return true
         }
+        sourcePanel?.let {
+            sourcePanelKey(it, k, e)
+            if (item != null) show()
+            return true
+        }
         // the controls went away: the row closes with them
         if (!controls) {
             buttonsOpen = false
@@ -809,13 +829,54 @@ class PlayerModel(
             PlayerButton.INFO -> info = (e?.details.orEmpty() + sourceLines()).ifEmpty { listOf("Video" to "Not known yet") }
             PlayerButton.PARTY -> watchParty()
             PlayerButton.STREAMS -> {
-                val p = item ?: return
-                val s = source ?: return
+                if (item == null || source == null) return
+                // the panel from the right, on the source playing
+                sourcePanel = index.coerceIn(0, list.size)
+            }
+        }
+    }
+
+    /** The sources panel: Up and Down go round its rows, OK plays the one in focus from here, Back or Left closes it. */
+    private fun sourcePanelKey(at: Int, k: Nav, e: Engine?) {
+        val rows = list.size + 1
+        when (k) {
+            Nav.UP -> sourcePanel = (at - 1 + rows) % rows
+            Nav.DOWN -> sourcePanel = (at + 1) % rows
+            Nav.OK -> pickSource(at)
+            Nav.BACK, Nav.LEFT, Nav.MENU -> sourcePanel = null
+            Nav.PLAY_PAUSE -> toggle(e)
+            Nav.RIGHT -> Unit
+        }
+    }
+
+    private fun pickSource(at: Int) {
+        val p = item ?: return
+        val s = source ?: return
+        sourcePanel = null
+        when {
+            // the last row: the whole source list (its tabs and filters), on the source playing; the place is kept
+            at >= list.size -> {
                 val all = list
                 stopAndClose(keepPlace = true, leave = false)
                 streams(p, all, s)
             }
+            at == index -> Unit
+            else -> switchSource(at)
         }
+    }
+
+    /** Another of the title's sources, from where this one is now (the add-on's _switch_source; no stop in between). */
+    private fun switchSource(at: Int) {
+        val e = engine() ?: return
+        read(e)
+        keep(force = true)
+        val here = positionMs
+        closeButtons()
+        index = at
+        tryNext = false
+        tried = 0
+        resumePercent = 0.0
+        openCurrent(here)
     }
 
     /** Subtitles › More from my add-ons: what they offer, last listed. */
@@ -904,6 +965,7 @@ class PlayerModel(
         status = ""
         menu = null
         info = null
+        sourcePanel = null
         upNext = null
         skip = null
         nextUp = null

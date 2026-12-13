@@ -581,6 +581,15 @@ shot "player-subtitles"
 player --es prism.at 600
 again --es prism.keys up,right,right,right,right,right,right,ok
 shot "player-info"
+# Streams: the sources panel from the right, the one playing tagged (his ask of 13 Dec 2026); then the next one
+player --es prism.at 600
+again --es prism.keys up,right,right,right,right,right,right,right,ok
+shot "player-sources"
+again --es prism.keys down,down
+shot "player-sources-down"
+player --es prism.set.appearance light --es prism.at 600
+again --es prism.keys up,right,right,right,right,right,right,right,ok
+shot "player-sources-light"
 player --es prism.at 70
 sleep 1
 shot "player-skip"

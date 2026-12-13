@@ -140,6 +140,16 @@ fun PlayerScreen(model: PlayerModel) {
         }
         model.menu?.let { TrackList(it) }
         model.info?.let { StreamInfo(it) }
+        // Streams: the sources panel slides in from the right, over the film playing on (the next-episode card's way)
+        var lastPanel by remember { mutableStateOf(model.sourcePanel) }
+        model.sourcePanel?.let { lastPanel = it }
+        AnimatedVisibility(
+            model.sourcePanel != null && !loading,
+            enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
+            exit = slideOutHorizontally(tween(240)) { it } + fadeOut(tween(240)),
+        ) {
+            lastPanel?.let { SourcePanel(model, it) }
+        }
         // Skip Intro / Recap / Credits (prismtv-skip.xml: a white pill, 240 x 60 px at 1600, 936)
         var lastSkip by remember { mutableStateOf(model.skip) }
         model.skip?.let { lastSkip = it }
@@ -407,6 +417,58 @@ private fun TrackList(m: TrackMenu) {
         }
     }
 }
+
+/**
+ * The Streams button's panel (Trung, 13 Dec 2026: "a floating thing from the right", showing "which source is
+ * playing"): a Frosted glass panel 472 x 508 dp, 16 dp in from the right, top and foot, 28 dp corners; "Sources" and
+ * how many, then the source list's own rows (the one playing tagged PLAYING), seven in view, and All sources… last.
+ */
+@Composable
+private fun SourcePanel(model: PlayerModel, at: Int) {
+    val ink = glassText(GlassRole.BAR)
+    val f = glassFocus(LocalLook.current.glassLook)
+    val rows = model.sourceRows
+    val count = rows.size + 1
+    val first = (at - PANEL_ROWS + 1).coerceAtLeast(0).coerceAtMost((count - PANEL_ROWS).coerceAtLeast(0))
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .offset(x = 472.dp, y = 16.dp)
+                .size(472.dp, 508.dp)
+                .glass(RoundedCornerShape(28.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true),
+        ) {
+            PText("Sources", 19.sp, FontWeight.SemiBold, ink, Modifier.offset(x = 20.dp, y = 14.dp))
+            PText(
+                if (rows.size == 1) "1 source" else "${rows.size} sources", 12.sp, FontWeight.Medium, ink.copy(alpha = 0.65f),
+                Modifier.offset(x = 20.dp, y = 40.dp),
+            )
+            (first until minOf(count, first + PANEL_ROWS)).forEachIndexed { j, i ->
+                val y = (64 + 57 * j).dp
+                val s = rows.getOrNull(i)
+                if (s != null) {
+                    SourceRow(s, focused = i == at, Modifier.offset(x = 16.dp, y = y), playing = i == model.playingAt)
+                } else {
+                    // All sources…: the whole list, with its tabs and filters
+                    val on = i == at
+                    Row(
+                        Modifier
+                            .offset(x = 16.dp, y = y + 5.dp)
+                            .size(440.dp, 44.dp)
+                            .then(if (on) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom)), RoundedCornerShape(12.dp)) else Modifier)
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PIcon(Icons.Rounded.Layers, if (on) f.text else ink, 18.dp)
+                        Spacer(Modifier.width(10.dp))
+                        PText("All sources…", 14.5.sp, FontWeight.Medium, if (on) f.text else ink)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val PANEL_ROWS = 7
 
 /** Stream info: what plays and how (the skin's playerprocessinfo, in short), over the middle of the picture. */
 @Composable

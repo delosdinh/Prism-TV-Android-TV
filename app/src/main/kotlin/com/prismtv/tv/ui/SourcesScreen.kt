@@ -184,8 +184,9 @@ private fun SourceList(model: SourcesModel) {
     }
 }
 
+/** A source's row (also the player's Sources panel's, where [playing] marks the one on screen). */
 @Composable
-private fun SourceRow(s: Source, focused: Boolean, modifier: Modifier) {
+internal fun SourceRow(s: Source, focused: Boolean, modifier: Modifier, playing: Boolean = false) {
     val p = LocalPalette.current
     val light = p.appearance == Appearance.LIGHT
     val grow by animateFloatAsState(if (focused) 1.03f else 1f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "sourceGrow")
@@ -208,9 +209,14 @@ private fun SourceRow(s: Source, focused: Boolean, modifier: Modifier) {
         }
         PText(s.qualityName, 14.5.sp, if (focused) FontWeight.SemiBold else FontWeight.Normal, ink, Modifier.offset(x = 64.dp, y = 5.dp).width(240.dp))
         PText(s.size, 14.5.sp, FontWeight.Normal, ink, Modifier.offset(x = 305.dp, y = 5.dp).width(120.dp), align = TextAlign.End)
-        // the coloured tags (five at most)
+        // the coloured tags (five at most); the one playing leads with a blue Playing tag
         Row(Modifier.offset(x = 64.dp, y = 29.dp)) {
-            s.chips.take(5).forEach { c ->
+            if (playing) {
+                Box(Modifier.padding(end = 4.dp).size(50.dp, 15.dp).background(p.selection, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                    PText("PLAYING", 8.sp, FontWeight.Bold, Color.White, scaled = false)
+                }
+            }
+            s.chips.take(if (playing) 4 else 5).forEach { c ->
                 Box(Modifier.padding(end = 4.dp).size(42.dp, 15.dp).background(Color(c.colour), RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
                     PText(c.label, 8.sp, FontWeight.SemiBold, if (c.dark) Color(0xFF111111) else Color(0xFFFEFEFE), scaled = false)
                 }
