@@ -39,9 +39,9 @@ object AndroidCatalogue {
 
     /**
      * Hubs left out on Android: YouTube (Trung, 9 Dec 2026: "i don't think youtube is necessary") and Add-ons (rows
-     * from other Kodi add-ons; Kodi only).
+     * from other Kodi add-ons; Kodi only). Kodi's own music library and picture folders are Kodi's too.
      */
-    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot")
+    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot", "photos_kodi")
 
     /**
      * Settings left out for now: Inter is the only font until the owner's own font files can be loaded; YouTube's
@@ -117,8 +117,14 @@ object AndroidCatalogue {
             else -> row
         }
         is Row.Stored -> if (row.id in LATER_SETTINGS) null else ANDROID_ROWS[row.id] ?: row
+        // Kodi's picture folders are Kodi's own
+        is Row.SwitchMenu -> if (row.menu == "photo_sources") row.copy(help = PHOTO_SOURCES_HELP) else row
         else -> row
     }
+
+    private const val PHOTO_SOURCES_HELP =
+        "Where the Photos page’s pictures come from: Plex, Jellyfin and Emby. Switch Photos on in Home › Hubs and pages."
+
 
     /**
      * The GitHub edition's own updates, first on the System tab (Trung, 9 Dec 2026: "Add an update setting in the app

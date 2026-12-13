@@ -272,6 +272,8 @@ class MainActivity : ComponentActivity() {
             "music" -> if (BuildConfig.DEBUG) graph.openSampleMusic(extras.getString("prism.page") ?: "home")
             // the Live TV page with made-up channels and programmes (debug builds: CI has no live TV sources)
             "live" -> if (BuildConfig.DEBUG) graph.openSampleLive()
+            // the Photos page with made-up photos (debug builds: CI has no media servers)
+            "photos" -> if (BuildConfig.DEBUG) graph.openSamplePhotos()
         }
         if (BuildConfig.DEBUG) {
             // prism.keys: keys in order; "hold" is OK held (a card's menu)

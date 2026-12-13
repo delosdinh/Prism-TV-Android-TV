@@ -332,8 +332,8 @@ class AppGraph(
             openLive()
             true
         }
-        in LATER_HUBS -> {
-            show("${LATER_HUBS[id]} comes in a later step.")
+        "photos" -> {
+            openPhotos()
             true
         }
         else -> false
@@ -715,6 +715,37 @@ class AppGraph(
 
     /** The Servers hub's rows and playing from Plex, Jellyfin and Emby (the profile's own sign-ins). */
     val mediaServers = MediaServers(web?.http ?: NoWeb, accountsData.plex, accountsData.jellyfin, accountsData.emby)
+
+    /** The Photos page's pictures: Plex, Jellyfin and Emby (Settings › Media › Photo sources). */
+    private val photos = com.prismtv.core.photos.Photos(
+        web?.http ?: NoWeb, accountsData.plex, accountsData.jellyfin, accountsData.emby, { store[it] }, clockMs,
+    )
+
+    /** Debug builds (CI's pictures, `prism.action photos`): made-up photos instead of your servers'. */
+    var samplePhotos = false
+
+    /** The Photos page (the bar's Photos tab): Back returns to Home. */
+    val photosPage = com.prismtv.tv.photos.PhotosModel(
+        motion,
+        library = { if (samplePhotos) com.prismtv.core.photos.SamplePhotos.library() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photos.library() } },
+        albums = { if (samplePhotos) com.prismtv.core.photos.SamplePhotos.albums() else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photos.albums() } },
+        album = { a -> if (samplePhotos) com.prismtv.core.photos.SamplePhotos.album(a) else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photos.album(a) } },
+        say = ::show,
+        close = { screen = Screen.HOME },
+        background = background,
+    )
+
+    fun openPhotos() {
+        trail.clear()
+        photosPage.open()
+        screen = Screen.PHOTOS
+    }
+
+    /** Debug builds (CI's pictures): the Photos page with made-up photos. */
+    fun openSamplePhotos() {
+        samplePhotos = true
+        openPhotos()
+    }
 
     private val worker = object : Worker {
         override fun launch(block: suspend Worker.() -> Unit) = background { block() }
@@ -1730,6 +1761,7 @@ class AppGraph(
     private fun refreshRows(done: String = "Rows refreshed") {
         show("Refreshing the rows…")
         mediaServers.forget()
+        photos.forget()
         background {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { watchData.refresh(force = true) } }
             refreshWatchlist(force = true)
@@ -1816,6 +1848,7 @@ class AppGraph(
         Screen.NOW_PLAYING -> with(music.nowPlaying) { listOf(mode, focus, listAt) }
         Screen.PARTY -> listOf(party.which, party.at)
         Screen.LIVE -> with(live) { listOf(area, railAt, catAt, chanAt, cursor, gridShift, schedAt) }
+        Screen.PHOTOS -> with(photosPage) { listOf(area, tabAt, at, viewing, viewAt) }
         else -> emptyList()
     }
 
@@ -1846,6 +1879,7 @@ class AppGraph(
                 MusicModel.Area.ROWS, MusicModel.Area.GRID -> Cue.FocusLarge
             }
             Screen.ALBUM, Screen.UPCOMING -> Cue.FocusLarge
+            Screen.PHOTOS -> if (photosPage.area == com.prismtv.tv.photos.PhotosModel.Area.TABS) Cue.FocusSmall else Cue.FocusLarge
             Screen.LIVE -> when (live.area) {
                 com.prismtv.tv.live.LiveModel.Area.RAIL -> Cue.FocusApp
                 else -> Cue.FocusSmall
@@ -1981,6 +2015,7 @@ class AppGraph(
             Screen.PARTY -> party.onKey(k)
             Screen.UPCOMING -> upcoming.onKey(k)
             Screen.LIVE -> live.onKey(k)
+            Screen.PHOTOS -> photosPage.onKey(k)
             Screen.EDIT_HOME -> editHome.onKey(k)
             Screen.YOUTUBE -> youtube.onKey(k)
             Screen.MUSIC -> music.page.onKey(k)
@@ -2006,6 +2041,7 @@ class AppGraph(
             lastWatchStamp = watch
             if (!first) {
                 mediaServers.forget()
+                photos.forget()
                 background { home.refresh() }
             }
         }
@@ -2159,7 +2195,6 @@ class AppGraph(
 
         /** An episode's plot longer than its card's three lines: its menu offers the full synopsis. */
         /** Hubs the app does not fill yet (the add-on's Servers, IPTV and Photos pages). */
-        private val LATER_HUBS = mapOf("photos" to "Photos")
 
         const val SYNOPSIS_CUT = 140
 

@@ -251,6 +251,19 @@ shot "live-noguide"
 again --es prism.keys left,left,up,ok
 sleep 0.8
 shot "live-sources"
+# Photos (made-up photos: CI has no media servers): the library, a photo in focus, a photo on the whole screen, Albums
+fresh --es prism.set.appearance dark --es prism.action photos
+sleep 2
+shot "photos-library"
+again --es prism.keys down,right
+sleep 0.8
+shot "photos-focus"
+again --es prism.keys ok
+sleep 1
+shot "photos-view"
+again --es prism.keys back,up,up,right
+sleep 1
+shot "photos-albums"
 # The Music hub (made-up music: CI has no music sources): Listen Now in Dark and Light, a card in focus, its menu,
 # Albums as a grid, an album, Now Playing, its Lyrics and Up Next
 for look in dark:dark light:light; do
