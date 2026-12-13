@@ -85,6 +85,15 @@ class MainActivity : ComponentActivity() {
         handle(intent, fresh = savedInstanceState == null)
         // the start-up piece when Prism TV opens fresh (once per run of the app; not over a film it was asked to play)
         if (savedInstanceState == null && graph.screen != Screen.PLAYER) graph.hello()
+        // and the start-up screen over Home while it loads, once per run of the app (debug builds asked for a page by
+        // CI go straight to it; prism.action boot pictures the screen and keeps it up)
+        if (savedInstanceState == null && !startedOnce) {
+            startedOnce = true
+            val extras = intent?.extras
+            val debugAsk = BuildConfig.DEBUG && extras?.keySet()?.any { it.startsWith("prism.") } == true
+            if (debugAsk && extras?.getString("prism.action") == "boot") graph.beginStartUp(hold = true)
+            else if (!debugAsk) graph.beginStartUp()
+        }
         setContent {
             // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)
             val detail = if (BuildConfig.DEBUG) resources.getIdentifier("backdrop_detail", "drawable", packageName) else 0
@@ -99,6 +108,9 @@ class MainActivity : ComponentActivity() {
                     version = BuildConfig.VERSION_NAME,
                     video = { m -> VideoSurface(m) },
                     youtube = { m, mod -> YoutubeView(m, mod) },
+                    startUpLoop = { m -> com.prismtv.tv.ui.StartUpLoop(m) },
+                    startUpLogo = { m -> com.prismtv.tv.ui.StartUpLogo(m) },
+                    startUpRibbon = { m -> com.prismtv.tv.ui.StartUpRibbon(m) },
                 )
             }
             CompositionLocalProvider(LocalEnv provides env) { PrismRoot(graph) }
@@ -542,5 +554,8 @@ class MainActivity : ComponentActivity() {
         const val PERMISSION = "com.prismtv.permission.ACTIONS"
         const val ACTION_POWER_MENU = "com.prismtv.launcher.action.POWER_MENU"
         const val ACTION_SLEEP = "com.prismtv.launcher.action.SLEEP"
+
+        /** The start-up screen has shown in this run of the app (the activity can be made again, the app not). */
+        var startedOnce = false
     }
 }

@@ -151,6 +151,13 @@ sleep 0.5
 shot "accounts-sync"
 again --es prism.keys ok
 shot "accounts-sync-main"
+# The start-up screen (debug builds: prism.action boot keeps it up): his background with the travelling light (a short
+# looping film), his mark with the turning ribbon, the three dots; a second picture 2.4 s on, the light moved along
+fresh --es prism.sample on --es prism.action boot
+sleep 1
+shot "startup"
+sleep 2.4
+shot "startup-later"
 # A title's page (made-up titles): a film from the Spotlight's More Info, then a show, its seasons and its cast
 fresh --es prism.sample on --es prism.action home
 again --es prism.keys down,right,ok

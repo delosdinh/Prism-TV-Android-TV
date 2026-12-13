@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.Browse
 import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.browse.StartUp
 import com.prismtv.core.browse.Tmdb
 import com.prismtv.core.browse.TmdbFeed
 import com.prismtv.core.browse.TmdbKey
@@ -1000,7 +1001,7 @@ class AppGraph(
     }?.takeIf { (t, _) -> t.kind == Kind.MOVIE || t.kind == Kind.TV || t.kind == Kind.EPISODE }
 
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
-    fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen &&
+    fun canHold(): Boolean = !startingUp && offer == null && !keyboard.isOpen && !pop.isOpen &&
         (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) ||
             (screen == Screen.SEARCH && search.sideMode && !search.inResults))
 
@@ -1913,6 +1914,30 @@ class AppGraph(
     /** The page goes away: the start-up piece stops with it. */
     fun stopSounds() = platform.stopHello()
 
+    /** The start-up screen (the skin's) is up: Home loads underneath it, and keys wait until it has gone. */
+    var startingUp by mutableStateOf(false)
+        private set
+    private var startUpAt = 0L
+
+    /** Debug builds (CI's picture of it): the screen stays up. */
+    private var startUpHeld = false
+
+    /** Prism TV opens fresh on Home: the start-up screen until Watch Now is ready ([StartUp]). */
+    fun beginStartUp(hold: Boolean = false) {
+        if (screen != Screen.HOME) return
+        startingUp = true
+        startUpAt = clockMs()
+        startUpHeld = hold
+    }
+
+    /** Asked a few times a second while the start-up screen is up: has Watch Now loaded? */
+    fun startUpCheck() {
+        if (!startingUp || startUpHeld) return
+        val loaded = home.loaded != null
+        val first = loaded && home.rows.take(StartUp.SOME).all { it.titles.isNotEmpty() }
+        if (StartUp.done(loaded, first, clockMs() - startUpAt) || screen != Screen.HOME) startingUp = false
+    }
+
     /** The start-up piece, once, when Prism TV opens fresh (Settings › Sounds › Start-up sound). */
     fun hello() {
         val read = store.reader()
@@ -1971,6 +1996,8 @@ class AppGraph(
             }
             return true
         }
+        // the start-up screen takes no keys: Home is still loading under it (the skin's covers Home the same way)
+        if (startingUp) return true
         val before = surface()
         val screenBefore = screen
         val tick = motion.tick

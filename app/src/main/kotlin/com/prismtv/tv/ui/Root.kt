@@ -143,6 +143,15 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                 // a YouTube trailer: YouTube's own player (a WebView), also outside the glass's picture-taking, with
                 // nothing drawn over it (YouTube's rule)
                 if (graph.screen == Screen.YOUTUBE) YoutubeScreen(graph.youtube)
+                // the start-up screen over everything while Home loads under it (the skin's), asked a few times a
+                // second whether Watch Now is ready
+                StartUpScreen(graph.startingUp)
+                LaunchedEffect(graph.startingUp) {
+                    while (graph.startingUp) {
+                        graph.startUpCheck()
+                        delay(200)
+                    }
+                }
             }
         }
     }

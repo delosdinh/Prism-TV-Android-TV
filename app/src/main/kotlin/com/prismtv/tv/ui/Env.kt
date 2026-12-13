@@ -25,6 +25,12 @@ class Env(
     val video: @Composable (Modifier) -> Unit = {},
     /** YouTube's own player for a trailer (the box's WebView); nothing in tests and on the desktop. */
     val youtube: @Composable (YoutubeModel, Modifier) -> Unit = { _, _ -> },
+    /** The start-up screen's background with its travelling light (the box's picture and loop); nothing on the desktop. */
+    val startUpLoop: @Composable (Modifier) -> Unit = {},
+    /** The start-up screen's mark (his picture). */
+    val startUpLogo: @Composable (Modifier) -> Unit = {},
+    /** The turning ribbon over the mark's play symbol. */
+    val startUpRibbon: @Composable (Modifier) -> Unit = {},
 )
 
 val LocalEnv = staticCompositionLocalOf { Env() }
