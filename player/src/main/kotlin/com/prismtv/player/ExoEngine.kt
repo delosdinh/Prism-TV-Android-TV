@@ -46,6 +46,7 @@ import com.prismtv.core.play.Downmix
 import com.prismtv.core.play.DvRoute
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.Surround
 import com.prismtv.core.play.SubtitleStyle
 import java.util.Locale
 
@@ -168,17 +169,31 @@ class ExoEngine(private val context: Context) : Engine {
                 b.setAudioProcessors(arrayOf(mix))
             }
             val sink = b.build()
-            return if (s.passthrough) sink else PcmOnly(sink)
+            val allowed = if (s.passthrough) s.surround.flatMap(::mimesOf).toSet() else emptySet()
+            return if (s.passthrough && s.surround.size == Surround.entries.size) sink else SomeAsIs(sink, allowed)
+        }
+
+        /** The sound formats (Media3's names) that one of Settings' switches stands for. */
+        private fun mimesOf(f: Surround): List<String> = when (f) {
+            Surround.DOLBY_DIGITAL -> listOf(MimeTypes.AUDIO_AC3)
+            Surround.DOLBY_DIGITAL_PLUS -> listOf(MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC)
+            Surround.TRUEHD -> listOf(MimeTypes.AUDIO_TRUEHD)
+            Surround.DTS -> listOf(MimeTypes.AUDIO_DTS)
+            Surround.DTS_HD -> listOf(MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_X)
         }
     }
 
-    /** A sound output that takes decoded sound only (no Dolby or DTS sent as it is). */
-    private class PcmOnly(sink: AudioSink) : ForwardingAudioSink(sink) {
-        override fun supportsFormat(format: Format): Boolean =
-            format.sampleMimeType == MimeTypes.AUDIO_RAW && super.supportsFormat(format)
+    /**
+     * A sound output that sends only [asIs] as they are (with none: decoded sound only, no Dolby or DTS sent as it is);
+     * any other surround format is decoded by the box's own decoders, or another sound track is chosen.
+     */
+    private class SomeAsIs(sink: AudioSink, private val asIs: Set<String>) : ForwardingAudioSink(sink) {
+        private fun allowed(format: Format) = format.sampleMimeType == MimeTypes.AUDIO_RAW || format.sampleMimeType in asIs
+
+        override fun supportsFormat(format: Format): Boolean = allowed(format) && super.supportsFormat(format)
 
         override fun getFormatSupport(format: Format): Int =
-            if (format.sampleMimeType == MimeTypes.AUDIO_RAW) super.getFormatSupport(format) else AudioSink.SINK_FORMAT_UNSUPPORTED
+            if (allowed(format)) super.getFormatSupport(format) else AudioSink.SINK_FORMAT_UNSUPPORTED
     }
 
     override var listener: Engine.Listener? = null

@@ -43,7 +43,12 @@ data class BoxCaps(
      * The answers the Playback rows' "shown only when" ask, by made-up setting ids that are never stored ("cap.*"):
      * the catalogue's conditions read them as they read settings.
      */
-    fun answer(id: String): String? = when (id) {
+    fun answer(id: String): String? = when {
+        id.startsWith(Surround.CAP) -> Surround.entries.firstOrNull { it.cap == id }?.let { s -> passthrough.any { it in s.boxNames } }?.toString()
+        else -> answerOf(id)
+    }
+
+    private fun answerOf(id: String): String? = when (id) {
         DOLBY_DECODER -> dolbyDecoder.toString()
         RATE_SWITCHING -> rateSwitching.toString()
         TUNNELLING -> tunnelling.toString()
@@ -283,6 +288,8 @@ data class PlayerSetup(
     val dv: DvRoute = DvRoute.DOLBY_FIRST,
     val tunnelling: Boolean = false,
     val passthrough: Boolean = true,
+    /** With [passthrough]: the formats that go out as they are (Settings › Formats sent as they are); the rest are decoded. */
+    val surround: Set<Surround> = Surround.entries.toSet(),
     val downmix: Boolean = false,
     val skipSilence: Boolean = false,
     val buffer: BufferSetup = BufferSetup(),
@@ -296,7 +303,7 @@ data class PlayerSetup(
     val subtitleStyle: SubtitleStyle = SubtitleStyle(),
 ) {
     /** The parts that need the player made again (Media3 fixes them when it is built). */
-    fun buildKey(): List<Any> = listOf(passthrough, downmix, buffer)
+    fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, buffer)
 
     companion object {
         const val TUNNELLING = "tunnelling"
@@ -332,6 +339,7 @@ data class PlayerSetup(
                 dv = DvPlan.route(DvMode.of(values(DvMode.ID)), caps),
                 tunnelling = caps.tunnelling && values(TUNNELLING) == "true",
                 passthrough = values(PASSTHROUGH) != "false" && values(DOWNMIX) != "true",
+                surround = Surround.entries.filter { values(it.id) != "false" }.toSet(),
                 downmix = values(DOWNMIX) == "true",
                 skipSilence = values(SKIP_SILENCE) == "true",
                 buffer = BufferSetup(
@@ -401,5 +409,27 @@ object Downmix {
         val loudest = maxOf(rows.sumOf { it.first.toDouble() }, rows.sumOf { it.second.toDouble() }).toFloat()
         val scale = if (loudest > 1f) 1f / loudest else 1f
         return rows.flatMap { listOf(it.first * scale, it.second * scale) }.toFloatArray()
+    }
+}
+
+/**
+ * Surround formats that may go to the TV or amplifier as they are (Kodi's own passthrough switches: Dolby Digital,
+ * Dolby Digital Plus, Dolby TrueHD, DTS, DTS-HD). [id] is the setting, [boxNames] what the box's HDMI reports for it
+ * ([BoxCaps.passthrough]); a format switched off is decoded by the box, or another sound track plays when it can't.
+ */
+enum class Surround(val id: String, val title: String, val boxNames: Set<String>) {
+    DOLBY_DIGITAL("pt_ac3", "Dolby Digital", setOf("Dolby Digital")),
+    DOLBY_DIGITAL_PLUS("pt_eac3", "Dolby Digital Plus (Atmos included)", setOf("Dolby Digital Plus", "Dolby Atmos")),
+    TRUEHD("pt_truehd", "Dolby TrueHD (Atmos included)", setOf("Dolby TrueHD")),
+    DTS("pt_dts", "DTS", setOf("DTS")),
+    DTS_HD("pt_dtshd", "DTS-HD Master Audio and DTS:X", setOf("DTS-HD")),
+    ;
+
+    /** The made-up setting the switch's "shown only when" asks: the box's HDMI takes this format. */
+    val cap: String get() = CAP + id
+
+    companion object {
+        const val CAP = "cap.pt."
+        const val MENU = "surround_formats"
     }
 }

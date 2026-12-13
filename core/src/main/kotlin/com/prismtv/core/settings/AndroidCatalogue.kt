@@ -11,6 +11,7 @@ import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.RateMatch
 import com.prismtv.core.play.ResolutionMatch
 import com.prismtv.core.play.SubtitleStyle
+import com.prismtv.core.play.Surround
 import com.prismtv.core.play.Trailers
 
 /**
@@ -183,6 +184,18 @@ object AndroidCatalogue {
         true, Visible.All(listOf(Cond(BoxCaps.PASSTHROUGH, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))), true,
     )
 
+    /**
+     * Which surround formats go out as they are (Kodi's passthrough switches; Trung, 13 Dec 2026: "work on the playback
+     * things like pass through"): only the formats the box's HDMI takes are listed.
+     */
+    private val SURROUND_ROW = Row.SwitchMenu(
+        Surround.MENU, "Formats sent as they are…",
+        "Choose which surround formats go to the TV or amplifier as they are. A format switched off is decoded by the box instead; when the box can’t decode it (often Dolby TrueHD and DTS-HD), another of the video’s sound tracks plays. Only the formats the TV or amplifier takes are listed.",
+        Visible.All(listOf(Cond(BoxCaps.PASSTHROUGH, "true"), Cond(PlayerSetup.PASSTHROUGH, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))),
+    )
+
+    private val SURROUND_MENU = SwitchMenu("Formats sent as they are", Surround.entries.map { MenuSwitch(it.id, it.title, true, it.cap) })
+
     private val DOWNMIX_ROW = Row.Toggle(
         PlayerSetup.DOWNMIX, "Stereo sound",
         "Surround sound is mixed down to two channels, for TV speakers or headphones. The sound then no longer goes to an amplifier as it is.",
@@ -227,7 +240,7 @@ object AndroidCatalogue {
             ),
         ),
         Group("Video", listOf(RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
-        Group("Audio", listOf(PASSTHROUGH_ROW, DOWNMIX_ROW, SILENCE_ROW)),
+        Group("Audio", listOf(PASSTHROUGH_ROW, SURROUND_ROW, DOWNMIX_ROW, SILENCE_ROW)),
         Group("Buffer", BUFFER_ROWS),
     )
 
@@ -275,7 +288,7 @@ object AndroidCatalogue {
     /** The menus of switches (the hubs' menu without the hubs left out). */
     val switchMenus: Map<String, SwitchMenu> = Catalogue.switchMenus.mapValues { (_, m) ->
         m.copy(switches = m.switches.filter { it.id !in LEFT_OUT_SWITCHES })
-    }
+    } + (Surround.MENU to SURROUND_MENU)
 
     /** The menus of rows. */
     val subMenus: Map<String, SubMenu> = Catalogue.subMenus - "youtube" + (DESIGN_CHOICES to DESIGN_CHOICES_MENU)
@@ -297,6 +310,7 @@ object AndroidCatalogue {
         put(TEXT_SIZE.id, TEXT_SIZE.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
+        SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
         DesignChoice.entries.forEach { put(it.id, it.default.stored) }
@@ -327,6 +341,7 @@ object AndroidCatalogue {
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),
+        "menu:${Surround.MENU}" to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         RateMatch.ID to Glyph("slow_motion_video", 0x5AC8FA, 0x0A84FF),
         ResolutionMatch.ID to Glyph("hd", 0x5AC8FA, 0x0A84FF),
