@@ -32,7 +32,12 @@ data class PlayItem(
     val trailer: Boolean = false,
     /** A media server's file (its [Title.server]): where its server says it was stopped, ms. */
     val startAtMs: Long? = null,
+    /** A live channel (the IPTV tab): no place kept, nothing sent to an account or a party, no Up Next. */
+    val live: Boolean = false,
 ) {
+    /** A title of Prism TV's: its place is kept, accounts and the party hear of it, Up Next and Skip intro apply. */
+    val tracked: Boolean get() = !trailer && !live && title.server == null
+
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"
     val playing: Playing get() = Playing(title.tmdb, title.imdb, season, episode)
@@ -42,7 +47,9 @@ data class PlayItem(
 
     /** Under it: "S1 E2 · The episode's name", or the film's year, run time and age rating. */
     val line: String
-        get() = if (isEpisode) {
+        get() = if (live) {
+            episodeName
+        } else if (isEpisode) {
             "S$season E$episode" + if (episodeName.isNotEmpty()) "  ·  $episodeName" else ""
         } else {
             listOf(title.year?.toString().orEmpty(), Titles.runtimeText(title.runtime), title.cert).filter { it.isNotEmpty() }.joinToString("  ·  ")

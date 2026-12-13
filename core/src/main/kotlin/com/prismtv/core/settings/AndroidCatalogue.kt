@@ -47,8 +47,9 @@ object AndroidCatalogue {
      * Settings left out for now: Inter is the only font until the owner's own font files can be loaded; YouTube's
      * suggestions and Sound check for music are not built in the app yet; Google's word suggestions over the bottom
      * keyboard are not either (the side keyboard has the launcher's own). The compact keyboard is Kodi's own keyboard.
+     * Live TV's small live picture of the focused channel is not built (the page shows the channel's picture).
      */
-    private val LATER_SETTINGS = setOf("font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card")
+    private val LATER_SETTINGS = setOf("font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card", "live_preview")
 
     /**
      * The TMDb key, as the add-on keeps it (the token or the short key). Each person adds their own (Trung, 9 Dec

@@ -225,6 +225,32 @@ shot "upcoming-more"
 again --es prism.keys ok
 sleep 0.6
 shot "upcoming-day"
+# Live TV (made-up channels: CI has no live TV sources): the guide in Light and Dark (the categories fold away while a
+# channel of the grid has the focus), a later programme picked, the channel's menu, the categories, What's On, the
+# channels without a guide, and the sources menu
+for look in light:light dark:dark; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.action live
+  sleep 2
+  shot "live-guide-${look##*:}"
+done
+again --es prism.keys down,right,right
+sleep 0.8
+shot "live-later"
+again --es prism.keys hold
+sleep 0.8
+shot "live-menu"
+again --es prism.keys back,back
+sleep 0.8
+shot "live-categories"
+again --es prism.keys right,hold,down,ok
+sleep 0.8
+shot "live-whatson"
+again --es prism.keys back,left,left,down,down,down,ok
+sleep 0.8
+shot "live-noguide"
+again --es prism.keys left,left,up,ok
+sleep 0.8
+shot "live-sources"
 # The Music hub (made-up music: CI has no music sources): Listen Now in Dark and Light, a card in focus, its menu,
 # Albums as a grid, an album, Now Playing, its Lyrics and Up Next
 for look in dark:dark light:light; do

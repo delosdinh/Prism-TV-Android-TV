@@ -328,6 +328,10 @@ class AppGraph(
             if (!mediaServers.signedIn()) show("Sign in to Plex, Jellyfin or Emby in Settings › Accounts to see your servers here.")
             false
         }
+        "iptv" -> {
+            openLive()
+            true
+        }
         in LATER_HUBS -> {
             show("${LATER_HUBS[id]} comes in a later step.")
             true
@@ -384,6 +388,199 @@ class AppGraph(
         browseFrom = Screen.HOME
         upcoming.open()
         screen = Screen.UPCOMING
+    }
+
+    // ------------------------------------------------------------------------------------------------ live TV
+
+    /** Live TV's sources and guides (the add-on's iptv.py): kept copies first, read on the IO threads. */
+    private val liveTv = com.prismtv.core.live.LiveTv(
+        web?.http ?: NoWeb, web?.cache ?: com.prismtv.core.net.MemoryCache(), { store[it] }, addons = { liveAddons() }, clock = clockMs,
+    )
+
+    /** Debug builds (CI's pictures, `prism.action live`): made-up channels and programmes instead of your sources. */
+    var sampleLive = false
+
+    /** Your add-ons, their manifests read (once while the app runs), for their live catalogues. */
+    private fun liveAddons(): List<Addon> = runCatching { addonLinks.forStreams() }.getOrDefault(emptyList()).distinct().mapNotNull { link ->
+        synchronized(manifests) { manifests[link] }
+            ?: runCatching { Addon.load(http, link) }.getOrNull()?.also { synchronized(manifests) { manifests[link] = it } }
+    }
+
+    /** The Live TV page (the bar's IPTV tab): Back returns to Home. */
+    val live = com.prismtv.tv.live.LiveModel(
+        motion,
+        loadChannels = {
+            if (sampleLive) com.prismtv.core.live.SampleLive.channels()
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { liveTv.channels() }
+        },
+        loadGuide = {
+            if (sampleLive) com.prismtv.core.live.SampleLive.guide(clockMs() / 1000)
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { liveTv.guide() }
+        },
+        setting = { store[it] },
+        put = { k, v -> store[k] = v },
+        play = { ch, now -> playLive(ch, now) },
+        menu = { rows, heading -> pop.show(rows, heading = heading) },
+        type = { keyboard.open(it) },
+        say = ::show,
+        addSources = { liveSourcesMenu() },
+        close = { screen = Screen.HOME },
+        background = background,
+        clock = clockMs,
+    )
+
+    fun openLive() {
+        trail.clear()
+        live.open()
+        screen = Screen.LIVE
+    }
+
+    /** Debug builds (CI's pictures): the Live TV page with made-up channels. */
+    fun openSampleLive() {
+        sampleLive = true
+        openLive()
+    }
+
+    private var liveAsk = 0
+
+    /**
+     * A channel chosen on the Live TV page: played in Prism TV's player as a live channel (nothing kept, nobody told;
+     * the add-on's iptv.play). An add-on's channel asks for its streams first, and they are tried in turn.
+     */
+    private fun playLive(ch: com.prismtv.core.live.Channel, now: String) {
+        val item = PlayItem(
+            Title(Kind.MOVIE, title = ch.name, plot = ch.description, landscape = ch.art, fanart = ch.art, logo = ch.logo),
+            episodeName = now, still = ch.art, live = true,
+        )
+        val ask = ++liveAsk
+        playerFrom = Screen.LIVE
+        quietForVideo()
+        if (sampleLive) {
+            show("Made-up channels have nothing to play.")
+            return
+        }
+        player.finding(item, "Starting…")
+        screen = Screen.PLAYER
+        background {
+            val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { liveTv.streams(ch) }.getOrDefault(emptyList()) }
+            if (ask != liveAsk || screen != Screen.PLAYER || player.item != item || player.source != null) return@background
+            val list = found.filter { it.url.isNotEmpty() }.mapIndexed { i, s -> Sources.describe(s, i) }
+            if (list.isEmpty()) {
+                player.stopAndClose(keepPlace = false)
+                show("Nothing to play on ${ch.name} right now.")
+                return@background
+            }
+            startPlaying(item, list, 0, fallBack = true, from = Screen.LIVE)
+        }
+    }
+
+    /**
+     * Settings › Media › Live TV sources… and the Live TV page's Add sources (the add-on's iptv.sources_menu): a
+     * switch per kind of source, each playlist and programme-guide link by its host with Remove, a row to add
+     * another, and the Xtream login. Only a link's host is ever shown.
+     */
+    fun liveSourcesMenu(at: Int = 0) {
+        val rows = ArrayList<PopRow>()
+        val kinds = listOf(
+            Triple(com.prismtv.core.live.LiveTv.LIVE_ADDONS, "My add-ons", liveAddonLinksSet()),
+            Triple(com.prismtv.core.live.LiveTv.LIVE_M3U, "M3U links", com.prismtv.core.live.Channels.links(store[com.prismtv.core.live.LiveTv.M3U_LINKS]).isNotEmpty()),
+            Triple(com.prismtv.core.live.LiveTv.LIVE_XTREAM, "Xtream login", store[com.prismtv.core.live.LiveTv.XTREAM_SERVER].isNotBlank()),
+        )
+        for ((key, label, has) in kinds) {
+            val on = store[key] != "false"
+            val n = rows.size
+            rows += PopRow("$label  ·  ${if (on) "On" else "Off"}" + if (has) "" else "  ·  Nothing set up yet", if (on) "check_circle" else "radio_button_unchecked") {
+                store[key] = if (on) "false" else "true"
+                liveChanged()
+                liveSourcesMenu(n)
+            }
+        }
+        for ((setting, word, add) in listOf(
+            Triple(com.prismtv.core.live.LiveTv.M3U_LINKS, "M3U", "Add an M3U link…"),
+            Triple(com.prismtv.core.live.LiveTv.GUIDE_LINKS, "Programme guide", "Add a programme guide (XMLTV) link…"),
+        )) {
+            val links = com.prismtv.core.live.Channels.links(store[setting])
+            links.forEachIndexed { i, link ->
+                val host = com.prismtv.core.live.Channels.hostOf(link)
+                val state = if (setting == com.prismtv.core.live.LiveTv.GUIDE_LINKS) liveTv.guideState(link) else ""
+                val n = rows.size
+                rows += PopRow("$word  ·  $host" + if (state.isNotEmpty()) "  ·  $state" else "", "link") {
+                    pop.show(
+                        listOf(
+                            PopRow("Remove this link ($host)", com.prismtv.core.browse.MenuWords.MINUS, red = true) {
+                                store[setting] = links.filterIndexed { k, _ -> k != i }.joinToString(" ")
+                                liveChanged()
+                                liveSourcesMenu(n)
+                            },
+                            PopRow("Keep it", "check_circle") { liveSourcesMenu(n) },
+                        ),
+                        heading = "Live TV sources",
+                    )
+                }
+            }
+            val n = rows.size
+            rows += PopRow(add, "add_circle") {
+                keyboard.open(com.prismtv.tv.keyboard.TextAsk(add.removeSuffix("…")) { typed ->
+                    val text = typed.trim()
+                    val new = text.split(Regex("\\s+")).filter { it.startsWith("http") }
+                    val had = com.prismtv.core.live.Channels.links(store[setting])
+                    if (new.isNotEmpty()) {
+                        store[setting] = (had + new.filter { it !in had }).joinToString(" ")
+                        show("Added  ·  ${com.prismtv.core.live.Channels.hostOf(new[0])}")
+                        liveChanged()
+                    } else if (text.isNotEmpty()) {
+                        show("A link starts with http")
+                    }
+                    liveSourcesMenu(n)
+                })
+            }
+        }
+        val server = store[com.prismtv.core.live.LiveTv.XTREAM_SERVER]
+        val xn = rows.size
+        rows += PopRow("Xtream login…" + if (server.isNotBlank()) "  ·  ${com.prismtv.core.live.Channels.hostOf(server)}" else "", "vpn_key") { xtreamMenu(xn) }
+        val n = rows.size
+        rows += PopRow("Read the sources again", "refresh") {
+            liveTv.forget()
+            liveChanged()
+            show("Reading your live TV sources again…")
+            liveSourcesMenu(n)
+        }
+        pop.show(rows, heading = "Live TV sources", at = at, wide = true)
+    }
+
+    private fun liveAddonLinksSet(): Boolean = runCatching { addonLinks.listed().isNotEmpty() }.getOrDefault(false)
+
+    /** The Xtream login: server, username, password (the password typed as dots, never shown). */
+    private fun xtreamMenu(back: Int) {
+        val fields = listOf(
+            Triple(com.prismtv.core.live.LiveTv.XTREAM_SERVER, "server", "Xtream server (http://host:port)"),
+            Triple(com.prismtv.core.live.LiveTv.XTREAM_USER, "username", "Xtream username"),
+            Triple(com.prismtv.core.live.LiveTv.XTREAM_PASS, "password", "Xtream password"),
+        )
+        val rows = fields.mapIndexed { i, (key, word, title) ->
+            val set = store[key].isNotBlank()
+            PopRow(if (set) "Change the Xtream $word…" else "Type the Xtream $word…", "vpn_key") {
+                val secret = key == com.prismtv.core.live.LiveTv.XTREAM_PASS
+                keyboard.open(com.prismtv.tv.keyboard.TextAsk(title, text = if (secret) "" else store[key], secret = secret) { typed ->
+                    store[key] = typed.trim()
+                    liveChanged()
+                    xtreamMenu(back)
+                })
+            }
+        }.toMutableList()
+        if (fields.any { store[it.first].isNotBlank() }) {
+            rows += PopRow("Remove the Xtream login", com.prismtv.core.browse.MenuWords.BIN, red = true) {
+                fields.forEach { store[it.first] = "" }
+                liveChanged()
+                liveSourcesMenu(back)
+            }
+        }
+        pop.show(rows, heading = "Xtream login")
+    }
+
+    /** A source changed: the Live TV page reads them again (now when it is open, else when it next opens). */
+    private fun liveChanged() {
+        if (screen == Screen.LIVE) live.reload()
     }
 
     /**
@@ -773,7 +970,7 @@ class AppGraph(
 
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
     fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen &&
-        (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.ALBUM && music.album.canHold) ||
+        (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) ||
             (screen == Screen.SEARCH && search.sideMode && !search.inResults))
 
     /**
@@ -795,6 +992,10 @@ class AppGraph(
             return true
         }
         if (screen == Screen.SEARCH && search.hold()) return true
+        if (screen == Screen.LIVE && live.canHold) {
+            live.onKey(Nav.MENU)
+            return true
+        }
         val (t, page) = heldCard() ?: return false
         val state = cardState(t)
         val rows = if (page) {
@@ -1222,6 +1423,8 @@ class AppGraph(
         close = {
             sampleEngine = null
             screen = playerFrom
+            // Recently Watched has the channel first now
+            if (playerFrom == Screen.LIVE) live.returned()
         },
         clock = clockMs,
         played = ::rememberSource,
@@ -1612,6 +1815,7 @@ class AppGraph(
         Screen.ALBUM -> with(music.album) { listOf(focus, at) }
         Screen.NOW_PLAYING -> with(music.nowPlaying) { listOf(mode, focus, listAt) }
         Screen.PARTY -> listOf(party.which, party.at)
+        Screen.LIVE -> with(live) { listOf(area, railAt, catAt, chanAt, cursor, gridShift, schedAt) }
         else -> emptyList()
     }
 
@@ -1642,6 +1846,10 @@ class AppGraph(
                 MusicModel.Area.ROWS, MusicModel.Area.GRID -> Cue.FocusLarge
             }
             Screen.ALBUM, Screen.UPCOMING -> Cue.FocusLarge
+            Screen.LIVE -> when (live.area) {
+                com.prismtv.tv.live.LiveModel.Area.RAIL -> Cue.FocusApp
+                else -> Cue.FocusSmall
+            }
             else -> Cue.FocusSmall
         }
     }
@@ -1772,6 +1980,7 @@ class AppGraph(
             Screen.PLAYER -> player.onKey(k)
             Screen.PARTY -> party.onKey(k)
             Screen.UPCOMING -> upcoming.onKey(k)
+            Screen.LIVE -> live.onKey(k)
             Screen.EDIT_HOME -> editHome.onKey(k)
             Screen.YOUTUBE -> youtube.onKey(k)
             Screen.MUSIC -> music.page.onKey(k)
@@ -1819,6 +2028,10 @@ class AppGraph(
         }
         "party_setup" -> {
             party.setup()
+            true
+        }
+        "iptv_sources" -> {
+            liveSourcesMenu()
             true
         }
         "addon_links_menu" -> {
@@ -1946,7 +2159,7 @@ class AppGraph(
 
         /** An episode's plot longer than its card's three lines: its menu offers the full synopsis. */
         /** Hubs the app does not fill yet (the add-on's Servers, IPTV and Photos pages). */
-        private val LATER_HUBS = mapOf("iptv" to "IPTV", "photos" to "Photos")
+        private val LATER_HUBS = mapOf("photos" to "Photos")
 
         const val SYNOPSIS_CUT = 140
 

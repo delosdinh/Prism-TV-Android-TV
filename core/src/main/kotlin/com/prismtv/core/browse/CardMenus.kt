@@ -137,6 +137,7 @@ object MenuWords {
         Triple("Remove from Library", MINUS, true), Triple("Delete", BIN, true),
         Triple("Go to the Album", "music_video", false), Triple("Go to show", "tv", false), Triple("Go to ", "mic_external_on", false),
         Triple("Start Radio", "sensors", false),
+        Triple("Add to Favourites", "star", false), Triple("What’s On", "live_tv", false),
         Triple("Remove from ", MINUS, true), Triple("Clear ", BIN, true),
     )
 

@@ -266,6 +266,15 @@ class LiveTv(
         const val MAX_GENRES = 24
         const val RECENT_MOST = 30
 
+        /** Channel ids kept in a setting (favourites, recently watched): comma-separated. */
+        fun ids(text: String): List<String> = text.split(',', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+        /** A favourite added at the end, or taken out (iptv.toggle_favourite). */
+        fun toggled(ids: List<String>, id: String): List<String> = if (id in ids) ids - id else ids + id
+
+        /** A channel watched: first in Recently Watched, the list kept to [RECENT_MOST] (iptv.remember). */
+        fun remembered(ids: List<String>, id: String): List<String> = (listOf(id) + ids.filter { it != id }).take(RECENT_MOST)
+
         fun writeChannels(list: List<Channel>): String = JsonArray(list.map { c ->
             JsonObject(buildMap {
                 put("i", JsonPrimitive(c.id))

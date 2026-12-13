@@ -220,13 +220,16 @@ class PlayerModel(
     val buttons: List<PlayerButton>
         get() = (if (panel) PANEL_ORDER else PlayerButton.entries).filter { b ->
             when (b) {
-                PlayerButton.START_OVER, PlayerButton.BACK10, PlayerButton.FWD10 -> durationMs > 0
-                PlayerButton.SKIP -> durationMs > 0 || nextUp != null
+                // a live channel has no beginning to go back to, nor ten minutes ahead
+                PlayerButton.START_OVER -> durationMs > 0 && !isLive
+                PlayerButton.BACK10, PlayerButton.FWD10 -> durationMs > 0
+                PlayerButton.SKIP -> !isLive && (durationMs > 0 || nextUp != null)
                 // while a title of Prism TV's plays (the skin's pt.playing.tmdb), or in a party
-                PlayerButton.PARTY -> !isTrailer && serverRef == null && ((item?.title?.tmdb ?: 0) > 0 || party() != null)
+                PlayerButton.PARTY -> item?.tracked == true && ((item?.title?.tmdb ?: 0) > 0 || party() != null)
                 // a trailer: the transport, Stop and Stream info only
                 // a server's file has one source: no Streams button (its own subtitles and audio tracks still show)
-                PlayerButton.STREAMS -> !isTrailer && serverRef == null
+                // a live channel: its streams were tried in turn as it opened
+                PlayerButton.STREAMS -> item?.tracked == true
                 PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
                 else -> true
             }
@@ -279,9 +282,9 @@ class PlayerModel(
         nextUp = null
         outside = null
         // a media server's file starts where its server says it was stopped (its own place, not this box's)
-        val here = if (p.fromStart || p.trailer) 0L else p.title.server?.let { p.startAtMs ?: 0L } ?: progress().resumeAt(p.playing)
+        val here = if (p.fromStart || p.trailer || p.live) 0L else p.title.server?.let { p.startAtMs ?: 0L } ?: progress().resumeAt(p.playing)
         // this box's own place first; else where the account says it was stopped (a Continue Watching card)
-        resumePercent = if (!p.fromStart && here == 0L && p.title.server == null && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
+        resumePercent = if (!p.fromStart && here == 0L && p.tracked && p.resumePercent >= 2 && p.resumePercent < 92) p.resumePercent else 0.0
         openCurrent(here)
     }
 
@@ -319,7 +322,7 @@ class PlayerModel(
         }
         val p = item
         val subs = outside
-        if (p != null && subs == null && !p.trailer && p.title.server == null) {
+        if (p != null && subs == null && p.tracked) {
             // the add-ons' subtitles first (once a title, a few seconds at most): Android's player takes them as the
             // video opens
             worker.launch {
@@ -353,7 +356,7 @@ class PlayerModel(
             val p = item
             val s = source
             // far too short to be the title: the debrid service's "not cached yet, downloading" clip (0.51.0)
-            if (p != null && s != null && !p.trailer && p.title.server == null && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
+            if (p != null && s != null && p.tracked && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
                 notReady(s)
                 didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
                 return
@@ -368,9 +371,9 @@ class PlayerModel(
             started = true
             held = false
             status = ""
-            if (p != null && s != null && !p.trailer && p.title.server == null) played(p, s)
+            if (p != null && s != null && p.tracked) played(p, s)
             tell("start")
-            if (p != null && !p.trailer && p.title.server == null) lookAhead(p)
+            if (p != null && p.tracked) lookAhead(p)
             tellParty("started")
         } else if (was && !isPlaying && !ended && !isBuffering) {
             tell("pause")
@@ -388,7 +391,7 @@ class PlayerModel(
             endTold = true
             tellParty("ended")
             tell("stop", 100.0)
-            item?.takeIf { !it.trailer && it.title.server == null }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
+            item?.takeIf { it.tracked }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
             val card = upNext
             if (card != null && card.autoplay) {
                 upNext = null
@@ -413,6 +416,12 @@ class PlayerModel(
             index++
             say("That source didn’t play. Trying the next one…")
             openCurrent(positionMs)
+            return
+        }
+        if (p.live) {
+            // a live channel has no source list to go back to
+            say(if (started) "The channel stopped playing." else "The channel didn’t play.")
+            stopAndClose(keepPlace = false)
             return
         }
         say(why)
@@ -546,12 +555,15 @@ class PlayerModel(
     /** What a trailer plays is nobody's business: no party, no account, no kept place. */
     private val isTrailer: Boolean get() = item?.trailer == true
 
+    /** A live channel: nothing kept, nobody told. */
+    private val isLive: Boolean get() = item?.live == true
+
     /** A media server's file: its place goes to its server only (no party, no account, nothing kept here). */
     private val serverRef: ServerRef? get() = item?.title?.server
 
     /** Tells the Watch Party (not for a trailer, nor a server's file: the others' boxes cannot open it). */
     private fun tellParty(what: String) {
-        if (!isTrailer && serverRef == null) events(what)
+        if (item?.tracked == true) events(what)
     }
 
     /** Tells the server where its file is ("start", "progress", "pause", "stop"); at the end, its whole length. */
@@ -571,7 +583,7 @@ class PlayerModel(
     }
 
     private fun keep(force: Boolean) {
-        if (isTrailer) return
+        if (isTrailer || isLive) return
         val p = item ?: return
         if (!started || durationMs <= 0) return
         val now = clock()
@@ -591,7 +603,7 @@ class PlayerModel(
     private val percent: Double get() = if (durationMs > 0) positionMs * 100.0 / durationMs else 0.0
 
     private fun tell(what: String, pct: Double = percent) {
-        if (isTrailer) return
+        if (isTrailer || isLive) return
         serverRef?.let { ref ->
             tellServer(ref, what, atEnd = what == "stop" && pct >= 100.0)
             return

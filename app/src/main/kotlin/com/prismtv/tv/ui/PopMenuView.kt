@@ -40,6 +40,10 @@ import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.MicExternalOn
 import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -178,5 +182,9 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "music_video" -> Icons.Rounded.Album
     "mic_external_on" -> Icons.Rounded.MicExternalOn
     "sensors" -> Icons.Rounded.Sensors
+    "live_tv" -> Icons.Rounded.LiveTv
+    "link" -> Icons.Rounded.Link
+    "vpn_key" -> Icons.Rounded.VpnKey
+    "refresh" -> Icons.Rounded.Refresh
     else -> null
 }
