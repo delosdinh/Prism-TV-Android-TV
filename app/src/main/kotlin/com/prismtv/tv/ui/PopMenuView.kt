@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -214,5 +215,6 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "manage_accounts" -> Icons.Rounded.ManageAccounts
     "edit" -> Icons.Rounded.Edit
     "face" -> Icons.Rounded.Face
+    "sync" -> Icons.Rounded.Sync
     else -> null
 }

@@ -1480,7 +1480,30 @@ class AppGraph(
     /** Who is watching: the box's profiles, each with its own settings, sign-ins and history. */
     val profileHost: com.prismtv.tv.profiles.ProfileHost = platform.profiles ?: com.prismtv.tv.profiles.MemoryProfiles()
     val lock = com.prismtv.tv.profiles.ProfileLock(store, pop, type = { keyboard.open(it) }, say = { show(it) }, clockMs = clockMs, changed = { settingsChanged() })
-    val profiles = com.prismtv.tv.profiles.ProfileMenus(profileHost, store, pop, type = { keyboard.open(it) }, say = { show(it) }, lock = lock)
+    val profiles = com.prismtv.tv.profiles.ProfileMenus(
+        profileHost, store, pop, type = { keyboard.open(it) }, say = { show(it) }, lock = lock,
+        nuvio = object : com.prismtv.tv.profiles.ProfileMenus.NuvioProfiles {
+            @Volatile override var known: List<Pair<Int, String>> = emptyList()
+            private var lookedAt = Long.MIN_VALUE / 2
+            override val current: Int get() = accountsData.nuvio.profile
+
+            override fun look() {
+                if (!accountsData.nuvio.ready() || clockMs() - lookedAt < 5 * 60_000L) return
+                lookedAt = clockMs()
+                background {
+                    known = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { accountsData.nuvio.profiles() }.getOrDefault(known) }
+                }
+            }
+
+            override fun choose(index: Int) {
+                store[com.prismtv.core.accounts.Nuvio.PROFILE] = index.toString()
+                // progress, watched titles, the library, add-ons and collections belong to the Nuvio profile
+                addonLinks.forget()
+                sourceRows?.forgetCollections()
+                refreshRows(done = "Now syncing with ${known.firstOrNull { it.first == index }?.second?.ifEmpty { null } ?: "profile $index"}")
+            }
+        },
+    )
 
     /** Where the focused card is on the screen (the cards say as they are laid out), for its menu to open by it. */
     val cardSpot = CardSpot()

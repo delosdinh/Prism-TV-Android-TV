@@ -173,10 +173,10 @@ fun isoOfMs(ms: Long?): String = if (ms == null || ms <= 0) "" else
 
 /**
  * Nuvio's sync (sync/nuvio.py, the calls Nuvio's own apps make): saved places (`sync_pull_watch_progress`) and
- * watched items (`sync_pull_watched_items`, 900 a page) of the account's first profile. Titles come as IMDb ids
+ * watched items (`sync_pull_watched_items`, 900 a page) of the account's profile this one syncs with (Nuvio.profile). Titles come as IMDb ids
  * ("tt…") or "tmdb:123"; [toTmdb] adds TMDb's number to an IMDb one.
  */
-class NuvioSource(private val http: Http, private val nuvio: Nuvio, private val toTmdb: (String) -> Int?, private val profile: Int = 1) : SyncSource {
+class NuvioSource(private val http: Http, private val nuvio: Nuvio, private val toTmdb: (String) -> Int?, private val profileOf: () -> Int = { nuvio.profile }) : SyncSource {
     override val name = "nuvio"
     override fun ready() = nuvio.ready()
 
@@ -199,7 +199,7 @@ class NuvioSource(private val http: Http, private val nuvio: Nuvio, private val 
     }
 
     override fun playback(): List<Position> {
-        val rows = rpc("sync_pull_watch_progress", mapOf("p_profile_id" to profile))
+        val rows = rpc("sync_pull_watch_progress", mapOf("p_profile_id" to profileOf()))
         warm(rows.map { it("content_id").str }, toTmdb)
         return rows.mapNotNull { row ->
             val duration = row("duration").double ?: 0.0
@@ -220,7 +220,7 @@ class NuvioSource(private val http: Http, private val nuvio: Nuvio, private val 
         val all = ArrayList<JsonObject>()
         var page = 1
         while (page < 200) {
-            val rows = rpc("sync_pull_watched_items", mapOf("p_profile_id" to profile, "p_page" to page, "p_page_size" to PAGE))
+            val rows = rpc("sync_pull_watched_items", mapOf("p_profile_id" to profileOf(), "p_page" to page, "p_page_size" to PAGE))
             all += rows
             if (rows.size < PAGE) break
             page++

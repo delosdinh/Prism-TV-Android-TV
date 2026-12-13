@@ -171,7 +171,7 @@ class SyncWrites(
     private fun nuvioRpc(call: String, ask: Map<String, Any?>) {
         val h = accounts.nuvio.headers() ?: throw SyncTrouble("Nuvio is not signed in")
         val origin = accounts.keep.json(Nuvio.TOKEN)("client_id").str
-        post(accounts.nuvio.url + "/rest/v1/rpc/" + call, body(ask + mapOf("p_profile_id" to 1, "p_origin_client_id" to origin)), h)
+        post(accounts.nuvio.url + "/rest/v1/rpc/" + call, body(ask + mapOf("p_profile_id" to accounts.nuvio.profile, "p_origin_client_id" to origin)), h)
     }
 
     private fun imdbOf(ref: WriteRef): String =
@@ -251,7 +251,7 @@ class SyncWrites(
             var offset = 0
             while (true) {
                 val page = parseJson(
-                    check(http.post(accounts.nuvio.url + "/rest/v1/rpc/sync_pull_library", body(mapOf("p_profile_id" to 1, "p_limit" to LIBRARY_PAGE, "p_offset" to offset)), h)).body,
+                    check(http.post(accounts.nuvio.url + "/rest/v1/rpc/sync_pull_library", body(mapOf("p_profile_id" to accounts.nuvio.profile, "p_limit" to LIBRARY_PAGE, "p_offset" to offset)), h)).body,
                 ).objs
                 rows += page
                 if (page.size < LIBRARY_PAGE || offset > 20 * LIBRARY_PAGE) break

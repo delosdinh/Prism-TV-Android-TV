@@ -115,6 +115,22 @@ class Nuvio(
 
     fun headers(): Map<String, String>? = access()?.let { publicHeaders() + ("Authorization" to "Bearer $it") }
 
+    /**
+     * The profile of the Nuvio account this Prism TV profile syncs with (the add-on's nuvio_profile, kept with this
+     * profile's settings): its progress, watched titles, library, add-ons and collections.
+     */
+    val profile: Int get() = keep[PROFILE].toIntOrNull()?.coerceAtLeast(1) ?: 1
+
+    /** Every profile on the account, in Nuvio's order: (index, name). Empty when not signed in or not answered. Network. */
+    fun profiles(): List<Pair<Int, String>> {
+        if (!ready()) return emptyList()
+        val h = headers() ?: return emptyList()
+        val a = http.post("$url/rest/v1/rpc/sync_pull_profiles", "{}", h)
+        if (!a.ok) return emptyList()
+        return parseJson(a.body).objs.sortedBy { it("profile_index").int ?: 99 }
+            .mapIndexed { i, r -> (r("profile_index").int ?: (i + 1)) to r("name").str }
+    }
+
     /** The account's first profile's name (for the card's check). */
     fun check(): Check {
         if (!ready()) return Check(false, "Not signed in")
@@ -137,7 +153,7 @@ class Nuvio(
      * in the collection file's format; also those sent to Nuvio from kaptain.stream). Null when not signed in or
      * not answered; an empty list when the account has none. Network.
      */
-    fun collections(profile: Int = 1): kotlinx.serialization.json.JsonElement? {
+    fun collections(profile: Int = this.profile): kotlinx.serialization.json.JsonElement? {
         if (!ready()) return null
         val h = headers() ?: return null
         val a = http.post("$url/rest/v1/rpc/sync_pull_collections", "{\"p_profile_id\":$profile}", h)
@@ -150,7 +166,7 @@ class Nuvio(
     }
 
     /** The account's add-ons, in its order, switched-on ones only: (manifest link, name). Network. */
-    fun addons(profile: Int = 1): List<Pair<String, String>> {
+    fun addons(profile: Int = this.profile): List<Pair<String, String>> {
         if (!ready()) return emptyList()
         val h = headers() ?: return emptyList()
         val a = http.get(
@@ -168,6 +184,8 @@ class Nuvio(
     fun signOut() = keep.putJson(TOKEN, emptyMap())
 
     companion object {
+        /** The setting of the Nuvio profile this one syncs with (the add-on's id). */
+        const val PROFILE = "nuvio_profile"
         const val DEFAULT_URL = "https://api.nuvio.tv"
 
         /**

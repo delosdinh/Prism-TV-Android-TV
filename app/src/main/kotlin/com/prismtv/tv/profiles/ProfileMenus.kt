@@ -24,7 +24,24 @@ class ProfileMenus(
     private val say: (String) -> Unit,
     /** This profile's restrictions: leaving it, adding or changing profiles ask for its PIN while they are on. */
     private val lock: ProfileLock? = null,
+    /** The profiles of the Nuvio account signed in here (which one this profile syncs with). */
+    private val nuvio: NuvioProfiles? = null,
 ) {
+    /** The Nuvio account's profiles, for the row "Nuvio profile" (the add-on's _nuvio_profile). */
+    interface NuvioProfiles {
+        /** The account's profiles as last read: (index, name); empty when not read yet or not signed in. */
+        val known: List<Pair<Int, String>>
+
+        /** The one this profile syncs with. */
+        val current: Int
+
+        /** Read them again in the background (signed in only; not more than every few minutes). */
+        fun look()
+
+        /** This profile syncs with [index] from now: what was read from the other one is read again. */
+        fun choose(index: Int)
+    }
+
     /** Changes whenever a profile does (a name, a picture, one added or removed), for what draws them. */
     var version by mutableIntStateOf(0)
         private set
@@ -66,6 +83,14 @@ class ProfileMenus(
             PopRow(p.shownName, note = note, avatar = p.avatar) { switchTo(p) }
         }.toMutableList()
         if (!ask) {
+            nuvio?.let { n ->
+                n.look()
+                val known = n.known
+                if (known.size > 1) {
+                    val name = known.firstOrNull { it.first == n.current }?.second.orEmpty().ifEmpty { "Profile ${n.current}" }
+                    rows += PopRow("Nuvio profile: $name…", "sync", note = "Your Nuvio account’s") { guarded { nuvioProfile(n) } }
+                }
+            }
             lock?.let { l ->
                 val (words, note) = l.menuWords
                 rows += PopRow(words, "visibility_off", note = note) { l.openMenu() }
@@ -92,6 +117,22 @@ class ProfileMenus(
         say("Switching to ${p.shownName}…")
         host.switchTo(p.id)
         version++
+    }
+
+    /** Which profile of the Nuvio account this one syncs with (kept with this profile's settings). */
+    private fun nuvioProfile(n: NuvioProfiles) {
+        val known = n.known
+        pop.show(
+            known.map { (index, name) ->
+                PopRow(name.ifEmpty { "Profile $index" }, note = if (index == n.current) "Current" else "") {
+                    pop.close()
+                    if (index != n.current) n.choose(index)
+                }
+            },
+            heading = "Nuvio profile",
+            at = known.indexOfFirst { it.first == n.current }.coerceAtLeast(0),
+            wide = true,
+        )
     }
 
     /** A new profile: its name, then it starts with this profile's look and playback, and nothing else. */

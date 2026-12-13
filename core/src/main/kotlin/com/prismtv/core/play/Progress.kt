@@ -146,8 +146,8 @@ class Progress(private val keep: Keep, private val accounts: Accounts, private v
                 "content_id" to cid, "content_type" to if (p.film) "movie" else "series", "title" to "",
                 "season" to p.season, "episode" to p.episode, "watched_at" to clock(),
             )
-            accounts.http.post(url + "sync_push_watched_items", body(mapOf("p_items" to listOf(item), "p_profile_id" to 1, "p_origin_client_id" to origin)), h)
-            accounts.http.post(url + "sync_delete_watch_progress", body(mapOf("p_keys" to listOf(key), "p_profile_id" to 1, "p_origin_client_id" to origin)), h)
+            accounts.http.post(url + "sync_push_watched_items", body(mapOf("p_items" to listOf(item), "p_profile_id" to accounts.nuvio.profile, "p_origin_client_id" to origin)), h)
+            accounts.http.post(url + "sync_delete_watch_progress", body(mapOf("p_keys" to listOf(key), "p_profile_id" to accounts.nuvio.profile, "p_origin_client_id" to origin)), h)
             return
         }
         val (position, duration) = times ?: return
@@ -166,7 +166,7 @@ class Progress(private val keep: Keep, private val accounts: Accounts, private v
                 put("episode", p.episode)
             }
         }
-        accounts.http.post(url + "sync_push_watch_progress", body(mapOf("p_entries" to listOf(entry), "p_profile_id" to 1, "p_origin_client_id" to origin)), h)
+        accounts.http.post(url + "sync_push_watch_progress", body(mapOf("p_entries" to listOf(entry), "p_profile_id" to accounts.nuvio.profile, "p_origin_client_id" to origin)), h)
     }
 
     companion object {

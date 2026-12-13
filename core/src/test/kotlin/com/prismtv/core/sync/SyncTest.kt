@@ -162,6 +162,26 @@ class SyncTest {
         assertEquals(setOf(1 to 1), seen.episodes.getValue("show:tmdb:1396").keys)
     }
 
+    @Test
+    fun theNuvioProfileChosenIsTheOneAskedFor() {
+        val claims = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"sub":"u1","exp":9999999999}""".toByteArray())
+        kept[Nuvio.TOKEN] = """{"access_token":"h.$claims.s","refresh_token":"r"}"""
+        val web = Web { _, url, _ ->
+            when {
+                url.endsWith("/rpc/sync_pull_profiles") -> HttpAnswer(200, """[{"profile_index":2,"name":"Kids"},{"profile_index":1,"name":"Trung"}]""")
+                url.endsWith("/rpc/sync_pull_watch_progress") -> HttpAnswer(200, "[]")
+                else -> HttpAnswer(404, "")
+            }
+        }
+        val nuvio = Nuvio(web, keep, "pk")
+        assertEquals(listOf(1 to "Trung", 2 to "Kids"), nuvio.profiles())
+        assertEquals(1, nuvio.profile)
+        kept[Nuvio.PROFILE] = "2"
+        assertEquals(2, nuvio.profile)
+        NuvioSource(web, nuvio, { null }).playback()
+        assertTrue(web.bodies.last(), "\"p_profile_id\":2" in web.bodies.last())
+    }
+
     // -- the rows ----------------------------------------------------------------------------------------------------
     private class Fake(override val name: String, var places: List<Position>, var history: Watched = Watched()) : SyncSource {
         var asked = 0
