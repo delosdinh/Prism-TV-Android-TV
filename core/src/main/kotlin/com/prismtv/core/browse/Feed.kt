@@ -102,8 +102,11 @@ class TmdbFeed(
 
     override suspend fun episodes(show: Title, season: Int): List<Title> = browse.episodes(show, season)
 
-    override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> =
-        if (f.target == SourceRows.FOLDER) sources?.folderPage(f.id, sort?.toIntOrNull() ?: 0, page).orEmpty() else browse.open(f, page, sort)
+    override suspend fun folder(f: Folder, page: Int, sort: String?): List<Title> = when (f.target) {
+        SourceRows.FOLDER -> sources?.folderPage(f.id, sort?.toIntOrNull() ?: 0, page).orEmpty()
+        SourceRows.CATALOGUE -> sources?.catalogue(f.id, page).orEmpty()
+        else -> browse.open(f, page, sort)
+    }
 
     override suspend fun folderTabs(f: Folder): Pair<List<String>, String>? =
         if (f.target == SourceRows.FOLDER) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sources?.folderTabs(f.id) } else null

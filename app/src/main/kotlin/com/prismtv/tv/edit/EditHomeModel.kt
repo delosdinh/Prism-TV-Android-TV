@@ -44,6 +44,8 @@ class EditHomeModel(
     private val notice: (String) -> Unit = {},
     /** Make Your Own: the builder for a hub's new row, or for a made row ([RowSpec] given); null where there is none. */
     private val builder: RowBuilder? = null,
+    /** The keyboard, for a group's name. */
+    private val ask: (com.prismtv.tv.keyboard.TextAsk) -> Unit = {},
 ) {
     val hubs = HomeLayout.HUBS
 
@@ -257,6 +259,11 @@ class EditHomeModel(
             if (HomeLayout.canTop10(row)) {
                 add(PopRow.of(if (row.top10) "Show as a normal row" else "Show as Top 10") { keep(HomeLayout.setTop10(layout, hub, at, !row.top10)) })
             }
+            if (row.group) {
+                add(PopRow(if (row.posters) "Show as catalogue tiles" else "Show all titles as posters", if (row.posters) "view_carousel" else "grid_view") {
+                    keep(HomeLayout.setGroupPosters(layout, hub, at, !row.posters))
+                })
+            }
         }
         menu(list, row.title, 0)
     }
@@ -330,11 +337,16 @@ class EditHomeModel(
         }
     }
 
-    /** One source's rows: the add-on's name beside each when the source holds more than one add-on. */
+    /**
+     * One source's rows: the add-on's name beside each when the source holds more than one add-on; first, with more
+     * than one catalogue, Group catalogues into one row (Add a Row's group row).
+     */
     private fun pick(list: List<RowChoice>, heading: String) {
         val present = rows.map { it.uid }.toSet()
         val many = list.map { it.addon }.distinct().size > 1
-        menu(list.map { c ->
+        val catalogues = list.filter { it.source != SourceRows.COLLECTIONS }
+        val group = if (catalogues.size > 1) listOf(PopRow("Group catalogues into one row…", "dashboard_customize") { chooseGroup(catalogues, emptySet()) }) else emptyList()
+        menu(group + list.map { c ->
             val added = c.row.uid in present
             val words = c.title + (if (many) "  ·  ${c.addon}" else "") + if (added) "  ·  Added" else ""
             PopRow(words, if (added) "check_circle" else "add_circle") {
@@ -344,6 +356,42 @@ class EditHomeModel(
                 area = EditArea.ROWS
             }
         }, heading, 0)
+    }
+
+    /**
+     * Group catalogues into one row: tick the catalogues (each a tile in the row, opening its titles), then name the
+     * row; the shared words of their names to start (Add a Row's _add_group: a multi-select, then the keyboard).
+     */
+    private fun chooseGroup(list: List<RowChoice>, picked: Set<Int>, at: Int = 0) {
+        val many = list.map { it.addon }.distinct().size > 1
+        val ticks = list.mapIndexed { i, c ->
+            val on = i in picked
+            PopRow(c.title + if (many) "  ·  ${c.addon}" else "", if (on) "check_circle" else "radio_button_unchecked") {
+                chooseGroup(list, if (on) picked - i else picked + i, i)
+            }
+        }
+        val next = PopRow(if (picked.isEmpty()) "Pick the catalogues first" else "Next: name the row", "arrow_forward") {
+            if (picked.isEmpty()) chooseGroup(list, picked, list.size) else nameGroup(picked.sorted().map { list[it] })
+        }
+        menu(ticks + next, "Choose the catalogues for this row", at)
+    }
+
+    private fun nameGroup(chosen: List<RowChoice>) {
+        val entries = chosen.map { RowSpec.entryOf(it.row) }
+        ask(com.prismtv.tv.keyboard.TextAsk("Row name", text = RowSpec.groupName(entries.map { it[2] })) { typed ->
+            val name = typed.trim()
+            if (name.isEmpty()) return@TextAsk
+            val row = RowSpec.group(entries, name)
+            val where = HomeLayout.HUB_NAMES[hub]
+            if (rows.any { it.uid == row.uid }) {
+                notice("That row is already on $where")
+                return@TextAsk
+            }
+            keep(HomeLayout.addRow(layout, hub, row))
+            rowAt = rows.size - 1
+            area = EditArea.ROWS
+            notice("Added to $where: $name")
+        })
     }
 
     private fun keepBar(now: List<String>) {

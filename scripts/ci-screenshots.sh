@@ -260,6 +260,24 @@ shot "add-row-sources"
 again --es prism.keys ok
 sleep 0.8
 shot "add-row-addon"
+# Group catalogues into one row: two made-up catalogues ticked, named, moved to the top of Watch Now; then Home's
+# row of catalogue tiles and a tile's page
+again --es prism.keys ok
+again --es prism.keys down,down,ok,down,ok
+sleep 0.6
+shot "add-row-group"
+again --es prism.keys down,ok
+sleep 1
+again --es prism.done 1
+again --es prism.keys ok,up,up,up,up,up,up,up,ok
+again --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+sleep 1.5
+shot "home-group-row"
+again --es prism.keys ok
+sleep 2
+shot "folder-catalogue"
 # Make Your Own: the builder's fields (from filters)
 fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok,up,ok
 sleep 0.8

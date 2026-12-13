@@ -54,13 +54,16 @@ object HomeLayout {
 
     /**
      * An add-on's or a collection's row as the add-on's rows.clean keeps it: its link, up to 30 catalogues, its name
-     * and key, whether it follows the add-on's changing catalogues. Groups of catalogues are not in the app yet.
+     * and key, whether it follows the add-on's changing catalogues; a group keeps each catalogue's name and link too.
+     * A folder of another Kodi add-on ("kodi:") has no place on Android.
      */
     private fun addonRow(o: JsonObject): RowSpec? {
         val src = (o["src"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        if (src.isEmpty() || src == "group" || src.startsWith("kodi:") || (o["group"] as? JsonPrimitive)?.booleanOrNull == true) return null
+        if (src.isEmpty() || src.startsWith("kodi:")) return null
+        val group = (o["group"] as? JsonPrimitive)?.booleanOrNull == true
+        val width = if (group) 4 else 2
         val cats = (o["cats"] as? JsonArray).orEmpty().mapNotNull { c ->
-            (c as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.size >= 2 }?.take(2)
+            (c as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }?.takeIf { it.size >= width }?.take(width)
         }.take(30)
         if (cats.isEmpty()) return null
         val shape = Shape.entries.firstOrNull { it.name.equals((o["shape"] as? JsonPrimitive)?.contentOrNull, true) } ?: Shape.LANDSCAPE
@@ -71,11 +74,12 @@ object HomeLayout {
         }
         return RowSpec(
             RowSpec.ADDON, shape,
-            top10 = (o["top10"] as? JsonPrimitive)?.booleanOrNull == true && src != RowSpec.KAPTAIN,
+            top10 = (o["top10"] as? JsonPrimitive)?.booleanOrNull == true && src != RowSpec.KAPTAIN && !group,
             hidden = (o["hidden"] as? JsonPrimitive)?.booleanOrNull == true,
             src = src, cats = cats, name = name,
-            k = (o["k"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { RowSpec.keyOf(src, cats) },
-            live = live, srcName = (o["src_name"] as? JsonPrimitive)?.contentOrNull.orEmpty().take(60),
+            k = (o["k"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { RowSpec.keyOf(src, cats, width) },
+            live = if (group) "" else live, srcName = (o["src_name"] as? JsonPrimitive)?.contentOrNull.orEmpty().take(60),
+            group = group, posters = group && (o["posters"] as? JsonPrimitive)?.booleanOrNull == true,
         )
     }
 
@@ -108,6 +112,8 @@ object HomeLayout {
                         put("k", JsonPrimitive(r.k))
                         if (r.live == "random") put("live", JsonPrimitive("random")) else if (r.live == "true") put("live", JsonPrimitive(true))
                         if (r.srcName.isNotEmpty()) put("src_name", JsonPrimitive(r.srcName))
+                        if (r.group) put("group", JsonPrimitive(true))
+                        if (r.group && r.posters) put("posters", JsonPrimitive(true))
                     }
                     if (r.id == RowSpec.CUSTOM && r.q != null) {
                         put("q", CustomRows.toJson(r.q))
@@ -158,8 +164,17 @@ object HomeLayout {
         if (rows.none { it.uid == row.uid }) rows += row
     }
 
-    /** Rows that can show as a numbered Top 10: ranked lists, made rows, and add-on rows (not a collection's folders). */
-    fun canTop10(r: RowSpec) = r.id in TOP10_OK || r.id == RowSpec.CUSTOM || (r.id == RowSpec.ADDON && !r.collection)
+    /** Rows that can show as a numbered Top 10: ranked lists, made rows, and add-on rows (not folders or a group). */
+    fun canTop10(r: RowSpec) = r.id in TOP10_OK || r.id == RowSpec.CUSTOM || (r.id == RowSpec.ADDON && !r.collection && !r.group)
+
+    /**
+     * A group as one tile per catalogue (wide cards), or as all its catalogues' titles as posters
+     * (rows.set_group_posters).
+     */
+    fun setGroupPosters(layout: Map<String, List<RowSpec>>, hub: String, index: Int, on: Boolean) = edit(layout, hub) { rows ->
+        val r = rows.getOrNull(index)?.takeIf { it.group } ?: return@edit
+        rows[index] = r.copy(posters = on, shape = if (on) Shape.POSTER else Shape.LANDSCAPE)
+    }
 
     /** A made row changed in the builder (its query, name, cards, Top 10), in its place. */
     fun replace(layout: Map<String, List<RowSpec>>, hub: String, index: Int, row: RowSpec) = edit(layout, hub) { rows ->

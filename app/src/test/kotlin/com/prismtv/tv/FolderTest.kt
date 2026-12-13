@@ -56,6 +56,14 @@ class FolderTest {
     }
 
     @Test
+    fun aGroupsTileOpensItsCatalogueInOneTab() {
+        model.open(Title(kind = Kind.FOLDER, title = "MCU Phase 1", folder = Folder(SourceRows.CATALOGUE, null, "sample0")))
+        assertEquals(listOf("All"), model.tabs.map { it.name })
+        runBlocking { model.more() }
+        assertEquals(20, model.shown.size)
+    }
+
+    @Test
     fun aCollectionsFolderGetsItsTabsFromTheCollection() {
         val tile = Title(kind = Kind.FOLDER, title = "Networks", folder = Folder(SourceRows.FOLDER, null, "sample" + SourceRows.SEP + "f0"))
         model.open(tile)

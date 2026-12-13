@@ -67,7 +67,7 @@ class FolderModel(
     val shown: List<Title> get() = titles[tabAt].orEmpty()
 
     /** The tab on show has come back with nothing (a collection's source that needs an add-on the person hasn't got). */
-    val tabEmpty: String get() = if (empty.isEmpty() && tile?.folder?.target == SourceRows.FOLDER && tabAt in ended && shown.isEmpty()) NOTHING else ""
+    val tabEmpty: String get() = if (empty.isEmpty() && tile?.folder?.target.let { it == SourceRows.FOLDER || it == SourceRows.CATALOGUE } && tabAt in ended && shown.isEmpty()) NOTHING else ""
 
     val focused: Title? get() = shown.getOrNull(if (onTabs) 0 else at)
 
@@ -107,6 +107,8 @@ class FolderModel(
             // a collection's folder: its tabs come with the collection (more() asks for them)
             t.folder?.target == SourceRows.FOLDER -> emptyList()
             t.folder?.target == "collection" -> listOf(FolderTab("All", null))
+            // a group's tile: its catalogue, one page of posters (addon_rows.open_catalogue)
+            t.folder?.target == SourceRows.CATALOGUE -> listOf(FolderTab("All", null))
             else -> listOf(FolderTab("Popular", null), FolderTab("Top Rated", "top"), FolderTab("New", "new"))
         }
         served = -1

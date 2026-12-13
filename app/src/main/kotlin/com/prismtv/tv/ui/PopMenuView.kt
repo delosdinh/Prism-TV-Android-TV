@@ -21,6 +21,9 @@ import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.DoNotDisturbOn
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Extension
@@ -216,5 +219,8 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "edit" -> Icons.Rounded.Edit
     "face" -> Icons.Rounded.Face
     "sync" -> Icons.Rounded.Sync
+    "dashboard_customize" -> Icons.Rounded.DashboardCustomize
+    "grid_view" -> Icons.Rounded.GridView
+    "arrow_forward" -> Icons.Rounded.ArrowForward
     else -> null
 }

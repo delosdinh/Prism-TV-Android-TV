@@ -448,6 +448,7 @@ class AppGraph(
             notice = { show(it) },
             finder = { rowFinder },
         ),
+        ask = { keyboard.open(it) },
     )
 
     /** Make Your Own's questions to TMDb (genres, services, people, studios) and the lists' names. */

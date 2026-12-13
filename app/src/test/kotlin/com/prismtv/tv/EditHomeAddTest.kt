@@ -41,8 +41,10 @@ class EditHomeAddTest {
                 }
             },
         ),
+        ask = { asked += it.text; it.done(typed) },
     )
     private var typed = ""
+    private val asked = mutableListOf<String>()
 
     private fun pick(words: String) = shown.first { it.words.startsWith(words) }.run()
 
@@ -72,6 +74,38 @@ class EditHomeAddTest {
         pick("Your add-ons")
         pick("Nuvio")
         assertTrue(shown.first { it.words.startsWith("Trending (Movies & Shows)") }.words.endsWith("Added"))
+    }
+
+    @Test
+    fun catalogueTicksBecomeAGroupRowWhoseTilesOrPostersCanBeChosen() {
+        addARow()
+        pick("Your add-ons")
+        pick("Nuvio")
+        assertEquals("Group catalogues into one row…", shown.first().words)
+        pick("Group catalogues")
+        assertEquals("Choose the catalogues for this row", heading)
+        // nothing ticked: Next waits; two ticked, then named (their shared words to start)
+        pick("Pick the catalogues first")
+        assertEquals("Choose the catalogues for this row", heading)
+        pick("Trending (Movies)")
+        pick("Trending (Shows)")
+        assertEquals(listOf("check_circle", "check_circle"), shown.filter { it.words.startsWith("Trending (") && !it.words.contains("&") }.map { it.symbol })
+        typed = "Trending Now"
+        pick("Next: name the row")
+        assertEquals("Trending", asked.last())
+        val row = HomeLayout.read(store[HomeLayout.ID]).getValue("movies").last()
+        assertTrue(row.isGroup)
+        assertEquals("Trending Now", row.title)
+        assertEquals(listOf("Trending", "Trending"), row.cats.map { it[2] })
+        assertEquals("Added to Movies: Trending Now", notes.last())
+        // its options: all titles as posters, and back
+        model.onKey(Nav.MENU)
+        assertTrue(shown.none { it.words.contains("Top 10") })
+        pick("Show all titles as posters")
+        assertTrue(HomeLayout.read(store[HomeLayout.ID]).getValue("movies").last().posters)
+        model.onKey(Nav.MENU)
+        pick("Show as catalogue tiles")
+        assertEquals(false, HomeLayout.read(store[HomeLayout.ID]).getValue("movies").last().posters)
     }
 
     @Test

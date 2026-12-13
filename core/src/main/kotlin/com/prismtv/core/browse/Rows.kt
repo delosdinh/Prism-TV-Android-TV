@@ -23,6 +23,13 @@ data class RowSpec(
     val srcName: String = "",
     /** A row the person made ([id] [CUSTOM]): what it shows. */
     val q: RowQuery? = null,
+    /**
+     * Several catalogues in one row ([src] [GROUP]; Add a Row › Group catalogues into one row): [cats] are
+     * [type, id, its name, its add-on's link] each, one tile per catalogue opening it.
+     */
+    val group: Boolean = false,
+    /** A group shown as all its catalogues' titles in one row of posters, not one tile each. */
+    val posters: Boolean = false,
 ) {
     val title: String get() = when (id) {
         ADDON -> name.ifEmpty { "Add-on row" }
@@ -36,6 +43,9 @@ data class RowSpec(
     /** A collection's row: its folders as tiles. */
     val collection: Boolean get() = id == ADDON && src == KAPTAIN
 
+    /** A group of catalogues ([group]). */
+    val isGroup: Boolean get() = id == ADDON && group
+
     companion object {
         const val ADDON = "addon"
         const val KAPTAIN = "kaptain"
@@ -47,9 +57,15 @@ data class RowSpec(
             return RowSpec(CUSTOM, shape, top10 = top10, name = title.trim().ifEmpty { CustomRows.describe(c) }.take(80), k = CustomRows.keyOf(c), q = c)
         }
 
-        /** The add-on's addon_key: the first ten hex digits of SHA-1 over "src|type/id,type/id". */
-        fun keyOf(src: String, cats: List<List<String>>): String {
-            val text = src + "|" + cats.joinToString(",") { it.take(2).joinToString("/") }
+        /** A group of catalogues' [src] (rows.add_group_row). */
+        const val GROUP = "group"
+
+        /**
+         * The add-on's addon_key: the first ten hex digits of SHA-1 over "src|type/id,type/id" (a group's entries
+         * with their names and links: "type/id/name/link").
+         */
+        fun keyOf(src: String, cats: List<List<String>>, width: Int = 2): String {
+            val text = src + "|" + cats.joinToString(",") { it.take(width).joinToString("/") }
             val d = java.security.MessageDigest.getInstance("SHA-1").digest(text.toByteArray())
             return d.joinToString("") { "%02x".format(it) }.take(10)
         }
@@ -57,6 +73,39 @@ data class RowSpec(
         /** A row of an add-on's catalogues, or of a collection's folders ([src] [KAPTAIN], [cats] [[its id, ""]]). */
         fun addon(src: String, cats: List<List<String>>, name: String, shape: Shape = Shape.LANDSCAPE, live: String = "", srcName: String = "") =
             RowSpec(ADDON, shape, src = src, cats = cats, name = name, k = keyOf(src, cats), live = live, srcName = srcName)
+
+        /** A row of catalogues ([type, id, name, add-on link] each): one wide tile per catalogue (rows.add_group_row). */
+        fun group(entries: List<List<String>>, name: String): RowSpec {
+            val cats = entries.filter { it.size >= 4 }.map { it.take(4) }.take(30)
+            return RowSpec(ADDON, Shape.LANDSCAPE, src = GROUP, cats = cats, name = name.trim().take(80), k = keyOf(GROUP, cats, 4),
+                srcName = "Group", group = true)
+        }
+
+        /**
+         * One of Add a Row's catalogue rows as a group's entry: its kinds and ids each joined with "|" (a list offered
+         * for films and shows together stays one tile), its own name and its add-on's link (Add a Row's _add_group).
+         */
+        fun entryOf(row: RowSpec): List<String> =
+            listOf(row.cats.joinToString("|") { it[0] }, row.cats.joinToString("|") { it[1] }, row.name, row.src)
+
+        /**
+         * A name for a group of catalogues (addon_rows.group_name): the words their names start with ("MCU Phase 1",
+         * "MCU Phase 2": "MCU"), without a last short or joining word; else the first name.
+         */
+        fun groupName(names: List<String>): String {
+            val given = names.filter { it.isNotEmpty() }
+            if (given.isEmpty()) return "My Group"
+            val words = given.map { it.split(Regex("\\s+")).filter(String::isNotEmpty) }
+            val shared = ArrayList<String>()
+            for (i in 0 until words.minOf { it.size }) {
+                if (words.map { it[i].lowercase() }.toSet().size != 1) break
+                shared += words[0][i]
+            }
+            while (shared.isNotEmpty() && (shared.last().length <= 2 || shared.last().lowercase() in GROUP_TAIL)) shared.removeAt(shared.size - 1)
+            return if (shared.isNotEmpty() && given.size > 1) shared.joinToString(" ") else given[0]
+        }
+
+        private val GROUP_TAIL = setOf("phase", "part", "season", "vol", "volume", "the", "of", "-", "\u00b7", "|")
     }
 }
 

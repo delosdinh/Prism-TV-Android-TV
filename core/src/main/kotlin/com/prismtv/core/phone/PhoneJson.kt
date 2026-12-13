@@ -78,7 +78,7 @@ object PhoneJson {
                         "index" to n, "title" to r.title, "source" to rowSource(r), "shape" to r.shape.name.lowercase(),
                         "style" to HomeLayout.SHAPE_NAMES[r.shape],
                         "shapes" to Shape.entries.filter { it != r.shape }.map { listOf(it.name.lowercase(), HomeLayout.SHAPE_USE[it]) },
-                        "top10" to r.top10, "can_top10" to HomeLayout.canTop10(r), "group" to false, "posters" to false,
+                        "top10" to r.top10, "can_top10" to HomeLayout.canTop10(r), "group" to r.group, "posters" to r.posters,
                         "hidden" to r.hidden, "named" to (r.id == RowSpec.ADDON || r.id == RowSpec.CUSTOM),
                     )
                 },
@@ -104,6 +104,7 @@ object PhoneJson {
             op == "shape" -> HomeLayout.setShape(layout, hub, i, if (rows[i].shape == Shape.POSTER) Shape.LANDSCAPE else Shape.POSTER)
             op.startsWith("shape_") -> Shape.entries.firstOrNull { it.name.equals(op.removePrefix("shape_"), true) }?.let { HomeLayout.setShape(layout, hub, i, it) }
             op == "top10_on" || op == "top10_off" -> HomeLayout.setTop10(layout, hub, i, op == "top10_on")
+            op == "posters_on" || op == "posters_off" -> HomeLayout.setGroupPosters(layout, hub, i, op == "posters_on")
             op == "remove" -> HomeLayout.remove(layout, hub, i)
             op == "rename" -> body["title"].str.trim().takeIf { it.isNotEmpty() }?.let { HomeLayout.rename(layout, hub, i, it) }
             else -> null

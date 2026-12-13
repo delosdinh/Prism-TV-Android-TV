@@ -52,7 +52,7 @@ object SampleFeed : Feed {
         val specs = HomeLayout.read(layoutText())[id].orEmpty().filter { !it.hidden }
         val rows = specs.mapIndexed { r, spec ->
             val start = r * 5
-            val made = (if (spec.collection) sampleFolders(spec) else tiles(spec.id)) ?: serverCards(spec.id, start)
+            val made = (if (spec.collection) sampleFolders(spec) else if (spec.isGroup && !spec.posters) groupTiles(spec) else tiles(spec.id)) ?: serverCards(spec.id, start)
                 ?: (0 until if (spec.top10) 10 else 12).map { title(start + it) }
             // Continue Watching: how far each was watched, as the line on the card and the words under it
             FilledRow(spec, if (!spec.id.startsWith("continue_")) made else made.mapIndexed { i, t ->
@@ -112,6 +112,12 @@ object SampleFeed : Feed {
             Title(kind = Kind.FOLDER, title = name, subtitle = name, landscape = if (spec.shape == Shape.POSTER) "" else "sample:landscape/${i * 5 + 3}",
                 poster = "sample:poster/${i * 5 + 3}", fanart = "local:${i % 3}", folder = Folder(SourceRows.FOLDER, null, cid + SourceRows.SEP + "f$i"))
         }
+    }
+
+    /** A group of the made-up add-ons' catalogues: a wide tile for each, over one of the made-up pictures. */
+    private fun groupTiles(spec: RowSpec): List<Title> = spec.cats.filter { it.size >= 4 }.mapIndexed { i, e ->
+        Title(kind = Kind.FOLDER, title = e[2], plot = "Open the ${e[2]} catalogue.", landscape = "sample:landscape/${i * 5 + 4}",
+            poster = "sample:poster/${i * 5 + 4}", fanart = "local:${i % 3}", folder = Folder(SourceRows.CATALOGUE, null, "sample$i"))
     }
 
     private val SAMPLE_FOLDERS = listOf("Networks", "Studios", "Decades", "Franchises", "Award Winners", "Hidden Gems")

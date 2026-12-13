@@ -223,14 +223,55 @@ class SourceRows(
 
     private suspend fun rowNow(spec: RowSpec, limit: Int): List<Title> {
         if (spec.collection) return folderTiles(spec.cats.firstOrNull()?.firstOrNull().orEmpty())
-        val a = addon(spec.src) ?: return emptyList()
-        val cats = if (spec.live.isNotEmpty()) runCatching { mergedCats(spec.src, spec.live) }.getOrDefault(emptyList()).ifEmpty { spec.cats } else spec.cats
+        if (spec.isGroup && !spec.posters) return groupTiles(spec)
         val per = maxOf(PER_CATALOG, limit)
-        val chunks = parallel(cats, 6) { metas(a, it, per) }.map { it.orEmpty() }
+        val chunks = if (spec.isGroup) {
+            // every catalogue's titles in one row (Edit Home › Show all titles as posters), each from its own add-on
+            parallel(spec.cats.filter { it.size >= 4 }, 6) { e -> addon(e[3])?.let { a -> splitCats(e[0], e[1]).flatMap { metas(a, it, per) } } }.map { it.orEmpty() }
+        } else {
+            val a = addon(spec.src) ?: return emptyList()
+            val cats = if (spec.live.isNotEmpty()) runCatching { mergedCats(spec.src, spec.live) }.getOrDefault(emptyList()).ifEmpty { spec.cats } else spec.cats
+            parallel(cats, 6) { metas(a, it, per) }.map { it.orEmpty() }
+        }
+        return cards(chunks, limit)
+    }
+
+    /** The cards for catalogues' titles taking turns: each title once, those TMDb knows, with their logos. */
+    private suspend fun cards(chunks: List<List<Pair<JsonObject, String>>>, limit: Int): List<Title> {
         val seen = HashSet<String>()
         val picked = mixCatalogues(chunks).filter { (m, _) -> m["id"].str.let { it.isNotEmpty() && seen.add(it) } }.take(limit)
         val found = parallel(picked, 8) { (m, k) -> card(m, k) }.filterNotNull()
         return runCatching { browse.addLogos(found) }.getOrDefault(found)
+    }
+
+    // ------------------------------------------------------------------------------------- groups of catalogues
+
+    /**
+     * A group row (addon_rows.group_tiles): one wide tile per catalogue, its first title's backdrop under the
+     * catalogue's name, opening the catalogue. The catalogues' answers are kept three hours, so it shows at once.
+     */
+    private suspend fun groupTiles(spec: RowSpec): List<Title> =
+        parallel(spec.cats.filter { it.size >= 4 }, 6) { e ->
+            val (kind, id, name, link) = e
+            val first = runCatching { addon(link)?.let { a -> metas(a, splitCats(kind, id).first(), 3) } }.getOrNull().orEmpty().firstOrNull()?.first
+            val back = first?.get("background").str
+            val poster = first?.get("poster").str
+            Title(
+                kind = Kind.FOLDER, title = name, plot = "Open the $name catalogue.",
+                landscape = back.ifEmpty { poster }, poster = poster.ifEmpty { back }, fanart = back,
+                folder = Folder(CATALOGUE, null, listOf(link, kind, id).joinToString(SEP)),
+            )
+        }.filterNotNull()
+
+    /**
+     * A group's tile opened (addon_rows.open_catalogue): the catalogue's titles, up to 100, as one page of posters.
+     * The tile's reference holds the add-on's link: it stays on the box (never shown, logged or sent to the phone).
+     */
+    suspend fun catalogue(ref: String, page: Int): List<Title> = withContext(Dispatchers.IO) {
+        val parts = ref.split(SEP)
+        if (page != 1 || parts.size != 3) return@withContext emptyList()
+        val a = addon(parts[0]) ?: return@withContext emptyList()
+        cards(splitCats(parts[1], parts[2]).map { metas(a, it, CATALOGUE_MAX) }, CATALOGUE_MAX)
     }
 
     // ------------------------------------------------------------------------------------- collections
@@ -588,6 +629,17 @@ class SourceRows(
         const val TYPED = "Typed links"
         const val COLLECTIONS = "Collections"
         const val FOLDER = "kfolder"
+
+        /** A group's tile: one add-on catalogue (its link, kind and id in the reference, [SEP] between). */
+        const val CATALOGUE = "acat"
+        private const val CATALOGUE_MAX = 100
+
+        /** A group entry's catalogue(s): "movie|series" + "mcu4|mcu4" is one list offered for films and shows. */
+        fun splitCats(kind: String, id: String): List<List<String>> {
+            val kinds = kind.split('|')
+            val ids = id.split('|')
+            return if (kinds.size == ids.size) kinds.zip(ids) { k, i -> listOf(k, i) } else listOf(listOf(kinds[0], id))
+        }
         const val DEFAULT_COLLECTIONS = "https://gist.githubusercontent.com/ImKaptain/81cf17a4efafdd5c507c9169e73da6ea/raw"
         val SOURCE_ORDER = listOf("Nuvio", "Stremio", TYPED, COLLECTIONS)
 
