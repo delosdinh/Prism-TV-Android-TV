@@ -321,6 +321,8 @@ class MainActivity : ComponentActivity() {
             "photos" -> if (BuildConfig.DEBUG) graph.openSamplePhotos()
             // the viewing stats page with made-up numbers (debug builds: CI has no watch history)
             "stats" -> if (BuildConfig.DEBUG) graph.openSampleStats()
+            // made-up profiles (debug builds); prism.page: cc (the Control Centre's list), ask (Who's watching), pictures
+            "profiles" -> if (BuildConfig.DEBUG) graph.openSampleProfiles(extras.getString("prism.page") ?: "cc")
             // the phone app's code page (debug builds: CI pictures it on the emulator's own address)
             "phone" -> if (BuildConfig.DEBUG) graph.openPhone(withSwitch = false)
         }
@@ -453,6 +455,14 @@ class MainActivity : ComponentActivity() {
         override val appId: String get() = packageName
 
         override val musicEngine: com.prismtv.core.music.MusicEngine get() = this@MainActivity.musicEngine
+
+        /**
+         * The box's profiles. A switch opens this page again on the new profile's settings (Android's own way to start
+         * an activity afresh): the film and the music of the profile before stop with the page, as Kodi's switch does.
+         */
+        override val profiles: com.prismtv.tv.profiles.ProfileHost by lazy {
+            com.prismtv.tv.profiles.AndroidProfiles(application as PrismTvApp) { window.decorView.post { recreate() } }
+        }
 
         /** What the side keyboard learns: its own preferences file, kept on the box (backups are off for the app). */
         override val keyboardStore: com.prismtv.core.keyboard.WordPredictor.Store by lazy {

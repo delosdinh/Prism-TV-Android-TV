@@ -201,7 +201,9 @@ private fun Banner(model: ControlCentreModel, clock: () -> String, dim: Color) {
             .glass(CircleShape, veil = dim),
         contentAlignment = Alignment.Center,
     ) {
-        PIcon(Icons.Rounded.Person, glassText(), 20.dp)
+        // the profile's own picture (the launcher's Prism avatar), else the plain one on the glass
+        val face = model.face
+        if (hasAvatar(face)) AvatarDisc(face, FACE) else PIcon(Icons.Rounded.Person, glassText(), 20.dp)
     }
 }
 

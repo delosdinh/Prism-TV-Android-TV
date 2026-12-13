@@ -93,7 +93,14 @@ class ControlCentreModel(
     private val phone: () -> Unit = {},
     /** The phone app is running (the pill says On, its icon blue). */
     private val phoneOn: () -> Boolean = { false },
+    /** The profile picture: who is watching (switch, add, change). */
+    private val profiles: () -> Unit = {},
+    /** The picture of the profile in use ("preset:<n>"; empty: the plain one). */
+    private val avatar: () -> String = { "" },
 ) {
+    /** The picture of the profile in use, for the line above. */
+    val face: String get() = avatar()
+
     /** The phone app is running: the Phone pill says On. */
     val phoneRunning: Boolean get() = phoneOn()
 
@@ -206,7 +213,7 @@ class ControlCentreModel(
     private fun press(item: CcItem) {
         when (item) {
             CcItem.SETTINGS -> openSettings()
-            CcItem.PROFILE -> say("Profiles come in a later step.")
+            CcItem.PROFILE -> profiles()
             CcItem.POWER -> if (!ask.powerMenu()) say("Power needs the next Prism TV Launcher.")
             CcItem.NETWORK -> if (!ask.openNetworkSettings()) say("Android’s network settings didn’t open.")
             CcItem.DND -> store[DND_ID] = (!dnd).toString()

@@ -125,7 +125,7 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** Home: the picture with its shades, the hub bar, the right capsule, the Spotlight or the focused title's words, the rows. */
 @Composable
-fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null) {
+fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Boolean = false, party: Int = 0, trailer: HomeTrailer? = null, avatar: String = "") {
     val env = LocalEnv.current
     val look = LocalLook.current
     // the hub on show is loaded (again after a new key)
@@ -187,7 +187,7 @@ fun HomeScreen(model: HomeModel, active: Boolean, backdrop: Backdrop, ccOpen: Bo
                 val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
                 if (shown > 0.01f) Box(Modifier.alpha(shown)) {
                     HubBar(model, ccOpen)
-                    RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party)
+                    RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party, avatar = avatar)
                 }
             }
         }
@@ -364,7 +364,7 @@ private val HUB_ICONS: Map<String, ImageVector> = mapOf(
 
 /** The right capsule: the time, the alerts bell and the profile picture. On Kodi it is where the Control Centre opens. */
 @Composable
-private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0) {
+private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, avatar: String = "") {
     val look = LocalLook.current
     val p = LocalPalette.current
     val f = glassFocus(look.glassLook)
@@ -402,7 +402,9 @@ private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0) 
                 Spacer(Modifier.width(9.dp))
                 PIcon(Icons.Rounded.Notifications, ink, 15.dp)
                 Spacer(Modifier.width(9.dp))
-                Box(
+                // the profile's own picture (the launcher's Prism avatar), else the plain one in the accent colour
+                if (hasAvatar(avatar)) AvatarDisc(avatar, 23.dp)
+                else Box(
                     Modifier
                         .size(23.dp)
                         .clip(CircleShape)

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +49,11 @@ import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
+import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -139,11 +146,22 @@ fun PopMenuView(model: PopMenuModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val icon = symbolOf(r.symbol)
-                        if (icon != null) {
+                        val face = r.avatar
+                        if (face != null) {
+                            // a profile: its picture (the launcher's Prism avatar), else the plain one on the glass
+                            if (hasAvatar(face)) AvatarDisc(face, 21.dp)
+                            else Box(Modifier.size(21.dp).background(ink.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
+                                PIcon(Icons.Rounded.Person, ink, 14.dp)
+                            }
+                            Spacer(Modifier.width(9.dp))
+                        } else if (icon != null) {
                             PIcon(icon, colour, 15.dp)
                             Spacer(Modifier.width(9.dp))
                         }
-                        PText(r.words, 12.5.sp, FontWeight.Medium, colour, maxLines = 1)
+                        PText(r.words, 12.5.sp, FontWeight.Medium, colour, Modifier.weight(1f), maxLines = 1)
+                        if (r.note.isNotEmpty()) {
+                            PText(r.note, 11.5.sp, FontWeight.Normal, colour.copy(alpha = 0.6f), Modifier.padding(start = 8.dp), maxLines = 1)
+                        }
                     }
                 }
             }
@@ -192,5 +210,9 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "extension" -> Icons.Rounded.Extension
     "tune" -> Icons.Rounded.Tune
     "view_carousel" -> Icons.Rounded.ViewCarousel
+    "person_add" -> Icons.Rounded.PersonAdd
+    "manage_accounts" -> Icons.Rounded.ManageAccounts
+    "edit" -> Icons.Rounded.Edit
+    "face" -> Icons.Rounded.Face
     else -> null
 }

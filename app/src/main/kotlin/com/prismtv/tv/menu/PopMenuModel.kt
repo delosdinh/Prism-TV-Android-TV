@@ -10,10 +10,19 @@ import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
 
 /** A row of a menu: its words, its symbol (a Material Symbols name) and colour, and what it does. */
-data class PopRow(val words: String, val symbol: String? = null, val red: Boolean = false, val run: () -> Unit) {
+data class PopRow(
+    val words: String,
+    val symbol: String? = null,
+    val red: Boolean = false,
+    /** Dim words at the row's right end (Kodi's second label in a list with details: "Current"). */
+    val note: String = "",
+    /** A profile's picture in the symbol's place ("preset:<n>"; empty: the plain picture). */
+    val avatar: String? = null,
+    val run: () -> Unit,
+) {
     companion object {
         /** A row whose symbol and colour come from its words, as every menu of the add-on's ([MenuWords]). */
-        fun of(words: String, run: () -> Unit): PopRow = MenuWords.of(words).let { (symbol, red) -> PopRow(words, symbol, red, run) }
+        fun of(words: String, run: () -> Unit): PopRow = MenuWords.of(words).let { (symbol, red) -> PopRow(words, symbol, red, run = run) }
     }
 }
 

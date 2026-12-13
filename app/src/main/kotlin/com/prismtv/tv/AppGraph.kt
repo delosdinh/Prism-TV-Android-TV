@@ -176,6 +176,9 @@ interface Platform : ControlCentreModel.Asks {
 
     /** Keeps the screen on (no screensaver, no sleep) while music plays on Prism TV's screen, or lets it go. */
     fun keepAwake(on: Boolean) = Unit
+
+    /** The box's profiles (null in tests: kept in memory, a switch only noted). */
+    val profiles: com.prismtv.tv.profiles.ProfileHost? get() = null
 }
 
 /** What the launcher's widgets and Spotlight show from Prism TV. */
@@ -1016,6 +1019,28 @@ class AppGraph(
     }
 
     /** Debug builds (CI's pictures): the stats page with made-up numbers. */
+    /**
+     * Debug builds (CI's pictures): made-up profiles, then [page]: "cc" the Control Centre's profile list, "ask" Who's
+     * watching over Home, "pictures" the picture list of the second profile.
+     */
+    fun openSampleProfiles(page: String) {
+        val list = profiles.addSamples()
+        when (page) {
+            "ask" -> {
+                goHome()
+                profiles.open(ask = true)
+            }
+            "pictures" -> {
+                openControlCentre()
+                list.getOrNull(1)?.let { profiles.pictures(it.id) }
+            }
+            else -> {
+                openControlCentre()
+                profiles.open()
+            }
+        }
+    }
+
     fun openSampleStats() {
         sampleStats = true
         openStats()
@@ -1414,6 +1439,10 @@ class AppGraph(
 
     /** Prism TV's own menus: a card's long-press menu and the short lists it leads to. */
     val pop = PopMenuModel(motion)
+
+    /** Who is watching: the box's profiles, each with its own settings, sign-ins and history. */
+    val profileHost: com.prismtv.tv.profiles.ProfileHost = platform.profiles ?: com.prismtv.tv.profiles.MemoryProfiles()
+    val profiles = com.prismtv.tv.profiles.ProfileMenus(profileHost, store, pop, type = { keyboard.open(it) }, say = { show(it) })
 
     /** Where the focused card is on the screen (the cards say as they are laid out), for its menu to open by it. */
     val cardSpot = CardSpot()
@@ -2368,6 +2397,8 @@ class AppGraph(
         },
         phone = { openPhone(withSwitch = true) },
         phoneOn = { phoneRunning },
+        profiles = { profiles.open() },
+        avatar = { profiles.avatar },
     )
 
     /**
@@ -2558,7 +2589,11 @@ class AppGraph(
         if (!startingUp || startUpHeld) return
         val loaded = home.loaded != null
         val first = loaded && home.rows.take(StartUp.SOME).all { it.titles.isNotEmpty() }
-        if (StartUp.done(loaded, first, clockMs() - startUpAt) || screen != Screen.HOME) startingUp = false
+        if (StartUp.done(loaded, first, clockMs() - startUpAt) || screen != Screen.HOME) {
+            startingUp = false
+            // the add-on's question once Home is up after a start (with more than one profile)
+            if (screen == Screen.HOME && !pop.isOpen) profiles.askAtStart()
+        }
     }
 
     /** The start-up piece, once, when Prism TV opens fresh (Settings › Sounds › Start-up sound). */
@@ -2793,6 +2828,10 @@ class AppGraph(
         }
         "stats" -> {
             openStats()
+            true
+        }
+        "profiles" -> {
+            profiles.open()
             true
         }
         "phone" -> {

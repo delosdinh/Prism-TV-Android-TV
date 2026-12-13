@@ -50,8 +50,8 @@ object AndroidCatalogue {
      */
     private val LATER_SETTINGS = setOf(
         "font_family", "yt_suggest", "sound_check", "kb_suggest", "kb_card",
-        // the side menu, the bar's menu tab and Kodi's profiles are not built in the app (the bar is flat)
-        "nav_position", "more_name", "profile_ask",
+        // the side menu and the bar's menu tab are not built in the app (the bar is flat)
+        "nav_position", "more_name",
     )
 
     /**
@@ -80,6 +80,12 @@ object AndroidCatalogue {
      * YouTube app; there is no Kodi YouTube add-on to sign in to.
      */
     private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
+        // Prism TV's own profiles (Kodi's are Kodi's)
+        Row.Toggle(
+            "profile_ask", "Ask who’s watching",
+            "With more than one profile, Prism TV asks who is watching once Home is up after a start. Each profile has its own sign-ins, history and settings. Off: it starts with the profile used last.",
+            true, null, true,
+        ),
         // the box's own screensaver (the launcher's, or Android's) is for when no music plays
         Row.Pick(
             "music_saver", "Music screensaver",
@@ -150,7 +156,7 @@ object AndroidCatalogue {
     private fun adapt(row: Row): Row? = when (row) {
         is Row.Action -> when {
             row.action in KODI_ONLY -> null
-            row.action == "kodi:ActivateWindow(profiles)" -> row.copy(action = "profiles", label = "Profile name and picture")
+            row.action == "kodi:ActivateWindow(profiles)" -> row.copy(action = "profiles", label = "Profiles…", help = PROFILES_HELP)
             row.action in ANDROID_HELP -> row.copy(help = ANDROID_HELP.getValue(row.action))
             else -> row
         }
@@ -161,6 +167,9 @@ object AndroidCatalogue {
         is Row.SubMenu -> if (row.menu == "backup") row.copy(help = BACKUP_HELP) else row
         else -> row
     }
+
+    private const val PROFILES_HELP =
+        "Who is watching: switch profile, add one, or change a name or a picture (yours shows at the top right). Each profile has its own sign-ins, history, Home rows and settings."
 
     private const val BACKUP_HELP =
         "Your settings, sign-ins, Home rows and the look in one file, kept on your phone through the phone app, and read back from it (a backup from the Kodi add-on gives its settings and Home rows)."

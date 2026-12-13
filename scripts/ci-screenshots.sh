@@ -380,6 +380,20 @@ shot "phone"
 again --es prism.keys up,ok
 sleep 0.8
 shot "phone-setup"
+# Profiles (two made-up ones beside the first): the Control Centre's list, with the picture in its corner once the
+# list closes; Who's watching over Home in Light; the picture list
+fresh --es prism.action profiles --es prism.page cc
+sleep 1.5
+shot "profiles-cc"
+again --es prism.keys back
+sleep 0.8
+shot "profiles-cc-face"
+fresh --es prism.set.appearance light --es prism.action profiles --es prism.page ask
+sleep 2.5
+shot "profiles-ask"
+fresh --es prism.action profiles --es prism.page pictures
+sleep 1.5
+shot "profiles-pictures"
 # The Music hub (made-up music: CI has no music sources): Listen Now in Dark and Light, a card in focus, its menu,
 # Albums as a grid, an album, Now Playing, its Lyrics and Up Next
 for look in dark:dark light:light; do
