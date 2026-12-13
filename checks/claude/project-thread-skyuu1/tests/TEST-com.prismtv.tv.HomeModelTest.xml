@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.HomeModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:14:25.505Z" hostname="runnervm5g69j" time="0.022">
+<testsuite name="com.prismtv.tv.HomeModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:18:20.346Z" hostname="runnervm5g69j" time="0.018">
   <properties/>
-  <testcase name="aRowScrollsOnlyWhenTheFocusWouldLeaveTheScreenAndRemembersItsPlace" classname="com.prismtv.tv.HomeModelTest" time="0.013"/>
+  <testcase name="aRowScrollsOnlyWhenTheFocusWouldLeaveTheScreenAndRemembersItsPlace" classname="com.prismtv.tv.HomeModelTest" time="0.01"/>
   <testcase name="downGoesFromTheBarToTheSpotlightThenTheRowsOneAtATime" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
-  <testcase name="leftOnPlayAndRightOnMoreInfoTurnTheSpotlightRoundItsEnds" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
-  <testcase name="withoutAKeyTheSpotlightShowsTheMadeUpTitlesAndTheRowsStayEmpty" classname="com.prismtv.tv.HomeModelTest" time="0.003"/>
-  <testcase name="eachTabShowsItsHubAndSearchKeepsTheOneBefore" classname="com.prismtv.tv.HomeModelTest" time="0.003"/>
+  <testcase name="leftOnPlayAndRightOnMoreInfoTurnTheSpotlightRoundItsEnds" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
+  <testcase name="withoutAKeyTheSpotlightShowsTheMadeUpTitlesAndTheRowsStayEmpty" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
+  <testcase name="eachTabShowsItsHubAndSearchKeepsTheOneBefore" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.UpcomingModelTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:14:26.972Z" hostname="runnervm5g69j" time="0.017">
+<testsuite name="com.prismtv.tv.UpcomingModelTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:18:21.658Z" hostname="runnervm5g69j" time="0.015">
   <properties/>
-  <testcase name="daysKeysTitlesAndTheWholeDay" classname="com.prismtv.tv.UpcomingModelTest" time="0.017"/>
+  <testcase name="daysKeysTitlesAndTheWholeDay" classname="com.prismtv.tv.UpcomingModelTest" time="0.015"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

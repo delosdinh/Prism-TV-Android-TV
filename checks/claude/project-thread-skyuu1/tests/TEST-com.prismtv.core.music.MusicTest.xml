@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.MusicTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:13:57.741Z" hostname="runnervm5g69j" time="0.123">
+<testsuite name="com.prismtv.core.music.MusicTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:17:58.175Z" hostname="runnervm5g69j" time="0.118">
   <properties/>
-  <testcase name="the same song from two add-ons shows once and keeps the other's id" classname="com.prismtv.core.music.MusicTest" time="0.004"/>
+  <testcase name="the same song from two add-ons shows once and keeps the other's id" classname="com.prismtv.core.music.MusicTest" time="0.002"/>
   <testcase name="titles lose an add-on's marks and the explicit note" classname="com.prismtv.core.music.MusicTest" time="0.001"/>
-  <testcase name="synced lyrics with Apple's pauses" classname="com.prismtv.core.music.MusicTest" time="0.001"/>
+  <testcase name="synced lyrics with Apple's pauses" classname="com.prismtv.core.music.MusicTest" time="0.003"/>
   <testcase name="quality labels as Apple Music words" classname="com.prismtv.core.music.MusicTest" time="0.0"/>
-  <testcase name="the library likes, remembers what played and keeps playlists" classname="com.prismtv.core.music.MusicTest" time="0.011"/>
-  <testcase name="the catalogue's charts and Deezer rows" classname="com.prismtv.core.music.MusicTest" time="0.025"/>
-  <testcase name="a song another add-on found plays from the next one by its resolve" classname="com.prismtv.core.music.MusicTest" time="0.059"/>
+  <testcase name="the library likes, remembers what played and keeps playlists" classname="com.prismtv.core.music.MusicTest" time="0.007"/>
+  <testcase name="the catalogue's charts and Deezer rows" classname="com.prismtv.core.music.MusicTest" time="0.029"/>
+  <testcase name="a song another add-on found plays from the next one by its resolve" classname="com.prismtv.core.music.MusicTest" time="0.062"/>
   <testcase name="an item goes to JSON and back unchanged" classname="com.prismtv.core.music.MusicTest" time="0.0"/>
-  <testcase name="Listen Now shows a kept copy and asks the source again behind it" classname="com.prismtv.core.music.MusicTest" time="0.012"/>
-  <testcase name="an Eclipse add-on reads its catalogues, albums and streams" classname="com.prismtv.core.music.MusicTest" time="0.007"/>
+  <testcase name="Listen Now shows a kept copy and asks the source again behind it" classname="com.prismtv.core.music.MusicTest" time="0.006"/>
+  <testcase name="an Eclipse add-on reads its catalogues, albums and streams" classname="com.prismtv.core.music.MusicTest" time="0.004"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
