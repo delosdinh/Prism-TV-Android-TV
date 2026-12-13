@@ -369,11 +369,7 @@ class AppGraph(
         trailer = { playTrailer(it) },
         setting = { store[it] },
         // Left / Right on a card stage: Home's row moves one card along under it
-        swipe = { way ->
-            val next = home.focusedSides().let { if (way < 0) it.first else it.second }
-            if (next == null || pageOf(next) == null) null
-            else home.slideCard(way)?.let(::pageOf)?.let { it to stageSides() }
-        },
+        swipe = { way -> stageSwipe(way) },
     )
 
     /** The Upcoming calendar (the bar's Upcoming tab): Back returns to Home, Back from a title's page to the calendar. */
@@ -727,15 +723,44 @@ class AppGraph(
         if (page == null) return
         // a card in Home's rows opens as the card stage, its neighbours beside it (the skin's pt.zoom / pt.stage);
         // the Spotlight, Search and the other pages open the whole page at once
-        val staged = screen == Screen.HOME && home.area == com.prismtv.tv.home.HomeArea.ROWS && home.focused?.key == t.key
-        val sides = if (staged) stageSides() else null
+        stageFrom = when {
+            screen == Screen.HOME && home.area == com.prismtv.tv.home.HomeArea.ROWS && home.focused?.key == t.key -> StageFrom.HOME
+            screen == Screen.FOLDER && !folder.results && folder.held()?.key == t.key -> StageFrom.FOLDER
+            else -> null
+        }
+        val sides = if (stageFrom != null) stageSides() else null
         leaving()
         if (sides != null) title.openStaged(page, sides) else title.open(page)
         screen = Screen.TITLE
     }
 
-    /** The pages of the cards beside the focused one in Home's row (none for a card that has no page). */
-    private fun stageSides(): Pair<Title?, Title?> = home.focusedSides().let { (a, b) -> a?.let(::pageOf) to b?.let(::pageOf) }
+    /** Where the card stage on show came from: Home's rows or a browse page's row. */
+    private enum class StageFrom { HOME, FOLDER }
+    private var stageFrom: StageFrom? = null
+
+    /** A browse page's card stage is on show: the page stays drawn under it (Home is under Home's own). */
+    val stageOverFolder: Boolean get() = screen == Screen.TITLE && title.canStage && stageFrom == StageFrom.FOLDER
+
+    private fun stageRowSides(): Pair<Title?, Title?> = when (stageFrom) {
+        StageFrom.HOME -> home.focusedSides()
+        StageFrom.FOLDER -> folder.focusedSides()
+        null -> null to null
+    }
+
+    /** The pages of the cards beside the focused one in the row the card stage came from (none for a card without one). */
+    private fun stageSides(): Pair<Title?, Title?> = stageRowSides().let { (a, b) -> a?.let(::pageOf) to b?.let(::pageOf) }
+
+    /** Left / Right on the card stage: its row moves one card along; the new title and its neighbours. */
+    private fun stageSwipe(way: Int): Pair<Title, Pair<Title?, Title?>>? {
+        val next = stageRowSides().let { if (way < 0) it.first else it.second }
+        if (next == null || pageOf(next) == null) return null
+        val moved = when (stageFrom) {
+            StageFrom.HOME -> home.slideCard(way)
+            StageFrom.FOLDER -> folder.slideCard(way)
+            null -> null
+        }
+        return moved?.let(::pageOf)?.let { it to stageSides() }
+    }
 
     /** The page a card opens: a film's or a show's (an episode's is its show's); null for anything else. */
     private fun pageOf(t: Title): Title? = when {

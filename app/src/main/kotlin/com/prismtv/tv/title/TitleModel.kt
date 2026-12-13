@@ -375,9 +375,10 @@ class TitleModel(
     class Kept internal constructor(
         val stack: List<Title>, val title: Title?, val full: Boolean, val part: TitlePart, val buttonAt: Int,
         val at: Map<TitlePart, Int>, val first: Map<TitlePart, Int>, val season: Int, val episodes: List<Title>, val wantedSeason: Int?,
+        val staged: Boolean = false, val canStage: Boolean = false, val sides: Pair<Title?, Title?> = null to null,
     )
 
-    fun keep() = Kept(stack.toList(), title, full, part, buttonAt, at.toMap(), first.toMap(), season, episodes, wantedSeason)
+    fun keep() = Kept(stack.toList(), title, full, part, buttonAt, at.toMap(), first.toMap(), season, episodes, wantedSeason, staged, canStage, sides)
 
     fun restore(k: Kept) {
         stack.clear()
@@ -393,6 +394,12 @@ class TitleModel(
         season = k.season
         episodes = k.episodes
         wantedSeason = k.wantedSeason
+        // a page that opened as a card comes back as it was left
+        staged = k.staged
+        canStage = k.canStage
+        sides = k.sides
+        textIn = true
+        slideFrom = 0
         // another title's page may have been open in between: where Play starts is asked again
         target = null
         marks = EpisodeMarks()

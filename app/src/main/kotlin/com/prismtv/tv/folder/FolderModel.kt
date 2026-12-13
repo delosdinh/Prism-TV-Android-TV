@@ -71,11 +71,35 @@ class FolderModel(
 
     val focused: Title? get() = shown.getOrNull(if (onTabs) 0 else at)
 
+    /** A search's results: its titles open the whole page at once (the add-on's FULL_PAGE), no card stage. */
+    var results by mutableStateOf(false)
+        private set
+
+    /** The cards beside the focused one (a title's card stage shows their pictures at its sides). */
+    fun focusedSides(): Pair<Title?, Title?> =
+        if (onTabs) null to null else shown.getOrNull(at - 1) to shown.getOrNull(at + 1)
+
+    /** Left / Right on a title's card stage: the row moves one card along under it (no going round). */
+    fun slideCard(way: Int): Title? {
+        if (onTabs) return null
+        val to = at + way
+        if (to !in shown.indices) return null
+        at = to
+        first = when {
+            to < first -> to
+            to > first + FULL - 1 -> (to - FULL + 1).coerceAtLeast(0)
+            else -> first
+        }
+        if (to >= shown.size - 6) wanted++
+        return shown[to]
+    }
+
     /** The card in focus, for its long-press menu; null on the tabs. */
     fun held(): Title? = if (onTabs) null else shown.getOrNull(at)
 
     fun open(t: Title) {
         tile = t
+        results = false
         line = ""
         empty = ""
         tabs = when {
@@ -104,6 +128,7 @@ class FolderModel(
         tabs = kinds.map { it.first }
         kinds.forEachIndexed { i, k -> titles[i] = k.second; ended += i }
         if (kinds.isEmpty()) empty = "No results. Try another title or name."
+        results = true
         served = wanted
     }
 
