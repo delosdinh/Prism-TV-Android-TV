@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.ProfilesAppTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-13T15:21:06.581Z" hostname="runnervm5g69j" time="0.017">
+<testsuite name="com.prismtv.tv.ProfilesAppTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-13T16:05:09.052Z" hostname="runnervm5g69j" time="0.026">
   <properties/>
-  <testcase name="aProfileIsAddedChangedAndSwitchedTo" classname="com.prismtv.tv.ProfilesAppTest" time="0.007"/>
-  <testcase name="aRemovedProfileTakesItsSettingsWithIt" classname="com.prismtv.tv.ProfilesAppTest" time="0.001"/>
-  <testcase name="aRestrictedProfileHidesWhatItShouldAndAsksForItsPin" classname="com.prismtv.tv.ProfilesAppTest" time="0.004"/>
+  <testcase name="aProfileIsAddedChangedAndSwitchedTo" classname="com.prismtv.tv.ProfilesAppTest" time="0.01"/>
+  <testcase name="aRemovedProfileTakesItsSettingsWithIt" classname="com.prismtv.tv.ProfilesAppTest" time="0.002"/>
+  <testcase name="aRestrictedProfileHidesWhatItShouldAndAsksForItsPin" classname="com.prismtv.tv.ProfilesAppTest" time="0.008"/>
   <testcase name="withMoreThanOneProfileItAsksWhoIsWatchingOnceHomeIsUp" classname="com.prismtv.tv.ProfilesAppTest" time="0.003"/>
-  <testcase name="restrictionsAreTurnedOffAndRemovedWithThePin" classname="com.prismtv.tv.ProfilesAppTest" time="0.002"/>
+  <testcase name="restrictionsAreTurnedOffAndRemovedWithThePin" classname="com.prismtv.tv.ProfilesAppTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
