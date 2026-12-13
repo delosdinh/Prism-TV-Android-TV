@@ -21,11 +21,17 @@ data class RowSpec(
     val live: String = "",
     /** The add-on's own name. */
     val srcName: String = "",
+    /** A row the person made ([id] [CUSTOM]): what it shows. */
+    val q: RowQuery? = null,
 ) {
-    val title: String get() = if (id == ADDON) name.ifEmpty { "Add-on row" } else Rows.title(id)
+    val title: String get() = when (id) {
+        ADDON -> name.ifEmpty { "Add-on row" }
+        CUSTOM -> name.ifEmpty { CustomRows.describe(q) }
+        else -> Rows.title(id)
+    }
 
-    /** The row's own key in a hub: its id, or an add-on row's [k]. */
-    val uid: String get() = if (id == ADDON) "$ADDON:$k" else id
+    /** The row's own key in a hub: its id, or an add-on row's or a made row's [k]. */
+    val uid: String get() = if (id == ADDON || id == CUSTOM) "$id:$k" else id
 
     /** A collection's row: its folders as tiles. */
     val collection: Boolean get() = id == ADDON && src == KAPTAIN
@@ -33,6 +39,13 @@ data class RowSpec(
     companion object {
         const val ADDON = "addon"
         const val KAPTAIN = "kaptain"
+        const val CUSTOM = CustomRows.ID
+
+        /** A row the person made (custom_rows): its title the query's name unless given one. */
+        fun custom(q: RowQuery, title: String = "", shape: Shape = Shape.POSTER, top10: Boolean = false): RowSpec? {
+            val c = CustomRows.clean(q) ?: return null
+            return RowSpec(CUSTOM, shape, top10 = top10, name = title.trim().ifEmpty { CustomRows.describe(c) }.take(80), k = CustomRows.keyOf(c), q = c)
+        }
 
         /** The add-on's addon_key: the first ten hex digits of SHA-1 over "src|type/id,type/id". */
         fun keyOf(src: String, cats: List<List<String>>): String {
@@ -118,8 +131,8 @@ object Rows {
      * come yet.
      */
     suspend fun load(browse: Browse, spec: RowSpec, own: (suspend (String) -> List<Title>?)? = null, sources: SourceRows? = null): List<Title> {
-        if (spec.id == RowSpec.ADDON) {
-            val got = sources?.row(spec).orEmpty()
+        if (spec.id == RowSpec.ADDON || spec.id == RowSpec.CUSTOM) {
+            val got = if (spec.id == RowSpec.ADDON) sources?.row(spec).orEmpty() else spec.q?.let { sources?.custom(it) }.orEmpty()
             return if (spec.top10) browse.cleanPosters(got.take(10)) else got
         }
         own?.invoke(spec.id)?.let { return if (spec.top10) browse.cleanPosters(it.take(10)) else it }

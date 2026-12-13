@@ -81,4 +81,27 @@ class PhoneJsonTest {
         assertEquals("false", PhoneSettings.change(o("""{"id":"phone_app","value":false}""")) { _, _ -> }["ok"].str)
         assertEquals("false", PhoneSettings.change(o("""{"id":"tmdb_api_key","value":"x"}""")) { _, _ -> }["ok"].str)
     }
+
+    @Test
+    fun theAddOnsAndMadeRowsAreAddedFromThePhoneWithoutTheirLinks() {
+        val one = com.prismtv.core.browse.RowSpec.addon("https://one.example/secret-key/manifest.json", listOf(listOf("movie", "trend")), "Trending", srcName = "Add-on One")
+        val extra = listOf(com.prismtv.core.browse.RowChoice("Trending (Movies)", "Add-on One", "Nuvio", one))
+        val l = HomeLayout.read("")
+        val offered = PhoneJson.addable(l, "movies", extra).toString()
+        assertFalse("an add-on's link never goes to the phone", "secret-key" in offered)
+        val added = PhoneJson.add(l, o("""{"hub":"movies","choice":{"type":"extra","k":"${one.uid}"}}""")) { extra }!!
+        assertEquals(one.uid, added.getValue("movies").last().uid)
+        assertNull(PhoneJson.add(l, o("""{"hub":"movies","choice":{"type":"extra","k":"addon:nope"}}""")) { extra })
+        // Make Your Own from the phone, then renamed there
+        val made = PhoneJson.add(l, o("""{"hub":"movies","choice":{"type":"custom","q":{"type":"filters","media":"movie","genre":18,"genre_name":"Drama"},"title":"","shape":"landscape"}}"""))!!
+        val row = made.getValue("movies").last()
+        assertEquals("Drama Movies", row.title)
+        assertEquals(Shape.LANDSCAPE, row.shape)
+        val hubs = PhoneJson.hubs(made) { true }["hubs"] as JsonArray
+        val listed = ((hubs.first { (it as JsonObject)["id"].str == "movies" } as JsonObject)["rows"] as JsonArray).last() as JsonObject
+        assertEquals("Your filters", listed["source"].str)
+        assertEquals("true", listed["named"].toString())
+        val renamed = PhoneJson.rowsOp(made, o("""{"hub":"movies","op":"rename","index":${made.getValue("movies").size - 1},"title":"Dramas"}"""))!!
+        assertEquals("Dramas", renamed.getValue("movies").last().title)
+    }
 }

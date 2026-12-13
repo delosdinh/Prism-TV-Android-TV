@@ -79,7 +79,7 @@ object PhoneJson {
                         "style" to HomeLayout.SHAPE_NAMES[r.shape],
                         "shapes" to Shape.entries.filter { it != r.shape }.map { listOf(it.name.lowercase(), HomeLayout.SHAPE_USE[it]) },
                         "top10" to r.top10, "can_top10" to HomeLayout.canTop10(r), "group" to false, "posters" to false,
-                        "hidden" to r.hidden, "named" to false,
+                        "hidden" to r.hidden, "named" to (r.id == RowSpec.ADDON || r.id == RowSpec.CUSTOM),
                     )
                 },
             )
@@ -105,12 +105,14 @@ object PhoneJson {
             op.startsWith("shape_") -> Shape.entries.firstOrNull { it.name.equals(op.removePrefix("shape_"), true) }?.let { HomeLayout.setShape(layout, hub, i, it) }
             op == "top10_on" || op == "top10_off" -> HomeLayout.setTop10(layout, hub, i, op == "top10_on")
             op == "remove" -> HomeLayout.remove(layout, hub, i)
+            op == "rename" -> body["title"].str.trim().takeIf { it.isNotEmpty() }?.let { HomeLayout.rename(layout, hub, i, it) }
             else -> null
         }
     }
 
     /** Where a row comes from, under its name on the Rows tab: Built in, Collections, or the add-on's name. */
     private fun rowSource(r: RowSpec): String = when {
+        r.id == RowSpec.CUSTOM -> com.prismtv.core.browse.CustomRows.sourceLabel(r.q)
         r.id != RowSpec.ADDON -> "Built in"
         r.collection -> "Collections"
         else -> r.srcName.ifEmpty { "An add-on" }
@@ -144,6 +146,12 @@ object PhoneJson {
                 val k = c["k"].str
                 val found = extra().firstOrNull { it.row.uid == k } ?: return null
                 HomeLayout.addRow(layout, hub, found.row)
+            }
+            // Make Your Own on the phone (phone._add 'custom'): wide cards or posters
+            "custom" -> {
+                val q = com.prismtv.core.browse.CustomRows.fromJson(c["q"]) ?: return null
+                val row = RowSpec.custom(q, c["title"].str, if (c["shape"].str == "landscape") Shape.LANDSCAPE else Shape.POSTER) ?: return null
+                HomeLayout.addRow(layout, hub, row)
             }
             else -> null
         }

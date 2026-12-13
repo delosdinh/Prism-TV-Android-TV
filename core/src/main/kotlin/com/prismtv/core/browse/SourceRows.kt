@@ -477,6 +477,107 @@ class SourceRows(
         return null
     }
 
+    // -------------------------------------------------------------------------------------- made rows
+
+    /**
+     * A made row's titles (custom_rows.items): TMDb's discover for filters and studios (page by page), a person's
+     * films and shows taking turns, or a list's first [CustomRows.PER_ROW]. A list that needs a key not added
+     * throws, with words that say which.
+     */
+    suspend fun custom(q: RowQuery, page: Int = 1): List<Title> = withContext(Dispatchers.IO) {
+        val c = CustomRows.clean(q) ?: return@withContext emptyList()
+        when (c.type) {
+            "filters", "studio" -> {
+                val kind = if (c.media == "tv") Kind.TV else Kind.MOVIE
+                browse.wrap(browse.tmdb.discover(kind, CustomRows.discoverParams(c, browse.tmdb.region), page), kind)
+            }
+            "person" -> {
+                if (page > 1) return@withContext emptyList()
+                val p = browse.person(c.id) ?: return@withContext emptyList()
+                when (c.media) {
+                    "movie" -> p.movies
+                    "tv" -> p.shows
+                    else -> interleave(listOf(p.movies, p.shows))
+                }
+            }
+            else -> if (page > 1) emptyList() else listTitles(c.url)
+        }
+    }
+
+    private suspend fun listTitles(url: String): List<Title> {
+        val found = CustomRows.parseListUrl(url) ?: return emptyList()
+        if (found[0] == "tmdb") return browse.wrap(browse.tmdb.get("/list/${found[1]}", ttlMs = HOUR)?.get("items").objs.take(CustomRows.PER_ROW))
+        val refs = kept("customlist:$url", HOUR) { listRefs(found) }.arr
+            .mapNotNull { (it as? JsonArray)?.let { r -> (if (r[0].str == "movie") Kind.MOVIE else Kind.TV) to (r[1].int ?: 0) } }
+            .take(CustomRows.PER_ROW)
+        val out = each(refs, 8) { (k, id) -> browse.details(k, id) }.filterNotNull().filter { it.poster.isNotEmpty() || it.fanart.isNotEmpty() }
+        return runCatching { browse.addLogos(out) }.getOrDefault(out)
+    }
+
+    /** A list's (kind, TMDb id) pairs in its order, as JSON to keep. */
+    private fun listRefs(found: List<String>): JsonElement {
+        val refs = ArrayList<JsonElement>()
+        fun add(kind: String, id: Int?) {
+            if (id != null && id > 0) refs.add(JsonArray(listOf(JsonPrimitive(kind), JsonPrimitive(id))))
+        }
+        if (found[0] == "mdblist" || found[0] == "mdblist_external") {
+            val key = setting("mdblist_api_key").trim()
+            if (key.isEmpty()) throw IllegalStateException("MDBList lists need your MDBList API key (Settings › Accounts)")
+            val path = if (found[0] == "mdblist_external") "external/lists/${found[1]}/items/" else "lists/${found[1]}/items/"
+            val a = http.get("https://api.mdblist.com/$path?apikey=${enc(key)}&limit=100&unified=true")
+            if (!a.ok) return JsonArray(emptyList())
+            val data = parseJson(a.body)
+            val rows = if (data is JsonArray) data.objs else (data as? JsonObject)?.let { it["movies"].objs + it["shows"].objs }.orEmpty()
+            for (r in rows) {
+                val id = r["id"].int ?: r["tmdbid"].int ?: (r["ids"] as? JsonObject)?.get("tmdb").int
+                val kind = r["mediatype"].str.ifEmpty { r["type"].str }.ifEmpty { "movie" }
+                add(if (kind == "movie") "movie" else "tv", id)
+            }
+        } else if (found[0] == "trakt") {
+            if (traktId().isEmpty()) throw IllegalStateException("Trakt lists need your Trakt app ID (Settings › Accounts)")
+            val a = http.get(
+                "https://api.trakt.tv/users/${enc(found[1])}/lists/${enc(found[2])}/items?limit=100&page=1",
+                mapOf("trakt-api-version" to "2", "trakt-api-key" to traktId(), "Content-Type" to "application/json"),
+            )
+            if (!a.ok) return JsonArray(emptyList())
+            for (r in parseJson(a.body).objs) {
+                val type = r["type"].str
+                if (type != "movie" && type != "show") continue
+                add(if (type == "movie") "movie" else "tv", ((r[type] as? JsonObject)?.get("ids") as? JsonObject)?.get("tmdb").int)
+            }
+        }
+        return JsonArray(refs)
+    }
+
+    /** A list's own name for the row's title (custom_rows.list_name), or "" when it can't be read. */
+    fun listName(url: String): String {
+        val found = CustomRows.parseListUrl(url) ?: return ""
+        return runCatching {
+            when (found[0]) {
+                "tmdb" -> browse.tmdb.get("/list/${found[1]}", ttlMs = HOUR)?.get("name").str
+                "trakt" -> if (traktId().isEmpty()) "" else parseJson(http.get(
+                    "https://api.trakt.tv/users/${enc(found[1])}/lists/${enc(found[2])}",
+                    mapOf("trakt-api-version" to "2", "trakt-api-key" to traktId(), "Content-Type" to "application/json"),
+                ).takeIf { it.ok }?.body).let { (it as? JsonObject)?.get("name").str }
+                "mdblist" -> {
+                    val key = setting("mdblist_api_key").trim()
+                    if (key.isEmpty()) "" else parseJson(http.get("https://api.mdblist.com/lists/${found[1]}?apikey=${enc(key)}").takeIf { it.ok }?.body)
+                        .let { d -> ((d as? JsonArray)?.firstOrNull() ?: d) as? JsonObject }?.get("name").str
+                }
+                else -> ""
+            }.orEmpty()
+        }.getOrDefault("")
+    }
+
+    /** People for a made row (TMDb's search): (id, name, what they are known for). */
+    fun findPeople(text: String): List<Triple<Int, String, String>> =
+        browse.tmdb.searchPeople(text).mapNotNull { p -> p["id"].int?.let { Triple(it, p["name"].str, p["known_for_department"].str) } }.take(15)
+
+    /** Studios for a made row (TMDb's company search): (id, name, country). */
+    fun findStudios(text: String): List<Triple<Int, String, String>> =
+        browse.tmdb.get("/search/company", mapOf("query" to text), HOUR)?.get("results").objs
+            .mapNotNull { c -> c["id"].int?.let { Triple(it, c["name"].str, c["origin_country"].str) } }.take(20)
+
     companion object {
         const val TYPED = "Typed links"
         const val COLLECTIONS = "Collections"

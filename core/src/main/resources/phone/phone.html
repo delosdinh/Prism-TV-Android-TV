@@ -465,8 +465,10 @@ function filterAdd() {
   // (0.79.0) a menu per source (Built in, Collections, Nuvio, Stremio, Typed links) instead of one long list;
   // a search looks through all of them
   const q = $('#sheetSearch').value.toLowerCase();
-  // the app adds Prism TV's own rows, the collections' and the add-ons' (rows made from filters and groups of catalogues are not built yet)
-  const head = '';
+  // the app adds Prism TV's own rows, the collections', the add-ons' and rows made here (groups of catalogues and
+  // rows from Kodi add-ons are not in the app)
+  const head = `<button class="btn" id="makeOwn">Make Your Own Row</button>
+    <p class="note" style="margin:0 32px 6px">From filters (genre, streaming service, language, years), a person, a studio, or an MDBList, Trakt or TMDb list link.</p>`;
   const sources = [];
   state.addable.forEach(c => { const s = c.source || 'Built in'; if (!sources.includes(s)) sources.push(s); });
   if (!q && sources.length > 1 && !state.addSource) {
@@ -490,6 +492,7 @@ function filterAdd() {
       : '<p class="empty">Nothing to add.</p>');
   }
   const all = $('#allSources'); if (all) all.onclick = e => { e.stopPropagation(); state.addSource = null; filterAdd(); };
+  const own = $('#makeOwn'); if (own) own.onclick = builderSheet;
   $('#sheetBody').onclick = async e => {
     const menu = e.target.closest('[data-source]');
     if (menu) { state.addSource = menu.dataset.source; filterAdd(); return; }
@@ -534,6 +537,102 @@ function copyText(text) {
   return ok;
 }
 function closeSheet() { $('#sheet').classList.remove('open'); }
+
+// -- Make Your Own row -------------------------------------------------------
+async function builderSheet() {
+  state.b = {q: {type: 'filters', media: state.hub === 'tv' ? 'tv' : 'movie', sort: 'popular'}, name: '', shape: 'poster', data: {}, found: []};
+  openSheet('Make Your Own Row', '<div class="spin"></div>');
+  await drawBuilder();
+}
+async function builderData(media) {
+  const b = state.b;
+  if (!b.data[media]) b.data[media] = await api('builder?media=' + media);
+  return b.data[media];
+}
+function sel(id, label, options, value) {
+  return `<label class="field"><b>${label}</b><select id="${id}">${options.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(value == null ? '' : value) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+}
+async function drawBuilder() {
+  const b = state.b, q = b.q;
+  const kinds = [['filters', 'Filters'], ['person', 'Person'], ['studio', 'Studio'], ['list', 'List Link']];
+  let form = '';
+  if (q.type === 'filters') {
+    const d = await builderData(q.media);
+    form = sel('bMedia', 'Show', [['movie', 'Movies'], ['tv', 'Shows']], q.media) +
+      sel('bGenre', 'Genre', [['', 'Any']].concat(d.genres.map(g => [g.id, g.name])), q.genre) +
+      sel('bProvider', 'Streaming service', [['', 'Any']].concat(d.providers.map(p => [p.id, p.name])), q.provider) +
+      sel('bLang', 'Original language', [['', 'Any']].concat(d.languages), q.lang) +
+      sel('bDecade', 'Released', [['', 'Any time']].concat(d.decades.map(x => [x, 'The ' + x + 's'])), q.decade) +
+      sel('bRating', 'Rating (TMDb)', [['', 'Any']].concat(d.ratings.map(x => [x, x + ' and up'])), q.rating) +
+      sel('bSort', 'Order', d.sorts, q.sort);
+  } else if (q.type === 'person' || q.type === 'studio') {
+    const what = q.type === 'person' ? 'person' : 'studio';
+    form = `<label class="field"><b>${q.type === 'person' ? 'Person' : 'Studio'}</b>
+      ${q.id ? `<div class="pick"><div class="grow name">${esc(q.name)}</div><button class="ic" id="bClear">✕</button></div>` :
+      `<input class="plain" id="bFind" type="search" placeholder="Search for a ${what}" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div id="bFound"></div>`}</label>` +
+      (q.type === 'person' ? sel('bPMedia', 'Show', [['all', 'Movies and shows'], ['movie', 'Movies'], ['tv', 'Shows']], q.media || 'all')
+        : sel('bMedia', 'Show', [['movie', 'Movies'], ['tv', 'Shows']], q.media) + sel('bSort', 'Order', [['popular', 'Popular'], ['top', 'Top Rated'], ['new', 'Newest']], q.sort));
+  } else {
+    form = `<label class="field"><b>List link</b><small>An MDBList, Trakt or TMDb list, e.g. mdblist.com/lists/user/list. MDBList needs your MDBList key; Trakt needs your Trakt app ID.</small>
+      <input class="plain" id="bUrl" type="url" value="${esc(q.url || '')}" placeholder="https://mdblist.com/lists/…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>`;
+  }
+  $('#sheetBody').innerHTML = `<div class="seg" id="bKinds" style="margin:0 16px 12px">${kinds.map(([k, t]) => `<button data-kind="${k}" class="${k === q.type ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <div class="list">${form}</div>
+    <div class="list" style="margin-top:14px"><label class="field"><b>Name</b><input class="plain" id="bName" value="${esc(b.name)}" placeholder="${esc(b.auto || 'Made from your choices')}"></label>
+      ${sel('bShape', 'Cards', [['poster', 'Posters'], ['landscape', 'Wide cards']], b.shape)}</div>
+    <section class="row" style="margin-top:16px"><h3 id="bTitle">Preview</h3><div class="strip" id="bPreview"><p class="note" style="margin:0">Choose what the row shows.</p></div></section>
+    <button class="btn" id="bAdd">Add to ${esc(hub().name || 'Home')}</button>`;
+  $('#bKinds').onclick = e => { const k = e.target.closest('[data-kind]'); if (!k || k.dataset.kind === q.type) return;
+    b.q = {type: k.dataset.kind, media: k.dataset.kind === 'person' ? 'all' : (state.hub === 'tv' ? 'tv' : 'movie'), sort: 'popular'}; b.name = ''; drawBuilder(); };
+  const on = (id, fn) => { const el = $('#' + id); if (el) el.onchange = () => { fn(el); preview(); }; };
+  const pickName = (el, key) => { const o = el.options[el.selectedIndex]; if (el.value) { q[key] = +el.value || el.value; q[key + '_name'] = o.text; } else { delete q[key]; delete q[key + '_name']; } };
+  on('bMedia', el => { if (q.media !== el.value) { q.media = el.value; delete q.genre; delete q.genre_name; if (q.type === 'filters') drawBuilder(); } });
+  on('bPMedia', el => { q.media = el.value; });
+  on('bGenre', el => pickName(el, 'genre'));
+  on('bProvider', el => pickName(el, 'provider'));
+  on('bLang', el => { if (el.value) q.lang = el.value; else delete q.lang; });
+  on('bDecade', el => { if (el.value) q.decade = +el.value; else delete q.decade; });
+  on('bRating', el => { if (el.value) q.rating = +el.value; else delete q.rating; });
+  on('bSort', el => { q.sort = el.value; });
+  on('bShape', el => { b.shape = el.value; });
+  $('#bName').oninput = e => { b.name = e.target.value; };
+  const url = $('#bUrl');
+  if (url) url.oninput = () => { clearTimeout(b.t2); b.t2 = setTimeout(() => { q.url = url.value.trim(); delete q.name; preview(); }, 600); };
+  const clear = $('#bClear'); if (clear) clear.onclick = e => { e.preventDefault(); delete q.id; delete q.name; drawBuilder(); };
+  const find = $('#bFind');
+  if (find) find.oninput = () => { clearTimeout(b.t3); b.t3 = setTimeout(async () => {
+    const text = find.value.trim(); if (text.length < 2) { $('#bFound').innerHTML = ''; return; }
+    const res = await api((q.type === 'person' ? 'people' : 'studios') + '?q=' + encodeURIComponent(text));
+    b.found = res.results;
+    $('#bFound').innerHTML = res.results.map((r, i) => `<div class="pick" data-f="${i}"><div class="grow">${esc(r.name)} <span class="sub">${esc(r.sub)}</span></div><span style="color:var(--blue)">Choose</span></div>`).join('') || '<p class="sub">Nothing found.</p>';
+  }, 350); };
+  const found = $('#bFound');
+  if (found) found.onclick = e => { const f = e.target.closest('[data-f]'); if (!f) return; e.preventDefault();
+    const r = b.found[+f.dataset.f]; q.id = r.id; q.name = r.name; drawBuilder(); };
+  $('#bAdd').onclick = async () => {
+    if (!b.ok) { toast(q.type === 'list' ? 'Paste a list link first' : (q.type === 'filters' ? 'Wait for the preview' : 'Choose a ' + q.type + ' first')); return; }
+    state.hubs = (await api('add', {hub: state.hub, choice: {type: 'custom', q: b.ok, title: b.name.trim(), shape: b.shape}})).hubs;
+    toast(`Added “${b.name.trim() || b.auto}”`); closeSheet(); renderRows();
+  };
+  preview();
+}
+function preview() {
+  const b = state.b; clearTimeout(b.t1);
+  b.t1 = setTimeout(async () => {
+    const ask = JSON.stringify(b.q);
+    $('#bPreview').innerHTML = '<div class="spin" style="margin:20px"></div>';
+    let res;
+    try { res = await api('preview', {q: b.q}); } catch (err) { res = {items: [], error: err.message}; }
+    if (ask !== JSON.stringify(b.q) || !$('#bPreview')) return;
+    b.ok = res.q; b.auto = res.title;
+    if (res.q && res.q.type === 'list' && res.q.name) b.q.name = res.q.name;
+    $('#bTitle').textContent = res.title || 'Preview';
+    $('#bName').placeholder = res.title || 'Made from your choices';
+    $('#bPreview').innerHTML = res.items.length ? tiles('b:preview', res.items, true)
+      : `<p class="note" style="margin:0">${esc(res.error || (res.q ? 'Nothing matches these choices.' : 'Choose what the row shows.'))}</p>`;
+  }, 400);
+}
 
 async function renderSettings() {
   // (0.99.73, he: "The phone app settings doesn't seem to be 100% matching the new settings layout path") the TV's

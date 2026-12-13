@@ -87,6 +87,12 @@ interface PhoneTv {
 
     /** Rows from the collections and the person's add-ons, as Edit Home's Add a Row lists them (blocking, network). */
     fun rowChoices(): List<RowChoice> = emptyList()
+
+    /** Make Your Own's questions (genres, services, people, studios, a list's name): as the TV's builder asks them. */
+    val rowFinder: com.prismtv.tv.edit.RowFinder get() = object : com.prismtv.tv.edit.RowFinder {}
+
+    /** A made row's first titles, for the phone's preview (network; throws with words when a list needs a key). */
+    suspend fun madeRow(q: com.prismtv.core.browse.RowQuery): List<Title> = emptyList()
 }
 
 /**
@@ -129,12 +135,16 @@ class PhoneApi(
             "api/season" -> ok(season(r.q("tmdb").toIntOrNull() ?: 0, r.q("season").toIntOrNull() ?: 1))
             "api/live" -> ok(live(r.q("group")))
             "api/status" -> ok(obj("services" to emptyList<Any>(), "checked" to ""))
+            "api/builder" -> ok(builder(r.q("media")))
+            "api/people" -> ok(found(r.q("q"), people = true))
+            "api/studios" -> ok(found(r.q("q"), people = false))
             else -> PhoneAnswer.NOT_FOUND
         }
         val b = body(r)
         return when (r.route) {
             "api/type" -> ok(type(b))
             "api/rows" -> ok(edit(PhoneJson.rowsOp(layout(), b)))
+            "api/preview" -> ok(preview(b))
             "api/add" -> ok(edit(withContext(Dispatchers.IO) { PhoneJson.add(layout(), b) { runCatching { tv.rowChoices() }.getOrDefault(emptyList()) } }))
             "api/hub" -> ok(hubOn(b))
             "api/play" -> ok(play(b))
@@ -204,6 +214,43 @@ class PhoneApi(
             ?: runCatching { tv.feed().hub(hub).rows }.getOrDefault(emptyList()).also { rowsKept[hub] = now to it }
         val titles = rows.firstOrNull { it.spec.uid == spec.uid }?.titles.orEmpty()
         return obj("title" to spec.title, "items" to titles.take(40).map(PhoneJson::card))
+    }
+
+    // ------------------------------------------------------------------------------------ Make Your Own
+
+    /** The builder's choices for films or shows (phone._builder). */
+    private suspend fun builder(media: String): JsonObject = withContext(Dispatchers.IO) {
+        val kind = if (media == "tv") Kind.TV else Kind.MOVIE
+        val f = tv.rowFinder
+        obj(
+            "genres" to runCatching { f.genres(kind) }.getOrDefault(emptyList()).map { (id, name) -> obj("id" to id, "name" to name) },
+            "providers" to runCatching { f.providers(kind).take(40) }.getOrDefault(emptyList()).map { (id, name) -> obj("id" to id, "name" to name) },
+            "languages" to com.prismtv.core.browse.CustomRows.LANGUAGES.map { listOf(it.first, it.second) },
+            "decades" to com.prismtv.core.browse.CustomRows.DECADES,
+            "ratings" to com.prismtv.core.browse.CustomRows.RATINGS,
+            "sorts" to com.prismtv.core.browse.CustomRows.SORTS.map { listOf(it.first, it.second) },
+        )
+    }
+
+    private suspend fun found(text: String, people: Boolean): JsonObject = withContext(Dispatchers.IO) {
+        val t = text.trim()
+        val list = if (t.length < 2) emptyList() else runCatching { if (people) tv.rowFinder.people(t) else tv.rowFinder.studios(t) }.getOrDefault(emptyList())
+        obj("results" to list.map { (id, name, sub) -> obj("id" to id, "name" to name, "sub" to sub) })
+    }
+
+    /** A made row's name and first titles as the phone builds it (phone._preview); q back tidied, or null. */
+    private suspend fun preview(b: JsonObject): JsonObject {
+        var q = com.prismtv.core.browse.CustomRows.fromJson(b["q"]) ?: return obj("title" to "", "items" to emptyList<Any>(), "q" to null)
+        if (q.type == "list" && q.name.isEmpty()) q = q.copy(name = withContext(Dispatchers.IO) { runCatching { tv.rowFinder.listName(q.url) }.getOrDefault("") })
+        val title = com.prismtv.core.browse.CustomRows.describe(q)
+        val back = com.prismtv.core.browse.CustomRows.toJson(q)
+        return try {
+            obj("title" to title, "items" to tv.madeRow(q).take(20).map(PhoneJson::card), "q" to back)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            obj("title" to title, "items" to emptyList<Any>(), "q" to back, "error" to (e.message ?: "That row can’t be read right now"))
+        }
     }
 
     // ----------------------------------------------------------------------------------------- browsing

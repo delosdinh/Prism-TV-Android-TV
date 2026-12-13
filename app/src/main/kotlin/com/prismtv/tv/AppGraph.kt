@@ -76,6 +76,7 @@ import com.prismtv.tv.menu.PopMenuModel
 import com.prismtv.tv.menu.PopRow
 import com.prismtv.core.browse.Link
 import com.prismtv.core.net.str
+import com.prismtv.core.net.int
 import com.prismtv.tv.home.HomeArea
 import com.prismtv.tv.home.HomeModel
 import com.prismtv.tv.music.MusicModel
@@ -391,7 +392,25 @@ class AppGraph(
         },
         background = background,
         notice = { show(it) },
+        builder = com.prismtv.tv.edit.RowBuilder(
+            menu = { rows, heading, at -> pop.show(rows, heading = heading, at = at) },
+            ask = { keyboard.open(it) },
+            background = background,
+            notice = { show(it) },
+            finder = { rowFinder },
+        ),
     )
+
+    /** Make Your Own's questions to TMDb (genres, services, people, studios) and the lists' names. */
+    private val rowFinder: com.prismtv.tv.edit.RowFinder = object : com.prismtv.tv.edit.RowFinder {
+        override fun genres(kind: Kind) =
+            tmdb?.genres(kind)?.mapNotNull { g -> g["id"].int?.let { it to g["name"].str } }.orEmpty()
+        override fun providers(kind: Kind) =
+            tmdb?.providers(kind)?.mapNotNull { p -> p["provider_id"].int?.let { it to p["provider_name"].str } }.orEmpty()
+        override fun people(text: String) = sourceRows?.findPeople(text).orEmpty()
+        override fun studios(text: String) = sourceRows?.findStudios(text).orEmpty()
+        override fun listName(url: String) = sourceRows?.listName(url).orEmpty()
+    }
 
     fun openEditBar() {
         editHome.openBar()
@@ -945,6 +964,9 @@ class AppGraph(
         override fun settingsChanged() = this@AppGraph.settingsChanged()
 
         override val versionName get() = platform.versionName
+        override val rowFinder get() = this@AppGraph.rowFinder
+        override suspend fun madeRow(q: com.prismtv.core.browse.RowQuery): List<Title> =
+            if (sampleTitles) (0 until 12).map { SampleFeed.title(it) } else sourceRows?.custom(q).orEmpty()
         override fun rowChoices(): List<com.prismtv.core.browse.RowChoice> =
             if (sampleTitles) SampleFeed.rowChoices(true) + SampleFeed.rowChoices(false)
             else sourceRows?.let { runCatching { it.collectionChoices() }.getOrDefault(emptyList()) + runCatching { it.catalogChoices() }.getOrDefault(emptyList()) }.orEmpty()

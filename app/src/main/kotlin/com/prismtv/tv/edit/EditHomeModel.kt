@@ -42,6 +42,8 @@ class EditHomeModel(
     private val background: (suspend () -> Unit) -> Unit = {},
     /** A short note at the top of the screen. */
     private val notice: (String) -> Unit = {},
+    /** Make Your Own: the builder for a hub's new row, or for a made row ([RowSpec] given); null where there is none. */
+    private val builder: RowBuilder? = null,
 ) {
     val hubs = HomeLayout.HUBS
 
@@ -244,6 +246,9 @@ class EditHomeModel(
         val list = buildList {
             add(PopRow.of(if (row.hidden) "Show this row" else "Hide this row") { keep(HomeLayout.toggleHidden(layout, hub, at)) })
             others.forEach { s -> add(PopRow.of(HomeLayout.SHAPE_USE.getValue(s)) { keep(HomeLayout.setShape(layout, hub, at, s)) }) }
+            if (row.id == RowSpec.CUSTOM && builder != null) {
+                add(PopRow("Edit…", "tune") { builder.start(hub, row) { made -> keep(HomeLayout.replace(layout, hub, at, made)) } })
+            }
             add(PopRow.of("Move") { moving = at })
             add(PopRow("Remove from ${HomeLayout.HUB_NAMES[hub]}", "delete", red = true) {
                 keep(HomeLayout.remove(layout, hub, at))
@@ -257,9 +262,9 @@ class EditHomeModel(
     }
 
     /**
-     * Add a Row (the add-on's addrow.py, as lists): Built In, Collections and Your Add-ons; Your Add-ons asks which
-     * source first when the add-ons come from more than one (Nuvio, Stremio, typed links), as the add-on does.
-     * Make Your Own is not built yet.
+     * Add a Row (the add-on's addrow.py, as lists): Built In, Collections, Your Add-ons and Make Your Own; Your
+     * Add-ons asks which source first when the add-ons come from more than one (Nuvio, Stremio, typed links), as
+     * the add-on does.
      */
     private fun addRow() {
         val where = HomeLayout.HUB_NAMES[hub]
@@ -267,7 +272,18 @@ class EditHomeModel(
             PopRow("Built in", "view_carousel") { builtIn() },
             PopRow("Collections", "folder_open") { fromSources(true) },
             PopRow("Your add-ons", "extension") { fromSources(false) },
-        ), "Add a row to $where", 0)
+        ) + listOfNotNull(builder?.let { b -> PopRow("Make your own", "add_circle") { b.start(hub, null, ::addMade) } }), "Add a row to $where", 0)
+    }
+
+    /** A made row from the builder: added once (the same choices twice are one row). */
+    private fun addMade(row: RowSpec) {
+        if (rows.any { it.uid == row.uid }) {
+            notice("That row is already on ${HomeLayout.HUB_NAMES[hub]}")
+            return
+        }
+        keep(HomeLayout.addRow(layout, hub, row))
+        rowAt = rows.size - 1
+        area = EditArea.ROWS
     }
 
     private fun builtIn() {

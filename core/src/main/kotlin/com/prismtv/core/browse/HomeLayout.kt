@@ -43,6 +43,7 @@ object HomeLayout {
                 val o = e as? JsonObject ?: return@mapNotNull null
                 val id = (o["id"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
                 if (id == RowSpec.ADDON) return@mapNotNull addonRow(o)
+                if (id == RowSpec.CUSTOM) return@mapNotNull customRow(o)
                 if (id !in Rows.NAMES) return@mapNotNull null
                 val shape = Shape.entries.firstOrNull { it.name.equals((o["shape"] as? JsonPrimitive)?.contentOrNull, true) } ?: defaultShape(id)
                 RowSpec(id, shape, top10 = (o["top10"] as? JsonPrimitive)?.booleanOrNull == true && id in TOP10_OK,
@@ -78,6 +79,20 @@ object HomeLayout {
         )
     }
 
+    /** A row the person made, as rows.clean keeps it: its query tidied, its name and key; wide cards unless set. */
+    private fun customRow(o: JsonObject): RowSpec? {
+        val q = CustomRows.fromJson(o["q"]) ?: return null
+        val shape = Shape.entries.firstOrNull { it.name.equals((o["shape"] as? JsonPrimitive)?.contentOrNull, true) } ?: Shape.LANDSCAPE
+        return RowSpec(
+            RowSpec.CUSTOM, shape,
+            top10 = (o["top10"] as? JsonPrimitive)?.booleanOrNull == true,
+            hidden = (o["hidden"] as? JsonPrimitive)?.booleanOrNull == true,
+            name = (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { CustomRows.describe(q) }.take(80),
+            k = (o["k"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { CustomRows.keyOf(q) },
+            q = q,
+        )
+    }
+
     fun write(layout: Map<String, List<RowSpec>>): String = JsonObject(
         layout.mapValues { (_, rows) ->
             JsonArray(rows.map { r ->
@@ -93,6 +108,11 @@ object HomeLayout {
                         put("k", JsonPrimitive(r.k))
                         if (r.live == "random") put("live", JsonPrimitive("random")) else if (r.live == "true") put("live", JsonPrimitive(true))
                         if (r.srcName.isNotEmpty()) put("src_name", JsonPrimitive(r.srcName))
+                    }
+                    if (r.id == RowSpec.CUSTOM && r.q != null) {
+                        put("q", CustomRows.toJson(r.q))
+                        put("title", JsonPrimitive(r.name))
+                        put("k", JsonPrimitive(r.k))
                     }
                 })
             })
@@ -138,8 +158,19 @@ object HomeLayout {
         if (rows.none { it.uid == row.uid }) rows += row
     }
 
-    /** Rows that can show as a numbered Top 10: ranked lists, and add-on rows (not a collection's folders). */
-    fun canTop10(r: RowSpec) = r.id in TOP10_OK || (r.id == RowSpec.ADDON && !r.collection)
+    /** Rows that can show as a numbered Top 10: ranked lists, made rows, and add-on rows (not a collection's folders). */
+    fun canTop10(r: RowSpec) = r.id in TOP10_OK || r.id == RowSpec.CUSTOM || (r.id == RowSpec.ADDON && !r.collection)
+
+    /** A made row changed in the builder (its query, name, cards, Top 10), in its place. */
+    fun replace(layout: Map<String, List<RowSpec>>, hub: String, index: Int, row: RowSpec) = edit(layout, hub) { rows ->
+        if (index in rows.indices && rows.none { it !== rows[index] && it.uid == row.uid }) rows[index] = row.copy(hidden = rows[index].hidden)
+    }
+
+    /** An add-on's or a made row's own name (rows.rename). */
+    fun rename(layout: Map<String, List<RowSpec>>, hub: String, index: Int, title: String) = edit(layout, hub) { rows ->
+        val r = rows.getOrNull(index) ?: return@edit
+        if ((r.id == RowSpec.ADDON || r.id == RowSpec.CUSTOM) && title.isNotBlank()) rows[index] = r.copy(name = title.trim().take(80))
+    }
 
     fun reset(layout: Map<String, List<RowSpec>>, hub: String) = layout + (hub to Rows.DEFAULTS[hub].orEmpty())
 
