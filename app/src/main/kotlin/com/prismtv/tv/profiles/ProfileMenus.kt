@@ -22,6 +22,8 @@ class ProfileMenus(
     private val pop: PopMenuModel,
     private val type: (TextAsk) -> Unit,
     private val say: (String) -> Unit,
+    /** This profile's restrictions: leaving it, adding or changing profiles ask for its PIN while they are on. */
+    private val lock: ProfileLock? = null,
 ) {
     /** Changes whenever a profile does (a name, a picture, one added or removed), for what draws them. */
     var version by mutableIntStateOf(0)
@@ -52,19 +54,41 @@ class ProfileMenus(
     fun open(ask: Boolean = false) {
         val book = host.book
         val list = book.all
+        // (the add-on: "restricted profiles should get a lock too when trying to switch profile") the way out of a
+        // restricted profile asks for its PIN, and the row says so before it is pressed
+        val limited = lock?.limits?.active == true
         val rows = list.map { p ->
-            PopRow(p.shownName, note = if (p.id == book.activeId) "Current" else "", avatar = p.avatar) { switchTo(p) }
+            val note = when {
+                p.id == book.activeId -> "Current"
+                limited -> "Asks for this profile’s PIN"
+                else -> ""
+            }
+            PopRow(p.shownName, note = note, avatar = p.avatar) { switchTo(p) }
         }.toMutableList()
         if (!ask) {
-            rows += PopRow("Add a profile…", "person_add") { add() }
-            rows += PopRow("Change profiles…", "manage_accounts") { change() }
+            lock?.let { l ->
+                val (words, note) = l.menuWords
+                rows += PopRow(words, "visibility_off", note = note) { l.openMenu() }
+            }
+            rows += PopRow("Add a profile…", "person_add") { guarded { add() } }
+            rows += PopRow("Change profiles…", "manage_accounts") { guarded { change() } }
         }
         pop.show(rows, heading = if (ask) "Who’s watching?" else "Profile", at = list.indexOfFirst { it.id == book.activeId }.coerceAtLeast(0), wide = true)
+    }
+
+    /** [run] at once, or after this profile's PIN while it is restricted. */
+    private fun guarded(heading: String = "Profile PIN", run: () -> Unit) {
+        val l = lock
+        if (l != null && l.limits.active) l.pinThen(heading, run) else run()
     }
 
     private fun switchTo(p: Profile) {
         pop.close()
         if (p.id == host.book.activeId) return
+        guarded("PIN to leave this profile") { switchNow(p) }
+    }
+
+    private fun switchNow(p: Profile) {
         say("Switching to ${p.shownName}…")
         host.switchTo(p.id)
         version++
@@ -84,7 +108,7 @@ class ProfileMenus(
             val now = host.book.active.shownName
             pop.show(
                 listOf(
-                    PopRow("Switch to ${p.shownName}", avatar = p.avatar) { switchTo(p) },
+                    PopRow("Switch to ${p.shownName}", avatar = p.avatar) { pop.close(); switchNow(p) },
                     PopRow("Stay as $now", "check_circle") { pop.close() },
                 ),
                 heading = "${p.shownName} is ready",

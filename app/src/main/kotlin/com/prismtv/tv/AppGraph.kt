@@ -7,6 +7,9 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.Browse
 import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.SampleFeed
+import com.prismtv.core.profiles.Restrictions
+import com.prismtv.core.profiles.RestrictedFeed
+import com.prismtv.core.profiles.TitleCerts
 import com.prismtv.core.browse.StartUp
 import com.prismtv.core.browse.Tmdb
 import com.prismtv.core.browse.TmdbFeed
@@ -283,7 +286,15 @@ class AppGraph(
         SampleFeed.layoutText = { store[HomeLayout.ID] }
     }
 
-    private fun feed(): Feed = if (sampleTitles) SampleFeed else tmdbFeed ?: SampleFeed
+    private fun baseFeed(): Feed = if (sampleTitles) SampleFeed else tmdbFeed ?: SampleFeed
+
+    /** A title's age rating for a restricted profile: its own, else looked up once from its details and kept. */
+    private val certs by lazy { TitleCerts(web?.cache ?: com.prismtv.core.net.MemoryCache(), { t -> baseFeed().details(t) }, clockMs) }
+    private val siftedSample by lazy { RestrictedFeed(SampleFeed, { lock.limits }, certs) }
+    private val siftedTmdb by lazy { tmdbFeed?.let { RestrictedFeed(it, { lock.limits }, certs) } }
+
+    /** Home's titles, sifted for this profile's restrictions (as they are when it has none). */
+    private fun feed(): Feed = if (sampleTitles) siftedSample else siftedTmdb ?: siftedSample
 
     /** What Home's titles depend on: when it changes, Home loads them again. */
     private fun feedStamp(): String = (listOf(AndroidCatalogue.TMDB_KEY, AndroidCatalogue.TMDB_TOKEN) + FEED_SETTINGS).joinToString("|") { store[it] }
@@ -305,6 +316,7 @@ class AppGraph(
         playCard = ::playCard,
         playSpot = { playSpot(it) },
         watchedFilms = { watchData.watched().movies.values.mapNotNull { it.first.ids["tmdb"]?.toIntOrNull() }.toSet() },
+        hubHidden = { lock.limits.hubHidden(it) },
     )
 
     /** Search, from the bar's last tab. Back returns to Home. */
@@ -343,7 +355,7 @@ class AppGraph(
      * OK on a bar tab that is a page, not rows: Upcoming opens its calendar. The hubs not built yet in the app say so.
      * False for a tab with rows.
      */
-    private fun openPage(id: String): Boolean = when (id) {
+    private fun openPage(id: String): Boolean = if (!lock.page(id)) true else when (id) {
         "upcoming" -> {
             openUpcoming()
             true
@@ -369,6 +381,7 @@ class AppGraph(
     }
 
     fun openSearch() {
+        if (!lock.page("search")) return
         // Settings › Appearance › Keyboard in Search: ABC (the side keyboard) unless Android's keyboard is chosen
         search.sideMode = store[SIDE_KEYBOARD] != "qwerty"
         if (search.sideMode) readWords()
@@ -436,16 +449,21 @@ class AppGraph(
     }
 
     fun openEditBar() {
-        editHome.openBar()
-        screen = Screen.EDIT_HOME
+        lock.unlockThen {
+            editHome.openBar()
+            screen = Screen.EDIT_HOME
+        }
     }
 
     fun openEditHome(hub: String? = null) {
-        editHome.open(hub)
-        screen = Screen.EDIT_HOME
+        lock.unlockThen {
+            editHome.open(hub)
+            screen = Screen.EDIT_HOME
+        }
     }
 
     fun openUpcoming() {
+        if (!lock.page("upcoming")) return
         trail.clear()
         browseFrom = Screen.HOME
         upcoming.open()
@@ -571,6 +589,7 @@ class AppGraph(
     private val sportCache by lazy { com.prismtv.core.net.MemoryCache() }
 
     fun openSport() {
+        if (!lock.page("sports")) return
         livePreview.leave()
         sport.open()
         screen = Screen.SPORT
@@ -583,6 +602,7 @@ class AppGraph(
     }
 
     fun openLive() {
+        if (!lock.page("iptv")) return
         trail.clear()
         live.open()
         screen = Screen.LIVE
@@ -690,6 +710,7 @@ class AppGraph(
      * another, and the Xtream login. Only a link's host is ever shown.
      */
     fun liveSourcesMenu(at: Int = 0) {
+        if (!lock.unlocked) return lock.unlockThen { liveSourcesMenu(at) }
         val rows = ArrayList<PopRow>()
         val kinds = listOf(
             Triple(com.prismtv.core.live.LiveTv.LIVE_ADDONS, "My add-ons", liveAddonLinksSet()),
@@ -871,8 +892,23 @@ class AppGraph(
         return true
     }
 
-    /** OK on a card or More Info: a film's or a show's page (an episode opens its show's), a browse page or a person's. */
+    /**
+     * OK on a card or More Info: a film's or a show's page (an episode opens its show's), a browse page or a person's.
+     * In a profile with an age limit a title over it does not open, nor a person's page (it cannot be sifted yet).
+     */
     fun openTitle(t: Title) {
+        val limit = lock.limits.limit
+        if (limit != null && t.kind == Kind.PERSON) return show("Not in this profile")
+        if (limit != null && Restrictions.rated(t)) {
+            background {
+                if (Restrictions.allowed(t, certs.of(t), limit)) openTitleNow(t) else show("Not in this profile")
+            }
+            return
+        }
+        openTitleNow(t)
+    }
+
+    private fun openTitleNow(t: Title) {
         if (t.server != null) {
             // a server's card plays (the add-on's play_plex / play_server): it has no page
             playServer(t, fromStart = false)
@@ -1247,6 +1283,7 @@ class AppGraph(
 
     /** [withSwitch]: from the Control Centre (it turns the phone app on first, and offers Turn Off). */
     fun openPhone(withSwitch: Boolean) {
+        if (!lock.unlocked) return lock.unlockThen { openPhone(withSwitch) }
         if (withSwitch && !store.bool(com.prismtv.tv.phone.PhoneHost.SETTING)) store[com.prismtv.tv.phone.PhoneHost.SETTING] = "true"
         phoneHost.follow(shown, recheck = true)
         phoneFrom = if (screen == Screen.CONTROL_CENTRE) Screen.CONTROL_CENTRE else Screen.SETTINGS
@@ -1442,7 +1479,8 @@ class AppGraph(
 
     /** Who is watching: the box's profiles, each with its own settings, sign-ins and history. */
     val profileHost: com.prismtv.tv.profiles.ProfileHost = platform.profiles ?: com.prismtv.tv.profiles.MemoryProfiles()
-    val profiles = com.prismtv.tv.profiles.ProfileMenus(profileHost, store, pop, type = { keyboard.open(it) }, say = { show(it) })
+    val lock = com.prismtv.tv.profiles.ProfileLock(store, pop, type = { keyboard.open(it) }, say = { show(it) }, clockMs = clockMs, changed = { settingsChanged() })
+    val profiles = com.prismtv.tv.profiles.ProfileMenus(profileHost, store, pop, type = { keyboard.open(it) }, say = { show(it) }, lock = lock)
 
     /** Where the focused card is on the screen (the cards say as they are laid out), for its menu to open by it. */
     val cardSpot = CardSpot()
@@ -2364,8 +2402,10 @@ class AppGraph(
     }
 
     fun openAccounts() {
-        accounts.open()
-        screen = Screen.ACCOUNTS
+        lock.unlockThen {
+            accounts.open()
+            screen = Screen.ACCOUNTS
+        }
     }
 
     val cc = ControlCentreModel(
@@ -2619,8 +2659,11 @@ class AppGraph(
     }
 
     fun openSettings(tab: String? = null, steps: StepsKind? = null) {
-        settings.openAt(tab, steps)
-        screen = Screen.SETTINGS
+        // a restricted profile's settings open with its PIN (the add-on's kids.guard / gate)
+        lock.unlockThen {
+            settings.openAt(tab, steps)
+            screen = Screen.SETTINGS
+        }
     }
 
     fun goHome() {
@@ -2944,6 +2987,6 @@ class AppGraph(
         const val MAX_TRAIL = 24
 
         /** The settings that change Home's titles besides the key. */
-        val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count", HomeLayout.ID, "watched_display", "image_quality")
+        val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count", HomeLayout.ID, "watched_display", "image_quality", Restrictions.ID)
     }
 }

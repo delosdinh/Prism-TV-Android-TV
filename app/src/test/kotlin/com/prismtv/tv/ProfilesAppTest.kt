@@ -52,7 +52,7 @@ class ProfilesAppTest {
         graph.onKey(Nav.OK)
         assertTrue(graph.pop.isOpen)
         assertEquals("Profile", graph.pop.heading)
-        assertEquals(listOf("Main (Current)", "Add a profile…", "Change profiles…"), words())
+        assertEquals(listOf("Main (Current)", "Restrict this profile…", "Add a profile…", "Change profiles…"), words())
         assertEquals("", graph.pop.rows.first().avatar)
 
         // a new profile: its name, then it starts with this one's look but none of its sign-ins
@@ -128,5 +128,98 @@ class ProfilesAppTest {
         store.set("profile_ask", false)
         val third = AppGraph(store, platform, minutesNow = { 12 * 60 }, clockMs = { 1_000_000L })
         assertFalse(third.profiles.askAtStart())
+    }
+
+    @Test
+    fun aRestrictedProfileHidesWhatItShouldAndAsksForItsPin() {
+        host.book.add("Alex")
+        graph.profiles.open()
+        pick("Restrict this profile…")
+        pick("Set it up")
+        // the PIN, twice (four digits or more)
+        graph.keyboard.type("12")
+        graph.keyboard.submit()
+        assertEquals("The PIN needs at least 4 digits, and digits only", graph.notice)
+        graph.profiles.open()
+        pick("Restrict this profile…")
+        pick("Set it up")
+        graph.keyboard.type("2468")
+        graph.keyboard.submit()
+        graph.keyboard.type("2468")
+        graph.keyboard.submit()
+        assertEquals("Titles shown in this profile", graph.pop.heading)
+        pick("Older kids: also PG, TV-Y7, TV-PG")
+        assertEquals("Also hidden in this profile", graph.pop.heading)
+        // Music starts shown; ticked here, it goes too
+        pick("Music")
+        pick("Done")
+        val limits = graph.lock.limits
+        assertTrue(limits.active)
+        assertEquals(7, limits.maxAge)
+        assertTrue(limits.hides("search"))
+        assertTrue(limits.hides("music"))
+        assertFalse(limits.hides("photos"))
+        assertEquals("the PIN itself is kept nowhere", false, store[com.prismtv.core.profiles.Restrictions.ID].contains("2468"))
+        assertFalse(graph.home.hubs.any { it.id == "music" })
+
+        // pages it hides say so; a person's page and an unrated title do not open
+        graph.openSearch()
+        assertEquals(Screen.HOME, graph.screen)
+        assertEquals("Search is off in this profile", graph.notice)
+        graph.openUpcoming()
+        assertEquals(Screen.HOME, graph.screen)
+        graph.openTitle(com.prismtv.core.browse.Title(com.prismtv.core.browse.Kind.PERSON, 5, "Someone"))
+        assertEquals("Not in this profile", graph.notice)
+        assertEquals(Screen.HOME, graph.screen)
+
+        // settings: the PIN first; a wrong one keeps them shut, a right one opens them for ten minutes
+        graph.openSettings()
+        assertTrue(graph.keyboard.isOpen)
+        graph.keyboard.type("1111")
+        graph.keyboard.submit()
+        assertEquals("Wrong PIN", graph.notice)
+        assertEquals(Screen.HOME, graph.screen)
+        graph.openSettings()
+        graph.keyboard.type("2468")
+        graph.keyboard.submit()
+        assertEquals(Screen.SETTINGS, graph.screen)
+        graph.goHome()
+        graph.openSettings()
+        assertFalse(graph.keyboard.isOpen)
+        assertEquals(Screen.SETTINGS, graph.screen)
+        graph.goHome()
+
+        // leaving the profile asks for its PIN, and the row says so
+        graph.profiles.open()
+        assertEquals(listOf("Main (Current)", "Alex (Asks for this profile’s PIN)", "Restrictions: on… (Older kids · Asks for the PIN)", "Add a profile…", "Change profiles…"), words())
+        pick("Alex")
+        assertTrue(graph.keyboard.isOpen)
+        assertNull(host.switched)
+        graph.keyboard.type("2468")
+        graph.keyboard.submit()
+        assertEquals(host.book.all.last().id, host.switched)
+    }
+
+    @Test
+    fun restrictionsAreTurnedOffAndRemovedWithThePin() {
+        store.set(com.prismtv.core.profiles.Restrictions.ID, com.prismtv.core.profiles.Restrictions.write(
+            com.prismtv.core.profiles.Restrictions.withPin(com.prismtv.core.profiles.Limits(on = true, maxAge = 0), "0000"),
+        ))
+        graph.profiles.open()
+        pick("Restrictions: on…")
+        graph.keyboard.type("0000")
+        graph.keyboard.submit()
+        assertEquals("Restrictions", graph.pop.heading)
+        pick("Turn restrictions off")
+        assertFalse(graph.lock.limits.active)
+        assertTrue(graph.lock.limits.isSet)
+        graph.profiles.open()
+        pick("Restrictions: off…")
+        graph.keyboard.type("0000")
+        graph.keyboard.submit()
+        pick("Remove the restrictions and the PIN")
+        pick("Remove them")
+        assertFalse(graph.lock.limits.isSet)
+        assertEquals("", store[com.prismtv.core.profiles.Restrictions.ID])
     }
 }

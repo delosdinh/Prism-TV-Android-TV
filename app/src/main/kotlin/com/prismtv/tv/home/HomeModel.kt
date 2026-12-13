@@ -58,6 +58,8 @@ class HomeModel(
     private val playSpot: (Title) -> Unit = { openTitle(it) },
     /** The TMDb ids of the films watched (for Watched movies: Faded or Hidden); empty with no watch source. */
     private val watchedFilms: () -> Set<Int> = { emptySet() },
+    /** A hub this profile's restrictions take away (left off the bar). */
+    private val hubHidden: (String) -> Boolean = { false },
 ) {
     /** Settings › Home › Card titles: below (the default), on (the picture) or none. */
     var cardTitles by mutableStateOf("below")
@@ -97,7 +99,7 @@ class HomeModel(
     /** The hub bar: Watch Now, the hubs switched on in Settings › Home › Hubs and pages (the skin's order), Search. */
     val hubs: List<Hub>
         get() = listOf(Hub("watch", "Watch Now")) +
-            com.prismtv.core.browse.BarOrder.read(store[com.prismtv.core.browse.BarOrder.ID]).filter { store.bool("hub_$it") }
+            com.prismtv.core.browse.BarOrder.read(store[com.prismtv.core.browse.BarOrder.ID]).filter { store.bool("hub_$it") && !hubHidden(it) }
                 .map { Hub(it, com.prismtv.core.browse.BarOrder.NAMES.getValue(it)) } +
             Hub(SEARCH, "Search")
 
