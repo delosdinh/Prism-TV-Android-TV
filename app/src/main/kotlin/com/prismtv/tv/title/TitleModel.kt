@@ -423,11 +423,12 @@ class TitleModel(
         return true
     }
 
+    /** Left and Right: every row on the page goes round at its ends (Trung, 13 Dec 2026: "Most menus should be a rail"). */
     private fun along(way: Int) {
         if (part == TitlePart.BUTTONS) {
-            val to = buttonAt + way
-            if (to in buttons.indices) {
-                buttonAt = to
+            val n = buttons.size
+            if (n > 1) {
+                buttonAt = (buttonAt + way + n) % n
                 motion.moved(way.toFloat(), 0f)
             } else {
                 motion.bumped(way.toFloat(), 0f)
@@ -435,17 +436,17 @@ class TitleModel(
             return
         }
         val n = size(part)
-        val to = at(part) + way
-        if (part == TitlePart.FACTS || to !in 0 until n) {
+        if (part == TitlePart.FACTS || n < 2) {
             motion.bumped(way.toFloat(), 0f)
             return
         }
+        val to = (at(part) + way + n) % n
         at[part] = to
         val f = first(part)
         val shown = full(part)
         first[part] = when {
             to < f -> to
-            to > f + shown - 1 -> to - shown + 1
+            to > f + shown - 1 -> (to - shown + 1).coerceAtLeast(0)
             else -> f
         }
         motion.moved(way.toFloat(), 0f)

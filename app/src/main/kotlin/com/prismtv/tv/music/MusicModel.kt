@@ -242,7 +242,8 @@ class MusicModel(
         val at = cardAt[rowAt] ?: 0
         when (k) {
             Nav.LEFT -> if (at == 0) toRail() else moveCard(at - 1, row.items.size)
-            Nav.RIGHT -> if (at + 1 < row.items.size) moveCard(at + 1, row.items.size)
+            // Left at a row's start is the rail; Right at its end goes round to the first card
+            Nav.RIGHT -> if (at + 1 < row.items.size) moveCard(at + 1, row.items.size) else if (row.items.size > 1) moveCard(0, row.items.size)
             Nav.UP -> if (rowAt == 0) area = Area.SEARCH else moveRow(rowAt - 1)
             Nav.DOWN -> if (rowAt + 1 < rows.size) moveRow(rowAt + 1)
             Nav.OK -> openItem(row.items[at], row.items)
@@ -275,7 +276,8 @@ class MusicModel(
         val col = gridAt % GRID_COLS
         when (k) {
             Nav.LEFT -> if (col == 0) toRail() else moveGrid(gridAt - 1)
-            Nav.RIGHT -> if (col + 1 < GRID_COLS && gridAt + 1 < grid.size) moveGrid(gridAt + 1)
+            // a grid line goes round to its own first card (Left at the start is the rail)
+            Nav.RIGHT -> if (col + 1 < GRID_COLS && gridAt + 1 < grid.size) moveGrid(gridAt + 1) else if (col > 0) moveGrid(gridAt - col)
             Nav.UP -> if (gridAt < GRID_COLS) area = Area.SEARCH else moveGrid(gridAt - GRID_COLS)
             Nav.DOWN -> if (gridAt + GRID_COLS < grid.size) moveGrid(gridAt + GRID_COLS)
                 else if (gridAt / GRID_COLS < (grid.size - 1) / GRID_COLS) moveGrid(grid.size - 1)

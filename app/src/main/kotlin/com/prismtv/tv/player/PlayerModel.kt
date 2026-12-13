@@ -616,8 +616,9 @@ class PlayerModel(
             val list = buttons
             buttonAt = buttonAt.coerceIn(0, (list.size - 1).coerceAtLeast(0))
             when (k) {
-                Nav.LEFT -> buttonAt = (buttonAt - 1).coerceAtLeast(0)
-                Nav.RIGHT -> buttonAt = (buttonAt + 1).coerceAtMost(list.size - 1)
+                // the row of buttons goes round (Trung, 13 Dec 2026: "Most menus should be a rail")
+                Nav.LEFT -> buttonAt = if (list.isEmpty()) 0 else (buttonAt - 1 + list.size) % list.size
+                Nav.RIGHT -> buttonAt = if (list.isEmpty()) 0 else (buttonAt + 1) % list.size
                 Nav.OK -> list.getOrNull(buttonAt)?.let { press(it, e) }
                 // the bar: below the floating buttons, above the glass panel's row
                 Nav.DOWN -> if (durationMs > 0 && !panel) onBar = true

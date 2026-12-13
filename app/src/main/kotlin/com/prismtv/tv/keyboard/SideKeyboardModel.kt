@@ -332,6 +332,11 @@ class SideKeyboardModel(
         }
     }
 
+    /** The focus comes round from the results on the right: the first key of the row it left from. */
+    fun fromTheRight() {
+        if (row >= 0) col = 0
+    }
+
     /** Types [s] as keys would (a space is the space key): debug builds' `prism.type`. */
     fun typeKeys(s: String) {
         for (c in s) if (c == ' ') typing.space() else typing.type(c.toString())

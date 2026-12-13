@@ -116,21 +116,17 @@ class UpcomingModel(
     fun onKey(k: Nav): Boolean {
         val day = days.getOrNull(at)
         when (k) {
-            Nav.LEFT -> if (at > 0) {
-                at--
-                slot = UpcomingCalendar.moved(slot, 0, days[at])
-                scroll()
-                motion.moved(-1f, 0f)
-            } else {
-                motion.bumped(-1f, 0f)
-            }
-            Nav.RIGHT -> if (at < days.size - 1) {
-                at++
-                slot = UpcomingCalendar.moved(slot, 0, days[at])
-                scroll()
-                motion.moved(1f, 0f)
-            } else {
-                motion.bumped(1f, 0f)
+            // the days go round at their ends (Trung, 13 Dec 2026: "Most menus should be a rail")
+            Nav.LEFT, Nav.RIGHT -> {
+                val way = if (k == Nav.LEFT) -1 else 1
+                if (days.size > 1) {
+                    at = (at + way + days.size) % days.size
+                    slot = UpcomingCalendar.moved(slot, 0, days[at])
+                    scroll()
+                    motion.moved(way.toFloat(), 0f)
+                } else {
+                    motion.bumped(way.toFloat(), 0f)
+                }
             }
             Nav.UP, Nav.DOWN -> if (day != null) {
                 val step = if (k == Nav.UP) -1 else 1

@@ -247,7 +247,11 @@ class PartyModelTest {
         assertFalse(events.drop(4).contains("seeked"))
         // the Watch Party button: last in the row, "Start a Watch Party" until a party is on
         player.onKey(Nav.UP)
-        repeat(12) { player.onKey(Nav.RIGHT) }
+        var guard = 0
+        while (player.hint != "Start a Watch Party" && guard++ < 20) player.onKey(Nav.RIGHT)
+        assertEquals("Start a Watch Party", player.hint)
+        player.onKey(Nav.RIGHT)         // the row goes round
+        player.onKey(Nav.LEFT)
         assertEquals("Start a Watch Party", player.hint)
         partyOn = "2 watching: Mia, Alex"
         assertEquals("Watch Party  ·  2 watching: Mia, Alex", player.hint)

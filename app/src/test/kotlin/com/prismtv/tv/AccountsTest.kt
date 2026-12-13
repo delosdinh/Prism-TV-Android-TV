@@ -62,7 +62,9 @@ class AccountsTest {
         assertEquals(3, model.at)
         keys(Nav.DOWN, Nav.DOWN, Nav.DOWN)
         assertEquals(11, model.at)
-        keys(Nav.RIGHT)
+        keys(Nav.RIGHT)                 // the row goes round to its first card
+        assertEquals(8, model.at)
+        keys(Nav.LEFT)
         assertEquals(11, model.at)
         keys(Nav.BACK)
         assertEquals(1, closed)

@@ -94,7 +94,13 @@ class HomeModelTest {
         assertNull(model.loaded)
         load()
         assertEquals(SampleFeed.title(3).title, model.spotTitle?.title)
-        repeat(model.hubs.size) { keys(Nav.RIGHT) }
+        repeat(model.hubs.size - 1) { keys(Nav.RIGHT) }
+        assertEquals(HomeArea.CAPSULE, model.area)
+        // the bar is a rail: Right on the capsule goes round to the first tab, Left there back to the capsule
+        keys(Nav.RIGHT)
+        assertEquals(HomeArea.BAR, model.area)
+        assertEquals(0, model.barAt)
+        keys(Nav.LEFT)
         assertEquals(HomeArea.CAPSULE, model.area)
         keys(Nav.LEFT)
         assertEquals(HomeModel.SEARCH, model.hubs[model.barAt].id)

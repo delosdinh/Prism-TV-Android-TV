@@ -40,7 +40,8 @@ class TitleAccountsTest {
 
     private fun press(b: TitleButton, vararg then: Nav) {
         model.onKey(Nav.UP)
-        repeat(12) { model.onKey(Nav.LEFT) }
+        var guard = 0
+        while (model.buttonAt != 0 && guard++ < 20) model.onKey(Nav.LEFT)
         repeat(model.buttons.indexOf(b)) { model.onKey(Nav.RIGHT) }
         model.onKey(Nav.OK)
         then.forEach { model.onKey(it) }

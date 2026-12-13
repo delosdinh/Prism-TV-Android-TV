@@ -126,8 +126,9 @@ class EditHomeModel(
 
     private fun onTabs(k: Nav) {
         when (k) {
+            // the tabs go round (Trung, 13 Dec 2026: "Most menus should be a rail")
             Nav.LEFT, Nav.RIGHT -> {
-                val to = hubAt + if (k == Nav.LEFT) -1 else 1
+                val to = if (hubs.size > 1) (hubAt + (if (k == Nav.LEFT) -1 else 1) + hubs.size) % hubs.size else -1
                 if (to in hubs.indices) {
                     hubAt = to
                     rowAt = 0
@@ -173,6 +174,10 @@ class EditHomeModel(
         when (k) {
             Nav.LEFT -> if (buttonAt > 0) {
                 buttonAt--
+                motion.moved(-1f, 0f)
+            } else if (count > 0) {
+                // round to the list on the far right (Trung, 13 Dec 2026: "Most menus should be a rail")
+                area = EditArea.ROWS
                 motion.moved(-1f, 0f)
             } else {
                 motion.bumped(-1f, 0f)

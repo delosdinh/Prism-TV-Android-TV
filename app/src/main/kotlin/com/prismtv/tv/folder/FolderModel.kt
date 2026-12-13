@@ -136,8 +136,9 @@ class FolderModel(
     fun onKey(k: Nav): Boolean {
         if (onTabs) {
             when (k) {
+                // the tabs and the row go round at their ends (Trung, 13 Dec 2026: "Most menus should be a rail")
                 Nav.LEFT, Nav.RIGHT -> {
-                    val to = tabAt + if (k == Nav.LEFT) -1 else 1
+                    val to = if (tabs.size > 1) (tabAt + (if (k == Nav.LEFT) -1 else 1) + tabs.size) % tabs.size else -1
                     if (to in tabs.indices) {
                         tabAt = to
                         at = 0
@@ -160,12 +161,13 @@ class FolderModel(
         when (k) {
             Nav.LEFT, Nav.RIGHT -> {
                 val way = if (k == Nav.LEFT) -1 else 1
-                val to = at + way
+                // round the ends once the whole list is in (a page still to come: Right at the end waits for it)
+                val to = if (tabAt in ended && shown.size > 1) (at + way + shown.size) % shown.size else at + way
                 if (to in shown.indices) {
                     at = to
                     first = when {
                         to < first -> to
-                        to > first + FULL - 1 -> to - FULL + 1
+                        to > first + FULL - 1 -> (to - FULL + 1).coerceAtLeast(0)
                         else -> first
                     }
                     if (to >= shown.size - 6) wanted++

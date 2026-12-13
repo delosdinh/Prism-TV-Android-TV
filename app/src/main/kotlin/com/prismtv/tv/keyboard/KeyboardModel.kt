@@ -129,19 +129,16 @@ class KeyboardModel(private val motion: FocusMotion) {
         }
         val keys = rows[row]
         when (k) {
-            Nav.LEFT -> if (col > 0) {
-                col--
-                aim = middle(row, col)
-                motion.moved(-1f, 0f)
-            } else {
-                motion.bumped(-1f, 0f)
-            }
-            Nav.RIGHT -> if (col < keys.size - 1) {
-                col++
-                aim = middle(row, col)
-                motion.moved(1f, 0f)
-            } else {
-                motion.bumped(1f, 0f)
+            // each row of keys goes round (Trung, 13 Dec 2026: "Most menus should be a rail")
+            Nav.LEFT, Nav.RIGHT -> {
+                val way = if (k == Nav.LEFT) -1 else 1
+                if (keys.size > 1) {
+                    col = (col + way + keys.size) % keys.size
+                    aim = middle(row, col)
+                    motion.moved(way.toFloat(), 0f)
+                } else {
+                    motion.bumped(way.toFloat(), 0f)
+                }
             }
             Nav.UP, Nav.DOWN -> {
                 val to = row + if (k == Nav.UP) -1 else 1

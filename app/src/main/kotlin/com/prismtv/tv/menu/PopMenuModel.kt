@@ -82,17 +82,15 @@ class PopMenuModel(private val motion: FocusMotion) {
 
     fun onKey(k: Nav): Boolean {
         when (k) {
-            Nav.UP -> if (at > 0) {
-                at--
-                motion.moved(0f, -1f)
-            } else {
-                motion.bumped(0f, -1f)
-            }
-            Nav.DOWN -> if (at < rows.size - 1) {
-                at++
-                motion.moved(0f, 1f)
-            } else {
-                motion.bumped(0f, 1f)
+            // the list goes round (Trung, 13 Dec 2026: "Most menus should be a rail"; the skin's lists do)
+            Nav.UP, Nav.DOWN -> {
+                val way = if (k == Nav.UP) -1 else 1
+                if (rows.size > 1) {
+                    at = (at + way + rows.size) % rows.size
+                    motion.moved(0f, way.toFloat())
+                } else {
+                    motion.bumped(0f, way.toFloat())
+                }
             }
             Nav.OK -> rows.getOrNull(at)?.let { r ->
                 close()

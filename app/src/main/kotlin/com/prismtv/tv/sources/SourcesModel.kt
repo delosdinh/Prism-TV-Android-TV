@@ -238,8 +238,9 @@ class SourcesModel(
 
     private fun tabsKey(k: Nav) {
         when (k) {
+            // the tabs go round (Trung, 13 Dec 2026: "Most menus should be a rail")
             Nav.LEFT, Nav.RIGHT -> {
-                val to = tabAt + if (k == Nav.LEFT) -1 else 1
+                val to = if (tabs.size > 1) (tabAt + (if (k == Nav.LEFT) -1 else 1) + tabs.size) % tabs.size else -1
                 if (to in tabs.indices) {
                     tabAt = to
                     at = 0

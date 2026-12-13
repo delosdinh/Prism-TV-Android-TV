@@ -238,11 +238,13 @@ class HomeModel(
     private fun bar(k: Nav) {
         val n = hubs.size
         when (k) {
+            // the bar is a rail (Trung, 13 Dec 2026): Left on the first tab goes round to the capsule at the far right
             Nav.LEFT -> if (barAt > 0) {
                 focusTab(barAt - 1)
                 motion.moved(-1f, 0f)
             } else {
-                motion.bumped(-1f, 0f)
+                area = HomeArea.CAPSULE
+                motion.moved(-1f, 0f)
             }
             Nav.RIGHT -> if (barAt < n - 1) {
                 focusTab(barAt + 1)
@@ -265,7 +267,14 @@ class HomeModel(
                 barAtRaw = hubs.size - 1
                 motion.moved(-1f, 0f)
             }
-            Nav.RIGHT -> motion.bumped(1f, 0f)
+            // ...and Right on the capsule round to the first tab
+            Nav.RIGHT -> if (hubs.isNotEmpty()) {
+                area = HomeArea.BAR
+                focusTab(0)
+                motion.moved(1f, 0f)
+            } else {
+                motion.bumped(1f, 0f)
+            }
             Nav.DOWN -> down()
             Nav.OK -> capsule()
             else -> Unit
@@ -313,16 +322,18 @@ class HomeModel(
         val row = rows.getOrNull(rowAt) ?: return
         val at = cardAt(rowAt)
         when (k) {
+            // a row goes round at its ends (the skin's 0.99.19, his word: no stop and no bump there)
             Nav.LEFT, Nav.RIGHT -> {
                 val way = if (k == Nav.LEFT) -1 else 1
-                val to = at + way
-                if (to in row.titles.indices) {
+                val n = row.titles.size
+                if (n > 1) {
+                    val to = (at + way + n) % n
                     cardAts[rowKey(rowAt)] = to
                     val full = FULL.getValue(row.spec.shape)
                     val first = firstAt(rowAt)
                     firsts[rowKey(rowAt)] = when {
                         to < first -> to
-                        to > first + full - 1 -> to - full + 1
+                        to > first + full - 1 -> (to - full + 1).coerceAtLeast(0)
                         else -> first
                     }
                     turnWay = way

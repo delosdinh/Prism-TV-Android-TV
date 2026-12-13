@@ -194,7 +194,10 @@ class SearchModel(
                 at++
                 motion.moved(1f, 0f)
             } else {
-                motion.bumped(1f, 0f)
+                // every edge wraps (the skin's side keyboard): past the last result, round to the keys' first column
+                inResults = false
+                side.fromTheRight()
+                motion.moved(1f, 0f)
             }
             Nav.UP -> if (at >= GRID) {
                 at -= GRID
@@ -295,12 +298,13 @@ class SearchModel(
         when (k) {
             Nav.LEFT, Nav.RIGHT -> {
                 val way = if (k == Nav.LEFT) -1 else 1
-                val to = at + way
+                // the row of results goes round at its ends
+                val to = if (results.size > 1) (at + way + results.size) % results.size else at + way
                 if (to in results.indices) {
                     at = to
                     first = when {
                         to < first -> to
-                        to > first + FULL - 1 -> to - FULL + 1
+                        to > first + FULL - 1 -> (to - FULL + 1).coerceAtLeast(0)
                         else -> first
                     }
                     motion.moved(way.toFloat(), 0f)

@@ -1535,11 +1535,11 @@ class AppGraph(
     private fun videoUp(): Boolean = screen == Screen.PLAYER || screen == Screen.YOUTUBE || (screen == Screen.PARTY && player.item != null)
 
     /** What is on the screen: a different one after a key is a page or a layer that opened or closed. */
-    private fun surface(): List<Any?> = listOf(screen, pop.isOpen, keyboard.isOpen, offer != null, settings.onSections, search.sideMode && search.side.accents != null)
+    private fun surface(): List<Any?> = listOf(screen, pop.isOpen, keyboard.isOpen, offer != null, settings.onSections, settings.stack.size, search.sideMode && search.side.accents != null)
 
     /** Where the focus is on screens whose models tell [motion] nothing (a change after an arrow is a move). */
     private fun focusSig(): List<Any?> = when (screen) {
-        Screen.SETTINGS -> listOf(settings.tab, settings.onSections, settings.listAt, settings.stepAt)
+        Screen.SETTINGS -> listOf(settings.tab, settings.onSections, settings.rowFocus(), settings.listAt, settings.stepAt)
         Screen.MUSIC -> with(music.page) { listOf(area, railAt, rowAt, cardAt[rowAt], gridAt) }
         Screen.ALBUM -> with(music.album) { listOf(focus, at) }
         Screen.NOW_PLAYING -> with(music.nowPlaying) { listOf(mode, focus, listAt) }

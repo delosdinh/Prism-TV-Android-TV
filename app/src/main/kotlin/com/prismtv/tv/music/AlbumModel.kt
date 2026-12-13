@@ -103,8 +103,9 @@ class AlbumModel(
                 else -> Unit
             }
             else -> when (k) {
-                Nav.LEFT -> focus = when (focus) { Focus.MORE -> Focus.SHUFFLE; else -> Focus.PLAY }
-                Nav.RIGHT -> focus = when (focus) { Focus.PLAY -> Focus.SHUFFLE; else -> Focus.MORE }
+                // the buttons go round (Trung, 13 Dec 2026: "Most menus should be a rail")
+                Nav.LEFT -> focus = when (focus) { Focus.MORE -> Focus.SHUFFLE; Focus.SHUFFLE -> Focus.PLAY; else -> Focus.MORE }
+                Nav.RIGHT -> focus = when (focus) { Focus.PLAY -> Focus.SHUFFLE; Focus.SHUFFLE -> Focus.MORE; else -> Focus.PLAY }
                 Nav.DOWN -> if (tracks.isNotEmpty()) focus = Focus.TRACKS
                 Nav.OK -> if (tracks.isNotEmpty()) when (focus) {
                     Focus.PLAY -> playSongs(tracks, 0, false)

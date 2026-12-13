@@ -185,14 +185,22 @@ class AccountsModel(
                 at + COLS < SERVICES.size -> move(at + COLS, 0f, 1f)
                 else -> motion.bumped(0f, 1f)
             }
+            // every row goes round at its ends (Trung, 13 Dec 2026: "Most menus should be a rail")
             Nav.LEFT -> when {
                 at == ALL -> move(SYNC, -1f, 0f)
+                at == SYNC -> move(ALL, -1f, 0f)
                 at > 0 && at % COLS != 0 -> move(at - 1, -1f, 0f)
+                at >= 0 -> {
+                    val end = minOf(at + COLS - 1, SERVICES.size - 1)
+                    if (end != at) move(end, -1f, 0f) else motion.bumped(-1f, 0f)
+                }
                 else -> motion.bumped(-1f, 0f)
             }
             Nav.RIGHT -> when {
                 at == SYNC -> move(ALL, 1f, 0f)
+                at == ALL -> move(SYNC, 1f, 0f)
                 at >= 0 && at % COLS != COLS - 1 && at + 1 < SERVICES.size -> move(at + 1, 1f, 0f)
+                at >= 0 && at - at % COLS != at -> move(at - at % COLS, 1f, 0f)
                 else -> motion.bumped(1f, 0f)
             }
             Nav.OK -> activate()

@@ -112,8 +112,9 @@ class NowPlayingModel(
                 else -> Unit
             }
             in transport -> when (k) {
-                Nav.LEFT -> focus = transport[maxOf(0, transport.indexOf(focus) - 1)]
-                Nav.RIGHT -> focus = transport[minOf(2, transport.indexOf(focus) + 1)]
+                // each row of buttons goes round (Trung, 13 Dec 2026: "Most menus should be a rail")
+                Nav.LEFT -> focus = transport[(transport.indexOf(focus) + transport.size - 1) % transport.size]
+                Nav.RIGHT -> focus = transport[(transport.indexOf(focus) + 1) % transport.size]
                 Nav.UP -> focus = Focus.MORE
                 Nav.DOWN -> focus = Focus.LYRICS
                 Nav.OK -> when (focus) {
@@ -124,8 +125,8 @@ class NowPlayingModel(
                 else -> Unit
             }
             in bottom -> when (k) {
-                Nav.LEFT -> focus = bottom[maxOf(0, bottom.indexOf(focus) - 1)]
-                Nav.RIGHT -> focus = bottom[minOf(2, bottom.indexOf(focus) + 1)]
+                Nav.LEFT -> focus = bottom[(bottom.indexOf(focus) + bottom.size - 1) % bottom.size]
+                Nav.RIGHT -> focus = bottom[(bottom.indexOf(focus) + 1) % bottom.size]
                 Nav.UP -> focus = above()
                 Nav.OK -> when (focus) {
                     Focus.LYRICS -> switchTo(if (mode == "lyrics") "" else "lyrics")
@@ -138,8 +139,8 @@ class NowPlayingModel(
                 else -> Unit
             }
             in toggles -> when (k) {
-                Nav.LEFT -> focus = toggles[maxOf(0, toggles.indexOf(focus) - 1)]
-                Nav.RIGHT -> focus = toggles[minOf(2, toggles.indexOf(focus) + 1)]
+                Nav.LEFT -> focus = toggles[(toggles.indexOf(focus) + toggles.size - 1) % toggles.size]
+                Nav.RIGHT -> focus = toggles[(toggles.indexOf(focus) + 1) % toggles.size]
                 Nav.UP -> focus = Focus.MORE
                 Nav.DOWN -> focus = if (player.queue.upNext.isNotEmpty()) Focus.LIST else Focus.QUEUE
                 Nav.OK -> when (focus) {

@@ -19,7 +19,9 @@ class PopMenuTest {
         pop.show(listOf(PopRow.of("Play") { ran += "play" }, PopRow.of("Rate…") { pop.show(listOf(PopRow("10 · Masterpiece") { ran += "10" }), heading = "Rate") }))
         assertTrue(pop.isOpen)
         pop.onKey(Nav.DOWN)
-        pop.onKey(Nav.DOWN)      // the last row: stays
+        pop.onKey(Nav.DOWN)      // past the last row: round to the first
+        assertEquals(0, pop.at)
+        pop.onKey(Nav.UP)        // and Up on the first goes round to the last
         assertEquals(1, pop.at)
         pop.onKey(Nav.OK)
         assertTrue(pop.isOpen)   // the rating list, opened by the row
