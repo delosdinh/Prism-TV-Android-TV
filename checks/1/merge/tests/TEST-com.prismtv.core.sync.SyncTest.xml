@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sync.SyncTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-13T12:27:02.892Z" hostname="ip-10-0-130-211" time="0.064">
+<testsuite name="com.prismtv.core.sync.SyncTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-13T13:19:44.440Z" hostname="runnervm5g69j" time="0.115">
   <properties/>
-  <testcase name="theBoxsOwnPlacesCountWithNoAccount" classname="com.prismtv.core.sync.SyncTest" time="0.008"/>
-  <testcase name="traktPlacesAndHistory" classname="com.prismtv.core.sync.SyncTest" time="0.002"/>
-  <testcase name="playTargetsMarksAndHiddenCards" classname="com.prismtv.core.sync.SyncTest" time="0.013"/>
-  <testcase name="nuvioPlacesHistoryAndItsWaysOfNamingEpisodes" classname="com.prismtv.core.sync.SyncTest" time="0.007"/>
-  <testcase name="rowsFollowTheMainSourceAndThisBox" classname="com.prismtv.core.sync.SyncTest" time="0.02"/>
-  <testcase name="combinedReadsEveryAccountAndSurvivesOneFailing" classname="com.prismtv.core.sync.SyncTest" time="0.01"/>
-  <testcase name="watchedFieldFollowsASeriesThatGainedEpisodesAndSurvivesDamage" classname="com.prismtv.core.sync.SyncTest" time="0.002"/>
-  <testcase name="combinedKeepsEachTitleOnceWithItsLatestPosition" classname="com.prismtv.core.sync.SyncTest" time="0.0"/>
+  <testcase name="theBoxsOwnPlacesCountWithNoAccount" classname="com.prismtv.core.sync.SyncTest" time="0.022"/>
+  <testcase name="traktPlacesAndHistory" classname="com.prismtv.core.sync.SyncTest" time="0.006"/>
+  <testcase name="playTargetsMarksAndHiddenCards" classname="com.prismtv.core.sync.SyncTest" time="0.027"/>
+  <testcase name="nuvioPlacesHistoryAndItsWaysOfNamingEpisodes" classname="com.prismtv.core.sync.SyncTest" time="0.016"/>
+  <testcase name="rowsFollowTheMainSourceAndThisBox" classname="com.prismtv.core.sync.SyncTest" time="0.031"/>
+  <testcase name="combinedReadsEveryAccountAndSurvivesOneFailing" classname="com.prismtv.core.sync.SyncTest" time="0.007"/>
+  <testcase name="watchedFieldFollowsASeriesThatGainedEpisodesAndSurvivesDamage" classname="com.prismtv.core.sync.SyncTest" time="0.001"/>
+  <testcase name="combinedKeepsEachTitleOnceWithItsLatestPosition" classname="com.prismtv.core.sync.SyncTest" time="0.001"/>
   <testcase name="watchedFieldReadsStremiosOwnExamples" classname="com.prismtv.core.sync.SyncTest" time="0.0"/>
   <testcase name="combinedHistoryIsTheUnionWithLatestDatesAndDropsFinishedPositions" classname="com.prismtv.core.sync.SyncTest" time="0.001"/>
   <testcase name="theNuvioProfileChosenIsTheOneAskedFor" classname="com.prismtv.core.sync.SyncTest" time="0.001"/>

@@ -175,13 +175,13 @@ testCore = "1.6.1"
    However, you may simply not be aware that a more recent version is
    available, and that is what this lint check helps find.
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:370: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:381: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                  ~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:371: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:382: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
                                                        ~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:371: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:382: Error: ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=androidx.core with prefix androidx from groupId=PrismTV) [RestrictedApi]
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
                                                                         ~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/launcher/TvCardsAndroid.kt:59: Error: BaseProgram.getId can only be called from within the same library (androidx.tvprovider:tvprovider) [RestrictedApi]
@@ -327,9 +327,9 @@ internal fun spotOf(focused: Boolean, high: Dp): Modifier {
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/Behind.kt:28: Warning: Optional Modifier parameter should have a default value of Modifier [ModifierParameter from androidx.compose.ui]
     modifier: Modifier = Modifier.fillMaxSize(),
     ~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:377: Warning: Modifier parameter should be the first optional parameter [ModifierParameter from androidx.compose.ui]
-private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVector? = null, style: String = "text", modifier: Modifier = Modifier) {
-                                                                                                                      ~~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:426: Warning: Modifier parameter should be the first optional parameter [ModifierParameter from androidx.compose.ui]
+    title: String?, focused: Boolean, active: Boolean, icon: ImageVector? = null, style: String = "text", modifier: Modifier = Modifier,
+                                                                                                          ~~~~~~~~
 
    Explanation for issues of type "ModifierParameter":
    The first (or only) Modifier parameter in a Composable function should
@@ -431,10 +431,10 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVe
    where the version qualifier is less than or equal to the minSdkVersion,
    where the contents should be merged into the best folder.
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/ControlCentreScreen.kt:139: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/ControlCentreScreen.kt:176: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
     var minute by remember { mutableStateOf(0) }
                              ~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:297: Information: Prefer mutableFloatStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:309: Information: Prefer mutableFloatStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
     var tabX by remember { mutableStateOf(-1f) }
                            ~~~~~~~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/Pictures.kt:107: Information: Prefer mutableIntStateOf instead of mutableStateOf [AutoboxingStateCreation from androidx.compose.runtime]
@@ -477,6 +477,9 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVe
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/AlbumScreen.kt:92: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(y = scroll)) {
                      ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/ControlCentreScreen.kt:414: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+    Lit(focused, Modifier.offset(CC_X - slide, y).size(CC_W, NOTE_H), RoundedCornerShape(18.dp), dim) { f ->
+                          ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/FolderScreen.kt:128: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
                                 ~~~~~~
@@ -486,12 +489,15 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVe
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeRows.kt:120: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                     Modifier.offset(x = size.step * i + shift), size, captions, titles,
                              ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:183: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:193: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                     Hero(title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0, plot = !model.hidePlot)
                                                       ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:278: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:290: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         modifier = Modifier.fillMaxSize().offset(y = top),
                                           ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/HomeScreen.kt:515: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+    Box(Modifier.fillMaxSize().offset(x = shift).alpha(shown)) {
+                               ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/LiveScreen.kt:115: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Categories(model, Modifier.offset(x = FOLD_CATS * fold).alpha(1f - fold))
                                    ~~~~~~
@@ -601,16 +607,16 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVe
 
    https://developer.android.com/guide/practices/screens_support.html
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:472: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:493: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
                 override fun putStrings(key: String, value: Set<String>) = sp.edit().putStringSet(key, value).apply()
                                                                            ~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:474: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:495: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
                 override fun putString(key: String, value: String) = sp.edit().putString(key, value).apply()
                                                                      ~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:489: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:510: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
             val web = android.net.Uri.parse("https://www.youtube.com/watch?v=$key")
                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:491: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:512: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
                 start(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:$key"))) ||
                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/music/MusicPlaybackAndroid.kt:171: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
@@ -706,4 +712,4 @@ private fun Tab(title: String?, focused: Boolean, active: Boolean, icon: ImageVe
    </lint>
    ```
 
-34 errors, 113 warnings
+34 errors, 115 warnings
