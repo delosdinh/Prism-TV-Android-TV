@@ -1,11 +1,11 @@
 apk bytes: 8110849
-cold start ms:  1395 1392 1424 1481 1444  (median 1424)
-home: Total frames rendered: 72
-home: Janky frames: 72 (100.00%)
-home: Janky frames (legacy): 72 (100.00%)
+cold start ms:  1331 1336 1391 1480 1471  (median 1391)
+home: Total frames rendered: 68
+home: Janky frames: 68 (100.00%)
+home: Janky frames (legacy): 68 (100.00%)
 home: 50th percentile: 200ms
 home: 90th percentile: 250ms
-home: 99th percentile: 350ms
+home: 99th percentile: 450ms
 home: 50th gpu percentile: 4950ms
 home: 90th gpu percentile: 4950ms
 home: 99th gpu percentile: 4950ms
