@@ -57,6 +57,7 @@ import com.prismtv.design.components.SettingsBackdrop
 import com.prismtv.design.glass.Backdrop
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
+import com.prismtv.design.theme.Palettes
 import com.prismtv.tv.keyboard.SideKeyboardModel
 import com.prismtv.tv.search.SearchModel
 import kotlinx.coroutines.delay
@@ -92,7 +93,9 @@ private fun colX(col: Int): Dp = X0 + (PITCH_X * col).dp
 @Composable
 fun SideSearchScreen(model: SearchModel, home: Backdrop?) {
     val look = LocalLook.current
-    val p = LocalPalette.current
+    // Keyboard colour: the whole search page takes the keyboard's look, its background and words too (the skin's
+    // looks.keyboard_choice); dark ink on a dark page was unreadable
+    val p = look.keyboard?.let { Palettes.of(it) } ?: LocalPalette.current
     val kb = model.side
     LaunchedEffect(kb.text) {
         delay(450)
