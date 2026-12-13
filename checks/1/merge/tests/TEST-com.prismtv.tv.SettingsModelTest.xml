@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SettingsModelTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:34:24.338Z" hostname="ip-10-0-140-208" time="0.008">
+<testsuite name="com.prismtv.tv.SettingsModelTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-13T15:21:06.663Z" hostname="runnervm5g69j" time="0.01">
   <properties/>
-  <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
-  <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
   <testcase name="aSwitchRowFlipsAndAListRowPicks" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
-  <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
-  <testcase name="aSliderPageAppliesAsTheKnobMovesAndOkKeepsIt" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
+  <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="aSliderPageAppliesAsTheKnobMovesAndOkKeepsIt" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="openingOnASectionShowsItsPageFromTheTop" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="automaticIsTheFourthSystemColour" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
   <testcase name="settingsBackgroundKeepsTheOlderSettingsInStep" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
