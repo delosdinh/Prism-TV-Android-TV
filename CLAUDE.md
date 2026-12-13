@@ -31,7 +31,8 @@ what could not be checked. Plain words, sentence case, British spelling.
   4 the launcher's Liquid rim; 5 the skin's frost, with Clear Frosted in Clear Glass 30343D at 28 % (his card "Follow
   the launcher"; the Kodi skin keeps white 15 %); 6 the launcher's frosted rim (his card); 7 Opaque fully solid
   (A); 8 the skin's small green switch; 9 the skin's lighter rows; 10 the skin's Settings background, Blurred to
-  start ("B medium by default"); 11 the skin's five text sizes; 12 the skin's names; 13 the launcher's slider pages;
+  start ("B medium by default"; 13 Dec 2026 he asked for the launcher's look behind it: `SETTINGS_BACKDROP` A, the
+  whole Home screen frosted at the launcher's radius); 11 the skin's five text sizes; 12 the skin's names; 13 the launcher's slider pages;
   14 the launcher's Settings layout (a list of sections, each its own page); 15 new installs start on Liquid Glass.
   Light's smoky glass over a film stays the skin's whatever the tint (white words must read).
 - Apple's blue (`AppleBlue`): 0088FF in Light, 0091FF in Balanced and Dark, the 26 releases' system blue that tvOS 27
