@@ -335,22 +335,27 @@ fresh --es prism.action party --es prism.party setup
 sleep 1
 shot "party-setup"
 # Search's side keyboard (the default; made-up titles): empty, typed with chips, a misspelling corrected, a held
-# letter's accents, then the results grid in focus
+# letter's accents, then the results grid in focus. Text with spaces goes in single quotes inside the double ones:
+# adb hands the device's shell one line, which would split it
 fresh --es prism.sample on --es prism.action search
 sleep 1
 shot "search-side-empty"
-again --es prism.type "the dar"
+again --es prism.type "'the dar'"
 sleep 2
 shot "search-side-typed"
 fresh --es prism.sample on --es prism.action search
 sleep 1
-again --es prism.type "teh "
+again --es prism.type "'teh '"
 sleep 2
 shot "search-side-corrected"
-again --es prism.keys down,hold
+again --es prism.keys hold
 sleep 1
 shot "search-side-accents"
-again --es prism.keys back,right,right,right,right,right,right
+fresh --es prism.sample on --es prism.action search
+sleep 1
+again --es prism.type "or"
+sleep 2
+again --es prism.keys right,right,right,right,right,right
 sleep 1.5
 shot "search-side-results"
 # Search with the bottom keyboard (Keyboard in Search: Android's keyboard): the keyboard, then results for what was
