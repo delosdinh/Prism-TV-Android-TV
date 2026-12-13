@@ -78,6 +78,8 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
         p.playWhenReady = true
         p.prepare()
         player = p
+        // no screensaver over a playing trailer
+        view?.keepScreenOn = true
     }
 
     override fun volume(v: Float) {
@@ -87,6 +89,7 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
     override fun stop() {
         val p = player ?: return
         player = null
+        view?.keepScreenOn = false
         p.release()
     }
 
@@ -116,6 +119,7 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
             modifier = modifier,
             update = { v ->
                 p?.setVideoTextureView(v)
+                v.keepScreenOn = p != null
                 fit(v)
             },
             onRelease = { v ->

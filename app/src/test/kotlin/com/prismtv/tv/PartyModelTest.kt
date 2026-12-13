@@ -233,8 +233,8 @@ class PartyModelTest {
         player.start(film, SampleSources.sources(), 0, fallBack = false)
         assertEquals(listOf("started"), events)
         assertTrue(player.running && !player.held)
-        player.onKey(Nav.OK)                                    // the viewer pauses
-        player.onKey(Nav.OK)                                    // and plays on
+        player.onKey(Nav.PLAY_PAUSE)                            // the viewer pauses
+        player.onKey(Nav.PLAY_PAUSE)                            // and plays on
         player.onKey(Nav.RIGHT)                                 // and skips ten seconds
         assertEquals(listOf("started", "paused", "resumed", "seeked"), events)
         player.partyPause()

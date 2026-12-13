@@ -677,7 +677,10 @@ class PlayerModel(
             return true
         }
         when (k) {
-            Nav.OK, Nav.PLAY_PAUSE -> toggle(e)
+            // OK opens the controls with their buttons, Play / Pause in focus (Kodi's Select in a film is "OSD", as the
+            // skin's; Trung, 13 Dec 2026: the player's buttons "never" showed); on the bar it plays or pauses
+            Nav.OK -> if (!buttonsOpen) openButtons() else toggle(e)
+            Nav.PLAY_PAUSE -> toggle(e)
             Nav.LEFT, Nav.RIGHT -> seekBy(e, if (k == Nav.LEFT) -SEEK_MS else SEEK_MS)
             // on the bar: back to the row (Up to the floating buttons, Down to the glass panel's)
             Nav.UP -> if (!buttonsOpen) openButtons() else if (!panel) onBar = false

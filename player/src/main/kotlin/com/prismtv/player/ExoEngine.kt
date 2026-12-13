@@ -322,6 +322,7 @@ class ExoEngine(private val context: Context) : Engine {
         p.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
             override fun onPlaybackStateChanged(playbackState: Int) = tell()
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = awake()
             override fun onTracksChanged(tracks: Tracks) = subtitlesForAudio(tracks)
             override fun onCues(cueGroup: CueGroup) {
                 subtitleView?.setCues(cueGroup.cues)
@@ -341,12 +342,25 @@ class ExoEngine(private val context: Context) : Engine {
     private fun tell() {
         val s = player.playbackState
         listener?.state(player.isPlaying, s == Player.STATE_BUFFERING, s == Player.STATE_ENDED)
+        awake()
+    }
+
+    /**
+     * While a film plays (or is buffering to play) the screen stays on: no screensaver and no sleep over it (Trung,
+     * 13 Dec 2026: it went to the screensaver a few minutes into a film). Paused or ended, the box's own timers run
+     * again, as Kodi's screensaver does over a paused film. The same rule as Media3's PlayerView.
+     */
+    private fun awake() {
+        val s = player.playbackState
+        surface?.keepScreenOn = player.playWhenReady && s != Player.STATE_IDLE && s != Player.STATE_ENDED
     }
 
     /** The surface the video is drawn on (a SurfaceView: HDR and Dolby Vision need one), or none. */
     fun attach(view: SurfaceView?) {
+        surface?.keepScreenOn = false
         surface = view
         if (view == null) player.clearVideoSurface() else player.setVideoSurfaceView(view)
+        awake()
     }
 
     /**

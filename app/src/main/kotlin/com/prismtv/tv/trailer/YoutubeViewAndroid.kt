@@ -43,6 +43,8 @@ private class YoutubeWeb(context: Context, private val m: YoutubeModel) : WebVie
     init {
         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         setBackgroundColor(Color.BLACK)
+        // a trailer on show keeps the screen on (no screensaver over it)
+        keepScreenOn = true
         isFocusable = false
         isFocusableInTouchMode = false
         descendantFocusability = FOCUS_BLOCK_DESCENDANTS

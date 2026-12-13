@@ -120,11 +120,24 @@ class SourcesPlayerTest {
         val p = graph.player
         assertEquals("https://example.invalid/sample/1.mkv", engine.opened.single().first)
         assertTrue(p.playing)
-        // Right goes on ten seconds; OK pauses
+        // Right goes on ten seconds
         engine.positionMs = 1_200_000
         keys(Nav.RIGHT)
         assertEquals(1_210_000L, engine.positionMs)
+        // OK opens the controls with their buttons, Play / Pause in focus (Kodi's OSD); it does not pause yet
         keys(Nav.OK)
+        assertTrue(p.buttonsOpen)
+        assertEquals(PlayerButton.PLAY, p.buttons[p.buttonAt])
+        assertTrue(engine.isPlaying)
+        // OK again pauses
+        keys(Nav.OK)
+        assertFalse(engine.isPlaying)
+        // the remote's Play / Pause key plays on and pauses without the buttons
+        keys(Nav.BACK)
+        assertFalse(p.buttonsOpen)
+        keys(Nav.PLAY_PAUSE)
+        assertTrue(engine.isPlaying)
+        keys(Nav.PLAY_PAUSE)
         assertFalse(engine.isPlaying)
         // paused: the controls stay; Back stops and goes back to the list
         keys(Nav.BACK)

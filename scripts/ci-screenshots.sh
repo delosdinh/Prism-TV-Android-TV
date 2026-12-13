@@ -404,6 +404,10 @@ again --es prism.keys up
 shot "player-buttons"
 again --es prism.keys down
 shot "player-bar"
+# OK during a film opens the buttons with Play / Pause in focus (Kodi's Select in a film is its OSD)
+player --es prism.at 600
+again --es prism.keys ok
+shot "player-ok"
 player --es prism.at 600
 again --es prism.keys up,right,right,right,right,ok
 shot "player-subtitles"
