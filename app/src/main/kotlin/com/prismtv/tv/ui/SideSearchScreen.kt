@@ -305,7 +305,7 @@ private fun Results(model: SearchModel, ink: Color, soft: Color) {
     val results = model.results
     when {
         results.isNotEmpty() -> {
-            PText("Results for “${model.searched}”", 13.5.sp, FontWeight.Medium, soft, Modifier.offset(RESULTS_X, 22.dp).width(450.dp))
+            PText("Results for “${model.searched.trim()}”", 13.5.sp, FontWeight.Medium, soft, Modifier.offset(RESULTS_X, 22.dp).width(450.dp))
             val scroll by animateDpAsState(-(RESULT_STEP_Y * model.first), tween(220, easing = CUBIC_OUT), label = "resultsScroll")
             Box(Modifier.offset(RESULTS_X, RESULTS_Y + scroll)) {
                 val from = ((model.first - 1) * 3).coerceAtLeast(0)
@@ -326,6 +326,6 @@ private fun Results(model: SearchModel, ink: Color, soft: Color) {
         text.isNotBlank() && model.trouble == TmdbTrouble.NO_KEY ->
             PText("Add your own TMDb key in Settings › Accounts to search.", 15.sp, FontWeight.Medium, ink, Modifier.offset(RESULTS_X, RESULTS_Y).width(500.dp), maxLines = 2)
         text.isNotBlank() && model.searched == text ->
-            PText("Nothing found for “${model.searched}”.", 15.sp, FontWeight.Medium, ink, Modifier.offset(RESULTS_X, RESULTS_Y).width(500.dp), maxLines = 2)
+            PText("Nothing found for “${model.searched.trim()}”.", 15.sp, FontWeight.Medium, ink, Modifier.offset(RESULTS_X, RESULTS_Y).width(500.dp), maxLines = 2)
     }
 }

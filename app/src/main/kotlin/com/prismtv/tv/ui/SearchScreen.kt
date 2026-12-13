@@ -74,13 +74,13 @@ fun SearchScreen(model: SearchModel, home: Backdrop?) {
                         FilledRow(RowSpec("search", Shape.LANDSCAPE), model.results),
                         model.at, model.first, lit = model.inResults,
                         Modifier.offset(x = aside, y = 46.dp),
-                        name = if (aside > 0.dp) "" else "Results for “${model.searched}”",
+                        name = if (aside > 0.dp) "" else "Results for “${model.searched.trim()}”",
                     )
                 }
                 typed && model.trouble == TmdbTrouble.NO_KEY ->
                     PText("Add your own TMDb key in Settings › Accounts to search.", 15.sp, FontWeight.Medium, p.text, Modifier.padding(start = HERO_X, top = 60.dp))
                 typed && model.searched == model.keys.text ->
-                    PText("Nothing found for “${model.searched}”.", 15.sp, FontWeight.Medium, p.text, Modifier.padding(start = HERO_X, top = 60.dp))
+                    PText("Nothing found for “${model.searched.trim()}”.", 15.sp, FontWeight.Medium, p.text, Modifier.padding(start = HERO_X, top = 60.dp))
             }
         },
         over = {
