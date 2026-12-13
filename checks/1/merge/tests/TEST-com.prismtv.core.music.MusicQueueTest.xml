@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.MusicQueueTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:13:19.811Z" hostname="ip-10-0-141-37" time="0.006">
+<testsuite name="com.prismtv.core.music.MusicQueueTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:17:08.313Z" hostname="runnervm5g69j" time="0.007">
   <properties/>
-  <testcase name="next, the end, repeat all and repeat one" classname="com.prismtv.core.music.MusicQueueTest" time="0.004"/>
-  <testcase name="play next, add to the end, jump and previous" classname="com.prismtv.core.music.MusicQueueTest" time="0.0"/>
-  <testcase name="shuffle keeps the song that plays first and goes back to the order" classname="com.prismtv.core.music.MusicQueueTest" time="0.001"/>
+  <testcase name="next, the end, repeat all and repeat one" classname="com.prismtv.core.music.MusicQueueTest" time="0.006"/>
+  <testcase name="play next, add to the end, jump and previous" classname="com.prismtv.core.music.MusicQueueTest" time="0.001"/>
+  <testcase name="shuffle keeps the song that plays first and goes back to the order" classname="com.prismtv.core.music.MusicQueueTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

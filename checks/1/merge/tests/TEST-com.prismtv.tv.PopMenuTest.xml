@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PopMenuTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:13:42.758Z" hostname="ip-10-0-141-37" time="0.002">
+<testsuite name="com.prismtv.tv.PopMenuTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:17:31.263Z" hostname="runnervm5g69j" time="0.002">
   <properties/>
   <testcase name="okRunsTheRowAfterClosing" classname="com.prismtv.tv.PopMenuTest" time="0.001"/>
   <testcase name="opensByTheCard" classname="com.prismtv.tv.PopMenuTest" time="0.001"/>

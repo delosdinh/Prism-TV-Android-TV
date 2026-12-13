@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.live.LiveGridTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:13:19.570Z" hostname="ip-10-0-141-37" time="0.033">
+<testsuite name="com.prismtv.core.live.LiveGridTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T06:17:08.076Z" hostname="runnervm5g69j" time="0.031">
   <properties/>
-  <testcase name="favouritesAndRecentlyWatched" classname="com.prismtv.core.live.LiveGridTest" time="0.008"/>
+  <testcase name="favouritesAndRecentlyWatched" classname="com.prismtv.core.live.LiveGridTest" time="0.004"/>
   <testcase name="theCellUnderAPlace" classname="com.prismtv.core.live.LiveGridTest" time="0.001"/>
-  <testcase name="blocksStandByTheirTimes" classname="com.prismtv.core.live.LiveGridTest" time="0.002"/>
-  <testcase name="madeUpChannelsHaveAGuideForMostOfThem" classname="com.prismtv.core.live.LiveGridTest" time="0.021"/>
+  <testcase name="blocksStandByTheirTimes" classname="com.prismtv.core.live.LiveGridTest" time="0.005"/>
+  <testcase name="madeUpChannelsHaveAGuideForMostOfThem" classname="com.prismtv.core.live.LiveGridTest" time="0.017"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
