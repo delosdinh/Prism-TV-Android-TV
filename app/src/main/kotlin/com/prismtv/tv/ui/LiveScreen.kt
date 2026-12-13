@@ -6,6 +6,10 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -61,6 +65,7 @@ import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.live.LiveModel
+import com.prismtv.tv.live.LivePreview
 import com.prismtv.tv.pictures.rememberPicture
 import kotlinx.coroutines.delay
 
@@ -91,7 +96,7 @@ private fun px(v: Int): Dp = (v / 2f).dp
 
 /** The Live TV page: the rail, the categories, the focused channel, and the channel list under the time ruler. */
 @Composable
-fun LiveScreen(model: LiveModel, home: Backdrop?) {
+fun LiveScreen(model: LiveModel, home: Backdrop?, preview: LivePreview? = null) {
     val look = LocalLook.current
     val p = LocalPalette.current
     // the "now" line moves on, and the half hour rolls over, while the page is shown
@@ -109,7 +114,7 @@ fun LiveScreen(model: LiveModel, home: Backdrop?) {
         // the page moves over into their place
         Box(Modifier.offset(x = FOLD_PAGE * fold)) {
             if (model.rows.isNotEmpty()) {
-                Preview(model, fold)
+                Preview(model, fold, preview)
                 ListHead(model)
                 Channels(model)
             }
@@ -204,11 +209,12 @@ private fun Categories(model: LiveModel, modifier: Modifier) {
 // ---- the focused channel ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun Preview(model: LiveModel, fold: Float) {
+private fun Preview(model: LiveModel, fold: Float, preview: LivePreview?) {
     val p = LocalPalette.current
     val env = LocalEnv.current
     val panel = model.panel ?: return
-    // the small screen: the channel's picture, else its logo (no live picture in it: see the differences)
+    // the small screen: the channel's picture, else its logo; the channel rested on for five seconds plays in it
+    // (livepreview.py)
     Box(Modifier.offset(288.5.dp, 40.5.dp).size(195.dp, 111.dp).background(p.text.copy(alpha = 0.25f)))
     Box(Modifier.offset(290.dp, 42.dp).size(192.dp, 108.dp).background(Color.Black)) {
         val art = rememberPicture(panel.art.ifEmpty { null }, 640)
@@ -217,6 +223,26 @@ private fun Preview(model: LiveModel, fold: Float) {
             art != null -> Canvas(Modifier.fillMaxSize()) { drawCover(art, size) }
             logo != null -> Canvas(Modifier.offset(30.dp, 15.dp).size(132.dp, 78.dp)) { drawFit(logo, size) }
             else -> PText(initials(model.rows.getOrNull(model.chanAt)?.name.orEmpty()), 30.sp, FontWeight.Bold, Color.White.copy(alpha = 0.5f), Modifier.offset(0.dp, 34.dp).width(192.dp), align = TextAlign.Center)
+        }
+        val state = preview?.state ?: LivePreview.State.NONE
+        // the player's surface is there from the start of a preview, so its first pictures have somewhere to go;
+        // it shows once they are out
+        if (state == LivePreview.State.WAIT || state == LivePreview.State.LIVE) {
+            val shown by animateFloatAsState(if (state == LivePreview.State.LIVE) 1f else 0f, tween(320), label = "livePreview")
+            Box(Modifier.fillMaxSize().alpha(shown).background(Color.Black)) { LocalEnv.current.livePreview(Modifier.fillMaxSize()) }
+        }
+        // what goes on in the small screen: a preview on its way, or a channel that has none
+        AnimatedVisibility(state == LivePreview.State.WAIT || state == LivePreview.State.NO_PREVIEW, Modifier.offset(0.dp, 88.dp), enter = fadeIn(tween(240)), exit = fadeOut(tween(160))) {
+            Box(Modifier.size(192.dp, 20.dp).background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+                if (state == LivePreview.State.WAIT) {
+                    val pulse by rememberInfiniteTransition(label = "previewWait").animateFloat(
+                        1f, 0.45f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "previewWaitAlpha",
+                    )
+                    PText("Loading preview…", 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), Modifier.alpha(pulse))
+                } else {
+                    PText("No preview for this channel", 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f))
+                }
+            }
         }
     }
     Box(Modifier.offset(498.dp, 39.dp).width(280.dp)) {

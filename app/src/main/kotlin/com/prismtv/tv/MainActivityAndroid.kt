@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
     /** Home's trailer player (its own small ExoPlayer, made when a trailer starts). */
     private val trailerVideo by lazy { com.prismtv.tv.home.ExoTrailerVideo(this) }
+    private val previewVideo by lazy { com.prismtv.tv.home.ExoTrailerVideo(this) }
 
     /** The music player (the app's one, which plays on in the background). */
     private val musicEngine by lazy { com.prismtv.tv.music.ExoMusic(this) }
@@ -112,6 +113,7 @@ class MainActivity : ComponentActivity() {
                     video = { m -> VideoSurface(m) },
                     youtube = { m, mod -> YoutubeView(m, mod) },
                     trailer = { m -> trailerVideo.Surface(m) },
+                    livePreview = { m -> previewVideo.Surface(m) },
                     startUpLoop = { m -> com.prismtv.tv.ui.StartUpLoop(m) },
                     startUpLogo = { m -> com.prismtv.tv.ui.StartUpLogo(m) },
                     startUpRibbon = { m -> com.prismtv.tv.ui.StartUpRibbon(m) },
@@ -130,14 +132,14 @@ class MainActivity : ComponentActivity() {
                 (listOf(LIQUID_SIGMA_DP) + BlurLevel.entries.map { it.sigmaDp }).forEach { ShrinkBlur.stepsFor(it * d, m.widthPixels) }
             }
         }
-        // Home's trailer looks at what is in front four times a second while Prism TV is on the screen
+        // Home's trailer, the music screensaver and the guide's preview look at what is in front four times a second
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
                     delay(250)
-                    graph.trailerTick()
-                    // the music screensaver: the screen kept on while music plays, opened after the box's own time
-                    graph.saverTick()
+                    // the trailers, the music screensaver (the screen kept on while music plays, opened after the
+                    // box's own time) and the Live TV guide's small preview
+                    graph.fastTick()
                 }
             }
         }
@@ -190,6 +192,9 @@ class MainActivity : ComponentActivity() {
         graph.homeTrailer.stop()
         graph.musicSaver.close()
         trailerVideo.stop()
+        // the Live TV guide's small preview ends (it starts again after five seconds on a channel)
+        graph.livePreview.stop()
+        previewVideo.stop()
         // and the launcher's cards are brought up to date for when it shows
         graph.publishCards()
     }
@@ -410,6 +415,7 @@ class MainActivity : ComponentActivity() {
         override val play: Boolean = BuildConfig.PLAY
         override val engine: Engine get() = this@MainActivity.engine
         override val trailerVideo: com.prismtv.tv.home.TrailerVideo get() = this@MainActivity.trailerVideo
+        override val previewVideo: com.prismtv.tv.home.TrailerVideo get() = this@MainActivity.previewVideo
 
         private val cards by lazy { com.prismtv.tv.launcher.TvCards(applicationContext) }
 

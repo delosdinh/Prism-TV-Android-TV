@@ -104,7 +104,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         }
                         // Live TV (the skin's guide page: it fades in 300 ms and out 220 ms)
                         AnimatedVisibility(graph.screen == Screen.LIVE, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
-                            LiveScreen(graph.live, home)
+                            LiveScreen(graph.live, home, graph.livePreview)
                         }
                         // Photos (the skin's photos page: it fades in 280 ms and out 200 ms)
                         AnimatedVisibility(graph.screen == Screen.PHOTOS, enter = fadeIn(tween(280)), exit = fadeOut(tween(200))) {

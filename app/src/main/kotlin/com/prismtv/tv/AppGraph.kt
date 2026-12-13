@@ -130,6 +130,9 @@ interface Platform : ControlCentreModel.Asks {
     /** Home's trailer player (none in tests: nothing starts). */
     val trailerVideo: com.prismtv.tv.home.TrailerVideo get() = com.prismtv.tv.home.NoTrailerVideo
 
+    /** The Live TV guide's small preview player (none in tests: nothing starts). */
+    val previewVideo: com.prismtv.tv.home.TrailerVideo get() = com.prismtv.tv.home.NoTrailerVideo
+
     /** The box's music player (plays on with the screen elsewhere; none in tests). */
     val musicEngine: com.prismtv.core.music.MusicEngine? get() = null
 
@@ -485,6 +488,40 @@ class AppGraph(
         clock = clockMs,
     )
 
+    /** The guide's small preview of the channel rested on (Settings › Media › Live TV › Channel preview). */
+    val livePreview = com.prismtv.tv.live.LivePreview(
+        platform.previewVideo,
+        streams = { ch ->
+            if (sampleLive) emptyList()
+            else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { liveTv.streams(ch).map { it.url to it.headers } }
+        },
+        clock = clockMs,
+        background = background,
+    )
+
+    /**
+     * Four times a second: the preview starts after five seconds on a channel of the guide's list, with the guide in
+     * front and nothing else playing (livepreview.wanted: never in Lite mode); it ends as the guide is left.
+     */
+    fun liveTick() {
+        if (screen != Screen.LIVE && screen != Screen.PLAYER) {
+            if (livePreview.state != com.prismtv.tv.live.LivePreview.State.NONE || livePreview.playing != null) livePreview.leave()
+            return
+        }
+        val front = screen == Screen.LIVE && !pop.isOpen && !keyboard.isOpen && !musicSaver.open && offer == null
+        val onList = live.area == com.prismtv.tv.live.LiveModel.Area.CHANNELS || live.area == com.prismtv.tv.live.LiveModel.Area.SCHEDULE
+        val wanted = store["live_preview"] != "false" && store["lite_mode"] != "true"
+        val busy = player.item != null || music.player.playing || music.player.loading
+        livePreview.tick(if (front && onList) live.rows.getOrNull(live.chanAt) else null, wanted && !busy)
+    }
+
+    /** Four times a second while Prism TV is on the screen: the trailers, the music screensaver, the guide's preview. */
+    fun fastTick() {
+        trailerTick()
+        saverTick()
+        liveTick()
+    }
+
     fun openLive() {
         trail.clear()
         live.open()
@@ -504,6 +541,8 @@ class AppGraph(
      * the add-on's iptv.play). An add-on's channel asks for its streams first, and they are tried in turn.
      */
     private fun playLive(ch: com.prismtv.core.live.Channel, now: String) {
+        // the small preview ends first (one player at a time)
+        livePreview.stop()
         val item = PlayItem(
             Title(Kind.MOVIE, title = ch.name, plot = ch.description, landscape = ch.art, fanart = ch.art, logo = ch.logo),
             episodeName = now, still = ch.art, live = true,

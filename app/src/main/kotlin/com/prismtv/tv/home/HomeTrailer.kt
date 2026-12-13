@@ -12,6 +12,12 @@ interface TrailerVideo {
     /** Starts [url] at [volume] (0..1). */
     fun start(url: String, volume: Float)
 
+    /** Starts [url] at [volume] with the request [headers] its server wants (a live channel's). */
+    fun start(url: String, volume: Float, headers: Map<String, String>) = start(url, volume)
+
+    /** It plays sound and its tracks have no picture (a radio channel). */
+    val noPicture: Boolean get() = false
+
     fun volume(v: Float)
 
     fun stop()

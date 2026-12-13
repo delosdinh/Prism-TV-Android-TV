@@ -317,6 +317,10 @@ shot "live-noguide"
 again --es prism.keys left,left,up,ok
 sleep 0.8
 shot "live-sources"
+# the small preview after five seconds on a channel: made-up channels have nothing to play, so it says there is none
+fresh --es prism.action live
+sleep 4
+shot "live-nopreview"
 # Photos (made-up photos: CI has no media servers): the library, a photo in focus, a photo on the whole screen, Albums
 fresh --es prism.set.appearance dark --es prism.action photos
 sleep 2

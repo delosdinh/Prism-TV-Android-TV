@@ -14,6 +14,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -44,12 +45,21 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
         v.setTransform(m)
     }
 
-    override fun start(url: String, volume: Float) {
+    override var noPicture = false
+        private set
+
+    override fun start(url: String, volume: Float) = start(url, volume, emptyMap())
+
+    /** Also the Live TV guide's small preview (a channel's stream, with the headers its server wants). */
+    override fun start(url: String, volume: Float, headers: Map<String, String>) {
         stop()
         drawn = false
         failed = false
+        noPicture = false
         aspect = 0f
-        val web = DefaultHttpDataSource.Factory().setUserAgent("PrismTV-Android").setAllowCrossProtocolRedirects(true)
+        val agent = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value ?: "PrismTV-Android"
+        val web = DefaultHttpDataSource.Factory().setUserAgent(agent).setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) })
         val p = ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(web))
             .build()
@@ -60,6 +70,10 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
 
             override fun onPlayerError(error: PlaybackException) {
                 failed = true
+            }
+
+            override fun onTracksChanged(tracks: Tracks) {
+                noPicture = !tracks.isEmpty && tracks.containsType(C.TRACK_TYPE_AUDIO) && !tracks.containsType(C.TRACK_TYPE_VIDEO)
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
