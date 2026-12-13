@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.CoverTintTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T03:35:34.636Z" hostname="runnervm5g69j" time="0.001">
+<testsuite name="com.prismtv.core.music.CoverTintTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T05:47:58.284Z" hostname="runnervm5g69j" time="0.001">
   <properties/>
-  <testcase name="a red cover gives a red page" classname="com.prismtv.core.music.CoverTintTest" time="0.0"/>
+  <testcase name="a red cover gives a red page" classname="com.prismtv.core.music.CoverTintTest" time="0.001"/>
   <testcase name="no picture gives the add-on's own colours" classname="com.prismtv.core.music.CoverTintTest" time="0.0"/>
   <testcase name="hsv matches Python's colorsys" classname="com.prismtv.core.music.CoverTintTest" time="0.0"/>
   <testcase name="a grey cover keeps its grey, lifted to be seen and darkened for white words" classname="com.prismtv.core.music.CoverTintTest" time="0.0"/>
