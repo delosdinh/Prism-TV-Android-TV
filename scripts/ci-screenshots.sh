@@ -225,6 +225,33 @@ shot "upcoming-more"
 again --es prism.keys ok
 sleep 0.6
 shot "upcoming-day"
+# The Music hub (made-up music: CI has no music sources): Listen Now in Dark and Light, a card in focus, its menu,
+# Albums as a grid, an album, Now Playing, its Lyrics and Up Next
+for look in dark:dark light:light; do
+  fresh --es prism.set.appearance "${look%%:*}" --es prism.action music
+  sleep 2.5
+  shot "music-home-${look##*:}"
+done
+again --es prism.keys right,down
+sleep 1.5
+shot "music-card"
+again --es prism.keys hold
+sleep 0.8
+shot "music-card-menu"
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page albums
+sleep 2.5
+shot "music-albums"
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page album
+sleep 2.5
+shot "music-album"
+again --es prism.keys down,down
+sleep 0.8
+shot "music-album-tracks"
+for page in nowplaying lyrics queue; do
+  fresh --es prism.set.appearance dark --es prism.action music --es prism.page "$page"
+  sleep 6
+  shot "music-$page"
+done
 # The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
 fresh --es prism.sample on --es prism.action sources
 sleep 1.5

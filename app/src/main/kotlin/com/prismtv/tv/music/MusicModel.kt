@@ -1,0 +1,346 @@
+package com.prismtv.tv.music
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.music.ArtistPage
+import com.prismtv.core.music.Found
+import com.prismtv.core.music.MusicItem
+import com.prismtv.core.music.MusicKind
+import com.prismtv.core.music.MusicRow
+import com.prismtv.tv.Nav
+import kotlinx.coroutines.delay
+
+/**
+ * The Music page (the add-on's music_window.MusicWindow, the skin's prismtv-music.xml): a glass rail down the left
+ * (Listen Now, Albums, Artists, Playlists, Recently Played, Now Playing), Search Music on top, rows of square cards
+ * (Listen Now, Recently Played, an artist, a genre or mood, search) or a grid of five across (Albums, Artists,
+ * Playlists). Resting on a rail button for a moment opens its section; OK on it goes into it at once.
+ */
+class MusicModel(
+    private val homeRows: suspend (Boolean) -> List<MusicRow>,
+    private val merged: suspend (String, Boolean) -> List<MusicItem>,
+    private val history: suspend () -> List<MusicRow>,
+    private val artistPage: suspend (MusicItem) -> ArtistPage,
+    private val browse: suspend (MusicItem) -> List<MusicRow>,
+    private val search: suspend (String) -> Found,
+    /** What Listen Now says when it has nothing (no sources, or add-ons that give no rows). */
+    private val emptyHome: () -> String,
+    /** The keyboard: its heading, the text it starts with, what to do with what was typed. */
+    private val type: (String, String, (String) -> Unit) -> Unit,
+    private val openAlbum: (MusicItem) -> Unit,
+    /** Plays songs from one of them and opens Now Playing. */
+    private val playSongs: (List<MusicItem>, Int) -> Unit,
+    /** Now Playing, when music plays; false when none does. */
+    private val openNowPlaying: () -> Boolean,
+    /** A card's own menu (hold OK): the item, the songs of its row, where it is ("recent" for Recently Played). */
+    private val menu: (MusicItem, List<MusicItem>, String) -> Unit,
+    private val close: () -> Unit,
+    private val background: (suspend () -> Unit) -> Unit,
+) {
+    enum class Area { RAIL, SEARCH, ROWS, GRID }
+
+    data class RailButton(val section: String, val label: String)
+
+    var section by mutableStateOf("home")
+        private set
+    var query by mutableStateOf("")
+        private set
+
+    /** The artist, genre or mood whose page this is. */
+    var subject by mutableStateOf<MusicItem?>(null)
+        private set
+
+    var rows by mutableStateOf<List<MusicRow>>(emptyList())
+        private set
+    var grid by mutableStateOf<List<MusicItem>>(emptyList())
+        private set
+    val isGrid: Boolean get() = grid.isNotEmpty()
+
+    var loading by mutableStateOf(false)
+        private set
+    var empty by mutableStateOf("")
+        private set
+
+    var area by mutableStateOf(Area.RAIL)
+        private set
+    var railAt by mutableIntStateOf(0)
+        private set
+    var rowAt by mutableIntStateOf(0)
+        private set
+
+    /** Each row keeps its own card in focus and first card shown, as a Kodi list does. */
+    val cardAt = mutableStateMapOf<Int, Int>()
+    val firstCard = mutableStateMapOf<Int, Int>()
+
+    /** The first row shown (Listen Now's rows scroll a row at a time). */
+    var firstRow by mutableIntStateOf(0)
+        private set
+
+    var gridAt by mutableIntStateOf(0)
+        private set
+    var gridFirst by mutableIntStateOf(0)
+        private set
+
+    private var token = 0
+    private var railSeq = 0
+
+    /** The words beside the search: the section, the search, the artist's or genre's name. */
+    val sub: String get() = when (section) {
+        "search" -> "Results for “$query”"
+        "artist", "browse" -> subject?.title.orEmpty()
+        else -> HEAD[section].orEmpty()
+    }
+
+    /** The rail button lit as the section you are in. */
+    val railSection: String get() = when (section) {
+        "artist" -> "artists"
+        "browse", "search" -> "home"
+        else -> section
+    }
+
+    fun open(first: String = "home") {
+        area = Area.RAIL
+        railAt = RAIL.indexOfFirst { it.section == first }.coerceAtLeast(0)
+        load(first)
+    }
+
+    fun load(what: String, q: String = "", about: MusicItem? = null, fresh: Boolean = false) {
+        section = what
+        query = q
+        subject = about
+        val mine = ++token
+        loading = true
+        empty = ""
+        rows = emptyList()
+        grid = emptyList()
+        cardAt.clear()
+        firstCard.clear()
+        rowAt = 0
+        firstRow = 0
+        gridAt = 0
+        gridFirst = 0
+        background {
+            var shownRows = emptyList<MusicRow>()
+            var shownGrid = emptyList<MusicItem>()
+            runCatching {
+                when (what) {
+                    "home" -> shownRows = homeRows(fresh)
+                    "albums", "artists", "playlists" -> shownGrid = merged(what, fresh)
+                    "recent" -> shownRows = history()
+                    "artist" -> about?.let { a ->
+                        val p = artistPage(a)
+                        shownRows = listOfNotNull(
+                            p.top.takeIf { it.isNotEmpty() }?.let { MusicRow("Top Songs", it) },
+                            p.albums.takeIf { it.isNotEmpty() }?.let { MusicRow("Albums", it) },
+                        )
+                    }
+                    "browse" -> about?.let { shownRows = browse(it) }
+                    "search" -> {
+                        val f = search(q)
+                        shownRows = listOf(MusicRow("Songs", f.tracks), MusicRow("Albums", f.albums), MusicRow("Artists", f.artists), MusicRow("Playlists", f.playlists))
+                    }
+                }
+            }
+            if (mine != token) return@background
+            rows = shownRows.filter { it.items.isNotEmpty() }.take(MAX_ROWS)
+            grid = shownGrid
+            loading = false
+            empty = if (rows.isNotEmpty() || grid.isNotEmpty()) "" else when (what) {
+                "home" -> emptyHome()
+                else -> EMPTY[what].orEmpty()
+            }
+            // the focus was in the old rows: it goes into the new ones (or back to the rail with nothing to show)
+            if (area == Area.ROWS || area == Area.GRID) area = if (isGrid) Area.GRID else if (rows.isNotEmpty()) Area.ROWS else Area.RAIL
+        }
+    }
+
+    /** The focused card and the songs of its row. */
+    fun focused(): Pair<MusicItem, List<MusicItem>>? = when (area) {
+        Area.GRID -> grid.getOrNull(gridAt)?.let { it to emptyList() }
+        Area.ROWS -> rows.getOrNull(rowAt)?.let { r -> r.items.getOrNull(cardAt[rowAt] ?: 0)?.let { it to r.items.filter { t -> t.isTrack } } }
+        else -> null
+    }
+
+    val canHold: Boolean get() = focused() != null
+
+    /** Hold OK: the card's own menu. */
+    fun hold() {
+        val (m, songs) = focused() ?: return
+        val here = if (section == "recent" || (section == "home" && rows.getOrNull(rowAt)?.title == "Recently Played")) "recent" else ""
+        menu(m, songs, here)
+    }
+
+    fun onKey(k: Nav): Boolean {
+        when (area) {
+            Area.RAIL -> rail(k)
+            Area.SEARCH -> when (k) {
+                Nav.DOWN -> intoContent()
+                Nav.LEFT -> area = Area.RAIL
+                Nav.OK -> typeSearch()
+                Nav.BACK -> area = Area.RAIL
+                else -> Unit
+            }
+            Area.ROWS -> rowsKey(k)
+            Area.GRID -> gridKey(k)
+        }
+        return true
+    }
+
+    private fun intoContent() {
+        area = when {
+            isGrid -> Area.GRID
+            rows.isNotEmpty() -> Area.ROWS
+            else -> area
+        }
+    }
+
+    private fun typeSearch() = type("Search Music", if (section == "search") query else "") { text ->
+        if (text.isNotBlank()) load("search", text.trim())
+    }
+
+    private fun rail(k: Nav) {
+        when (k) {
+            Nav.UP, Nav.DOWN -> {
+                railAt = (railAt + if (k == Nav.UP) RAIL.size - 1 else 1) % RAIL.size
+                val target = RAIL[railAt].section
+                if (target == "nowplaying" || target == section) return
+                val seq = ++railSeq
+                background {
+                    delay(RAIL_REST_MS)
+                    if (seq == railSeq && area == Area.RAIL && RAIL[railAt].section == target && target != section) load(target)
+                }
+            }
+            Nav.RIGHT -> intoContent()
+            Nav.OK -> {
+                val target = RAIL[railAt].section
+                if (target == "nowplaying") {
+                    openNowPlaying()
+                    return
+                }
+                if (target != section || !(rows.isNotEmpty() || grid.isNotEmpty() || loading)) load(target)
+                intoContent()
+            }
+            Nav.BACK -> when (section) {
+                "artist" -> { railAt = RAIL.indexOfFirst { it.section == "artists" }; load("artists") }
+                "search", "browse" -> { railAt = 0; load("home") }
+                else -> close()
+            }
+            else -> Unit
+        }
+    }
+
+    private fun toRail() {
+        area = Area.RAIL
+        railAt = RAIL.indexOfFirst { it.section == railSection }.coerceAtLeast(0)
+    }
+
+    private fun rowsKey(k: Nav) {
+        val row = rows.getOrNull(rowAt) ?: return toRail()
+        val at = cardAt[rowAt] ?: 0
+        when (k) {
+            Nav.LEFT -> if (at == 0) toRail() else moveCard(at - 1, row.items.size)
+            Nav.RIGHT -> if (at + 1 < row.items.size) moveCard(at + 1, row.items.size)
+            Nav.UP -> if (rowAt == 0) area = Area.SEARCH else moveRow(rowAt - 1)
+            Nav.DOWN -> if (rowAt + 1 < rows.size) moveRow(rowAt + 1)
+            Nav.OK -> openItem(row.items[at], row.items)
+            Nav.MENU -> hold()
+            Nav.BACK -> toRail()
+            Nav.PLAY_PAUSE -> Unit
+        }
+    }
+
+    private fun moveCard(to: Int, count: Int) {
+        cardAt[rowAt] = to
+        val first = firstCard[rowAt] ?: 0
+        firstCard[rowAt] = when {
+            to < first -> to
+            to > first + CARDS_SHOWN - 1 -> to - CARDS_SHOWN + 1
+            else -> first
+        }.coerceIn(0, maxOf(0, count - 1))
+    }
+
+    private fun moveRow(to: Int) {
+        rowAt = to
+        firstRow = when {
+            to < firstRow -> to
+            to > firstRow + ROWS_SHOWN - 1 -> to - ROWS_SHOWN + 1
+            else -> firstRow
+        }
+    }
+
+    private fun gridKey(k: Nav) {
+        val col = gridAt % GRID_COLS
+        when (k) {
+            Nav.LEFT -> if (col == 0) toRail() else moveGrid(gridAt - 1)
+            Nav.RIGHT -> if (col + 1 < GRID_COLS && gridAt + 1 < grid.size) moveGrid(gridAt + 1)
+            Nav.UP -> if (gridAt < GRID_COLS) area = Area.SEARCH else moveGrid(gridAt - GRID_COLS)
+            Nav.DOWN -> if (gridAt + GRID_COLS < grid.size) moveGrid(gridAt + GRID_COLS)
+                else if (gridAt / GRID_COLS < (grid.size - 1) / GRID_COLS) moveGrid(grid.size - 1)
+            Nav.OK -> grid.getOrNull(gridAt)?.let { openItem(it, emptyList()) }
+            Nav.MENU -> hold()
+            Nav.BACK -> toRail()
+            Nav.PLAY_PAUSE -> Unit
+        }
+    }
+
+    private fun moveGrid(to: Int) {
+        gridAt = to
+        val r = to / GRID_COLS
+        gridFirst = when {
+            r < gridFirst -> r
+            r > gridFirst + GRID_ROWS_SHOWN - 1 -> r - GRID_ROWS_SHOWN + 1
+            else -> gridFirst
+        }
+    }
+
+    private fun openItem(m: MusicItem, row: List<MusicItem>) {
+        when (m.kind) {
+            MusicKind.ARTIST -> load("artist", about = m)
+            MusicKind.GENRE, MusicKind.MOOD -> load("browse", about = m)
+            MusicKind.TRACK -> {
+                // a found song plays on its own and Up Next goes on with songs like it, as Apple Music does
+                val songs = if (section == "search") listOf(m) else row.filter { it.isTrack }
+                playSongs(songs, songs.indexOfFirst { it.key == m.key }.coerceAtLeast(0))
+            }
+            else -> openAlbum(m)
+        }
+    }
+
+    /** An artist's page (Go to the artist from a song's or an album's menu), its songs in focus once they come. */
+    fun showArtist(a: MusicItem) {
+        railAt = RAIL.indexOfFirst { it.section == "artists" }
+        area = Area.ROWS
+        load("artist", about = a)
+    }
+
+    /** After a card's menu changed the library: the section read again. */
+    fun reload() = load(section, query, subject, fresh = true)
+
+    companion object {
+        val RAIL = listOf(
+            RailButton("home", "Listen Now"), RailButton("albums", "Albums"), RailButton("artists", "Artists"),
+            RailButton("playlists", "Playlists"), RailButton("recent", "Recently Played"), RailButton("nowplaying", "Now Playing"),
+        )
+        val HEAD = mapOf("home" to "Listen Now", "albums" to "Albums", "artists" to "Artists", "playlists" to "Playlists", "recent" to "Recently Played")
+        val EMPTY = mapOf(
+            "albums" to "No albums found in your music sources.",
+            "artists" to "No artists found in your music sources.",
+            "playlists" to "No playlists in your music sources.",
+            "recent" to "Nothing played yet.",
+            "search" to "Nothing found.",
+            "artist" to "Nothing found for this artist.",
+            "browse" to "Nothing found.",
+        )
+        const val NO_SOURCES = "Nothing to play yet. Choose where your music comes from in Settings › Media › Music sources (Plex, Jellyfin, Emby, Eclipse add-ons)."
+        const val ECLIPSE_ONLY = "Your Eclipse add-ons find and play music but give no rows of their own. Search above for a song, an album or an artist."
+        const val MAX_ROWS = 10
+        const val CARDS_SHOWN = 5
+        const val ROWS_SHOWN = 2
+        const val GRID_COLS = 5
+        const val GRID_ROWS_SHOWN = 2
+        const val RAIL_REST_MS = 350L
+    }
+}

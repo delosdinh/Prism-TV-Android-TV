@@ -1,0 +1,231 @@
+package com.prismtv.tv.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AllInclusive
+import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.prismtv.core.music.Lrc
+import com.prismtv.core.music.MusicHub
+import com.prismtv.core.music.MusicQueue
+import com.prismtv.core.music.MusicWords
+import com.prismtv.design.components.PIcon
+import com.prismtv.design.components.PText
+import com.prismtv.tv.music.NowPlayingModel
+import com.prismtv.tv.music.NowPlayingModel.Focus
+import com.prismtv.tv.pictures.rememberPicture
+import kotlinx.coroutines.delay
+
+// The skin's prismtv-nowplaying.xml (tools/gen_music.py), 1080p px halved into dp.
+private val X0 = 440.dp
+private val W = 445.dp
+private val INK = Color(0xFF111111)
+private val DIM_ON_WHITE = Color(0xFF55585F)
+private val LYRIC_ROW = 75.dp
+private val PLAIN_LINE = 20.dp
+
+/** Now Playing: the cover, the song, the progress, the transport; Lyrics or Up Next in the middle when chosen. */
+@Composable
+fun NowPlayingScreen(model: NowPlayingModel) {
+    val player = model.player
+    val t = player.now
+    val cover = rememberPicture(t?.art?.takeIf { it.isNotEmpty() }, 640)
+    // the time and the lyrics' line follow the player twice a second while the page shows
+    var pos by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(t?.key) {
+        model.follow()
+        while (true) {
+            pos = player.positionMs
+            delay(if (model.mode == "lyrics") 200 else 500)
+        }
+    }
+    val mode = model.mode
+    val f = model.focus
+    Box(Modifier.fillMaxSize()) {
+        CoverColour(cover)
+        CoverPicture(cover, 75.dp, 100.dp, 320.dp)
+        PText(t?.title.orEmpty(), 23.sp, FontWeight.Bold, Color.White, Modifier.offset(X0, 100.dp).width(390.dp))
+        PText(t?.let { it.artist.ifEmpty { it.album } }.orEmpty(), 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(X0, 131.dp).width(390.dp))
+        MusicRound(Icons.Rounded.MoreHoriz, f == Focus.MORE, 38.dp, Modifier.offset(X0 + W - 38.dp, 103.dp))
+
+        when (mode) {
+            "" -> {
+                Progress(pos, player.durationMs, player.loading)
+                val via = t?.via?.takeIf { it.isNotEmpty() } ?: t?.src?.takeIf { it != "catalog" && it != "library" }?.let { MusicHub.NAMES[it] }.orEmpty()
+                Tags(via, player.quality(), Modifier.offset(X0 + 100.dp, 231.dp), center = true, width = W - 200.dp)
+                val cx = X0 + W / 2
+                Transport(Icons.Rounded.SkipPrevious, f == Focus.PREV, cx - 115.dp, 28.dp)
+                Transport(if (player.playing || player.loading) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, f == Focus.PLAY, cx, 32.dp)
+                Transport(Icons.Rounded.SkipNext, f == Focus.NEXT, cx + 115.dp, 28.dp)
+            }
+            "lyrics" -> Lyrics(model, pos)
+            "queue" -> Queue(model)
+        }
+
+        MusicRound(Icons.Rounded.Lyrics, f == Focus.LYRICS, 44.dp, Modifier.offset(X0, 476.dp), on = mode == "lyrics")
+        MusicRound(Icons.Rounded.Stop, f == Focus.STOP, 44.dp, Modifier.offset(X0 + 56.dp, 476.dp))
+        MusicRound(Icons.Rounded.FormatListBulleted, f == Focus.QUEUE, 44.dp, Modifier.offset(X0 + W - 44.dp, 476.dp), on = mode == "queue")
+    }
+}
+
+/** The progress line and the time gone and left (Kodi's MusicPlayer.Time and -Player.TimeRemaining). */
+@Composable
+private fun Progress(pos: Long, length: Long, loading: Boolean) {
+    val bar = RoundedCornerShape(50)
+    val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
+    Box(Modifier.offset(X0, 220.dp).size(W, 5.dp).clip(bar).background(Color.White.copy(alpha = 0.25f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(bar).background(Color.White.copy(alpha = 0.9f)))
+    }
+    val dim = Color.White.copy(alpha = 0.6f)
+    val gone = if (loading) "" else MusicWords.length((pos / 1000).toInt()).ifEmpty { "0:00" }
+    val left = if (loading || length <= 0) "" else "-" + MusicWords.length(((length - pos).coerceAtLeast(0) / 1000).toInt()).ifEmpty { "0:00" }
+    PText(gone, 11.sp, FontWeight.Medium, dim, Modifier.offset(X0, 231.dp).width(150.dp))
+    PText(left, 11.sp, FontWeight.Medium, dim, Modifier.offset(X0 + W - 150.dp, 231.dp).width(150.dp), align = TextAlign.End)
+}
+
+/** Back, play / pause, next: a white symbol; focused, on a bright disc with a dark symbol. */
+@Composable
+private fun Transport(icon: ImageVector, focused: Boolean, centre: Dp, glyph: Dp) {
+    val grow by animateFloatAsState(if (focused) 1.06f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "npTransport")
+    val back by animateColorAsState(if (focused) Color.White.copy(alpha = 0.9f) else Color.Transparent, tween(120), label = "npTransportBack")
+    Box(
+        Modifier.offset(centre - 30.dp, 280.dp).size(60.dp).graphicsLayer { scaleX = grow; scaleY = grow }.clip(CircleShape).background(back),
+        contentAlignment = Alignment.Center,
+    ) {
+        PIcon(icon, if (focused) INK else Color.White, glyph)
+    }
+}
+
+/**
+ * Lyrics: the line being sung bright and second from the top, the rest dim; lyrics with no times as text, scrolled a
+ * line at a time from the bar at their right.
+ */
+@Composable
+private fun Lyrics(model: NowPlayingModel, pos: Long) {
+    val l = model.lyrics
+    val lines = l?.lines.orEmpty()
+    if (lines.isNotEmpty()) {
+        val now = Lrc.lineAt(lines, pos / 1000.0).coerceAtLeast(0)
+        val scroll by animateDpAsState(-LYRIC_ROW * (now - 1), tween(450, easing = FastOutSlowInEasing), label = "npLyrics")
+        Box(Modifier.offset(X0, 175.dp).size(W, 290.dp).clipToBounds()) {
+            lines.forEachIndexed { i, line ->
+                if (i < now - 2 || i > now + 4) return@forEachIndexed
+                PText(
+                    line.words, 27.sp, FontWeight.Bold, Color.White.copy(alpha = if (i == now) 1f else 0.32f),
+                    Modifier.offset(y = LYRIC_ROW * i + scroll).width(W), maxLines = 2,
+                )
+            }
+        }
+        return
+    }
+    val words = model.plainWords
+    val total = words.lines().size
+    Box(Modifier.offset(X0, 180.dp).size(W - 20.dp, 280.dp).clipToBounds()) {
+        PText(
+            words, 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f),
+            Modifier.offset(y = -PLAIN_LINE * model.scroll).width(W - 20.dp), maxLines = Int.MAX_VALUE, lineHeight = 20.sp,
+        )
+    }
+    if (total > NowPlayingModel.PLAIN_LINES) {
+        val on = model.focus == Focus.SCROLL
+        val bar = RoundedCornerShape(50)
+        Box(Modifier.offset(X0 + W - 4.dp, 180.dp).size(4.dp, 280.dp).clip(bar).background(Color.White.copy(alpha = 0.12f))) {
+            val shown = NowPlayingModel.PLAIN_LINES.toFloat() / total
+            val at = model.scroll.toFloat() / total
+            Box(
+                Modifier.offset(y = 280.dp * at).size(4.dp, 280.dp * shown).clip(bar)
+                    .background(Color.White.copy(alpha = if (on) 1f else 0.4f)),
+            )
+        }
+    }
+}
+
+/** Up Next: shuffle, repeat, autoplay, then the songs that come next. */
+@Composable
+private fun Queue(model: NowPlayingModel) {
+    val player = model.player
+    @Suppress("UNUSED_VARIABLE") val changes = player.changes
+    val q = player.queue
+    Toggle(Icons.Rounded.Shuffle, q.shuffled, model.focus == Focus.SHUFFLE, 0)
+    Toggle(if (q.repeat == MusicQueue.Repeat.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat, q.repeat != MusicQueue.Repeat.OFF, model.focus == Focus.REPEAT, 1)
+    Toggle(Icons.Rounded.AllInclusive, model.autoOn, model.focus == Focus.AUTO, 2)
+    val songs = q.upNext
+    PText(if (songs.isEmpty()) "Nothing up next" else "Up Next", 15.sp, FontWeight.SemiBold, Color.White, Modifier.offset(X0, 233.dp))
+    val lit = model.focus == Focus.LIST
+    val scroll by animateDpAsState(-50.dp * model.listFirst, tween(200, easing = FastOutSlowInEasing), label = "npQueue")
+    Box(Modifier.offset(X0 - 7.dp, 260.dp).size(W + 14.dp, 200.dp).clipToBounds()) {
+        songs.forEachIndexed { i, s ->
+            if (i < model.listFirst - 1 || i > model.listFirst + NowPlayingModel.LIST_SHOWN) return@forEachIndexed
+            val on = lit && model.listAt == i
+            Box(Modifier.offset(y = 50.dp * i + scroll).size(W + 14.dp, 50.dp).then(if (on) Modifier.clip(RoundedCornerShape(13.dp)).background(Color.White) else Modifier)) {
+                val art = rememberPicture(s.art.takeIf { it.isNotEmpty() }, 120)
+                Box(Modifier.offset(7.dp, 3.dp).size(44.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
+                    if (art != null) Canvas(Modifier.fillMaxSize()) { drawCover(art, this.size) }
+                }
+                PText(s.title, 15.5.sp, FontWeight.Medium, if (on) INK else Color.White.copy(alpha = 0.95f), Modifier.offset(63.dp, 5.dp).width(370.dp))
+                PText(s.artist, 13.5.sp, FontWeight.Normal, if (on) DIM_ON_WHITE else Color.White.copy(alpha = 0.6f), Modifier.offset(63.dp, 27.dp).width(370.dp))
+            }
+        }
+    }
+}
+
+/** A toggle pill: bright with a dark symbol when on (or focused), faint with a white symbol when off. */
+@Composable
+private fun Toggle(icon: ImageVector, on: Boolean, focused: Boolean, i: Int) {
+    val grow by animateFloatAsState(if (focused) 1.05f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "npToggle")
+    val back = when {
+        focused -> Color.White
+        on -> Color.White.copy(alpha = 0.9f)
+        else -> Color.White.copy(alpha = 0.15f)
+    }
+    Box(
+        Modifier.offset(X0 + 150.dp * i, 176.dp).size(140.dp, 42.dp).graphicsLayer { scaleX = grow; scaleY = grow }
+            .clip(RoundedCornerShape(50)).background(back),
+        contentAlignment = Alignment.Center,
+    ) {
+        PIcon(icon, if (on || focused) INK else Color.White, 20.dp)
+    }
+}

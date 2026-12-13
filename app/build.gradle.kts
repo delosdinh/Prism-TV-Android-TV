@@ -141,6 +141,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.profileinstaller)
+    // the music player and its media session (background music, the box's media keys)
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
 
     robolectricAndroid14(libs.robolectric.android14)
     robolectricAndroid15(libs.robolectric.android15)

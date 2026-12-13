@@ -117,6 +117,9 @@ interface Platform : ControlCentreModel.Asks {
     /** The app's id (YouTube's player inside Prism TV names it as its address). */
     val appId: String get() = "com.prismtv.tv"
 
+    /** The box's music player (plays on with the screen elsewhere; none in tests). */
+    val musicEngine: com.prismtv.core.music.MusicEngine? get() = null
+
     /**
      * Hands Continue Watching, Next Episodes and Recommended to Android TV (Watch Next and Prism TV's channel), which
      * the launcher's widgets and Spotlight read. Blocking: called off the main thread.
@@ -266,6 +269,10 @@ class AppGraph(
     private fun openPage(id: String): Boolean = when (id) {
         "upcoming" -> {
             openUpcoming()
+            true
+        }
+        "music" -> {
+            music.open()
             true
         }
         in LATER_HUBS -> {
@@ -632,6 +639,58 @@ class AppGraph(
     /** Where the focused card is on the screen (the cards say as they are laid out), for its menu to open by it. */
     val cardSpot = CardSpot()
 
+    // ------------------------------------------------------------------------------------------------ music
+
+    /** Debug builds (CI's pictures, `prism.action music`): the made-up music, played by a player that keeps time only. */
+    var sampleMusic = false
+
+    private val musicHub = com.prismtv.core.music.MusicHub(
+        web?.http ?: NoWeb, web?.cache ?: com.prismtv.core.net.MemoryCache(), { store[it] }, { accountsData },
+        com.prismtv.core.music.MusicLibrary({ store[com.prismtv.core.music.MusicLibrary.ID] }, { store[com.prismtv.core.music.MusicLibrary.ID] = it }),
+    )
+
+    private var sampleLibrary = ""
+    private val sampleHub by lazy {
+        com.prismtv.core.music.MusicHub(
+            NoWeb, com.prismtv.core.net.MemoryCache(),
+            { id -> if (id.startsWith("music_") && id != "music_catalog") "false" else store[id] }, { null },
+            com.prismtv.core.music.MusicLibrary({ sampleLibrary }, { sampleLibrary = it }),
+            standIns = mapOf("catalog" to com.prismtv.core.music.SampleMusic),
+        )
+    }
+    private val silentEngine by lazy { com.prismtv.core.music.SilentEngine(clockMs) }
+
+    /** The Music hub's pages and the music that plays (the bar's Music tab). */
+    val music = com.prismtv.tv.music.MusicPages(
+        hubOf = { if (sampleMusic) sampleHub else musicHub },
+        lyrics = web?.let { com.prismtv.core.music.Lyrics(it.http, it.cache, platform.versionName) },
+        engine = { if (sampleMusic) silentEngine else platform.musicEngine },
+        setting = { store[it] },
+        setSetting = { id, v -> store[id] = v },
+        pop = pop,
+        type = { keyboard.open(it) },
+        say = ::show,
+        screenNow = { screen },
+        show = { screen = it },
+        background = background,
+        sample = { sampleMusic },
+    )
+
+    /** Debug builds: the Music page with the made-up music ([page]: home, albums, album, nowplaying, lyrics, queue). */
+    fun openSampleMusic(page: String) {
+        sampleMusic = true
+        music.open()
+        when (page) {
+            "albums", "artists", "playlists" -> music.page.open(page)
+            "album" -> music.openAlbum(com.prismtv.core.music.SampleMusic.album(1))
+            "nowplaying", "lyrics", "queue" -> {
+                music.player.play((0 until 11).map { com.prismtv.core.music.SampleMusic.song(it, 1, it) }, 2)
+                music.openNowPlaying()
+                if (page != "nowplaying") music.nowPlaying.show(page)
+            }
+        }
+    }
+
     /** Title page's and the menus' writes to the accounts. */
     private val cardActions: TitleActions by lazy { titleActions() }
 
@@ -645,7 +704,8 @@ class AppGraph(
     }?.takeIf { (t, _) -> t.kind == Kind.MOVIE || t.kind == Kind.TV || t.kind == Kind.EPISODE }
 
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
-    fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null)
+    fun canHold(): Boolean = offer == null && !keyboard.isOpen && !pop.isOpen &&
+        (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.ALBUM && music.album.canHold))
 
     /**
      * OK held (550 ms, the launcher's long press): the card's menu, as the add-on's (kodi_items.py on Home's and the
@@ -655,6 +715,14 @@ class AppGraph(
     fun onHold(): Boolean {
         if (screen == Screen.EDIT_HOME && !pop.isOpen) {
             editHome.onHold()
+            return true
+        }
+        if (screen == Screen.MUSIC && music.page.canHold) {
+            music.page.hold()
+            return true
+        }
+        if (screen == Screen.ALBUM && music.album.canHold) {
+            music.album.hold()
             return true
         }
         val (t, page) = heldCard() ?: return false
@@ -761,6 +829,7 @@ class AppGraph(
             }
             playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
             screen = Screen.PLAYER
+            music.stopForVideo()
             player.startTrailer(PlayItem(title.copy(progress = 0, subtitle = "", hide = null)), url)
         }
     }
@@ -778,7 +847,12 @@ class AppGraph(
 
     fun playYoutube(key: String, name: String) {
         if (screen != Screen.YOUTUBE) youtubeFrom = screen
-        if (youtube.open(key, name)) screen = Screen.YOUTUBE else show("No trailer found.")
+        if (youtube.open(key, name)) {
+            music.stopForVideo()
+            screen = Screen.YOUTUBE
+        } else {
+            show("No trailer found.")
+        }
     }
 
     /**
@@ -1228,6 +1302,7 @@ class AppGraph(
         val from = if (screen == Screen.PLAYER) playerFrom else screen
         // the skin's loading page while the add-ons are asked (Back there goes back to the page)
         playerFrom = from
+        music.stopForVideo()
         player.finding(p)
         screen = Screen.PLAYER
         worker.launch {
@@ -1266,6 +1341,7 @@ class AppGraph(
         playerFrom = from
         // the player's screen first: a source that fails at once goes straight back to the list
         screen = Screen.PLAYER
+        music.stopForVideo()
         player.start(p, list, at, fallBack)
     }
 
@@ -1434,6 +1510,9 @@ class AppGraph(
             Screen.UPCOMING -> upcoming.onKey(k)
             Screen.EDIT_HOME -> editHome.onKey(k)
             Screen.YOUTUBE -> youtube.onKey(k)
+            Screen.MUSIC -> music.page.onKey(k)
+            Screen.ALBUM -> music.album.onKey(k)
+            Screen.NOW_PLAYING -> music.nowPlaying.onKey(k)
         }
         return used
     }
@@ -1504,6 +1583,14 @@ class AppGraph(
         }
         AndroidCatalogue.DISPLAY_CAPS -> {
             show(platform.caps.summary())
+            true
+        }
+        "eclipse_links" -> {
+            music.eclipseLinks()
+            true
+        }
+        "music_clear_history" -> {
+            music.askClearHistory()
             true
         }
         else -> false
@@ -1586,8 +1673,8 @@ class AppGraph(
         const val MY_RATINGS = "my_ratings"
 
         /** An episode's plot longer than its card's three lines: its menu offers the full synopsis. */
-        /** Hubs the app does not fill yet (the add-on's Music, Servers, IPTV and Photos pages). */
-        private val LATER_HUBS = mapOf("music" to "Music", "servers" to "Servers", "iptv" to "IPTV", "photos" to "Photos")
+        /** Hubs the app does not fill yet (the add-on's Servers, IPTV and Photos pages). */
+        private val LATER_HUBS = mapOf("servers" to "Servers", "iptv" to "IPTV", "photos" to "Photos")
 
         const val SYNOPSIS_CUT = 140
 

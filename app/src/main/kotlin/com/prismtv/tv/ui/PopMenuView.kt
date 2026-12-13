@@ -31,6 +31,15 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.AddCircle
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.MicExternalOn
+import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -160,5 +169,14 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "done_all" -> Icons.Rounded.DoneAll
     "tv" -> Icons.Rounded.Tv
     "delete" -> Icons.Rounded.Delete
+    "playlist_play" -> Icons.Rounded.PlaylistPlay
+    "lyrics" -> Icons.Rounded.Lyrics
+    "smart_display" -> Icons.Rounded.SmartDisplay
+    "queue_music" -> Icons.Rounded.QueueMusic
+    "playlist_add" -> Icons.Rounded.PlaylistAdd
+    "add_circle" -> Icons.Rounded.AddCircle
+    "music_video" -> Icons.Rounded.Album
+    "mic_external_on" -> Icons.Rounded.MicExternalOn
+    "sensors" -> Icons.Rounded.Sensors
     else -> null
 }

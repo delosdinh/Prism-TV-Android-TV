@@ -119,13 +119,17 @@ object MenuWords {
         Triple("Play in ", "translate", false), Triple("Play Next", "playlist_play", false), Triple("Play", "play_arrow", false),
         Triple("Resume", "play_arrow", false),
         Triple("Choose a source", "folder_open", false), Triple("Details", "info", false), Triple("Full synopsis", "notes", false),
-        Triple("Trailer", "movie", false),
+        Triple("Lyrics", "lyrics", false), Triple("Trailer", "movie", false), Triple("Music Video", "smart_display", false),
         Triple("Add to Watchlist", "bookmark_add", false), Triple("Remove from Watchlist", MINUS, true),
         Triple("Rate", "star", false), Triple("Your rating", "star", false),
         Triple("Mark as unwatched", "visibility_off", false), Triple("Mark earlier", "history", false),
         Triple("Mark as watched", "check_circle", false), Triple("Mark", "done_all", false),
-        Triple("Go to show", "tv", false),
-        Triple("Remove from ", MINUS, true), Triple("Clear ", BIN, true), Triple("Delete", BIN, true),
+        Triple("Add to Up Next", "queue_music", false), Triple("Up Next", "queue_music", false),
+        Triple("Add to a Playlist", "playlist_add", false), Triple("Add to Library", "add_circle", false),
+        Triple("Remove from Library", MINUS, true), Triple("Delete", BIN, true),
+        Triple("Go to the Album", "music_video", false), Triple("Go to show", "tv", false), Triple("Go to ", "mic_external_on", false),
+        Triple("Start Radio", "sensors", false),
+        Triple("Remove from ", MINUS, true), Triple("Clear ", BIN, true),
     )
 
     /** (symbol, red) for a row's words; (null, false) when none fits. */

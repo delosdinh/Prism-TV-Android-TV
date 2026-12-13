@@ -68,11 +68,17 @@ class MainActivity : ComponentActivity() {
     private var exo: ExoEngine? = null
     private val engine: ExoEngine get() = exo ?: ExoEngine(this).also { exo = it }
 
+    /** The music player (the app's one, which plays on in the background). */
+    private val musicEngine by lazy { com.prismtv.tv.music.ExoMusic(this) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideSystemBars()
         val app = application as PrismTvApp
         graph = AppGraph(app.store, AndroidPlatform(), web = app.web, background = { f -> lifecycleScope.launch { f() } }, nuvioKey = Nuvio.PUBLISHED_KEY)
+        // the box's media keys and Android's controls: next and previous go to Prism TV's queue
+        com.prismtv.tv.music.MusicPlayback.onNext = { graph.music.player.next() }
+        com.prismtv.tv.music.MusicPlayback.onPrevious = { graph.music.player.previous() }
         handle(intent, fresh = savedInstanceState == null)
         setContent {
             // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)
@@ -147,6 +153,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (graph.player.item != null) graph.player.stopAndClose()
+        // the queue is this page's: with it gone, the music ends too
+        graph.music.player.stop()
+        com.prismtv.tv.music.MusicPlayback.onNext = null
+        com.prismtv.tv.music.MusicPlayback.onPrevious = null
+        com.prismtv.tv.music.MusicPlayback.letGo()
         exo?.release()
         exo = null
         super.onDestroy()
@@ -249,6 +260,9 @@ class MainActivity : ComponentActivity() {
             "edit_bar" -> graph.openEditBar()
             // YouTube's player inside Prism TV with YouTube's own sample video (its API documentation's), for CI
             "youtube" -> if (BuildConfig.DEBUG) graph.playYoutube(extras.getString("prism.key") ?: "M7lc1UVf-VE", "YouTube’s sample video")
+            // the Music hub with made-up music (debug builds: CI has no music sources); prism.page: home, albums,
+            // album, nowplaying, lyrics, queue
+            "music" -> if (BuildConfig.DEBUG) graph.openSampleMusic(extras.getString("prism.page") ?: "home")
         }
         if (BuildConfig.DEBUG) {
             // prism.keys: keys in order; "hold" is OK held (a card's menu)
@@ -367,6 +381,8 @@ class MainActivity : ComponentActivity() {
         override fun openAndroidSettings(): Boolean = start(Intent(Settings.ACTION_SETTINGS))
 
         override val appId: String get() = packageName
+
+        override val musicEngine: com.prismtv.core.music.MusicEngine get() = this@MainActivity.musicEngine
 
         /** A trailer in the box's YouTube app (Trailers from › YouTube app): the TV app first. */
         override fun openYoutube(key: String): Boolean {

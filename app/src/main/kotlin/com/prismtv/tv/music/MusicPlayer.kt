@@ -1,0 +1,258 @@
+package com.prismtv.tv.music
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.music.MusicEngine
+import com.prismtv.core.music.MusicEvent
+import com.prismtv.core.music.MusicItem
+import com.prismtv.core.music.MusicQueue
+import com.prismtv.core.music.MusicStream
+import com.prismtv.core.music.MusicWords
+
+/**
+ * The music that plays (music.play and Kodi's music queue in the add-on): the queue, the song's stream asked for as
+ * it starts (the next one's got ready while this one plays, so Next is quick), the box's audio player, Recently
+ * Played, and Up Next's autoplay (more songs like the last one before the queue runs out).
+ */
+class MusicPlayer(
+    private val engine: () -> MusicEngine?,
+    /** The song's stream (blocking; called on a worker thread by [background]'s caller). */
+    private val stream: suspend (MusicItem) -> MusicStream,
+    private val moreLike: suspend (MusicItem) -> List<MusicItem>,
+    private val played: (MusicItem) -> Unit,
+    private val autoplay: () -> Boolean,
+    private val say: (String) -> Unit,
+    private val background: (suspend () -> Unit) -> Unit,
+) {
+    val queue = MusicQueue()
+
+    /** The song that plays (or is being started), null when no music. */
+    var now by mutableStateOf<MusicItem?>(null)
+        private set
+
+    var playing by mutableStateOf(false)
+        private set
+
+    /** The song's stream is being asked for. */
+    var loading by mutableStateOf(false)
+        private set
+
+    /** Counts changes to the queue (Up Next redraws). */
+    var changes by mutableIntStateOf(0)
+        private set
+
+    val positionMs: Long get() = engine()?.positionMs ?: 0L
+    val durationMs: Long get() = engine()?.durationMs?.takeIf { it > 0 } ?: ((now?.duration ?: 0) * 1000L)
+    val codec: String get() = engine()?.codec.orEmpty()
+
+    private var ask = 0
+    private var skipped = 0
+    /** Where the next song to start begins (ms): "Play from…" switching the song that plays goes on where it was. */
+    private var startAt = 0L
+    private var grownFor = ""
+    private val ready = HashMap<String, MusicStream>()
+
+    /** Plays [tracks] from [start] ([shuffle]: mixed, the chosen one first). False when there is nothing to play. */
+    fun play(tracks: List<MusicItem>, start: Int = 0, shuffle: Boolean = false): Boolean {
+        val songs = tracks.filter { it.isTrack }
+        if (songs.isEmpty()) return false
+        val first = tracks.getOrNull(start)?.let { t -> songs.indexOfFirst { it.key == t.key } }?.coerceAtLeast(0) ?: 0
+        queue.set(songs, first, shuffle)
+        skipped = 0
+        changed()
+        begin()
+        return true
+    }
+
+    /**
+     * "Play from…": the song from the add-on chosen ([s]). The song that plays switches over and goes on where it was;
+     * another plays from [tracks].
+     */
+    fun playFrom(t: MusicItem, s: MusicStream, tracks: List<MusicItem> = listOf(t)) {
+        ready[t.key] = s
+        if (now?.key == t.key) {
+            startAt = positionMs
+            begin()
+            return
+        }
+        val songs = tracks.ifEmpty { listOf(t) }
+        val at = songs.indexOfFirst { it.key == t.key }
+        if (at < 0) play(listOf(t)) else play(songs, at)
+    }
+
+    private fun changed() {
+        changes++
+    }
+
+    private fun begin() {
+        val t = queue.now ?: return finish()
+        now = t
+        loading = true
+        val mine = ++ask
+        engine()?.stop()
+        background {
+            val s = ready.remove(t.key) ?: stream(t)
+            if (mine != ask) return@background
+            loading = false
+            if (!s.ok) {
+                skipped++
+                if (skipped >= MAX_SKIPS) {
+                    say("These songs have no stream at the moment.")
+                    return@background finish()
+                }
+                say("“${t.title}” has no stream at the moment: skipped.")
+                if (queue.next(auto = false) != null) begin() else finish()
+                return@background
+            }
+            val withStream = t.copy(quality = s.quality.ifEmpty { t.quality }, via = s.via)
+            queue.update(withStream)
+            now = withStream
+            val e = engine() ?: return@background finish()
+            e.listener = ::onEvent
+            e.play(s.url, s.headers, t.title, t.artist, t.art)
+            if (startAt > 0) e.seekTo(startAt)
+            startAt = 0
+            played(withStream)
+            getNextReady()
+            grow()
+        }
+    }
+
+    /** The next song's stream, asked for now so Next and the end of this song start at once. */
+    private fun getNextReady() {
+        val n = queue.peekNext() ?: return
+        if (n.key == now?.key || ready.containsKey(n.key)) return
+        background {
+            val s = stream(n)
+            if (s.ok) {
+                if (ready.size > 4) ready.clear()
+                ready[n.key] = s
+            }
+        }
+    }
+
+    /** Autoplay: the last song of the queue started, so songs like it are added (once per song). */
+    private fun grow() {
+        val t = now ?: return
+        if (!queue.isLast || !autoplay() || grownFor == t.key) return
+        grownFor = t.key
+        background {
+            val more = moreLike(t).filter { m -> queue.songs.none { it.key == m.key } }
+            if (more.isNotEmpty() && now?.key == t.key) {
+                queue.addToEnd(more)
+                changed()
+                getNextReady()
+            }
+        }
+    }
+
+    fun onEvent(e: MusicEvent) {
+        when (e) {
+            MusicEvent.Started -> { playing = true; skipped = 0 }
+            is MusicEvent.Playing -> playing = e.on
+            MusicEvent.Ended -> if (queue.next(auto = true) != null) begin() else finish()
+            is MusicEvent.Failed -> {
+                val t = now
+                ready.remove(t?.key)
+                if (t != null) say("“${t.title}” stopped: ${e.why}")
+                skipped++
+                if (skipped < MAX_SKIPS && queue.next(auto = false) != null) begin() else finish()
+            }
+        }
+    }
+
+    fun toggle() {
+        val e = engine() ?: return
+        if (now == null || loading) return
+        if (e.playing) e.pause() else e.resume()
+        playing = e.playing
+    }
+
+    fun next() {
+        if (now == null) return
+        if (queue.next(auto = false) != null) { skipped = 0; begin() } else finish()
+    }
+
+    /** Back a song; more than three seconds in, this song from its start (as Apple Music). */
+    fun previous() {
+        if (now == null) return
+        if (positionMs > RESTART_MS) {
+            engine()?.seekTo(0)
+            return
+        }
+        queue.previous(restart = false)
+        begin()
+    }
+
+    fun seekBy(seconds: Int) {
+        val e = engine() ?: return
+        val to = (e.positionMs + seconds * 1000L).coerceIn(0L, maxOf(0L, durationMs - 1000L))
+        e.seekTo(to)
+    }
+
+    /** A song of Up Next plays now. */
+    fun jump(upNextIndex: Int) {
+        if (queue.jump(upNextIndex) != null) { changed(); begin() }
+    }
+
+    fun playNext(tracks: List<MusicItem>) {
+        if (now == null) { play(tracks); return }
+        queue.playNext(tracks.filter { it.isTrack })
+        changed()
+        getNextReady()
+        say(added(tracks.count { it.isTrack }))
+    }
+
+    fun addToEnd(tracks: List<MusicItem>) {
+        if (now == null) { play(tracks); return }
+        queue.addToEnd(tracks.filter { it.isTrack })
+        changed()
+        say(added(tracks.count { it.isTrack }))
+    }
+
+    private fun added(n: Int) = "$n song${if (n == 1) "" else "s"} added"
+
+    fun setShuffle(on: Boolean) {
+        queue.shuffle(on)
+        changed()
+        ready.clear()
+        getNextReady()
+    }
+
+    fun cycleRepeat(): MusicQueue.Repeat = queue.nextRepeat().also { changed(); getNextReady() }
+
+    /** The music ends (Now Playing's Stop, a film starting). */
+    fun stop() {
+        if (now == null) return
+        finish()
+    }
+
+    private fun finish() {
+        ask++
+        engine()?.stop()
+        now = null
+        playing = false
+        loading = false
+        queue.clear()
+        ready.clear()
+        changed()
+    }
+
+    /** Dolby Atmos / Lossless for the song: what its source said, else what the player reports. */
+    fun quality(): List<String> {
+        val t = now ?: return emptyList()
+        val c = codec.lowercase()
+        var labels = t.quality
+        if (c in setOf("flac", "alac")) labels = labels.filter { "Lossless" in it }.ifEmpty { MusicWords.qualityOf(c) }
+        if (c in MusicWords.ATMOS && MusicWords.DOLBY_ATMOS !in labels) labels = listOf(MusicWords.DOLBY_ATMOS)
+        if (labels.isEmpty() && c.isNotEmpty()) labels = MusicWords.qualityOf(c)
+        return if (labels.size > 1 && MusicWords.DOLBY_ATMOS in labels) labels.take(1) else labels
+    }
+
+    companion object {
+        const val MAX_SKIPS = 3
+        const val RESTART_MS = 3_000L
+    }
+}

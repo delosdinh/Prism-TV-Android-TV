@@ -98,6 +98,16 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         AnimatedVisibility(graph.screen == Screen.PARTY && !graph.partyOverPlayer, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                             PartyScreen(graph.party, home)
                         }
+                        // the Music hub (the skin's music pages: they fade in 280 ms and out 200 ms)
+                        AnimatedVisibility(graph.screen == Screen.MUSIC, enter = fadeIn(tween(280)), exit = fadeOut(tween(200))) {
+                            MusicScreen(graph.music.page, home)
+                        }
+                        AnimatedVisibility(graph.screen == Screen.ALBUM, enter = fadeIn(tween(280)), exit = fadeOut(tween(200))) {
+                            AlbumScreen(graph.music.album)
+                        }
+                        AnimatedVisibility(graph.screen == Screen.NOW_PLAYING, enter = fadeIn(tween(280)), exit = fadeOut(tween(200))) {
+                            NowPlayingScreen(graph.music.nowPlaying)
+                        }
                     },
                     over = {
                         AnimatedVisibility(cc, enter = fadeIn(tween(240)), exit = fadeOut(tween(180))) {

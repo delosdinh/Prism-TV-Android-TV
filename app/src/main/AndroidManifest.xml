@@ -6,6 +6,10 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Music plays on while Prism TV is in the background (its media session's service) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- What only Prism TV Launcher can do (its power menu, the TV to sleep), asked by broadcast: the receiver is
          open only to apps signed with Prism TV's key. Both apps declare the permission, so the order they are
@@ -51,5 +55,14 @@
                 <data android:scheme="prismtv" />
             </intent-filter>
         </activity>
+        <!-- The music's media session: the music plays on in the background; the box's media keys reach it. -->
+        <service
+            android:name=".music.MusicService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

@@ -38,10 +38,13 @@ object AndroidCatalogue {
      * Hubs left out on Android: YouTube (Trung, 9 Dec 2026: "i don't think youtube is necessary") and Add-ons (rows
      * from other Kodi add-ons; Kodi only).
      */
-    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons")
+    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi")
 
-    /** Settings left out for now: Inter is the only font until the owner's own font files can be loaded. */
-    private val LATER_SETTINGS = setOf("font_family")
+    /**
+     * Settings left out for now: Inter is the only font until the owner's own font files can be loaded; YouTube's
+     * suggestions and Sound check for music are not built in the app yet.
+     */
+    private val LATER_SETTINGS = setOf("font_family", "yt_suggest", "sound_check")
 
     /**
      * The TMDb key, as the add-on keeps it (the token or the short key). Each person adds their own (Trung, 9 Dec
@@ -76,6 +79,13 @@ object AndroidCatalogue {
                 Choice(Trailers.YOUTUBE_HERE, "YouTube"), Choice(Trailers.YOUTUBE_APP, "YouTube app"),
             ),
             null, true,
+        ),
+        // the app reads no lyrics out of the song's own file (Kodi did): lyrics come from LRCLIB or not at all
+        Row.Pick(
+            "lyrics", "Lyrics",
+            "Lyrics on Now Playing, line by line as the song plays, from LRCLIB (a free, open lyrics database).",
+            "web", listOf(Choice("off", "Off"), Choice("web", "Look online")),
+            Visible.All(listOf(Cond("hub_music", "true", false))), true,
         ),
     ).associateBy { it.id }
 

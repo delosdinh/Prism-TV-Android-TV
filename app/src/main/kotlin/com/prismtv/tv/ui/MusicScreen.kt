@@ -1,0 +1,311 @@
+package com.prismtv.tv.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.prismtv.core.music.MusicItem
+import com.prismtv.core.music.MusicKind
+import com.prismtv.core.music.MusicRow
+import com.prismtv.design.components.PIcon
+import com.prismtv.design.components.PText
+import com.prismtv.design.components.SettingsBackdrop
+import com.prismtv.design.components.glassText
+import com.prismtv.design.components.glyphIcon
+import com.prismtv.design.glass.Backdrop
+import com.prismtv.design.glass.glass
+import com.prismtv.design.motion.growSpec
+import com.prismtv.design.motion.rememberWobble
+import com.prismtv.design.motion.wobble
+import com.prismtv.design.theme.LocalLook
+import com.prismtv.design.theme.LocalPalette
+import com.prismtv.tv.music.MusicModel
+import com.prismtv.tv.pictures.rememberPicture
+import kotlinx.coroutines.delay
+
+// The skin's prismtv-music.xml (tools/gen_music.py), 1080p px halved into dp.
+private val LEFT = 82.dp
+private val SEARCH_X = 92.dp
+private val TOP = 88.dp
+private val ROW_H = 216.dp
+private val ROW_GAP = 4.dp
+private val SLOT = 155.dp
+private val CARD = 135.dp
+private val CARD_PAD = 10.dp
+private val GRID_ITEM = 145.dp
+private val GRID_H = 191.dp
+private val GRID_CARD = 120.dp
+private val RAIL_X = 22.dp
+private val RAIL_W = 38.dp
+private val RAIL_BTN = 32.dp
+private val RAIL_STEP = 34.dp
+private const val ZOOM = 1.12f
+
+/** The Music page: the rail, Search Music, and rows of square cards or a grid of five across. */
+@Composable
+fun MusicScreen(model: MusicModel, home: Backdrop?) {
+    val look = LocalLook.current
+    val p = LocalPalette.current
+    Box(Modifier.fillMaxSize()) {
+        SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
+        SearchPill(model.area == MusicModel.Area.SEARCH)
+        PText(model.sub, 13.5.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(410.dp, 26.dp).width(320.dp).height(32.dp).wrapContentHeightCentre())
+        Clock(Modifier.offset(750.dp, 26.dp).width(100.dp))
+        PText("Music", 15.5.sp, FontWeight.Medium, p.text, Modifier.offset(850.dp, 26.dp).width(80.dp).wrapContentHeightCentre(), align = TextAlign.End)
+
+        if (model.isGrid) Grid(model) else Rows(model)
+
+        Rail(model)
+
+        if (model.loading) MusicSpinner(Modifier.offset(462.dp, 252.dp))
+        else if (model.empty.isNotEmpty()) PText(
+            model.empty, 13.5.sp, FontWeight.Normal, p.textSecondary,
+            Modifier.offset(230.dp, 240.dp).width(500.dp), maxLines = 4, align = TextAlign.Center,
+        )
+    }
+}
+
+private fun Modifier.wrapContentHeightCentre(): Modifier = this.then(Modifier.padding(top = 7.dp))
+
+/** The box's time, in the clock's words. */
+@Composable
+private fun Clock(modifier: Modifier) {
+    val env = LocalEnv.current
+    val p = LocalPalette.current
+    var time by remember { mutableStateOf(env.clock()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(5_000)
+            time = env.clock()
+        }
+    }
+    PText(time, 13.5.sp, FontWeight.Normal, p.textSecondary, modifier.padding(top = 7.dp), align = TextAlign.End)
+}
+
+/** Search Music: a glass pill; focused, white with dark words. */
+@Composable
+private fun SearchPill(focused: Boolean) {
+    val pill = RoundedCornerShape(50)
+    Box(
+        Modifier.offset(SEARCH_X, 26.dp).size(310.dp, 32.dp)
+            .then(if (focused) Modifier.clip(pill).background(Color.White) else Modifier.glass(pill)),
+    ) {
+        val ink = if (focused) Color(0xFF1C1C1E) else glassText()
+        PIcon(glyphIcon("search"), ink, 16.dp, Modifier.offset(14.dp, 8.dp))
+        PText("Search Music", 13.5.sp, FontWeight.Normal, ink, Modifier.offset(40.dp, 7.dp))
+    }
+}
+
+/** The glass rail: the section you are in on a faint disc, the focused button white with its name beside it. */
+@Composable
+private fun Rail(model: MusicModel) {
+    val buttons = MusicModel.RAIL
+    val top = ((540.dp - (RAIL_STEP * buttons.size + 4.dp)) / 2) + 20.dp
+    val high = RAIL_STEP * buttons.size - (RAIL_STEP - RAIL_BTN) + 6.dp
+    Box(Modifier.offset(RAIL_X, top).size(RAIL_W, high).glass(RoundedCornerShape(50)))
+    val inRail = model.area == MusicModel.Area.RAIL
+    buttons.forEachIndexed { i, b ->
+        val y = top + 3.dp + RAIL_STEP * i
+        val focused = inRail && model.railAt == i
+        val here = b.section == model.railSection
+        val x = RAIL_X + (RAIL_W - RAIL_BTN) / 2
+        Box(
+            Modifier.offset(x, y).size(RAIL_BTN).clip(CircleShape)
+                .background(if (focused) Color.White else if (here) Color.White.copy(alpha = 0.2f) else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            val ink = when {
+                focused -> Color(0xFF111111)
+                here -> glassText().copy(alpha = 1f)
+                else -> glassText().copy(alpha = 0.6f)
+            }
+            PIcon(railIcon(b.section), ink, 16.dp)
+        }
+        AnimatedVisibility(focused, Modifier.offset(RAIL_X + RAIL_W + 6.dp, y + 3.dp), enter = fadeIn(tween(140)), exit = fadeOut(tween(100))) {
+            Box(Modifier.height(26.dp).clip(RoundedCornerShape(50)).background(Color.White).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                PText(b.label, 13.5.sp, FontWeight.Medium, Color(0xFF111111))
+            }
+        }
+    }
+}
+
+private fun railIcon(section: String): ImageVector = when (section) {
+    // the skin's hub_home, icon_music, icon_person, icon_list, icon_clock, icon_play
+    "home" -> Icons.Rounded.Home
+    "albums" -> Icons.Rounded.MusicNote
+    "artists" -> Icons.Rounded.Person
+    "playlists" -> Icons.Rounded.FormatListBulleted
+    "recent" -> Icons.Rounded.Schedule
+    else -> Icons.Rounded.PlayArrow
+}
+
+/** Rows of square cards, a row at a time scrolled as the skin's grouplist (320 ms, cubic out). */
+@Composable
+private fun Rows(model: MusicModel) {
+    val p = LocalPalette.current
+    val lit = model.area == MusicModel.Area.ROWS
+    val scroll by animateDpAsState(-(ROW_H + ROW_GAP) * model.firstRow, tween(320, easing = FastOutSlowInEasing), label = "musicRows")
+    Box(Modifier.offset(y = TOP + scroll)) {
+        model.rows.forEachIndexed { r, row ->
+            if (r < model.firstRow - 1 || r > model.firstRow + MusicModel.ROWS_SHOWN) return@forEachIndexed
+            Box(Modifier.offset(y = (ROW_H + ROW_GAP) * r)) {
+                PText(row.title, 15.sp, FontWeight.SemiBold, p.text.copy(alpha = 0.95f), Modifier.offset(x = SEARCH_X))
+                CardRow(model, r, row, lit && model.rowAt == r)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CardRow(model: MusicModel, r: Int, row: MusicRow, rowLit: Boolean) {
+    val first = model.firstCard[r] ?: 0
+    val at = model.cardAt[r] ?: 0
+    val shift by animateDpAsState(-SLOT * first, tween(260, easing = FastOutSlowInEasing), label = "musicRow")
+    Box(Modifier.offset(x = LEFT + shift, y = 23.dp)) {
+        row.items.forEachIndexed { i, m ->
+            if (i < first - 1 || i > first + MusicModel.CARDS_SHOWN + 1) return@forEachIndexed
+            MusicCard(m, rowLit && at == i, CARD, Modifier.offset(x = SLOT * i + CARD_PAD, y = CARD_PAD))
+        }
+    }
+}
+
+/** Albums, Artists or Playlists: five across, two rows in view. */
+@Composable
+private fun Grid(model: MusicModel) {
+    val lit = model.area == MusicModel.Area.GRID
+    val scroll by animateDpAsState(-GRID_H * model.gridFirst, tween(260, easing = FastOutSlowInEasing), label = "musicGrid")
+    Box(Modifier.offset(x = SEARCH_X, y = TOP + scroll)) {
+        model.grid.forEachIndexed { i, m ->
+            val r = i / MusicModel.GRID_COLS
+            if (r < model.gridFirst - 1 || r > model.gridFirst + MusicModel.GRID_ROWS_SHOWN) return@forEachIndexed
+            val c = i % MusicModel.GRID_COLS
+            MusicCard(m, lit && model.gridAt == i, GRID_CARD, Modifier.offset(x = GRID_ITEM * c + CARD_PAD, y = GRID_H * r + CARD_PAD))
+        }
+    }
+}
+
+/**
+ * A square card (an album, a playlist, a song; an artist's is round; a genre or mood is wide at the top of the
+ * square), its name and the artist under it. Focused, it grows with Home's shadow, sheen and white ring.
+ */
+@Composable
+internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modifier = Modifier) {
+    val look = LocalLook.current
+    val p = LocalPalette.current
+    val sway = look.focusSway && !look.lite
+    val grow by animateFloatAsState(if (focused) ZOOM else 1f, growSpec(focused, sway), label = "musicGrow")
+    val lift = ((grow - 1f) / (ZOOM - 1f)).coerceIn(0f, 1f)
+    val w = rememberWobble(focused, sway)
+    val round = m.kind == MusicKind.ARTIST
+    val wide = m.kind == MusicKind.GENRE || m.kind == MusicKind.MOOD
+    val high = if (wide) size * 9 / 16 else size
+    val shape: Shape = if (round) CircleShape else RoundedCornerShape(size * 0.045f)
+    val picture = rememberPicture(m.art.takeIf { it.isNotEmpty() }, if (size > 130.dp) 400 else 300)
+    Box(modifier.width(size).then(spotOf(focused, high))) {
+        Box(
+            Modifier
+                .size(size, high)
+                .wobble(w)
+                .graphicsLayer {
+                    scaleX = grow
+                    scaleY = grow
+                    shadowElevation = (2f + 20f * lift).dp.toPx()
+                    this.shape = shape
+                    clip = false
+                }
+                .then(if (focused && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), shape) else Modifier)
+                .clip(shape)
+                .background(Color(0xFF262A35))
+                .drawWithContent {
+                    drawContent()
+                    if (lift > 0.01f && !look.lite) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
+            else PIcon(if (m.kind == MusicKind.ARTIST) Icons.Rounded.Person else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), size / 3)
+        }
+        val ride = high * (grow - 1f) / 2f
+        val sub = cardLine(m)
+        PText(
+            m.title, 11.5.sp, FontWeight.Medium, p.text.copy(alpha = if (focused) 1f else 0.9f),
+            Modifier.offset(y = high + 8.dp + ride).width(size),
+        )
+        if (sub.isNotEmpty()) PText(
+            sub, 11.sp, FontWeight.Normal, p.text.copy(alpha = if (focused) 0.7f else 0.55f),
+            Modifier.offset(y = high + 26.dp + ride).width(size),
+        )
+    }
+}
+
+/** The faint line under a card's name (music.py's label2): the artist, or what kind of thing it is. */
+private fun cardLine(m: MusicItem): String = when (m.kind) {
+    MusicKind.GENRE -> "Genre"
+    MusicKind.MOOD -> "Mood"
+    MusicKind.ARTIST -> "Artist"
+    MusicKind.PLAYLIST -> m.creator.ifEmpty { "Playlist" }
+    else -> m.artist
+}
+
+/** Loading: a ring turning once a second (the skin's orb is a picture of its own). */
+@Composable
+internal fun MusicSpinner(modifier: Modifier) {
+    val turn by rememberInfiniteTransition(label = "musicSpin").animateFloat(0f, 360f, infiniteRepeatable(tween(1000, easing = LinearEasing), RepeatMode.Restart), label = "musicTurn")
+    Canvas(modifier.size(36.dp)) {
+        val w = 3.dp.toPx()
+        drawArc(Color.White.copy(alpha = 0.2f), 0f, 360f, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w))
+        drawArc(Color.White, turn, 90f, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+    }
+}

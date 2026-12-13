@@ -1,0 +1,190 @@
+package com.prismtv.tv.music
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.music.LyricsFound
+import com.prismtv.core.music.MusicItem
+import com.prismtv.tv.Nav
+
+/**
+ * Now Playing (music_window.NowPlayingWindow, the skin's prismtv-nowplaying.xml), as Apple Music's: the cover, the
+ * song and the artist, more (top right), the progress and the time with Dolby Atmos / Lossless and the source it
+ * plays from, back / play / next; Lyrics (the line being sung bright, the rest dim) and Up Next (shuffle, repeat,
+ * autoplay, then what comes next) take the middle; Stop ends the music. Back leaves Lyrics or Up Next, then the page.
+ */
+class NowPlayingModel(
+    val player: MusicPlayer,
+    /** The song's lyrics (blocking; null: lyrics switched off). */
+    private val lyricsOf: suspend (MusicItem) -> LyricsFound?,
+    private val autoplay: () -> Boolean,
+    private val setAutoplay: (Boolean) -> Unit,
+    /** The more button's menu for the song. */
+    private val more: (MusicItem) -> Unit,
+    private val close: () -> Unit,
+    private val background: (suspend () -> Unit) -> Unit,
+) {
+    enum class Focus { MORE, PREV, PLAY, NEXT, LYRICS, STOP, QUEUE, SHUFFLE, REPEAT, AUTO, LIST, SCROLL }
+
+    /** "", "lyrics" or "queue". */
+    var mode by mutableStateOf("")
+        private set
+    var focus by mutableStateOf(Focus.PLAY)
+        private set
+
+    var lyrics by mutableStateOf<LyricsFound?>(null)
+        private set
+    private var lyricsFor = ""
+
+    /** Up Next's focused song and the first shown. */
+    var listAt by mutableIntStateOf(0)
+        private set
+    var listFirst by mutableIntStateOf(0)
+        private set
+
+    /** Plain lyrics scrolled by this many lines. */
+    var scroll by mutableIntStateOf(0)
+        private set
+
+    var autoOn by mutableStateOf(true)
+        private set
+
+    fun open(start: String = "") {
+        mode = start
+        focus = if (start == "queue") Focus.SHUFFLE else Focus.PLAY
+        autoOn = autoplay()
+        listAt = 0
+        listFirst = 0
+        follow()
+    }
+
+    /** The song changed (or the page opened): its lyrics looked up while Lyrics shows or may show. */
+    fun follow() {
+        val t = player.now ?: return
+        if (t.key == lyricsFor) return
+        lyricsFor = t.key
+        lyrics = null
+        scroll = 0
+        background {
+            val found = runCatching { lyricsOf(t) }.getOrNull()
+            if (player.now?.key == t.key) lyrics = found ?: LyricsFound()
+        }
+    }
+
+    /** What the lyrics say when there are no timed lines: the text, Instrumental, or none found. */
+    val plainWords: String get() {
+        val l = lyrics ?: return "Looking for lyrics…"
+        return when {
+            l.instrumental -> "Instrumental"
+            l.plain.isNotEmpty() -> l.plain
+            l.lines.isEmpty() -> "No lyrics found for this song."
+            else -> ""
+        }
+    }
+
+    private val bottom = listOf(Focus.LYRICS, Focus.STOP, Focus.QUEUE)
+    private val transport = listOf(Focus.PREV, Focus.PLAY, Focus.NEXT)
+    private val toggles = listOf(Focus.SHUFFLE, Focus.REPEAT, Focus.AUTO)
+
+    private fun switchTo(m: String) {
+        mode = m
+        if (m == "queue") { listAt = 0; listFirst = 0 }
+    }
+
+    private fun above(): Focus = when (mode) {
+        "queue" -> if (player.queue.upNext.isNotEmpty()) Focus.LIST else Focus.SHUFFLE
+        "lyrics" -> if (lyrics?.lines.isNullOrEmpty() && plainWords.lines().size > PLAIN_LINES) Focus.SCROLL else Focus.MORE
+        else -> Focus.PLAY
+    }
+
+    fun onKey(k: Nav): Boolean {
+        follow()
+        if (k == Nav.PLAY_PAUSE) { player.toggle(); return true }
+        if (k == Nav.BACK) {
+            if (mode.isNotEmpty()) { switchTo(""); focus = Focus.PLAY } else close()
+            return true
+        }
+        when (focus) {
+            Focus.MORE -> when (k) {
+                Nav.DOWN -> focus = when (mode) { "queue" -> Focus.SHUFFLE; "lyrics" -> if (above() == Focus.SCROLL) Focus.SCROLL else Focus.LYRICS; else -> Focus.PLAY }
+                Nav.OK -> player.now?.let(more)
+                else -> Unit
+            }
+            in transport -> when (k) {
+                Nav.LEFT -> focus = transport[maxOf(0, transport.indexOf(focus) - 1)]
+                Nav.RIGHT -> focus = transport[minOf(2, transport.indexOf(focus) + 1)]
+                Nav.UP -> focus = Focus.MORE
+                Nav.DOWN -> focus = Focus.LYRICS
+                Nav.OK -> when (focus) {
+                    Focus.PREV -> player.previous()
+                    Focus.NEXT -> player.next()
+                    else -> player.toggle()
+                }
+                else -> Unit
+            }
+            in bottom -> when (k) {
+                Nav.LEFT -> focus = bottom[maxOf(0, bottom.indexOf(focus) - 1)]
+                Nav.RIGHT -> focus = bottom[minOf(2, bottom.indexOf(focus) + 1)]
+                Nav.UP -> focus = above()
+                Nav.OK -> when (focus) {
+                    Focus.LYRICS -> switchTo(if (mode == "lyrics") "" else "lyrics")
+                    Focus.QUEUE -> {
+                        switchTo(if (mode == "queue") "" else "queue")
+                        if (mode == "queue") focus = Focus.SHUFFLE
+                    }
+                    else -> { player.stop(); close() }
+                }
+                else -> Unit
+            }
+            in toggles -> when (k) {
+                Nav.LEFT -> focus = toggles[maxOf(0, toggles.indexOf(focus) - 1)]
+                Nav.RIGHT -> focus = toggles[minOf(2, toggles.indexOf(focus) + 1)]
+                Nav.UP -> focus = Focus.MORE
+                Nav.DOWN -> focus = if (player.queue.upNext.isNotEmpty()) Focus.LIST else Focus.QUEUE
+                Nav.OK -> when (focus) {
+                    Focus.SHUFFLE -> player.setShuffle(!player.queue.shuffled)
+                    Focus.REPEAT -> player.cycleRepeat()
+                    else -> { autoOn = !autoOn; setAutoplay(autoOn) }
+                }
+                else -> Unit
+            }
+            Focus.LIST -> {
+                val n = player.queue.upNext.size
+                when (k) {
+                    Nav.UP -> if (listAt == 0) focus = Focus.SHUFFLE else moveList(listAt - 1)
+                    Nav.DOWN -> if (listAt + 1 < n) moveList(listAt + 1) else focus = Focus.QUEUE
+                    Nav.OK -> if (listAt < n) { player.jump(listAt); listAt = 0; listFirst = 0 }
+                    else -> Unit
+                }
+            }
+            Focus.SCROLL -> when (k) {
+                Nav.UP -> if (scroll > 0) scroll-- else focus = Focus.MORE
+                Nav.DOWN -> if (scroll < plainWords.lines().size - PLAIN_LINES) scroll++ else focus = Focus.LYRICS
+                else -> Unit
+            }
+            else -> Unit
+        }
+        return true
+    }
+
+    private fun moveList(to: Int) {
+        listAt = to
+        listFirst = when {
+            to < listFirst -> to
+            to > listFirst + LIST_SHOWN - 1 -> to - LIST_SHOWN + 1
+            else -> listFirst
+        }
+    }
+
+    /** Opens Lyrics or Up Next from the more button's menu. */
+    fun show(m: String) {
+        switchTo(m)
+        focus = if (m == "queue") Focus.SHUFFLE else Focus.LYRICS
+    }
+
+    companion object {
+        const val LIST_SHOWN = 4
+        const val PLAIN_LINES = 14
+    }
+}
