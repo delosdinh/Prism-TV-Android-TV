@@ -217,6 +217,14 @@ again --es prism.keys back,back
 again --es prism.keys down,right,right,ok
 sleep 1.5
 shot "title-show"
+# its long made-up synopsis is cut to "… MORE": Up gives it the focus, OK shows all of it, OK and Down go back
+again --es prism.keys up
+sleep 0.6
+shot "title-more"
+again --es prism.keys ok
+sleep 0.6
+shot "title-fulltext"
+again --es prism.keys ok,down
 again --es prism.keys down,right
 sleep 1.5
 shot "title-seasons"

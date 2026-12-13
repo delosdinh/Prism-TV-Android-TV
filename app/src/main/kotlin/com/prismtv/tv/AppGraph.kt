@@ -424,6 +424,7 @@ class AppGraph(
         setting = { store[it] },
         // Left / Right on a card stage: Home's row moves one card along under it
         swipe = { way -> stageSwipe(way) },
+        fullText = { t -> fullText = com.prismtv.tv.home.FullText(t.title, t.meta, t.plot) },
     )
 
     /** The Upcoming calendar (the bar's Upcoming tab): Back returns to Home, Back from a title's page to the calendar. */

@@ -153,4 +153,25 @@ class TitleModelTest {
         graph.openTitle(graph.home.spotTitle!!)
         assertFalse(model.staged || model.canStage)
     }
+
+    @Test
+    fun aCutSynopsisAboveTheButtonsOpensInFullOverThePage() {
+        graph.openTitle(SampleFeed.title(1))
+        runBlocking { model.load() }
+        model.cut(true)
+        keys(Nav.UP)                            // the synopsis above the buttons
+        assertTrue(model.plotFocused)
+        keys(Nav.OK)                            // all of it over the page; OK closes it
+        assertEquals(model.title?.title, graph.fullText?.title)
+        keys(Nav.OK)
+        assertNull(graph.fullText)
+        assertTrue(model.plotFocused)
+        keys(Nav.DOWN)
+        assertFalse(model.plotFocused)
+        assertEquals(TitlePart.BUTTONS, model.part)
+        model.cut(false)                        // not cut: Up stays on the buttons
+        keys(Nav.UP)
+        assertFalse(model.plotFocused)
+        assertEquals(Screen.TITLE, graph.screen)
+    }
 }

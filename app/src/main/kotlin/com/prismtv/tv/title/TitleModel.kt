@@ -82,7 +82,23 @@ class TitleModel(
      * its own neighbours, or null at the row's end.
      */
     private val swipe: (Int) -> Pair<Title, Pair<Title?, Title?>>? = { null },
+    /** OK on the cut synopsis: all of it over the dimmed page (the add-on's _full_text). */
+    private val fullText: (Title) -> Unit = {},
 ) {
+    /** The synopsis was cut to its four lines ("… MORE"): it can take the focus (the skin's 105). */
+    var plotCut by mutableStateOf(false)
+        private set
+
+    private var onPlot by mutableStateOf(false)
+
+    /** The cut synopsis has the focus (Up from the buttons). */
+    val plotFocused: Boolean get() = onPlot && plotCut && !staged && part == TitlePart.BUTTONS
+
+    fun cut(on: Boolean) {
+        plotCut = on
+        if (!on) onPlot = false
+    }
+
     /**
      * The card stage (the skin's pt.stage, like the Apple TV app): a title opened from a card in Home's rows first
      * shows as a large rounded card, its neighbours' pictures peeking in at the sides; its words come in a moment
@@ -271,6 +287,7 @@ class TitleModel(
 
     private fun show(t: Title) {
         title = t
+        onPlot = false
         full = false
         part = TitlePart.BUTTONS
         buttonAt = 0
@@ -513,6 +530,30 @@ class TitleModel(
         }
         val list = parts
         val i = list.indexOf(part).coerceAtLeast(0)
+        // the cut synopsis above the buttons: OK shows all of it, Down goes back to the buttons, Up and Back as above
+        if (plotFocused) {
+            when (k) {
+                Nav.DOWN -> {
+                    onPlot = false
+                    motion.moved(0f, 1f)
+                    return true
+                }
+                Nav.OK -> {
+                    title?.let(fullText)
+                    return true
+                }
+                Nav.LEFT, Nav.RIGHT -> {
+                    motion.bumped(if (k == Nav.LEFT) -1f else 1f, 0f)
+                    return true
+                }
+                Nav.UP, Nav.BACK -> onPlot = false
+                else -> return true
+            }
+        } else if (k == Nav.UP && part == TitlePart.BUTTONS && plotCut && !staged) {
+            onPlot = true
+            motion.moved(0f, -1f)
+            return true
+        }
         // the full page of a title that opened as a card: Up and Back at its top bring the card back
         if (canStage && part == TitlePart.BUTTONS && (k == Nav.UP || k == Nav.BACK)) {
             staged = true

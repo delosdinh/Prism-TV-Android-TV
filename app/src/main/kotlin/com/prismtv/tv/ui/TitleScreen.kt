@@ -344,7 +344,10 @@ private fun TitleWords(t: Title, model: TitleModel) {
             }
         }
         if (t.plot.isNotEmpty()) {
-            PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xE6E1E7F0), Modifier.offset(y = PLOT_TOP).width(400.dp), maxLines = 4, lineHeight = 16.5.sp, shadow = true)
+            // a cut synopsis ends in "… MORE" and can take the focus (the skin's 105); OK shows all of it
+            if (model.staged) {
+                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xE6E1E7F0), Modifier.offset(y = PLOT_TOP).width(400.dp), maxLines = 4, lineHeight = 16.5.sp, shadow = true)
+            } else MorePlot(t.plot, PLOT_TOP, 400.dp, 4, 11.5.sp, 16.5.sp, Color(0xE6E1E7F0), model.plotFocused, model::cut, plate = DpRect(-9, -6, 18, 90))
         }
         val crew = crewLine(t)
         if (crew.isNotEmpty()) PText(crew, 12.sp, FontWeight.Normal, Color(0xCCD2D9E6), Modifier.offset(y = CREW_TOP), shadow = true)
