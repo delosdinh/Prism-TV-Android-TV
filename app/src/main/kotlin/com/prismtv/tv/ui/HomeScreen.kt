@@ -239,9 +239,11 @@ internal fun Hero(t: Title, modifier: Modifier, turning: Boolean, plot: Boolean 
         Row(Modifier.offset(y = FACTS_TOP).height(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xE6DCE3EE), shadow = true)
             t.state?.let { Pill(it.label, Color(it.colour), Color.White) }
-            if (t.tag.isNotEmpty()) {
-                val (bg, ink) = Titles.tagPill(t.tag)
-                Pill(t.tag, Color(bg), Color(ink))
+            // its tag, or when it is still to come the days left or its day (Titles.shownTag)
+            val tag = Titles.shownTag(t)
+            if (tag.isNotEmpty()) {
+                val (bg, ink) = Titles.tagPill(tag)
+                Pill(tag, Color(bg), Color(ink))
             }
         }
         if (plot && t.plot.isNotEmpty()) {

@@ -81,6 +81,8 @@ data class Title(
     val season: Int? = null,
     val episode: Int? = null,
     val airDate: String = "",
+    /** A show's next episode's day (TMDb's next_episode_to_air, "YYYY-MM-DD"), for its countdown tag; "" when none. */
+    val nextAir: String = "",
     val still: String = "",
     // a person's own
     val role: String = "",

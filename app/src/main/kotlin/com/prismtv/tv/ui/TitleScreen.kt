@@ -86,6 +86,9 @@ import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.pictures.rememberPicture
 import com.prismtv.tv.title.TitleButton
 import com.prismtv.tv.title.TitleModel
+import com.prismtv.core.looks.GlassRole
+import com.prismtv.design.components.glassText
+import androidx.compose.foundation.basicMarquee
 import com.prismtv.tv.home.CardTrailer
 import com.prismtv.tv.title.TitlePart
 import androidx.compose.animation.core.Animatable
@@ -189,7 +192,7 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
     val growing = grow.value < 0.999f
     // the seasons' side bar sees the page really behind it
     GlassOver(
-        open = model.seasonMenu || model.rateMenu,
+        open = model.bar.open || model.rateMenu,
         page = {
             Box(Modifier.fillMaxSize()) {
                 if (model.canStage) {
@@ -260,11 +263,7 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
             }
         },
         over = {
-            AnimatedVisibility(
-                model.seasonMenu,
-                enter = fadeIn(tween(200)) + slideInHorizontally(tween(320, easing = Ease)) { it / 4 },
-                exit = fadeOut(tween(160)) + slideOutHorizontally(tween(240)) { it / 4 },
-            ) { SeasonMenu(model, t) }
+            SeasonsBarView(model.bar)
             AnimatedVisibility(model.rateMenu, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
                 CardMenu("Rate ${t.title}", "", model.rateRows.map { CardAction(it) {} }, model.rateAt)
             }
@@ -391,9 +390,10 @@ private fun TitleWords(t: Title, model: TitleModel) {
         Row(Modifier.offset(y = FACTS_TOP).height(20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xF0E6EBF5), shadow = true)
             t.state?.let { TagPill(it.label, Color(it.colour), Color.White) }
-            if (t.tag.isNotEmpty()) {
-                val (bg, ink) = Titles.tagPill(t.tag)
-                TagPill(t.tag, Color(bg), Color(ink))
+            val tag = Titles.shownTag(t)
+            if (tag.isNotEmpty()) {
+                val (bg, ink) = Titles.tagPill(tag)
+                TagPill(tag, Color(bg), Color(ink))
             }
         }
         if (t.plot.isNotEmpty()) {
@@ -471,37 +471,78 @@ private fun Part(model: TitleModel, t: Title, p: TitlePart) {
     }
 }
 
-/** The seasons as tabs: the one on show in blue, the focused one white. */
+/**
+ * The seasons as pills (prismtv-title.xml list 300, 0.99.117): each season's name ("Season 1: Murder House" when it has
+ * its own) on a pill as wide as the show's longest name needs, one of three widths (205, 270 or 350 dp; 14 dp of room
+ * inside each end), 5 dp apart. In focus a white pill with dark words that scroll when still too long; the season on
+ * show keeps a glass pill while the focus is elsewhere; the rest are words alone. OK opens the seasons side bar.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Seasons(model: TitleModel, t: Title, lit: Boolean) {
-    val f = glassFocus(LocalLook.current.glassLook)
-    val step = 110.dp
-    val scroll by animateDpAsState(-(step * model.first(TitlePart.SEASONS)), tween(260, easing = Ease), label = "seasons")
+    val look = LocalLook.current
+    val labels = t.seasonList.map { seasonTitle(it.number, it.name) }
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val k = look.textSize.scale
+    val pill = remember(labels, k, density) {
+        val style = androidx.compose.ui.text.TextStyle(fontFamily = com.prismtv.design.theme.Inter, fontSize = 13.5.sp * k, fontWeight = FontWeight.SemiBold)
+        val widest = with(density) { (labels.maxOfOrNull { measurer.measure(it, style).size.width } ?: 0).toDp() }
+        SEASON_PILLS.firstOrNull { widest <= (it - SEASON_PAD * 2) * 0.97f } ?: SEASON_PILLS.last()
+    }
+    val step = pill + 5.dp
+    // the list scrolls only when the focus would leave the screen (Kodi's list): as many pills as fit after X
+    val inView = ((960.dp - X - 20.dp) / step).toInt().coerceAtLeast(1)
+    val firstHeld = remember { IntArray(1) }
+    val at = model.at(TitlePart.SEASONS)
+    firstHeld[0] = when {
+        at < firstHeld[0] -> at
+        at > firstHeld[0] + inView - 1 -> at - inView + 1
+        else -> firstHeld[0]
+    }.coerceIn(0, (t.seasonList.size - inView).coerceAtLeast(0))
+    val scroll by animateDpAsState(-(step * firstHeld[0]), tween(200, easing = Ease), label = "seasons")
     Box(Modifier.fillMaxWidth().padding(start = X).offset(x = scroll)) {
         t.seasonList.forEachIndexed { i, s ->
-            val focused = lit && i == model.at(TitlePart.SEASONS)
-            val shown = s.number == model.season
-            // the launcher's grow and shrink; no lean on a tab (Trung, 14 Dec 2026: "only for focus from tile to tile")
-            val sway = LocalLook.current.let { it.focusSway && !it.lite }
-            val grow by animateFloatAsState(if (focused) 1.08f else 1f, growSpec(focused, sway), label = "seasonTab")
+            val chosen = i == model.at(TitlePart.SEASONS)
+            val focused = lit && chosen
+            val sway = look.focusSway && !look.lite
+            val grow by animateFloatAsState(if (focused) 1.06f else 1f, growSpec(focused, sway), label = "seasonTab")
             Box(
                 Modifier.offset(x = step * i).graphicsLayer { scaleX = grow; scaleY = grow }
-                    .size(102.dp, 28.dp).clip(RoundedCornerShape(50))
-                    .then(if (focused) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom))) else if (shown) Modifier.background(Color.White.copy(alpha = 0.14f)) else Modifier),
+                    .size(pill, 30.dp)
+                    .then(
+                        when {
+                            focused -> Modifier.clip(RoundedCornerShape(50)).background(Color.White)
+                            chosen -> Modifier.glass(RoundedCornerShape(50), role = GlassRole.CONTROL)
+                            else -> Modifier
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 PText(
-                    "Season ${s.number}", 13.5.sp, FontWeight.SemiBold,
+                    labels[i], 13.5.sp, FontWeight.SemiBold,
                     when {
-                        focused -> f.text
-                        shown -> AppleBlue.Dark
+                        focused -> Color(0xFF101521)
+                        chosen -> glassText(GlassRole.CONTROL)
                         else -> Color.White.copy(alpha = 0.7f)
                     },
-                    shadow = !focused,
+                    Modifier.padding(horizontal = SEASON_PAD).then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
+                    align = TextAlign.Center, shadow = !focused && !chosen,
                 )
             }
         }
     }
+}
+
+/** The season pills' three widths (textfit.PILLS: 410, 540, 700 px) and the room inside each end (PILL_PAD 28 px). */
+private val SEASON_PILLS = listOf(205.dp, 270.dp, 350.dp)
+private val SEASON_PAD = 14.dp
+
+/** "Season 1: Murder House" when a season has its own name (items.season_title); "Specials" for season 0. */
+internal fun seasonTitle(number: Int, name: String): String {
+    if (number == 0) return name.ifEmpty { "Specials" }
+    val generic = "Season $number"
+    return if (name.isNotEmpty() && name != generic && !name.lowercase().startsWith("season ")) "$generic: $name" else generic
 }
 
 /** The episode cards' size and spacing (prismtv-title.xml list 310: 450 px apart, the still 420 x 236 px). */
@@ -711,38 +752,3 @@ private fun ModulePlate(modifier: Modifier) {
     }
 }
 
-/** Every season in a glass side bar at the right, each with its number of episodes; the one on show ticked. */
-@Composable
-private fun SeasonMenu(model: TitleModel, t: Title) {
-    val p = LocalPalette.current
-    val f = glassFocus(LocalLook.current.glassLook)
-    val seasons = t.seasonList
-    val shown = 9
-    val first = (model.seasonMenuAt - shown / 2).coerceIn(0, (seasons.size - shown).coerceAtLeast(0))
-    Box(Modifier.fillMaxSize().padding(top = 24.dp, bottom = 24.dp, end = 24.dp), contentAlignment = Alignment.CenterEnd) {
-        Column(
-            Modifier.width(420.dp).glass(RoundedCornerShape(26.dp), material = MaterialDesign.FROSTED, shadow = true).padding(12.dp),
-        ) {
-            PText("Seasons", 17.sp, FontWeight.Bold, p.text, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), align = TextAlign.Center)
-            seasons.drop(first).take(shown).forEachIndexed { j, s ->
-                val on = first + j == model.seasonMenuAt
-                val ink = if (on) f.text else p.text
-                Row(
-                    Modifier.fillMaxWidth().height(44.dp)
-                        .then(if (on) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom)), RoundedCornerShape(12.dp)) else Modifier)
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PText(s.name.ifEmpty { "Season ${s.number}" }, 15.sp, if (on) FontWeight.SemiBold else FontWeight.Medium, ink, Modifier.weight(1f).padding(end = 12.dp))
-                    // the count in the skin's small capitals (pt_caps), apart from the season's name (his ask)
-                    val count = if (s.episodes == 1) "1 EPISODE" else "${s.episodes} EPISODES"
-                    if (s.episodes > 0) PText(count, 10.5.sp, FontWeight.SemiBold, if (on) f.text.copy(alpha = 0.55f) else p.textSecondary, letterSpacing = 0.6.sp)
-                    if (s.number == model.season) {
-                        Box(Modifier.width(8.dp))
-                        PIcon(Icons.Rounded.Check, ink, 16.dp)
-                    }
-                }
-            }
-        }
-    }
-}

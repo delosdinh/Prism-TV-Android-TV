@@ -2341,6 +2341,17 @@ class AppGraph(
                 if (took) background { home.refresh() }
             }
         },
+        episodesBar = com.prismtv.tv.title.SeasonsBar(motion, ::feed),
+        showOf = { p ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val show = p.title.takeIf { it.seasonList.isNotEmpty() } ?: runCatching { feed().details(p.title) }.getOrNull() ?: return@withContext null
+                val rows = watchRows
+                val marks = rows?.let { r -> runCatching { r.episodeMarks(show.tmdb) }.getOrNull() } ?: com.prismtv.core.sync.EpisodeMarks()
+                val next = rows?.let { r -> runCatching { r.showTarget(show.tmdb) }.getOrNull() }?.let { a -> a.season?.let { it to (a.episode ?: 1) } }
+                Triple(show, marks, next)
+            }
+        },
+        playPicked = { p -> play(p, list = false) },
     )
 
     /**

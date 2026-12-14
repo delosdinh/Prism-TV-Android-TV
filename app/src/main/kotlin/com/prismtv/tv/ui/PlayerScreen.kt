@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Forward10
@@ -161,6 +162,8 @@ fun PlayerScreen(model: PlayerModel) {
         ) {
             lastPanel?.let { SourcePanel(model, it) }
         }
+        // Episodes: the show's seasons side bar over the video (the show page's own)
+        model.episodesBar?.let { SeasonsBarView(it) }
         // Skip Intro / Recap / Credits (prismtv-skip.xml: a white pill, 240 x 60 px at 1600, 936)
         var lastSkip by remember { mutableStateOf(model.skip) }
         model.skip?.let { lastSkip = it }
@@ -369,6 +372,8 @@ private fun iconOf(b: PlayerButton, playing: Boolean): ImageVector = when (b) {
     PlayerButton.AUDIO -> Icons.Rounded.Audiotrack
     PlayerButton.INFO -> Icons.Rounded.Info
     PlayerButton.STREAMS -> Icons.Rounded.Layers
+    // the skin's icon_list (0.99.116)
+    PlayerButton.EPISODES -> Icons.AutoMirrored.Rounded.FormatListBulleted
     PlayerButton.PARTY -> Icons.Rounded.Groups
 }
 

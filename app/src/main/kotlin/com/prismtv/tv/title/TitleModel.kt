@@ -296,7 +296,7 @@ class TitleModel(
         episodes = emptyList()
         season = 1
         wantedSeason = null
-        seasonMenu = false
+        bar.close()
         rateMenu = false
         watched = false
         target = null
@@ -339,14 +339,11 @@ class TitleModel(
     }
 
     /**
-     * OK on a season: every season in a side bar, each with its number of episodes (Trung, 9 Dec 2026: "pressing on
-     * the season tab should also pop out a sub menu or side bar of all available seasons and the no episode per
-     * season"). Up and Down move, OK shows that season's episodes, Back closes it.
+     * OK on a season: the seasons side bar (the add-on's SeasonsBar, 0.99.115; Trung, 13 Dec 2026: "instead of sub menu
+     * of seasons and episodes, maybe a floating side bar"). A season picked there is shown on the page; an episode
+     * picked there has the page's focus.
      */
-    var seasonMenu by mutableStateOf(false)
-        private set
-    var seasonMenuAt by mutableIntStateOf(0)
-        private set
+    val bar = SeasonsBar(motion, feed)
 
     private fun rateKey(k: Nav) {
         val rows = rateRows
@@ -362,38 +359,27 @@ class TitleModel(
         }
     }
 
-    private fun seasonMenuKey(k: Nav) {
-        val n = title?.seasonList?.size ?: 0
-        when (k) {
-            Nav.UP -> if (seasonMenuAt > 0) {
-                seasonMenuAt--
-                motion.moved(0f, -1f)
-            } else {
-                motion.bumped(0f, -1f)
-            }
-            Nav.DOWN -> if (seasonMenuAt < n - 1) {
-                seasonMenuAt++
-                motion.moved(0f, 1f)
-            } else {
-                motion.bumped(0f, 1f)
-            }
-            Nav.OK -> {
-                seasonMenu = false
-                val to = seasonMenuAt
-                at[TitlePart.SEASONS] = to
-                val shown = full(TitlePart.SEASONS)
-                val f = first(TitlePart.SEASONS)
-                first[TitlePart.SEASONS] = when {
-                    to < f -> to
-                    to > f + shown - 1 -> to - shown + 1
-                    else -> f
-                }
-                title?.seasonList?.getOrNull(to)?.let { wantedSeason = it.number }
-                part = TitlePart.EPISODES
-            }
-            Nav.BACK -> seasonMenu = false
-            else -> Unit
+    /** The side bar's pick: season [n] on the page, and [e] (when picked) in focus there. */
+    private fun fromBar(n: Int, e: Title?) {
+        val t = title ?: return
+        val to = t.seasonList.indexOfFirst { it.number == n }
+        if (to < 0) return
+        at[TitlePart.SEASONS] = to
+        val shown = full(TitlePart.SEASONS)
+        val f = first(TitlePart.SEASONS)
+        first[TitlePart.SEASONS] = when {
+            to < f -> to
+            to > f + shown - 1 -> to - shown + 1
+            else -> f
         }
+        if (n != season) {
+            startEpisode = e?.episode
+            wantedSeason = n
+        } else if (e != null) {
+            focusEpisode(e.episode)
+        }
+        part = TitlePart.EPISODES
+        motion.moved(0f, 1f)
     }
 
     /** The page as it stands, to come back to after a page opened from it (a person's, from the cast). */
@@ -516,8 +502,8 @@ class TitleModel(
     }
 
     fun onKey(k: Nav): Boolean {
-        if (seasonMenu) {
-            seasonMenuKey(k)
+        if (bar.open) {
+            bar.onKey(k)
             return true
         }
         if (rateMenu) {
@@ -633,8 +619,12 @@ class TitleModel(
             }
             TitlePart.EPISODES -> playEpisode()
             TitlePart.SEASONS -> if (t.seasonList.isNotEmpty()) {
-                seasonMenuAt = at(TitlePart.SEASONS).coerceIn(0, t.seasonList.size - 1)
-                seasonMenu = true
+                val number = t.seasonList.getOrNull(at(TitlePart.SEASONS))?.number ?: season
+                bar.openFor(
+                    t, number, pageEpisode = if (number == season) episodes.getOrNull(at(TitlePart.EPISODES))?.episode else null,
+                    marks = marks, upNext = target?.let { a -> a.season?.let { s -> s to (a.episode ?: 1) } }, spoilers = spoilers,
+                    known = if (episodes.isNotEmpty()) season to episodes else null, pick = ::fromBar,
+                )
             }
             TitlePart.CAST -> (t.cast + t.crew).getOrNull(at(TitlePart.CAST))?.let { c ->
                 openPerson(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, poster = c.thumb))
@@ -646,7 +636,7 @@ class TitleModel(
 
     /** The card in focus for its long-press menu: an episode (with its show's numbers) or a More Like This title. */
     fun held(): Title? {
-        if (seasonMenu || rateMenu) return null
+        if (bar.open || rateMenu) return null
         val t = title ?: return null
         return when (part) {
             TitlePart.EPISODES -> episodes.getOrNull(at(TitlePart.EPISODES))

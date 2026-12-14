@@ -120,9 +120,56 @@ object Titles {
     val ORIGINALS = mapOf(213 to "Netflix", 2552 to "Apple TV+", 1024 to "Prime Video", 2739 to "Disney+", 3186 to "Max",
         49 to "HBO", 453 to "Hulu", 4330 to "Paramount+", 3353 to "Peacock")
 
+    /**
+     * (the add-on's 0.99.116; Trung, 14 Dec 2026: "for shows airing soon can you put like a counter in the card or
+     * somewhere like airs in within x within 7 days. Also airing on 1/12/2026 on the tag place ... Same thing for movies
+     * releases soon") A title still to come says when, in its tag's place: within [SOON_DAYS] the days left ("Airs in 3
+     * days", "Airs tomorrow", "Airs today"; a film "Out in 3 days" ...) in blue, further off the day as he wrote it
+     * ("Airs 1/12/2026") in Coming Soon's grey. A show's day is its next episode's, or (not out yet) its first; a film's
+     * its release; an episode card's its own. Worked out as the tag is drawn, so it is right on the day.
+     */
+    const val SOON_DAYS = 7
+    private val SOON_KEEPS = setOf("New Season", "Season Finale", "Series Finale")
+
+    /** A show's next episode's day from its details ("YYYY-MM-DD"), or "". */
+    fun nextAir(data: JsonObject): String = data["next_episode_to_air"].obj?.get("air_date").str.take(10)
+
+    /** The day [t] is still to come on, or null. */
+    fun whenNext(t: Title, today: LocalDate = LocalDate.now()): LocalDate? {
+        val days = when (t.kind) {
+            Kind.MOVIE -> listOf(t.premiered)
+            Kind.TV -> listOf(t.nextAir, t.premiered)
+            Kind.EPISODE -> listOf(t.airDate)
+            else -> return null
+        }
+        return days.firstNotNullOfOrNull { text -> day(text)?.takeIf { !it.isBefore(today) } }
+    }
+
+    /** "Airs in 3 days" / "Out tomorrow" / "Airs 1/12/2026" for a title still to come, else "". */
+    fun soonTag(t: Title, today: LocalDate = LocalDate.now()): String {
+        val day = whenNext(t, today) ?: return ""
+        val verb = if (t.kind == Kind.MOVIE) "Out" else "Airs"
+        val ahead = ChronoUnit.DAYS.between(today, day)
+        return when {
+            ahead == 0L -> "$verb today"
+            ahead == 1L -> "$verb tomorrow"
+            ahead <= SOON_DAYS -> "$verb in $ahead days"
+            else -> "$verb ${day.dayOfMonth}/${day.monthValue}/${day.year}"
+        }
+    }
+
+    /** The tag a title shows: the news of the last weeks (a finale, New Season) kept, else its day when still to come. */
+    fun shownTag(t: Title, today: LocalDate = LocalDate.now()): String {
+        if (t.tag in SOON_KEEPS) return t.tag
+        return soonTag(t, today).ifEmpty { t.tag }
+    }
+
+    private fun soon(tag: String): Boolean = tag.endsWith(" today") || tag.endsWith(" tomorrow") || tag.endsWith(" days")
+
     /** A tag's pill colour and its words' colour (blue: Apple's current dark blue, 0091FF). */
     fun tagPill(tag: String): Pair<Long, Long> = when {
         tag.endsWith(" Winner") || tag.endsWith(" Nominee") -> 0xFFFFD60A to 0xFF1C1C1E
+        tag.startsWith("Airs ") || tag.startsWith("Out ") -> (if (soon(tag)) 0xFF0091FF else 0xFF8E8E93) to 0xFFFFFFFF
         tag == "Coming Soon" -> 0xFF8E8E93 to 0xFFFFFFFF
         tag in setOf("New Release", "New Season", "New Episode") -> 0xFF0091FF to 0xFFFFFFFF
         tag in setOf("Season Finale", "Series Finale") -> 0xFFBF5AF2 to 0xFFFFFFFF
@@ -300,6 +347,7 @@ object Titles {
             studios = data["networks"].objs.map { it["name"].str }.take(2),
             runtime = data["episode_run_time"].arr.firstOrNull()?.int ?: 0,
             tagline = data["tagline"].str.trim(), language = data["original_language"].str,
+            nextAir = nextAir(data),
             seasonList = data["seasons"].objs.filter { (it["season_number"].int ?: 0) > 0 }.map {
                 SeasonInfo(it["season_number"].int ?: 0, it["name"].str, it["episode_count"].int ?: 0, it["air_date"].str,
                     TmdbImages.url(it["poster_path"].str, "w342"))

@@ -29,6 +29,12 @@ enum class PlayerButton(val label: String) {
     SUBTITLES("Subtitles"),
     AUDIO("Audio"),
     INFO("Stream info"),
+
+    /**
+     * (the add-on's 0.99.116, Trung: "Episode panel too in playing shows") While an episode plays: the show's seasons
+     * side bar over the video, on the episode playing; a pick plays that episode.
+     */
+    EPISODES("Episodes"),
     STREAMS("Streams"),
 
     /** Watch Party (gen_player.party_button): a party with what plays, or the party's page while in one. */
@@ -115,6 +121,12 @@ class PlayerModel(
      * "progress" every ten seconds, "pause", "stop"; the place and the length in ms, paused). Off the main thread.
      */
     private val toServer: (ServerRef, String, Long, Long, Boolean) -> Unit = { _, _, _, _, _ -> },
+    /** The Episodes button's side bar (the show page's own kind), or null where there is none (tests). */
+    val episodesBar: com.prismtv.tv.title.SeasonsBar? = null,
+    /** The show playing with its seasons, its episodes' marks and Play's next episode (off the main thread). */
+    private val showOf: suspend (PlayItem) -> Triple<com.prismtv.core.browse.Title, com.prismtv.core.sync.EpisodeMarks, Pair<Int, Int>?>? = { null },
+    /** An episode picked in the side bar: played as Play plays it. */
+    private val playPicked: (PlayItem) -> Unit = {},
 ) {
     /** Settings › Playback › True black bars for the video playing: the screen leaves the bars undrawn. */
     var trueBlack by mutableStateOf(false)
@@ -257,6 +269,8 @@ class PlayerModel(
                 // a server's file has one source: no Streams button (its own subtitles and audio tracks still show)
                 // a live channel: its streams were tried in turn as it opened
                 PlayerButton.STREAMS -> item?.tracked == true
+                // an episode of a show of Prism TV's (a server's file, a live channel or a trailer: none)
+                PlayerButton.EPISODES -> episodesBar != null && item?.tracked == true && item?.isEpisode == true && (item?.title?.tmdb ?: 0) > 0
                 PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
                 else -> true
             }
@@ -691,6 +705,10 @@ class PlayerModel(
             if (item != null) show()
             return true
         }
+        episodesBar?.takeIf { it.open }?.let { bar ->
+            if (k == Nav.PLAY_PAUSE) toggle(e) else bar.onKey(k)
+            return true
+        }
         // the controls went away: the row closes with them
         if (!controls) {
             buttonsOpen = false
@@ -851,6 +869,37 @@ class PlayerModel(
                 if (item == null || source == null) return
                 // the panel from the right, on the source playing
                 sourcePanel = index.coerceIn(0, list.size)
+            }
+            PlayerButton.EPISODES -> openEpisodes()
+        }
+    }
+
+    /** The seasons side bar over the video, on the episode playing (its show's seasons are fetched first). */
+    private fun openEpisodes() {
+        val p = item ?: return
+        val bar = episodesBar ?: return
+        worker.launch {
+            val found = runCatching { showOf(p) }.getOrNull()
+            if (item !== p) return@launch
+            val (show, marks, next) = found ?: run {
+                say("This show’s seasons couldn’t be found.")
+                return@launch
+            }
+            if (show.seasonList.isEmpty()) {
+                say("This show’s seasons couldn’t be found.")
+                return@launch
+            }
+            val now = (p.season ?: 1) to (p.episode ?: 1)
+            // the controls go as the bar comes (the skin closes its videoosd first)
+            controlsUntil = 0L
+            buttonsOpen = false
+            bar.openFor(
+                show, p.season, marks = marks, playing = now, upNext = next, spoilers = setting("spoilers").ifEmpty { "show" },
+                episodesOnly = true,
+            ) { n, e ->
+                if (e == null || (n to (e.episode ?: 0)) == now) return@openFor
+                stopAndClose(keepPlace = true, leave = false)
+                playPicked(PlayItem(p.title, n, e.episode ?: 1, e.title, e.still))
             }
         }
     }
@@ -1019,11 +1068,11 @@ class PlayerModel(
         const val LAYOUT = "osd_layout"
 
         /**
-         * The glass panel's row, left to right (gen_player.osd_panel): Streams, Audio, Subtitles, Start over, Back 10 |
+         * The glass panel's row, left to right (gen_player.osd_panel): Episodes (an episode), Streams, Audio, Subtitles, Start over, Back 10 |
          * Play | Forward 10, Next, Stop, Stream info, Watch Party. Stop is three presses right of Play, as on the floating row.
          */
         val PANEL_ORDER = listOf(
-            PlayerButton.STREAMS, PlayerButton.AUDIO, PlayerButton.SUBTITLES, PlayerButton.START_OVER, PlayerButton.BACK10,
+            PlayerButton.EPISODES, PlayerButton.STREAMS, PlayerButton.AUDIO, PlayerButton.SUBTITLES, PlayerButton.START_OVER, PlayerButton.BACK10,
             PlayerButton.PLAY, PlayerButton.FWD10, PlayerButton.SKIP, PlayerButton.STOP, PlayerButton.INFO, PlayerButton.PARTY,
         )
 

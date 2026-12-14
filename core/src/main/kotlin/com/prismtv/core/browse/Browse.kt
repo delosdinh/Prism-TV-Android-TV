@@ -67,7 +67,7 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
                 t.kind == Kind.TV -> tmdb.tv(t.tmdb)?.let { data ->
                     t.copy(
                         logo = t.logo.ifEmpty { Titles.logo(data["images"].obj) },
-                        state = Titles.showState(data, today()), tag = Titles.eventTag(t, data, today()),
+                        state = Titles.showState(data, today()), tag = Titles.eventTag(t, data, today()), nextAir = Titles.nextAir(data),
                         imdb = t.imdb.ifEmpty { data["external_ids"].obj?.get("imdb_id").str },
                         seasons = data["number_of_seasons"].int ?: t.seasons, cert = t.cert.ifEmpty { Titles.certTv(data) },
                     )
