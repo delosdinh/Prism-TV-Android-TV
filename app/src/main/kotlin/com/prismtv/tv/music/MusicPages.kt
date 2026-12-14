@@ -96,6 +96,7 @@ class MusicPages(
         menu = ::cardMenu,
         close = ::back,
         background = background,
+        player = player,
     )
 
     val album = AlbumModel(

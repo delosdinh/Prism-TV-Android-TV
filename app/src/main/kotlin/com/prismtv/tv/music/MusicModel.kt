@@ -18,6 +18,12 @@ import kotlinx.coroutines.delay
  * (Listen Now, Albums, Artists, Playlists, Recently Played, Now Playing), Search Music on top, rows of square cards
  * (Listen Now, Recently Played, an artist, a genre or mood, search) or a grid of five across (Albums, Artists,
  * Playlists). Resting on a rail button for a moment opens its section; OK on it goes into it at once.
+ *
+ * While a song plays (or is paused), Now Playing stands down the right as a side bar (0.99.115, his "In music can we
+ * have it like a side bar for now playing which can be expanded to full screen"): its cover, the song, the bar,
+ * Previous / Play-Pause / Next and the next two songs. The rows and the grid narrow to four cards beside it; Right at a
+ * row's end or the grid's edge goes to its Play button, Right from the search to its cover; OK on the cover opens Now
+ * Playing on the whole screen.
  */
 class MusicModel(
     private val homeRows: suspend (Boolean) -> List<MusicRow>,
@@ -39,8 +45,13 @@ class MusicModel(
     private val menu: (MusicItem, List<MusicItem>, String) -> Unit,
     private val close: () -> Unit,
     private val background: (suspend () -> Unit) -> Unit,
+    /** The music player: Now Playing's side bar shows while it has a song. */
+    val player: MusicPlayer? = null,
 ) {
-    enum class Area { RAIL, SEARCH, ROWS, GRID }
+    enum class Area { RAIL, SEARCH, ROWS, GRID, SIDE }
+
+    /** The side bar's cover and its three buttons. */
+    enum class Side { COVER, PREV, PLAY, NEXT }
 
     data class RailButton(val section: String, val label: String)
 
@@ -83,6 +94,30 @@ class MusicModel(
         private set
     var gridFirst by mutableIntStateOf(0)
         private set
+
+    /** The side bar's button in focus (while [area] is [Area.SIDE]). */
+    var sideAt by mutableStateOf(Side.PLAY)
+        private set
+
+    /** Now Playing down the right: a song plays or is paused. */
+    val side: Boolean get() = player?.now != null
+
+    /** Cards wholly shown in a row, and the grid's columns: four beside the side bar, else five. */
+    val cardsShown: Int get() = if (side) CARDS_SHOWN - 1 else CARDS_SHOWN
+    val cols: Int get() = if (side) GRID_COLS - 1 else GRID_COLS
+
+    /** Row [r]'s first card shown, kept so its focused card is in sight when the side bar came or went. */
+    fun rowFirst(r: Int): Int {
+        val at = cardAt[r] ?: 0
+        val first = firstCard[r] ?: 0
+        return first.coerceIn((at - cardsShown + 1).coerceAtLeast(0), at)
+    }
+
+    /** The grid's first line shown, its focused card's line in sight whatever the number of columns. */
+    val gridTop: Int get() {
+        val r = gridAt / cols
+        return gridFirst.coerceIn((r - GRID_ROWS_SHOWN + 1).coerceAtLeast(0), r)
+    }
 
     private var token = 0
     private var railSeq = 0
@@ -174,19 +209,65 @@ class MusicModel(
     }
 
     fun onKey(k: Nav): Boolean {
+        if (area == Area.SIDE && !side) leaveSide()
         when (area) {
             Area.RAIL -> rail(k)
             Area.SEARCH -> when (k) {
                 Nav.DOWN -> intoContent()
                 Nav.LEFT -> area = Area.RAIL
+                Nav.RIGHT -> if (side) toSide(Side.COVER)
                 Nav.OK -> typeSearch()
                 Nav.BACK -> area = Area.RAIL
                 else -> Unit
             }
             Area.ROWS -> rowsKey(k)
             Area.GRID -> gridKey(k)
+            Area.SIDE -> sideKey(k)
         }
         return true
+    }
+
+    private fun toSide(at: Side) {
+        sideAt = at
+        area = Area.SIDE
+    }
+
+    /** From the side bar (Left, Back, or the song ended): to the cards, else the rail. */
+    fun leaveSide() {
+        if (area != Area.SIDE) return
+        intoContent()
+        if (area == Area.SIDE) toRail()
+    }
+
+    /**
+     * The side bar's keys (gen_music.side_bar): Down from the cover to Play; Left and Right along Previous, Play and
+     * Next (Left from Previous, or from the cover, back to the cards); Up from a button to the cover; OK on the cover
+     * opens Now Playing, on a button does what it says.
+     */
+    private fun sideKey(k: Nav) {
+        val p = player
+        when (k) {
+            Nav.LEFT -> when (sideAt) {
+                Side.COVER, Side.PREV -> leaveSide()
+                Side.PLAY -> sideAt = Side.PREV
+                Side.NEXT -> sideAt = Side.PLAY
+            }
+            Nav.RIGHT -> when (sideAt) {
+                Side.PREV -> sideAt = Side.PLAY
+                Side.PLAY -> sideAt = Side.NEXT
+                else -> Unit
+            }
+            Nav.UP -> if (sideAt != Side.COVER) sideAt = Side.COVER
+            Nav.DOWN -> if (sideAt == Side.COVER) sideAt = Side.PLAY
+            Nav.OK -> when (sideAt) {
+                Side.COVER -> openNowPlaying()
+                Side.PREV -> p?.previous()
+                Side.PLAY -> p?.toggle()
+                Side.NEXT -> p?.next()
+            }
+            Nav.BACK -> leaveSide()
+            else -> Unit
+        }
     }
 
     private fun intoContent() {
@@ -242,8 +323,9 @@ class MusicModel(
         val at = cardAt[rowAt] ?: 0
         when (k) {
             Nav.LEFT -> if (at == 0) toRail() else moveCard(at - 1, row.items.size)
-            // Left at a row's start is the rail; Right at its end goes round to the first card
-            Nav.RIGHT -> if (at + 1 < row.items.size) moveCard(at + 1, row.items.size) else if (row.items.size > 1) moveCard(0, row.items.size)
+            // Left at a row's start is the rail; Right at its end goes round to the first card, or to Now Playing beside it
+            Nav.RIGHT -> if (at + 1 < row.items.size) moveCard(at + 1, row.items.size)
+                else if (side) toSide(Side.PLAY) else if (row.items.size > 1) moveCard(0, row.items.size)
             Nav.UP -> if (rowAt == 0) area = Area.SEARCH else moveRow(rowAt - 1)
             Nav.DOWN -> if (rowAt + 1 < rows.size) moveRow(rowAt + 1)
             Nav.OK -> openItem(row.items[at], row.items)
@@ -254,11 +336,11 @@ class MusicModel(
     }
 
     private fun moveCard(to: Int, count: Int) {
+        val first = rowFirst(rowAt)
         cardAt[rowAt] = to
-        val first = firstCard[rowAt] ?: 0
         firstCard[rowAt] = when {
             to < first -> to
-            to > first + CARDS_SHOWN - 1 -> to - CARDS_SHOWN + 1
+            to > first + cardsShown - 1 -> to - cardsShown + 1
             else -> first
         }.coerceIn(0, maxOf(0, count - 1))
     }
@@ -273,14 +355,16 @@ class MusicModel(
     }
 
     private fun gridKey(k: Nav) {
-        val col = gridAt % GRID_COLS
+        val cols = cols
+        val col = gridAt % cols
         when (k) {
             Nav.LEFT -> if (col == 0) toRail() else moveGrid(gridAt - 1)
-            // a grid line goes round to its own first card (Left at the start is the rail)
-            Nav.RIGHT -> if (col + 1 < GRID_COLS && gridAt + 1 < grid.size) moveGrid(gridAt + 1) else if (col > 0) moveGrid(gridAt - col)
-            Nav.UP -> if (gridAt < GRID_COLS) area = Area.SEARCH else moveGrid(gridAt - GRID_COLS)
-            Nav.DOWN -> if (gridAt + GRID_COLS < grid.size) moveGrid(gridAt + GRID_COLS)
-                else if (gridAt / GRID_COLS < (grid.size - 1) / GRID_COLS) moveGrid(grid.size - 1)
+            // a grid line goes round to its own first card (Left at the start is the rail), or to Now Playing beside it
+            Nav.RIGHT -> if (col + 1 < cols && gridAt + 1 < grid.size) moveGrid(gridAt + 1)
+                else if (side) toSide(Side.PLAY) else if (col > 0) moveGrid(gridAt - col)
+            Nav.UP -> if (gridAt < cols) area = Area.SEARCH else moveGrid(gridAt - cols)
+            Nav.DOWN -> if (gridAt + cols < grid.size) moveGrid(gridAt + cols)
+                else if (gridAt / cols < (grid.size - 1) / cols) moveGrid(grid.size - 1)
             Nav.OK -> grid.getOrNull(gridAt)?.let { openItem(it, emptyList()) }
             Nav.MENU -> hold()
             Nav.BACK -> toRail()
@@ -289,12 +373,13 @@ class MusicModel(
     }
 
     private fun moveGrid(to: Int) {
+        val top = gridTop
         gridAt = to
-        val r = to / GRID_COLS
+        val r = to / cols
         gridFirst = when {
-            r < gridFirst -> r
-            r > gridFirst + GRID_ROWS_SHOWN - 1 -> r - GRID_ROWS_SHOWN + 1
-            else -> gridFirst
+            r < top -> r
+            r > top + GRID_ROWS_SHOWN - 1 -> r - GRID_ROWS_SHOWN + 1
+            else -> top
         }
     }
 

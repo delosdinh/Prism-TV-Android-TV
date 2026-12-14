@@ -2958,7 +2958,7 @@ class AppGraph(
     /** Where the focus is on screens whose models tell [motion] nothing (a change after an arrow is a move). */
     private fun focusSig(): List<Any?> = when (screen) {
         Screen.SETTINGS -> listOf(settings.tab, settings.onSections, settings.rowFocus(), settings.listAt, settings.stepAt)
-        Screen.MUSIC -> with(music.page) { listOf(area, railAt, rowAt, cardAt[rowAt], gridAt) }
+        Screen.MUSIC -> with(music.page) { listOf(area, railAt, rowAt, cardAt[rowAt], gridAt, sideAt) }
         Screen.ALBUM -> with(music.album) { listOf(focus, at) }
         Screen.NOW_PLAYING -> with(music.nowPlaying) { listOf(mode, focus, listAt) }
         Screen.PARTY -> listOf(party.which, party.at)
@@ -2995,6 +2995,7 @@ class AppGraph(
                 MusicModel.Area.RAIL -> Cue.FocusApp
                 MusicModel.Area.SEARCH -> Cue.FocusSmall
                 MusicModel.Area.ROWS, MusicModel.Area.GRID -> Cue.FocusLarge
+                MusicModel.Area.SIDE -> if (music.page.sideAt == MusicModel.Side.COVER) Cue.FocusLarge else Cue.FocusSmall
             }
             Screen.ALBUM, Screen.UPCOMING -> Cue.FocusLarge
             Screen.PHOTOS -> if (photosPage.area == com.prismtv.tv.photos.PhotosModel.Area.TABS) Cue.FocusSmall else Cue.FocusLarge

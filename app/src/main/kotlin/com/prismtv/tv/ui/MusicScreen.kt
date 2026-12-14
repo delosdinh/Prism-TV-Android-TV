@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -105,9 +106,18 @@ fun MusicScreen(model: MusicModel, home: Backdrop?) {
         Clock(Modifier.offset(750.dp, 26.dp).width(100.dp))
         PText("Music", 15.5.sp, FontWeight.Medium, p.text, Modifier.offset(850.dp, 26.dp).width(80.dp).wrapContentHeightCentre(), align = TextAlign.End)
 
-        if (model.isGrid) Grid(model) else Rows(model)
+        // beside Now Playing's side bar the rows and the grid end at its edge (Kodi cuts a list off at its own width)
+        val edge = SIDE_EDGE
+        Box(
+            Modifier.fillMaxSize().then(
+                if (model.side) Modifier.drawWithContent { clipRect(right = edge.toPx()) { this@drawWithContent.drawContent() } } else Modifier,
+            ),
+        ) {
+            if (model.isGrid) Grid(model) else Rows(model)
+        }
 
         Rail(model)
+        MusicSideView(model)
 
         if (model.loading) MusicSpinner(Modifier.offset(462.dp, 252.dp))
         else if (model.empty.isNotEmpty()) PText(
@@ -210,27 +220,29 @@ private fun Rows(model: MusicModel) {
 
 @Composable
 private fun CardRow(model: MusicModel, r: Int, row: MusicRow, rowLit: Boolean) {
-    val first = model.firstCard[r] ?: 0
+    val first = model.rowFirst(r)
     val at = model.cardAt[r] ?: 0
     val shift by animateDpAsState(-SLOT * first, tween(260, easing = FastOutSlowInEasing), label = "musicRow")
     Box(Modifier.offset(x = LEFT + shift, y = 23.dp)) {
         row.items.forEachIndexed { i, m ->
-            if (i < first - 1 || i > first + MusicModel.CARDS_SHOWN + 1) return@forEachIndexed
+            if (i < first - 1 || i > first + model.cardsShown + 1) return@forEachIndexed
             MusicCard(m, rowLit && at == i, CARD, Modifier.offset(x = SLOT * i + CARD_PAD, y = CARD_PAD))
         }
     }
 }
 
-/** Albums, Artists or Playlists: five across, two rows in view. */
+/** Albums, Artists or Playlists: five across (four beside Now Playing), two rows in view. */
 @Composable
 private fun Grid(model: MusicModel) {
     val lit = model.area == MusicModel.Area.GRID
-    val scroll by animateDpAsState(-GRID_H * model.gridFirst, tween(260, easing = FastOutSlowInEasing), label = "musicGrid")
+    val top = model.gridTop
+    val cols = model.cols
+    val scroll by animateDpAsState(-GRID_H * top, tween(260, easing = FastOutSlowInEasing), label = "musicGrid")
     Box(Modifier.offset(x = SEARCH_X, y = TOP + scroll)) {
         model.grid.forEachIndexed { i, m ->
-            val r = i / MusicModel.GRID_COLS
-            if (r < model.gridFirst - 1 || r > model.gridFirst + MusicModel.GRID_ROWS_SHOWN) return@forEachIndexed
-            val c = i % MusicModel.GRID_COLS
+            val r = i / cols
+            if (r < top - 1 || r > top + MusicModel.GRID_ROWS_SHOWN) return@forEachIndexed
+            val c = i % cols
             MusicCard(m, lit && model.gridAt == i, GRID_CARD, Modifier.offset(x = GRID_ITEM * c + CARD_PAD, y = GRID_H * r + CARD_PAD))
         }
     }
