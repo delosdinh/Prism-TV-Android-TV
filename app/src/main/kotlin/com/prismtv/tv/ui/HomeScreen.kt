@@ -133,6 +133,9 @@ private val BIG_UP = 240.dp
 private val WIDE_DOWN = 35.5.dp
 private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
+/** How long the focus rests above the rows before the other hubs' Spotlights are got ready. */
+private const val WARM_WAIT_MS = 1_200L
+
 /** Home: the picture with its shades, the hub bar, the right capsule, the Spotlight or the focused title's words, the rows. */
 @Composable
 fun HomeScreen(
@@ -146,6 +149,19 @@ fun HomeScreen(
     // the hub on show is loaded (again after a new key)
     LaunchedEffect(model.shownHub, model.epoch) {
         if (model.loaded == null) runCatching { model.load(model.shownHub) }
+    }
+    // the other hubs' Spotlights got ready while the focus is above the rows: their titles, and the picture and logo
+    // of the title each would open on, so a change of hub shows its Spotlight at once (the add-on's spotwarm, 0.99.116)
+    val above = model.area != HomeArea.ROWS
+    LaunchedEffect(active, above, model.epoch, model.loaded != null) {
+        if (!active || !above || model.loaded == null) return@LaunchedEffect
+        delay(WARM_WAIT_MS)
+        for (hub in model.otherHubs) {
+            if (!model.hasFeed(hub)) runCatching { model.load(hub) }
+            val t = model.spotlightOf(hub).firstOrNull() ?: continue
+            t.fanart.ifEmpty { t.landscape }.takeIf { it.isNotEmpty() }?.let { runCatching { env.pictures.load(it, 1920) } }
+            t.logo.takeIf { it.isNotEmpty() }?.let { runCatching { env.pictures.load(it, 640) } }
+        }
     }
     // the Spotlight turns every 9 s while Home is in front; any move restarts the wait
     LaunchedEffect(active) {

@@ -230,6 +230,18 @@ class HomeModel(
 
     val loaded: HubFeed? get() = feeds[shownHub]
 
+    /**
+     * The other hubs with rows (in the bar or its menu tab): their Spotlights are got ready while the focus is above
+     * the rows, so a change of hub shows its Spotlight at once (the add-on's spotwarm, 0.99.116).
+     */
+    val otherHubs: List<String>
+        get() = (hubs + menuHubs).map { it.id }.distinct().filter { it != shownHub && (it == "watch" || it in HomeLayout.HUBS) }
+
+    fun hasFeed(hub: String): Boolean = hub in feeds
+
+    /** [hub]'s Spotlight titles, once its titles are loaded. */
+    fun spotlightOf(hub: String): List<Title> = feeds[hub]?.spotlight.orEmpty()
+
     val rows: List<FilledRow> get() = loaded?.rows.orEmpty()
 
     /** The Spotlight's titles; the made-up three over the app's own pictures while there is no TMDb key. */
