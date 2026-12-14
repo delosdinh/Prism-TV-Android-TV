@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.weather.WeatherTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:02:20.791Z" hostname="runnervm5g69j" time="0.009">
+<testsuite name="com.prismtv.core.weather.WeatherTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:54:43.001Z" hostname="runnervm5g69j" time="0.008">
   <properties/>
-  <testcase name="theSourceKeepsTheForecastHalfAnHourAndFindsTheConnectionsPlaceOnceADay" classname="com.prismtv.core.weather.WeatherTest" time="0.005"/>
+  <testcase name="theSourceKeepsTheForecastHalfAnHourAndFindsTheConnectionsPlaceOnceADay" classname="com.prismtv.core.weather.WeatherTest" time="0.007"/>
   <testcase name="aPlaceIsKeptAsSettingsKeepsItAndPlacesComeFromTheSearch" classname="com.prismtv.core.weather.WeatherTest" time="0.0"/>
   <testcase name="degreesAreWholeInTheUnitChosenOrTheCountrysOwn" classname="com.prismtv.core.weather.WeatherTest" time="0.0"/>
   <testcase name="theForecastGivesTheWeatherNowAndTheDaysAhead" classname="com.prismtv.core.weather.WeatherTest" time="0.001"/>

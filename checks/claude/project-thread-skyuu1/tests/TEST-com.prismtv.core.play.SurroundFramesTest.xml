@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.SurroundFramesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:02:20.197Z" hostname="runnervm5g69j" time="0.02">
+<testsuite name="com.prismtv.core.play.SurroundFramesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:54:42.548Z" hostname="runnervm5g69j" time="0.017">
   <properties/>
   <testcase name="floatSoundIsReadAsItIsAndClearForgetsWhatWasHeld" classname="com.prismtv.core.play.SurroundFramesTest" time="0.001"/>
-  <testcase name="theSettingIsOffWithStereoSoundOrWithoutDolbyOnTheHdmi" classname="com.prismtv.core.play.SurroundFramesTest" time="0.001"/>
-  <testcase name="sevenPointOneFoldsEachSideIntoTheBack" classname="com.prismtv.core.play.SurroundFramesTest" time="0.007"/>
+  <testcase name="theSettingIsOffWithStereoSoundOrWithoutDolbyOnTheHdmi" classname="com.prismtv.core.play.SurroundFramesTest" time="0.0"/>
+  <testcase name="sevenPointOneFoldsEachSideIntoTheBack" classname="com.prismtv.core.play.SurroundFramesTest" time="0.008"/>
   <testcase name="sixChannelsGoAcrossInTheirOrderAsFramesOf1536WithTheirTimes" classname="com.prismtv.core.play.SurroundFramesTest" time="0.008"/>
   <testcase name="onlyFiveAndSevenPointOneAtDolbysRatesAreTaken" classname="com.prismtv.core.play.SurroundFramesTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
