@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.SurroundTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T04:07:54.695Z" hostname="ip-10-0-141-90" time="0.003">
+<testsuite name="com.prismtv.core.play.SurroundTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:32.662Z" hostname="runnervm5g69j" time="0.004">
   <properties/>
-  <testcase name="everyFormatGoesAsItIsByDefault" classname="com.prismtv.core.play.SurroundTest" time="0.001"/>
-  <testcase name="onlyTheFormatsTheHdmiTakesAreListed" classname="com.prismtv.core.play.SurroundTest" time="0.001"/>
-  <testcase name="aFormatSwitchedOffIsDecodedAndTheBuildChanges" classname="com.prismtv.core.play.SurroundTest" time="0.001"/>
+  <testcase name="everyFormatGoesAsItIsByDefault" classname="com.prismtv.core.play.SurroundTest" time="0.004"/>
+  <testcase name="onlyTheFormatsTheHdmiTakesAreListed" classname="com.prismtv.core.play.SurroundTest" time="0.0"/>
+  <testcase name="aFormatSwitchedOffIsDecodedAndTheBuildChanges" classname="com.prismtv.core.play.SurroundTest" time="0.0"/>
   <testcase name="theMenuHasASwitchPerFormatWithItsDefault" classname="com.prismtv.core.play.SurroundTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

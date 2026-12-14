@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sync.StatsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T04:07:54.993Z" hostname="ip-10-0-141-90" time="0.023">
+<testsuite name="com.prismtv.core.sync.StatsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:33.004Z" hostname="runnervm5g69j" time="0.036">
   <properties/>
-  <testcase name="countsHoursDaysAndTitles" classname="com.prismtv.core.sync.StatsTest" time="0.02"/>
+  <testcase name="countsHoursDaysAndTitles" classname="com.prismtv.core.sync.StatsTest" time="0.033"/>
   <testcase name="emptyHistory" classname="com.prismtv.core.sync.StatsTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

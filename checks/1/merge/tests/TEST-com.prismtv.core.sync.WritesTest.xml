@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sync.WritesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T04:07:55.103Z" hostname="ip-10-0-141-90" time="0.017">
+<testsuite name="com.prismtv.core.sync.WritesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:33.158Z" hostname="runnervm5g69j" time="0.031">
   <properties/>
-  <testcase name="watchedMarksGoToEveryAccountSentToInTheSameShape" classname="com.prismtv.core.sync.WritesTest" time="0.006"/>
-  <testcase name="simklsPlanToWatchIsOnlyTouchedWhenTheTitleIsInNoOtherList" classname="com.prismtv.core.sync.WritesTest" time="0.003"/>
-  <testcase name="aFailingAccountIsNamedAndTheRestStillGo" classname="com.prismtv.core.sync.WritesTest" time="0.004"/>
-  <testcase name="theWatchlistIsReadFromTheMainSourceFirst" classname="com.prismtv.core.sync.WritesTest" time="0.004"/>
+  <testcase name="watchedMarksGoToEveryAccountSentToInTheSameShape" classname="com.prismtv.core.sync.WritesTest" time="0.014"/>
+  <testcase name="simklsPlanToWatchIsOnlyTouchedWhenTheTitleIsInNoOtherList" classname="com.prismtv.core.sync.WritesTest" time="0.008"/>
+  <testcase name="aFailingAccountIsNamedAndTheRestStillGo" classname="com.prismtv.core.sync.WritesTest" time="0.001"/>
+  <testcase name="theWatchlistIsReadFromTheMainSourceFirst" classname="com.prismtv.core.sync.WritesTest" time="0.008"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
