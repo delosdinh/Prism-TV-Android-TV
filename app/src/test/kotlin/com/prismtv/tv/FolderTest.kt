@@ -103,4 +103,43 @@ class FolderTest {
         model.openResults("zzz", runBlocking { SampleFeed.search("zzz") })
         assertEquals("No results. Try another title or name.", model.empty)
     }
+
+    @Test
+    fun spreadOutLaysTheTabOutEightAcrossAndIsKeptForThePage() {
+        val kept = mutableMapOf<String, Boolean>()
+        val grid = FolderModel(FocusMotion(), { SampleFeed }, { opened += it.title }, { closed++ }, { kept[it] == true }, { k, on -> kept[k] = on })
+        grid.open(drama)
+        runBlocking { grid.more() }
+        assertEquals("Spread out", grid.viewLabel)
+        // Up from the tabs is the button; OK spreads the page out
+        grid.onKey(Nav.UP)
+        assertTrue(grid.onView)
+        grid.onKey(Nav.OK)
+        assertTrue(grid.grid)
+        assertEquals("Single row", grid.viewLabel)
+        assertEquals(true, kept["drama"])
+        grid.onKey(Nav.DOWN)
+        grid.onKey(Nav.DOWN)
+        assertFalse(grid.onTabs)
+        // Down a row is eight on; Left at a row's start stays; Right along the row
+        grid.onKey(Nav.DOWN)
+        assertEquals(8, grid.at)
+        grid.onKey(Nav.LEFT)
+        assertEquals(8, grid.at)
+        grid.onKey(Nav.RIGHT)
+        assertEquals(9, grid.at)
+        grid.onKey(Nav.DOWN)
+        assertEquals(17, grid.at)
+        assertEquals(1, grid.gridFirst)
+        // Up twice is the top row, Up again the tabs
+        grid.onKey(Nav.UP)
+        grid.onKey(Nav.UP)
+        assertEquals(1, grid.at)
+        assertEquals(0, grid.gridFirst)
+        grid.onKey(Nav.UP)
+        assertTrue(grid.onTabs)
+        // the page opens spread out again
+        grid.open(drama)
+        assertTrue(grid.grid)
+    }
 }

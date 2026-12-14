@@ -34,9 +34,32 @@ class FolderModel(
     private val feed: () -> Feed,
     private val openTitle: (Title) -> Unit,
     private val close: () -> Unit,
+    /** Whether a page (by its key: its name, lower case) was left in Spread out, and keeping that. */
+    private val isSpread: (String) -> Boolean = { false },
+    private val keepSpread: (String, Boolean) -> Unit = { _, _ -> },
 ) {
     var tile by mutableStateOf<Title?>(null)
         private set
+
+    /**
+     * Spread out (the add-on's RowsWindow "view"): the open tab as a grid of rows, eight across, the focused title's
+     * name under it and the page veiled near-black; kept per page.
+     */
+    var grid by mutableStateOf(false)
+        private set
+
+    /** The Spread out / Single row button top right has the focus (Up from the tabs). */
+    var onView by mutableStateOf(false)
+        private set
+
+    /** The grid's first row in view. */
+    var gridFirst by mutableIntStateOf(0)
+        private set
+
+    /** The button's word: "Spread out" or "Single row"; "" when the page has nothing to lay out. */
+    val viewLabel: String get() = if (tabs.isEmpty() || empty.isNotEmpty()) "" else if (grid) "Single row" else "Spread out"
+
+    private fun viewKey(): String = tile?.title.orEmpty().trim().lowercase().take(80)
 
     /** The line under the page's name (a person's: what they are known for, the year they were born). */
     var line by mutableStateOf("")
@@ -128,6 +151,9 @@ class FolderModel(
         ended.clear()
         at = 0
         first = 0
+        onView = false
+        grid = isSpread(viewKey())
+        gridFirst = 0
         wanted++
     }
 
@@ -193,8 +219,28 @@ class FolderModel(
     }
 
     fun onKey(k: Nav): Boolean {
+        if (onView) {
+            when (k) {
+                Nav.OK -> spread(!grid)
+                Nav.DOWN, Nav.BACK -> {
+                    onView = false
+                    onTabs = true
+                    motion.moved(0f, 1f)
+                }
+                Nav.LEFT, Nav.RIGHT -> motion.bumped(if (k == Nav.LEFT) -1f else 1f, 0f)
+                Nav.UP -> motion.bumped(0f, -1f)
+                else -> Unit
+            }
+            return true
+        }
         if (onTabs) {
             when (k) {
+                Nav.UP -> if (viewLabel.isNotEmpty()) {
+                    onView = true
+                    motion.moved(0f, -1f)
+                } else {
+                    motion.bumped(0f, -1f)
+                }
                 // the tabs and the row go round at their ends (Trung, 13 Dec 2026: "Most menus should be a rail")
                 Nav.LEFT, Nav.RIGHT -> {
                     val to = if (tabs.size > 1) (tabAt + (if (k == Nav.LEFT) -1 else 1) + tabs.size) % tabs.size else -1
@@ -202,6 +248,7 @@ class FolderModel(
                         tabAt = to
                         at = 0
                         first = 0
+                        gridFirst = 0
                         if (titles[to] == null) wanted++
                         motion.moved(if (k == Nav.LEFT) -1f else 1f, 0f)
                     } else {
@@ -217,6 +264,7 @@ class FolderModel(
             }
             return true
         }
+        if (grid) return gridKey(k)
         when (k) {
             Nav.LEFT, Nav.RIGHT -> {
                 val way = if (k == Nav.LEFT) -1 else 1
@@ -245,13 +293,70 @@ class FolderModel(
         return true
     }
 
+    /** Spread out on or off: the same title keeps the focus; the choice is kept for this page. */
+    private fun spread(on: Boolean) {
+        grid = on
+        keepSpread(viewKey(), on)
+        val row = at / ACROSS
+        gridFirst = (row - 1).coerceAtLeast(0).coerceAtMost(row)
+        first = (at - FULL + 1).coerceAtLeast(0).coerceAtMost(at)
+    }
+
+    /** Keys in Spread out: Left and Right along a row (not past its ends), Up and Down a row, Up from the top to the tabs. */
+    private fun gridKey(k: Nav): Boolean {
+        val n = shown.size
+        val col = at % ACROSS
+        when (k) {
+            Nav.LEFT -> if (col > 0) go(at - 1, -1f, 0f) else motion.bumped(-1f, 0f)
+            Nav.RIGHT -> if (col < ACROSS - 1 && at + 1 < n) go(at + 1, 1f, 0f) else {
+                if (tabAt !in ended) wanted++
+                motion.bumped(1f, 0f)
+            }
+            Nav.UP -> if (at >= ACROSS) go(at - ACROSS, 0f, -1f) else {
+                onTabs = true
+                motion.moved(0f, -1f)
+            }
+            Nav.DOWN -> when {
+                at + ACROSS < n -> go(at + ACROSS, 0f, 1f)
+                // the last row is short: its last title
+                (at / ACROSS + 1) * ACROSS < n -> go(n - 1, 0f, 1f)
+                else -> {
+                    if (tabAt !in ended) wanted++
+                    motion.bumped(0f, 1f)
+                }
+            }
+            Nav.BACK -> {
+                onTabs = true
+                motion.moved(0f, -1f)
+            }
+            Nav.OK -> shown.getOrNull(at)?.let(openTitle)
+            else -> Unit
+        }
+        return true
+    }
+
+    private fun go(to: Int, dx: Float, dy: Float) {
+        at = to
+        val row = to / ACROSS
+        // two rows in sight: the grid moves a row when the focus would leave them
+        gridFirst = when {
+            row < gridFirst -> row
+            row > gridFirst + 1 -> row - 1
+            else -> gridFirst
+        }
+        first = (to - FULL + 1).coerceAtLeast(0).coerceAtMost(to)
+        if (to >= shown.size - 2 * ACROSS) wanted++
+        motion.moved(dx, dy)
+    }
+
     /** The page as it stands, to come back to after a page opened from it. */
     class Kept internal constructor(
         val tile: Title?, val line: String, val empty: String, val tabs: List<FolderTab>, val tabAt: Int, val onTabs: Boolean,
         val titles: Map<Int, List<Title>>, val pages: Map<Int, Int>, val ended: Set<Int>, val at: Int, val first: Int,
+        val grid: Boolean = false, val gridFirst: Int = 0,
     )
 
-    fun keep() = Kept(tile, line, empty, tabs, tabAt, onTabs, titles.toMap(), pages.toMap(), ended.toSet(), at, first)
+    fun keep() = Kept(tile, line, empty, tabs, tabAt, onTabs, titles.toMap(), pages.toMap(), ended.toSet(), at, first, grid, gridFirst)
 
     fun restore(k: Kept) {
         tile = k.tile
@@ -268,11 +373,17 @@ class FolderModel(
         ended.addAll(k.ended)
         at = k.at
         first = k.first
+        grid = k.grid
+        gridFirst = k.gridFirst
+        onView = false
         served = wanted
     }
 
-    private companion object {
+    companion object {
         /** Posters wholly on the screen (eight, 226 px apart from 110 px). */
         const val FULL = 8
+
+        /** Spread out: eight to a row (windows.GRID_PER_ROW). */
+        const val ACROSS = 8
     }
 }

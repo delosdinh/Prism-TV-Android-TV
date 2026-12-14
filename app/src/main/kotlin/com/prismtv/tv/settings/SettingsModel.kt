@@ -98,6 +98,8 @@ class SettingsModel(
     private val actionValue: (String) -> String? = { null },
     /** What the box and TV can do, for rows shown only where they can be used ("cap.*" ids; null: not one). */
     private val caps: (String) -> String? = { null },
+    /** Opens Prism TV's keyboard for a typed setting (links, logins, a key). */
+    private val type: (com.prismtv.tv.keyboard.TextAsk) -> Unit = {},
 ) {
     /** The sections (the add-on's tabs). */
     val tabs = AndroidCatalogue.tabs
@@ -251,7 +253,14 @@ class SettingsModel(
             is Row.Toggle -> store.set(row.id, value(row.id) != "true")
             is Row.Pick -> push(Page.Choices(row.id, row.label, row.choices), row.choices.indexOfFirst { it.value == value(row.id) }.coerceAtLeast(0))
             is Row.Number -> show("Left and Right move the slider.")
-            is Row.Text -> show("Typing comes with Prism TV’s keyboard, in a later step.")
+            // the keyboard (Android's own where the box has one, so a phone or the remote's voice can type); a
+            // secret is never shown again, and an empty answer for it keeps what was there
+            is Row.Text -> type(
+                com.prismtv.tv.keyboard.TextAsk(row.label, text = if (row.secret) "" else value(row.id), secret = row.secret, doneLabel = "Save") { typed ->
+                    val t = typed.trim()
+                    if (!(row.secret && t.isEmpty())) store.set(row.id, t)
+                },
+            )
             is Row.SwitchMenu -> push(Page.Switches(row.menu))
             is Row.SubMenu -> push(Page.Sub(row.menu))
             is Row.Action -> action(row.action)

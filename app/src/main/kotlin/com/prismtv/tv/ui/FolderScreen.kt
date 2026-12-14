@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -73,13 +74,16 @@ fun FolderScreen(model: FolderModel) {
     if (wanted != null) picture = wanted
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
         PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
+        // Spread out: the page veiled near-black (pageglass.ROWS_VEIL D9050608) under the grid
+        val veil by animateFloatAsState(if (model.grid) 1f else 0f, tween(320), label = "spreadVeil")
+        if (veil > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color(0xD9050608)))
         CompositionLocalProvider(LocalBackdrop provides backdrop) {
             // the page's name (pt_small, 70 % white) and its line (pt_tiny, 50 %), at 112, 84 and 120 px
             PText(tile.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.padding(start = 56.dp, top = 42.dp).widthIn(max = 440.dp), shadow = true)
             if (model.line.isNotEmpty()) {
                 PText(model.line, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), Modifier.padding(start = 56.dp, top = 60.dp).widthIn(max = 440.dp), shadow = true)
             }
-            model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = false) }
+            if (!model.grid) model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = false) }
             val words = model.empty.ifEmpty { model.tabEmpty }
             if (words.isNotEmpty()) {
                 PText(words, 15.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), Modifier.padding(start = HERO_X).offset(y = 240.dp), shadow = true)
@@ -90,7 +94,9 @@ fun FolderScreen(model: FolderModel) {
             LaunchedEffect(model.tabAt, model.tabs.size) {
                 if (model.tabs.size > 1) tabRow.animateScrollToItem((model.tabAt - 2).coerceAtLeast(0))
             }
-            LazyRow(Modifier.offset(y = 325.dp), state = tabRow, contentPadding = PaddingValues(start = HERO_X, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // in Spread out the tabs rise 240 dp (gen_rows_xml.GRID_UP) and the grid fills the screen under them
+            val tabsY by animateDpAsState(if (model.grid) 85.dp else 325.dp, tween(320, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "tabsRise")
+            LazyRow(Modifier.offset(y = tabsY), state = tabRow, contentPadding = PaddingValues(start = HERO_X, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(model.tabs) { i, tab ->
                     val focused = model.onTabs && i == model.tabAt
                     val active = i == model.tabAt
@@ -104,12 +110,15 @@ fun FolderScreen(model: FolderModel) {
                     }
                 }
             }
-            if (model.shown.isNotEmpty() && model.tabs.getOrNull(model.tabAt)?.people == true) {
-                PeopleRow(model.shown, model.at, model.first, lit = !model.onTabs)
+            if (model.viewLabel.isNotEmpty()) ViewButton(model.viewLabel, model.onView)
+            if (model.grid && model.shown.isNotEmpty()) {
+                SpreadGrid(model, people = model.tabs.getOrNull(model.tabAt)?.people == true)
+            } else if (model.shown.isNotEmpty() && model.tabs.getOrNull(model.tabAt)?.people == true) {
+                PeopleRow(model.shown, model.at, model.first, lit = !model.onTabs && !model.onView)
             } else if (model.shown.isNotEmpty()) {
                 // the posters' tops at 740 px (the row puts its cards 33 dp under its own top)
                 HomeRow(
-                    FilledRow(RowSpec("folder", Shape.POSTER), model.shown), model.at, model.first, lit = !model.onTabs,
+                    FilledRow(RowSpec("folder", Shape.POSTER), model.shown), model.at, model.first, lit = !model.onTabs && !model.onView,
                     Modifier.offset(y = 337.dp), name = "", size = PAGE_POSTER, captions = false,
                 )
             }
@@ -128,26 +137,79 @@ private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
     val scroll by animateDpAsState(-(step * first), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "people")
     Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) key(i) {
-            val p = people[i]
-            val focused = lit && i == at
-            val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, LocalLook.current.focusSway), label = "face")
-            val face = rememberPicture(p.poster.takeIf { it.isNotEmpty() }, 240)
-            Column(Modifier.offset(x = step * i).width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.focusLean(focused, shift = 9f, tilt = 9f, bump = 11f)
-                        .graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 18.dp.toPx() else 0f; shape = CircleShape; clip = true }
-                        .size(90.dp).background(Color(0xFF1A2233))
-                        .then(if (focused && LocalLook.current.cardRing) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (face != null) {
-                        Canvas(Modifier.fillMaxSize()) { drawCover(face, size) }
-                    } else {
-                        PText(p.title.split(' ').mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), 26.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
-                    }
+            PersonCard(people[i], lit && i == at, Modifier.offset(x = step * i))
+        }
+    }
+}
+
+/** A person's round picture (180 px), name and what they do; in focus it grows to 1.10 and leans with the move. */
+@Composable
+private fun PersonCard(p: Title, focused: Boolean, modifier: Modifier) {
+    val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, LocalLook.current.focusSway), label = "face")
+    val face = rememberPicture(p.poster.takeIf { it.isNotEmpty() }, 240)
+    Column(modifier.width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.focusLean(focused, shift = 9f, tilt = 9f, bump = 11f)
+                .graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 18.dp.toPx() else 0f; shape = CircleShape; clip = true }
+                .size(90.dp).background(Color(0xFF1A2233))
+                .then(if (focused && LocalLook.current.cardRing) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (face != null) {
+                Canvas(Modifier.fillMaxSize()) { drawCover(face, size) }
+            } else {
+                PText(p.title.split(' ').mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), 26.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
+            }
+        }
+        PText(p.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), Modifier.padding(top = 11.dp), align = TextAlign.Center, maxLines = 1, shadow = true)
+        PText(p.role, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), align = TextAlign.Center, maxLines = 1, shadow = true)
+    }
+}
+
+/**
+ * The Spread out / Single row button top right (prismtv-rows.xml button 960: 1560, 66, 250 x 64 px): glass at rest,
+ * white with dark words in focus (pill_white), growing and leaning as the launcher's.
+ */
+@Composable
+private fun ViewButton(label: String, focused: Boolean) {
+    Box(Modifier.offset(780.dp, 33.dp)) {
+        com.prismtv.design.components.GlassButton(label, null, focused, Modifier.width(125.dp), height = 32.dp, textSize = 13.5.sp)
+    }
+}
+
+/**
+ * Spread out (prismtv-rows.xml panels 1010 and 1015): the open tab as rows of eight, two rows and a part in sight
+ * under the risen tabs, moving a row at a time. Posters 200 x 300 px, 226 px apart from 110 px, rows 396 px apart from
+ * 262 px, the focused one's name 28 px under it; people 180 px circles, 230 px apart from 110 px, rows 380 px apart
+ * from 266 px. The grid is cut at its top (196 px), as Kodi's panel.
+ */
+@Composable
+private fun SpreadGrid(model: FolderModel, people: Boolean) {
+    val across = FolderModel.ACROSS
+    val rowH = if (people) 190.dp else 198.dp
+    val scroll by animateDpAsState(-(rowH * model.gridFirst), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "spreadScroll")
+    val lit = !model.onTabs && !model.onView
+    val shown = model.shown
+    Box(Modifier.fillMaxSize().padding(top = 98.dp).clipToBounds()) {
+        val from = (model.gridFirst - 1).coerceAtLeast(0) * across
+        val to = minOf(shown.size, (model.gridFirst + 4) * across)
+        for (i in from until to) key(i) {
+            val t = shown[i]
+            val focused = lit && i == model.at
+            val col = i % across
+            val row = i / across
+            if (people) {
+                PersonCard(t, focused, Modifier.offset(x = 55.dp - 10.dp + 115.dp * col, y = 35.dp + rowH * row + scroll))
+            } else {
+                val x = 55.dp + 113.dp * col
+                val y = 33.dp + rowH * row + scroll
+                Card(t, Shape.POSTER, 0, focused, rowLit = lit, Modifier.offset(x, y), size = PAGE_POSTER, caption = false)
+                if (focused) {
+                    PText(
+                        t.title, 13.5.sp, FontWeight.Medium, Color.White, Modifier.offset(x - 5.dp, y + 150.dp + 14.dp).width(110.dp),
+                        align = TextAlign.Center, maxLines = 1, shadow = true,
+                    )
                 }
-                PText(p.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), Modifier.padding(top = 11.dp), align = TextAlign.Center, maxLines = 1, shadow = true)
-                PText(p.role, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), align = TextAlign.Center, maxLines = 1, shadow = true)
             }
         }
     }

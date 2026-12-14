@@ -273,6 +273,7 @@ class AppGraph(
             }
         },
         caps = { platform.caps.answer(it) },
+        type = { keyboard.open(it) },
     )
 
     /**
@@ -880,7 +881,17 @@ class AppGraph(
     }
 
     /** A browse page: a genre's, a streaming service's, a collection's or a person's. */
-    val folder = com.prismtv.tv.folder.FolderModel(motion, feed = ::feed, openTitle = { openTitle(it) }, close = ::browseBack)
+    val folder = com.prismtv.tv.folder.FolderModel(
+        motion, feed = ::feed, openTitle = { openTitle(it) }, close = ::browseBack,
+        // Spread out, kept per page by its name (the add-on's browse_view.json): the last 200 pages, one a line
+        isSpread = { key -> key.isNotEmpty() && key in store[SPREAD_PAGES].lines() },
+        keepSpread = { key, on ->
+            if (key.isNotEmpty()) {
+                val kept = store[SPREAD_PAGES].lines().filter { it.isNotBlank() && it != key }
+                store[SPREAD_PAGES] = (if (on) kept + key else kept).takeLast(200).joinToString("\n")
+            }
+        },
+    )
 
     /**
      * The pages to come back to, last first: a title's page and the browse pages open one another (a film's cast
@@ -3438,6 +3449,8 @@ class AppGraph(
     }
 
     private companion object {
+        /** The browse pages left in Spread out, by name (lower case), one a line. */
+        const val SPREAD_PAGES = "browse_spread"
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000
         const val WEATHER_MS = 30L * 60 * 1000
         const val WEATHER_RETRY_MS = 5L * 60 * 1000
