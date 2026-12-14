@@ -32,6 +32,11 @@ sudo apt-get update -q >/dev/null
 apt-get source -q ffmpeg
 SRC="$(ls -d "$WORK"/ffmpeg-*/ | head -1)"
 echo "FFmpeg source: $(basename "$SRC") ($(ls "$WORK"/ffmpeg_*.dsc))"
+# parts that newer FFmpegs no longer have (postproc went in 8.0) are only switched off where they exist
+OLDER=""
+for part in postproc; do
+  if "$SRC/configure" --help | grep -q -- "--disable-$part"; then OLDER="$OLDER --disable-$part"; fi
+done
 
 for abi in arm64-v8a armeabi-v7a x86_64; do
   case "$abi" in
@@ -51,7 +56,7 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
       --strip="$TC/bin/llvm-strip" --sysroot="$TC/sysroot" \
       --enable-pic --enable-shared --disable-static --disable-programs --disable-doc --disable-debug \
       --disable-everything --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale \
-      --disable-swresample --disable-postproc --disable-network --disable-autodetect \
+      --disable-swresample --disable-network --disable-autodetect $OLDER \
       --enable-encoder=ac3,eac3 --extra-ldflags="-Wl,-z,max-page-size=16384" $MORE >configure-log.txt 2>&1 \
       || { tail -40 configure-log.txt; tail -60 ffbuild/config.log 2>/dev/null; exit 1; }
     grep -E "^License:" configure-log.txt
