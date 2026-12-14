@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.NuvioDvOptionsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:53:43.735Z" hostname="runnervm5g69j" time="0.001">
-  <properties/>
-  <testcase name="theOtherThreeFollowTheirSwitches" classname="com.prismtv.core.play.NuvioDvOptionsTest" time="0.001"/>
-  <testcase name="profile5As81OnlyWhereTheDecoderLacksFive" classname="com.prismtv.core.play.NuvioDvOptionsTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

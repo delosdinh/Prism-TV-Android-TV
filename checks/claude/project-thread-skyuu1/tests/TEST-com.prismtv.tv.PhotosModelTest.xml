@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PhotosModelTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:55:01.578Z" hostname="runnervm5g69j" time="0.008">
-  <properties/>
-  <testcase name="noPhotosPutsTheFocusOnTheTabs" classname="com.prismtv.tv.PhotosModelTest" time="0.001"/>
-  <testcase name="libraryGridViewerAndSlideshow" classname="com.prismtv.tv.PhotosModelTest" time="0.007"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
