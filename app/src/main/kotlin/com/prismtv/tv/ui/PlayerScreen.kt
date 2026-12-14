@@ -150,8 +150,11 @@ fun PlayerScreen(model: PlayerModel) {
         AnimatedVisibility(shown && clear && item != null && !loading && panel, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
             if (item != null) GlassPanel(model)
         }
-        model.menu?.let { TrackList(it) }
-        model.info?.let { StreamInfo(it) }
+        // the pop-ups from the controls stand above them: over the glass panel's top, or the floating row's
+        // (his word, 14 Dec 2026: "make sure it sits above the glass"; Audio's and Subtitles' list ran 19 dp into the panel)
+        val foot = if (panel) P_TOP - 14.dp else ROW_Y - 4.dp
+        model.menu?.let { TrackList(it, foot) }
+        model.info?.let { StreamInfo(it, foot) }
         // Streams: the sources panel slides in from the right, over the film playing on (the next-episode card's way)
         var lastPanel by remember { mutableStateOf(model.sourcePanel) }
         model.sourcePanel?.let { lastPanel = it }
@@ -402,7 +405,7 @@ private val PARTY_BLUE = Color(0xFF3088FF)
 
 /** The Audio or Subtitles list: a glass panel over the right-hand buttons, the playing track ticked. */
 @Composable
-private fun TrackList(m: TrackMenu) {
+private fun TrackList(m: TrackMenu, foot: Dp) {
     val f = glassFocus(LocalLook.current.glassLook)
     val ink = glassText(GlassRole.BAR)
     val shown = 8
@@ -410,7 +413,8 @@ private fun TrackList(m: TrackMenu) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
-                .offset(x = 592.dp, y = (405 - 40 - 30 * minOf(shown, m.tracks.size)).dp)
+                // its foot at [foot]: the heading's 32 dp, the rows' 30 each, the padding's 16
+                .offset(x = 592.dp, y = foot - 48.dp - 30.dp * minOf(shown, m.tracks.size))
                 .width(320.dp)
                 .glass(RoundedCornerShape(18.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
                 .padding(8.dp),
@@ -496,9 +500,10 @@ private const val PANEL_ROWS = 7
 
 /** Stream info: what plays and how (the skin's playerprocessinfo, in short), over the middle of the picture. */
 @Composable
-private fun StreamInfo(lines: List<Pair<String, String>>) {
+private fun StreamInfo(lines: List<Pair<String, String>>, foot: Dp) {
     val ink = glassText(GlassRole.BAR)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // in the middle of the screen above the controls
+    Box(Modifier.fillMaxWidth().height(foot), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .width(560.dp)

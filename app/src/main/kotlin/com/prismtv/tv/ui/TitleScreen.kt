@@ -337,7 +337,10 @@ private fun GrowingCard(picture: ImageBitmap?, from: Rect, t: Float) {
         // the card's own corners all round at first; the stage's bottom ones are past the screen's edge
         val path = Path().apply { addRoundRect(RoundRect(box, r, r, r, r)) }
         clipPath(path) {
+            // on the stage the picture is under the page's shades: the shrink's first frame and the grow's last are the
+            // stage as it stands (the shades went in one frame: a bright flash, his of 14 Dec 2026)
             drawPicture(picture, coverRect(IntSize(picture.width, picture.height), box.size, 1.04f).translate(box.topLeft))
+            translate(box.left, box.top) { homeShades(box.size, t) }
         }
     }
 }
