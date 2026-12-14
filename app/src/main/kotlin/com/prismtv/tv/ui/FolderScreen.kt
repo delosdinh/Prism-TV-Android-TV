@@ -116,10 +116,10 @@ fun FolderScreen(model: FolderModel) {
             } else if (model.shown.isNotEmpty() && model.tabs.getOrNull(model.tabAt)?.people == true) {
                 PeopleRow(model.shown, model.at, model.first, lit = !model.onTabs && !model.onView)
             } else if (model.shown.isNotEmpty()) {
-                // the posters' tops at 740 px (the row puts its cards 33 dp under its own top)
+                // the posters' tops at 774 px, where a Home poster's are (the row puts its cards 33 dp under its own top)
                 HomeRow(
                     FilledRow(RowSpec("folder", Shape.POSTER), model.shown), model.at, model.first, lit = !model.onTabs && !model.onView,
-                    Modifier.offset(y = 337.dp), name = "", size = PAGE_POSTER, captions = false,
+                    Modifier.offset(y = 354.dp), name = "", size = PAGE_POSTER, captions = false,
                 )
             }
         }
@@ -178,15 +178,15 @@ private fun ViewButton(label: String, focused: Boolean) {
 }
 
 /**
- * Spread out (prismtv-rows.xml panels 1010 and 1015): the open tab as rows of eight, two rows and a part in sight
- * under the risen tabs, moving a row at a time. Posters 200 x 300 px, 226 px apart from 110 px, rows 396 px apart from
- * 262 px, the focused one's name 28 px under it; people 180 px circles, 230 px apart from 110 px, rows 380 px apart
- * from 266 px. The grid is cut at its top (196 px), as Kodi's panel.
+ * Spread out (prismtv-rows.xml panels 1010 and 1015): the open tab as rows of nine posters (eight people), two rows
+ * and a part in sight under the risen tabs, moving a row at a time. Posters Home's 160 x 240 px, 192 px apart from
+ * 110 px, rows 336 px apart from 262 px, the focused one's name 28 px under it; people 180 px circles, 230 px apart
+ * from 110 px, rows 380 px apart from 266 px. The grid is cut at its top (196 px), as Kodi's panel.
  */
 @Composable
 private fun SpreadGrid(model: FolderModel, people: Boolean) {
-    val across = FolderModel.ACROSS
-    val rowH = if (people) 190.dp else 198.dp
+    val across = model.across
+    val rowH = if (people) 190.dp else 168.dp
     val scroll by animateDpAsState(-(rowH * model.gridFirst), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "spreadScroll")
     val lit = !model.onTabs && !model.onView
     val shown = model.shown
@@ -201,12 +201,12 @@ private fun SpreadGrid(model: FolderModel, people: Boolean) {
             if (people) {
                 PersonCard(t, focused, Modifier.offset(x = 55.dp - 10.dp + 115.dp * col, y = 35.dp + rowH * row + scroll))
             } else {
-                val x = 55.dp + 113.dp * col
+                val x = 55.dp + 96.dp * col
                 val y = 33.dp + rowH * row + scroll
                 Card(t, Shape.POSTER, 0, focused, rowLit = lit, Modifier.offset(x, y), size = PAGE_POSTER, caption = false)
                 if (focused) {
                     PText(
-                        t.title, 13.5.sp, FontWeight.Medium, Color.White, Modifier.offset(x - 5.dp, y + 150.dp + 14.dp).width(110.dp),
+                        t.title, 13.5.sp, FontWeight.Medium, Color.White, Modifier.offset(x - 5.dp, y + 120.dp + 14.dp).width(90.dp),
                         align = TextAlign.Center, maxLines = 1, shadow = true,
                     )
                 }

@@ -42,7 +42,7 @@ class FolderModel(
         private set
 
     /**
-     * Spread out (the add-on's RowsWindow "view"): the open tab as a grid of rows, eight across, the focused title's
+     * Spread out (the add-on's RowsWindow "view"): the open tab as a grid of rows, nine across (people eight), the focused title's
      * name under it and the page veiled near-black; kept per page.
      */
     var grid by mutableStateOf(false)
@@ -116,7 +116,7 @@ class FolderModel(
         at = to
         first = when {
             to < first -> to
-            to > first + FULL - 1 -> (to - FULL + 1).coerceAtLeast(0)
+            to > first + full - 1 -> (to - full + 1).coerceAtLeast(0)
             else -> first
         }
         if (to >= shown.size - 6) wanted++
@@ -274,7 +274,7 @@ class FolderModel(
                     at = to
                     first = when {
                         to < first -> to
-                        to > first + FULL - 1 -> (to - FULL + 1).coerceAtLeast(0)
+                        to > first + full - 1 -> (to - full + 1).coerceAtLeast(0)
                         else -> first
                     }
                     if (to >= shown.size - 6) wanted++
@@ -297,29 +297,29 @@ class FolderModel(
     private fun spread(on: Boolean) {
         grid = on
         keepSpread(viewKey(), on)
-        val row = at / ACROSS
+        val row = at / across
         gridFirst = (row - 1).coerceAtLeast(0).coerceAtMost(row)
-        first = (at - FULL + 1).coerceAtLeast(0).coerceAtMost(at)
+        first = (at - full + 1).coerceAtLeast(0).coerceAtMost(at)
     }
 
     /** Keys in Spread out: Left and Right along a row (not past its ends), Up and Down a row, Up from the top to the tabs. */
     private fun gridKey(k: Nav): Boolean {
         val n = shown.size
-        val col = at % ACROSS
+        val col = at % across
         when (k) {
             Nav.LEFT -> if (col > 0) go(at - 1, -1f, 0f) else motion.bumped(-1f, 0f)
-            Nav.RIGHT -> if (col < ACROSS - 1 && at + 1 < n) go(at + 1, 1f, 0f) else {
+            Nav.RIGHT -> if (col < across - 1 && at + 1 < n) go(at + 1, 1f, 0f) else {
                 if (tabAt !in ended) wanted++
                 motion.bumped(1f, 0f)
             }
-            Nav.UP -> if (at >= ACROSS) go(at - ACROSS, 0f, -1f) else {
+            Nav.UP -> if (at >= across) go(at - across, 0f, -1f) else {
                 onTabs = true
                 motion.moved(0f, -1f)
             }
             Nav.DOWN -> when {
-                at + ACROSS < n -> go(at + ACROSS, 0f, 1f)
+                at + across < n -> go(at + across, 0f, 1f)
                 // the last row is short: its last title
-                (at / ACROSS + 1) * ACROSS < n -> go(n - 1, 0f, 1f)
+                (at / across + 1) * across < n -> go(n - 1, 0f, 1f)
                 else -> {
                     if (tabAt !in ended) wanted++
                     motion.bumped(0f, 1f)
@@ -337,15 +337,15 @@ class FolderModel(
 
     private fun go(to: Int, dx: Float, dy: Float) {
         at = to
-        val row = to / ACROSS
+        val row = to / across
         // two rows in sight: the grid moves a row when the focus would leave them
         gridFirst = when {
             row < gridFirst -> row
             row > gridFirst + 1 -> row - 1
             else -> gridFirst
         }
-        first = (to - FULL + 1).coerceAtLeast(0).coerceAtMost(to)
-        if (to >= shown.size - 2 * ACROSS) wanted++
+        first = (to - full + 1).coerceAtLeast(0).coerceAtMost(to)
+        if (to >= shown.size - 2 * across) wanted++
         motion.moved(dx, dy)
     }
 
@@ -379,11 +379,19 @@ class FolderModel(
         served = wanted
     }
 
-    companion object {
-        /** Posters wholly on the screen (eight, 226 px apart from 110 px). */
-        const val FULL = 8
+    private val peopleTab: Boolean get() = tabs.getOrNull(tabAt)?.people == true
 
-        /** Spread out: eight to a row (windows.GRID_PER_ROW). */
-        const val ACROSS = 8
+    /** Titles to a row in Spread out, and wholly on the screen in the single row, for the open tab. */
+    val across: Int get() = if (peopleTab) PEOPLE_ACROSS else ACROSS
+    private val full: Int get() = if (peopleTab) PEOPLE_FULL else FULL
+
+    companion object {
+        /** Posters wholly on the screen (nine, Home's, 186 px apart from 110 px); people (eight, 230 px apart). */
+        const val FULL = 9
+        const val PEOPLE_FULL = 8
+
+        /** Spread out: nine posters to a row, eight people (windows.GRID_PER_ROW, GRID_PEOPLE_PER_ROW, 0.99.116). */
+        const val ACROSS = 9
+        const val PEOPLE_ACROSS = 8
     }
 }

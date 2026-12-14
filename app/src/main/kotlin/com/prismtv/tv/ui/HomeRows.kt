@@ -83,8 +83,12 @@ internal fun cardUrl(t: Title, shape: Shape): String = when (shape) {
 internal fun cardPictureWidth(shape: Shape, size: CardSize): Int =
     if (shape == Shape.LANDSCAPE || size.w > 90.dp) 400 else if (shape == Shape.BIG) 640 else 240
 
-/** A browse page's posters (a genre's, a service's, a person's: gen_rows_xml.poster, 200 x 300 px, 226 px apart). */
-internal val PAGE_POSTER = CardSize(100.dp, 150.dp, 113.dp, 1.15f, 0.dp, 8.75.dp)
+/**
+ * A browse page's posters (a genre's, a service's, a collection's, a person's): Home's poster, 160 x 240 px, 186 px apart
+ * (gen_rows_xml 0.99.116, his "Collections height should follow the same height rule as wide card or poster"; they
+ * were 200 x 300 px, 226 apart).
+ */
+internal val PAGE_POSTER = cardSize(Shape.POSTER)
 
 /** How long the cards beside a focused one take to make room for it, and to close up again. */
 private const val GROW_MS = 345
