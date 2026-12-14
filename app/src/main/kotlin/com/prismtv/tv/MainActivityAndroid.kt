@@ -662,6 +662,11 @@ class MainActivity : ComponentActivity() {
 
         override val versionName: String get() = BuildConfig.VERSION_NAME
 
+        /** Your own font files: the app's own folder, which nothing else reads and no backup copies. */
+        override val fontsDir: java.io.File get() = java.io.File(filesDir, "fonts")
+
+        override fun useFont(drawWith: String, stamp: Int) = com.prismtv.tv.looks.AppFont.use(drawWith, fontsDir)
+
         override fun checkForUpdate(automatic: Boolean): Boolean {
             if (BuildConfig.PLAY) return false
             // CI's Android TV emulators never look on their own: an offer would cover the pictures

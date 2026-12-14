@@ -187,6 +187,15 @@ interface Platform : ControlCentreModel.Asks {
     /** The box's address on its home network (Wi-Fi or Ethernet), for the phone app; null when it has none. */
     fun homeAddress(): java.net.InetAddress? = null
 
+    /** Where your own font files are kept (the app's own folder on the box); null where there is none (tests). */
+    val fontsDir: java.io.File? get() = null
+
+    /**
+     * Draw in [drawWith] from now on (OwnFonts.INTER, SYSTEM or OWN: the files in [fontsDir]); [stamp] changes when
+     * those files do.
+     */
+    fun useFont(drawWith: String, stamp: Int) = Unit
+
     /** The main thread, for the phone app's actions on the TV (tests: the caller's own). */
     val main: kotlin.coroutines.CoroutineContext get() = kotlinx.coroutines.Dispatchers.Unconfined
 
@@ -1294,6 +1303,9 @@ class AppGraph(
 
         override fun settingsChanged() = this@AppGraph.settingsChanged()
 
+        override val ownFonts get() = this@AppGraph.ownFonts
+        override fun fontsChanged() = this@AppGraph.fontsChanged()
+
         override val versionName get() = platform.versionName
         override fun maskedLog(): String = this@AppGraph.maskedLog()
         override val rowFinder get() = this@AppGraph.rowFinder
@@ -1431,6 +1443,33 @@ class AppGraph(
             leaving()
             play(PlayItem(page, season, episode, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = percent), false)
         }
+    }
+
+    /** Your own font files, sent from the phone app (Settings › Appearance › Font › Your own font set). */
+    val ownFonts: com.prismtv.core.looks.OwnFonts? = platform.fontsDir?.let { com.prismtv.core.looks.OwnFonts(it) }
+
+    /** Changes each time font files come or go, so the font is made again from them. */
+    private var fontsStamp = 0
+    private var fontShown = ""
+
+    /** Settings › Font, drawn: Inter, the box's own, or your own set when its files are here (else Inter). */
+    private fun applyFont() {
+        val want = com.prismtv.core.looks.OwnFonts.drawWith(store[com.prismtv.core.looks.OwnFonts.ID], ownFonts?.ready == true)
+        val key = "$want:$fontsStamp"
+        if (key == fontShown) return
+        fontShown = key
+        platform.useFont(want, fontsStamp)
+    }
+
+    /** Font files came from the phone or were taken away: the font follows. */
+    fun fontsChanged() {
+        fontsStamp++
+        applyFont()
+    }
+
+    init {
+        // the font from the first frame on
+        applyFont()
     }
 
     /** A series' episodes from Cinemeta (kept three days): Stremio's watched marks are kept per episode by them. */
@@ -3227,6 +3266,7 @@ class AppGraph(
     /** After settings change (a key, the look, what Home shows): everything that depends on them follows. */
     fun settingsChanged() {
         looks.changed()
+        applyFont()
         // the welcome says what has been saved, from the phone or the remote
         if (screen == Screen.PHONE && phone.welcome) phone.refresh()
         home.settingsChanged()

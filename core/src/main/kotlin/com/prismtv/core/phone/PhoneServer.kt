@@ -126,7 +126,14 @@ class PhoneServer(
                 sock.soTimeout = READ_TIMEOUT_MS
                 if (!isLocal(sock.inetAddress, allowLoopback)) return
                 val req = PhoneHttp.read(sock.getInputStream()) { method, path ->
-                    if (method != "POST") 0 else if (path.trimEnd('/').endsWith("/api/restore")) MAX_RESTORE else MAX_BODY
+                    val end = path.substringBefore('?').trimEnd('/')
+                    when {
+                        method != "POST" -> 0
+                        end.endsWith("/api/restore") -> MAX_RESTORE
+                        // one of your own font files (OwnFonts)
+                        end.endsWith("/api/font") -> com.prismtv.core.looks.OwnFonts.MAX_BYTES
+                        else -> MAX_BODY
+                    }
                 }
                 val hostPort = "${address?.hostAddress}:$port"
                 val host = req.header("host")

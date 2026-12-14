@@ -665,8 +665,11 @@ async function settingsTab(tab, back) {
   $('#title').textContent = tab.name;
   const wants = new Set();
   tab.groups.forEach(g => g.rows.forEach(r => { if (r.kind === 'tv' && tvShown(r)) wants.add(r.menu || r.act); }));
-  const [acc, s] = await Promise.all([wants.has('accounts') ? api('accounts') : null, wants.has('help') ? api('status') : null]);
+  const hasFont = tab.groups.some(g => g.rows.some(r => r.id === 'font_family'));
+  const [acc, s, fonts] = await Promise.all([wants.has('accounts') ? api('accounts') : null, wants.has('help') ? api('status') : null,
+    hasFont ? api('fonts').catch(() => null) : null]);
   if (acc) state.cards = acc.cards;
+  state.fonts = fonts;
   const main = $('#main');
   const paint = () => {
     const y = window.scrollY;
@@ -694,6 +697,29 @@ async function settingsTab(tab, back) {
           !confirm('This reads the whole watch history of every signed-in account. The first time, and after a new install, that can take several minutes. One account as the main source is quicker. Use it?')) return;
       await api('account', {service: b.dataset.id, do: b.dataset.sync}); renderSettings(); });
     if ($('#check')) $('#check').onclick = async () => { $('#check').textContent = 'Checking…'; await api('check', {}); renderSettings(); };
+    // (Android) your own font files: each sent as it is, kept on the box by its name (Text, Display or Mono with
+    // Regular, Medium, Semibold or Bold); they never leave the box
+    if ($('#ftPut')) $('#ftPut').onclick = () => $('#ftFile').click();
+    if ($('#ftFile')) $('#ftFile').onchange = async e => {
+      const files = [...e.target.files]; e.target.value = '';
+      if (!files.length) return;
+      let took = 0; const said = [];
+      for (const [i, file] of files.entries()) {
+        $('#ftPut').textContent = `Sending ${i + 1} of ${files.length}…`;
+        try {
+          const r = await fetch(base + 'api/font?name=' + encodeURIComponent(file.name), {method: 'POST', body: file});
+          const j = r.ok ? await r.json() : {ok: false, error: r.status === 413 ? `“${file.name}” is too large.` : 'The box said ' + r.status};
+          if (j.ok) took++; else said.push(j.error || 'Not taken');
+        } catch (err) { said.push(`“${file.name}” did not arrive.`); }
+      }
+      toast(said.length ? said[0] : took === 1 ? 'Font kept on the TV' : `${took} fonts kept on the TV`);
+      renderSettings();
+    };
+    if ($('#ftClear')) $('#ftClear').onclick = async () => {
+      if (!confirm('Take your font files off the TV? Prism TV goes back to Inter.')) return;
+      try { await api('fonts_clear', {}); toast('Your fonts are gone from the TV'); } catch (err) { toast('The TV did not take it'); }
+      renderSettings();
+    };
     // (0.99.18) backup and restore (backup.py on the box): the file is made on the box and saved by the browser; a
     // chosen file is read here and sent back whole
     if ($('#bkGet')) $('#bkGet').onclick = () => { if (confirm('The backup holds your sign-ins. Anyone who has the file can use those accounts. Save it to this phone?')) location.href = base + 'backup'; };
@@ -730,6 +756,7 @@ function tvGroup(g, acc, s) {
   g.rows.forEach(r => {
     const block = r.kind === 'tv' && tvShown(r) ? tvBlock(r, acc, s) : '';
     if (block) { flush(); out += block; } else run += tvRow(r);
+    if (r.id === 'font_family' && tvShown(r)) { const fb = fontsBlock(); if (fb) { flush(); out += fb; } }
   });
   flush();
   return out ? `<h2 class="grp">${esc(g.name)}</h2>` + out : '';
@@ -758,6 +785,18 @@ function tvBlock(r, acc, s) {
     <p class="note">${s.checked ? 'Checked ' + esc(s.checked) : ''}</p>
     <button class="btn grey" id="check">Check All Connections</button>`;
   return '';
+}
+// (Android) Your own font set: which of the eight files the TV holds, and a button to send more
+function fontsBlock() {
+  const f = state.fonts;
+  if (!f || !f.can) return '';
+  const have = f.slots.filter(x => x.have);
+  return `<p class="note" style="margin-top:12px"><b>Your own font set.</b> Font files of your own (.otf or .ttf), named with Text, Display or Mono and Regular, Medium, Semibold or Bold, as the Kodi font pack names them. They are kept on the TV only. Text Regular is the one it needs; the others fill in the weights.</p>
+    <div class="list">${f.slots.map(x => `<div class="item ${x.have ? '' : 'off'}"><span class="dot ${x.have ? 'ok' : ''}"></span>
+      <div class="grow"><div class="name">${esc(x.name)}</div><div class="sub">${x.have ? esc(Math.max(0.1, Math.round(x.kb / 1024 * 10) / 10)) + ' MB on the TV' : 'Not sent'}</div></div></div>`).join('')}</div>
+    <button class="btn grey" id="ftPut">Send Font Files…</button>
+    ${have.length ? '<button class="btn grey" id="ftClear">Take Them Off the TV</button>' : ''}
+    <input type="file" id="ftFile" accept=".otf,.ttf,font/otf,font/ttf" multiple hidden>`;
 }
 const TV_GOTO = {edit_home: ['rows', 'In Rows on this phone'], edit_bar: ['rows', 'In Rows on this phone: Show on the TV'],
                  stats: ['stats', 'In Stats on this phone']};

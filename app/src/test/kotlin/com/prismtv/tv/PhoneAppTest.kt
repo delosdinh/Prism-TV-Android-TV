@@ -35,20 +35,56 @@ class PhoneAppTest {
         override fun homeAddress(): InetAddress = InetAddress.getLoopbackAddress()
 
         override fun appLog(): String = "12-13 10:00 I Prism: asked https://addon.example/abc/manifest.json with my-own-key-123\n"
+
+        // your own font files: a folder of the test's own; what the TV would draw in, as it is told
+        val fonts: java.io.File = java.nio.file.Files.createTempDirectory("fonts").toFile().also { it.deleteOnExit() }
+        var drawn = ""
+        override val fontsDir get() = fonts
+        override fun useFont(drawWith: String, stamp: Int) {
+            drawn = drawWith
+        }
     }
 
     private val store = SettingsStore(MemoryBackend())
-    private val graph = AppGraph(store, FakePlatform(), minutesNow = { 12 * 60 })
+    private val platform = FakePlatform()
+    private val graph = AppGraph(store, platform, minutesNow = { 12 * 60 })
 
     private fun waitFor(what: () -> Boolean) {
         val until = System.currentTimeMillis() + 5_000
         while (!what() && System.currentTimeMillis() < until) Thread.sleep(20)
     }
 
-    private fun ask(method: String, route: String, body: String = ""): JsonObject {
-        val a: PhoneAnswer = graph.phoneApi.handle(PhoneRequest(method, route, emptyMap(), emptyMap(), body.toByteArray()))
+    private fun ask(method: String, route: String, body: String = ""): JsonObject = send(method, route, emptyMap(), body.toByteArray())
+
+    private fun send(method: String, route: String, query: Map<String, String>, body: ByteArray): JsonObject {
+        val a: PhoneAnswer = graph.phoneApi.handle(PhoneRequest(method, route, query, emptyMap(), body))
         assertEquals(200, a.status)
         return parseJson(String(a.body)) as JsonObject
+    }
+
+    @Test
+    fun yourOwnFontsComeFromThePhoneAndTheFontFollows() {
+        assertEquals("Default", platform.drawn)
+        val font = ByteArray(200).also { "OTTO".toByteArray().copyInto(it) }
+        // not a font: refused with words, nothing kept
+        val bad = send("POST", "api/font", mapOf("name" to "SF-Pro-Text-Regular.otf"), "hello".toByteArray() + ByteArray(20))
+        assertFalse(bad["ok"].bool == true)
+        assertTrue(platform.fonts.list()!!.isEmpty())
+        // the bold one alone can't draw: the setting stays
+        assertTrue(send("POST", "api/font", mapOf("name" to "SF-Pro-Display-Bold.otf"), font)["ok"].bool == true)
+        assertEquals("Default", store["font_family"])
+        // the regular text font: the set is chosen once, and drawn
+        val got = send("POST", "api/font", mapOf("name" to "SF-Pro-Text-Regular.otf"), font)
+        assertEquals("text_regular", got["slot"].str)
+        assertEquals("Custom", store["font_family"])
+        assertEquals("Custom", platform.drawn)
+        val listed = ask("GET", "api/fonts")
+        assertEquals("Custom", listed["drawn"].str)
+        // taken off: back to Inter
+        ask("POST", "api/fonts_clear", "{}")
+        assertEquals("Default", store["font_family"])
+        assertEquals("Default", platform.drawn)
+        assertTrue(platform.fonts.list()!!.isEmpty())
     }
 
     @Test

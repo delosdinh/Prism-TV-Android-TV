@@ -15,6 +15,7 @@ import com.prismtv.core.browse.Title
 import com.prismtv.core.live.Channel
 import com.prismtv.core.live.Guide
 import com.prismtv.core.live.LiveTv
+import com.prismtv.core.looks.OwnFonts
 import com.prismtv.core.net.bool
 import com.prismtv.core.net.int
 import com.prismtv.core.net.parseJson
@@ -79,6 +80,12 @@ interface PhoneTv {
     fun type(text: String, done: Boolean)
     /** Settings changed (Home rows, a hub, a switch): the TV follows. */
     fun settingsChanged()
+
+    /** Your own font files on this box (Settings › Appearance › Font); null where they can't be kept. */
+    val ownFonts: OwnFonts? get() = null
+
+    /** Font files came or went: the TV's font follows. */
+    fun fontsChanged() = Unit
     /** A key, a sign-in or a sync choice changed: the Accounts page and Home follow. */
     fun accountsChanged()
 
@@ -143,8 +150,11 @@ class PhoneApi(
             "api/builder" -> ok(builder(r.q("media")))
             "api/people" -> ok(found(r.q("q"), people = true))
             "api/studios" -> ok(found(r.q("q"), people = false))
+            "api/fonts" -> ok(fonts())
             else -> PhoneAnswer.NOT_FOUND
         }
+        // a font file comes as it is, not as JSON
+        if (r.route == "api/font") return ok(font(r.q("name"), r.body))
         val b = body(r)
         return when (r.route) {
             "api/type" -> ok(type(b))
@@ -162,6 +172,7 @@ class PhoneApi(
             "api/keys" -> ok(keys(b))
             "api/check" -> ok(obj())
             "api/restore" -> ok(restore(b))
+            "api/fonts_clear" -> ok(fontsClear())
             else -> PhoneAnswer.NOT_FOUND
         }
     }
@@ -404,6 +415,49 @@ class PhoneApi(
     }
 
     // ----------------------------------------------------------------------------------------- settings
+
+    // ----------------------------------------------------------------------------------------- your own fonts
+
+    /** The eight font files and which are here, with Settings › Font's choice and what is drawn. */
+    private fun fonts(): JsonObject {
+        val f = tv.ownFonts ?: return obj("can" to false, "slots" to emptyList<Any>())
+        val have = f.present()
+        return obj(
+            "can" to true,
+            "slots" to OwnFonts.SLOTS.map { id -> obj("id" to id, "name" to OwnFonts.NAMES[id], "have" to (id in have), "kb" to ((have[id]?.length() ?: 0L) / 1024)) },
+            "choice" to tv.store[OwnFonts.ID],
+            "drawn" to OwnFonts.drawWith(tv.store[OwnFonts.ID], f.ready),
+        )
+    }
+
+    /**
+     * One font file from the phone, kept by its name's slot. The first time the set can draw, Settings › Font turns to
+     * it (as the add-on chooses the font add-on's set once it is installed).
+     */
+    private suspend fun font(name: String, bytes: ByteArray): JsonObject {
+        val f = tv.ownFonts ?: return obj("ok" to false, "error" to "This box can’t keep font files.")
+        val wasReady = f.ready
+        val got = withContext(Dispatchers.IO) { f.save(name, bytes) }
+        if (got.slot == null) return obj("ok" to false, "error" to got.error)
+        onMain {
+            if (!wasReady && f.ready) tv.store[OwnFonts.ID] = OwnFonts.OWN
+            tv.fontsChanged()
+            tv.settingsChanged()
+        }
+        return obj("ok" to true, "slot" to got.slot, "name" to OwnFonts.NAMES[got.slot], "fonts" to fonts())
+    }
+
+    /** Takes every font file away; Settings › Font goes back to Inter when it was on them. */
+    private suspend fun fontsClear(): JsonObject {
+        val f = tv.ownFonts ?: return obj("ok" to false)
+        withContext(Dispatchers.IO) { f.clear() }
+        onMain {
+            if (tv.store[OwnFonts.ID] == OwnFonts.OWN) tv.store[OwnFonts.ID] = OwnFonts.INTER
+            tv.fontsChanged()
+            tv.settingsChanged()
+        }
+        return obj("ok" to true, "fonts" to fonts())
+    }
 
     private suspend fun tvSetting(b: JsonObject): JsonObject = onMain {
         PhoneSettings.change(b) { id, v -> tv.store[id] = v }.also { if (it["ok"].bool == true) tv.settingsChanged() }

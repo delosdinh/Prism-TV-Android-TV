@@ -4,6 +4,7 @@ import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.LEAN_SIZE
 import com.prismtv.core.looks.LEAN_SIZE_DEFAULT
+import com.prismtv.core.looks.OwnFonts
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
@@ -49,12 +50,12 @@ object AndroidCatalogue {
     private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot", "photos_kodi")
 
     /**
-     * Settings left out for now: Inter is the only font until the owner's own font files can be loaded; YouTube's
-     * suggestions and Sound check for music are not built in the app yet; Google's word suggestions over the bottom
-     * keyboard are not either (the side keyboard has the launcher's own). The compact keyboard is Kodi's own keyboard.
+     * Settings left out for now: YouTube's suggestions are not built in the app yet; Google's word suggestions over the
+     * bottom keyboard are not either (the side keyboard has the launcher's own). The compact keyboard is Kodi's own
+     * keyboard.
      */
     private val LATER_SETTINGS = setOf(
-        "font_family", "yt_suggest", "kb_suggest", "kb_card",
+        "yt_suggest", "kb_suggest", "kb_card",
     )
 
     /**
@@ -86,6 +87,13 @@ object AndroidCatalogue {
      * YouTube app; there is no Kodi YouTube add-on to sign in to.
      */
     private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
+        // your own font set comes from the phone app (Kodi's came in a font add-on); the box's own font, not Arial
+        Row.Pick(
+            OwnFonts.ID, "Font",
+            "Inter is Prism TV’s font. The box’s own font has alphabets Inter does not. Your own font set: send your font files from the phone app (Settings › Appearance › Font there); they stay on this box. The text size is kept, and the new font shows at once.",
+            OwnFonts.INTER, listOf(Choice(OwnFonts.INTER, "Inter"), Choice(OwnFonts.SYSTEM, "The box’s own"), Choice(OwnFonts.OWN, "Your own font set")),
+            null, true,
+        ),
         // Sound check sets the song's own level here (Kodi's music level there)
         Row.Pick(
             "sound_check", "Sound check",
