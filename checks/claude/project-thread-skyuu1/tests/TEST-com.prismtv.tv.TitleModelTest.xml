@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.TitleModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T04:09:06.588Z" hostname="runnervm5g69j" time="0.029">
+<testsuite name="com.prismtv.tv.TitleModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:15:28.558Z" hostname="runnervm5g69j" time="0.029">
   <properties/>
-  <testcase name="theCastOpensAPersonsPageAndBackWalksBackAlongTheTrail" classname="com.prismtv.tv.TitleModelTest" time="0.007"/>
-  <testcase name="aFilmHasNoSeasonsAndPlayOpensItsSourceList" classname="com.prismtv.tv.TitleModelTest" time="0.005"/>
+  <testcase name="theCastOpensAPersonsPageAndBackWalksBackAlongTheTrail" classname="com.prismtv.tv.TitleModelTest" time="0.008"/>
+  <testcase name="aFilmHasNoSeasonsAndPlayOpensItsSourceList" classname="com.prismtv.tv.TitleModelTest" time="0.004"/>
   <testcase name="aShowsPageHasItsSeasonsEpisodesFactsCastAndMore" classname="com.prismtv.tv.TitleModelTest" time="0.007"/>
-  <testcase name="aCutSynopsisAboveTheButtonsOpensInFullOverThePage" classname="com.prismtv.tv.TitleModelTest" time="0.003"/>
-  <testcase name="aCardInHomesRowsOpensAsTheCardStageWithItsNeighbours" classname="com.prismtv.tv.TitleModelTest" time="0.007"/>
+  <testcase name="aCutSynopsisAboveTheButtonsOpensInFullOverThePage" classname="com.prismtv.tv.TitleModelTest" time="0.005"/>
+  <testcase name="aCardInHomesRowsOpensAsTheCardStageWithItsNeighbours" classname="com.prismtv.tv.TitleModelTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

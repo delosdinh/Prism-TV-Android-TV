@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.diag.LogMaskTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T04:07:51.928Z" hostname="runnervm5g69j" time="0.021">
+<testsuite name="com.prismtv.core.diag.LogMaskTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:15.108Z" hostname="runnervm5g69j" time="0.018">
   <properties/>
-  <testcase name="diagnosticsNameAnAddOnOrShowOnlyItsHost" classname="com.prismtv.core.diag.LogMaskTest" time="0.002"/>
-  <testcase name="linksKeysPlacesAndKeptSecretsAreMasked" classname="com.prismtv.core.diag.LogMaskTest" time="0.019"/>
+  <testcase name="diagnosticsNameAnAddOnOrShowOnlyItsHost" classname="com.prismtv.core.diag.LogMaskTest" time="0.004"/>
+  <testcase name="linksKeysPlacesAndKeptSecretsAreMasked" classname="com.prismtv.core.diag.LogMaskTest" time="0.012"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

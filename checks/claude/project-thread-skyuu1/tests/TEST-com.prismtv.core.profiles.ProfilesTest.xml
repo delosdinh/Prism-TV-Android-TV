@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.profiles.ProfilesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T04:07:53.632Z" hostname="runnervm5g69j" time="0.005">
+<testsuite name="com.prismtv.core.profiles.ProfilesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:16.845Z" hostname="runnervm5g69j" time="0.008">
   <properties/>
   <testcase name="theListReadsTheLaunchersLinesAndEachProfileHasItsOwnFiles" classname="com.prismtv.core.profiles.ProfilesTest" time="0.002"/>
   <testcase name="aNewProfileStartsWithTheBoxsLookAndPlaybackButNoSignIns" classname="com.prismtv.core.profiles.ProfilesTest" time="0.0"/>
-  <testcase name="aBoxStartsWithOneProfileAndAddsMore" classname="com.prismtv.core.profiles.ProfilesTest" time="0.002"/>
+  <testcase name="aBoxStartsWithOneProfileAndAddsMore" classname="com.prismtv.core.profiles.ProfilesTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
