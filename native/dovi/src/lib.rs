@@ -56,19 +56,24 @@ fn nal_units(data: &[u8]) -> Vec<&[u8]> {
     out
 }
 
-/// One RPU NAL (with its two-byte header) as profile 8.1, or None when it can't be read or converted.
-pub fn rpu_to_81(nal: &[u8]) -> Option<Vec<u8>> {
+/// One RPU NAL (with its two-byte header) as profile 8.1, or None when it can't be read or converted. With
+/// `keep_mapping` the reshaping (mapping) curves stay as made also for a full enhancement layer (libdovi's
+/// To81MappingPreserved, dovi_tool's mode 5, Nuvio's "Preserve DV mapping"); without, a full enhancement layer's
+/// curves are set to do nothing (To81, dovi_tool's mode 2, as Kodi does). A minimal enhancement layer's curves are kept
+/// either way: the two differ only for discs with a full enhancement layer.
+pub fn rpu_to_81(nal: &[u8], keep_mapping: bool) -> Option<Vec<u8>> {
     let mut rpu = DoviRpu::parse_unspec62_nalu(nal).ok()?;
     if rpu.dovi_profile == 8 {
         return None;
     }
-    rpu.convert_with_mode(ConversionMode::To81).ok()?;
+    let mode = if keep_mapping { ConversionMode::To81MappingPreserved } else { ConversionMode::To81 };
+    rpu.convert_with_mode(mode).ok()?;
     rpu.write_hevc_unspec62_nalu().ok()
 }
 
 /// The access unit rewritten (RPU as 8.1, enhancement layer dropped when `drop_el`), or None when it holds neither
 /// (then it goes to the decoder as it is). An RPU that can't be converted is kept as it was.
-pub fn rewrite_access_unit(data: &[u8], drop_el: bool) -> Option<Vec<u8>> {
+pub fn rewrite_access_unit(data: &[u8], drop_el: bool, keep_mapping: bool) -> Option<Vec<u8>> {
     let nals = nal_units(data);
     if !nals.iter().any(|n| matches!(nal_type(n), Some(NAL_RPU) | Some(NAL_EL))) {
         return None;
@@ -79,7 +84,7 @@ pub fn rewrite_access_unit(data: &[u8], drop_el: bool) -> Option<Vec<u8>> {
             Some(NAL_EL) if drop_el => continue,
             Some(NAL_RPU) => {
                 out.extend_from_slice(&[0, 0, 0, 1]);
-                match rpu_to_81(nal) {
+                match rpu_to_81(nal, keep_mapping) {
                     Some(converted) => out.extend_from_slice(&converted),
                     None => out.extend_from_slice(nal),
                 }
@@ -127,6 +132,111 @@ pub fn hdr10plus_of(nal: &[u8]) -> Option<Hdr10PlusMetadata> {
         i += size;
     }
     None
+}
+
+/// The messages of an SEI NAL's payload (emulation prevention bytes taken out): each one's type and payload. None
+/// when it can't be read to its end.
+fn sei_messages(raw: &[u8]) -> Option<Vec<(usize, &[u8])>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < raw.len() {
+        // the RBSP's stop bit (0x80) ends it
+        if raw[i] == 0x80 && i + 1 == raw.len() {
+            return Some(out);
+        }
+        let mut kind = 0usize;
+        while *raw.get(i)? == 0xFF {
+            kind += 255;
+            i += 1;
+        }
+        kind += *raw.get(i)? as usize;
+        i += 1;
+        let mut size = 0usize;
+        while *raw.get(i)? == 0xFF {
+            size += 255;
+            i += 1;
+        }
+        size += *raw.get(i)? as usize;
+        i += 1;
+        out.push((kind, raw.get(i..i + size)?));
+        i += size;
+    }
+    Some(out)
+}
+
+fn is_hdr10plus(kind: usize, payload: &[u8]) -> bool {
+    kind == 4 && payload.len() > 6 && payload[..6] == [0xB5, 0x00, 0x3C, 0x00, 0x01, 0x04]
+}
+
+/// Emulation prevention put back: a 03 after every two zero bytes that come before a byte of 03 or less.
+fn add_emulation_prevention(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len() + raw.len() / 64 + 4);
+    let mut zeros = 0;
+    for &b in raw {
+        if zeros >= 2 && b <= 3 {
+            out.push(3);
+            zeros = 0;
+        }
+        out.push(b);
+        zeros = if b == 0 { zeros + 1 } else { 0 };
+    }
+    out
+}
+
+/// A prefix SEI NAL without its HDR10+ message: Some(None) when that was its only message (the NAL goes), Some(new
+/// NAL) when it held others too, None when it holds no HDR10+ (or can't be read: then it is kept as it is).
+fn sei_without_hdr10plus(nal: &[u8]) -> Option<Option<Vec<u8>>> {
+    if nal_type(nal) != Some(NAL_SEI_PREFIX) || nal.len() < 3 {
+        return None;
+    }
+    let raw = clear_start_code_emulation_prevention_3_byte(&nal[2..]);
+    let messages = sei_messages(&raw)?;
+    if !messages.iter().any(|(k, p)| is_hdr10plus(*k, p)) {
+        return None;
+    }
+    let kept: Vec<_> = messages.into_iter().filter(|(k, p)| !is_hdr10plus(*k, p)).collect();
+    if kept.is_empty() {
+        return Some(None);
+    }
+    let mut body = Vec::new();
+    // each message as it was read: its type and size as runs of 0xFF plus a last byte, then its payload
+    for (kind, payload) in kept {
+        for mut v in [kind, payload.len()] {
+            while v >= 255 {
+                body.push(0xFF);
+                v -= 255;
+            }
+            body.push(v as u8);
+        }
+        body.extend_from_slice(payload);
+    }
+    body.push(0x80);
+    let mut out = nal[..2].to_vec();
+    out.extend_from_slice(&add_emulation_prevention(&body));
+    Some(Some(out))
+}
+
+/// The access unit without HDR10+ (Nuvio's "Strip HDR10+ metadata": for a TV or box that does HDR10+ badly), or None
+/// when it holds none (then it goes to the decoder as it is). The HDR10 picture and its static light levels stay.
+pub fn strip_hdr10plus(data: &[u8]) -> Option<Vec<u8>> {
+    let nals = nal_units(data);
+    let mut changed = false;
+    let mut out = Vec::with_capacity(data.len());
+    for nal in nals {
+        match sei_without_hdr10plus(nal) {
+            Some(None) => changed = true,
+            Some(Some(sei)) => {
+                changed = true;
+                out.extend_from_slice(&[0, 0, 0, 1]);
+                out.extend_from_slice(&sei);
+            }
+            None => {
+                out.extend_from_slice(&[0, 0, 0, 1]);
+                out.extend_from_slice(nal);
+            }
+        }
+    }
+    if changed { Some(out) } else { None }
 }
 
 /// The HDR10 picture's own light levels (its static metadata, nits; min in 1/10000 nit), for level 6 and for frames
@@ -242,7 +352,7 @@ mod android {
     use jni::sys::{jboolean, jint, JNI_TRUE};
     use jni::JNIEnv;
 
-    /// `Dovi.rewrite(buffer, offset, length, dropEnhancement)`: rewrites the access unit in the direct buffer in place.
+    /// `Dovi.rewrite(buffer, offset, length, dropEnhancement, keepMapping)`: rewrites the access unit in the direct buffer in place.
     /// Returns its new length, or -1 when it is left as it is (nothing to change, no room, or anything went wrong).
     #[no_mangle]
     pub extern "system" fn Java_com_prismtv_player_Dovi_rewrite(
@@ -252,6 +362,7 @@ mod android {
         offset: jint,
         length: jint,
         drop_el: jboolean,
+        keep_mapping: jboolean,
     ) -> jint {
         std::panic::catch_unwind(|| {
             let (Ok(address), Ok(capacity)) = (env.get_direct_buffer_address(&buffer), env.get_direct_buffer_capacity(&buffer)) else {
@@ -264,7 +375,39 @@ mod android {
             let all = unsafe { std::slice::from_raw_parts_mut(address, capacity) };
             let start = offset as usize;
             let unit = &all[start..start + length as usize];
-            match super::rewrite_access_unit(unit, drop_el == JNI_TRUE) {
+            match super::rewrite_access_unit(unit, drop_el == JNI_TRUE, keep_mapping == JNI_TRUE) {
+                Some(out) if start + out.len() <= capacity => {
+                    all[start..start + out.len()].copy_from_slice(&out);
+                    out.len() as jint
+                }
+                _ => -1,
+            }
+        })
+        .unwrap_or(-1)
+    }
+
+    /// `Dovi.stripHdr10Plus(buffer, offset, length)`: takes the HDR10+ messages out of the access unit in the direct
+    /// buffer, in place. Returns its new length, or -1 when it is left as it is (none there, or anything went wrong).
+    #[no_mangle]
+    pub extern "system" fn Java_com_prismtv_player_Dovi_stripHdr10Plus(
+        env: JNIEnv,
+        _class: JClass,
+        buffer: JByteBuffer,
+        offset: jint,
+        length: jint,
+    ) -> jint {
+        std::panic::catch_unwind(|| {
+            let (Ok(address), Ok(capacity)) = (env.get_direct_buffer_address(&buffer), env.get_direct_buffer_capacity(&buffer)) else {
+                return -1;
+            };
+            if address.is_null() || offset < 0 || length <= 0 || offset as usize + length as usize > capacity {
+                return -1;
+            }
+            // SAFETY: the buffer is a direct ByteBuffer of `capacity` bytes, owned by MediaCodec for this call
+            let all = unsafe { std::slice::from_raw_parts_mut(address, capacity) };
+            let start = offset as usize;
+            let unit = &all[start..start + length as usize];
+            match super::strip_hdr10plus(unit) {
                 Some(out) if start + out.len() <= capacity => {
                     all[start..start + out.len()].copy_from_slice(&out);
                     out.len() as jint
@@ -346,7 +489,7 @@ mod tests {
             let rpu = rpu_nal(file);
             assert_eq!(DoviRpu::parse_unspec62_nalu(&rpu).unwrap().dovi_profile, 7);
             let au = unit(&[SLICE, EL, &rpu]);
-            let out = rewrite_access_unit(&au, true).expect("rewritten");
+            let out = rewrite_access_unit(&au, true, false).expect("rewritten");
             let nals = nal_units(&out);
             assert_eq!(nals.len(), 2);
             assert_eq!(nals[0], SLICE);
@@ -357,8 +500,44 @@ mod tests {
     }
 
     #[test]
+    fn keeping_the_mapping_changes_only_a_full_enhancement_layer() {
+        let fel = rpu_nal(include_bytes!("../tests/data/fel_orig.bin"));
+        let mel = rpu_nal(include_bytes!("../tests/data/mel_orig.bin"));
+        let (fel_plain, fel_kept) = (rpu_to_81(&fel, false).unwrap(), rpu_to_81(&fel, true).unwrap());
+        assert_ne!(fel_plain, fel_kept);
+        assert_eq!(DoviRpu::parse_unspec62_nalu(&fel_kept).unwrap().dovi_profile, 8);
+        assert_eq!(rpu_to_81(&mel, false).unwrap(), rpu_to_81(&mel, true).unwrap());
+    }
+
+    #[test]
+    fn hdr10plus_is_stripped_and_other_sei_messages_stay() {
+        let sei = hdr10plus_sei(4000, 1200);
+        assert!(hdr10plus_of(&sei).is_some());
+        // an SEI with only HDR10+ goes
+        let out = strip_hdr10plus(&unit(&[SLICE, &sei])).expect("stripped");
+        assert_eq!(nal_units(&out), vec![SLICE]);
+        // one with another message too keeps that message (a user data message whose payload needs emulation bytes)
+        let other: Vec<u8> = vec![0x05, 0x14, 0, 0, 0, 1, 0xAB, 0, 0, 2, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0];
+        let raw = clear_start_code_emulation_prevention_3_byte(&sei[2..]);
+        let mut both = raw[..raw.len() - 1].to_vec();
+        both.extend_from_slice(&other);
+        both.push(0x80);
+        let mut nal = sei[..2].to_vec();
+        nal.extend_from_slice(&add_emulation_prevention(&both));
+        let out = strip_hdr10plus(&unit(&[SLICE, &nal])).expect("stripped");
+        let nals = nal_units(&out);
+        assert_eq!(nals.len(), 2);
+        assert!(hdr10plus_of(nals[1]).is_none());
+        let back = clear_start_code_emulation_prevention_3_byte(&nals[1][2..]);
+        let messages = sei_messages(&back).unwrap();
+        assert_eq!(messages, vec![(5usize, &other[2..])]);
+        // nothing to strip: left alone
+        assert!(strip_hdr10plus(&unit(&[SLICE, SLICE])).is_none());
+    }
+
+    #[test]
     fn plain_hevc_is_left_alone() {
-        assert!(rewrite_access_unit(&unit(&[SLICE, SLICE]), true).is_none());
+        assert!(rewrite_access_unit(&unit(&[SLICE, SLICE]), true, false).is_none());
         // three-byte start codes and trailing zeros
         let mut au = vec![0, 0, 1];
         au.extend_from_slice(SLICE);
@@ -370,10 +549,10 @@ mod tests {
     #[test]
     fn a_broken_rpu_is_kept_as_it_was() {
         let broken: &[u8] = &[0x7C, 0x01, 0x19, 0x08, 0x09, 0x55];
-        let out = rewrite_access_unit(&unit(&[SLICE, broken]), true).unwrap();
+        let out = rewrite_access_unit(&unit(&[SLICE, broken]), true, false).unwrap();
         assert_eq!(nal_units(&out), vec![SLICE, broken]);
         // the enhancement layer stays when asked to
-        let kept = rewrite_access_unit(&unit(&[SLICE, EL]), false).unwrap();
+        let kept = rewrite_access_unit(&unit(&[SLICE, EL]), false, false).unwrap();
         assert_eq!(nal_units(&kept).len(), 2);
     }
 

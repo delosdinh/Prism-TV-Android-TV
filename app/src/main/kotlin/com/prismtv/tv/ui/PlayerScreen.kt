@@ -69,6 +69,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -118,7 +120,14 @@ fun PlayerScreen(model: PlayerModel) {
     // the last item shown, so the loading page can fade out over the video after the player lets go of it
     var lastItem by remember { mutableStateOf(item) }
     if (item != null) lastItem = item
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // True black bars: the page under the player cleared rather than painted black, so where the video's surface isn't
+    // (the bars) the app's window is empty and the screen's own black shows (Nuvio's; HDR keeps a true black)
+    val bars = if (model.trueBlack && !model.sample) {
+        Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, blendMode = BlendMode.Clear) }
+    } else {
+        Modifier.fillMaxSize().background(Color.Black)
+    }
+    Box(bars) {
         if (model.sample) {
             // debug builds' made-up player: the test picture where the video would be
             env.backdrops.lastOrNull()?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }

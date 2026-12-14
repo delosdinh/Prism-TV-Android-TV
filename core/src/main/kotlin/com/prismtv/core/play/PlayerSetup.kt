@@ -43,6 +43,12 @@ data class BoxCaps(
      */
     val hdr10pAsDv: Boolean get() = dovi && 8 in dvProfiles && tvDolby == true && tvHdr?.contains(Hdr.HDR10_PLUS) != true
 
+    /**
+     * Profile 5 can be told to the decoder as 8.1 (Nuvio's "Convert DV5 to DV8.1"): the library is in, and the Dolby
+     * Vision decoder takes profile 8 but not 5 (both of Trung's boxes take 5, so it is hidden there).
+     */
+    val dv5As81: Boolean get() = dovi && 8 in dvProfiles && 5 !in dvProfiles
+
     /** The TV shows Dolby Vision: true, false, or null when Android doesn't say. */
     val tvDolby: Boolean? get() = tvHdr?.let { Hdr.DOLBY_VISION in it }
 
@@ -65,6 +71,8 @@ data class BoxCaps(
         DOLBY_DECODER -> dolbyDecoder.toString()
         DV_CONVERT -> dv7As81.toString()
         HDR10P_CONVERT -> hdr10pAsDv.toString()
+        DV5_CONVERT -> dv5As81.toString()
+        DOVI -> dovi.toString()
         RATE_SWITCHING -> rateSwitching.toString()
         TUNNELLING -> tunnelling.toString()
         PASSTHROUGH -> passthrough.isNotEmpty().toString()
@@ -101,6 +109,9 @@ data class BoxCaps(
         const val DOLBY_DECODER = "cap.dolby_decoder"
         const val DV_CONVERT = "cap.dv_convert"
         const val HDR10P_CONVERT = "cap.hdr10p_convert"
+        const val DV5_CONVERT = "cap.dv5_convert"
+        /** Prism TV's Dolby Vision library is in the app for this box (HDR10+ can be taken out of the video). */
+        const val DOVI = "cap.dovi"
         const val RATE_SWITCHING = "cap.rate_switching"
         const val TUNNELLING = "cap.tunnelling"
         const val PASSTHROUGH = "cap.passthrough"
@@ -283,6 +294,26 @@ object DvPlan {
     fun convert7(mode: DvMode, caps: BoxCaps, allowed: Boolean): Boolean =
         allowed && mode == DvMode.AUTO && caps.dv7As81 && route(mode, caps) == DvRoute.DOLBY_FIRST
 
+    /**
+     * Settings › Playback › Keep the mapping curves (Nuvio's "Preserve DV mapping"): profile 7 as 8.1 with the
+     * reshaping curves kept as made also for a full enhancement layer (libdovi's mode 5); off, as Kodi and dovi_tool's
+     * mode 2, a full enhancement layer's curves are set to do nothing. Minimal enhancement layers are the same either way.
+     */
+    const val KEEP_MAPPING = "dv_keep_mapping"
+
+    /** Settings › Playback › Profile 5 as 8.1 (Nuvio's "Convert DV5 to DV8.1"; off until tried on a box). */
+    const val CONVERT_5 = "dv_p5_81"
+
+    /**
+     * Profile 5 told to the decoder as 8.1, its picture data left as it is (the decoder does the reshaping as the data
+     * says): only in Auto, on a box whose Dolby Vision decoder takes 8 but not 5, and when Settings allow it. Otherwise
+     * such a box stops profile 5 before its wrong colours show.
+     */
+    fun convert5(mode: DvMode, caps: BoxCaps, allowed: Boolean): Boolean = allowed && mode == DvMode.AUTO && caps.dv5As81
+
+    /** Settings › Playback › Strip HDR10+ (Nuvio's "Strip HDR10+ metadata"). */
+    const val STRIP_HDR10P = "hdr10p_strip"
+
     /** Settings › Playback › HDR10+ as Dolby Vision (off until tried on a box). */
     const val HDR10P_TO_DV = "dv_hdr10p_81"
 
@@ -333,6 +364,14 @@ data class PlayerSetup(
     val convert7: Boolean = false,
     /** HDR10+ goes to the decoder as Dolby Vision 8.1 ([DvPlan.hdr10pToDv]; narrowed to the source playing). */
     val hdr10pToDv: Boolean = false,
+    /** Profile 7 as 8.1 keeps a full enhancement layer's mapping curves ([DvPlan.KEEP_MAPPING]). */
+    val keepMapping: Boolean = false,
+    /** Profile 5 goes to the decoder as 8.1 ([DvPlan.convert5]). */
+    val convert5: Boolean = false,
+    /** HDR10+ is taken out of the video on its way to the decoder, after any conversion ([DvPlan.STRIP_HDR10P]). */
+    val stripHdr10p: Boolean = false,
+    /** The bars round the picture are left undrawn, so the screen's own black shows there ([TRUE_BLACK]). */
+    val trueBlack: Boolean = false,
     val tunnelling: Boolean = false,
     val passthrough: Boolean = true,
     /** With [passthrough]: the formats that go out as they are (Settings › Formats sent as they are); the rest are decoded. */
@@ -356,6 +395,8 @@ data class PlayerSetup(
 
     companion object {
         const val TUNNELLING = "tunnelling"
+        /** Settings › Playback › True black bars (Nuvio's). */
+        const val TRUE_BLACK = "true_black"
         const val PASSTHROUGH = "passthrough"
         const val DOWNMIX = "downmix"
         const val SKIP_SILENCE = "skip_silence"
@@ -388,6 +429,10 @@ data class PlayerSetup(
                 dv = DvPlan.route(DvMode.of(values(DvMode.ID)), caps),
                 convert7 = DvPlan.convert7(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_7) != "false"),
                 hdr10pToDv = DvPlan.hdr10pToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10P_TO_DV) == "true"),
+                keepMapping = values(DvPlan.KEEP_MAPPING) == "true",
+                convert5 = DvPlan.convert5(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_5) == "true"),
+                stripHdr10p = caps.dovi && values(DvPlan.STRIP_HDR10P) == "true",
+                trueBlack = values(TRUE_BLACK) == "true",
                 tunnelling = caps.tunnelling && values(TUNNELLING) == "true",
                 passthrough = values(PASSTHROUGH) != "false" && values(DOWNMIX) != "true",
                 surround = Surround.entries.filter { values(it.id) != "false" }.toSet(),

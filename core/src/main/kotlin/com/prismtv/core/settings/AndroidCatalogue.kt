@@ -241,6 +241,38 @@ object AndroidCatalogue {
         true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
     )
 
+    /**
+     * Nuvio's "Preserve DV mapping (DV7 to DV8.1)" (Trung's photos of Nuvio's Dolby Vision settings, 14 Dec 2026): the
+     * reshaping curves of a disc with a full enhancement layer kept as made (libdovi's mode 5) rather than set to do
+     * nothing (mode 2, Kodi's way, the default). Under Profile 7 as 8.1, while it is on.
+     */
+    private val KEEP_MAPPING_ROW = Row.Toggle(
+        DvPlan.KEEP_MAPPING, "Keep the mapping curves",
+        "For the few UHD Blu-ray remuxes with a full enhancement layer, played as 8.1. On: their mapping curves (how the base picture is reshaped) stay as the studio made them, as Nuvio’s Preserve DV mapping does. Off: the curves are set to do nothing and the base picture plays as it is, as Kodi and dovi_tool do. Discs with a minimal enhancement layer, most of them, look the same either way. No extra work for the box.",
+        false, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), Cond(DvPlan.CONVERT_7, "false", negate = true))), true,
+    )
+
+    /** Nuvio's "Convert DV5 to DV8.1": only on a box whose Dolby Vision decoder takes 8 but not 5. Off until tried. */
+    private val DV5_ROW = Row.Toggle(
+        DvPlan.CONVERT_5, "Profile 5 as 8.1",
+        "This box’s Dolby Vision decoder takes profile 8 but not profile 5, the profile of streaming services’ Dolby Vision. On: profile 5 is told to the decoder as 8.1, its picture data left as it is, as Nuvio’s Convert DV5 to DV8.1 does. Off: profile 5 is stopped before its wrong colours show. New: not yet tried on a box. Only with Dolby Vision on Auto.",
+        false, Visible.All(listOf(Cond(BoxCaps.DV5_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
+    /** Nuvio's "Strip HDR10+ metadata": after any conversion, so HDR10+ as Dolby Vision still reads it first. */
+    private val STRIP_HDR10P_ROW = Row.Toggle(
+        DvPlan.STRIP_HDR10P, "Strip HDR10+",
+        "On: the HDR10+ scene-by-scene data is taken out of the video before it reaches the box’s decoder, so the TV gets plain HDR10. For a TV or box that shows HDR10+ badly (too dark, or pumping brightness). With HDR10+ as Dolby Vision on, the Dolby Vision data is made first. Off: HDR10+ goes to the TV as it is.",
+        false, shownWhen(BoxCaps.DOVI), true,
+    )
+
+    /** Nuvio's "True black bars": the bars round the picture left undrawn while a film plays full screen. */
+    private val TRUE_BLACK_ROW = Row.Toggle(
+        PlayerSetup.TRUE_BLACK, "True black bars",
+        "On: Prism TV draws nothing in the bars round the picture (a scope film’s top and bottom), so the screen’s own black shows there and HDR keeps a true black on an OLED. Turn it off if a thin bright line shows at the edge of the picture. Off: the bars are painted black. New: not yet tried on a box.",
+        false, null, true,
+    )
+
     /** HDR10+ as Dolby Vision 8.1 (libdovi and hdr10plus; Trung, 9 Dec 2026). Off until it has been tried on a box. */
     private val HDR10P_ROW = Row.Toggle(
         DvPlan.HDR10P_TO_DV, "HDR10+ as Dolby Vision",
@@ -333,7 +365,11 @@ object AndroidCatalogue {
                 Row.Action(DISPLAY_CAPS, "This TV and box", "What the TV shows and what the box decodes, as Android reports them. The rows here show only what can be used with them.", null),
                 DV_ROW,
                 DV_CONVERT_ROW,
+                KEEP_MAPPING_ROW,
+                DV5_ROW,
                 HDR10P_ROW,
+                STRIP_HDR10P_ROW,
+                TRUE_BLACK_ROW,
             ),
         ),
         Group("Video", listOf(RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
@@ -479,6 +515,10 @@ object AndroidCatalogue {
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         DvPlan.CONVERT_7 to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         DvPlan.HDR10P_TO_DV to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
+        DvPlan.KEEP_MAPPING to Glyph("gradient", 0xBF5AF2, 0x8E2DC4),
+        DvPlan.CONVERT_5 to Glyph("hdr_on", 0x5E5CE6, 0x3634A3),
+        DvPlan.STRIP_HDR10P to Glyph("visibility_off", 0xFF9F0A, 0xC77700),
+        PlayerSetup.TRUE_BLACK to Glyph("crop_square", 0x8E8E93, 0x48484A),
         RateMatch.ID to Glyph("slow_motion_video", 0x5AC8FA, 0x0A84FF),
         ResolutionMatch.ID to Glyph("hd", 0x5AC8FA, 0x0A84FF),
         SubtitleStyle.SIZE to Glyph("format_size", 0x5AC8FA, 0x0A6CFF),

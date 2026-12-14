@@ -116,6 +116,10 @@ class PlayerModel(
      */
     private val toServer: (ServerRef, String, Long, Long, Boolean) -> Unit = { _, _, _, _, _ -> },
 ) {
+    /** Settings › Playback › True black bars for the video playing: the screen leaves the bars undrawn. */
+    var trueBlack by mutableStateOf(false)
+        private set
+
     var item by mutableStateOf<PlayItem?>(null)
         private set
     var source by mutableStateOf<Source?>(null)
@@ -365,7 +369,11 @@ class PlayerModel(
 
     private fun begin(e: Engine, p: PlayItem?, s: Source, subs: List<Engine.OutsideSubtitle>, startMs: Long) {
         // HDR10+ as Dolby Vision only for a source named HDR10+ (one that is Dolby Vision already stays as it is)
-        p?.let { e.setup(setup(it).let { ps -> if (ps.hdr10pToDv && (!s.hdr10plus || s.dv)) ps.copy(hdr10pToDv = false) else ps }) }
+        p?.let {
+            val ps = setup(it).let { ps -> if (ps.hdr10pToDv && (!s.hdr10plus || s.dv)) ps.copy(hdr10pToDv = false) else ps }
+            trueBlack = ps.trueBlack
+            e.setup(ps)
+        }
         e.addSubtitles(subs)
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")

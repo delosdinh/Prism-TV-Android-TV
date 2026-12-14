@@ -11,9 +11,17 @@ internal object Dovi {
 
     /**
      * Rewrites the access unit at [offset] ([length] bytes) of a direct [buffer] in place: the RPU as profile 8.1, the
-     * enhancement layer left out ([dropEnhancement]). Returns its new length, or -1 when it is left as it is.
+     * enhancement layer left out ([dropEnhancement]); with [keepMapping] a full enhancement layer's mapping curves stay
+     * as made (libdovi's mode 5), else they are set to do nothing (mode 2). Returns its new length, or -1 when it is left
+     * as it is.
      */
-    @JvmStatic external fun rewrite(buffer: ByteBuffer, offset: Int, length: Int, dropEnhancement: Boolean): Int
+    @JvmStatic external fun rewrite(buffer: ByteBuffer, offset: Int, length: Int, dropEnhancement: Boolean, keepMapping: Boolean): Int
+
+    /**
+     * Takes the HDR10+ messages out of the access unit at [offset] ([length] bytes) of a direct [buffer], in place.
+     * Returns its new length, or -1 when it is left as it is (none there).
+     */
+    @JvmStatic external fun stripHdr10Plus(buffer: ByteBuffer, offset: Int, length: Int): Int
 
     /**
      * Adds a Dolby Vision 8.1 RPU to the HDR10 access unit at [offset] ([length] bytes) of a direct [buffer], in place:
