@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.FeedTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:54:40.560Z" hostname="runnervm5g69j" time="0.157">
+<testsuite name="com.prismtv.core.browse.FeedTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T04:07:51.383Z" hostname="runnervm5g69j" time="0.203">
   <properties/>
-  <testcase name="aPersonsPageIsTheirWorkMostPopularFirstWithoutTalkShows" classname="com.prismtv.core.browse.FeedTest" time="0.014"/>
-  <testcase name="myCollectionsIsLeftOutWhenNothingCanBeFetched" classname="com.prismtv.core.browse.FeedTest" time="0.03"/>
-  <testcase name="emptyRowsAreLeftOutAndTheRestKeepTheirOrder" classname="com.prismtv.core.browse.FeedTest" time="0.034"/>
-  <testcase name="theSpotlightFollowsEachHubsSettingAndKeepsAnEvenNumberWithPictures" classname="com.prismtv.core.browse.FeedTest" time="0.009"/>
-  <testcase name="theSampleFeedFillsEveryRowWithItsOwnPictures" classname="com.prismtv.core.browse.FeedTest" time="0.009"/>
-  <testcase name="aMadeRowOfFiltersEndsInViewAllButAPersonsRowDoesNot" classname="com.prismtv.core.browse.FeedTest" time="0.019"/>
-  <testcase name="viewAllEndsTheRowsWithMorePagesAndOpensTheWholeListPageByPage" classname="com.prismtv.core.browse.FeedTest" time="0.041"/>
+  <testcase name="aPersonsPageIsTheirWorkMostPopularFirstWithoutTalkShows" classname="com.prismtv.core.browse.FeedTest" time="0.009"/>
+  <testcase name="myCollectionsIsLeftOutWhenNothingCanBeFetched" classname="com.prismtv.core.browse.FeedTest" time="0.017"/>
+  <testcase name="emptyRowsAreLeftOutAndTheRestKeepTheirOrder" classname="com.prismtv.core.browse.FeedTest" time="0.053"/>
+  <testcase name="theSpotlightFollowsEachHubsSettingAndKeepsAnEvenNumberWithPictures" classname="com.prismtv.core.browse.FeedTest" time="0.015"/>
+  <testcase name="theSampleFeedFillsEveryRowWithItsOwnPictures" classname="com.prismtv.core.browse.FeedTest" time="0.017"/>
+  <testcase name="aMadeRowOfFiltersEndsInViewAllButAPersonsRowDoesNot" classname="com.prismtv.core.browse.FeedTest" time="0.039"/>
+  <testcase name="viewAllEndsTheRowsWithMorePagesAndOpensTheWholeListPageByPage" classname="com.prismtv.core.browse.FeedTest" time="0.048"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
