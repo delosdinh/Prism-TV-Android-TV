@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.live.LiveReportTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T06:37:27.395Z" hostname="runnervm5g69j" time="0.001">
+<testsuite name="com.prismtv.core.live.LiveReportTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T08:55:36.753Z" hostname="runnervm5g69j" time="0.001">
   <properties/>
   <testcase name="theReportNamesEachAddOnWithLiveListsAndWhatTheyGave" classname="com.prismtv.core.live.LiveReportTest" time="0.0"/>
   <testcase name="aChannelsStreamsCanComeFromItsDetails" classname="com.prismtv.core.live.LiveReportTest" time="0.001"/>
