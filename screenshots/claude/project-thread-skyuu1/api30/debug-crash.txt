@@ -1,59 +1,30 @@
 --------- beginning of crash
-12-14 03:17:59.020   402 11162 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
-12-14 03:17:59.020   402 11162 F DEBUG   : Build fingerprint: 'google/sdk_google_atv_x86/generic_x86:11/RTU1.221129.002/9351025:user/dev-keys'
-12-14 03:17:59.020   402 11162 F DEBUG   : Revision: '0'
-12-14 03:17:59.020   402 11162 F DEBUG   : ABI: 'x86'
-12-14 03:17:59.020   402 11162 F DEBUG   : Timestamp: 2026-12-14 03:17:59+0000
-12-14 03:17:59.020   402 11162 F DEBUG   : pid: 402, tid: 11162, name: omx@1.0-service  >>> media.codec <<<
-12-14 03:17:59.020   402 11162 F DEBUG   : uid: 1046
-12-14 03:17:59.020   402 11162 F DEBUG   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
-12-14 03:17:59.020   402 11162 F DEBUG   : Abort message: 'frameworks/av/media/libstagefright/omx/SimpleSoftOMXComponent.cpp:423 CHECK(mState == OMX_StateExecuting && mTargetState == mState) failed.'
-12-14 03:17:59.020   402 11162 F DEBUG   :     eax 00000000  ebx 00000192  ecx 00002b9a  edx 00000006
-12-14 03:17:59.020   402 11162 F DEBUG   :     edi e65ba95e  esi e39239e0
-12-14 03:17:59.020   402 11162 F DEBUG   :     ebp e84f2b90  esp e3923988  eip e84f2b99
-12-14 03:17:59.025   402 11162 F DEBUG   : 
-12-14 03:17:59.025   402 11162 F DEBUG   : backtrace:
-12-14 03:17:59.025   402 11162 F DEBUG   :       #00 pc 00000b99  [vdso] (__kernel_vsyscall+9)
-12-14 03:17:59.025   402 11162 F DEBUG   :       #01 pc 0005aea8  /apex/com.android.runtime/lib/bionic/libc.so (syscall+40) (BuildId: 9218b33f5938a58b408756bbac51c75f)
-12-14 03:17:59.025   402 11162 F DEBUG   :       #02 pc 00076651  /apex/com.android.runtime/lib/bionic/libc.so (abort+209) (BuildId: 9218b33f5938a58b408756bbac51c75f)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #03 pc 00006245  /system/lib/liblog.so (__android_log_default_aborter+37) (BuildId: bbac430fc6349b937996bb914e70c060)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #04 pc 00006dbd  /system/lib/liblog.so (__android_log_assert+285) (BuildId: bbac430fc6349b937996bb914e70c060)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #05 pc 0000a6f8  /vendor/lib/libstagefright_softomx.so (android::SimpleSoftOMXComponent::onMessageReceived(android::sp<android::AMessage> const&)+1288) (BuildId: ae962adf69fcc0365eb81ca5a1dc6e40)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #06 pc 0000a15c  /vendor/lib/libstagefright_softomx.so (android::AHandlerReflector<android::SimpleSoftOMXComponent>::onMessageReceived(android::sp<android::AMessage> const&)+140) (BuildId: ae962adf69fcc0365eb81ca5a1dc6e40)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #07 pc 00014443  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::AHandler::deliverMessage(android::sp<android::AMessage> const&)+51) (BuildId: a2b26450adff260cee54221b659e05b0)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #08 pc 000187b2  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::AMessage::deliver()+130) (BuildId: a2b26450adff260cee54221b659e05b0)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #09 pc 0001502e  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::ALooper::loop()+718) (BuildId: a2b26450adff260cee54221b659e05b0)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #10 pc 00015ba3  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::ALooper::LooperThread::threadLoop()+35) (BuildId: a2b26450adff260cee54221b659e05b0)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #11 pc 000150b3  /apex/com.android.vndk.v30/lib/libutils.so (android::Thread::_threadLoop(void*)+275) (BuildId: 8f2000730ac5d10333c58e77d7b0303c)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #12 pc 000147d9  /apex/com.android.vndk.v30/lib/libutils.so (thread_data_t::trampoline(thread_data_t const*)+457) (BuildId: 8f2000730ac5d10333c58e77d7b0303c)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #13 pc 000e6ab4  /apex/com.android.runtime/lib/bionic/libc.so (__pthread_start(void*)+100) (BuildId: 9218b33f5938a58b408756bbac51c75f)
-12-14 03:17:59.026   402 11162 F DEBUG   :       #14 pc 000786a7  /apex/com.android.runtime/lib/bionic/libc.so (__start_thread+71) (BuildId: 9218b33f5938a58b408756bbac51c75f)
-12-14 03:18:20.366 11250 11409 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
-12-14 03:18:20.366 11250 11409 F DEBUG   : Build fingerprint: 'google/sdk_google_atv_x86/generic_x86:11/RTU1.221129.002/9351025:user/dev-keys'
-12-14 03:18:20.366 11250 11409 F DEBUG   : Revision: '0'
-12-14 03:18:20.366 11250 11409 F DEBUG   : ABI: 'x86'
-12-14 03:18:20.366 11250 11409 F DEBUG   : Timestamp: 2026-12-14 03:18:20+0000
-12-14 03:18:20.366 11250 11409 F DEBUG   : pid: 11250, tid: 11409, name: omx@1.0-service  >>> media.codec <<<
-12-14 03:18:20.366 11250 11409 F DEBUG   : uid: 1046
-12-14 03:18:20.366 11250 11409 F DEBUG   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
-12-14 03:18:20.366 11250 11409 F DEBUG   : Abort message: 'frameworks/av/media/libstagefright/omx/SimpleSoftOMXComponent.cpp:423 CHECK(mState == OMX_StateExecuting && mTargetState == mState) failed.'
-12-14 03:18:20.366 11250 11409 F DEBUG   :     eax 00000000  ebx 00002bf2  ecx 00002c91  edx 00000006
-12-14 03:18:20.366 11250 11409 F DEBUG   :     edi e99f695e  esi e763d9e0
-12-14 03:18:20.366 11250 11409 F DEBUG   :     ebp ea6c1b90  esp e763d988  eip ea6c1b99
-12-14 03:18:20.369 11250 11409 F DEBUG   : 
-12-14 03:18:20.369 11250 11409 F DEBUG   : backtrace:
-12-14 03:18:20.369 11250 11409 F DEBUG   :       #00 pc 00000b99  [vdso] (__kernel_vsyscall+9)
-12-14 03:18:20.369 11250 11409 F DEBUG   :       #01 pc 0005aea8  /apex/com.android.runtime/lib/bionic/libc.so (syscall+40) (BuildId: 9218b33f5938a58b408756bbac51c75f)
-12-14 03:18:20.369 11250 11409 F DEBUG   :       #02 pc 00076651  /apex/com.android.runtime/lib/bionic/libc.so (abort+209) (BuildId: 9218b33f5938a58b408756bbac51c75f)
-12-14 03:18:20.369 11250 11409 F DEBUG   :       #03 pc 00006245  /system/lib/liblog.so (__android_log_default_aborter+37) (BuildId: bbac430fc6349b937996bb914e70c060)
-12-14 03:18:20.369 11250 11409 F DEBUG   :       #04 pc 00006dbd  /system/lib/liblog.so (__android_log_assert+285) (BuildId: bbac430fc6349b937996bb914e70c060)
-12-14 03:18:20.369 11250 11409 F DEBUG   :       #05 pc 0000a6f8  /vendor/lib/libstagefright_softomx.so (android::SimpleSoftOMXComponent::onMessageReceived(android::sp<android::AMessage> const&)+1288) (BuildId: ae962adf69fcc0365eb81ca5a1dc6e40)
-12-14 03:18:20.369 11250 11409 F DEBUG   :       #06 pc 0000a15c  /vendor/lib/libstagefright_softomx.so (android::AHandlerReflector<android::SimpleSoftOMXComponent>::onMessageReceived(android::sp<android::AMessage> const&)+140) (BuildId: ae962adf69fcc0365eb81ca5a1dc6e40)
-12-14 03:18:20.370 11250 11409 F DEBUG   :       #07 pc 00014443  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::AHandler::deliverMessage(android::sp<android::AMessage> const&)+51) (BuildId: a2b26450adff260cee54221b659e05b0)
-12-14 03:18:20.370 11250 11409 F DEBUG   :       #08 pc 000187b2  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::AMessage::deliver()+130) (BuildId: a2b26450adff260cee54221b659e05b0)
-12-14 03:18:20.370 11250 11409 F DEBUG   :       #09 pc 0001502e  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::ALooper::loop()+718) (BuildId: a2b26450adff260cee54221b659e05b0)
-12-14 03:18:20.370 11250 11409 F DEBUG   :       #10 pc 00015ba3  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::ALooper::LooperThread::threadLoop()+35) (BuildId: a2b26450adff260cee54221b659e05b0)
-12-14 03:18:20.370 11250 11409 F DEBUG   :       #11 pc 000150b3  /apex/com.android.vndk.v30/lib/libutils.so (android::Thread::_threadLoop(void*)+275) (BuildId: 8f2000730ac5d10333c58e77d7b0303c)
-12-14 03:18:20.370 11250 11409 F DEBUG   :       #12 pc 000147d9  /apex/com.android.vndk.v30/lib/libutils.so (thread_data_t::trampoline(thread_data_t const*)+457) (BuildId: 8f2000730ac5d10333c58e77d7b0303c)
-12-14 03:18:20.370 11250 11409 F DEBUG   :       #13 pc 000e6ab4  /apex/com.android.runtime/lib/bionic/libc.so (__pthread_start(void*)+100) (BuildId: 9218b33f5938a58b408756bbac51c75f)
-12-14 03:18:20.370 11250 11409 F DEBUG   :       #14 pc 000786a7  /apex/com.android.runtime/lib/bionic/libc.so (__start_thread+71) (BuildId: 9218b33f5938a58b408756bbac51c75f)
+12-14 04:31:14.852   412 11069 F DEBUG   : *** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+12-14 04:31:14.852   412 11069 F DEBUG   : Build fingerprint: 'google/sdk_google_atv_x86/generic_x86:11/RTU1.221129.002/9351025:user/dev-keys'
+12-14 04:31:14.852   412 11069 F DEBUG   : Revision: '0'
+12-14 04:31:14.852   412 11069 F DEBUG   : ABI: 'x86'
+12-14 04:31:14.853   412 11069 F DEBUG   : Timestamp: 2026-12-14 04:31:14+0000
+12-14 04:31:14.853   412 11069 F DEBUG   : pid: 412, tid: 11069, name: omx@1.0-service  >>> media.codec <<<
+12-14 04:31:14.853   412 11069 F DEBUG   : uid: 1046
+12-14 04:31:14.853   412 11069 F DEBUG   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
+12-14 04:31:14.853   412 11069 F DEBUG   : Abort message: 'frameworks/av/media/libstagefright/omx/SimpleSoftOMXComponent.cpp:423 CHECK(mState == OMX_StateExecuting && mTargetState == mState) failed.'
+12-14 04:31:14.853   412 11069 F DEBUG   :     eax 00000000  ebx 0000019c  ecx 00002b3d  edx 00000006
+12-14 04:31:14.853   412 11069 F DEBUG   :     edi e9c1095e  esi e5bbb9e0
+12-14 04:31:14.853   412 11069 F DEBUG   :     ebp ea317b90  esp e5bbb988  eip ea317b99
+12-14 04:31:14.867   412 11069 F DEBUG   : 
+12-14 04:31:14.867   412 11069 F DEBUG   : backtrace:
+12-14 04:31:14.867   412 11069 F DEBUG   :       #00 pc 00000b99  [vdso] (__kernel_vsyscall+9)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #01 pc 0005aea8  /apex/com.android.runtime/lib/bionic/libc.so (syscall+40) (BuildId: 9218b33f5938a58b408756bbac51c75f)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #02 pc 00076651  /apex/com.android.runtime/lib/bionic/libc.so (abort+209) (BuildId: 9218b33f5938a58b408756bbac51c75f)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #03 pc 00006245  /system/lib/liblog.so (__android_log_default_aborter+37) (BuildId: bbac430fc6349b937996bb914e70c060)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #04 pc 00006dbd  /system/lib/liblog.so (__android_log_assert+285) (BuildId: bbac430fc6349b937996bb914e70c060)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #05 pc 0000a6f8  /vendor/lib/libstagefright_softomx.so (android::SimpleSoftOMXComponent::onMessageReceived(android::sp<android::AMessage> const&)+1288) (BuildId: ae962adf69fcc0365eb81ca5a1dc6e40)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #06 pc 0000a15c  /vendor/lib/libstagefright_softomx.so (android::AHandlerReflector<android::SimpleSoftOMXComponent>::onMessageReceived(android::sp<android::AMessage> const&)+140) (BuildId: ae962adf69fcc0365eb81ca5a1dc6e40)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #07 pc 00014443  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::AHandler::deliverMessage(android::sp<android::AMessage> const&)+51) (BuildId: a2b26450adff260cee54221b659e05b0)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #08 pc 000187b2  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::AMessage::deliver()+130) (BuildId: a2b26450adff260cee54221b659e05b0)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #09 pc 0001502e  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::ALooper::loop()+718) (BuildId: a2b26450adff260cee54221b659e05b0)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #10 pc 00015ba3  /apex/com.android.vndk.v30/lib/libstagefright_foundation.so (android::ALooper::LooperThread::threadLoop()+35) (BuildId: a2b26450adff260cee54221b659e05b0)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #11 pc 000150b3  /apex/com.android.vndk.v30/lib/libutils.so (android::Thread::_threadLoop(void*)+275) (BuildId: 8f2000730ac5d10333c58e77d7b0303c)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #12 pc 000147d9  /apex/com.android.vndk.v30/lib/libutils.so (thread_data_t::trampoline(thread_data_t const*)+457) (BuildId: 8f2000730ac5d10333c58e77d7b0303c)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #13 pc 000e6ab4  /apex/com.android.runtime/lib/bionic/libc.so (__pthread_start(void*)+100) (BuildId: 9218b33f5938a58b408756bbac51c75f)
+12-14 04:31:14.867   412 11069 F DEBUG   :       #14 pc 000786a7  /apex/com.android.runtime/lib/bionic/libc.so (__start_thread+71) (BuildId: 9218b33f5938a58b408756bbac51c75f)
