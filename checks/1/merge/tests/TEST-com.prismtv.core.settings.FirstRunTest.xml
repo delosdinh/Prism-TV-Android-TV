@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.settings.FirstRunTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T08:55:36.780Z" hostname="runnervm5g69j" time="0.006">
+<testsuite name="com.prismtv.core.settings.FirstRunTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:55:13.698Z" hostname="runnervm5g69j" time="0.003">
   <properties/>
   <testcase name="aTypedTmdbKeyFindsItsSettingAndAnAddOnLinkJoinsTheOthers" classname="com.prismtv.core.settings.FirstRunTest" time="0.003"/>
-  <testcase name="theWelcomeIsDueWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.core.settings.FirstRunTest" time="0.002"/>
+  <testcase name="theWelcomeIsDueWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.core.settings.FirstRunTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

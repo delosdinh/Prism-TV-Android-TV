@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.HomeTrailerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T08:56:36.731Z" hostname="runnervm5g69j" time="0.006">
+<testsuite name="com.prismtv.tv.HomeTrailerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:56:15.024Z" hostname="runnervm5g69j" time="0.006">
   <properties/>
-  <testcase name="offByDefaultNothingStarts" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
-  <testcase name="aCardsTrailerStartsTwoSecondsAfterItsWordsAndStopsWithAnotherTitle" classname="com.prismtv.tv.HomeTrailerTest" time="0.002"/>
+  <testcase name="offByDefaultNothingStarts" classname="com.prismtv.tv.HomeTrailerTest" time="0.002"/>
+  <testcase name="aCardsTrailerStartsTwoSecondsAfterItsWordsAndStopsWithAnotherTitle" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
   <testcase name="anotherCardOrLeavingHomeStopsItAndFullScreenTakesKeys" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
   <testcase name="restingOnATitleStartsItsTrailerThenThePictureGivesWayAndBackStopsIt" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
   <testcase name="aFilmOrMusicStopsItAndATitleWithNoTrailerIsNotAskedAgain" classname="com.prismtv.tv.HomeTrailerTest" time="0.0"/>
-  <testcase name="aCardsTrailerPlaysAgainWhenTheCardOpensAgain" classname="com.prismtv.tv.HomeTrailerTest" time="0.0"/>
+  <testcase name="aCardsTrailerPlaysAgainWhenTheCardOpensAgain" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

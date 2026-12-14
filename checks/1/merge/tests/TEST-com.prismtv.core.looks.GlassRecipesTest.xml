@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.GlassRecipesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T08:55:36.164Z" hostname="runnervm5g69j" time="0.007">
+<testsuite name="com.prismtv.core.looks.GlassRecipesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:55:13.007Z" hostname="runnervm5g69j" time="0.011">
   <properties/>
   <testcase name="clearLiquidGlassIsTheThinTint" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
   <testcase name="clearLiquidIsSharpInsideLiquidBlurredUnlessChosen" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.001"/>

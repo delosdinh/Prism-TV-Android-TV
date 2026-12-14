@@ -131,6 +131,15 @@ media3 = "1.5.1"
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-exoplayer than 1.5.1 is available: 1.11.1 [GradleDependency]
 media3 = "1.5.1"
          ~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-exoplayer-dash than 1.5.1 is available: 1.11.1 [GradleDependency]
+media3 = "1.5.1"
+         ~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-exoplayer-dash than 1.5.1 is available: 1.11.1 [GradleDependency]
+media3 = "1.5.1"
+         ~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-exoplayer-dash than 1.5.1 is available: 1.11.1 [GradleDependency]
+media3 = "1.5.1"
+         ~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:16: Warning: A newer version of androidx.media3:media3-exoplayer-hls than 1.5.1 is available: 1.11.1 [GradleDependency]
 media3 = "1.5.1"
          ~~~~~~~
@@ -295,22 +304,22 @@ testCore = "1.6.1"
 
    You can add your own API restrictions with the @RestrictTo annotation.
 
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:52: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
-robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
-                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:52: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
-robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
-                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:52: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:53: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:53: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:53: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+robolectric-android14 = { group = "org.robolectric", name = "android-all-instrumented", version = "14-robolectric-10818077-i7" }
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:54: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:53: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:54: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:53: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:54: Information: There are multiple dependencies org.robolectric:android-all-instrumented but with different version [SimilarGradleDependency]
 robolectric-android15 = { group = "org.robolectric", name = "android-all-instrumented", version = "15-robolectric-12650502-i7" }
                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -543,19 +552,19 @@ internal fun spotOf(focused: Boolean, high: Dp, picture: String? = null, picture
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/MusicScreen.kt:241: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.offset(x = SEARCH_X, y = TOP + scroll)) {
                  ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/NowPlayingScreen.kt:161: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
-                    Modifier.offset(y = LYRIC_ROW * i + scroll).width(W), maxLines = 2,
-                             ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/NowPlayingScreen.kt:206: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/NowPlayingScreen.kt:188: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+                val at = Modifier.offset(y = LYRIC_ROW * i + scroll).width(W)
+                                  ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/NowPlayingScreen.kt:305: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
             Box(Modifier.offset(y = 50.dp * i + scroll).size(W + 14.dp, 50.dp).then(if (on) Modifier.clip(RoundedCornerShape(13.dp)).background(Color.White) else Modifier)) {
                          ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/PhotosScreen.kt:123: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
             Square(p, lit && i == model.at, Modifier.offset(8.dp + STEP * col + 2.dp, 8.dp + STEP * row + 2.dp + scroll))
                                                      ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/PlayerScreen.kt:271: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/PlayerScreen.kt:274: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                 .offset(x = 28.dp, y = P_TOP + drop)
                  ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/PlayerScreen.kt:275: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/PlayerScreen.kt:278: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(y = drop).fillMaxSize()) {
                      ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/SearchScreen.kt:76: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
@@ -585,19 +594,19 @@ internal fun spotOf(focused: Boolean, high: Dp, picture: String? = null, picture
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:249: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
                         Box(Modifier.fillMaxSize().offset(y = -lift)) {
                                                    ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:508: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:511: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.fillMaxWidth().padding(start = X).offset(x = scroll)) {
                                                    ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:571: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:574: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
     Box(Modifier.fillMaxWidth().offset(x = X + scroll, y = 10.dp)) {
                                 ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:649: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:652: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
             Modifier.offset(x = 7.dp + 2.dp * raised, y = 124.dp + 11.dp * raised).width(EP_W - 18.dp)
                      ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:669: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:672: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(x = X + scroll, y = if (name.isEmpty()) 6.dp else 30.dp)) {
                      ~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:687: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/TitleScreen.kt:690: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
         Box(Modifier.offset(x = X + scroll, y = 32.dp)) {
                      ~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/ui/UpcomingScreen.kt:66: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
@@ -640,7 +649,7 @@ internal fun spotOf(focused: Boolean, high: Dp, picture: String? = null, picture
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/MainActivityAndroid.kt:576: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
                 start(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("vnd.youtube:$key"))) ||
                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/music/MusicPlaybackAndroid.kt:171: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/music/MusicPlaybackAndroid.kt:190: Warning: Use the KTX extension function String.toUri instead? [UseKtx]
             .apply { if (art.startsWith("http")) setArtworkUri(Uri.parse(art)) }
                                                                ~~~~~~~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/app/src/main/kotlin/com/prismtv/tv/PrismTvAppAndroid.kt:104: Warning: Use the KTX extension function SharedPreferences.edit instead? [UseKtx]
@@ -733,4 +742,4 @@ internal fun spotOf(focused: Boolean, high: Dp, picture: String? = null, picture
    </lint>
    ```
 
-35 errors, 121 warnings
+35 errors, 124 warnings
