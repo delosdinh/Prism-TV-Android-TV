@@ -358,8 +358,12 @@ private val ShrinkEase = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 fun StageShrink(model: TitleModel) {
     val t = model.shrinkFrom ?: return
     val tick = model.shrinkTick
-    val picture = rememberPictureNow(t.fanart.ifEmpty { t.landscape }, 1920)
+    // the stage's own picture, else any copy of it in memory, else the card's own (Home's copy)
+    val own = rememberPictureNow(model.shrinkArt.ifEmpty { t.fanart.ifEmpty { t.landscape } }, 1920)
     val spot = LocalCardSpot.current ?: return
+    val source = LocalEnv.current.pictures
+    val card = remember(tick) { spot.picture?.let { source.cached(it, spot.pictureWidth) } }
+    val picture = own ?: card
     val run = remember(tick) { Animatable(1f) }
     // the grey goes first (the skin: 120 ms), so the row shows while the card goes back into it
     val veil = remember(tick) { Animatable(1f) }

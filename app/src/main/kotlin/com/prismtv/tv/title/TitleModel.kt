@@ -133,6 +133,15 @@ class TitleModel(
     var shrinkTick by mutableIntStateOf(0)
         private set
 
+    /**
+     * The picture that card's stage showed (its first one: the details that come a moment later can name another
+     * backdrop, which is not in memory, so the shrink had nothing to draw and the stage just cut back to Home).
+     */
+    var shrinkArt by mutableStateOf("")
+        private set
+    private var artKey = ""
+    private var firstArt = ""
+
     /** Opens [t] as a card stage with [sides] beside it (a card in Home's rows). */
     fun openStaged(t: Title, sides: Pair<Title?, Title?>) {
         open(t)
@@ -178,6 +187,7 @@ class TitleModel(
                 // back into its row: the card's picture shrinks back into its card (gen_pages.shrink_effect)
                 motion.moved(0f, -1f)
                 shrinkFrom = title
+                shrinkArt = firstArt.ifEmpty { title?.let { it.fanart.ifEmpty { it.landscape } }.orEmpty() }
                 shrinkTick++
                 stack.clear()
                 title = null
@@ -286,6 +296,10 @@ class TitleModel(
     }
 
     private fun show(t: Title) {
+        if (t.key != artKey) {
+            artKey = t.key
+            firstArt = t.fanart.ifEmpty { t.landscape }
+        }
         title = t
         onPlot = false
         full = false
