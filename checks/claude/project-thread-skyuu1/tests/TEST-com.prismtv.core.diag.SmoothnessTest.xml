@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.diag.SmoothnessTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:15.127Z" hostname="runnervm5g69j" time="0.01">
+<testsuite name="com.prismtv.core.diag.SmoothnessTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T06:37:26.564Z" hostname="runnervm5g69j" time="0.014">
   <properties/>
   <testcase name="aStallIsCountedAndALateFirstFrameIsNamed" classname="com.prismtv.core.diag.SmoothnessTest" time="0.01"/>
   <testcase name="framesBeforeThePressOrAfterTheWatchAreLeftOut" classname="com.prismtv.core.diag.SmoothnessTest" time="0.0"/>

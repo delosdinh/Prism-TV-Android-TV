@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.looks.ShrinkBlurTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:16.258Z" hostname="runnervm5g69j" time="0.1">
+<testsuite name="com.prismtv.core.looks.ShrinkBlurTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T06:37:27.703Z" hostname="runnervm5g69j" time="0.113">
   <properties/>
-  <testcase name="workingTheStepsOutIsQuickEnoughForTheFirstFrame" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.075"/>
-  <testcase name="theStepsSpreadAPixelAsFarAsTheSkinsGaussian" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.022"/>
-  <testcase name="theSmallestCopyIsStillAPictureNotAPixel" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.0"/>
-  <testcase name="halvingSpreadsAPixelTwiceAsFarEachStep" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.0"/>
+  <testcase name="workingTheStepsOutIsQuickEnoughForTheFirstFrame" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.069"/>
+  <testcase name="theStepsSpreadAPixelAsFarAsTheSkinsGaussian" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.038"/>
+  <testcase name="theSmallestCopyIsStillAPictureNotAPixel" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.004"/>
+  <testcase name="halvingSpreadsAPixelTwiceAsFarEachStep" classname="com.prismtv.core.looks.ShrinkBlurTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

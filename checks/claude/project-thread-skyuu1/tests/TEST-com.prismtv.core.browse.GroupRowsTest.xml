@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.GroupRowsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:14.826Z" hostname="runnervm5g69j" time="0.058">
+<testsuite name="com.prismtv.core.browse.GroupRowsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T06:37:26.241Z" hostname="runnervm5g69j" time="0.069">
   <properties/>
-  <testcase name="aGroupIsKeptInTheLayoutAsTheAddOnKeepsIt" classname="com.prismtv.core.browse.GroupRowsTest" time="0.006"/>
-  <testcase name="aGroupsNameIsWhatItsCataloguesNamesShare" classname="com.prismtv.core.browse.GroupRowsTest" time="0.001"/>
+  <testcase name="aGroupIsKeptInTheLayoutAsTheAddOnKeepsIt" classname="com.prismtv.core.browse.GroupRowsTest" time="0.014"/>
+  <testcase name="aGroupsNameIsWhatItsCataloguesNamesShare" classname="com.prismtv.core.browse.GroupRowsTest" time="0.0"/>
   <testcase name="aGroupIsOneTilePerCatalogueAndATileOpensItsCatalogue" classname="com.prismtv.core.browse.GroupRowsTest" time="0.05"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

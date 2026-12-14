@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.MusicQueueTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T05:14:16.368Z" hostname="runnervm5g69j" time="0.009">
+<testsuite name="com.prismtv.core.music.MusicQueueTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T06:37:27.823Z" hostname="runnervm5g69j" time="0.005">
   <properties/>
-  <testcase name="next, the end, repeat all and repeat one" classname="com.prismtv.core.music.MusicQueueTest" time="0.005"/>
+  <testcase name="next, the end, repeat all and repeat one" classname="com.prismtv.core.music.MusicQueueTest" time="0.004"/>
   <testcase name="play next, add to the end, jump and previous" classname="com.prismtv.core.music.MusicQueueTest" time="0.0"/>
   <testcase name="shuffle keeps the song that plays first and goes back to the order" classname="com.prismtv.core.music.MusicQueueTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
