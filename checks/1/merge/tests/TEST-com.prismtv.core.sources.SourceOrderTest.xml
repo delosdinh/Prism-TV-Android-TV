@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sources.SourceOrderTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:03:54.607Z" hostname="runnervm5g69j" time="0.086">
+<testsuite name="com.prismtv.core.sources.SourceOrderTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:54:00.891Z" hostname="runnervm5g69j" time="0.078">
   <properties/>
-  <testcase name="audioLanguagesAsTheAddOnReadsThem" classname="com.prismtv.core.sources.SourceOrderTest" time="0.033"/>
-  <testcase name="nextEpisodePrefersTheSameKindOfSource" classname="com.prismtv.core.sources.SourceOrderTest" time="0.021"/>
-  <testcase name="suggestedOrderAndTheSecondLanguage" classname="com.prismtv.core.sources.SourceOrderTest" time="0.022"/>
-  <testcase name="failedServersAndDownloadingClips" classname="com.prismtv.core.sources.SourceOrderTest" time="0.004"/>
-  <testcase name="sortByAndVagueEntries" classname="com.prismtv.core.sources.SourceOrderTest" time="0.006"/>
+  <testcase name="audioLanguagesAsTheAddOnReadsThem" classname="com.prismtv.core.sources.SourceOrderTest" time="0.026"/>
+  <testcase name="nextEpisodePrefersTheSameKindOfSource" classname="com.prismtv.core.sources.SourceOrderTest" time="0.029"/>
+  <testcase name="suggestedOrderAndTheSecondLanguage" classname="com.prismtv.core.sources.SourceOrderTest" time="0.018"/>
+  <testcase name="failedServersAndDownloadingClips" classname="com.prismtv.core.sources.SourceOrderTest" time="0.002"/>
+  <testcase name="sortByAndVagueEntries" classname="com.prismtv.core.sources.SourceOrderTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
