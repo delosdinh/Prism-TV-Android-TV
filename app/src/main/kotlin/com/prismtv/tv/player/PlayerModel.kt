@@ -169,6 +169,12 @@ class PlayerModel(
     private var list: List<Source> = emptyList()
     private var index = 0
     private var tryNext = false
+
+    /**
+     * A source switched to while the film played: the one before it and the second it was at, so the film goes on
+     * from there with it if the new one does not play (the add-on's 0.99.115). Null once the new one plays.
+     */
+    private var switchedFrom: Pair<Int, Long>? = null
     private var tried = 0
     private var started = false
 
@@ -314,6 +320,7 @@ class PlayerModel(
         index = at
         tryNext = fallBack
         tried = 0
+        switchedFrom = null
         upNext = null
         upNextAsked = false
         sourcePanel = null
@@ -416,6 +423,7 @@ class PlayerModel(
             }
             resumePercent = 0.0
             started = true
+            switchedFrom = null
             held = false
             status = ""
             if (p != null && s != null && p.tracked) played(p, s)
@@ -456,6 +464,15 @@ class PlayerModel(
         if (p.trailer) {
             say("The trailer didn’t play.")
             stopAndClose(keepPlace = false)
+            return
+        }
+        // a source switched to mid-film that does not play: the one before comes back at the same second
+        val back = switchedFrom
+        if (!started && back != null && back.first in list.indices && back.first != index) {
+            switchedFrom = null
+            index = back.first
+            openCurrent(back.second)
+            say("That source didn’t play: back to the one before.")
             return
         }
         if (!started && tryNext && tried < 2 && index + 1 < list.size) {
@@ -940,6 +957,7 @@ class PlayerModel(
         keep(force = true)
         val here = positionMs
         closeButtons()
+        if (started) switchedFrom = index to here
         index = at
         tryNext = false
         tried = 0

@@ -27,6 +27,7 @@ class SourcesPlayerTest {
         override var durationMs = 0L
         override val bufferedMs: Long get() = positionMs
         var refuse = false
+        var refuseUrl: String? = null
         var subtitlesChosen: String? = "x"
         override val subtitleTracks = listOf(Engine.Track("0:0", "English", false), Engine.Track("0:1", "French · Forced", false))
         override fun chooseSubtitles(id: String?) {
@@ -36,7 +37,7 @@ class SourcesPlayerTest {
         override fun open(url: String, headers: Map<String, String>, startMs: Long) {
             opened += url to startMs
             positionMs = startMs
-            if (refuse) {
+            if (refuse || url == refuseUrl) {
                 listener?.failed("This source didn’t play.")
                 return
             }
@@ -245,6 +246,24 @@ class SourcesPlayerTest {
         assertEquals(2, graph.sources.at)
         assertEquals(600_000L, graph.progress.resumeAt(SampleSources.item.playing))
     }
+    @Test
+    fun aSwitchedSourceThatDoesNotPlayBringsTheOneBeforeBackAtTheSameSecond() {
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        val p = graph.player
+        engine.positionMs = 600_000
+        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.OK)
+        assertEquals(1, p.sourcePanel)
+        val before = engine.opened.last().first
+        engine.refuseUrl = "https://example.invalid/sample/2.mkv"
+        keys(Nav.DOWN, Nav.OK)
+        assertEquals(Screen.PLAYER, graph.screen)
+        assertEquals(1, p.playingAt)
+        assertEquals(before to 600_000L, engine.opened.last())
+        assertTrue(engine.isPlaying)
+        assertEquals("That source didn’t play: back to the one before.", graph.notice)
+    }
+
     @Test
     fun backWhilePlayingBrowsesHomeWithTheFilmPlayingBehind() {
         graph.openSampleSources()
