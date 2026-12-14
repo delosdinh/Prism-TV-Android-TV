@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.settings.BackupTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:33:22.714Z" hostname="ip-10-0-140-208" time="0.028">
+<testsuite name="com.prismtv.core.settings.BackupTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:08:36.995Z" hostname="runnervm5g69j" time="0.05">
   <properties/>
-  <testcase name="otherFilesAreNotBackups" classname="com.prismtv.core.settings.BackupTest" time="0.0"/>
-  <testcase name="puttingBackThisAppsBackupReplacesEverythingButTheBoxsOwn" classname="com.prismtv.core.settings.BackupTest" time="0.02"/>
-  <testcase name="theKodiAddOnsBackupGivesItsCheckedSettingsAndRowsButNotItsSignIns" classname="com.prismtv.core.settings.BackupTest" time="0.006"/>
-  <testcase name="aBackupHoldsTheSettingsButNotTheBoxsOwn" classname="com.prismtv.core.settings.BackupTest" time="0.002"/>
+  <testcase name="otherFilesAreNotBackups" classname="com.prismtv.core.settings.BackupTest" time="0.005"/>
+  <testcase name="puttingBackThisAppsBackupReplacesEverythingButTheBoxsOwn" classname="com.prismtv.core.settings.BackupTest" time="0.031"/>
+  <testcase name="theKodiAddOnsBackupGivesItsCheckedSettingsAndRowsButNotItsSignIns" classname="com.prismtv.core.settings.BackupTest" time="0.009"/>
+  <testcase name="aBackupHoldsTheSettingsButNotTheBoxsOwn" classname="com.prismtv.core.settings.BackupTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

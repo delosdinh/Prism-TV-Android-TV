@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.HomeLayoutTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:33:21.092Z" hostname="ip-10-0-140-208" time="0.025">
+<testsuite name="com.prismtv.core.browse.HomeLayoutTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:08:35.176Z" hostname="runnervm5g69j" time="0.024">
   <properties/>
-  <testcase name="theBarsPagesMoveAlongTheBarIntoTheMenuTabAndToOff" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.014"/>
-  <testcase name="editsAreKeptAndReadBack" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.007"/>
+  <testcase name="theBarsPagesMoveAlongTheBarIntoTheMenuTabAndToOff" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.013"/>
+  <testcase name="editsAreKeptAndReadBack" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.011"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
