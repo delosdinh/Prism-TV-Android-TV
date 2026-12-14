@@ -83,8 +83,6 @@ import com.prismtv.design.glass.Backdrop
 import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
 import com.prismtv.design.motion.FocusMotion
-import com.prismtv.design.motion.rememberWobble
-import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.AppleBlue
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
@@ -446,7 +444,7 @@ private fun Tab(
     val look = LocalLook.current
     val f = glassFocus(look.glassLook)
     val lit by animateFloatAsState(if (focused || prism) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "tab")
-    val w = rememberWobble(focused, look.focusSway)
+    // no lean on the bar's tabs (Trung, 14 Dec 2026: "no wobbly in the navigation bar"): only the cards lean
     // The skin (PTNavCol): focused, the appearance's focused text on the bright pill; the open hub, Apple's blue
     // (light on light glass, dark on the rest; Trung, 9 Dec 2026: "the text of the selected tab" blue, as in Kodi)
     val ink = when {
@@ -457,7 +455,7 @@ private fun Tab(
     }
     val shape = RoundedCornerShape(TAB_H / 2)
     if (prism && title != null) {
-        Box(modifier.wobble(w, shift = 4f, tilt = 0f, bump = 5f).height(TAB_H).widthIn(min = TAB_H), contentAlignment = Alignment.Center) {
+        Box(modifier.height(TAB_H).widthIn(min = TAB_H), contentAlignment = Alignment.Center) {
             CrystalPill(Modifier.matchParentSize().alpha(lit), moving = !look.lite)
             val words = TextStyle(
                 fontFamily = Inter, fontSize = 13.5.sp * look.textSize.scale, fontWeight = FontWeight.Medium,
@@ -477,7 +475,6 @@ private fun Tab(
     }
     Box(
         modifier
-            .wobble(w, shift = 4f, tilt = 0f, bump = 5f)
             .height(TAB_H)
             .widthIn(min = TAB_H)
             .clip(shape)

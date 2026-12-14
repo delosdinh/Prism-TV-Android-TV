@@ -481,12 +481,11 @@ private fun Seasons(model: TitleModel, t: Title, lit: Boolean) {
         t.seasonList.forEachIndexed { i, s ->
             val focused = lit && i == model.at(TitlePart.SEASONS)
             val shown = s.number == model.season
-            // the launcher's grow, shrink and lean, as every focused thing (his word of 14 Dec 2026)
+            // the launcher's grow and shrink; no lean on a tab (Trung, 14 Dec 2026: "only for focus from tile to tile")
             val sway = LocalLook.current.let { it.focusSway && !it.lite }
             val grow by animateFloatAsState(if (focused) 1.08f else 1f, growSpec(focused, sway), label = "seasonTab")
-            val w = rememberWobble(focused, sway)
             Box(
-                Modifier.offset(x = step * i).wobble(w, shift = 4f, tilt = 6f, bump = 5f).graphicsLayer { scaleX = grow; scaleY = grow }
+                Modifier.offset(x = step * i).graphicsLayer { scaleX = grow; scaleY = grow }
                     .size(102.dp, 28.dp).clip(RoundedCornerShape(50))
                     .then(if (focused) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom))) else if (shown) Modifier.background(Color.White.copy(alpha = 0.14f)) else Modifier),
                 contentAlignment = Alignment.Center,
@@ -673,8 +672,7 @@ private fun Facts(facts: List<Pair<String, String>>, lit: Boolean) {
     // the add-on's Information (prismtv-title.xml group 601): up to eight, four across 215 dp apart in two lines,
     // 41 and 87 dp down, each 200 dp wide on one line (three across ran into Cast & Crew with seven facts)
     val look = LocalLook.current
-    val w = rememberWobble(lit, look.focusSway && !look.lite)
-    Box(Modifier.fillMaxWidth().padding(start = X).wobble(w, shift = 5f, tilt = 1.5f, bump = 6f)) {
+    Box(Modifier.fillMaxWidth().padding(start = X)) {
         // in focus the facts lie on the skin's module plate (button 600: 1760x210 px from 15 dp left of the heading,
         // 24 dp down, 30 px corners), the look's own smoky glass, Light too (his ask: focus not obvious enough)
         val shown by animateFloatAsState(if (lit) 1f else 0f, tween(if (lit) 160 else 120), label = "facts")

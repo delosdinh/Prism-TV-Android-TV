@@ -26,12 +26,12 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.prismtv.design.glass.Backdrop
 import com.prismtv.design.glass.backdropSource
 import com.prismtv.design.theme.LocalLook
-import kotlin.math.roundToInt
 
 /** The Spotlight's turn (gen_skin SWEEP_MS) and how far the old picture drifts under the new (200 of 1920 px). */
 private const val SWEEP_MS = 650
@@ -53,16 +53,21 @@ fun Rect.panned(dx: Float, box: Size): Rect {
     return translate(dx.coerceIn(-spare, spare), 0f)
 }
 
+/**
+ * [picture] drawn into [rect] to a fraction of a pixel. It was drawn at whole pixels: while the slow movement zooms the
+ * picture a few pixels a second, its edge and its size each snapped to the next pixel in different frames, so the
+ * whole picture jumped a pixel back and forth (Trung, 14 Dec 2026: "The backdrop is kinda shaking"). Kodi moves its
+ * pictures smoothly; so does the graphics chip when the picture is placed by a transform.
+ */
 fun DrawScope.drawPicture(picture: ImageBitmap, rect: Rect, alpha: Float = 1f) {
-    drawImage(
-        picture,
-        srcOffset = IntOffset.Zero,
-        srcSize = IntSize(picture.width, picture.height),
-        dstOffset = IntOffset(rect.left.roundToInt(), rect.top.roundToInt()),
-        dstSize = IntSize(rect.width.roundToInt(), rect.height.roundToInt()),
-        alpha = alpha,
-        filterQuality = FilterQuality.Medium,
-    )
+    if (rect.width <= 0f || rect.height <= 0f || picture.width <= 0 || picture.height <= 0) return
+    val own = IntSize(picture.width, picture.height)
+    withTransform({
+        translate(rect.left, rect.top)
+        scale(rect.width / picture.width, rect.height / picture.height, pivot = Offset.Zero)
+    }) {
+        drawImage(picture, IntOffset.Zero, own, IntOffset.Zero, own, alpha = alpha, filterQuality = FilterQuality.Medium)
+    }
 }
 
 /**

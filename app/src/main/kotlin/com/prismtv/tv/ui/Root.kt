@@ -80,8 +80,16 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
             Box(Modifier.fillMaxSize()) {
                 if (filmBehind) LocalEnv.current.videoBehind(Modifier.fillMaxSize())
                 CompositionLocalProvider(LocalHomeScene provides if (sceneWanted) scene else null) {
+                // Two levels of glass, each blurring what is really behind it (Trung, 14 Dec 2026, of the weather's
+                // Highlights pop-up showing Home's picture: "these type of popups should be the live blur of what's
+                // behind it"): the Control Centre sees the pages; the pop-ups, the keyboard and the notice see the
+                // pages with the Control Centre and the Weather page on them.
                 GlassOver(
-                    open = cc || graph.keyboard.isOpen || noticeShown || graph.offer != null || graph.pop.isOpen,
+                    open = graph.keyboard.isOpen || noticeShown || graph.offer != null || graph.pop.isOpen,
+                    overVideo = filmBehind,
+                    page = {
+                GlassOver(
+                    open = cc,
                     overVideo = filmBehind,
                     page = {
                         Box(if (sceneWanted) Modifier.fillMaxSize().backdropSource(scene) else Modifier.fillMaxSize()) {
@@ -163,6 +171,10 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         AnimatedVisibility(graph.screen == Screen.WEATHER, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
                             WeatherScreen(graph.weatherPage)
                         }
+                    },
+                )
+                    },
+                    over = {
                         // the Spotlight's whole synopsis (MORE)
                         val full = graph.fullText
                         AnimatedVisibility(full != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {

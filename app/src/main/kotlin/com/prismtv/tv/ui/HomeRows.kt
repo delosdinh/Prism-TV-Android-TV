@@ -176,10 +176,11 @@ internal fun Card(
     val logo = if (shape == Shape.LANDSCAPE || rank > 0) rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 400) else null
     val round = RoundedCornerShape(size.corner)
     Box(modifier.size(size.w, size.h + 30.dp).then(spotOf(focused, size.h, url, pictureWidth))) {
+    // the card and its name lean together (the skin's sway group holds both: gen_skin.card)
+    Box(Modifier.matchParentSize().wobble(w)) {
         Box(
             Modifier
                 .size(size.w, size.h)
-                .wobble(w)
                 .graphicsLayer {
                     scaleX = grow
                     scaleY = grow
@@ -252,6 +253,7 @@ internal fun Card(
                 Modifier.width(size.w).offset(y = size.h + 4.dp + ride), shadow = true,
             )
         }
+    }
     }
 }
 

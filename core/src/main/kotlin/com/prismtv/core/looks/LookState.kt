@@ -1,5 +1,15 @@
 package com.prismtv.core.looks
 
+/** Settings › Appearance › Tilt size (Android only): the lean of the card the focus arrives on, in per cent. */
+const val LEAN_SIZE = "lean_size"
+
+/**
+ * 150 % to start (Trung, 14 Dec 2026, on the launcher's 3 dp and 3 degrees: "Maybe the wobble is there but can't
+ * really see it well"). The Kodi skin's 4.5 dp and 4 degrees over 780 ms were "too drastic" (0.99.10); this one is
+ * over within 0.54 s.
+ */
+const val LEAN_SIZE_DEFAULT = 150
+
 /**
  * Every look choice, resolved for drawing: what the stored settings mean right now. Built from the settings store
  * by [of]; Automatic is resolved by [AutoLook] (the app holds the last resolved appearance and changes it only at a
@@ -18,6 +28,8 @@ data class LookState(
     val lite: Boolean = false,
     val cardRing: Boolean = false,
     val focusSway: Boolean = true,
+    /** Settings › Appearance › Tilt size: the focused card's lean, 1 = the launcher's and the Kodi skin's (3 dp, 3 degrees). */
+    val leanSize: Float = LEAN_SIZE_DEFAULT / 100f,
     val backdropMotion: Boolean = true,
     /** Where the launcher and the Kodi skin differ: which side each takes now. */
     val choices: DesignChoices = DesignChoices.DEFAULT,
@@ -87,6 +99,7 @@ data class LookState(
                 lite = value("lite_mode") == "true",
                 cardRing = value("card_ring") == "true",
                 focusSway = value("focus_sway") == "true",
+                leanSize = (value(LEAN_SIZE).toIntOrNull() ?: LEAN_SIZE_DEFAULT).coerceIn(50, 300) / 100f,
                 backdropMotion = value("backdrop_motion") == "true",
                 choices = DesignChoices.of(value),
                 keyboard = when (value("keyboard_colour")) {

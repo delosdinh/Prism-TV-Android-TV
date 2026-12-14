@@ -2,6 +2,8 @@ package com.prismtv.core.settings
 
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.DesignChoice
+import com.prismtv.core.looks.LEAN_SIZE
+import com.prismtv.core.looks.LEAN_SIZE_DEFAULT
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
@@ -429,6 +431,14 @@ object AndroidCatalogue {
         Visible.All(listOf(Cond(WeatherWords.PLACE, WeatherWords.OFF, negate = true))), true,
     )
 
+    /** How far the focused card leans (Android only: the Kodi skin's lean is fixed), after Focus tilt. */
+    val LEAN_SIZE_ROW = Row.Number(
+        LEAN_SIZE, "Tilt size",
+        "How far the card the focus arrives on leans and turns, in per cent. 100 is the Android launcher’s and the Kodi skin’s (3 dp and 3 degrees); more is easier to see from across the room.",
+        LEAN_SIZE_DEFAULT, 50, 25, 250,
+        Visible.All(listOf(Cond("focus_sway", "true", false), Cond("lite_mode", "false", false))), true,
+    )
+
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
@@ -443,7 +453,7 @@ object AndroidCatalogue {
     val tabs: List<Tab> = Catalogue.tabs.map { tab ->
         val groups = tab.groups.filter { it.label !in LEFT_OUT_GROUPS }.mapNotNull { g ->
             if (tab.name == "System" && g.label == "Kodi") return@mapNotNull ANDROID_GROUP
-            val rows = g.rows.mapNotNull(::adapt) + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
+            val rows = g.rows.mapNotNull(::adapt).flatMap { if (it is Row.Stored && it.id == "focus_sway") listOf(it, LEAN_SIZE_ROW) else listOf(it) } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
             if (rows.isEmpty()) null else g.copy(rows = rows)
         }
         val placed = when (tab.name) {
@@ -484,6 +494,7 @@ object AndroidCatalogue {
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW.default)
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
         put(BACK_BROWSE, BACK_ROW.defaultText)
+        put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -504,6 +515,7 @@ object AndroidCatalogue {
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
         PLAYER_ROWS.forEach { put(it.id, it) }
         put(BACK_BROWSE, BACK_ROW)
+        put(LEAN_SIZE, LEAN_SIZE_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
@@ -514,6 +526,7 @@ object AndroidCatalogue {
         "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x3D9BFF, 0x0A5FE0),
         UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
+        LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
