@@ -74,12 +74,16 @@ internal object FfNative {
 
 internal class FfDecoderException(message: String, cause: Throwable? = null) : DecoderException(message, cause)
 
-/** One sound track's decoder: compressed frames in, plain sound out. */
+/**
+ * One sound track's decoder: compressed frames in, plain sound out. (Media3 fills the two arrays it is given with its
+ * buffers; Kotlin sees them as arrays of non-null buffers, hence the casts.)
+ */
 @OptIn(UnstableApi::class)
+@Suppress("UNCHECKED_CAST")
 internal class FfAudioDecoder(format: Format, buffers: Int, inputSize: Int, outputFloat: Boolean) :
     SimpleDecoder<DecoderInputBuffer, SimpleDecoderOutputBuffer, FfDecoderException>(
-        arrayOfNulls<DecoderInputBuffer>(buffers),
-        arrayOfNulls<SimpleDecoderOutputBuffer>(buffers),
+        arrayOfNulls<DecoderInputBuffer>(buffers) as Array<DecoderInputBuffer>,
+        arrayOfNulls<SimpleDecoderOutputBuffer>(buffers) as Array<SimpleDecoderOutputBuffer>,
     ) {
     private val codec: String
     private val extra: ByteArray?
