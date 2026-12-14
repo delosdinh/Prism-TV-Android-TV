@@ -79,6 +79,26 @@ jobs:
           echo "${{ steps.dovi.outcome }}" > dovi-out/outcome.txt
           bash scripts/publish-ci-results.sh dovi-out "build/${GITHUB_REF_NAME}/dovi" || true
 
+      # Surround AAC for soundbars (native/ac3 on FFmpeg's LGPL AC-3 and E-AC-3 encoders, shared libraries) for each
+      # processor. If it fails the APKs are still built without it (surround sound then goes out as plain sound); its
+      # log goes to ci-results either way.
+      - name: Dolby encoder
+        id: ac3
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash scripts/build-ac3.sh 2>&1 | tee ac3-log.txt
+
+      - name: Publish the Dolby encoder's log
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ac3-out
+          cp ac3-log.txt ac3-out/ 2>/dev/null || echo "no log" > ac3-out/ac3-log.txt
+          echo "${{ steps.ac3.outcome }}" > ac3-out/outcome.txt
+          bash scripts/publish-ci-results.sh ac3-out "build/${GITHUB_REF_NAME}/ac3" || true
+
       - name: Build debug APKs
         run: |
           set -o pipefail

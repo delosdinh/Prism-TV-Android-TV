@@ -36,6 +36,7 @@ object BoxCapsReader {
             passthrough = passthrough(context),
             heapMb = (Runtime.getRuntime().maxMemory() / (1024 * 1024)).toInt(),
             dovi = Dovi.ready,
+            encoder = Ac3Native.ready,
         )
     }
 

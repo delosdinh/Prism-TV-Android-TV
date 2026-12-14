@@ -50,6 +50,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.Downmix
 import com.prismtv.core.play.DvRoute
 import com.prismtv.core.play.Engine
@@ -107,6 +108,9 @@ class ExoEngine(private val context: Context) : Engine {
     /** The video playing is profile 7 going to the decoder as 8.1 (Stream info says so). */
     @Volatile private var converted = false
 
+    /** Surround AAC for soundbars at work: "5.1 converted to Dolby Digital Plus (E-AC-3) at 640 kb/s", else "". */
+    @Volatile private var soundConverted = ""
+
     /** The Playback settings in use, and the ones Media3's player was made with. */
     @Volatile private var current = PlayerSetup()
     private var madeWith: List<Any> = current.buildKey()
@@ -156,7 +160,7 @@ class ExoEngine(private val context: Context) : Engine {
             .setBackBuffer(b.behindMs, true)
             .setTargetBufferBytes(if (b.bytes > 0) b.bytes else C.LENGTH_UNSET)
             .build()
-        val renderers = Renderers(context, s, convert7 = { current.convert7 }, converted = { converted = it })
+        val renderers = Renderers(context, s, convert7 = { current.convert7 }, converted = { converted = it }, soundTold = { soundConverted = it })
             .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
         return ExoPlayer.Builder(context, renderers)
@@ -180,6 +184,8 @@ class ExoEngine(private val context: Context) : Engine {
         private val s: PlayerSetup,
         private val convert7: () -> Boolean,
         private val converted: (Boolean) -> Unit,
+        /** What Surround AAC for soundbars does with the sound now ("" for nothing). */
+        private val soundTold: (String) -> Unit,
     ) : DefaultRenderersFactory(context) {
         /** Media3's video renderer, as one that can play Dolby Vision profile 7 as 8.1 ([DoviVideoRenderer]). */
         override fun buildVideoRenderers(
@@ -211,7 +217,9 @@ class ExoEngine(private val context: Context) : Engine {
                 Downmix.counts.forEach { n -> mix.putChannelMixingMatrix(ChannelMixingMatrix(n, 2, Downmix.toStereo(n))) }
                 b.setAudioProcessors(arrayOf(mix))
             }
-            val sink = b.build()
+            val built = b.build()
+            // Surround AAC for soundbars: plain surround sound made Dolby on its way out (ConvertSink)
+            val sink = if (s.convert != AudioConvert.OFF && !s.downmix && Ac3Native.ready) ConvertSink(built, s.convert, soundTold) else built
             val allowed = if (s.passthrough) s.surround.flatMap(::mimesOf).toSet() else emptySet()
             return if (s.passthrough && s.surround.size == Surround.entries.size) sink else SomeAsIs(sink, allowed)
         }
@@ -700,6 +708,7 @@ class ExoEngine(private val context: Context) : Engine {
                     else -> " · decoded on the box"
                 }
                 audio(f)?.let { out += "Audio" to it + how }
+                if (soundConverted.isNotEmpty()) out += "Sound out" to soundConverted
             }
             out += "Loaded ahead" to "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000} s"
             out += "Dropped frames" to dropped.toString()

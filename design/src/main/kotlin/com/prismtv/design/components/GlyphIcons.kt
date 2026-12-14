@@ -93,6 +93,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "sort_by_alpha" -> Icons.Rounded.SortByAlpha
     "source" -> Icons.Rounded.Source
     "speaker" -> Icons.Rounded.Speaker
+    "speaker_group" -> Icons.Rounded.SpeakerGroup
     "speed" -> Icons.Rounded.Speed
     "spellcheck" -> Icons.Rounded.Spellcheck
     "star" -> Icons.Rounded.Star

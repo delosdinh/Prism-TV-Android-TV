@@ -27,6 +27,8 @@ data class BoxCaps(
     val modes: List<ScreenMode> = emptyList(),
     /** Prism TV's Dolby Vision library (libdovi) is in the app for this box's processor. */
     val dovi: Boolean = false,
+    /** Prism TV's Dolby encoder (FFmpeg's AC-3 and E-AC-3) is in the app for this box's processor. */
+    val encoder: Boolean = false,
 ) {
     enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
 
@@ -59,6 +61,7 @@ data class BoxCaps(
         RATE_SWITCHING -> rateSwitching.toString()
         TUNNELLING -> tunnelling.toString()
         PASSTHROUGH -> passthrough.isNotEmpty().toString()
+        CONVERT -> (encoder && passthrough.any { it == "Dolby Digital" || it == "Dolby Digital Plus" }).toString()
         RESOLUTION_SWITCHING -> resolutionSwitching.toString()
         SWITCHING -> (rateSwitching || resolutionSwitching).toString()
         else -> null
@@ -93,6 +96,8 @@ data class BoxCaps(
         const val RATE_SWITCHING = "cap.rate_switching"
         const val TUNNELLING = "cap.tunnelling"
         const val PASSTHROUGH = "cap.passthrough"
+        /** The HDMI takes Dolby Digital or Dolby Digital Plus: other surround sound can be converted to it. */
+        const val CONVERT = "cap.convert"
         const val RESOLUTION_SWITCHING = "cap.resolution_switching"
 
         /** The TV offers more than one rate or more than one resolution. */
@@ -312,6 +317,8 @@ data class PlayerSetup(
     /** With [passthrough]: the formats that go out as they are (Settings › Formats sent as they are); the rest are decoded. */
     val surround: Set<Surround> = Surround.entries.toSet(),
     val downmix: Boolean = false,
+    /** Surround sound that would go out as plain sound (AAC 5.1 and 7.1 most of all) made Dolby for a soundbar. */
+    val convert: AudioConvert = AudioConvert.OFF,
     val skipSilence: Boolean = false,
     val buffer: BufferSetup = BufferSetup(),
     /** Audio languages in the order wanted (ISO 639-1). */
@@ -324,7 +331,7 @@ data class PlayerSetup(
     val subtitleStyle: SubtitleStyle = SubtitleStyle(),
 ) {
     /** The parts that need the player made again (Media3 fixes them when it is built). */
-    fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, buffer)
+    fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, convert, buffer)
 
     companion object {
         const val TUNNELLING = "tunnelling"
@@ -363,6 +370,7 @@ data class PlayerSetup(
                 passthrough = values(PASSTHROUGH) != "false" && values(DOWNMIX) != "true",
                 surround = Surround.entries.filter { values(it.id) != "false" }.toSet(),
                 downmix = values(DOWNMIX) == "true",
+                convert = if (values(DOWNMIX) == "true" || caps.answer(BoxCaps.CONVERT) != "true") AudioConvert.OFF else AudioConvert.of(values(AudioConvert.ID)),
                 skipSilence = values(SKIP_SILENCE) == "true",
                 buffer = BufferSetup(
                     minAheadMs = ahead * 1000,
@@ -439,6 +447,26 @@ object Downmix {
  * Dolby Digital Plus, Dolby TrueHD, DTS, DTS-HD). [id] is the setting, [boxNames] what the box's HDMI reports for it
  * ([BoxCaps.passthrough]); a format switched off is decoded by the box, or another sound track plays when it can't.
  */
+/**
+ * Settings › Playback › Surround AAC for soundbars (his ask of 14 Dec 2026: "an option to convert AAC to EC3 as most
+ * soundbars can't read aac multichannel"): surround sound the box would send as plain sound (PCM) is made Dolby on
+ * its way out, with FFmpeg's LGPL encoders. A soundbar on the TV's ARC takes plain sound as stereo only, but Dolby
+ * Digital and Dolby Digital Plus in full. FFmpeg's E-AC-3 encoder stops at 5.1, so 7.1 is folded into 5.1.
+ */
+enum class AudioConvert(val stored: String, val title: String, val mime: String) {
+    OFF("off", "Off", ""),
+    EAC3("eac3", "Dolby Digital Plus (E-AC-3)", "audio/eac3"),
+    AC3("ac3", "Dolby Digital (AC-3)", "audio/ac3"),
+    ;
+
+    companion object {
+        const val ID = "audio_convert"
+        /** Each 5.1 frame at 640 kb/s: Dolby Digital's most, and plenty for Dolby Digital Plus. */
+        const val BITRATE = 640_000
+        fun of(stored: String): AudioConvert = entries.firstOrNull { it.stored == stored } ?: OFF
+    }
+}
+
 enum class Surround(val id: String, val title: String, val boxNames: Set<String>) {
     DOLBY_DIGITAL("pt_ac3", "Dolby Digital", setOf("Dolby Digital")),
     DOLBY_DIGITAL_PLUS("pt_eac3", "Dolby Digital Plus (Atmos included)", setOf("Dolby Digital Plus", "Dolby Atmos")),

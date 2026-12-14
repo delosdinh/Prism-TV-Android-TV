@@ -5,6 +5,7 @@ import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
+import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.DvMode
 import com.prismtv.core.play.DvPlan
@@ -282,6 +283,13 @@ object AndroidCatalogue {
         false, null, true,
     )
 
+    private val CONVERT_ROW = Row.Pick(
+        AudioConvert.ID, "Surround AAC for soundbars",
+        "Surround sound that isn’t Dolby or DTS (AAC 5.1 and 7.1, found on most streams) reaches the TV as plain sound, which a soundbar on the TV’s ARC can only play as stereo. This makes it Dolby on its way out, which every soundbar plays in full. 7.1 becomes 5.1. When the TV or amplifier doesn’t take Dolby Digital Plus, Dolby Digital is used.",
+        AudioConvert.OFF.stored, AudioConvert.entries.map { Choice(it.stored, it.title) },
+        Visible.All(listOf(Cond(BoxCaps.CONVERT, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))), true,
+    )
+
     private val SILENCE_ROW = Row.Toggle(
         PlayerSetup.SKIP_SILENCE, "Skip silence",
         "Jumps over silent stretches. Meant for talks and podcasts more than films.",
@@ -321,7 +329,7 @@ object AndroidCatalogue {
             ),
         ),
         Group("Video", listOf(RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
-        Group("Audio", listOf(PASSTHROUGH_ROW, SURROUND_ROW, DOWNMIX_ROW, SILENCE_ROW)),
+        Group("Audio", listOf(PASSTHROUGH_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
         Group("Buffer", BUFFER_ROWS),
     )
 
@@ -474,6 +482,7 @@ object AndroidCatalogue {
         PlayerSetup.TUNNELLING to Glyph("settings_input_hdmi", 0x9C9CA3, 0x5E5E64),
         PlayerSetup.PASSTHROUGH to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         PlayerSetup.DOWNMIX to Glyph("speaker", 0xFF9F0A, 0xE06A00),
+        AudioConvert.ID to Glyph("speaker_group", 0xFF9F0A, 0xE06A00),
         PlayerSetup.SKIP_SILENCE to Glyph("fast_forward", 0x4CD964, 0x239B3E),
         PlayerSetup.BUF_AHEAD to Glyph("cloud_download", 0x3D9BFF, 0x0A5FE0),
         PlayerSetup.BUF_START to Glyph("hourglass_bottom", 0x3D9BFF, 0x0A5FE0),
