@@ -1,4 +1,4 @@
-BUILD SUCCESSFUL in 2m 12s
+BUILD SUCCESSFUL in 2m 6s
 86 actionable tasks: 45 executed, 41 from cache
     Updating crates.io index
  Downloading crates ...

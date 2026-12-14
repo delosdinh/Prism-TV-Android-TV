@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.live.SportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:41:44.252Z" hostname="runnervm5g69j" time="0.086">
+<testsuite name="com.prismtv.core.live.SportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:49:11.104Z" hostname="runnervm5g69j" time="0.077">
   <properties/>
-  <testcase name="aGameFindsTheChannelsThatNameItsTeams" classname="com.prismtv.core.live.SportTest" time="0.015"/>
-  <testcase name="gamesOfTheLocalDayAreAskedOnceAndKept" classname="com.prismtv.core.live.SportTest" time="0.056"/>
-  <testcase name="readsTheScoreboardAndWritesTheState" classname="com.prismtv.core.live.SportTest" time="0.002"/>
-  <testcase name="theMadeUpGamesHaveEveryState" classname="com.prismtv.core.live.SportTest" time="0.013"/>
-  <testcase name="aLocalDayCoversTheUsEasternDaysItSpans" classname="com.prismtv.core.live.SportTest" time="0.0"/>
+  <testcase name="aGameFindsTheChannelsThatNameItsTeams" classname="com.prismtv.core.live.SportTest" time="0.012"/>
+  <testcase name="gamesOfTheLocalDayAreAskedOnceAndKept" classname="com.prismtv.core.live.SportTest" time="0.05"/>
+  <testcase name="readsTheScoreboardAndWritesTheState" classname="com.prismtv.core.live.SportTest" time="0.008"/>
+  <testcase name="theMadeUpGamesHaveEveryState" classname="com.prismtv.core.live.SportTest" time="0.005"/>
+  <testcase name="aLocalDayCoversTheUsEasternDaysItSpans" classname="com.prismtv.core.live.SportTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

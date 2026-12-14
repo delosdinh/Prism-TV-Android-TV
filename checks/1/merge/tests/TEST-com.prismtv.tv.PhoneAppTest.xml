@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PhoneAppTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:42:48.449Z" hostname="runnervm5g69j" time="0.135">
+<testsuite name="com.prismtv.tv.PhoneAppTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:50:15.654Z" hostname="runnervm5g69j" time="0.174">
   <properties/>
-  <testcase name="theControlCentresPillTurnsItOnAndOff" classname="com.prismtv.tv.PhoneAppTest" time="0.023"/>
-  <testcase name="shareTheLogShowsTheMaskedLogsCodeAndThePhoneGetsItMasked" classname="com.prismtv.tv.PhoneAppTest" time="0.051"/>
-  <testcase name="theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.tv.PhoneAppTest" time="0.034"/>
-  <testcase name="itRunsWhileShownAndTheCodePageTurnsToAccounts" classname="com.prismtv.tv.PhoneAppTest" time="0.008"/>
-  <testcase name="thePhoneTypesIntoTheKeyboardButNeverReadsAPassword" classname="com.prismtv.tv.PhoneAppTest" time="0.003"/>
-  <testcase name="aBackupSavedOnThePhoneComesBackWhole" classname="com.prismtv.tv.PhoneAppTest" time="0.015"/>
+  <testcase name="theControlCentresPillTurnsItOnAndOff" classname="com.prismtv.tv.PhoneAppTest" time="0.024"/>
+  <testcase name="shareTheLogShowsTheMaskedLogsCodeAndThePhoneGetsItMasked" classname="com.prismtv.tv.PhoneAppTest" time="0.028"/>
+  <testcase name="theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.tv.PhoneAppTest" time="0.053"/>
+  <testcase name="itRunsWhileShownAndTheCodePageTurnsToAccounts" classname="com.prismtv.tv.PhoneAppTest" time="0.044"/>
+  <testcase name="yourOwnFontsComeFromThePhoneAndTheFontFollows" classname="com.prismtv.tv.PhoneAppTest" time="0.008"/>
+  <testcase name="thePhoneTypesIntoTheKeyboardButNeverReadsAPassword" classname="com.prismtv.tv.PhoneAppTest" time="0.002"/>
+  <testcase name="aBackupSavedOnThePhoneComesBackWhole" classname="com.prismtv.tv.PhoneAppTest" time="0.014"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
