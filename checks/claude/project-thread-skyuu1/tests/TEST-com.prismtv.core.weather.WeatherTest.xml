@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.weather.WeatherTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:33:53.001Z" hostname="runnervm5g69j" time="0.014">
+<testsuite name="com.prismtv.core.weather.WeatherTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:08:55.938Z" hostname="runnervm5g69j" time="0.016">
   <properties/>
-  <testcase name="theSourceKeepsTheForecastHalfAnHourAndFindsTheConnectionsPlaceOnceADay" classname="com.prismtv.core.weather.WeatherTest" time="0.007"/>
-  <testcase name="aPlaceIsKeptAsSettingsKeepsItAndPlacesComeFromTheSearch" classname="com.prismtv.core.weather.WeatherTest" time="0.004"/>
+  <testcase name="theSourceKeepsTheForecastHalfAnHourAndFindsTheConnectionsPlaceOnceADay" classname="com.prismtv.core.weather.WeatherTest" time="0.015"/>
+  <testcase name="aPlaceIsKeptAsSettingsKeepsItAndPlacesComeFromTheSearch" classname="com.prismtv.core.weather.WeatherTest" time="0.001"/>
   <testcase name="degreesAreWholeInTheUnitChosenOrTheCountrysOwn" classname="com.prismtv.core.weather.WeatherTest" time="0.0"/>
-  <testcase name="theForecastGivesTheWeatherNowAndTheDaysAhead" classname="com.prismtv.core.weather.WeatherTest" time="0.002"/>
+  <testcase name="theForecastGivesTheWeatherNowAndTheDaysAhead" classname="com.prismtv.core.weather.WeatherTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

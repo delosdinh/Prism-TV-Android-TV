@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.HomeLayoutTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:33:49.791Z" hostname="runnervm5g69j" time="0.035">
+<testsuite name="com.prismtv.core.browse.HomeLayoutTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:08:53.563Z" hostname="runnervm5g69j" time="0.035">
   <properties/>
-  <testcase name="theBarsPagesMoveAlongTheBarIntoTheMenuTabAndToOff" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.021"/>
+  <testcase name="theBarsPagesMoveAlongTheBarIntoTheMenuTabAndToOff" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.024"/>
   <testcase name="editsAreKeptAndReadBack" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.011"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

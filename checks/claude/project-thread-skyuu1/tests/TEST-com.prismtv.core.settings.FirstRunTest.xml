@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.settings.FirstRunTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:33:52.483Z" hostname="runnervm5g69j" time="0.002">
+<testsuite name="com.prismtv.core.settings.FirstRunTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:08:55.484Z" hostname="runnervm5g69j" time="0.001">
   <properties/>
   <testcase name="aTypedTmdbKeyFindsItsSettingAndAnAddOnLinkJoinsTheOthers" classname="com.prismtv.core.settings.FirstRunTest" time="0.001"/>
   <testcase name="theWelcomeIsDueWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.core.settings.FirstRunTest" time="0.0"/>

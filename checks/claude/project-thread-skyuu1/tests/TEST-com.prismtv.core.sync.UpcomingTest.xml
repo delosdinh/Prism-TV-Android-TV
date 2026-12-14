@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sync.UpcomingTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T14:33:52.929Z" hostname="runnervm5g69j" time="0.008">
+<testsuite name="com.prismtv.core.sync.UpcomingTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:08:55.890Z" hostname="runnervm5g69j" time="0.006">
   <properties/>
-  <testcase name="episodeCardsTagNewSeasonsAndKeepToTheWindow" classname="com.prismtv.core.sync.UpcomingTest" time="0.0"/>
-  <testcase name="stretchesAndDates" classname="com.prismtv.core.sync.UpcomingTest" time="0.001"/>
-  <testcase name="daysNameEachStretchOnceAndKeepTheFocusInside" classname="com.prismtv.core.sync.UpcomingTest" time="0.007"/>
+  <testcase name="episodeCardsTagNewSeasonsAndKeepToTheWindow" classname="com.prismtv.core.sync.UpcomingTest" time="0.002"/>
+  <testcase name="stretchesAndDates" classname="com.prismtv.core.sync.UpcomingTest" time="0.0"/>
+  <testcase name="daysNameEachStretchOnceAndKeepTheFocusInside" classname="com.prismtv.core.sync.UpcomingTest" time="0.004"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
