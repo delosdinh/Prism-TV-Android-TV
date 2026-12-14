@@ -1,3 +1,19 @@
 NDK: /usr/local/lib/android/sdk/ndk/30.0.16248370
 Reading package lists...
-E: You must put some 'deb-src' URIs in your sources.list
+NOTICE: 'ffmpeg' packaging is maintained in the 'Git' version control system at:
+https://salsa.debian.org/multimedia-team/ffmpeg.git
+Please use:
+git clone https://salsa.debian.org/multimedia-team/ffmpeg.git
+to retrieve the latest (possibly unreleased) updates to the package.
+Need to get 11.5 MB of source archives.
+Get:1 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2 (tar) [11.4 MB]
+Get:2 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2 (asc) [520 B]
+Get:3 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2 (diff) [58.1 kB]
+Get:4 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2 (dsc) [6104 B]
+dpkg-source: info: extracting ffmpeg in ffmpeg-8.0.1
+dpkg-source: info: unpacking ffmpeg_8.0.1.orig.tar.xz
+dpkg-source: info: unpacking ffmpeg_8.0.1-3ubuntu2.debian.tar.xz
+Fetched 11.5 MB in 1s (9807 kB/s)
+FFmpeg source: ffmpeg-8.0.1 (/home/runner/work/_temp/prism-ffmpeg/ffmpeg_8.0.1-3ubuntu2.dsc)
+Unknown option "--disable-postproc".
+See /home/runner/work/_temp/prism-ffmpeg/ffmpeg-8.0.1//configure --help for available options.
