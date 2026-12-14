@@ -453,7 +453,7 @@ data class PlayerSetup(
             return PlayerSetup(
                 dv = DvPlan.route(DvMode.of(values(DvMode.ID)), caps),
                 convert7 = DvPlan.convert7(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_7) != "false"),
-                hdr10pToDv = DvPlan.hdr10pToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10P_TO_DV) == "true"),
+                hdr10pToDv = DvPlan.hdr10pToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10P_TO_DV) != "false"),
                 keepMapping = values(DvPlan.KEEP_MAPPING) == "true",
                 convert5 = DvPlan.convert5(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_5) == "true"),
                 stripHdr10p = caps.dovi && values(DvPlan.STRIP_HDR10P) == "true",

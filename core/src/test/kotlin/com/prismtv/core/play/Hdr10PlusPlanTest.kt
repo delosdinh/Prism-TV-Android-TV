@@ -4,7 +4,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** HDR10+ as Dolby Vision 8.1: only where the box and the TV can, in Auto, and when switched on. */
+/** HDR10+ as Dolby Vision 8.1: only where the box and the TV can, in Auto, and not switched off (on by default). */
 class Hdr10PlusPlanTest {
     private val shieldOnDolbyTv = BoxCaps(dvProfiles = setOf(5, 8), tvHdr = setOf(BoxCaps.Hdr.DOLBY_VISION, BoxCaps.Hdr.HDR10), dovi = true)
 
@@ -14,9 +14,10 @@ class Hdr10PlusPlanTest {
     }
 
     @Test
-    fun onlyWhenSwitchedOnInAutoOnADolbyVisionTvWithoutHdr10Plus() {
+    fun onByDefaultInAutoOnADolbyVisionTvWithoutHdr10Plus() {
         assertTrue(shieldOnDolbyTv.hdr10pAsDv)
-        assertFalse("off by default", setup(shieldOnDolbyTv).hdr10pToDv)
+        assertTrue("on by default", setup(shieldOnDolbyTv).hdr10pToDv)
+        assertFalse("switched off", setup(shieldOnDolbyTv, DvPlan.HDR10P_TO_DV to "false").hdr10pToDv)
         assertTrue(setup(shieldOnDolbyTv, DvPlan.HDR10P_TO_DV to "true").hdr10pToDv)
         assertFalse(setup(shieldOnDolbyTv, DvPlan.HDR10P_TO_DV to "true", DvMode.ID to DvMode.NATIVE.stored).hdr10pToDv)
         // a TV that shows HDR10+ gets it as it is; a TV that doesn't say, or shows no Dolby Vision, gets HDR10

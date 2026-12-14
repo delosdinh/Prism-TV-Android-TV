@@ -283,11 +283,14 @@ object AndroidCatalogue {
         false, null, true,
     )
 
-    /** HDR10+ as Dolby Vision 8.1 (libdovi and hdr10plus; Trung, 9 Dec 2026). Off until it has been tried on a box. */
+    /**
+     * HDR10+ as Dolby Vision 8.1 (libdovi and hdr10plus; Trung, 9 Dec 2026). On by default (his word, 14 Dec 2026: "on
+     * by default if the display cannot do HDR+ but can for Dolby Vision"): the row shows only on such a TV.
+     */
     private val HDR10P_ROW = Row.Toggle(
         DvPlan.HDR10P_TO_DV, "HDR10+ as Dolby Vision",
-        "This TV shows Dolby Vision but not HDR10+. On: a source named HDR10+ plays in Dolby Vision (profile 8.1), its scene-by-scene HDR10+ data turned into Dolby Vision's, so the TV adjusts the picture scene by scene, as dovi_tool does to a file. Off: its HDR10 picture with the TV's own fixed adjustment. New: not yet tried on a box. Only with Dolby Vision on Auto.",
-        false, Visible.All(listOf(Cond(BoxCaps.HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+        "This TV shows Dolby Vision but not HDR10+. On: a source named HDR10+ plays in Dolby Vision (profile 8.1), its scene-by-scene HDR10+ data turned into Dolby Vision's, so the TV adjusts the picture scene by scene, as dovi_tool does to a file. Off: its HDR10 picture with the TV's own fixed adjustment. New: not yet tried on a box; turn it off if such a source plays wrongly. Only with Dolby Vision on Auto.",
+        true, Visible.All(listOf(Cond(BoxCaps.HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
     )
 
     private val RATE_ROW = Row.Pick(
