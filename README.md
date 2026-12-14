@@ -15,4 +15,5 @@ samples (where the launcher and the Kodi skin differ).
 - Rules for anyone working here: CLAUDE.md.
 
 Licences: Inter (SIL Open Font License, `licences/Inter-OFL.txt`); Material Symbols (Apache 2.0, through
-Compose's material-icons-extended).
+Compose's material-icons-extended); Media3 and the parts adapted from it (Apache 2.0, `licences/Apache-2.0.txt`);
+FFmpeg (LGPL 2.1, `licences/native-ac3.md`); libdovi and hdr10plus (MIT, `licences/native-dovi.md`).

@@ -30,6 +30,7 @@ import com.prismtv.core.music.MusicEngine
 import com.prismtv.core.music.MusicEvent
 import com.prismtv.core.music.MusicStream
 import com.prismtv.tv.MainActivity
+import com.prismtv.player.SoundRenderersFactory
 
 /**
  * The app's one music player (Media3's ExoPlayer, sound only), made once for the app's life. A media session in
@@ -62,7 +63,8 @@ object MusicPlayback {
             if (h.isNotEmpty()) spec.withAdditionalHeaders(h) else spec
         })
         val music = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
-        return ExoPlayer.Builder(c)
+        // Prism TV's own sound decoders after the box's: an Atmos song on a box with no Dolby decoder and no Dolby out
+        return ExoPlayer.Builder(c, SoundRenderersFactory(c))
             .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
             // a film or a call takes the sound: the music pauses (and the player stops it for a film)
             .setAudioAttributes(music, true)

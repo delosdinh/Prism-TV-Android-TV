@@ -39,6 +39,7 @@ import androidx.media3.exoplayer.Renderer
 import android.os.Handler
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
@@ -227,6 +228,21 @@ class ExoEngine(private val context: Context) : Engine {
                 context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
                 eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, convert7, hdr10pToDv, now, converted,
             )
+        }
+
+        /** Media3's audio renderer, then Prism TV's own decoders for what the box can neither decode nor send as it is ([FfAudioRenderer]). */
+        override fun buildAudioRenderers(
+            context: Context,
+            extensionRendererMode: Int,
+            mediaCodecSelector: MediaCodecSelector,
+            enableDecoderFallback: Boolean,
+            audioSink: AudioSink,
+            eventHandler: Handler,
+            eventListener: AudioRendererEventListener,
+            out: ArrayList<Renderer>,
+        ) {
+            super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+            addSoundDecoders(out, eventHandler, eventListener, audioSink)
         }
 
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
@@ -822,6 +838,7 @@ class ExoEngine(private val context: Context) : Engine {
                 val how = when {
                     f.sampleMimeType == MimeTypes.AUDIO_RAW -> ""
                     audioDecoder.isEmpty() -> " · sent as it is"
+                    audioDecoder.startsWith(FfAudioDecoder.NAME) -> " · decoded by Prism TV"
                     else -> " · decoded on the box"
                 }
                 audio(f)?.let { out += "Audio" to it + how }
