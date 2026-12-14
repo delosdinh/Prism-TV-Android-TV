@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.MusicSaverTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T06:36:59.854Z" hostname="runnervm5g69j" time="0.006">
+<testsuite name="com.prismtv.core.music.MusicSaverTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T08:55:36.261Z" hostname="runnervm5g69j" time="0.005">
   <properties/>
   <testcase name="the album chosen is kept in the add-on's shape, a Kodi folder means every photo" classname="com.prismtv.core.music.MusicSaverTest" time="0.001"/>
   <testcase name="it opens after the box's screensaver time with no key while music plays, once a minute at most" classname="com.prismtv.core.music.MusicSaverTest" time="0.0"/>
-  <testcase name="the pictures are the photos' whole pictures, albums left out, at most five hundred" classname="com.prismtv.core.music.MusicSaverTest" time="0.005"/>
+  <testcase name="the pictures are the photos' whole pictures, albums left out, at most five hundred" classname="com.prismtv.core.music.MusicSaverTest" time="0.003"/>
   <testcase name="the box's time-out in whole minutes, none when there is no screensaver or it never starts" classname="com.prismtv.core.music.MusicSaverTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
