@@ -108,6 +108,9 @@ class ExoEngine(private val context: Context) : Engine {
     /** The video playing is profile 7 going to the decoder as 8.1, or HDR10+ as Dolby Vision 8.1 (Stream info says so). */
     @Volatile private var converted = Converted.NONE
 
+    /** HDR to SDR has the video playing: Prism TV makes its picture SDR on the graphics chip. */
+    @Volatile private var toneMapped = false
+
     /** Surround AAC for soundbars at work: "5.1 converted to Dolby Digital Plus (E-AC-3) at 640 kb/s", else "". */
     @Volatile private var soundConverted = ""
 
@@ -160,7 +163,10 @@ class ExoEngine(private val context: Context) : Engine {
             .setBackBuffer(b.behindMs, true)
             .setTargetBufferBytes(if (b.bytes > 0) b.bytes else C.LENGTH_UNSET)
             .build()
-        val renderers = Renderers(context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, now = { current }, converted = { converted = it }, soundTold = { soundConverted = it })
+        val renderers = Renderers(
+            context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, now = { current }, converted = { converted = it },
+            soundTold = { soundConverted = it }, toneMapping = { toneMapped = it },
+        )
             .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
         return ExoPlayer.Builder(context, renderers)
@@ -189,6 +195,8 @@ class ExoEngine(private val context: Context) : Engine {
         private val converted: (Converted) -> Unit,
         /** What Surround AAC for soundbars does with the sound now ("" for nothing). */
         private val soundTold: (String) -> Unit,
+        /** HDR to SDR has the video (true) or not. */
+        private val toneMapping: (Boolean) -> Unit,
     ) : DefaultRenderersFactory(context) {
         /** Media3's video renderer, as one that can play Dolby Vision profile 7 as 8.1 ([DoviVideoRenderer]). */
         override fun buildVideoRenderers(
@@ -202,6 +210,16 @@ class ExoEngine(private val context: Context) : Engine {
             out: ArrayList<Renderer>,
         ) {
             super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+            // HDR to SDR first: it takes HDR10 and HLG where the graphics chip can; the rest goes on to the usual renderer
+            if (s.toneMap) {
+                out.add(
+                    0,
+                    ToneMapRenderer.make(
+                        context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
+                        eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, toneMapping,
+                    ),
+                )
+            }
             if (!Dovi.ready) return
             val at = out.indexOfFirst { it.javaClass == MediaCodecVideoRenderer::class.java }
             if (at < 0) return
@@ -388,6 +406,11 @@ class ExoEngine(private val context: Context) : Engine {
             override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
                 videoFormat = format
                 tellShape(format)
+                // HDR to SDR's path reports no video size: the film's shape from its format until a size comes
+                if (aspect == 0f && format.width > 0 && format.height > 0) {
+                    aspect = format.width * format.pixelWidthHeightRatio / format.height
+                    frame?.setAspectRatio(aspect)
+                }
                 checkDolbyVision()
             }
 
@@ -674,6 +697,7 @@ class ExoEngine(private val context: Context) : Engine {
         decoder = ""
         dolbyOnly = false
         converted = Converted.NONE
+        toneMapped = false
         subtitlesChecked = false
         audioDecoder = ""
         dropped = 0
@@ -816,7 +840,7 @@ class ExoEngine(private val context: Context) : Engine {
             C.COLOR_TRANSFER_ST2084 -> "HDR10"
             C.COLOR_TRANSFER_HLG -> "HLG"
             else -> null
-        }
+        }?.let { if (toneMapped) "$it, made SDR by Prism TV" else it }
         val size = if (f.width > 0 && f.height > 0) "${f.width}×${f.height}" else null
         return listOfNotNull(size, codec, hdr.takeIf { codec?.startsWith("Dolby Vision") != true }).joinToString(" · ").ifEmpty { null }
     }

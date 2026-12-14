@@ -10,6 +10,7 @@ import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.DvMode
 import com.prismtv.core.play.DvPlan
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.ToneMap
 import com.prismtv.core.play.RateMatch
 import com.prismtv.core.play.ResolutionMatch
 import com.prismtv.core.play.SubtitleStyle
@@ -266,6 +267,13 @@ object AndroidCatalogue {
         false, shownWhen(BoxCaps.DOVI), true,
     )
 
+    /** HDR to SDR on the graphics chip (Trung, 14 Dec 2026: "So can we add tone mapping?"). Off until tried on a box. */
+    private val TONE_MAP_ROW = Row.Pick(
+        ToneMap.ID, "HDR to SDR",
+        "For a TV that shows no HDR. When the TV shows no HDR: Prism TV turns HDR10 and HLG video into SDR itself, on the box’s graphics chip, rather than leaving it to the box, which often looks dull or washed out. Always: on any TV, to see how it looks. Off: the box does it. Dolby Vision and tunnelled playback are left to the box. New: not yet tried on a box.",
+        ToneMap.OFF.stored, ToneMap.entries.map { Choice(it.stored, it.title) }, null, true,
+    )
+
     /** Nuvio's "True black bars": the bars round the picture left undrawn while a film plays full screen. */
     private val TRUE_BLACK_ROW = Row.Toggle(
         PlayerSetup.TRUE_BLACK, "True black bars",
@@ -369,6 +377,7 @@ object AndroidCatalogue {
                 DV5_ROW,
                 HDR10P_ROW,
                 STRIP_HDR10P_ROW,
+                TONE_MAP_ROW,
                 TRUE_BLACK_ROW,
             ),
         ),
@@ -519,6 +528,7 @@ object AndroidCatalogue {
         DvPlan.CONVERT_5 to Glyph("hdr_on", 0x5E5CE6, 0x3634A3),
         DvPlan.STRIP_HDR10P to Glyph("visibility_off", 0xFF9F0A, 0xC77700),
         PlayerSetup.TRUE_BLACK to Glyph("crop_square", 0x8E8E93, 0x48484A),
+        ToneMap.ID to Glyph("wb_sunny", 0xFFD60A, 0xC7A600),
         RateMatch.ID to Glyph("slow_motion_video", 0x5AC8FA, 0x0A84FF),
         ResolutionMatch.ID to Glyph("hd", 0x5AC8FA, 0x0A84FF),
         SubtitleStyle.SIZE to Glyph("format_size", 0x5AC8FA, 0x0A6CFF),

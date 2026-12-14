@@ -39,3 +39,30 @@ class NuvioDvOptionsTest {
         assertTrue(setup(shield, PlayerSetup.TRUE_BLACK to "true").trueBlack)
     }
 }
+
+/** HDR to SDR (Trung, 14 Dec 2026): Auto only when the TV says it shows no HDR; never with tunnelling. */
+class ToneMapTest {
+    private val box = BoxCaps(tvHdr = setOf(BoxCaps.Hdr.HDR10), tunnelling = true)
+
+    private fun setup(caps: BoxCaps, vararg set: Pair<String, String>): PlayerSetup {
+        val values = set.toMap()
+        return PlayerSetup.from({ values[it] ?: "" }, caps)
+    }
+
+    @Test
+    fun autoFollowsTheTv() {
+        assertFalse(setup(box).toneMap)
+        assertFalse(setup(box, ToneMap.ID to "auto").toneMap)
+        assertTrue(setup(box.copy(tvHdr = emptySet()), ToneMap.ID to "auto").toneMap)
+        assertFalse(setup(box.copy(tvHdr = null), ToneMap.ID to "auto").toneMap)
+        assertTrue(setup(box, ToneMap.ID to "always").toneMap)
+    }
+
+    @Test
+    fun tunnellingGivesWayAndThePlayerIsMadeAgain() {
+        assertTrue(setup(box, PlayerSetup.TUNNELLING to "true").tunnelling)
+        val mapped = setup(box, PlayerSetup.TUNNELLING to "true", ToneMap.ID to "always")
+        assertFalse(mapped.tunnelling)
+        assertTrue(mapped.buildKey() != setup(box).buildKey())
+    }
+}

@@ -326,6 +326,29 @@ object DvPlan {
         allowed && mode == DvMode.AUTO && caps.hdr10pAsDv && route(mode, caps) == DvRoute.DOLBY_FIRST
 }
 
+/**
+ * HDR to SDR (Trung, 14 Dec 2026: "So can we add tone mapping?"): HDR10 and HLG video turned into SDR by Prism TV on the
+ * box's graphics chip (Media3's OpenGL tone mapping), for a TV that shows no HDR, instead of leaving it to the box.
+ * Dolby Vision and tunnelled playback are left as they are.
+ */
+enum class ToneMap(val stored: String, val title: String) {
+    OFF("off", "Off"),
+    AUTO("auto", "When the TV shows no HDR"),
+    ALWAYS("always", "Always");
+
+    /** Tone mapping for this video's player, with what the TV says it shows. */
+    fun wanted(caps: BoxCaps): Boolean = when (this) {
+        OFF -> false
+        AUTO -> caps.tvHdr?.isEmpty() == true
+        ALWAYS -> true
+    }
+
+    companion object {
+        const val ID = "hdr_to_sdr"
+        fun of(stored: String): ToneMap = entries.firstOrNull { it.stored == stored } ?: OFF
+    }
+}
+
 /** When the TV's refresh rate is changed to the video's (Nuvio's "Refresh rate switching"). */
 enum class RateMatch(val stored: String, val title: String) {
     OFF("off", "Off"),
@@ -372,6 +395,8 @@ data class PlayerSetup(
     val stripHdr10p: Boolean = false,
     /** The bars round the picture are left undrawn, so the screen's own black shows there ([TRUE_BLACK]). */
     val trueBlack: Boolean = false,
+    /** HDR10 and HLG video made SDR by Prism TV on the graphics chip ([ToneMap]). */
+    val toneMap: Boolean = false,
     val tunnelling: Boolean = false,
     val passthrough: Boolean = true,
     /** With [passthrough]: the formats that go out as they are (Settings › Formats sent as they are); the rest are decoded. */
@@ -391,7 +416,7 @@ data class PlayerSetup(
     val subtitleStyle: SubtitleStyle = SubtitleStyle(),
 ) {
     /** The parts that need the player made again (Media3 fixes them when it is built). */
-    fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, convert, buffer)
+    fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, convert, buffer, toneMap)
 
     companion object {
         const val TUNNELLING = "tunnelling"
@@ -433,7 +458,9 @@ data class PlayerSetup(
                 convert5 = DvPlan.convert5(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_5) == "true"),
                 stripHdr10p = caps.dovi && values(DvPlan.STRIP_HDR10P) == "true",
                 trueBlack = values(TRUE_BLACK) == "true",
-                tunnelling = caps.tunnelling && values(TUNNELLING) == "true",
+                toneMap = ToneMap.of(values(ToneMap.ID)).wanted(caps),
+                // tunnelled video goes straight to the screen: no tone mapping on the way
+                tunnelling = caps.tunnelling && values(TUNNELLING) == "true" && !ToneMap.of(values(ToneMap.ID)).wanted(caps),
                 passthrough = values(PASSTHROUGH) != "false" && values(DOWNMIX) != "true",
                 surround = Surround.entries.filter { values(it.id) != "false" }.toSet(),
                 downmix = values(DOWNMIX) == "true",
