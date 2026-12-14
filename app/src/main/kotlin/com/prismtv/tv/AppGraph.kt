@@ -100,6 +100,9 @@ interface Platform : ControlCentreModel.Asks {
     /** The box shows the time in 24 hours (its own setting). */
     val h24: Boolean get() = false
 
+    /** Something Prism TV got over, written down for Settings › Help › Share the log (the last one kept). */
+    fun noteTrouble(e: Throwable) = Unit
+
     /** This app's own lines in the box's log (Android lets an app read only its own); blocking. Null when unreadable. */
     fun appLog(): String? = null
 
@@ -1647,6 +1650,7 @@ class AppGraph(
         background = background,
         sample = { sampleMusic },
         saver = { openMusicSaver() },
+        trouble = { e -> e?.let(platform::noteTrouble) },
     )
 
     /** Debug builds: the Music page with the made-up music ([page]: home, albums, album, nowplaying, lyrics, queue, saver, saver-photos). */

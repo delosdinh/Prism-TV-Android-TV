@@ -445,6 +445,10 @@ class MainActivity : ComponentActivity() {
     private inner class AndroidPlatform : Platform {
         override val play: Boolean = BuildConfig.PLAY
         override val h24: Boolean get() = DateFormat.is24HourFormat(this@MainActivity)
+        override fun noteTrouble(e: Throwable) {
+            (application as PrismTvApp).noteTrouble(e)
+            Log.w("PrismTV", "got over: ${e.javaClass.name}")
+        }
 
         // Android hands an app only its own lines of the log (no permission needed): those still in the box's buffer,
         // this run's and the runs before it

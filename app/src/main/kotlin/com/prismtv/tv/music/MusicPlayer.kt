@@ -27,6 +27,8 @@ class MusicPlayer(
     private val background: (suspend () -> Unit) -> Unit,
     /** Sound check: the song's volume from its loudness (0..1), or null when it is off. Network. */
     private val level: suspend (MusicItem) -> Float? = { null },
+    /** Something went wrong that the log should keep (the crash note's "trouble"). */
+    private val trouble: (Throwable?) -> Unit = {},
 ) {
     val queue = MusicQueue()
 
@@ -98,7 +100,8 @@ class MusicPlayer(
         val mine = ++ask
         engine()?.stop()
         background {
-            val s = ready.remove(t.key) ?: stream(t)
+            // (a source that fails in a way of its own is a song with no stream, never the app stopping)
+            val s = ready.remove(t.key) ?: runCatching { stream(t) }.getOrDefault(MusicStream.NONE)
             if (mine != ask) return@background
             loading = false
             if (!s.ok) {
@@ -120,11 +123,17 @@ class MusicPlayer(
             val vol = if ("Dolby Atmos" in withStream.quality) null
             else levels.remove(t.key) ?: kotlinx.coroutines.withTimeoutOrNull(LEVEL_WAIT_MS) { runCatching { level(withStream) }.getOrNull() }
             if (mine != ask) return@background
-            e.volume(vol ?: 1f)
-            e.listener = ::onEvent
-            e.play(s.url, s.headers, t.title, t.artist, t.art)
-            if (startAt > 0) e.seekTo(startAt)
+            val started = runCatching {
+                e.volume(vol ?: 1f)
+                e.listener = ::onEvent
+                e.play(s.url, s.headers, t.title, t.artist, t.art)
+                if (startAt > 0) e.seekTo(startAt)
+            }
             startAt = 0
+            if (started.isFailure) {
+                trouble(started.exceptionOrNull())
+                return@background onEvent(MusicEvent.Failed("the box's player refused it"))
+            }
             played(withStream)
             getNextReady()
             grow()

@@ -39,6 +39,8 @@ class MusicPages(
     private val sample: () -> Boolean = { false },
     /** The music screensaver. */
     private val saver: () -> Unit = {},
+    /** Something that went wrong playing a song, for the log. */
+    trouble: (Throwable?) -> Unit = {},
 ) {
     private suspend fun <T> io(job: () -> T): T = withContext(Dispatchers.IO) { job() }
 
@@ -61,6 +63,7 @@ class MusicPages(
             if (mode != com.prismtv.core.music.SoundCheck.EVEN && mode != com.prismtv.core.music.SoundCheck.ATMOS) null
             else com.prismtv.core.music.SoundCheck.volumeFor(mode, t.quality, io { hub.loudness(t) })
         },
+        trouble = trouble,
     )
 
     val page = MusicModel(
