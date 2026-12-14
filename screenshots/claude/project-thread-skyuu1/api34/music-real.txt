@@ -2,15 +2,15 @@ MUSIC ALIVE
   Media button session is com.prismtv.tv/androidx.media3.session.id. (userId=0)
   Sessions Stack - have 3 sessions:
     androidx.media3.session.id. com.prismtv.tv/androidx.media3.session.id. (userId=0)
-      ownerPid=17648, ownerUid=10122, userId=0
+      ownerPid=16407, ownerUid=10122, userId=0
       package=com.prismtv.tv
-      launchIntent=PendingIntent{36ccbe2: PendingIntentRecord{a2622d2 com.prismtv.tv startActivity (allowlist: d35663c:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+      launchIntent=PendingIntent{b20bb9e: PendingIntentRecord{a83bab7 com.prismtv.tv startActivity (allowlist: 2f8a813:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
       mediaButtonReceiver=null
       active=true
       flags=7
       rating type=0
-      controllers: 6
-      state=PlaybackState {state=PLAYING(3), position=10565, buffered position=59271, speed=1.0, updated=1518800, actions=7340031, custom actions=[], active item id=0, error=null}
+      controllers: 7
+      state=PlaybackState {state=PLAYING(3), position=13520, buffered position=59271, speed=1.0, updated=1509939, actions=7340031, custom actions=[], active item id=0, error=null}
 --
   uid=10122 packages=com.prismtv.tv 
 Media session config:
@@ -18,7 +18,7 @@ Media session config:
   media_session_calback_fgs_allowlist_duration_ms: [cur: 10000, def: 10000]
   media_session_callback_fgs_while_in_use_temp_allow_duration_ms: [cur: 10000, def: 10000]
 --------- beginning of main
-12-14 07:03:30.309 10447 10447 I ExoPlayerImpl: Init a3afb0a [AndroidXMedia3/1.5.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
-12-14 07:16:35.560 17648 17648 I ExoPlayerImpl: Init 5f229f4 [AndroidXMedia3/1.5.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
-12-14 07:16:39.613   485   993 D MediaSessionService: Media button session is changed to com.prismtv.tv/androidx.media3.session.id. (userId=0)
-12-14 07:16:39.646   485   993 I MediaSessionService: tempAllowlistTargetPkgIfPossible callingPackage:com.google.android.bluetooth targetPackage:com.prismtv.tv reason:MediaSessionRecord:android.support.v4.media.session.command.GET_EXTRA_BINDER [WIU] [FGS]
+12-14 09:21:04.956 10130 10130 I ExoPlayerImpl: Init 204ba14 [AndroidXMedia3/1.5.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-14 09:33:56.883 16407 16407 I ExoPlayerImpl: Init 1dd4d30 [AndroidXMedia3/1.5.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-14 09:34:00.470   487  2946 D MediaSessionService: Media button session is changed to com.prismtv.tv/androidx.media3.session.id. (userId=0)
+12-14 09:34:00.499   487   867 I MediaSessionService: tempAllowlistTargetPkgIfPossible callingPackage:com.google.android.bluetooth targetPackage:com.prismtv.tv reason:MediaSessionRecord:android.support.v4.media.session.command.GET_EXTRA_BINDER [WIU] [FGS]
