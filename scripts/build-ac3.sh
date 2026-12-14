@@ -21,9 +21,13 @@ echo "NDK: $NDK"
 rm -rf "$WORK"
 mkdir -p "$WORK"
 cd "$WORK"
-if ! grep -q "deb-src" /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null; then
-  sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
-fi
+# the source lists of the runner's own Ubuntu (ffmpeg is in universe), whatever form its apt lists are in
+CODENAME="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+{
+  for pocket in "" -updates -security; do
+    echo "deb-src http://archive.ubuntu.com/ubuntu ${CODENAME}${pocket} main universe"
+  done
+} | sudo tee /etc/apt/sources.list.d/prism-ffmpeg-src.list >/dev/null
 sudo apt-get update -q >/dev/null
 apt-get source -q ffmpeg
 SRC="$(ls -d "$WORK"/ffmpeg-*/ | head -1)"
