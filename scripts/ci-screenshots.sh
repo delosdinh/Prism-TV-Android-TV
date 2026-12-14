@@ -748,6 +748,13 @@ shot "folder-tabs"
 again --es prism.keys down,right,right
 sleep 1.5
 shot "folder-posters"
+# Spread out: Up to the tabs, Up to the button, OK lays the tab out eight across; then Down into the grid's 2nd row
+again --es prism.keys up,up,ok
+sleep 1.5
+shot "folder-spread"
+again --es prism.keys down,down,down
+sleep 1.5
+shot "folder-spread-focus"
 # The bar's menu tab (Prism): its drop-down (Upcoming, Servers, IPTV); then the Servers hub (made-up Plex,
 # Jellyfin and Emby rows) as its row takes the focus, and its rows
 fresh --es prism.sample on --es prism.action home --es prism.keys right,right,right,right,right
