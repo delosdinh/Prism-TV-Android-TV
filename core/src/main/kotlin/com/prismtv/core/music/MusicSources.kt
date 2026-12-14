@@ -235,7 +235,7 @@ class ServerMusic(private val srv: MediaServer) : MusicSource {
  * after a "?" in the link go with every request. Not possible: the person's Eclipse library and playlists (no
  * documented interface), and add-ons set to "Eclipse-only" (they ask for a signature only the Eclipse app makes).
  */
-class EclipseAddon(link: String, private val http: Http) {
+class EclipseAddon(link: String, private val http: Http, private val pause: (Long) -> Unit = { Thread.sleep(it) }) {
     val base: String
     private val query: String
 
@@ -250,10 +250,12 @@ class EclipseAddon(link: String, private val http: Http) {
 
     @Volatile private var kept: JsonObject? = null
 
-    fun get(path: String, params: Map<String, Any?> = emptyMap()): JsonObject? {
+    fun get(path: String, params: Map<String, Any?> = emptyMap()): JsonObject? = http.json(link(path, params)) as? JsonObject
+
+    private fun link(path: String, params: Map<String, Any?> = emptyMap()): String {
         var url = withQuery(base + path, params)
         if (query.isNotEmpty()) url += (if ('?' in url) "&" else "?") + query
-        return http.json(url) as? JsonObject
+        return url
     }
 
     fun manifest(): JsonObject = kept ?: (runCatching { get("/manifest.json") }.getOrNull() ?: JsonObject(emptyMap())).also {
@@ -326,15 +328,29 @@ class EclipseAddon(link: String, private val http: Http) {
         return ArtistPage(d("topTracks").objs.map { track(it) }, d("albums").objs.map(::album))
     }
 
-    fun stream(track: MusicItem): MusicStream =
-        if (track.streamUrl.isNotEmpty()) MusicStream(track.streamUrl, quality = track.quality, via = name)
-        else streamId(track.id.substringAfter('|'))
+    fun stream(track: MusicItem, quick: Boolean = false): MusicStream =
+        if (track.streamUrl.isNotEmpty()) MusicStream(track.streamUrl, quality = track.quality, via = name, kind = MusicStream.kindOf(track.streamUrl))
+        else streamId(track.id.substringAfter('|'), quick)
 
-    /** /stream/{id}: an add-on that fetches the song into a debrid account first can take half a minute. */
-    fun streamId(own: String): MusicStream {
-        val d = get("/stream/$own") ?: return MusicStream.NONE
-        val url = d("url").str.ifEmpty { d("streamUrl").str }
-        return if (url.isEmpty()) MusicStream.NONE else MusicStream(url, quality = MusicWords.streamQuality(d), via = name)
+    /**
+     * /stream/{id}, as the add-on's stream_id asks: an add-on that fetches the song into a debrid account first
+     * (TorBox) can take half a minute, so it is waited for that long; no answer, or a busy one (429, 5xx), is asked
+     * again twice, 1.5 s and 3 s later, unless [quick] (another add-on is being asked at the same time).
+     */
+    fun streamId(own: String, quick: Boolean = false): MusicStream {
+        val url = link("/stream/$own")
+        var tries = 0
+        var a = http.get(url, emptyMap(), STREAM_READ_MS)
+        while (!a.ok && (a.status == 0 || a.status in RETRY_STATUS) && tries < (if (quick) 0 else RETRIES)) {
+            tries++
+            pause(1_500L * tries)
+            a = http.get(url, emptyMap(), STREAM_READ_MS)
+        }
+        if (!a.ok) throw MusicTrouble(a.status)
+        val d = parseJson(a.body) as? JsonObject ?: return MusicStream.NONE
+        val link = d("url").str.ifEmpty { d("streamUrl").str }
+        return if (link.isEmpty()) MusicStream.NONE
+        else MusicStream(link, quality = MusicWords.streamQuality(d), via = name, kind = MusicStream.kindOf(link, d))
     }
 
     /**
@@ -363,6 +379,15 @@ class EclipseAddon(link: String, private val http: Http) {
         val title = plainTitle(track.title)
         if (artist.isEmpty() || title.isEmpty() || "search" !in resources()) return ""
         return search("$artist $title").tracks.firstOrNull { MusicWords.match(track, it) }?.id?.substringAfter('|').orEmpty()
+    }
+
+    companion object {
+        /** How long /stream is waited for (the add-on's stream_id: 30 s). */
+        const val STREAM_READ_MS = 30_000
+
+        /** Asked again this many times when /stream gave no answer or a busy one (the add-on's http.py). */
+        const val RETRIES = 2
+        val RETRY_STATUS = setOf(429, 500, 502, 503, 504)
     }
 }
 
@@ -419,12 +444,12 @@ class EclipseMusic(private val addons: List<EclipseAddon>, private val clock: ()
         return v
     }
 
-    private fun ask(a: EclipseAddon, track: MusicItem, first: EclipseAddon?): MusicStream {
-        if (a === first) return one(a, MusicStream.NONE) { a.stream(track) }
+    private fun ask(a: EclipseAddon, track: MusicItem, first: EclipseAddon?, quick: Boolean = false): MusicStream {
+        if (a === first) return one(a, MusicStream.NONE) { a.stream(track, quick) }
         val alts = track.alts.filter { '|' in it }.associate { it.substringBefore('|') to it.substringAfter('|') }
         val id = alts[a.key] ?: ownId(a, track)
         if (id.isEmpty()) return MusicStream.NONE
-        return one(a, MusicStream.NONE) { a.streamId(id) }
+        return one(a, MusicStream.NONE) { a.streamId(id, quick) }
     }
 
     override fun stream(track: MusicItem): MusicStream = stream(track, null)
@@ -442,7 +467,7 @@ class EclipseMusic(private val addons: List<EclipseAddon>, private val clock: ()
         val came = LongArray(order.size)
         val pool = java.util.concurrent.Executors.newFixedThreadPool(order.size)
         try {
-            order.forEachIndexed { i, a -> pool.execute { val r = ask(a, track, first); came[i] = clock(); results[i] = r } }
+            order.forEachIndexed { i, a -> pool.execute { val r = ask(a, track, first, quick = true); came[i] = clock(); results[i] = r } }
             val end = clock() + 40_000
             while (clock() < end) {
                 var waiting = false
@@ -464,7 +489,7 @@ class EclipseMusic(private val addons: List<EclipseAddon>, private val clock: ()
     /** "Play from…": each add-on's stream for the song, asked at once, those with none left out. */
     fun options(track: MusicItem): List<MusicStream> {
         val first = if (track.src == "eclipse") addon(track.id) else null
-        return parallel(addons.map { a -> { ask(a, track, first) } }).filterNotNull().filter { it.ok }
+        return parallel(addons.map { a -> { ask(a, track, first) } }, waitS = 40).filterNotNull().filter { it.ok }
     }
 
     companion object {
@@ -475,14 +500,14 @@ class EclipseMusic(private val addons: List<EclipseAddon>, private val clock: ()
     }
 }
 
-/** Runs each call on its own thread; the results in the order given (null where one failed or took over 25 s). */
-fun <T> parallel(calls: List<() -> T>, atOnce: Int = 0): List<T?> {
+/** Runs each call on its own thread; the results in the order given (null where one failed or took over [waitS] s). */
+fun <T> parallel(calls: List<() -> T>, atOnce: Int = 0, waitS: Long = 25): List<T?> {
     if (calls.isEmpty()) return emptyList()
     if (calls.size == 1) return listOf(runCatching { calls[0]() }.getOrNull())
     val pool = java.util.concurrent.Executors.newFixedThreadPool(if (atOnce > 0) atOnce else calls.size)
     return try {
         val futures = calls.map { c -> pool.submit<T> { c() } }
-        futures.map { f -> runCatching { f.get(25, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() }
+        futures.map { f -> runCatching { f.get(waitS, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() }
     } finally {
         pool.shutdownNow()
     }

@@ -11,6 +11,7 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -27,6 +28,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.prismtv.core.music.MusicEngine
 import com.prismtv.core.music.MusicEvent
+import com.prismtv.core.music.MusicStream
 import com.prismtv.tv.MainActivity
 
 /**
@@ -156,22 +158,50 @@ class ExoMusic(private val context: Context) : MusicEngine {
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            // a link that said nothing of its kind and was not a file the player knows: a playlist of parts, as
+            // Kodi's player would have found by looking (HLS, then DASH), before it is called a failure
+            val again = tries.firstOrNull()
+            if (!told && again != null && error.errorCode in NOT_A_FILE) {
+                tries = tries.drop(1)
+                return load(again)
+            }
             listener?.invoke(MusicEvent.Failed(plain(error)))
         }
     }
 
-    override fun play(url: String, headers: Map<String, String>, title: String, artist: String, art: String) {
+    private var url = ""
+    private var meta: MediaMetadata = MediaMetadata.EMPTY
+
+    /** The kinds of link still to try for this song when it would not open as the kind it was taken for. */
+    private var tries: List<String> = emptyList()
+
+    override fun play(url: String, headers: Map<String, String>, title: String, artist: String, art: String) =
+        play(MusicStream(url, headers), title, artist, art)
+
+    override fun play(s: MusicStream, title: String, artist: String, art: String) {
         if (!attached) {
             p.addListener(events)
             attached = true
         }
         MusicPlayback.keepAlive(context)
-        MusicPlayback.headers = headers
-        val meta = MediaMetadata.Builder().setTitle(title).setArtist(artist)
+        MusicPlayback.headers = s.headers
+        url = s.url
+        meta = MediaMetadata.Builder().setTitle(title).setArtist(artist)
             .apply { if (art.startsWith("http")) setArtworkUri(Uri.parse(art)) }
             .build()
         told = false
-        p.setMediaItem(MediaItem.Builder().setUri(url).setMediaMetadata(meta).build())
+        // a kind the source named is taken at its word; a link that named none is opened as a file first
+        tries = if (s.kind.isEmpty()) listOf(MusicStream.HLS, MusicStream.DASH) else emptyList()
+        load(s.kind)
+    }
+
+    private fun load(kind: String) {
+        val item = MediaItem.Builder().setUri(url).setMediaMetadata(meta)
+        when (kind) {
+            MusicStream.HLS -> item.setMimeType(MimeTypes.APPLICATION_M3U8)
+            MusicStream.DASH -> item.setMimeType(MimeTypes.APPLICATION_MPD)
+        }
+        p.setMediaItem(item.build())
         p.prepare()
         p.playWhenReady = true
     }
@@ -187,6 +217,7 @@ class ExoMusic(private val context: Context) : MusicEngine {
 
     override fun stop() {
         told = false
+        tries = emptyList()
         p.stop()
         p.clearMediaItems()
     }
@@ -209,6 +240,14 @@ class ExoMusic(private val context: Context) : MusicEngine {
         "audio/vorbis" -> "vorbis"
         "audio/raw" -> "pcm"
         else -> mime.substringAfter('/')
+    }
+
+    private companion object {
+        /** What the player says of a link that is not a file it knows (a playlist of parts opened as a file). */
+        val NOT_A_FILE = setOf(
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+        )
     }
 
     private fun plain(e: PlaybackException): String = when (e.errorCode) {

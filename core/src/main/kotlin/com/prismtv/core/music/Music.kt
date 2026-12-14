@@ -125,12 +125,52 @@ data class ArtistPage(val top: List<MusicItem> = emptyList(), val albums: List<M
 /** A row of cards: its title and items. */
 data class MusicRow(val title: String, val items: List<MusicItem>)
 
-/** A song's playable link, the headers it needs, and what the source said of it (its quality labels, its add-on). */
-data class MusicStream(val url: String, val headers: Map<String, String> = emptyMap(), val quality: List<String> = emptyList(), val via: String = "") {
+/**
+ * A song's playable link, the headers it needs, and what the source said of it (its quality labels, its add-on).
+ * [kind]: [HLS] or [DASH] when the link is a playlist of parts rather than the file itself (Kodi's player finds that
+ * out by looking; Android's must be told), "" for a plain file or when nothing said.
+ */
+data class MusicStream(
+    val url: String,
+    val headers: Map<String, String> = emptyMap(),
+    val quality: List<String> = emptyList(),
+    val via: String = "",
+    val kind: String = "",
+) {
     val ok: Boolean get() = url.isNotEmpty()
 
     companion object {
         val NONE = MusicStream("")
+        const val HLS = "hls"
+        const val DASH = "dash"
+
+        /**
+         * Another copy of a song to play when [failed] would not play on the box: another add-on's, not the same
+         * link; when the one that failed was Dolby Atmos, a plain one first (the box or its sound system may not take
+         * Atmos). Null when there is none.
+         */
+        fun insteadOf(failed: MusicStream, options: List<MusicStream>): MusicStream? {
+            val others = options.filter { it.ok && it.url != failed.url && (failed.via.isEmpty() || it.via != failed.via) }
+            if (MusicWords.DOLBY_ATMOS in failed.quality) others.firstOrNull { MusicWords.DOLBY_ATMOS !in it.quality }?.let { return it }
+            return others.firstOrNull()
+        }
+
+        /**
+         * What kind of link [url] is: by the type an Eclipse add-on's /stream [answer] gives (mimeType, contentType,
+         * type, format, container, manifestType, protocol), else by the link's own ending (.m3u8, .mpd).
+         */
+        fun kindOf(url: String, answer: JsonObject? = null): String {
+            val said = listOf("mimeType", "mime", "contentType", "type", "format", "container", "manifestType", "protocol")
+                .joinToString(" ") { answer(it).str }.lowercase()
+            val path = url.substringBefore('?').substringBefore('#').lowercase()
+            return when {
+                "mpegurl" in said || "m3u8" in said || Regex("\\bhls\\b").containsMatchIn(said) -> HLS
+                "dash" in said || "mpd" in said -> DASH
+                path.endsWith(".m3u8") || path.endsWith(".m3u") -> HLS
+                path.endsWith(".mpd") -> DASH
+                else -> ""
+            }
+        }
     }
 }
 

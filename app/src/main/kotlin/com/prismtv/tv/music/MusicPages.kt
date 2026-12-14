@@ -7,6 +7,7 @@ import com.prismtv.core.music.MusicHub
 import com.prismtv.core.music.MusicItem
 import com.prismtv.core.music.MusicKind
 import com.prismtv.core.music.MusicLibrary
+import com.prismtv.core.music.MusicStream
 import com.prismtv.core.music.MusicWords
 import com.prismtv.core.music.SampleMusic
 import com.prismtv.tv.Screen
@@ -64,6 +65,10 @@ class MusicPages(
             else com.prismtv.core.music.SoundCheck.volumeFor(mode, t.quality, io { hub.loudness(t) })
         },
         trouble = trouble,
+        another = { t, failed ->
+            if (!canPlayFrom(t)) MusicStream.NONE
+            else io { MusicStream.insteadOf(failed, runCatching { hub.streamOptions(t) }.getOrDefault(emptyList())) } ?: MusicStream.NONE
+        },
     )
 
     val page = MusicModel(

@@ -19,7 +19,11 @@ class MusicPlayerTest {
     private val kept = mutableListOf<Throwable?>()
     private val songs = (0 until 3).map { SampleMusic.song(it, 1, it) }
 
-    private fun player(engine: MusicEngine, stream: suspend (com.prismtv.core.music.MusicItem) -> MusicStream) = MusicPlayer(
+    private fun player(
+        engine: MusicEngine,
+        another: suspend (com.prismtv.core.music.MusicItem, MusicStream) -> MusicStream = { _, _ -> MusicStream.NONE },
+        stream: suspend (com.prismtv.core.music.MusicItem) -> MusicStream,
+    ) = MusicPlayer(
         engine = { engine },
         stream = stream,
         moreLike = { emptyList() },
@@ -28,7 +32,40 @@ class MusicPlayerTest {
         say = { said += it },
         background = { f -> runBlocking { f() } },
         trouble = { kept += it },
+        another = another,
     )
+
+    /** A box that cannot play Dolby Atmos: its player refuses an Atmos copy. */
+    private class NoAtmos : MusicEngine {
+        override var listener: ((MusicEvent) -> Unit)? = null
+        val given = ArrayList<String>()
+        override fun play(url: String, headers: Map<String, String>, title: String, artist: String, art: String) {
+            given += url
+            listener?.invoke(if ("atmos" in url) MusicEvent.Failed("this box cannot play its sound") else MusicEvent.Started)
+        }
+        override fun pause() = Unit
+        override fun resume() = Unit
+        override fun seekTo(ms: Long) = Unit
+        override fun stop() = Unit
+        override val positionMs = 0L
+        override val durationMs = 0L
+        override val playing = false
+    }
+
+    @Test
+    fun aCopyTheBoxCannotPlayGivesWayToAnotherAddOnsCopy() {
+        val engine = NoAtmos()
+        val p = player(engine, another = { t, failed ->
+            assertEquals("Tido", failed.via)
+            MusicStream("https://b.invalid/${t.key}.flac", via = "Nebula")
+        }) { t -> MusicStream("https://a.invalid/${t.key}-atmos", quality = listOf("Dolby Atmos"), via = "Tido") }
+        p.play(songs.take(1))
+        assertEquals(songs[0].key, p.now?.key)
+        assertTrue(p.playing)
+        assertEquals(2, engine.given.size)
+        assertEquals("Nebula", p.now?.via)
+        assertTrue(said.single().contains("playing it from Nebula"))
+    }
 
     @Test
     fun aSourceThatFailsSkipsTheSong() {

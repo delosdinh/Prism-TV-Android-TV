@@ -49,6 +49,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import com.prismtv.design.theme.Inter
+import com.prismtv.design.theme.LocalLook
 import com.prismtv.core.music.Lrc
 import com.prismtv.core.music.MusicHub
 import com.prismtv.core.music.MusicQueue
@@ -66,6 +82,13 @@ private val W = 445.dp
 private val INK = Color(0xFF111111)
 private val DIM_ON_WHITE = Color(0xFF55585F)
 private val LYRIC_ROW = 75.dp
+private val LYRIC_SIZE = 27.sp
+
+/** A lyric line not being sung, and the words of the sung line still to come. */
+private const val UNSUNG = 0.32f
+
+/** The soft front of the light moving through a sung line. */
+private val SUNG_EDGE = 28.dp
 private val PLAIN_LINE = 20.dp
 
 /** Now Playing: the cover, the song, the progress, the transport; Lyrics or Up Next in the middle when chosen. */
@@ -74,16 +97,21 @@ fun NowPlayingScreen(model: NowPlayingModel) {
     val player = model.player
     val t = player.now
     val cover = rememberPicture(t?.art?.takeIf { it.isNotEmpty() }, 640)
-    // the time and the lyrics' line follow the player twice a second while the page shows
-    var pos by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(t?.key) {
-        model.follow()
+    val mode = model.mode
+    // the time follows the player twice a second; the lyrics every frame, so a line lights as it is sung (read only
+    // where they are drawn: the page itself is not drawn again for it)
+    val pos = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(t?.key) { model.follow() }
+    val lyricsShown = mode == "lyrics"
+    LaunchedEffect(t?.key, lyricsShown) {
         while (true) {
-            pos = player.positionMs
-            delay(if (model.mode == "lyrics") 200 else 500)
+            if (lyricsShown) withFrameMillis { pos.longValue = player.positionMs }
+            else {
+                pos.longValue = player.positionMs
+                delay(500)
+            }
         }
     }
-    val mode = model.mode
     val f = model.focus
     Box(Modifier.fillMaxSize()) {
         CoverColour(cover)
@@ -94,7 +122,7 @@ fun NowPlayingScreen(model: NowPlayingModel) {
 
         when (mode) {
             "" -> {
-                Progress(pos, player.durationMs, player.loading)
+                Progress(pos.longValue, player.durationMs, player.loading)
                 val via = t?.via?.takeIf { it.isNotEmpty() } ?: t?.src?.takeIf { it != "catalog" && it != "library" }?.let { MusicHub.NAMES[it] }.orEmpty()
                 Tags(via, player.quality(), Modifier.offset(X0 + 100.dp, 231.dp), center = true, width = W - 200.dp)
                 val cx = X0 + W / 2
@@ -147,19 +175,22 @@ private fun Transport(icon: ImageVector, focused: Boolean, centre: Dp, glyph: Dp
  * line at a time from the bar at their right.
  */
 @Composable
-private fun Lyrics(model: NowPlayingModel, pos: Long) {
+private fun Lyrics(model: NowPlayingModel, pos: LongState) {
     val l = model.lyrics
     val lines = l?.lines.orEmpty()
     if (lines.isNotEmpty()) {
-        val now = Lrc.lineAt(lines, pos / 1000.0).coerceAtLeast(0)
+        // the page is drawn again only when the line changes; the light within a line follows in the drawing
+        val now by remember(lines) { derivedStateOf { Lrc.lineAt(lines, pos.longValue / 1000.0).coerceAtLeast(0) } }
         val scroll by animateDpAsState(-LYRIC_ROW * (now - 1), tween(450, easing = FastOutSlowInEasing), label = "npLyrics")
         Box(Modifier.offset(X0, 175.dp).size(W, 290.dp).clipToBounds()) {
             lines.forEachIndexed { i, line ->
                 if (i < now - 2 || i > now + 4) return@forEachIndexed
-                PText(
-                    line.words, 27.sp, FontWeight.Bold, Color.White.copy(alpha = if (i == now) 1f else 0.32f),
-                    Modifier.offset(y = LYRIC_ROW * i + scroll).width(W), maxLines = 2,
-                )
+                val at = Modifier.offset(y = LYRIC_ROW * i + scroll).width(W)
+                when {
+                    line.words.isEmpty() -> if (i == now) PauseDots(at) { pauseGone(lines, i, pos.longValue / 1000.0) }
+                    i == now -> SungLine(line.words, at) { Lrc.sung(lines, i, pos.longValue / 1000.0).toFloat() }
+                    else -> PText(line.words, LYRIC_SIZE, FontWeight.Bold, Color.White.copy(alpha = UNSUNG), at, maxLines = 2)
+                }
             }
         }
         return
@@ -182,6 +213,74 @@ private fun Lyrics(model: NowPlayingModel, pos: Long) {
                 Modifier.offset(y = 280.dp * at).size(4.dp, 280.dp * shown).clip(bar)
                     .background(Color.White.copy(alpha = if (on) 1f else 0.4f)),
             )
+        }
+    }
+}
+
+/** How far through a pause (Apple's three dots) the song is, 0..1. */
+private fun pauseGone(lines: List<com.prismtv.core.music.LyricLine>, i: Int, seconds: Double): Float {
+    val from = lines[i].at
+    val to = lines.getOrNull(i + 1)?.at ?: (from + Lrc.GAP)
+    return if (to <= from) 1f else ((seconds - from) / (to - from)).toFloat().coerceIn(0f, 1f)
+}
+
+/**
+ * The line being sung, as Apple Music shows it: dim as it waits, then bright from the left as it is sung, the
+ * front a soft edge. The bright copy is laid over the dim one and kept only left of the front, line by line when
+ * the words take two lines.
+ */
+@Composable
+private fun SungLine(words: String, modifier: Modifier, sung: () -> Float) {
+    val k = LocalLook.current.textSize.scale
+    val style = TextStyle(fontFamily = Inter, fontSize = LYRIC_SIZE * k, fontWeight = FontWeight.Bold, color = Color.White)
+    var layout by remember(words) { mutableStateOf<TextLayoutResult?>(null) }
+    Box(modifier) {
+        BasicText(words, style = style.copy(color = Color.White.copy(alpha = UNSUNG)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        BasicText(
+            words, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis, onTextLayout = { layout = it },
+            modifier = Modifier
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    val l = layout ?: return@drawWithContent
+                    drawContent()
+                    val lit = sung().coerceIn(0f, 1f) * words.length
+                    val edge = SUNG_EDGE.toPx()
+                    for (line in 0 until l.lineCount) {
+                        val start = l.getLineStart(line)
+                        val end = l.getLineEnd(line)
+                        val left = l.getLineLeft(line)
+                        val right = l.getLineRight(line)
+                        val x = when {
+                            lit >= end -> right + edge
+                            lit <= start -> left - edge
+                            else -> {
+                                val c = lit.toInt()
+                                val x0 = l.getHorizontalPosition(c, true)
+                                val x1 = if (c + 1 < end) l.getHorizontalPosition(c + 1, true) else right
+                                x0 + (x1 - x0) * (lit - c)
+                            }
+                        }
+                        val top = l.getLineTop(line)
+                        drawRect(
+                            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = x - edge / 2, endX = x + edge / 2),
+                            topLeft = Offset(0f, top), size = Size(size.width, l.getLineBottom(line) - top), blendMode = BlendMode.DstIn,
+                        )
+                    }
+                },
+        )
+    }
+}
+
+/** Apple Music's three dots in a pause: each brightens and swells in turn as the pause goes by. */
+@Composable
+private fun PauseDots(modifier: Modifier, gone: () -> Float) {
+    Canvas(modifier.size(60.dp, 34.dp)) {
+        val r = 5.dp.toPx()
+        val g = gone()
+        for (d in 0 until 3) {
+            val part = ((g * 3f) - d).coerceIn(0f, 1f)
+            val grow = 1f + 0.25f * part
+            drawCircle(Color.White.copy(alpha = UNSUNG + (1f - UNSUNG) * part), r * grow, Offset(r + d * 20.dp.toPx(), size.height / 2))
         }
     }
 }

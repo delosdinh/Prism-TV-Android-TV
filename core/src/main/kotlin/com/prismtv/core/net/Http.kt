@@ -18,6 +18,12 @@ data class HttpAnswer(val status: Int, val body: String) {
 interface Http {
     fun get(url: String, headers: Map<String, String> = emptyMap()): HttpAnswer
 
+    /**
+     * A GET whose answer may take up to [readMs] to come (an Eclipse add-on that first fetches the song into a debrid
+     * account: half a minute, as the add-on's stream_id waits). By default the usual [get].
+     */
+    fun get(url: String, headers: Map<String, String>, readMs: Int): HttpAnswer = get(url, headers)
+
     /** A POST of [body] (JSON unless [headers] name another Content-Type). */
     fun post(url: String, body: String, headers: Map<String, String> = emptyMap()): HttpAnswer = HttpAnswer(0, "")
 
@@ -32,6 +38,8 @@ interface Http {
 /** [Http] on the JVM's own connection (Android's too): gzip, a short connect time, no cookies. */
 class UrlHttp(private val connectMs: Int = 8_000, private val readMs: Int = 15_000) : Http {
     override fun get(url: String, headers: Map<String, String>): HttpAnswer = send("GET", url, null, headers)
+
+    override fun get(url: String, headers: Map<String, String>, readMs: Int): HttpAnswer = send("GET", url, null, headers, readMs)
 
     override fun post(url: String, body: String, headers: Map<String, String>): HttpAnswer = send("POST", url, body, headers)
 
@@ -69,7 +77,7 @@ class UrlHttp(private val connectMs: Int = 8_000, private val readMs: Int = 15_0
         }
     }
 
-    private fun send(method: String, url: String, body: String?, headers: Map<String, String>): HttpAnswer {
+    private fun send(method: String, url: String, body: String?, headers: Map<String, String>, readMs: Int = this.readMs): HttpAnswer {
         val c = try {
             URL(url).openConnection() as HttpURLConnection
         } catch (e: IOException) {

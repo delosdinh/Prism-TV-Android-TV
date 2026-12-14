@@ -148,6 +148,9 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     // the music player and its media session (background music, the box's media keys)
     implementation(libs.media3.exoplayer)
+    // music: an add-on's link may be a playlist of parts (HLS, DASH) rather than the file itself
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
     implementation(libs.media3.session)
 
     robolectricAndroid14(libs.robolectric.android14)

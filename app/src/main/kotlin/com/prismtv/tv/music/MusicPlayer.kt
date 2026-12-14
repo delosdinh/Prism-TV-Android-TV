@@ -29,6 +29,11 @@ class MusicPlayer(
     private val level: suspend (MusicItem) -> Float? = { null },
     /** Something went wrong that the log should keep (the crash note's "trouble"). */
     private val trouble: (Throwable?) -> Unit = {},
+    /**
+     * Another copy of the song when the box's player could not play the one it had (another Eclipse add-on's; a
+     * plain one for Dolby Atmos): [MusicStream.NONE] when there is none. Network.
+     */
+    private val another: suspend (MusicItem, MusicStream) -> MusicStream = { _, _ -> MusicStream.NONE },
 ) {
     val queue = MusicQueue()
 
@@ -56,6 +61,12 @@ class MusicPlayer(
     /** Where the next song to start begins (ms): "Play from…" switching the song that plays goes on where it was. */
     private var startAt = 0L
     private var grownFor = ""
+
+    /** The stream the box's player was given for the song that plays. */
+    private var given: MusicStream? = null
+
+    /** The song another copy was already tried for (once a song). */
+    private var retriedFor = ""
     private val ready = HashMap<String, MusicStream>()
 
     /** Sound check's volume for the next song, found while this one plays (as its stream is). */
@@ -98,6 +109,7 @@ class MusicPlayer(
         now = t
         loading = true
         val mine = ++ask
+        given = null
         engine()?.stop()
         background {
             // (a source that fails in a way of its own is a song with no stream, never the app stopping)
@@ -126,7 +138,8 @@ class MusicPlayer(
             val started = runCatching {
                 e.volume(vol ?: 1f)
                 e.listener = ::onEvent
-                e.play(s.url, s.headers, t.title, t.artist, t.art)
+                given = s
+                e.play(s, t.title, t.artist, t.art)
                 if (startAt > 0) e.seekTo(startAt)
             }
             startAt = 0
@@ -180,10 +193,43 @@ class MusicPlayer(
             is MusicEvent.Failed -> {
                 val t = now
                 ready.remove(t?.key)
-                if (t != null) say("“${t.title}” stopped: ${e.why}")
-                skipped++
-                if (skipped < MAX_SKIPS && queue.next(auto = false) != null) begin() else finish()
+                val failed = given
+                // Kodi's player plays nearly anything; Android's may not take a copy (Dolby Atmos the box or its
+                // sound system does not have, a kind of link it cannot open): another add-on's copy before the song
+                // is skipped, once a song
+                if (t != null && failed != null && retriedFor != t.key) {
+                    retriedFor = t.key
+                    return tryAnother(t, failed, e.why)
+                }
+                skip(t, e.why)
             }
+        }
+    }
+
+    private fun skip(t: MusicItem?, why: String) {
+        if (t != null) say("“${t.title}” stopped: $why")
+        skipped++
+        if (skipped < MAX_SKIPS && queue.next(auto = false) != null) begin() else finish()
+    }
+
+    private fun tryAnother(t: MusicItem, failed: MusicStream, why: String) {
+        val at = positionMs.takeIf { it > RESTART_MS } ?: 0L
+        val mine = ++ask
+        given = null
+        loading = true
+        playing = false
+        engine()?.stop()
+        background {
+            val s = runCatching { another(t, failed) }.getOrDefault(MusicStream.NONE)
+            if (mine != ask) return@background
+            if (!s.ok) {
+                loading = false
+                return@background skip(t, why)
+            }
+            if (failed.via.isNotEmpty() && s.via.isNotEmpty()) say("“${t.title}” from ${failed.via} wouldn't play: playing it from ${s.via}.")
+            ready[t.key] = s
+            startAt = at
+            begin()
         }
     }
 

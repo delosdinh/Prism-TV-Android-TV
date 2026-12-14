@@ -71,6 +71,8 @@ class NowPlayingModel(
         background {
             val found = runCatching { lyricsOf(t) }.getOrNull()
             if (player.now?.key == t.key) lyrics = found ?: LyricsFound()
+            // the next song's looked up now too (kept), so its lyrics are there as it starts
+            player.queue.peekNext()?.takeIf { it.key != t.key }?.let { n -> runCatching { lyricsOf(n) } }
         }
     }
 

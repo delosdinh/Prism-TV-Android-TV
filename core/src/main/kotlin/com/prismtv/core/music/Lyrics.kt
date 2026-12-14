@@ -17,10 +17,14 @@ import kotlinx.serialization.json.JsonPrimitive
 /**
  * Synced lyrics for Now Playing (lyrics.py, Trung: "possible to replicate the lyrics functionality?"), from LRCLIB
  * (lrclib.net, a free, open lyrics database): GET /api/get with track_name, artist_name, album_name and duration; no
- * key; a User-Agent naming the client. Lines are timed per line; word timings are not used. LRCLIB states no licence
- * for its lyrics: whether a public release shows them is the owner's decision.
+ * key; a User-Agent naming the client. Lines are timed per line; a line that also times its words (enhanced LRC,
+ * `<mm:ss.xx>` before each word) keeps those times for the fill. LRCLIB states no licence for its lyrics: whether a
+ * public release shows them is the owner's decision.
  */
-data class LyricLine(val at: Double, val words: String)
+data class LyricLine(val at: Double, val words: String, val marks: List<LyricMark> = emptyList())
+
+/** A word's start in a line: the letter it starts at in [LyricLine.words] and its time (seconds). */
+data class LyricMark(val letter: Int, val at: Double)
 
 data class LyricsFound(val lines: List<LyricLine> = emptyList(), val plain: String = "", val instrumental: Boolean = false) {
     val any: Boolean get() = lines.isNotEmpty() || plain.isNotEmpty()
@@ -29,7 +33,14 @@ data class LyricsFound(val lines: List<LyricLine> = emptyList(), val plain: Stri
 object Lrc {
     private val STAMP = Regex("\\[(\\d{1,3}):(\\d{1,2}(?:[.:]\\d{1,3})?)]")
     private val TAG = Regex("^\\[(ar|ti|al|by|length|re|ve|au|offset)\\s*:(.*)]\\s*$", RegexOption.IGNORE_CASE)
-    private val WORD_STAMP = Regex("<\\d{1,3}:\\d{1,2}(?:[.:]\\d{1,3})?>")
+    private val WORD_TIME = Regex("<(\\d{1,3}):(\\d{1,2}(?:[.:]\\d{1,3})?)>")
+
+    /** A plain line is lit over no more than this, plus [SING_PER_LETTER] a letter (seconds). */
+    const val SING_START = 0.8
+    const val SING_PER_LETTER = 0.16
+
+    /** A plain line is fully lit by this share of the time to the next line. */
+    const val SING_SHARE = 0.95
 
     /** A pause this long between lines shows the three dots, as Apple Music does. */
     const val GAP = 6.0
@@ -47,13 +58,66 @@ object Lrc {
             }
             val stamps = STAMP.findAll(raw).toList()
             if (stamps.isEmpty()) continue
-            val words = WORD_STAMP.replace(STAMP.replace(raw, "").trim(), "").trim()
+            val (words, marks) = wordTimes(STAMP.replace(raw, ""), offset)
             for (s in stamps) {
-                val at = s.groupValues[1].toInt() * 60 + s.groupValues[2].replace(':', '.').toDouble() - offset
-                out += LyricLine(maxOf(0.0, at), words)
+                val at = seconds(s.groupValues[1], s.groupValues[2]) - offset
+                out += LyricLine(maxOf(0.0, at), words, if (stamps.size == 1) marks else emptyList())
             }
         }
         return out.sortedBy { it.at }
+    }
+
+    private fun seconds(min: String, sec: String) = min.toInt() * 60 + sec.replace(':', '.').toDouble()
+
+    /** A line's words without their `<mm:ss.xx>` stamps, and where each stamped word starts (none when unstamped). */
+    private fun wordTimes(text: String, offset: Double): Pair<String, List<LyricMark>> {
+        val out = StringBuilder()
+        val marks = ArrayList<LyricMark>()
+        var from = 0
+        for (m in WORD_TIME.findAll(text)) {
+            out.append(text, from, m.range.first)
+            marks += LyricMark(out.length, maxOf(0.0, seconds(m.groupValues[1], m.groupValues[2]) - offset))
+            from = m.range.last + 1
+        }
+        out.append(text, from, text.length)
+        val raw = out.toString()
+        val lead = raw.length - raw.trimStart().length
+        val words = raw.trim()
+        return words to marks.map { it.copy(letter = (it.letter - lead).coerceIn(0, words.length)) }
+            .filter { it.letter < words.length }.distinctBy { it.letter }
+    }
+
+    /**
+     * How much of line [i] has been sung at [seconds], 0..1 of its letters: Apple Music lights a line from the left as
+     * it is sung. By its words' own times when it has them; else spread over the line's time, which ends just before
+     * the next line and is never longer than such a line would take to sing (a short line before a long pause).
+     */
+    fun sung(lines: List<LyricLine>, i: Int, seconds: Double): Double {
+        val l = lines.getOrNull(i) ?: return 0.0
+        val n = l.words.length
+        if (n == 0 || seconds <= l.at) return 0.0
+        val next = lines.getOrNull(i + 1)?.at
+        fun lasting(from: Double, letters: Int): Double {
+            val most = SING_START + letters * SING_PER_LETTER
+            return if (next != null && next > from) minOf((next - from) * SING_SHARE, most) else most
+        }
+        if (l.marks.isEmpty()) return ((seconds - l.at) / lasting(l.at, n)).coerceIn(0.0, 1.0)
+        // the words' own times: from one word's start to the next's, the last word ending as a plain line would
+        val points = ArrayList<LyricMark>()
+        if (l.marks[0].letter > 0) points += LyricMark(0, l.at)
+        points += l.marks
+        val last = points.last()
+        points += LyricMark(n, last.at + lasting(last.at, n - last.letter))
+        if (seconds <= points[0].at) return 0.0
+        for (k in 0 until points.size - 1) {
+            val a = points[k]
+            val b = points[k + 1]
+            if (seconds < b.at) {
+                val part = if (b.at > a.at) (seconds - a.at) / (b.at - a.at) else 1.0
+                return ((a.letter + part * (b.letter - a.letter)) / n).coerceIn(0.0, 1.0)
+            }
+        }
+        return 1.0
     }
 
     /** Apple's three dots: before a first line that comes late, and in every long pause. */
@@ -105,14 +169,24 @@ class Lyrics(private val http: Http, private val cache: Cache, private val versi
     }
 
     private fun text(f: LyricsFound) = JsonObject(mapOf(
-        "lines" to JsonArray(f.lines.map { JsonArray(listOf(JsonPrimitive(it.at), JsonPrimitive(it.words))) }),
+        "lines" to JsonArray(f.lines.map { l ->
+            JsonArray(listOf(JsonPrimitive(l.at), JsonPrimitive(l.words)) + l.marks.flatMap { listOf(JsonPrimitive(it.letter), JsonPrimitive(it.at)) })
+        }),
         "plain" to JsonPrimitive(f.plain), "instrumental" to JsonPrimitive(f.instrumental),
     )).toString()
 
     private fun of(text: String): LyricsFound {
         val o = parseJson(text) as? JsonObject
         return LyricsFound(
-            o("lines").arr.mapNotNull { (it as? JsonArray)?.let { p -> LyricLine(p.getOrNull(0).double ?: 0.0, p.getOrNull(1).str) } },
+            o("lines").arr.mapNotNull {
+                (it as? JsonArray)?.let { p ->
+                    val marks = p.drop(2).chunked(2).mapNotNull { m ->
+                        val letter = m.getOrNull(0).double ?: return@mapNotNull null
+                        LyricMark(letter.toInt(), m.getOrNull(1).double ?: return@mapNotNull null)
+                    }
+                    LyricLine(p.getOrNull(0).double ?: 0.0, p.getOrNull(1).str, marks)
+                }
+            },
             o("plain").str, o("instrumental").bool == true,
         )
     }

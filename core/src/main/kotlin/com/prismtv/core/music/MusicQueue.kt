@@ -130,6 +130,9 @@ class MusicQueue(private val random: java.util.Random = java.util.Random()) {
 interface MusicEngine {
     /** Plays [url] from its start; [title], [artist] and [art] for the box's own media controls. */
     fun play(url: String, headers: Map<String, String>, title: String, artist: String, art: String)
+
+    /** Plays [s]: its link with its headers, told what kind of link it is ([MusicStream.kind]: a playlist of parts or a file). */
+    fun play(s: MusicStream, title: String, artist: String, art: String) = play(s.url, s.headers, title, artist, art)
     fun pause()
     fun resume()
     fun seekTo(ms: Long)
