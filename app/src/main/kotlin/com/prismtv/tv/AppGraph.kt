@@ -103,6 +103,12 @@ interface Platform : ControlCentreModel.Asks {
     /** This app's own lines in the box's log (Android lets an app read only its own); blocking. Null when unreadable. */
     fun appLog(): String? = null
 
+    /** The crash of the run before (its kinds and places, no messages), once; null when there was none. */
+    fun takeCrash(): String? = null
+
+    /** The crash and the trouble got over that were written down last (for the shared log). */
+    fun keptNotes(): String = ""
+
     /** The version installed (Settings › System › Check for updates shows it). */
     val versionName: String
 
@@ -1615,7 +1621,7 @@ class AppGraph(
     val music = com.prismtv.tv.music.MusicPages(
         hubOf = { if (sampleMusic) sampleHub else musicHub },
         lyrics = web?.let { com.prismtv.core.music.Lyrics(it.http, it.cache, platform.versionName) },
-        engine = { if (sampleMusic) silentEngine else platform.musicEngine },
+        engine = { if (sampleMusic && com.prismtv.core.music.SampleMusic.realUrl == null) silentEngine else platform.musicEngine },
         setting = { store[it] },
         setSetting = { id, v -> store[id] = v },
         pop = pop,
@@ -3022,7 +3028,16 @@ class AppGraph(
             // the add-on's question once Home is up after a start (with more than one profile), then its welcome
             if (screen == Screen.HOME && !pop.isOpen) profiles.askAtStart()
             if (screen == Screen.HOME && !pop.isOpen) welcomeAtStart()
+            // the run before ended in a crash: said once, its details in the shared log
+            runCatching { platform.takeCrash() }.getOrNull()?.let { note ->
+                show("Prism TV stopped last time (${com.prismtv.core.diag.CrashNote.headline(note)}). Settings › Help › Share the log has the details.")
+            }
         }
+    }
+
+    /** Background work failed and Prism TV got over it (written down for the shared log). */
+    fun trouble(e: Throwable) {
+        show("Something went wrong (${com.prismtv.core.diag.CrashNote.headline(com.prismtv.core.diag.CrashNote.of(e))}). Settings › Help › Share the log has the details.")
     }
 
     /** The start-up piece, once, when Prism TV opens fresh (Settings › Sounds › Start-up sound). */
@@ -3342,8 +3357,10 @@ class AppGraph(
 
     /** The app's log (Android keeps this app's own lines), masked with every private setting of this profile. */
     fun maskedLog(): String {
-        val log = runCatching { platform.appLog() }.getOrNull() ?: return "The log could not be read."
-        return com.prismtv.core.diag.LogMask.page(log, com.prismtv.core.diag.LogMask.secrets(store.values.value))
+        val notes = runCatching { platform.keptNotes() }.getOrDefault("")
+        val log = runCatching { platform.appLog() }.getOrNull() ?: return notes.ifEmpty { "The log could not be read." }
+        val page = com.prismtv.core.diag.LogMask.page(log, com.prismtv.core.diag.LogMask.secrets(store.values.value))
+        return if (notes.isEmpty()) page else "$notes\n$page"
     }
 
     private fun lookForUpdate(automatic: Boolean): Boolean {

@@ -2,6 +2,7 @@ package com.prismtv.tv
 
 import android.app.Application
 import android.content.Context
+import com.prismtv.core.diag.CrashNote
 import com.prismtv.core.net.DiskCache
 import com.prismtv.core.net.LayeredCache
 import com.prismtv.core.net.MemoryCache
@@ -40,10 +41,35 @@ class PrismTvApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // a crash is written down (its kinds and places, never its messages) for the next start and the shared log
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { t, e ->
+            runCatching { File(filesDir, CRASH_NEW).writeText(CrashNote.of(e) + "(thread ${t.name}, version ${BuildConfig.VERSION_NAME})\n") }
+            before?.uncaughtException(t, e)
+        }
         profiles = ProfileBook(com.prismtv.tv.profiles.PrefsShelf(this))
         load(profiles.activeId)
         pictures = WebPictures(this)
         sounds.hashCode()  // loaded now, so the first move is heard
+    }
+
+    /** The crash of the run before, once (it is then kept as the last one for the shared log); null when none. */
+    fun takeCrash(): String? = runCatching {
+        val f = File(filesDir, CRASH_NEW)
+        if (!f.isFile) return@runCatching null
+        val text = f.readText()
+        f.renameTo(File(filesDir, CRASH_KEPT))
+        text
+    }.getOrNull()
+
+    /** The last crash written down (shown or not), and the last trouble in background work Prism TV got over. */
+    fun keptNotes(): String = listOf(CRASH_NEW to "Last crash", CRASH_KEPT to "Last crash", TROUBLE to "Last trouble got over")
+        .mapNotNull { (name, title) -> File(filesDir, name).takeIf { it.isFile }?.let { "$title (${java.util.Date(it.lastModified())}):\n${it.readText()}" } }
+        .joinToString("\n")
+
+    /** Background work that failed and was got over: written down as a crash is. */
+    fun noteTrouble(e: Throwable) {
+        runCatching { File(filesDir, TROUBLE).writeText(CrashNote.of(e) + "(version ${BuildConfig.VERSION_NAME})\n") }
     }
 
     /** Profile [id] is the one in use from now: its settings and answers (the page then opens again on them). */
@@ -60,6 +86,10 @@ class PrismTvApp : Application() {
         thread(name = "tidy", isDaemon = true) { runCatching { answers.tidy(System.currentTimeMillis(), 7L * 24 * 3_600_000, 40L * 1024 * 1024) } }
     }
 }
+
+private const val CRASH_NEW = "crash-new.txt"
+private const val CRASH_KEPT = "crash-last.txt"
+private const val TROUBLE = "trouble-last.txt"
 
 /**
  * The settings in SharedPreferences, as text (the Kodi add-on's ids and values, so a backup reads the same on

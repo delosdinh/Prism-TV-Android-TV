@@ -560,6 +560,16 @@ shot "music-saver"
 fresh --es prism.action music --es prism.page saver-photos
 sleep 5
 shot "music-saver-photos"
+# real music through the box's own player and its media session: the made-up songs play a public test file (CI had
+# only ever played silence, and the Shield stopped when music played, 14 Dec 2026). Whether the app lived, the crash
+# buffer, and the media session as Android sees it.
+fresh --es prism.action music --es prism.page nowplaying --es prism.musicurl "https://storage.googleapis.com/exoplayer-test-media-0/play.mp3"
+sleep 10
+shot "music-real"
+if adb shell pidof "$PKG" >/dev/null 2>&1; then echo "MUSIC ALIVE" > "$OUT/music-real.txt"; else echo "MUSIC DIED" > "$OUT/music-real.txt"; fi
+timeout 20 adb logcat -d -b crash >> "$OUT/music-real.txt" 2>&1 || true
+timeout 20 adb shell dumpsys media_session 2>/dev/null | grep -i -A6 "$PKG" | head -40 >> "$OUT/music-real.txt" || true
+timeout 20 adb logcat -d -s PrismTV:V ExoPlayerImpl:V MediaSessionService:V AndroidRuntime:E | tail -60 >> "$OUT/music-real.txt" 2>&1 || true
 # The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
 fresh --es prism.sample on --es prism.action sources
 sleep 1.5

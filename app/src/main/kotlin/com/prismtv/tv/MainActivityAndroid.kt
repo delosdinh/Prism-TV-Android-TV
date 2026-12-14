@@ -82,7 +82,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         hideSystemBars()
         val app = application as PrismTvApp
-        graph = AppGraph(app.store, AndroidPlatform(), web = app.web, background = { f -> lifecycleScope.launch { f() } }, nuvioKey = Nuvio.PUBLISHED_KEY)
+        // background work that fails is written down and said, not let take the app down with it
+        val guard = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+            app.noteTrouble(e)
+            Log.w("PrismTV", "background work failed: ${e.javaClass.name}")
+            if (::graph.isInitialized) graph.trouble(e)
+        }
+        graph = AppGraph(app.store, AndroidPlatform(), web = app.web, background = { f -> lifecycleScope.launch(guard) { f() } }, nuvioKey = Nuvio.PUBLISHED_KEY)
         // the box's media keys and Android's controls: next and previous go to Prism TV's queue
         com.prismtv.tv.music.MusicPlayback.onNext = { graph.music.player.next() }
         com.prismtv.tv.music.MusicPlayback.onPrevious = { graph.music.player.previous() }
@@ -281,6 +287,8 @@ class MainActivity : ComponentActivity() {
                 val value = extras.getString(key) ?: return@forEach
                 if (id == "settings_bg") graph.store.setSettingsBackground(value) else graph.store[id] = value
             }
+            // prism.musicurl: the made-up songs play this sound file through the box's own player (CI)
+            extras.getString("prism.musicurl")?.let { com.prismtv.core.music.SampleMusic.realUrl = it.ifEmpty { null } }
             // prism.sample: Home's made-up titles (CI has no TMDb key)
             if (extras.containsKey("prism.sample")) graph.sampleTitles = extras.getString("prism.sample") != "off"
             graph.settingsChanged()
@@ -440,6 +448,8 @@ class MainActivity : ComponentActivity() {
 
         // Android hands an app only its own lines of the log (no permission needed): those still in the box's buffer,
         // this run's and the runs before it
+        override fun takeCrash(): String? = (application as PrismTvApp).takeCrash()
+        override fun keptNotes(): String = (application as PrismTvApp).keptNotes()
         override fun appLog(): String? = runCatching {
             val p = ProcessBuilder("logcat", "-d", "-v", "threadtime").redirectErrorStream(true).start()
             val text = p.inputStream.bufferedReader().use { it.readText() }

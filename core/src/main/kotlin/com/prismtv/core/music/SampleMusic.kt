@@ -59,7 +59,10 @@ object SampleMusic : MusicSource {
         return ArtistPage((0 until 8).map { song(r + it * 8, r) }, listOf(album(r), album(r + 8)))
     }
 
-    override fun stream(track: MusicItem) = MusicStream(SilentEngine.URL, quality = track.quality, via = "Sample")
+    override fun stream(track: MusicItem) = MusicStream(realUrl ?: SilentEngine.URL, quality = track.quality, via = "Sample")
+
+    /** Debug builds (CI): a real sound file the made-up songs play instead of silence, through the box's own player. */
+    @Volatile var realUrl: String? = null
 
     /** Made-up timed lyrics: a line every four seconds. */
     fun lyrics(t: MusicItem): LyricsFound = LyricsFound(
