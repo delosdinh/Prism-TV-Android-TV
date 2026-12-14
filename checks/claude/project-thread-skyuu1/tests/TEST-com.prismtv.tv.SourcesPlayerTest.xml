@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SourcesPlayerTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:10:03.575Z" hostname="runnervm5g69j" time="0.108">
+<testsuite name="com.prismtv.tv.SourcesPlayerTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:03:25.957Z" hostname="runnervm5g69j" time="0.111">
   <properties/>
-  <testcase name="aSourceThatDoesNotPlayGoesBackToTheListOnTheNextOne" classname="com.prismtv.tv.SourcesPlayerTest" time="0.016"/>
-  <testcase name="backWhilePlayingBrowsesHomeWithTheFilmPlayingBehind" classname="com.prismtv.tv.SourcesPlayerTest" time="0.025"/>
-  <testcase name="theListShowsTheBestFirstWithTabsPerAddonAndFilters" classname="com.prismtv.tv.SourcesPlayerTest" time="0.016"/>
-  <testcase name="stoppedBehindThePagesThePageStaysAndTheSettingTurnsItOff" classname="com.prismtv.tv.SourcesPlayerTest" time="0.021"/>
-  <testcase name="playOnATitleOpensTheListAndATitleWithoutAnImdbIdSaysSo" classname="com.prismtv.tv.SourcesPlayerTest" time="0.004"/>
-  <testcase name="okPlaysTheSourceAndBackKeepsThePlace" classname="com.prismtv.tv.SourcesPlayerTest" time="0.01"/>
+  <testcase name="aSourceThatDoesNotPlayGoesBackToTheListOnTheNextOne" classname="com.prismtv.tv.SourcesPlayerTest" time="0.013"/>
+  <testcase name="backWhilePlayingBrowsesHomeWithTheFilmPlayingBehind" classname="com.prismtv.tv.SourcesPlayerTest" time="0.023"/>
+  <testcase name="theListShowsTheBestFirstWithTabsPerAddonAndFilters" classname="com.prismtv.tv.SourcesPlayerTest" time="0.011"/>
+  <testcase name="stoppedBehindThePagesThePageStaysAndTheSettingTurnsItOff" classname="com.prismtv.tv.SourcesPlayerTest" time="0.026"/>
+  <testcase name="playOnATitleOpensTheListAndATitleWithoutAnImdbIdSaysSo" classname="com.prismtv.tv.SourcesPlayerTest" time="0.003"/>
+  <testcase name="okPlaysTheSourceAndBackKeepsThePlace" classname="com.prismtv.tv.SourcesPlayerTest" time="0.016"/>
   <testcase name="tabNamesAreShortened" classname="com.prismtv.tv.SourcesPlayerTest" time="0.001"/>
-  <testcase name="theButtonRowOpensWithUpAndItsButtonsWork" classname="com.prismtv.tv.SourcesPlayerTest" time="0.015"/>
+  <testcase name="theButtonRowOpensWithUpAndItsButtonsWork" classname="com.prismtv.tv.SourcesPlayerTest" time="0.018"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

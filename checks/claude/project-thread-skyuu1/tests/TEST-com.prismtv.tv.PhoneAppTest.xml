@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PhoneAppTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:10:03.186Z" hostname="runnervm5g69j" time="0.169">
+<testsuite name="com.prismtv.tv.PhoneAppTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:03:25.572Z" hostname="runnervm5g69j" time="0.197">
   <properties/>
-  <testcase name="theControlCentresPillTurnsItOnAndOff" classname="com.prismtv.tv.PhoneAppTest" time="0.023"/>
-  <testcase name="shareTheLogShowsTheMaskedLogsCodeAndThePhoneGetsItMasked" classname="com.prismtv.tv.PhoneAppTest" time="0.052"/>
-  <testcase name="theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.tv.PhoneAppTest" time="0.037"/>
-  <testcase name="itRunsWhileShownAndTheCodePageTurnsToAccounts" classname="com.prismtv.tv.PhoneAppTest" time="0.028"/>
+  <testcase name="theControlCentresPillTurnsItOnAndOff" classname="com.prismtv.tv.PhoneAppTest" time="0.045"/>
+  <testcase name="shareTheLogShowsTheMaskedLogsCodeAndThePhoneGetsItMasked" classname="com.prismtv.tv.PhoneAppTest" time="0.049"/>
+  <testcase name="theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.tv.PhoneAppTest" time="0.055"/>
+  <testcase name="itRunsWhileShownAndTheCodePageTurnsToAccounts" classname="com.prismtv.tv.PhoneAppTest" time="0.026"/>
   <testcase name="thePhoneTypesIntoTheKeyboardButNeverReadsAPassword" classname="com.prismtv.tv.PhoneAppTest" time="0.004"/>
-  <testcase name="aBackupSavedOnThePhoneComesBackWhole" classname="com.prismtv.tv.PhoneAppTest" time="0.023"/>
+  <testcase name="aBackupSavedOnThePhoneComesBackWhole" classname="com.prismtv.tv.PhoneAppTest" time="0.018"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

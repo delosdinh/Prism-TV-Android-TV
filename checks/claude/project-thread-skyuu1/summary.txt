@@ -14,4 +14,4 @@ To honour the JVM settings for this build a single-use Daemon process will be fo
 Daemon will be stopped at the end of the build 
 --
 BUILD SUCCESSFUL in 1m 43s
-148 actionable tasks: 63 executed, 14 from cache, 71 up-to-date
+148 actionable tasks: 65 executed, 12 from cache, 71 up-to-date
