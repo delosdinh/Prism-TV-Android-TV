@@ -2,15 +2,15 @@ MUSIC ALIVE
   Media button session is com.prismtv.tv/androidx.media3.session.id. (userId=0)
   Sessions Stack - have 1 sessions:
     androidx.media3.session.id. com.prismtv.tv/androidx.media3.session.id. (userId=0)
-      ownerPid=16270, ownerUid=10080, userId=0
+      ownerPid=16402, ownerUid=10080, userId=0
       package=com.prismtv.tv
-      launchIntent=PendingIntent{5d8df67: PendingIntentRecord{6add2c com.prismtv.tv startActivity (allowlist: 1012f1b:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+      launchIntent=PendingIntent{389248d: PendingIntentRecord{c116e91 com.prismtv.tv startActivity (allowlist: 5e00eb5:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
       mediaButtonReceiver=null
       active=true
       flags=7
       rating type=0
       controllers: 5
-      state=PlaybackState {state=3, position=11573, buffered position=59271, speed=1.0, updated=1073869, actions=7340031, custom actions=[], active item id=0, error=null}
+      state=PlaybackState {state=3, position=11797, buffered position=59271, speed=1.0, updated=1242593, actions=7340031, custom actions=[], active item id=0, error=null}
 --
   uid=10080 packages=com.prismtv.tv 
 Media session config:
@@ -18,6 +18,6 @@ Media session config:
   media_session_calback_fgs_allowlist_duration_ms: [cur: 10000, def: 10000]
   media_session_callback_fgs_while_in_use_temp_allow_duration_ms: [cur: 10000, def: 10000]
 --------- beginning of main
-12-14 06:58:57.699  8733  8733 I ExoPlayerImpl: Init 3734fde [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 31]
-12-14 07:09:08.151 16270 16270 I ExoPlayerImpl: Init ea049be [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 31]
-12-14 07:09:09.307   490  1487 D MediaSessionService: Media button session is changed to com.prismtv.tv/androidx.media3.session.id. (userId=0)
+12-14 09:18:18.219  9388  9388 I ExoPlayerImpl: Init 1efb73a [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 31]
+12-14 09:29:40.936 16402 16402 I ExoPlayerImpl: Init e74371a [AndroidXMedia3/1.5.1] [generic_x86, AOSP TV on x86, Google, 31]
+12-14 09:29:42.916   492  1234 D MediaSessionService: Media button session is changed to com.prismtv.tv/androidx.media3.session.id. (userId=0)
