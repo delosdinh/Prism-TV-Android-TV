@@ -519,8 +519,11 @@ class AppGraph(
     /** Debug builds (CI's pictures, `prism.action live`): made-up channels and programmes instead of your sources. */
     var sampleLive = false
 
-    /** Your add-ons, their manifests read (once while the app runs), for their live catalogues. */
-    private fun liveAddons(): List<Addon> = runCatching { addonLinks.forStreams() }.getOrDefault(emptyList()).distinct().mapNotNull { link ->
+    /**
+     * Your add-ons, their manifests read (once while the app runs), for their live catalogues: every add-on, those
+     * switched off for sources too (the add-on's addon_links() without a purpose).
+     */
+    private fun liveAddons(): List<Addon> = runCatching { addonLinks.forRows().map { it.first } }.getOrDefault(emptyList()).distinct().mapNotNull { link ->
         synchronized(manifests) { manifests[link] }
             ?: runCatching { Addon.load(http, link) }.getOrNull()?.also { synchronized(manifests) { manifests[link] = it } }
     }
@@ -536,6 +539,7 @@ class AppGraph(
             if (sampleLive) com.prismtv.core.live.SampleLive.guide(clockMs() / 1000)
             else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { liveTv.guide() }
         },
+        why = { if (sampleLive) "" else liveTv.addonReport },
         setting = { store[it] },
         put = { k, v -> store[k] = v },
         play = { ch, now -> playLive(ch, now) },

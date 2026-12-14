@@ -187,4 +187,31 @@ class SettingsModelTest {
         val shown = SettingsModel(store, { true }, {}, actionValue = { if (it == "software_update") "Version 1.2" else null })
         assertEquals("Version 1.2", shown.valueOf(first[0].row))
     }
+
+    @Test
+    fun aNumberIsASliderMovedWithLeftAndRight() {
+        val tab = model.tabs.indexOfFirst { t -> model.entries(model.tabs.indexOf(t)).any { (it.row as? Row.Stored)?.id == "trailer_level" } }
+        check(tab >= 0)
+        goToTab(model.tabs[tab].name)
+        goToRow { it is Row.Number && it.id == "trailer_level" }
+        val row = model.focusedEntry()!!.row
+        assertEquals(0.6f, model.sliderOf(row)!!, 0.001f)
+        keys(Nav.RIGHT, Nav.RIGHT)
+        assertEquals("70", store["trailer_level"])
+        keys(Nav.LEFT)
+        assertEquals("65", store["trailer_level"])
+        // a value between steps goes back onto them; the ends hold
+        store.set("trailer_level", "63")
+        keys(Nav.RIGHT)
+        assertEquals("65", store["trailer_level"])
+        store.set("trailer_level", "63")
+        keys(Nav.LEFT)
+        assertEquals("60", store["trailer_level"])
+        store.set("trailer_level", "100")
+        keys(Nav.RIGHT)
+        assertEquals("100", store["trailer_level"])
+        // OK opens no list of numbers
+        keys(Nav.OK)
+        assertEquals(1, model.stack.size)
+    }
 }

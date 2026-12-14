@@ -124,7 +124,7 @@ fun LiveScreen(model: LiveModel, home: Backdrop?, preview: LivePreview? = null) 
         Rail(model)
         val words = if (model.loading) "Finding your channels…" else model.empty
         if (words.isNotEmpty()) PText(
-            words, 16.sp, FontWeight.Medium, p.text, Modifier.offset(300.dp, 230.dp).width(560.dp), maxLines = 4, align = TextAlign.Center,
+            words, 16.sp, FontWeight.Medium, p.text, Modifier.offset(300.dp, 230.dp).width(560.dp), maxLines = 9, align = TextAlign.Center,
         )
         Schedule(model)
     }

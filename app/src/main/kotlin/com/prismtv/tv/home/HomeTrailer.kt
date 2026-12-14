@@ -283,6 +283,8 @@ class CardTrailer(
      */
     fun tick(t: Title?, ready: Boolean, open: Boolean) {
         val key = if (open) HomeTrailer.keyOf(t).takeIf { t?.kind != Kind.EPISODE }.orEmpty() else ""
+        // the card closed: its trailer plays again the next time it opens (it played only once a run before)
+        if (!open && playingFor.isEmpty()) doneFor = foundFor.takeIf { found == null && looked }.orEmpty()
         if (playingFor.isNotEmpty()) {
             if (key != playingFor) {
                 stop()

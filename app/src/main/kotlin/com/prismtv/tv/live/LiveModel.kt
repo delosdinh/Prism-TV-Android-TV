@@ -80,6 +80,8 @@ class LiveModel(
     private val loadChannels: suspend () -> List<Channel>?,
     /** What the guides say is on (network; kept copies first), read once the channels are shown. */
     private val loadGuide: suspend () -> Guide?,
+    /** What the last read of your add-ons found, in words (said under "No live channels yet"). */
+    private val why: () -> String = { "" },
     private val setting: (String) -> String,
     private val put: (String, String) -> Unit,
     /** OK on a channel: it plays, with the programme that is on now ("" for none). */
@@ -285,7 +287,7 @@ class LiveModel(
                     return@background
                 }
                 if (got.isEmpty()) {
-                    showNothing(NO_CHANNELS)
+                    showNothing(why().takeIf { it.isNotBlank() }?.let { "$NO_CHANNELS\n\n$it" } ?: NO_CHANNELS)
                     return@background
                 }
                 val same = shown && got.map { it.id } == chans.map { it.id }

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.prismtv.core.music.CoverTint
 import com.prismtv.core.music.MusicWords
 import com.prismtv.design.components.PIcon
+import com.prismtv.design.motion.focusLean
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glyphIcon
 import com.prismtv.tv.music.AlbumModel
@@ -111,6 +112,7 @@ private fun PlayPill(focused: Boolean, modifier: Modifier) {
     val grow by animateFloatAsState(if (focused) 1.06f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "albumPlay")
     Box(
         modifier.size(115.dp, 36.dp)
+            .focusLean(focused)
             .graphicsLayer { scaleX = grow; scaleY = grow }
             .then(if (focused) Modifier.shadow(10.dp, RoundedCornerShape(50), clip = false) else Modifier)
             .clip(RoundedCornerShape(50))
@@ -132,7 +134,7 @@ internal fun MusicRound(icon: ImageVector, focused: Boolean, size: Dp, modifier:
         if (focused) Color.White else Color.White.copy(alpha = if (on) 0.25f else 0.18f), tween(120), label = "musicRoundBack",
     )
     Box(
-        modifier.size(size).graphicsLayer { scaleX = grow; scaleY = grow }
+        modifier.size(size).focusLean(focused).graphicsLayer { scaleX = grow; scaleY = grow }
             .then(if (focused) Modifier.shadow(8.dp, CircleShape, clip = false) else Modifier)
             .clip(CircleShape).background(back),
         contentAlignment = Alignment.Center,

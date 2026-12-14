@@ -14,6 +14,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.foundation.Canvas
+import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -46,6 +48,8 @@ data class RowLook(
     /** A choice in a list: the one chosen has a tick. */
     val checked: Boolean = false,
     val glyph: Glyph? = null,
+    /** A slider on the right, at this place (0..1), with [value] beside it; null for none. */
+    val slider: Float? = null,
 )
 
 /** A Settings row's size: 80 px high at 1080p, 12 px apart, rounded 24 px (the skin and the launcher agree). */
@@ -119,6 +123,11 @@ fun SettingsRowView(
         } else if (value != null) {
             PText(value, 14.sp, FontWeight.Normal, if (focused) p.focusText.copy(alpha = 0.55f) else p.textSecondary)
         }
+        val slider = row.slider
+        if (slider != null) {
+            Box(Modifier.size(12.dp, 1.dp))
+            RowSlider(slider, focused)
+        }
         if (row.checked) {
             Box(Modifier.size(8.dp, 1.dp))
             PIcon(Icons.Rounded.Check, fg, 18.dp)
@@ -137,4 +146,29 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.BottomStart) {
         PText(title, 12.sp, FontWeight.SemiBold, p.textSecondary, Modifier.padding(start = 14.dp, bottom = 7.dp))
     }
+}
+
+/**
+ * A number's slider on its row: the launcher's track (filled up to a round knob), 110 dp; in focus the row's dark
+ * words colour it and small arrows say Left and Right move it.
+ */
+@Composable
+private fun RowSlider(at: Float, focused: Boolean) {
+    val p = LocalPalette.current
+    val place by animateFloatAsState(at.coerceIn(0f, 1f), spring(dampingRatio = 1f, stiffness = 700f), label = "rowSlider")
+    val ink = if (focused) p.focusText else p.text
+    if (focused) PIcon(Icons.Rounded.ChevronLeft, ink.copy(alpha = 0.45f), 16.dp)
+    Canvas(Modifier.size(110.dp, 16.dp)) {
+        val h = 4.dp.toPx()
+        val y = (size.height - h) / 2
+        val r = androidx.compose.ui.geometry.CornerRadius(h / 2)
+        val knob = 7.dp.toPx()
+        val x = knob + (size.width - 2 * knob) * place
+        drawRoundRect(ink.copy(alpha = 0.18f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, h), r)
+        drawRoundRect(ink.copy(alpha = if (focused) 0.85f else 0.7f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(x, h), r)
+        drawCircle(Color.Black.copy(alpha = 0.18f), knob + 1.dp.toPx(), androidx.compose.ui.geometry.Offset(x, size.height / 2 + 1.dp.toPx()))
+        drawCircle(if (focused) Color.White else ink, knob, androidx.compose.ui.geometry.Offset(x, size.height / 2))
+        if (focused) drawCircle(ink.copy(alpha = 0.25f), knob, androidx.compose.ui.geometry.Offset(x, size.height / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+    }
+    if (focused) PIcon(Icons.Rounded.ChevronRight, ink.copy(alpha = 0.45f), 16.dp)
 }

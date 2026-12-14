@@ -109,11 +109,12 @@ class LiveTv(
     /** [key]'s kept copy while fresh, else [load]'s (kept for [ttlMs]), else the old copy; null when there is none. */
     private fun kept(key: String, ttlMs: Long, load: () -> String?): String? {
         val k = cache.read(key)
-        // fresh, and made after the last forget() (its making is its end less its time to keep)
-        if (k != null && k.until > now() && k.until - ttlMs >= forgotAt) return k.body
+        // fresh, and made after the last forget() (its making is its end less its time to keep); an empty list is
+        // kept only a short while (an add-on that failed to answer, or one just added, is asked again soon)
+        if (k != null && k.until > now() && k.until - minOf(ttlMs, if (k.body == EMPTY) EMPTY_TTL_MS else ttlMs) >= forgotAt) return k.body
         val fresh = runCatching { load() }.getOrNull()
         if (fresh != null) {
-            cache.write(key, Kept(fresh, now() + ttlMs))
+            cache.write(key, Kept(fresh, now() + if (fresh == EMPTY) EMPTY_TTL_MS else ttlMs))
             return fresh
         }
         return k?.body
@@ -145,32 +146,64 @@ class LiveTv(
     }
 
     /**
+     * What the last read of your add-ons found, for the Live page when it has no channels: each add-on by its name
+     * (never its link), its live TV lists and the channels they gave.
+     */
+    @Volatile var addonReport: String = ""
+        private set
+
+    /**
      * Live channels from your add-ons (iptv._stremio_channels): every live catalogue (types like tv, channel, live
-     * or events); one that needs a genre is read once per genre.
+     * or events); one that needs a genre is read once per genre. Up to [READERS] lists are asked at once (one add-on
+     * with a list per country took minutes one by one); the channels keep the add-ons' and lists' order.
      */
     private fun addonChannels(): List<Channel> {
-        val out = ArrayList<Channel>()
-        for (addon in addons()) {
-            val name = addon.manifest("name").str
+        val all = addons()
+        data class Ask(val addon: Int, val cat: com.prismtv.core.stremio.CatalogInfo, val genre: String?)
+        val asks = ArrayList<Ask>()
+        val lists = IntArray(all.size)
+        all.forEachIndexed { a, addon ->
             for (cat in addon.catalogs()) {
                 if (!Channels.isLiveType(cat.type)) continue
                 if (cat.required.isNotEmpty() && cat.required != listOf("genre")) continue
                 val genres: List<String?> = if (cat.required.isNotEmpty()) cat.options["genre"].orEmpty().take(MAX_GENRES) else listOf(null)
-                for (genre in genres) {
-                    val metas = runCatching { addon.catalog(http, cat.type, cat.id, genre = genre) }.getOrDefault(emptyList())
-                    val label = if (genre == null) cat.name else "${cat.name} · $genre"
-                    for (m in metas) {
-                        val id = m("id").str
-                        out += Channel(
-                            id = Channels.idOf(id.ifEmpty { m("name").str }), name = m("name").str, tvgId = id,
-                            logo = m("logo").str.ifEmpty { m("poster").str }, group = if (name.isEmpty()) label else "$label · $name",
-                            metaId = id, metaType = cat.type, addon = addon.base + if (addon.query.isNotEmpty()) "?${addon.query}" else "",
-                            art = m("background").str.ifEmpty { m("poster").str }, description = m("description").str.take(600),
-                        )
-                    }
-                }
+                if (genres.isNotEmpty()) lists[a]++
+                for (genre in genres) asks += Ask(a, cat, genre)
             }
         }
+        val answers = arrayOfNulls<List<JsonObject>>(asks.size)
+        if (asks.isNotEmpty()) {
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(READERS, asks.size))
+            try {
+                asks.mapIndexed { i, ask ->
+                    pool.submit { answers[i] = runCatching { all[ask.addon].catalog(http, ask.cat.type, ask.cat.id, genre = ask.genre) }.getOrNull() }
+                }.forEach { runCatching { it.get(READ_WAIT_S, java.util.concurrent.TimeUnit.SECONDS) } }
+            } finally {
+                pool.shutdownNow()
+            }
+        }
+        val out = ArrayList<Channel>()
+        val found = IntArray(all.size)
+        val failed = IntArray(all.size)
+        asks.forEachIndexed { i, ask ->
+            val metas = answers[i]
+            if (metas == null) failed[ask.addon]++
+            val addon = all[ask.addon]
+            val name = addon.manifest("name").str
+            val label = if (ask.genre == null) ask.cat.name else "${ask.cat.name} · ${ask.genre}"
+            for (m in metas.orEmpty()) {
+                val id = m("id").str
+                if (id.isEmpty() && m("name").str.isEmpty()) continue
+                found[ask.addon]++
+                out += Channel(
+                    id = Channels.idOf(id.ifEmpty { m("name").str }), name = m("name").str, tvgId = id,
+                    logo = m("logo").str.ifEmpty { m("poster").str }, group = if (name.isEmpty()) label else "$label · $name",
+                    metaId = id, metaType = ask.cat.type, addon = addon.base + if (addon.query.isNotEmpty()) "?${addon.query}" else "",
+                    art = m("background").str.ifEmpty { m("poster").str }, description = m("description").str.take(600),
+                )
+            }
+        }
+        addonReport = report(all.map { it.name }, lists.toList(), found.toList(), failed.toList())
         return out
     }
 
@@ -232,6 +265,11 @@ class LiveTv(
         val own = all.firstOrNull { (it.base + if (it.query.isNotEmpty()) "?${it.query}" else "") == ch.addon }
         val first = own?.let { runCatching { it.streams(http, ch.metaType, ch.metaId) }.getOrDefault(emptyList()) }.orEmpty()
         if (first.isNotEmpty()) return first
+        // streams carried in the channel's details (meta.streams, videos[].streams), as Stremio reads them
+        if (own != null) {
+            val inMeta = runCatching { metaStreams(own.meta(http, ch.metaType, ch.metaId), own.name) }.getOrDefault(emptyList())
+            if (inMeta.isNotEmpty()) return inMeta
+        }
         return all.filter { it !== own && it.supports("stream", ch.metaType, ch.metaId) }
             .flatMap { runCatching { it.streams(http, ch.metaType, ch.metaId) }.getOrDefault(emptyList()) }
     }
@@ -301,6 +339,41 @@ class LiveTv(
         const val RECENT = "live_recent"
 
         const val CHANNELS_TTL_MS = 6 * 3_600_000L
+        /** An empty list of channels is kept 2 minutes. */
+        const val EMPTY_TTL_MS = 2 * 60_000L
+        private const val EMPTY = "[]"
+        /** Live TV lists asked at once, and how long one may take. */
+        const val READERS = 6
+        const val READ_WAIT_S = 40L
+
+        /** The streams a meta carries itself (its own streams, then each video's). */
+        fun metaStreams(meta: JsonObject?, addonName: String): List<Stream> {
+            if (meta == null) return emptyList()
+            val raw = meta["streams"].let { (it as? JsonArray).orEmpty() } +
+                (meta["videos"] as? JsonArray).orEmpty().flatMap { v -> ((v as? JsonObject)?.get("streams") as? JsonArray).orEmpty() }
+            return raw.mapNotNull { Addon.normalise(it, addonName) }
+        }
+
+        /**
+         * What a read of the add-ons found, in words: "Read 3 add-ons. AIOStreams: 2 live TV lists, no channels
+         * (1 didn't answer). Others have no live TV lists." Names only.
+         */
+        fun report(names: List<String>, lists: List<Int>, found: List<Int>, failed: List<Int>): String {
+            if (names.isEmpty()) return "No add-ons were found (Settings › Accounts: Nuvio, Stremio or typed links)."
+            val parts = names.indices.filter { lists[it] > 0 }.map { i ->
+                val l = if (lists[i] == 1) "1 live TV list" else "${lists[i]} live TV lists"
+                val c = when (found[i]) { 0 -> "no channels"; 1 -> "1 channel"; else -> "${found[i]} channels" }
+                val f = if (failed[i] > 0) " (${failed[i]} didn't answer)" else ""
+                "${names[i].ifBlank { "An add-on" }}: $l, $c$f."
+            }
+            val head = if (names.size == 1) "Read 1 add-on." else "Read ${names.size} add-ons."
+            val rest = when {
+                parts.isEmpty() -> if (names.size == 1) "It has no live TV lists." else "None has live TV lists."
+                parts.size < names.size -> parts.joinToString(" ") + " The others have no live TV lists."
+                else -> parts.joinToString(" ")
+            }
+            return "$head $rest"
+        }
         const val GUIDE_TTL_MS = 3 * 3_600_000L
         const val GUIDE_AHEAD_H = 8L
         const val MAX_GENRES = 24

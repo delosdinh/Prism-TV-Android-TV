@@ -120,3 +120,14 @@ fun growSpec(focused: Boolean, wobble: Boolean): SpringSpec<Float> = when {
     focused -> spring(dampingRatio = 0.82f, stiffness = 520f)
     else -> spring(dampingRatio = 1f, stiffness = 620f)
 }
+
+/**
+ * The launcher's lean for a button-sized thing (a pill, a round button, a tab): toward the move as it takes the focus,
+ * a bump at an edge; off with Focus tilt off or in Lite. Put it before the grow's graphicsLayer.
+ */
+@Composable
+fun Modifier.focusLean(focused: Boolean, shift: Float = 4f, tilt: Float = 6f, bump: Float = 5f): Modifier {
+    val look = com.prismtv.design.theme.LocalLook.current
+    val w = rememberWobble(focused, look.focusSway && !look.lite)
+    return this.wobble(w, shift, tilt, bump)
+}

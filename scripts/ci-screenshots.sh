@@ -320,6 +320,20 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "30" ]; then
   timeout 30 adb shell am start -n "$ACT" --es prism.keys back >/dev/null 2>&1
   wait "$REC"
   timeout 60 adb pull /sdcard/stage.mp4 "$OUT/stage-motion.mp4" >/dev/null 2>&1 && echo "stage-motion.mp4" || echo "stage-motion: no recording"
+  # Home's cards in motion (his word of 14 Dec 2026: "the wobble or tilt is still not present"): Right, Right, Down,
+  # Right on the rows, each a second and a bit apart, for the frames of the launcher's lean and grow
+  fresh --es prism.sample on --es prism.action home
+  again --es prism.keys down
+  again --es prism.keys down
+  timeout 30 adb shell screenrecord --size 1280x720 --bit-rate 6000000 --time-limit 8 /sdcard/focus.mp4 &
+  REC=$!
+  sleep 1
+  for k in right right down right; do
+    timeout 30 adb shell am start -n "$ACT" --es prism.keys "$k" >/dev/null 2>&1
+    sleep 1.3
+  done
+  wait "$REC"
+  timeout 60 adb pull /sdcard/focus.mp4 "$OUT/focus-motion.mp4" >/dev/null 2>&1 && echo "focus-motion.mp4" || echo "focus-motion: no recording"
 fi
 # OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
 for look in dark:dark light:light; do

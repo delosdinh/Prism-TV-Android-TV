@@ -154,7 +154,7 @@ private fun viewOf(model: SettingsModel): View {
                 lines = buildList {
                     entries.forEachIndexed { i, e ->
                         if (e.headed && e.group.label.isNotBlank()) add(Line.Head(e.group.label))
-                        add(Line.Item(RowLook(e.row.key ?: "row$i", e.row.label, model.valueOf(e.row), model.toggleOf(e.row), model.opensPage(e.row), glyph = model.glyphOf(e)), i))
+                        add(Line.Item(RowLook(e.row.key ?: "row$i", e.row.label, model.valueOf(e.row), model.toggleOf(e.row), model.opensPage(e.row), glyph = model.glyphOf(e), slider = model.sliderOf(e.row)), i))
                     }
                 },
                 focus = at, glyph = shown?.let { model.glyphOf(it) }, help = shown?.row?.help,

@@ -29,6 +29,9 @@ import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassLook
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.design.glass.glass
+import com.prismtv.design.motion.growSpec
+import com.prismtv.design.motion.rememberWobble
+import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.LocalLook
 
 /** The bright, neutral surface of a focused glass control and its words, per Material colour (tools/design.py GLASS focus). */
@@ -64,11 +67,16 @@ fun GlassButton(
     val look = LocalLook.current
     val f = glassFocus(look.glassLook)
     val shape = RoundedCornerShape(50)
-    val grow by animateFloatAsState(if (focused) 1.06f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "button")
+    // the launcher's grow and shrink, and its lean toward the move (his word of 14 Dec 2026: "grow and shrink focus
+    // and tilt" everywhere)
+    val sway = look.focusSway && !look.lite
+    val grow by animateFloatAsState(if (focused) 1.06f else 1f, growSpec(focused, sway), label = "button")
+    val w = rememberWobble(focused, sway)
     val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "lit")
     val ink = if (focused) f.text else glassText()
     Box(
         modifier
+            .wobble(w, shift = 4f, tilt = 6f, bump = 5f)
             .graphicsLayer { scaleX = grow; scaleY = grow }
             .height(height)
             .then(

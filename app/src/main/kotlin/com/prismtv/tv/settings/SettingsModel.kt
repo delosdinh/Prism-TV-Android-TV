@@ -167,6 +167,27 @@ class SettingsModel(
 
     fun toggleOf(row: Row): Boolean? = (row as? Row.Toggle)?.let { value(it.id) == "true" }
 
+    /**
+     * A number's place on its slider, 0..1 (his word of 14 Dec 2026: "Some settings like trailer sound should be a
+     * slider"; Kodi draws these as sliders): Left and Right move it a step while the row has the focus.
+     */
+    fun sliderOf(row: Row): Float? = (row as? Row.Number)?.let { n ->
+        if (n.max <= n.min) null else ((value(n.id).toIntOrNull() ?: n.default) - n.min).toFloat() / (n.max - n.min)
+    }
+
+    /** Moves a number one step ([way] -1 or 1), kept on its steps and inside its ends; false at an end. */
+    private fun nudge(n: Row.Number, way: Int): Boolean {
+        val step = n.step.coerceAtLeast(1)
+        val now = value(n.id).toIntOrNull() ?: n.default
+        // back on its steps first (a value kept from another edition can fall between them)
+        val onStep = n.min + ((now - n.min).coerceAtLeast(0) / step) * step
+        val next = if (way > 0) (if (onStep < now) onStep + step else now + step) else (if (onStep < now) onStep else now - step)
+        val kept = next.coerceIn(n.min, n.max)
+        if (kept == now) return false
+        store.set(n.id, kept.toString())
+        return true
+    }
+
     fun opensPage(row: Row): Boolean = row is Row.SwitchMenu || row is Row.SubMenu ||
         (row is Row.Action && row.label.endsWith("…"))
 
@@ -204,6 +225,7 @@ class SettingsModel(
             Nav.UP -> rowAt[tab] = (at - 1 + list.size) % list.size
             Nav.DOWN -> rowAt[tab] = (at + 1) % list.size
             Nav.OK -> activate(list[at].row)
+            Nav.LEFT, Nav.RIGHT -> (list[at].row as? Row.Number)?.let { nudge(it, if (k == Nav.RIGHT) 1 else -1) }
             Nav.BACK -> onSections = true
             else -> Unit
         }
@@ -228,10 +250,7 @@ class SettingsModel(
         when (row) {
             is Row.Toggle -> store.set(row.id, value(row.id) != "true")
             is Row.Pick -> push(Page.Choices(row.id, row.label, row.choices), row.choices.indexOfFirst { it.value == value(row.id) }.coerceAtLeast(0))
-            is Row.Number -> {
-                val values = (row.min..row.max step row.step.coerceAtLeast(1)).map { Choice(it.toString(), it.toString()) }
-                push(Page.Choices(row.id, row.label, values), values.indexOfFirst { it.value == value(row.id) }.coerceAtLeast(0))
-            }
+            is Row.Number -> show("Left and Right move the slider.")
             is Row.Text -> show("Typing comes with Prism TV’s keyboard, in a later step.")
             is Row.SwitchMenu -> push(Page.Switches(row.menu))
             is Row.SubMenu -> push(Page.Sub(row.menu))

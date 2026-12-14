@@ -265,7 +265,7 @@ internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modif
                     this.shape = shape
                     clip = false
                 }
-                .then(if (focused && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), shape) else Modifier)
+                .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), shape) else Modifier)
                 .clip(shape)
                 .background(Color(0xFF262A35))
                 .drawWithContent {

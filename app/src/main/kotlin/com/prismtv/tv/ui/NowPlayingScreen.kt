@@ -54,6 +54,7 @@ import com.prismtv.core.music.MusicHub
 import com.prismtv.core.music.MusicQueue
 import com.prismtv.core.music.MusicWords
 import com.prismtv.design.components.PIcon
+import com.prismtv.design.motion.focusLean
 import com.prismtv.design.components.PText
 import com.prismtv.tv.music.NowPlayingModel
 import com.prismtv.tv.music.NowPlayingModel.Focus
@@ -135,7 +136,7 @@ private fun Transport(icon: ImageVector, focused: Boolean, centre: Dp, glyph: Dp
     val grow by animateFloatAsState(if (focused) 1.06f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "npTransport")
     val back by animateColorAsState(if (focused) Color.White.copy(alpha = 0.9f) else Color.Transparent, tween(120), label = "npTransportBack")
     Box(
-        Modifier.offset(centre - 30.dp, 280.dp).size(60.dp).graphicsLayer { scaleX = grow; scaleY = grow }.clip(CircleShape).background(back),
+        Modifier.offset(centre - 30.dp, 280.dp).size(60.dp).focusLean(focused).graphicsLayer { scaleX = grow; scaleY = grow }.clip(CircleShape).background(back),
         contentAlignment = Alignment.Center,
     ) {
         PIcon(icon, if (focused) INK else Color.White, glyph)
@@ -225,7 +226,7 @@ private fun Toggle(icon: ImageVector, on: Boolean, focused: Boolean, i: Int) {
         else -> Color.White.copy(alpha = 0.15f)
     }
     Box(
-        Modifier.offset(X0 + 150.dp * i, 176.dp).size(140.dp, 42.dp).graphicsLayer { scaleX = grow; scaleY = grow }
+        Modifier.offset(X0 + 150.dp * i, 176.dp).size(140.dp, 42.dp).focusLean(focused).graphicsLayer { scaleX = grow; scaleY = grow }
             .clip(RoundedCornerShape(50)).background(back),
         contentAlignment = Alignment.Center,
     ) {

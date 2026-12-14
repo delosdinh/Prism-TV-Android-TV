@@ -52,6 +52,7 @@ import com.prismtv.design.components.glassFocus
 import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.rememberBackdrop
 import com.prismtv.design.theme.AppleBlue
+import com.prismtv.design.motion.focusLean
 import com.prismtv.design.motion.growSpec
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.tv.folder.FolderModel
@@ -133,9 +134,10 @@ private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
             val face = rememberPicture(p.poster.takeIf { it.isNotEmpty() }, 240)
             Column(Modifier.offset(x = step * i).width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
-                    Modifier.graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 18.dp.toPx() else 0f; shape = CircleShape; clip = true }
+                    Modifier.focusLean(focused, shift = 9f, tilt = 9f, bump = 11f)
+                        .graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 18.dp.toPx() else 0f; shape = CircleShape; clip = true }
                         .size(90.dp).background(Color(0xFF1A2233))
-                        .then(if (focused) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier),
+                        .then(if (focused && LocalLook.current.cardRing) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (face != null) {

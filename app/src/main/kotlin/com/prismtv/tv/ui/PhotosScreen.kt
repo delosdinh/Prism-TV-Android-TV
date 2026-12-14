@@ -138,7 +138,7 @@ private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
                 scaleX = grow
                 scaleY = grow
             }
-            .then(if (focused) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), round) else Modifier)
+            .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), round) else Modifier)
             .clip(round).background(TILE),
     ) {
         SamplePicture(p.thumb, Modifier.fillMaxSize()) {

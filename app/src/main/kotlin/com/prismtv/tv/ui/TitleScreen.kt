@@ -68,6 +68,7 @@ import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.Titles
 import com.prismtv.core.looks.MaterialDesign
+import com.prismtv.core.looks.ModuleFocus
 import com.prismtv.design.components.GlassButton
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
@@ -80,6 +81,7 @@ import com.prismtv.design.motion.rememberWobble
 import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.AppleBlue
 import com.prismtv.design.theme.LocalLook
+import com.prismtv.design.theme.color
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.pictures.rememberPicture
 import com.prismtv.tv.title.TitleButton
@@ -464,7 +466,7 @@ private fun Part(model: TitleModel, t: Title, p: TitlePart) {
         TitlePart.EPISODES -> Episodes(model, lit)
         TitlePart.CAST -> People(t.cast + t.crew, model.at(p), model.first(p), lit)
         TitlePart.MORE -> CardRow("More Like This", t.recommendations, Shape.POSTER, model.at(p), model.first(p), lit)
-        TitlePart.FACTS -> Facts(t.facts)
+        TitlePart.FACTS -> Facts(t.facts, lit)
         TitlePart.BUTTONS -> Unit
     }
 }
@@ -479,8 +481,13 @@ private fun Seasons(model: TitleModel, t: Title, lit: Boolean) {
         t.seasonList.forEachIndexed { i, s ->
             val focused = lit && i == model.at(TitlePart.SEASONS)
             val shown = s.number == model.season
+            // the launcher's grow, shrink and lean, as every focused thing (his word of 14 Dec 2026)
+            val sway = LocalLook.current.let { it.focusSway && !it.lite }
+            val grow by animateFloatAsState(if (focused) 1.08f else 1f, growSpec(focused, sway), label = "seasonTab")
+            val w = rememberWobble(focused, sway)
             Box(
-                Modifier.offset(x = step * i).size(102.dp, 28.dp).clip(RoundedCornerShape(50))
+                Modifier.offset(x = step * i).wobble(w, shift = 4f, tilt = 6f, bump = 5f).graphicsLayer { scaleX = grow; scaleY = grow }
+                    .size(102.dp, 28.dp).clip(RoundedCornerShape(50))
                     .then(if (focused) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom))) else if (shown) Modifier.background(Color.White.copy(alpha = 0.14f)) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
@@ -565,7 +572,7 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
                     shape = EP_ROUND
                     clip = false
                 }
-                .then(if (focused && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), EP_ROUND) else Modifier)
+                .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), EP_ROUND) else Modifier)
                 .clip(EP_ROUND)
                 .background(Color(0xFF1A2233))
                 .drawWithContent {
@@ -662,10 +669,16 @@ private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
 
 /** The facts, three to a line: what each is, and its value. */
 @Composable
-private fun Facts(facts: List<Pair<String, String>>) {
+private fun Facts(facts: List<Pair<String, String>>, lit: Boolean) {
     // the add-on's Information (prismtv-title.xml group 601): up to eight, four across 215 dp apart in two lines,
     // 41 and 87 dp down, each 200 dp wide on one line (three across ran into Cast & Crew with seven facts)
-    Box(Modifier.fillMaxWidth().padding(start = X)) {
+    val look = LocalLook.current
+    val w = rememberWobble(lit, look.focusSway && !look.lite)
+    Box(Modifier.fillMaxWidth().padding(start = X).wobble(w, shift = 5f, tilt = 1.5f, bump = 6f)) {
+        // in focus the facts lie on the skin's module plate (button 600: 1760x210 px from 15 dp left of the heading,
+        // 24 dp down, 30 px corners), the look's own smoky glass, Light too (his ask: focus not obvious enough)
+        val shown by animateFloatAsState(if (lit) 1f else 0f, tween(if (lit) 160 else 120), label = "facts")
+        if (shown > 0f) ModulePlate(Modifier.offset(x = (-15).dp, y = 24.dp).size(880.dp, 105.dp).graphicsLayer { alpha = shown })
         PText("Information", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), shadow = true)
         facts.take(8).forEachIndexed { i, (what, value) ->
             Column(Modifier.offset(x = 5.dp + 215.dp * (i % 4), y = 41.dp + 46.dp * (i / 4)).width(200.dp)) {
@@ -673,6 +686,30 @@ private fun Facts(facts: List<Pair<String, String>>) {
                 PText(value, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 1, shadow = true)
             }
         }
+    }
+}
+
+/** The skin's module plate: the look's 'float' glass with its lighter top and a thin rim (core ModuleFocus). */
+@Composable
+private fun ModulePlate(modifier: Modifier) {
+    val look = LocalLook.current
+    val fill = ModuleFocus.fill(look.glassLook, look.material).color()
+    val sheen = ModuleFocus.sheen(look.glassLook)
+    Canvas(modifier) {
+        val r = CornerRadius(ModuleFocus.CORNER_DP.dp.toPx())
+        drawRoundRect(fill, cornerRadius = r)
+        drawRoundRect(
+            Brush.verticalGradient(0f to Color.White.copy(alpha = sheen), 0.55f to Color.Transparent),
+            cornerRadius = r,
+        )
+        val w = 1.dp.toPx()
+        drawRoundRect(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = ModuleFocus.RIM_TOP), Color.White.copy(alpha = ModuleFocus.RIM_BOTTOM))),
+            topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+            size = Size(size.width - w, size.height - w),
+            cornerRadius = CornerRadius(r.x - w / 2),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+        )
     }
 }
 

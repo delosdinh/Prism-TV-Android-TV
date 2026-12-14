@@ -178,4 +178,27 @@ class HomeTrailerTest {
         step(5_000, other, ready = true)
         assertNull(video.url)
     }
+
+    @Test
+    fun aCardsTrailerPlaysAgainWhenTheCardOpensAgain() {
+        val card = CardTrailer(store, video, find = { _, done -> done("https://trailers.invalid/again.mp4") }, now = { clock })
+        fun step(ms: Long, ready: Boolean, open: Boolean) {
+            var left = ms
+            while (left > 0) {
+                clock += 250
+                left -= 250
+                card.tick(film, ready, open)
+            }
+        }
+        step(2_500, ready = true, open = true)
+        assertTrue(card.playing)
+        // Back: the card closes and its trailer stops
+        step(250, ready = false, open = false)
+        assertFalse(card.playing)
+        step(1_000, ready = false, open = false)
+        // the same title's card again: its trailer plays again
+        step(2_500, ready = true, open = true)
+        assertTrue(card.playing)
+        assertEquals("https://trailers.invalid/again.mp4", video.url)
+    }
 }

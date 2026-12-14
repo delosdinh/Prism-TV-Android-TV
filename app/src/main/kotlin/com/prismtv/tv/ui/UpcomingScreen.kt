@@ -115,7 +115,7 @@ private fun Slot(c: UpcomingCard, focused: Boolean, modifier: Modifier) {
                     shape = round
                     clip = false
                 }
-                .then(if (focused && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), round) else Modifier)
+                .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), round) else Modifier)
                 .clip(round)
                 .background(Color(0xFF262A35))
                 .drawWithContent {

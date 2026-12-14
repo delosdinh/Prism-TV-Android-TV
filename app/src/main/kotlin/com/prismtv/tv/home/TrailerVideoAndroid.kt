@@ -26,6 +26,9 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  * it stops, drawn on a TextureView so the page's shades and rows lie over it in order. Trailers are SDR films from
  * IMDb: a TextureView is fine for them (the film's player keeps its SurfaceView for HDR and Dolby Vision).
  */
+/** How long after a trailer stops its player is let go (the card's shrink takes 520 ms). */
+private const val RELEASE_AFTER_MS = 900L
+
 @OptIn(UnstableApi::class)
 class ExoTrailerVideo(private val context: Context) : TrailerVideo {
     private var player: ExoPlayer? by mutableStateOf(null)
@@ -104,8 +107,14 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
         val p = player ?: return
         player = null
         view?.keepScreenOn = false
-        p.release()
+        // let go once the page's motion is over: a player's release waits for its decoders and its sound (a fifth of a
+        // second and more on the Shield), and Back from a card's trailer lost the card's whole shrink to that wait
+        p.volume = 0f
+        p.playWhenReady = false
+        main.postDelayed({ p.release() }, RELEASE_AFTER_MS)
     }
+
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     override val positionMs: Long
         get() {
