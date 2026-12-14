@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.live.LiveTvTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:08:36.112Z" hostname="runnervm5g69j" time="0.03">
+<testsuite name="com.prismtv.core.live.LiveTvTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:03:53.395Z" hostname="runnervm5g69j" time="0.058">
   <properties/>
-  <testcase name="aGuideIsReadAsItComesPlainOrGzippedInItsWindow" classname="com.prismtv.core.live.LiveTvTest" time="0.011"/>
-  <testcase name="channelsComeFromEveryLinkAndTheXtreamLoginAndAreKept" classname="com.prismtv.core.live.LiveTvTest" time="0.012"/>
+  <testcase name="aGuideIsReadAsItComesPlainOrGzippedInItsWindow" classname="com.prismtv.core.live.LiveTvTest" time="0.022"/>
+  <testcase name="channelsComeFromEveryLinkAndTheXtreamLoginAndAreKept" classname="com.prismtv.core.live.LiveTvTest" time="0.029"/>
   <testcase name="theGuideMatchesLooselyAndKeepsOneLane" classname="com.prismtv.core.live.LiveTvTest" time="0.003"/>
   <testcase name="keptCopiesRoundTrip" classname="com.prismtv.core.live.LiveTvTest" time="0.003"/>
   <testcase name="aPlaylistGivesNamesGroupsHeadersAndTheGuidesItNames" classname="com.prismtv.core.live.LiveTvTest" time="0.001"/>

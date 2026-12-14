@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.weather.WeatherPageTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T01:08:37.421Z" hostname="runnervm5g69j" time="0.013">
+<testsuite name="com.prismtv.core.weather.WeatherPageTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T02:03:54.937Z" hostname="runnervm5g69j" time="0.017">
   <properties/>
   <testcase name="theWholeForecastIsReadFromOpenMeteo" classname="com.prismtv.core.weather.WeatherPageTest" time="0.006"/>
-  <testcase name="timesAreTheBoxsTwelveOrTwentyFourHours" classname="com.prismtv.core.weather.WeatherPageTest" time="0.0"/>
+  <testcase name="timesAreTheBoxsTwelveOrTwentyFourHours" classname="com.prismtv.core.weather.WeatherPageTest" time="0.003"/>
   <testcase name="eachDaysBarIsSetAgainstTheWeeksCoolestAndWarmest" classname="com.prismtv.core.weather.WeatherPageTest" time="0.001"/>
-  <testcase name="theHighlightsSayNowTodayTheWindAndTheNextDays" classname="com.prismtv.core.weather.WeatherPageTest" time="0.006"/>
+  <testcase name="theHighlightsSayNowTodayTheWindAndTheNextDays" classname="com.prismtv.core.weather.WeatherPageTest" time="0.007"/>
   <testcase name="theTilesWordsAreTheAddOns" classname="com.prismtv.core.weather.WeatherPageTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
