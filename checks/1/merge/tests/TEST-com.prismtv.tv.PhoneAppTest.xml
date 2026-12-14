@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.PhoneAppTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:42:48.449Z" hostname="runnervm5g69j" time="0.135">
+  <properties/>
+  <testcase name="theControlCentresPillTurnsItOnAndOff" classname="com.prismtv.tv.PhoneAppTest" time="0.023"/>
+  <testcase name="shareTheLogShowsTheMaskedLogsCodeAndThePhoneGetsItMasked" classname="com.prismtv.tv.PhoneAppTest" time="0.051"/>
+  <testcase name="theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.tv.PhoneAppTest" time="0.034"/>
+  <testcase name="itRunsWhileShownAndTheCodePageTurnsToAccounts" classname="com.prismtv.tv.PhoneAppTest" time="0.008"/>
+  <testcase name="thePhoneTypesIntoTheKeyboardButNeverReadsAPassword" classname="com.prismtv.tv.PhoneAppTest" time="0.003"/>
+  <testcase name="aBackupSavedOnThePhoneComesBackWhole" classname="com.prismtv.tv.PhoneAppTest" time="0.015"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
