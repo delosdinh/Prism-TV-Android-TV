@@ -70,6 +70,14 @@ class MainActivity : ComponentActivity() {
 
     /** Home's trailer player (its own small ExoPlayer, made when a trailer starts). */
     private val trailerVideo by lazy { com.prismtv.tv.home.ExoTrailerVideo(this) }
+
+    /** How smoothly the screen follows each arrow press (Settings › System › Help and diagnostics › Diagnostics). */
+    private val smooth = com.prismtv.core.diag.Smoothness()
+    @Volatile private var vsyncNs = 16_666_667L
+    private var frameThread: android.os.HandlerThread? = null
+    private val frameWatch = android.view.Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+        smooth.frame(metrics.getMetric(android.view.FrameMetrics.VSYNC_TIMESTAMP), vsyncNs)
+    }
     private val previewVideo by lazy { com.prismtv.tv.home.ExoTrailerVideo(this) }
 
     /** The music player (the app's one, which plays on in the background). */
@@ -81,6 +89,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideSystemBars()
+        // the frames drawn, on their own thread, for Diagnostics' smoothness line
+        runCatching {
+            val t = android.os.HandlerThread("prism-frames").also { it.start() }
+            frameThread = t
+            window.addOnFrameMetricsAvailableListener(frameWatch, android.os.Handler(t.looper))
+        }
         val app = application as PrismTvApp
         // background work that fails is written down and said, not let take the app down with it
         val guard = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
@@ -218,6 +232,8 @@ class MainActivity : ComponentActivity() {
         com.prismtv.tv.music.MusicPlayback.letGo()
         dictation.release()
         graph.stopSounds()
+        runCatching { window.removeOnFrameMetricsAvailableListener(frameWatch) }
+        frameThread?.quitSafely()
         exo?.release()
         exo = null
         super.onDestroy()
@@ -359,7 +375,10 @@ class MainActivity : ComponentActivity() {
                 if (k.trim().equals("hold", ignoreCase = true)) {
                     graph.onHold()
                 } else {
-                    Nav.entries.firstOrNull { it.name.equals(k.trim(), ignoreCase = true) }?.let { graph.onKey(it) }
+                    Nav.entries.firstOrNull { it.name.equals(k.trim(), ignoreCase = true) }?.let {
+                        if (it in ARROWS) pressed()
+                        graph.onKey(it)
+                    }
                 }
             }
             // prism.picture: the picture held behind Home (3: the test picture); -1 lets the Spotlight choose again
@@ -420,9 +439,30 @@ class MainActivity : ComponentActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) {
             // Back and Menu once per press; the arrows repeat while held
             if (event.repeatCount > 0 && (nav == Nav.BACK || nav == Nav.MENU || nav == Nav.OK)) return true
+            if (nav in ARROWS) pressed()
             graph.onKey(nav)
         }
         return true
+    }
+
+    /** An arrow press: the frames after it are watched, and every 20th press writes the smoothness line in the log. */
+    private fun pressed() {
+        val hz = runCatching { display?.refreshRate }.getOrNull() ?: 60f
+        if (hz > 1f) vsyncNs = (1_000_000_000.0 / hz).toLong()
+        smooth.moved(System.nanoTime())
+        val n = smooth.count()
+        if (n > 0 && n % 20 == 0 && n != loggedAt) {
+            loggedAt = n
+            smoothLine()?.let { Log.i("PrismFrames", it) }
+        }
+    }
+
+    private var loggedAt = 0
+
+    private fun smoothLine(): String? {
+        val hz = runCatching { display?.refreshRate }.getOrNull() ?: 0f
+        val scale = runCatching { Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f)
+        return smooth.line(hz, scale)
     }
 
     /** A key Prism TV moves and chooses with (arrows, OK, Back, Menu, Play/Pause). */
@@ -445,6 +485,8 @@ class MainActivity : ComponentActivity() {
     private inner class AndroidPlatform : Platform {
         override val play: Boolean = BuildConfig.PLAY
         override val h24: Boolean get() = DateFormat.is24HourFormat(this@MainActivity)
+        override fun smoothness(): String? = smoothLine()
+
         override fun noteTrouble(e: Throwable) {
             (application as PrismTvApp).noteTrouble(e)
             Log.w("PrismTV", "got over: ${e.javaClass.name}")
@@ -678,6 +720,7 @@ class MainActivity : ComponentActivity() {
         /** The launcher's long press (MainActivity.handleSelect). */
         const val LONG_PRESS_MS = 550L
         const val SET = "prism.set."
+        val ARROWS = setOf(Nav.UP, Nav.DOWN, Nav.LEFT, Nav.RIGHT)
         val LAUNCHERS = listOf("com.prismtv.launcher", "com.prismtv.launcher.play")
         const val PERMISSION = "com.prismtv.permission.ACTIONS"
         const val ACTION_POWER_MENU = "com.prismtv.launcher.action.POWER_MENU"

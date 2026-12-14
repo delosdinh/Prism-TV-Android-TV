@@ -103,6 +103,9 @@ interface Platform : ControlCentreModel.Asks {
     /** Something Prism TV got over, written down for Settings › Help › Share the log (the last one kept). */
     fun noteTrouble(e: Throwable) = Unit
 
+    /** Diagnostics' smoothness line (frames skipped as the focus moves, the screen's refresh rate); null when unknown. */
+    fun smoothness(): String? = null
+
     /** This app's own lines in the box's log (Android lets an app read only its own); blocking. Null when unreadable. */
     fun appLog(): String? = null
 
@@ -3359,7 +3362,8 @@ class AppGraph(
                     com.prismtv.core.stremio.Addon.load(accountsData.http, link)?.name
                 }
             }
-            pop.show(listOf(PopRow("Close") {}), heading = "Prism TV diagnostics", note = lines.joinToString("\n"), wide = true)
+            val all = lines + listOfNotNull(runCatching { platform.smoothness() }.getOrNull())
+            pop.show(listOf(PopRow("Close") {}), heading = "Prism TV diagnostics", note = all.joinToString("\n"), wide = true)
         }
     }
 

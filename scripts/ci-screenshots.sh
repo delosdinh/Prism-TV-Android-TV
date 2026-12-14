@@ -334,6 +334,28 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "30" ]; then
   done
   wait "$REC"
   timeout 60 adb pull /sdcard/focus.mp4 "$OUT/focus-motion.mp4" >/dev/null 2>&1 && echo "focus-motion.mp4" || echo "focus-motion: no recording"
+  # Diagnostics' smoothness line after those presses (frames skipped as the focus moved, the screen's rate)
+  again --es prism.action diagnostics
+  sleep 2
+  shot "focus-smoothness"
+  # the same moves with the box's animations slowed ten times (Developer options' Animator duration scale, which
+  # Compose follows): the lean peaks about 0.8 s after each press instead of 80 ms, so the recording's few frames a
+  # second can show whether it is drawn at all
+  timeout 30 adb shell settings put global animator_duration_scale 10 >/dev/null 2>&1
+  fresh --es prism.sample on --es prism.action home
+  again --es prism.keys down
+  again --es prism.keys down
+  sleep 4
+  timeout 30 adb shell screenrecord --size 1280x720 --bit-rate 6000000 --time-limit 14 /sdcard/focus-slow.mp4 &
+  REC=$!
+  sleep 1
+  for k in right down; do
+    timeout 30 adb shell am start -n "$ACT" --es prism.keys "$k" >/dev/null 2>&1
+    sleep 6
+  done
+  wait "$REC"
+  timeout 30 adb shell settings put global animator_duration_scale 1 >/dev/null 2>&1
+  timeout 60 adb pull /sdcard/focus-slow.mp4 "$OUT/focus-motion-slow.mp4" >/dev/null 2>&1 && echo "focus-motion-slow.mp4" || echo "focus-motion-slow: no recording"
 fi
 # OK held on a card of Home's rows: the card's menu (kodi_items.py's rows and symbols), by the card, in two looks
 for look in dark:dark light:light; do
