@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.FolderTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:42:31.908Z" hostname="runnervm5g69j" time="0.024">
+  <properties/>
+  <testcase name="aSearchsResultsPageHasMoviesShowsAndPeopleTabs" classname="com.prismtv.tv.FolderTest" time="0.013"/>
+  <testcase name="tabsOverPostersMoreAsTheFocusNearsTheEnd" classname="com.prismtv.tv.FolderTest" time="0.005"/>
+  <testcase name="viewAllOpensTheWholeRowHeadedByItsName" classname="com.prismtv.tv.FolderTest" time="0.001"/>
+  <testcase name="aCollectionsFolderGetsItsTabsFromTheCollection" classname="com.prismtv.tv.FolderTest" time="0.001"/>
+  <testcase name="aCollectionHasOneTabAndEnds" classname="com.prismtv.tv.FolderTest" time="0.001"/>
+  <testcase name="spreadOutLaysTheTabOutNineAcrossAndIsKeptForThePage" classname="com.prismtv.tv.FolderTest" time="0.001"/>
+  <testcase name="aGroupsTileOpensItsCatalogueInOneTab" classname="com.prismtv.tv.FolderTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
