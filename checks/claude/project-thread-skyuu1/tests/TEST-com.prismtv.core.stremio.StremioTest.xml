@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.stremio.StremioTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:41:29.873Z" hostname="runnervm5g69j" time="0.002">
+<testsuite name="com.prismtv.core.stremio.StremioTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:48:58.497Z" hostname="ip-10-0-138-13" time="0.005">
   <properties/>
-  <testcase name="linksKeepTheirSettingsAtTheEnd" classname="com.prismtv.core.stremio.StremioTest" time="0.001"/>
+  <testcase name="linksKeepTheirSettingsAtTheEnd" classname="com.prismtv.core.stremio.StremioTest" time="0.0"/>
   <testcase name="whatAnAddonOffers" classname="com.prismtv.core.stremio.StremioTest" time="0.0"/>
-  <testcase name="onlyDirectLinksPlayAndTheirHeadersComeAlong" classname="com.prismtv.core.stremio.StremioTest" time="0.0"/>
+  <testcase name="onlyDirectLinksPlayAndTheirHeadersComeAlong" classname="com.prismtv.core.stremio.StremioTest" time="0.004"/>
   <testcase name="aMetaBecomesACardWithATmdbId" classname="com.prismtv.core.stremio.StremioTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.TrailersTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:41:29.631Z" hostname="runnervm5g69j" time="0.006">
+<testsuite name="com.prismtv.core.play.TrailersTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:48:58.251Z" hostname="ip-10-0-138-13" time="0.004">
   <properties/>
-  <testcase name="picksTheBestMp4UnderTheHeight" classname="com.prismtv.core.play.TrailersTest" time="0.004"/>
+  <testcase name="picksTheBestMp4UnderTheHeight" classname="com.prismtv.core.play.TrailersTest" time="0.001"/>
   <testcase name="youtubeKeyPrefersAnOfficialTrailer" classname="com.prismtv.core.play.TrailersTest" time="0.0"/>
-  <testcase name="findsAtImdbPassingOverARefusingHost" classname="com.prismtv.core.play.TrailersTest" time="0.002"/>
+  <testcase name="findsAtImdbPassingOverARefusingHost" classname="com.prismtv.core.play.TrailersTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

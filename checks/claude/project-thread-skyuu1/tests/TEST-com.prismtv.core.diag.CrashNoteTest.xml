@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.diag.CrashNoteTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:41:28.147Z" hostname="runnervm5g69j" time="0.006">
+<testsuite name="com.prismtv.core.diag.CrashNoteTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:48:57.007Z" hostname="ip-10-0-138-13" time="0.006">
   <properties/>
-  <testcase name="headlineNamesTheDeepestCauseAndOurOwnPlace" classname="com.prismtv.core.diag.CrashNoteTest" time="0.005"/>
+  <testcase name="headlineNamesTheDeepestCauseAndOurOwnPlace" classname="com.prismtv.core.diag.CrashNoteTest" time="0.004"/>
   <testcase name="noteHoldsTheKindsAndPlacesButNoMessages" classname="com.prismtv.core.diag.CrashNoteTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
