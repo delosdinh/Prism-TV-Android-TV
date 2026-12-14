@@ -44,9 +44,9 @@ class TitleModelTest {
         assertEquals("Play S1 E1", model.playLabel)
         // OK on a season: the side bar of every season; Down and OK show the next season's episodes
         keys(Nav.DOWN, Nav.OK)
-        assertTrue(model.seasonMenu)
+        assertTrue(model.bar.open)
         keys(Nav.DOWN, Nav.OK)
-        assertFalse(model.seasonMenu)
+        assertFalse(model.bar.open)
         assertEquals(2, model.wantedSeason)
         assertEquals(TitlePart.EPISODES, model.part)
         keys(Nav.UP, Nav.LEFT, Nav.RIGHT)

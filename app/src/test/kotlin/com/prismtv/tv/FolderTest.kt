@@ -33,7 +33,7 @@ class FolderTest {
         val before = model.wanted
         repeat(14) { model.onKey(Nav.RIGHT) }
         assertTrue("more is wanted near the end", model.wanted > before)
-        assertEquals(15 - 8 + 1, model.first)
+        assertEquals(15 - 9 + 1, model.first)
         runBlocking { model.more() }
         assertEquals(40, model.shown.size)
         model.onKey(Nav.OK)
@@ -105,7 +105,7 @@ class FolderTest {
     }
 
     @Test
-    fun spreadOutLaysTheTabOutEightAcrossAndIsKeptForThePage() {
+    fun spreadOutLaysTheTabOutNineAcrossAndIsKeptForThePage() {
         val kept = mutableMapOf<String, Boolean>()
         val grid = FolderModel(FocusMotion(), { SampleFeed }, { opened += it.title }, { closed++ }, { kept[it] == true }, { k, on -> kept[k] = on })
         grid.open(drama)
@@ -121,15 +121,15 @@ class FolderTest {
         grid.onKey(Nav.DOWN)
         grid.onKey(Nav.DOWN)
         assertFalse(grid.onTabs)
-        // Down a row is eight on; Left at a row's start stays; Right along the row
+        // Down a row is nine on (Home's posters, 0.99.116); Left at a row's start stays; Right along the row
         grid.onKey(Nav.DOWN)
-        assertEquals(8, grid.at)
-        grid.onKey(Nav.LEFT)
-        assertEquals(8, grid.at)
-        grid.onKey(Nav.RIGHT)
         assertEquals(9, grid.at)
+        grid.onKey(Nav.LEFT)
+        assertEquals(9, grid.at)
+        grid.onKey(Nav.RIGHT)
+        assertEquals(10, grid.at)
         grid.onKey(Nav.DOWN)
-        assertEquals(17, grid.at)
+        assertEquals(19, grid.at)
         assertEquals(1, grid.gridFirst)
         // Up twice is the top row, Up again the tabs
         grid.onKey(Nav.UP)

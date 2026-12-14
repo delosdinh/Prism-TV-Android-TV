@@ -301,6 +301,19 @@ class ExoEngine(private val context: Context) : Engine {
             return f.buildUpon().setSampleMimeType(MimeTypes.VIDEO_DOLBY_VISION).setCodecs("dvhe.08.%02d".format(level)).build()
         }
 
+        /**
+         * True when [f] is Dolby Vision profile 8 or 7 with an HDR10 (PQ) picture and Dolby Vision as HDR10+ is on: it
+         * goes to the HEVC decoder (the route is HDR10 first then) with an HDR10+ SEI made from each RPU.
+         */
+        private fun dvAsHdr10p(f: Format): Boolean {
+            if (!now().dvToHdr10p || f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION) return false
+            val profile = f.codecs?.split('.')?.getOrNull(1)?.toIntOrNull() ?: return false
+            if (profile != 7 && profile != 8) return false
+            // profile 8.4 is HLG: not HDR10's picture
+            val transfer = f.colorInfo?.colorTransfer
+            return transfer == null || transfer == Format.NO_VALUE || transfer == C.COLOR_TRANSFER_ST2084
+        }
+
         /** [f] told as profile 8 when it is profile 7 and the conversion is on, else null. */
         private fun as81(f: Format): Format? {
             if (f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION || !convert7()) return null
@@ -328,15 +341,17 @@ class ExoEngine(private val context: Context) : Engine {
             val p7 = f?.let(::as81)
             val p5 = if (p7 == null) f?.let(::as85) else null
             val hdr10p = if (p7 == null && p5 == null) f?.let(::asDv) else null
+            val toHdr10p = p7 == null && p5 == null && hdr10p == null && f != null && dvAsHdr10p(f)
             rewriting = when {
                 p7 != null -> Converted.PROFILE_7
                 hdr10p != null -> Converted.HDR10_PLUS
+                toHdr10p -> Converted.DV_AS_HDR10_PLUS
                 else -> Converted.NONE
             }
             val setup = now()
             keepMapping = setup.keepMapping
             strip = setup.stripHdr10p && (f?.sampleMimeType == MimeTypes.VIDEO_H265 || f?.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION)
-            if (hdr10p != null) {
+            if (hdr10p != null || toHdr10p) {
                 light = DvLevel.light(f?.colorInfo?.hdrStaticInfo)
                 fresh = true
             }
@@ -359,6 +374,7 @@ class ExoEngine(private val context: Context) : Engine {
             val n = when (rewriting) {
                 Converted.PROFILE_7 -> Dovi.rewrite(data, at, data.remaining(), true, keepMapping)
                 Converted.HDR10_PLUS -> Dovi.hdr10Plus(data, at, data.remaining(), light[0], light[1], light[2], light[3], fresh).also { fresh = false }
+                Converted.DV_AS_HDR10_PLUS -> Dovi.toHdr10Plus(data, at, data.remaining(), light[0], light[1], light[2], light[3], fresh).also { fresh = false }
                 else -> -1
             }
             if (n >= 0) data.limit(at + n)
@@ -371,7 +387,7 @@ class ExoEngine(private val context: Context) : Engine {
     }
 
     /** What the video renderer does to the video on its way to the decoder (Stream info says so). */
-    enum class Converted { NONE, PROFILE_7, HDR10_PLUS, PROFILE_5 }
+    enum class Converted { NONE, PROFILE_7, HDR10_PLUS, PROFILE_5, DV_AS_HDR10_PLUS }
 
     /**
      * A sound output that sends only [asIs] as they are (with none: decoded sound only, no Dolby or DTS sent as it is);
@@ -828,7 +844,11 @@ class ExoEngine(private val context: Context) : Engine {
                     dv != null -> " profile $dv"
                     else -> ""
                 }
-                if (dvDecoded() == false) "$name, played as HDR10" else name
+                when {
+                    converted == Converted.DV_AS_HDR10_PLUS -> "$name, played as HDR10+ made from it"
+                    dvDecoded() == false -> "$name, played as HDR10"
+                    else -> name
+                }
             }
             f.sampleMimeType == "video/hevc" -> "HEVC"
             f.sampleMimeType == "video/avc" -> "AVC"

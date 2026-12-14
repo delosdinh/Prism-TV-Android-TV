@@ -29,4 +29,22 @@ class Hdr10PlusPlanTest {
         assertFalse(shieldOnDolbyTv.copy(dovi = false).hdr10pAsDv)
         assertTrue(shieldOnDolbyTv.answer(BoxCaps.HDR10P_CONVERT) == "true")
     }
+
+    @Test
+    fun dolbyVisionAsHdr10PlusOnATvWithHdr10PlusAndNoDolbyVision() {
+        val samsung = BoxCaps(dvProfiles = setOf(5, 8), tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HDR10_PLUS), dovi = true)
+        assertTrue(samsung.dvAsHdr10p)
+        assertTrue(samsung.answer(BoxCaps.DV_HDR10P_CONVERT) == "true")
+        assertTrue("on by default", setup(samsung).dvToHdr10p)
+        assertFalse("switched off", setup(samsung, DvPlan.DV_TO_HDR10P to "false").dvToHdr10p)
+        assertFalse("Dolby Vision as it is", setup(samsung, DvMode.ID to DvMode.NATIVE.stored).dvToHdr10p)
+        // a TV with Dolby Vision gets Dolby Vision; one that doesn't say, or has no HDR10+, gets HDR10; no library, nothing
+        assertFalse(samsung.copy(tvHdr = setOf(BoxCaps.Hdr.DOLBY_VISION, BoxCaps.Hdr.HDR10_PLUS)).dvAsHdr10p)
+        assertFalse(samsung.copy(tvHdr = null).dvAsHdr10p)
+        assertFalse(samsung.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10)).dvAsHdr10p)
+        assertFalse(samsung.copy(dovi = false).dvAsHdr10p)
+        // the two conversions never both
+        assertFalse(setup(samsung).hdr10pToDv)
+        assertFalse(setup(shieldOnDolbyTv).dvToHdr10p)
+    }
 }

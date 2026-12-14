@@ -9,6 +9,9 @@
 //! scene data (SMPTE ST 2094-40, in an SEI) becomes a profile 8.1 RPU's level 1 (the scene's peak and average), as
 //! dovi_tool's `generate --hdr10plus-json` does to a file, and the RPU is added to the frame. The picture itself is
 //! the HDR10 base layer as before. Uses quietvoid's hdr10plus (MIT) to read the SEI.
+//!
+//! And the other way (Trung, 14 Dec 2026): Dolby Vision profile 8.1 or 7 as HDR10+ for a TV with HDR10+ but no Dolby
+//! Vision: each frame's RPU level 1 becomes an HDR10+ SEI (hdr10plus writes it).
 
 use std::sync::Mutex;
 
@@ -346,6 +349,145 @@ pub fn hdr10plus_add_rpu(data: &[u8], light: &StaticLight, fresh: bool) -> Optio
     state.as_mut()?.add_rpu(data, light)
 }
 
+// -- Dolby Vision as HDR10+ (Trung, 14 Dec 2026: "Could also do the revers for tvs that can only HDR+?") ----------------
+// For a TV that shows HDR10+ but not Dolby Vision (many Samsung TVs): a profile 8.1 or 7 video's base layer is HDR10,
+// and its RPU's level 1 (each shot's darkest, brightest and average maxRGB, 12-bit PQ) is the same kind of scene data
+// HDR10+ carries. Each frame gets an HDR10+ SEI made from it (profile A: no Bezier curve, the TV's own tone mapping
+// from the scene's figures), as a real HDR10+ file has it, and the RPU and enhancement layer are left out. The inverse
+// of the HDR10+ to Dolby Vision conversion above: the peak (MaxSCL) and the average maxRGB in tenths of a nit.
+
+/// The HDR10+ percentiles (ST 2094-40's distribution_maxrgb, as Samsung's tools write them).
+const PERCENTILES: [u8; 9] = [1, 5, 10, 25, 50, 75, 90, 95, 99];
+
+/// Where each percentile stands between the shot's darkest and average (below 50) or average and brightest (above),
+/// in PQ: a guess at the shape of a frame's light, as level 1 has only the three figures. The last (in real HDR10+
+/// the 99.98th) is the peak, as HDR10+ readers (dovi_tool's "histogram" peak, ours above) take the peak from it.
+const PERCENTILE_AT: [f64; 9] = [0.0, 0.25, 0.5, 0.8, 1.0, 0.3, 0.6, 0.8, 1.0];
+
+fn tenths_of_nit(pq_12: f64) -> u32 {
+    (dolby_vision::utils::pq_to_nits((pq_12 / 4095.0).clamp(0.0, 1.0)) * 10.0).round().clamp(0.0, 100_000.0) as u32
+}
+
+/// HDR10+ metadata (profile A, one window) from a shot's level 1 (min, max, average as 12-bit PQ).
+pub fn hdr10plus_from_level1(l1: (u16, u16, u16)) -> Hdr10PlusMetadata {
+    let (min, max, avg) = (l1.0 as f64, l1.1.max(l1.0) as f64, (l1.2 as f64).clamp(l1.0 as f64, l1.1.max(l1.0) as f64));
+    let peak = tenths_of_nit(max);
+    let distribution = PERCENTILES
+        .iter()
+        .zip(PERCENTILE_AT)
+        .enumerate()
+        .map(|(i, (&percentage, at))| {
+            let pq = if i < 4 { min + (avg - min) * at } else if i == 4 { avg } else { avg + (max - avg) * at };
+            hdr10plus::metadata::DistributionMaxRgb { percentage, percentile: tenths_of_nit(pq).min(peak) }
+        })
+        .collect();
+    let mut meta = Hdr10PlusMetadata {
+        itu_t_t35_country_code: 0xB5,
+        itu_t_t35_terminal_provider_code: 0x003C,
+        itu_t_t35_terminal_provider_oriented_code: 0x0001,
+        application_identifier: 4,
+        application_version: 1,
+        num_windows: 1,
+        maxscl: [peak, peak, peak],
+        average_maxrgb: tenths_of_nit(avg).min(peak),
+        num_distribution_maxrgb_percentiles: PERCENTILES.len() as u8,
+        distribution_maxrgb: distribution,
+        ..Default::default()
+    };
+    meta.profile = "A".to_string();
+    meta
+}
+
+/// A prefix SEI NAL (with its two-byte header, emulation prevention in place) carrying [meta] as an ITU-T T.35
+/// message, or None when it can't be written.
+pub fn hdr10plus_sei(meta: &Hdr10PlusMetadata) -> Option<Vec<u8>> {
+    let opts = hdr10plus::metadata::Hdr10PlusMetadataEncOpts { validate: true, ..Default::default() };
+    let payload = meta.encode_with_opts(&opts).ok()?;
+    let mut body = Vec::with_capacity(payload.len() + 8);
+    // the message's type (4: user data registered by ITU-T T.35) and size, each as runs of 0xFF plus a last byte
+    for mut v in [4usize, payload.len()] {
+        while v >= 255 {
+            body.push(0xFF);
+            v -= 255;
+        }
+        body.push(v as u8);
+    }
+    body.extend_from_slice(&payload);
+    body.push(0x80);
+    let mut out = vec![NAL_SEI_PREFIX << 1, 1];
+    out.extend_from_slice(&add_emulation_prevention(&body));
+    Some(out)
+}
+
+/// A frame's level 1 from its RPU NAL (profile 7 or 8 only: profile 5's picture is not HDR10).
+fn level1_of_rpu(nal: &[u8]) -> Option<(u16, u16, u16)> {
+    let rpu = DoviRpu::parse_unspec62_nalu(nal).ok()?;
+    if rpu.dovi_profile != 7 && rpu.dovi_profile != 8 {
+        return None;
+    }
+    match rpu.vdr_dm_data.as_ref()?.get_block(1)? {
+        ExtMetadataBlock::Level1(b) => Some((b.min_pq, b.max_pq, b.avg_pq)),
+        _ => None,
+    }
+}
+
+/// What the Dolby Vision to HDR10+ conversion keeps between frames: the last frame's level 1.
+#[derive(Default)]
+pub struct DvToHdr10Plus {
+    last: Option<(u16, u16, u16)>,
+}
+
+impl DvToHdr10Plus {
+    /// The access unit with an HDR10+ SEI before its first slice (from its RPU's level 1, else the last frame's, else
+    /// the static light levels) and without the RPU and enhancement layer; None when it has no RPU and no frame before
+    /// had one (a video with no Dolby Vision: it goes to the decoder as it is), or it already carries HDR10+.
+    pub fn add_sei(&mut self, data: &[u8], light: &StaticLight) -> Option<Vec<u8>> {
+        let nals = nal_units(data);
+        if nals.is_empty() || nals.iter().any(|n| hdr10plus_of(n).is_some()) {
+            return None;
+        }
+        let rpu = nals.iter().find(|n| nal_type(n) == Some(NAL_RPU));
+        if rpu.is_none() && self.last.is_none() {
+            return None;
+        }
+        let l1 = rpu.and_then(|n| level1_of_rpu(n)).or(self.last).unwrap_or_else(|| light.level1());
+        self.last = Some(l1);
+        let sei = hdr10plus_sei(&hdr10plus_from_level1(l1))?;
+        let mut out = Vec::with_capacity(data.len() + sei.len() + 8);
+        let mut placed = false;
+        for nal in nals {
+            let kind = nal_type(nal).unwrap_or(0);
+            if kind == NAL_RPU || kind == NAL_EL {
+                continue;
+            }
+            // before the first slice (VCL NAL types 0..31), after the parameter sets and other SEI
+            if !placed && kind < 32 {
+                out.extend_from_slice(&[0, 0, 0, 1]);
+                out.extend_from_slice(&sei);
+                placed = true;
+            }
+            out.extend_from_slice(&[0, 0, 0, 1]);
+            out.extend_from_slice(nal);
+        }
+        if !placed {
+            out.extend_from_slice(&[0, 0, 0, 1]);
+            out.extend_from_slice(&sei);
+        }
+        Some(out)
+    }
+}
+
+static DV_HDR10PLUS: Mutex<Option<DvToHdr10Plus>> = Mutex::new(None);
+
+/// The Dolby Vision to HDR10+ conversion for the next access unit; [fresh] starts again (a new video, or a seek).
+pub fn dv_add_hdr10plus(data: &[u8], light: &StaticLight, fresh: bool) -> Option<Vec<u8>> {
+    let mut state = DV_HDR10PLUS.lock().ok()?;
+    if fresh || state.is_none() {
+        *state = Some(DvToHdr10Plus::default());
+    }
+    state.as_mut()?.add_sei(data, light)
+}
+
 #[cfg(target_os = "android")]
 mod android {
     use jni::objects::{JByteBuffer, JClass};
@@ -448,6 +590,47 @@ mod android {
             let start = offset as usize;
             let unit = &all[start..start + length as usize];
             match super::hdr10plus_add_rpu(unit, &light, fresh == JNI_TRUE) {
+                Some(out) if start + out.len() <= capacity => {
+                    all[start..start + out.len()].copy_from_slice(&out);
+                    out.len() as jint
+                }
+                _ => -1,
+            }
+        })
+        .unwrap_or(-1)
+    }
+
+    /// `Dovi.toHdr10Plus(buffer, offset, length, maxDisplay, minDisplay, maxCll, maxFall, fresh)`: the access unit in
+    /// the direct buffer as HDR10+ (an SEI from its RPU's level 1; RPU and enhancement layer left out), in place.
+    /// Returns its new length, or -1 when it is left as it is.
+    #[no_mangle]
+    #[allow(clippy::too_many_arguments)]
+    pub extern "system" fn Java_com_prismtv_player_Dovi_toHdr10Plus(
+        env: JNIEnv,
+        _class: JClass,
+        buffer: JByteBuffer,
+        offset: jint,
+        length: jint,
+        max_display: jint,
+        min_display: jint,
+        max_cll: jint,
+        max_fall: jint,
+        fresh: jboolean,
+    ) -> jint {
+        std::panic::catch_unwind(|| {
+            let (Ok(address), Ok(capacity)) = (env.get_direct_buffer_address(&buffer), env.get_direct_buffer_capacity(&buffer)) else {
+                return -1;
+            };
+            if address.is_null() || offset < 0 || length <= 0 || offset as usize + length as usize > capacity {
+                return -1;
+            }
+            let clamp = |v: jint| v.clamp(0, u16::MAX as jint) as u16;
+            let light = super::StaticLight { max_display: clamp(max_display), min_display: clamp(min_display), max_cll: clamp(max_cll), max_fall: clamp(max_fall) };
+            // SAFETY: the buffer is a direct ByteBuffer of `capacity` bytes, owned by MediaCodec for this call
+            let all = unsafe { std::slice::from_raw_parts_mut(address, capacity) };
+            let start = offset as usize;
+            let unit = &all[start..start + length as usize];
+            match super::dv_add_hdr10plus(unit, &light, fresh == JNI_TRUE) {
                 Some(out) if start + out.len() <= capacity => {
                     all[start..start + out.len()].copy_from_slice(&out);
                     out.len() as jint
@@ -649,5 +832,45 @@ mod tests {
         let out = Hdr10PlusToDv::default().add_rpu(&unit(&[SLICE]), &light).unwrap();
         let rpu = DoviRpu::parse_unspec62_nalu(nal_units(&out)[1]).unwrap();
         assert_eq!(l1_of(&rpu), (0, nits_to_pq_12_bit(4000.0), nits_to_pq_12_bit(1000.0)));
+    }
+    #[test]
+    fn dolby_vision_frames_get_an_hdr10plus_sei_from_their_level_1() {
+        let light = StaticLight { max_display: 1000, min_display: 50, max_cll: 900, max_fall: 300 };
+        let file = &include_bytes!("../tests/data/fel_orig.bin")[..];
+        let rpu = rpu_nal(file);
+        let l1 = l1_of(&DoviRpu::parse_unspec62_nalu(&rpu).unwrap());
+        let mut conv = DvToHdr10Plus::default();
+        let out = conv.add_sei(&unit(&[SLICE, EL, &rpu]), &light).expect("converted");
+        let nals = nal_units(&out);
+        // the SEI before the slice; the RPU and the enhancement layer gone
+        assert_eq!(nals.len(), 2);
+        assert_eq!(nal_type(nals[0]), Some(NAL_SEI_PREFIX));
+        assert_eq!(nals[1], SLICE);
+        let meta = hdr10plus_of(nals[0]).expect("HDR10+ read back");
+        meta.validate().expect("valid HDR10+");
+        let peak = (dolby_vision::utils::pq_to_nits(l1.1 as f64 / 4095.0) * 10.0).round() as u32;
+        assert_eq!(meta.maxscl, [peak, peak, peak]);
+        assert!(meta.average_maxrgb <= peak);
+        let values = hdr10plus::metadata::DistributionMaxRgb::distribution_values(&meta.distribution_maxrgb);
+        assert!(values.windows(2).all(|w| w[0] <= w[1]), "percentiles rise: {values:?}");
+        assert!(!meta.tone_mapping_flag);
+        // and back: the same scene's level 1 within a code or two
+        let (_, max, avg) = level1_of(&meta);
+        assert!((max as i32 - l1.1 as i32).abs() <= 2 && (avg as i32 - l1.2.clamp(l1.0, l1.1) as i32).abs() <= 2, "{:?} vs {:?}", (max, avg), l1);
+        // the next frame with no RPU keeps the shot's data; a frame with HDR10+ already, and plain HEVC, are left alone
+        let next = conv.add_sei(&unit(&[SLICE]), &light).unwrap();
+        assert_eq!(hdr10plus_of(nal_units(&next)[0]).unwrap().maxscl[0], peak);
+        assert!(conv.add_sei(&out, &light).is_none());
+        assert!(DvToHdr10Plus::default().add_sei(&unit(&[SLICE]), &light).is_none());
+    }
+
+    #[test]
+    fn hdr10plus_from_level_1_is_valid_for_any_shot() {
+        for l1 in [(0, 0, 0), (0, 4095, 4095), (62, 3079, 1229), (100, 50, 3000), (0, 2081, 0)] {
+            let meta = hdr10plus_from_level1(l1);
+            meta.validate().unwrap_or_else(|e| panic!("{l1:?}: {e}"));
+            let sei = super::hdr10plus_sei(&meta).expect("written");
+            assert_eq!(hdr10plus_of(&sei).unwrap().maxscl, meta.maxscl);
+        }
     }
 }

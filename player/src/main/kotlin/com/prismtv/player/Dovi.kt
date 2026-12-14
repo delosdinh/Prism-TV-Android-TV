@@ -32,6 +32,15 @@ internal object Dovi {
     @JvmStatic external fun hdr10Plus(
         buffer: ByteBuffer, offset: Int, length: Int, maxDisplay: Int, minDisplay: Int, maxCll: Int, maxFall: Int, fresh: Boolean,
     ): Int
+
+    /**
+     * The Dolby Vision access unit at [offset] ([length] bytes) of a direct [buffer] as HDR10+, in place: an HDR10+ SEI
+     * made from its RPU's level 1 (else the last frame's, else the light levels as for [hdr10Plus]) before its first
+     * slice, the RPU and the enhancement layer left out. Returns its new length, or -1 when it is left as it is.
+     */
+    @JvmStatic external fun toHdr10Plus(
+        buffer: ByteBuffer, offset: Int, length: Int, maxDisplay: Int, minDisplay: Int, maxCll: Int, maxFall: Int, fresh: Boolean,
+    ): Int
 }
 
 /** Dolby Vision's levels, and the light levels of an HDR10 video, for HDR10+ told as Dolby Vision 8.1. */

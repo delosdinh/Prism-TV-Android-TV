@@ -203,7 +203,8 @@ class UpNextTest {
         settings["osd_layout"] = "panel"
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         model.onKey(Nav.UP)
-        assertEquals(PlayerModel.PANEL_ORDER, model.buttons)
+        // (Episodes only when the player has the seasons bar and an episode of a show from TMDb plays)
+        assertEquals(PlayerModel.PANEL_ORDER - PlayerButton.EPISODES, model.buttons)
         assertEquals(PlayerButton.PLAY, model.buttons[model.buttonAt])
         // Stop is three presses right of Play, as on the floating row
         repeat(3) { model.onKey(Nav.RIGHT) }

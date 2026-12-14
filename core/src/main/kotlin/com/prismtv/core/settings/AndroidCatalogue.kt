@@ -293,6 +293,13 @@ object AndroidCatalogue {
         true, Visible.All(listOf(Cond(BoxCaps.HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
     )
 
+    /** Dolby Vision as HDR10+ (Trung, 14 Dec 2026: "the reverse for TVs that can only HDR10+"); on, as its twin. */
+    private val DV_HDR10P_ROW = Row.Toggle(
+        DvPlan.DV_TO_HDR10P, "Dolby Vision as HDR10+",
+        "This TV shows HDR10+ but not Dolby Vision. On: a Dolby Vision video (profile 8.1 or 7) plays as HDR10+, its scene-by-scene Dolby Vision data turned into HDR10+'s, so the TV adjusts the picture scene by scene. Off: its HDR10 picture with the TV's own fixed adjustment. New: not yet tried on a box; turn it off if such a video plays wrongly. Only with Dolby Vision on Auto.",
+        true, Visible.All(listOf(Cond(BoxCaps.DV_HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
     private val RATE_ROW = Row.Pick(
         RateMatch.ID, "Match frame rate",
         "The TV switches to the video’s own frame rate (24 frames a second for most films), so motion is smooth, as Match Frame Rate on Apple TV. The screen goes black for a moment while it switches. When a video starts: the TV stays on that rate after. When it starts and stops: it goes back as the video ends.",
@@ -381,6 +388,7 @@ object AndroidCatalogue {
                 KEEP_MAPPING_ROW,
                 DV5_ROW,
                 HDR10P_ROW,
+                DV_HDR10P_ROW,
                 STRIP_HDR10P_ROW,
                 TONE_MAP_ROW,
                 TRUE_BLACK_ROW,
@@ -540,6 +548,7 @@ object AndroidCatalogue {
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         DvPlan.CONVERT_7 to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         DvPlan.HDR10P_TO_DV to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
+        DvPlan.DV_TO_HDR10P to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
         DvPlan.KEEP_MAPPING to Glyph("gradient", 0xBF5AF2, 0x8E2DC4),
         DvPlan.CONVERT_5 to Glyph("hdr_on", 0x5E5CE6, 0x3634A3),
         DvPlan.STRIP_HDR10P to Glyph("visibility_off", 0xFF9F0A, 0xC77700),
