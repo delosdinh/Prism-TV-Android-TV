@@ -45,7 +45,7 @@ data class PlayItem(
 
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"
-    val playing: Playing get() = Playing(title.tmdb, title.imdb, season, episode)
+    val playing: Playing get() = Playing(title.tmdb, title.imdb, season, episode, title.title, title.poster)
 
     /** The player's first line: the film's name, or the show's. */
     val heading: String get() = title.title

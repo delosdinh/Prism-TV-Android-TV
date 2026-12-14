@@ -42,7 +42,8 @@ data class LibraryCard(val name: String, val poster: String = "", val fanart: St
  * Writes to your accounts (the add-on's SyncHub writes, sync/trakt.py, simkl.py, mdblist.py, nuvio.py): watched and
  * unwatched marks, the watchlist (Trakt's, Simkl's Plan to Watch, MDBList's, Nuvio's Library) and your own rating
  * (Trakt, Simkl, MDBList, 1 to 10). They go to every signed-in account the Sync page sends to; one that fails never
- * stops the rest, and its name comes back. Blocking: call off the main thread. Stremio's library is not written yet.
+ * stops the rest, and its name comes back. Blocking: call off the main thread. Stremio takes the marks and its Library
+ * as the watchlist ([StremioLibrary]); it has no ratings.
  */
 class SyncWrites(
     private val accounts: Accounts,
@@ -51,8 +52,11 @@ class SyncWrites(
     /** A title's IMDb id (Nuvio keys watched marks and its Library by it). */
     private val toImdb: (String, Int) -> String? = { _, _ -> null },
     private val clock: () -> Long = System::currentTimeMillis,
+    /** A series' episodes (Cinemeta's): Stremio's watched marks need them. */
+    videos: (String) -> List<JsonObject>? = { null },
 ) {
     private val http get() = accounts.http
+    private val stremio = StremioLibrary(accounts.stremio, videos, clock)
 
     /** The accounts written to: the main source and those progress is sent to, signed in. */
     fun targets(): List<String> = accounts.sync.rows().filter { it.send && it.id in WRITERS }.map { it.id }
@@ -69,6 +73,7 @@ class SyncWrites(
             "simkl" -> post(simkl("/sync/history" + if (watched) "" else "/remove"), history, accounts.simkl.headers())
             "mdblist" -> post(mdblist("/sync/watched" + if (watched) "" else "/remove"), history)
             "nuvio" -> nuvioWatched(refs, watched)
+            "stremio" -> stremio.watched(refs.map { StremioLibrary.Mark(imdbOf(it), it.film, it.season, it.episode, it.title) }, watched)
             else -> Unit
         }
     }
@@ -81,6 +86,7 @@ class SyncWrites(
             "simkl" -> simklWatchlist(ref, add)
             "mdblist" -> post(mdblist("/watchlist/items/" + if (add) "add" else "remove"), list)
             "nuvio" -> nuvioLibrary(ref, add, card)
+            "stremio" -> stremio.library(imdbOf(ref), ref.film, add, card?.name?.ifEmpty { null } ?: ref.title, card?.poster.orEmpty())
             else -> Unit
         }
     }
@@ -262,16 +268,17 @@ class SyncWrites(
                 (if (r("content_type").str.ifEmpty { "movie" } == "movie") "movie" else "tv") + ":$tmdb"
             }.toSet()
         }
+        "stremio" -> stremio.libraryTitles().mapNotNull { (imdb, film) -> toTmdb(imdb)?.let { key(if (film) "movie" else "tv", it) } }.toSet()
         else -> null
     }
 
     private fun tmdbOfRow(r: JsonObject): Int? = r("ids").obj("tmdb").int ?: r("tmdb_id").int ?: r("tmdb").int
 
     companion object {
-        val WRITERS = setOf("trakt", "simkl", "mdblist", "nuvio")
-        val WATCHLISTS = setOf("trakt", "simkl", "mdblist", "nuvio")
+        val WRITERS = setOf("trakt", "simkl", "mdblist", "nuvio", "stremio")
+        val WATCHLISTS = setOf("trakt", "simkl", "mdblist", "nuvio", "stremio")
         val RATERS = setOf("trakt", "simkl", "mdblist")
-        val READ_ORDER = listOf("trakt", "simkl", "nuvio", "mdblist")
+        val READ_ORDER = listOf("trakt", "simkl", "nuvio", "stremio", "mdblist")
         const val LIBRARY_PAGE = 500
 
         /** The words beside each rating (ratings_mine.WORDS). */
@@ -281,7 +288,7 @@ class SyncWrites(
         )
 
         /** The accounts' own names, for what is said after a write. */
-        val NAMES = mapOf("trakt" to "Trakt", "simkl" to "Simkl", "mdblist" to "MDBList", "nuvio" to "Nuvio")
+        val NAMES = mapOf("trakt" to "Trakt", "simkl" to "Simkl", "mdblist" to "MDBList", "nuvio" to "Nuvio", "stremio" to "Stremio")
 
         /** "movie:603" / "tv:1399": one title on a watchlist, whichever account it came from. */
         fun key(kind: String, tmdb: Int) = (if (kind == "movie") "movie" else "tv") + ":$tmdb"

@@ -73,6 +73,24 @@ class StremioAccount(private val http: Http, private val keep: Keep) {
         return d("result").objs.filter { it("_id").str.isNotEmpty() }
     }
 
+    /** The library's items for these IMDb ids (datastoreGet with ids): null when Stremio did not answer. Network. */
+    fun items(ids: List<String>): List<JsonObject>? {
+        if (!ready()) return null
+        val a = http.post(API + "datastoreGet", body(withKey(mapOf("collection" to "libraryItem", "ids" to ids, "all" to false))))
+        val d = parseJson(a.body) as? JsonObject
+        if (!a.ok || d == null || d["error"] != null && d["error"].toString() != "null") return null
+        return d("result").objs.filter { it("_id").str.isNotEmpty() }
+    }
+
+    /** Writes library items back (datastorePut), as Stremio's apps do: false when it was refused. Network. */
+    fun put(changes: List<Map<String, Any?>>): Boolean {
+        if (!ready()) return false
+        if (changes.isEmpty()) return true
+        val a = http.post(API + "datastorePut", body(withKey(mapOf("collection" to "libraryItem", "changes" to changes))))
+        val d = parseJson(a.body) as? JsonObject
+        return a.ok && d != null && (d["error"] == null || d["error"].toString() == "null")
+    }
+
     fun check(): Check {
         if (!ready()) return Check(false, "Not signed in")
         val a = http.post(API + "getUser", body(withKey(mapOf("type" to "GetUser"))))

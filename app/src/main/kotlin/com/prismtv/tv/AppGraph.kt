@@ -1433,8 +1433,11 @@ class AppGraph(
         }
     }
 
+    /** A series' episodes from Cinemeta (kept three days): Stremio's watched marks are kept per episode by them. */
+    private val cinemeta = com.prismtv.core.sync.CinemetaVideos(accountsData.http, web?.cache, clockMs)
+
     /** Where each title was stopped, and the trackers told what plays. */
-    val progress = Progress(accountsData.keep, accountsData)
+    val progress = Progress(accountsData.keep, accountsData, videos = { cinemeta(it) })
 
     /** The add-ons' manifests, read once while the app runs. */
     private val manifests = HashMap<String, Addon>()
@@ -1466,7 +1469,7 @@ class AppGraph(
     /** Writes to your accounts: watched marks, the watchlist, your rating (the add-on's SyncHub writes). */
     private val writes = SyncWrites(accountsData, toTmdb = ::imdbToTmdb, toImdb = { kind, id ->
         browse?.let { b -> kotlinx.coroutines.runBlocking { runCatching { b.details(if (kind == "movie") Kind.MOVIE else Kind.TV, id)?.imdb }.getOrNull() } }
-    }, clock = clockMs)
+    }, clock = clockMs, videos = { cinemeta(it) })
 
     /** What's on the watchlist ("movie:603", "tv:1399"), as last read; read again when over half an hour old. */
     private var watchlistKeys by mutableStateOf<Set<String>>(emptySet())

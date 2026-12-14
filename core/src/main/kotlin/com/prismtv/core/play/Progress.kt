@@ -12,13 +12,24 @@ import com.prismtv.core.net.long
 import com.prismtv.core.net.str
 import com.prismtv.core.sync.MdblistSource
 import com.prismtv.core.sync.MediaRef
+import com.prismtv.core.sync.StremioLibrary
 import com.prismtv.core.sync.Position
 import com.prismtv.core.sync.isoOfMs
 import com.prismtv.core.net.withQuery
 import kotlinx.serialization.json.JsonObject
 
-/** What is being played: a film, or a show's episode (its show's TMDb id, the season and the episode). */
-data class Playing(val tmdb: Int, val imdb: String, val season: Int? = null, val episode: Int? = null) {
+/**
+ * What is being played: a film, or a show's episode (its show's TMDb id, the season and the episode), with the film's
+ * or show's name and poster (Stremio shows them in its Continue Watching).
+ */
+data class Playing(
+    val tmdb: Int,
+    val imdb: String,
+    val season: Int? = null,
+    val episode: Int? = null,
+    val title: String = "",
+    val poster: String = "",
+) {
     val film: Boolean get() = season == null || episode == null
 
     /** Where its place is kept on the box. */
@@ -54,7 +65,15 @@ data class Playing(val tmdb: Int, val imdb: String, val season: Int? = null, val
  * pauses and stops (Trakt and Simkl's scrobble: a stop past 80 % marks it watched there). Only the accounts the Sync
  * page sends to are told.
  */
-class Progress(private val keep: Keep, private val accounts: Accounts, private val clock: () -> Long = { System.currentTimeMillis() }) {
+class Progress(
+    private val keep: Keep,
+    private val accounts: Accounts,
+    /** A series' episodes (Cinemeta's): Stremio's watched marks need them. */
+    videos: (String) -> List<JsonObject>? = { null },
+    private val clock: () -> Long = { System.currentTimeMillis() },
+) {
+    private val stremio = StremioLibrary(accounts.stremio, videos, clock)
+
     /** The place kept for [p] in ms, or 0 when there is none (not started, or watched to the end). */
     fun resumeAt(p: Playing): Long {
         val row = keep.json(KEPT)(p.key) as? JsonObject ?: return 0
@@ -111,7 +130,12 @@ class Progress(private val keep: Keep, private val accounts: Accounts, private v
                     )
                     "mdblist" -> mdblist(p, what, percent)
                     "nuvio" -> nuvio(p, what, percent, times)
-                    else -> Unit       // Stremio keeps its places in its library items: a later step
+                    // Stremio keeps its places in its library items (sync/stremio_account.scrobble)
+                    "stremio" -> stremio.progress(
+                        StremioLibrary.Mark(p.imdb, p.film, p.season, p.episode, p.title, p.poster), what == "stop", percent,
+                        times?.first ?: 0.0, times?.second ?: 0.0,
+                    )
+                    else -> Unit
                 }
             }
         }

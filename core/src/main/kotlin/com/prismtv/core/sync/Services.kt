@@ -281,6 +281,28 @@ class WatchedField(val videoIds: List<String>, bits: ByteArray? = null) {
 
     fun watchedIds(): List<String> = videoIds.filterIndexed { i, _ -> get(i) }
 
+    /** Marks one episode watched or not; false when the series has no such episode (nothing changes then). */
+    fun mark(videoId: String, on: Boolean): Boolean {
+        val i = videoIds.indexOf(videoId)
+        if (i < 0) return false
+        set(i, on)
+        return true
+    }
+
+    /** The field as Stremio keeps it: `{last watched episode}:{its place counted from 1}:{base64 of zlib'd bits}`. */
+    override fun toString(): String {
+        val last = videoIds.indices.lastOrNull { get(it) } ?: 0
+        val anchor = videoIds.getOrNull(last) ?: "undefined"
+        val deflater = java.util.zip.Deflater(6)
+        deflater.setInput(bits)
+        deflater.finish()
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(4096)
+        while (!deflater.finished()) out.write(buf, 0, deflater.deflate(buf))
+        deflater.end()
+        return "$anchor:${last + 1}:" + Base64.getEncoder().encodeToString(out.toByteArray())
+    }
+
     companion object {
         /** The field lined up with [videoIds]; all unwatched when it is empty, damaged, or its anchor is not among them. */
         fun parse(text: String, videoIds: List<String>): WatchedField {
@@ -392,18 +414,22 @@ class StremioSource(
 
     private fun flagged(st: JsonObject?): Boolean = st("flaggedWatched").let { it.bool == true || (it.int ?: 0) > 0 }
 
-    /** A series' episodes from Cinemeta, kept three days; null when they cannot be read. */
-    private fun videos(imdb: String): List<JsonObject>? {
+    private val videos = CinemetaVideos(http, cache, clock)
+
+    companion object {
+        const val CINEMETA = "https://v3-cinemeta.strem.io"
+    }
+}
+
+/** A series' episodes from Cinemeta, Stremio's own catalogue (kept three days): null when they cannot be read. */
+class CinemetaVideos(private val http: Http, private val cache: Cache? = null, private val clock: () -> Long = System::currentTimeMillis) {
+    operator fun invoke(imdb: String): List<JsonObject>? {
         val key = "cinemeta:videos:$imdb"
         cache?.read(key)?.takeIf { it.until > clock() }?.let { return parseJson(it.body).objs }
-        val a = http.get("$CINEMETA/meta/series/$imdb.json")
+        val a = http.get("${StremioSource.CINEMETA}/meta/series/$imdb.json")
         if (!a.ok) return cache?.read(key)?.let { parseJson(it.body).objs }
         val list = parseJson(a.body).obj("meta").obj("videos")
         cache?.write(key, Kept(list?.toString() ?: "[]", clock() + 3 * 24 * 3_600_000L))
         return list.objs
-    }
-
-    companion object {
-        const val CINEMETA = "https://v3-cinemeta.strem.io"
     }
 }
