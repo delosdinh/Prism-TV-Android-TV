@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.diag.SmoothnessTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:55:11.854Z" hostname="runnervm5g69j" time="0.023">
-  <properties/>
-  <testcase name="aStallIsCountedAndALateFirstFrameIsNamed" classname="com.prismtv.core.diag.SmoothnessTest" time="0.022"/>
-  <testcase name="framesBeforeThePressOrAfterTheWatchAreLeftOut" classname="com.prismtv.core.diag.SmoothnessTest" time="0.0"/>
-  <testcase name="everyVsyncDrawnSkipsNothing" classname="com.prismtv.core.diag.SmoothnessTest" time="0.0"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

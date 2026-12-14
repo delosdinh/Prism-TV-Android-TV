@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.phone.PhoneServerTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T09:55:13.359Z" hostname="runnervm5g69j" time="0.059">
-  <properties/>
-  <testcase name="routesAndKeys" classname="com.prismtv.core.phone.PhoneServerTest" time="0.005"/>
-  <testcase name="answersOnlyUnderItsKeyAndHost" classname="com.prismtv.core.phone.PhoneServerTest" time="0.054"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
