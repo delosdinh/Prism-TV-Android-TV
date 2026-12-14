@@ -41,6 +41,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "groups" -> Icons.Rounded.Groups
     "hd" -> Icons.Rounded.Hd
     "hdr_on" -> Icons.Rounded.HdrOn
+    "hdr_plus" -> Icons.Rounded.HdrPlus
     "high_quality" -> Icons.Rounded.HighQuality
     "history" -> Icons.Rounded.History
     "hourglass_bottom" -> Icons.Rounded.HourglassBottom

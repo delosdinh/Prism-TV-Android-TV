@@ -101,6 +101,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e6d5a32815ae3f33302d95fdcb2ce17862f8c65363dcfd29360480ba1001fc9c"
 
 [[package]]
+name = "hdr10plus"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "70a7bf4009c3d1d1df86a627808200b50b7ca607a2019ce4bae8aef90226d9b6"
+dependencies = [
+ "anyhow",
+ "bitvec_helpers",
+]
+
+[[package]]
 name = "jni"
 version = "0.21.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -170,6 +180,7 @@ name = "prismdovi"
 version = "0.1.0"
 dependencies = [
  "dolby_vision",
+ "hdr10plus",
  "jni",
 ]
 

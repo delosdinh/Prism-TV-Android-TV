@@ -105,8 +105,8 @@ class ExoEngine(private val context: Context) : Engine {
      */
     @Volatile private var dolbyOnly = false
 
-    /** The video playing is profile 7 going to the decoder as 8.1 (Stream info says so). */
-    @Volatile private var converted = false
+    /** The video playing is profile 7 going to the decoder as 8.1, or HDR10+ as Dolby Vision 8.1 (Stream info says so). */
+    @Volatile private var converted = Converted.NONE
 
     /** Surround AAC for soundbars at work: "5.1 converted to Dolby Digital Plus (E-AC-3) at 640 kb/s", else "". */
     @Volatile private var soundConverted = ""
@@ -160,7 +160,7 @@ class ExoEngine(private val context: Context) : Engine {
             .setBackBuffer(b.behindMs, true)
             .setTargetBufferBytes(if (b.bytes > 0) b.bytes else C.LENGTH_UNSET)
             .build()
-        val renderers = Renderers(context, s, convert7 = { current.convert7 }, converted = { converted = it }, soundTold = { soundConverted = it })
+        val renderers = Renderers(context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, converted = { converted = it }, soundTold = { soundConverted = it })
             .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
         return ExoPlayer.Builder(context, renderers)
@@ -183,7 +183,8 @@ class ExoEngine(private val context: Context) : Engine {
         context: Context,
         private val s: PlayerSetup,
         private val convert7: () -> Boolean,
-        private val converted: (Boolean) -> Unit,
+        private val hdr10pToDv: () -> Boolean,
+        private val converted: (Converted) -> Unit,
         /** What Surround AAC for soundbars does with the sound now ("" for nothing). */
         private val soundTold: (String) -> Unit,
     ) : DefaultRenderersFactory(context) {
@@ -204,7 +205,7 @@ class ExoEngine(private val context: Context) : Engine {
             if (at < 0) return
             out[at] = DoviVideoRenderer(
                 context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
-                eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, convert7, converted,
+                eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, convert7, hdr10pToDv, converted,
             )
         }
 
@@ -250,9 +251,28 @@ class ExoEngine(private val context: Context) : Engine {
         listener: VideoRendererEventListener?,
         maxDropped: Int,
         private val convert7: () -> Boolean,
-        private val converted: (Boolean) -> Unit,
+        /** HDR10+ (or HDR10 a source names HDR10+) goes to the decoder as Dolby Vision 8.1 ([PlayerSetup.hdr10pToDv]). */
+        private val hdr10pToDv: () -> Boolean,
+        private val converted: (Converted) -> Unit,
     ) : MediaCodecVideoRenderer(context, adapters, selector, joiningMs, fallback, handler, listener, maxDropped) {
-        private var rewriting = false
+        private var rewriting = Converted.NONE
+
+        /** The HDR10 picture's own light levels, for the RPUs made from HDR10+. */
+        private var light = IntArray(4)
+
+        /** The next access unit starts the HDR10+ conversion again (a new video, or a seek). */
+        private var fresh = true
+
+        /**
+         * [f] told as Dolby Vision profile 8.1 when it is HEVC with the HDR10 (PQ) picture and the conversion is on,
+         * else null: the level by its size and frame rate (24 frames a second when the file doesn't say).
+         */
+        private fun asDv(f: Format): Format? {
+            if (!hdr10pToDv() || f.sampleMimeType != MimeTypes.VIDEO_H265) return null
+            if (f.colorInfo?.colorTransfer != C.COLOR_TRANSFER_ST2084) return null
+            val level = DvLevel.of(f.width, f.height, if (f.frameRate > 0f) f.frameRate else 24f)
+            return f.buildUpon().setSampleMimeType(MimeTypes.VIDEO_DOLBY_VISION).setCodecs("dvhe.08.%02d".format(level)).build()
+        }
 
         /** [f] told as profile 8 when it is profile 7 and the conversion is on, else null. */
         private fun as81(f: Format): Format? {
@@ -266,23 +286,45 @@ class ExoEngine(private val context: Context) : Engine {
             super.supportsFormat(mediaCodecSelector, as81(format) ?: format)
 
         override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
-            val to = formatHolder.format?.let(::as81)
-            rewriting = to != null
+            val f = formatHolder.format
+            val p7 = f?.let(::as81)
+            val hdr10p = if (p7 == null) f?.let(::asDv) else null
+            rewriting = when {
+                p7 != null -> Converted.PROFILE_7
+                hdr10p != null -> Converted.HDR10_PLUS
+                else -> Converted.NONE
+            }
+            if (hdr10p != null) {
+                light = DvLevel.light(f?.colorInfo?.hdrStaticInfo)
+                fresh = true
+            }
             converted(rewriting)
-            if (to != null) formatHolder.format = to
+            (p7 ?: hdr10p)?.let { formatHolder.format = it }
             return super.onInputFormatChanged(formatHolder)
+        }
+
+        override fun onPositionReset(positionUs: Long, joining: Boolean) {
+            super.onPositionReset(positionUs, joining)
+            fresh = true
         }
 
         override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
             super.onQueueInputBuffer(buffer)
-            if (!rewriting || buffer.isEncrypted) return
+            if (rewriting == Converted.NONE || buffer.isEncrypted) return
             val data = buffer.data ?: return
             if (!data.isDirect || !data.hasRemaining()) return
             val at = data.position()
-            val n = Dovi.rewrite(data, at, data.remaining(), true)
+            val n = if (rewriting == Converted.PROFILE_7) {
+                Dovi.rewrite(data, at, data.remaining(), true)
+            } else {
+                Dovi.hdr10Plus(data, at, data.remaining(), light[0], light[1], light[2], light[3], fresh).also { fresh = false }
+            }
             if (n >= 0) data.limit(at + n)
         }
     }
+
+    /** What the video renderer does to the video on its way to the decoder (Stream info says so). */
+    enum class Converted { NONE, PROFILE_7, HDR10_PLUS }
 
     /**
      * A sound output that sends only [asIs] as they are (with none: decoded sound only, no Dolby or DTS sent as it is);
@@ -596,7 +638,7 @@ class ExoEngine(private val context: Context) : Engine {
         videoFormat = null
         decoder = ""
         dolbyOnly = false
-        converted = false
+        converted = Converted.NONE
         subtitlesChecked = false
         audioDecoder = ""
         dropped = 0
@@ -721,7 +763,8 @@ class ExoEngine(private val context: Context) : Engine {
         val codec = when {
             f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> {
                 val name = "Dolby Vision" + when {
-                    converted -> " profile 7, played as 8.1"
+                    converted == Converted.PROFILE_7 -> " profile 7, played as 8.1"
+                    converted == Converted.HDR10_PLUS -> " 8.1, made from HDR10+"
                     dv != null -> " profile $dv"
                     else -> ""
                 }

@@ -241,6 +241,13 @@ object AndroidCatalogue {
         true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
     )
 
+    /** HDR10+ as Dolby Vision 8.1 (libdovi and hdr10plus; Trung, 9 Dec 2026). Off until it has been tried on a box. */
+    private val HDR10P_ROW = Row.Toggle(
+        DvPlan.HDR10P_TO_DV, "HDR10+ as Dolby Vision",
+        "This TV shows Dolby Vision but not HDR10+. On: a source named HDR10+ plays in Dolby Vision (profile 8.1), its scene-by-scene HDR10+ data turned into Dolby Vision's, so the TV adjusts the picture scene by scene, as dovi_tool does to a file. Off: its HDR10 picture with the TV's own fixed adjustment. New: not yet tried on a box. Only with Dolby Vision on Auto.",
+        false, Visible.All(listOf(Cond(BoxCaps.HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
     private val RATE_ROW = Row.Pick(
         RateMatch.ID, "Match frame rate",
         "The TV switches to the video’s own frame rate (24 frames a second for most films), so motion is smooth, as Match Frame Rate on Apple TV. The screen goes black for a moment while it switches. When a video starts: the TV stays on that rate after. When it starts and stops: it goes back as the video ends.",
@@ -326,6 +333,7 @@ object AndroidCatalogue {
                 Row.Action(DISPLAY_CAPS, "This TV and box", "What the TV shows and what the box decodes, as Android reports them. The rows here show only what can be used with them.", null),
                 DV_ROW,
                 DV_CONVERT_ROW,
+                HDR10P_ROW,
             ),
         ),
         Group("Video", listOf(RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
@@ -470,6 +478,7 @@ object AndroidCatalogue {
         "menu:${Surround.MENU}" to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         DvPlan.CONVERT_7 to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
+        DvPlan.HDR10P_TO_DV to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
         RateMatch.ID to Glyph("slow_motion_video", 0x5AC8FA, 0x0A84FF),
         ResolutionMatch.ID to Glyph("hd", 0x5AC8FA, 0x0A84FF),
         SubtitleStyle.SIZE to Glyph("format_size", 0x5AC8FA, 0x0A6CFF),

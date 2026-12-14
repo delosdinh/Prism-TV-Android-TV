@@ -37,6 +37,12 @@ data class BoxCaps(
     /** Profile 7 can be played as 8.1: the Dolby Vision decoder takes 8 but not 7, and the library is in. */
     val dv7As81: Boolean get() = dovi && 8 in dvProfiles && 7 !in dvProfiles
 
+    /**
+     * HDR10+ can be played as Dolby Vision 8.1: the library is in, the Dolby Vision decoder takes profile 8, and the TV
+     * says it shows Dolby Vision but not HDR10+ (a TV that shows HDR10+ gets it as it is).
+     */
+    val hdr10pAsDv: Boolean get() = dovi && 8 in dvProfiles && tvDolby == true && tvHdr?.contains(Hdr.HDR10_PLUS) != true
+
     /** The TV shows Dolby Vision: true, false, or null when Android doesn't say. */
     val tvDolby: Boolean? get() = tvHdr?.let { Hdr.DOLBY_VISION in it }
 
@@ -58,6 +64,7 @@ data class BoxCaps(
     private fun answerOf(id: String): String? = when (id) {
         DOLBY_DECODER -> dolbyDecoder.toString()
         DV_CONVERT -> dv7As81.toString()
+        HDR10P_CONVERT -> hdr10pAsDv.toString()
         RATE_SWITCHING -> rateSwitching.toString()
         TUNNELLING -> tunnelling.toString()
         PASSTHROUGH -> passthrough.isNotEmpty().toString()
@@ -93,6 +100,7 @@ data class BoxCaps(
     companion object {
         const val DOLBY_DECODER = "cap.dolby_decoder"
         const val DV_CONVERT = "cap.dv_convert"
+        const val HDR10P_CONVERT = "cap.hdr10p_convert"
         const val RATE_SWITCHING = "cap.rate_switching"
         const val TUNNELLING = "cap.tunnelling"
         const val PASSTHROUGH = "cap.passthrough"
@@ -274,6 +282,17 @@ object DvPlan {
      */
     fun convert7(mode: DvMode, caps: BoxCaps, allowed: Boolean): Boolean =
         allowed && mode == DvMode.AUTO && caps.dv7As81 && route(mode, caps) == DvRoute.DOLBY_FIRST
+
+    /** Settings › Playback › HDR10+ as Dolby Vision (off until tried on a box). */
+    const val HDR10P_TO_DV = "dv_hdr10p_81"
+
+    /**
+     * HDR10+ played as Dolby Vision 8.1 (Trung, 9 Dec 2026: "convert HDR10+ to DV 8.1", for a TV with Dolby Vision but
+     * no HDR10+): only in Auto, when Settings allow it and the box and TV can ([BoxCaps.hdr10pAsDv]). The player does it
+     * only for a source whose name says HDR10+ and not Dolby Vision.
+     */
+    fun hdr10pToDv(mode: DvMode, caps: BoxCaps, allowed: Boolean): Boolean =
+        allowed && mode == DvMode.AUTO && caps.hdr10pAsDv && route(mode, caps) == DvRoute.DOLBY_FIRST
 }
 
 /** When the TV's refresh rate is changed to the video's (Nuvio's "Refresh rate switching"). */
@@ -312,6 +331,8 @@ data class PlayerSetup(
     val dv: DvRoute = DvRoute.DOLBY_FIRST,
     /** Profile 7 goes to the decoder as 8.1 ([DvPlan.convert7]). */
     val convert7: Boolean = false,
+    /** HDR10+ goes to the decoder as Dolby Vision 8.1 ([DvPlan.hdr10pToDv]; narrowed to the source playing). */
+    val hdr10pToDv: Boolean = false,
     val tunnelling: Boolean = false,
     val passthrough: Boolean = true,
     /** With [passthrough]: the formats that go out as they are (Settings › Formats sent as they are); the rest are decoded. */
@@ -366,6 +387,7 @@ data class PlayerSetup(
             return PlayerSetup(
                 dv = DvPlan.route(DvMode.of(values(DvMode.ID)), caps),
                 convert7 = DvPlan.convert7(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_7) != "false"),
+                hdr10pToDv = DvPlan.hdr10pToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10P_TO_DV) == "true"),
                 tunnelling = caps.tunnelling && values(TUNNELLING) == "true",
                 passthrough = values(PASSTHROUGH) != "false" && values(DOWNMIX) != "true",
                 surround = Surround.entries.filter { values(it.id) != "false" }.toSet(),

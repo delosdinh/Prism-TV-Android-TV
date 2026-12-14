@@ -364,7 +364,8 @@ class PlayerModel(
     private var outside: List<Engine.OutsideSubtitle>? = null
 
     private fun begin(e: Engine, p: PlayItem?, s: Source, subs: List<Engine.OutsideSubtitle>, startMs: Long) {
-        p?.let { e.setup(setup(it)) }
+        // HDR10+ as Dolby Vision only for a source named HDR10+ (one that is Dolby Vision already stays as it is)
+        p?.let { e.setup(setup(it).let { ps -> if (ps.hdr10pToDv && (!s.hdr10plus || s.dv)) ps.copy(hdr10pToDv = false) else ps }) }
         e.addSubtitles(subs)
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
