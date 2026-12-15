@@ -13,8 +13,8 @@ profileinstaller = "1.4.1"
 # QR codes for the sign-in pages (Apache 2.0, plain Java, Maven Central)
 zxing = "3.5.3"
 # the player (Apache 2.0). 1.8 (15 Dec 2026, from the launcher's 1.5.1): libass's subtitles laid over the picture need it;
-# 1.12 the same day (Trung: "Can we use the latest media 3?"; released 9 Dec 2026)
-media3 = "1.12.0"
+# 1.11.1 the same day, the newest stable (Trung: "Can we use the latest media 3?"; 1.12 is only a release candidate)
+media3 = "1.11.1"
 # ASS/SSA subtitles drawn by libass, as Kodi draws them (MIT; libass ISC, its fonts' and text libraries in licences/libass.md).
 # 0.6.0-rc01 is the one built for Media3 1.11 (0.5.1 for 1.8): it also matches subtitle colours to the video's colour matrix
 assMedia = "0.6.0-rc01"

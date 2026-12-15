@@ -35,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap
  * gaps. What it gives is plain sound (16-bit, or float where the output takes it as it is), which then goes the way any
  * decoded sound goes: mixed to stereo, or made Dolby again by Surround AAC for soundbars (ConvertSink).
  *
- * Adapted from Media3's decoder_ffmpeg (FfmpegLibrary, FfmpegAudioDecoder, FfmpegAudioRenderer; Media3 1.5.1, the same in 1.8.0 and 1.12.0):
+ * Adapted from Media3's decoder_ffmpeg (FfmpegLibrary, FfmpegAudioDecoder, FfmpegAudioRenderer; Media3 1.5.1, the same in 1.8.0 and 1.11.1):
  * Copyright (C) 2016 The Android Open Source Project, Licensed under the Apache License, Version 2.0
  * (http://www.apache.org/licenses/LICENSE-2.0). Changed for Prism TV: Kotlin, its own native glue and names, only
  * the decoders above, the formats' details in :core (SoundDecoding).

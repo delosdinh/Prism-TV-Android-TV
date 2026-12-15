@@ -122,11 +122,18 @@ private fun Panel(bar: SeasonsBar, onPage: Boolean, fill: Float) {
             .size(592.dp, 492.dp)
             .then(
                 // frosted, flat: Kodi's side bar glass is the page's piece blurred, with no lens (a lens's rim, drawn
-                // larger, smeared the page's season pill over the show's line on Android 11: CI, 15 Dec 2026)
-                if (onPage) Modifier.glass(BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
-                else Modifier
-                    .glass(BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
-                    .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)), BarShape, alpha = fill),
+                // larger, smeared the page's season pill over the show's line on Android 11: CI, 15 Dec 2026); it sees
+                // the page dimmed as the screen round it is (popglass.glass_colour: the dimming and the tint as one)
+                if (onPage) {
+                    Modifier.glass(
+                        BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true,
+                        veil = Color.Black.copy(alpha = p.dim),
+                    )
+                } else {
+                    Modifier
+                        .glass(BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                        .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)), BarShape, alpha = fill)
+                },
             ),
     ) {
         // the skin's labels, each centred in its height: the show (48, 36, 48 px high), its count (86, 32 high), the
