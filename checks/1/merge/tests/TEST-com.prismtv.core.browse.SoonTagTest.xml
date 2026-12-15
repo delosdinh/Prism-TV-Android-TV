@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.SoonTagTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:40:17.844Z" hostname="runnervm5g69j" time="0.025">
-  <properties/>
-  <testcase name="aShowsNextEpisodeCountsDownThenShowsItsDay" classname="com.prismtv.core.browse.SoonTagTest" time="0.023"/>
-  <testcase name="aFilmSaysOutAndTheColoursFollow" classname="com.prismtv.core.browse.SoonTagTest" time="0.001"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>
