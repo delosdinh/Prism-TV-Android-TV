@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.StartUpTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:40:49.971Z" hostname="ip-10-0-134-65" time="0.0">
+<testsuite name="com.prismtv.core.browse.StartUpTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:32:17.885Z" hostname="runnervm5g69j" time="0.0">
   <properties/>
   <testcase name="liftsWhenWatchNowIsReadyButNotAtOnce" classname="com.prismtv.core.browse.StartUpTest" time="0.0"/>
   <testcase name="theFirstRowsAreEnoughAfterTwelveSecondsAndNothingIsNeededAfterTwentyFive" classname="com.prismtv.core.browse.StartUpTest" time="0.0"/>

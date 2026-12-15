@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.diag.SmoothnessTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:40:50.090Z" hostname="ip-10-0-134-65" time="0.014">
+<testsuite name="com.prismtv.core.diag.SmoothnessTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:32:17.999Z" hostname="runnervm5g69j" time="0.021">
   <properties/>
-  <testcase name="aStallIsCountedAndALateFirstFrameIsNamed" classname="com.prismtv.core.diag.SmoothnessTest" time="0.014"/>
-  <testcase name="framesBeforeThePressOrAfterTheWatchAreLeftOut" classname="com.prismtv.core.diag.SmoothnessTest" time="0.0"/>
+  <testcase name="aStallIsCountedAndALateFirstFrameIsNamed" classname="com.prismtv.core.diag.SmoothnessTest" time="0.015"/>
+  <testcase name="framesBeforeThePressOrAfterTheWatchAreLeftOut" classname="com.prismtv.core.diag.SmoothnessTest" time="0.005"/>
   <testcase name="everyVsyncDrawnSkipsNothing" classname="com.prismtv.core.diag.SmoothnessTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

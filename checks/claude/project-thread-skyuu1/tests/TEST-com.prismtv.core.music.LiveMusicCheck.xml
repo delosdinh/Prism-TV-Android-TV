@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.LiveMusicCheck" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:49:40.092Z" hostname="ip-10-0-134-65" time="5.647">
+<testsuite name="com.prismtv.core.music.LiveMusicCheck" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:41:07.536Z" hostname="runnervm5g69j" time="6.362">
   <properties/>
-  <testcase name="youTubeMusicUpNext" classname="com.prismtv.core.music.LiveMusicCheck" time="4.993"/>
-  <testcase name="lrclibCopies" classname="com.prismtv.core.music.LiveMusicCheck" time="0.654"/>
+  <testcase name="youTubeMusicUpNext" classname="com.prismtv.core.music.LiveMusicCheck" time="5.618"/>
+  <testcase name="lrclibCopies" classname="com.prismtv.core.music.LiveMusicCheck" time="0.744"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

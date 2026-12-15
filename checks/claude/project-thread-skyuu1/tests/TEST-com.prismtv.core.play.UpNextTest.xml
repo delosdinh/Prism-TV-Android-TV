@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.UpNextTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:40:53.205Z" hostname="ip-10-0-134-65" time="0.0">
+<testsuite name="com.prismtv.core.play.UpNextTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:32:21.525Z" hostname="runnervm5g69j" time="0.002">
   <properties/>
-  <testcase name="theCardComesUpAsTheSettingSays" classname="com.prismtv.core.play.UpNextTest" time="0.0"/>
+  <testcase name="theCardComesUpAsTheSettingSays" classname="com.prismtv.core.play.UpNextTest" time="0.002"/>
   <testcase name="theCountdownNeverRunsPastTheEnd" classname="com.prismtv.core.play.UpNextTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

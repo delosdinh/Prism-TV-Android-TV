@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SearchTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:47:51.913Z" hostname="ip-10-0-134-65" time="0.048">
+<testsuite name="com.prismtv.tv.SearchTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:39:20.843Z" hostname="runnervm5g69j" time="0.05">
   <properties/>
-  <testcase name="aHeldLetterOffersItsAccents" classname="com.prismtv.tv.SearchTest" time="0.001"/>
+  <testcase name="aHeldLetterOffersItsAccents" classname="com.prismtv.tv.SearchTest" time="0.002"/>
   <testcase name="theSideKeyboardTypesCorrectsAndReachesTheResults" classname="com.prismtv.tv.SearchTest" time="0.044"/>
   <testcase name="withAndroidsKeyboardBackWithNothingFoundLeavesAtOnce" classname="com.prismtv.tv.SearchTest" time="0.0"/>
   <testcase name="resultsComeAsYouTypeAndSearchOpensTheResultsPage" classname="com.prismtv.tv.SearchTest" time="0.001"/>
