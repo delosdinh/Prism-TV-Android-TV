@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.live.SportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:40:53.913Z" hostname="ip-10-0-143-164" time="0.088">
+  <properties/>
+  <testcase name="aGameFindsTheChannelsThatNameItsTeams" classname="com.prismtv.core.live.SportTest" time="0.013"/>
+  <testcase name="gamesOfTheLocalDayAreAskedOnceAndKept" classname="com.prismtv.core.live.SportTest" time="0.06"/>
+  <testcase name="readsTheScoreboardAndWritesTheState" classname="com.prismtv.core.live.SportTest" time="0.001"/>
+  <testcase name="theMadeUpGamesHaveEveryState" classname="com.prismtv.core.live.SportTest" time="0.008"/>
+  <testcase name="aLocalDayCoversTheUsEasternDaysItSpans" classname="com.prismtv.core.live.SportTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
