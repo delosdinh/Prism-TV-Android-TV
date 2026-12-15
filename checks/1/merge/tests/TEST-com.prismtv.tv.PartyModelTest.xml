@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PartyModelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:22:12.800Z" hostname="ip-10-0-142-118" time="0.072">
+<testsuite name="com.prismtv.tv.PartyModelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:47:19.378Z" hostname="runnervm5g69j" time="0.072">
   <properties/>
-  <testcase name="thePlayerTellsThePartyWhatTheViewerDoesAndNotWhatThePartyDoes" classname="com.prismtv.tv.PartyModelTest" time="0.04"/>
+  <testcase name="thePlayerTellsThePartyWhatTheViewerDoesAndNotWhatThePartyDoes" classname="com.prismtv.tv.PartyModelTest" time="0.037"/>
   <testcase name="withoutARelayTheButtonShowsHowToMakeOneAndTakesItsAddress" classname="com.prismtv.tv.PartyModelTest" time="0.005"/>
-  <testcase name="aRefusalIsSaidInPlainWords" classname="com.prismtv.tv.PartyModelTest" time="0.002"/>
+  <testcase name="aRefusalIsSaidInPlainWords" classname="com.prismtv.tv.PartyModelTest" time="0.003"/>
   <testcase name="settingsMenuKeepsTheAddressAndTheName" classname="com.prismtv.tv.PartyModelTest" time="0.001"/>
   <testcase name="theHostsButtonMakesARoomAndTheRoomHearsOfWhatAlreadyPlays" classname="com.prismtv.tv.PartyModelTest" time="0.014"/>
-  <testcase name="anInvitationLinkJoinsKeepsItsRelayAndOpensWhatTheRoomWatches" classname="com.prismtv.tv.PartyModelTest" time="0.004"/>
+  <testcase name="anInvitationLinkJoinsKeepsItsRelayAndOpensWhatTheRoomWatches" classname="com.prismtv.tv.PartyModelTest" time="0.006"/>
   <testcase name="theControlCentresPillJoinsAndCirclesGoDownToIt" classname="com.prismtv.tv.PartyModelTest" time="0.0"/>
-  <testcase name="aGuestFollowsTheHostsPauseAndLeavesWithTheRelayTold" classname="com.prismtv.tv.PartyModelTest" time="0.005"/>
+  <testcase name="aGuestFollowsTheHostsPauseAndLeavesWithTheRelayTold" classname="com.prismtv.tv.PartyModelTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

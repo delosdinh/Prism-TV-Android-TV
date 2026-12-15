@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.live.SportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:15:12.790Z" hostname="ip-10-0-142-118" time="0.065">
+<testsuite name="com.prismtv.core.live.SportTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:40:18.814Z" hostname="runnervm5g69j" time="0.052">
   <properties/>
-  <testcase name="aGameFindsTheChannelsThatNameItsTeams" classname="com.prismtv.core.live.SportTest" time="0.01"/>
-  <testcase name="gamesOfTheLocalDayAreAskedOnceAndKept" classname="com.prismtv.core.live.SportTest" time="0.05"/>
+  <testcase name="aGameFindsTheChannelsThatNameItsTeams" classname="com.prismtv.core.live.SportTest" time="0.008"/>
+  <testcase name="gamesOfTheLocalDayAreAskedOnceAndKept" classname="com.prismtv.core.live.SportTest" time="0.036"/>
   <testcase name="readsTheScoreboardAndWritesTheState" classname="com.prismtv.core.live.SportTest" time="0.002"/>
   <testcase name="theMadeUpGamesHaveEveryState" classname="com.prismtv.core.live.SportTest" time="0.003"/>
   <testcase name="aLocalDayCoversTheUsEasternDaysItSpans" classname="com.prismtv.core.live.SportTest" time="0.0"/>

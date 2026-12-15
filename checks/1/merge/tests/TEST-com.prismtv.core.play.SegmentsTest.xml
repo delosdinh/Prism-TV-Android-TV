@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.SegmentsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:15:15.090Z" hostname="ip-10-0-142-118" time="0.002">
+<testsuite name="com.prismtv.core.play.SegmentsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:40:21.282Z" hostname="runnervm5g69j" time="0.002">
   <properties/>
   <testcase name="answersAreKeptAndALengthThatDoesNotMatchIsAskedAgainWithout" classname="com.prismtv.core.play.SegmentsTest" time="0.002"/>
   <testcase name="overlappingSubmissionsBecomeOneStretch" classname="com.prismtv.core.play.SegmentsTest" time="0.0"/>
