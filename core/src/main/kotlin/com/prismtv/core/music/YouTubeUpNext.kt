@@ -95,9 +95,19 @@ class YouTubeUpNext(
 
         private fun runs(e: JsonElement?): List<String> = (e as? JsonObject)("runs").objs.map { it("text").str }
 
-        /** The first artist of a byline ("Artist & Other • Album • 2020" -> "Artist"). */
+        /**
+         * The first artist of a byline given as one text ("Artist, Other • Album • 2020" -> "Artist"). A name with "&" in
+         * it is kept whole: it is more often one band ("The Mamas & The Papas") than two artists.
+         */
         fun firstArtist(byline: String): String =
-            byline.split(" • ")[0].split(Regex("\\s*(,|\\s&\\s|\\sfeat\\.?\\s|\\sft\\.?\\s|\\swith\\s)\\s*", RegexOption.IGNORE_CASE))[0].trim()
+            byline.split(" • ")[0].split(Regex("\\s*(,|\\sfeat\\.?\\s|\\sft\\.?\\s|\\swith\\s)\\s*", RegexOption.IGNORE_CASE))[0].trim()
+
+        /**
+         * The first artist of a byline's runs: YouTube Music gives each artist a run of its own ("Daryl Hall", " & ",
+         * "John Oates", " • ", "Album"), so the first run is the first artist whole; a single run is read as text.
+         */
+        private fun artistOf(runs: List<String>): String =
+            if (runs.size > 1 && runs[0].isNotBlank() && '•' !in runs[0]) runs[0].trim() else firstArtist(runs.joinToString(""))
 
         /** Every object under [key] anywhere in [e], in order; nothing under "counterpart" (the same song as a video). */
         private fun under(e: JsonElement?, key: String, out: MutableList<JsonObject> = ArrayList()): List<JsonObject> {
@@ -121,18 +131,19 @@ class YouTubeUpNext(
             val title = cols.getOrNull(0)?.joinToString("").orEmpty()
             val second = cols.getOrNull(1).orEmpty()
             // the unfiltered search starts the line with what it is ("Song • Artist • …")
-            val parts = second.joinToString("").split(" • ").let { if (it.firstOrNull() in KINDS && it.size > 1) it.drop(1) else it }
+            val line = if (second.firstOrNull()?.trim() in KINDS && second.size > 2) second.drop(2) else second
+            val parts = line.joinToString("").split(" • ")
             if (id.isEmpty() || title.isEmpty()) null
-            else id to Suggested(firstArtist(parts.firstOrNull().orEmpty()), title, parts.lastOrNull()?.let(::seconds) ?: 0)
+            else id to Suggested(artistOf(line), title, parts.lastOrNull()?.let(::seconds) ?: 0)
         }
 
         /** The songs of a "next" answer's queue: (video, the song). */
         fun queueOf(body: JsonElement?): List<Pair<String, Suggested>> = under(body, "playlistPanelVideoRenderer").mapNotNull { r ->
             val id = r("videoId").str
             val title = runs(r("title")).joinToString("")
-            val byline = runs(r("longBylineText")).joinToString("").ifEmpty { runs(r("shortBylineText")).joinToString("") }
+            val byline = runs(r("longBylineText")).ifEmpty { runs(r("shortBylineText")) }
             val length = runs(r("lengthText")).firstOrNull().orEmpty()
-            if (id.isEmpty() || title.isEmpty()) null else id to Suggested(firstArtist(byline), title, seconds(length))
+            if (id.isEmpty() || title.isEmpty()) null else id to Suggested(artistOf(byline), title, seconds(length))
         }
 
         private val KINDS = setOf("Song", "Video", "Episode")
@@ -170,6 +181,8 @@ class YouTubeUpNext(
                 }
             }
             title = title.replace(Regex("\\s*[(\\[]\\s*(lyrics?|audio)\\s*[)\\]]", RegexOption.IGNORE_CASE), "").trim(' ', '"', '\'')
+            // version notes ("(2011 Remaster)", "(Single Version)", "(From …)") would stop an exact find in the catalogue
+            title = MusicWords.bareTitle(title).ifEmpty { title }
             return if (artist.isNotEmpty() && title.isNotEmpty()) Suggested(artist, title, s.seconds) else null
         }
     }

@@ -87,8 +87,31 @@ class YouTubeUpNextTest {
         assertEquals(Suggested("Sol Avenue", "Night Drive"), YouTubeUpNext.asSong(Suggested("Sol Avenue - Topic", "Sol Avenue - Night Drive"), true))
         assertNull(YouTubeUpNext.asSong(Suggested("Fan", "Reacting to Night Drive"), true))
         assertEquals("Mara Lux", YouTubeUpNext.firstArtist("Mara Lux, Teo • Low Tide • 2022"))
-        assertEquals("Nova Rae", YouTubeUpNext.firstArtist("Nova Rae & Kit • Bright Lights"))
+        // one text: a name with "&" is more often one band
+        assertEquals("The Mamas & The Papas", YouTubeUpNext.firstArtist("The Mamas & The Papas • If You Can Believe • 1966"))
         assertEquals(185, YouTubeUpNext.seconds("3:05"))
+        // version notes out, so the catalogue's copy is found by its own title
+        assertEquals("Go Your Own Way", YouTubeUpNext.asSong(Suggested("Fleetwood Mac", "Go Your Own Way (2004 Remaster)"), true)?.title)
+        assertEquals("Dance Again", YouTubeUpNext.asSong(Suggested("Mara Lux", "Dance Again (Single Version)"), true)?.title)
+        assertEquals("Glow", YouTubeUpNext.asSong(Suggested("Mara Lux", "Glow (From \"Night Film\")"), true)?.title)
+    }
+
+    @Test
+    fun `an artist given as runs of its own is the first artist whole, a band's name kept`() {
+        fun cols(vararg runs: String) = """{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[${runs.joinToString(",") { """{"text":"$it"}""" }}]}}}"""
+        fun row(id: String, vararg second: String) = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"musicResponsiveListItemRenderer":{"playlistItemData":{"videoId":"$id"},"flexColumns":[${cols("Song")},${cols(*second)}]}}""",
+        )
+        val duo = YouTubeUpNext.searchResults(row("a", "Song", " • ", "Daryl Hall", " & ", "John Oates", " • ", "Hits", " • ", "4:01"))
+        assertEquals(Suggested("Daryl Hall", "Song", 241), duo.single().second)
+        val band = YouTubeUpNext.searchResults(row("b", "The Mamas & The Papas", " • ", "If You Can Believe", " • ", "2:42"))
+        assertEquals(Suggested("The Mamas & The Papas", "Song", 162), band.single().second)
+        val queue = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"playlistPanelVideoRenderer":{"videoId":"q","title":{"runs":[{"text":"California Dreamin'"}]},
+               "longBylineText":{"runs":[{"text":"The Mamas & The Papas"},{"text":" • "},{"text":"If You Can Believe"},{"text":" • "},{"text":"1966"}]},
+               "lengthText":{"runs":[{"text":"2:42"}]}}}""",
+        )
+        assertEquals("The Mamas & The Papas", YouTubeUpNext.queueOf(queue).single().second.artist)
     }
 
     @Test

@@ -272,6 +272,20 @@ object MusicWords {
     private val NOTE_BRACKETS = Regex("[(\\[][^)\\]]*\\b($NOTES)\\b[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE)
     private val NOTE_DASH = Regex("\\s-\\s.*\\b($NOTES)\\b.*$", RegexOption.IGNORE_CASE)
 
+    private val FROM_BRACKETS = Regex("\\s*[(\\[]\\s*from\\s[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE)
+
+    /**
+     * A title to look a song up by: as written, without "(feat. …)", "(2017 Remaster)", "(Single Version)", "- Remastered
+     * 2011", "(From Barbie The Album)" and the like, which one shop writes and another does not.
+     */
+    fun bareTitle(text: String?): String {
+        var t = FEAT.replace(text.orEmpty(), " ")
+        t = NOTE_BRACKETS.replace(t, " ")
+        t = NOTE_DASH.replace(t, " ")
+        t = FROM_BRACKETS.replace(t, " ")
+        return SPACES.replace(t, " ").trim()
+    }
+
     /** A title to compare: no "(feat. …)", "- Remastered 2011", "(Dolby Atmos Mix)" and the like (_song_name). */
     fun songName(text: String?): String {
         var t = FEAT.replace(text.orEmpty(), " ")

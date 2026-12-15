@@ -242,8 +242,10 @@ class CatalogMusic(
      * artist must be the same too: Deezer's artist filter is loose, and another artist's version is not the song.
      */
     fun findSong(artist: String, title: String): MusicItem? {
+        // the same song whatever version notes either side writes ("(2017 Remaster)", "(feat. …)")
+        val name = MusicWords.songName(title)
         data(dz("/search", mapOf("q" to "artist:\"$artist\" track:\"$title\"", "limit" to 5), 7 * DAY)).firstOrNull {
-            (same(it("title_short").str.ifEmpty { it("title").str }, title) || same(it("title").str, title)) &&
+            (MusicWords.songName(it("title_short").str.ifEmpty { it("title").str }) == name || MusicWords.songName(it("title").str) == name) &&
                 same((it("artist") as? JsonObject)("name").str, artist)
         }?.let { return track(it) }
         return data(dz("/search", mapOf("q" to "$artist $title", "limit" to 5), 7 * DAY))
