@@ -1,0 +1,17 @@
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/NamedSlider.kt:52: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+                    .offset(track * knob - 24.dp, 13.dp)
+                     ~~~~~~
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/StepSlider.kt:54: Warning: State backed values should use the lambda overload of Modifier.offset [UseOfNonLambdaOffsetOverload from androidx.compose.foundation]
+                    .offset(track * at - 19.dp, 8.dp)
+                     ~~~~~~
+
+   Explanation for issues of type "UseOfNonLambdaOffsetOverload":
+   Modifier.offset() is recommended to be used with static arguments only to
+   avoid unnecessary recompositions. Modifier.offset{ } is preferred in the
+   cases where the arguments are backed by a State.
+
+   Vendor: Jetpack Compose
+   Identifier: androidx.compose.foundation
+   Feedback: https://issuetracker.google.com/issues/new?component=612128
+
+0 errors, 2 warnings
