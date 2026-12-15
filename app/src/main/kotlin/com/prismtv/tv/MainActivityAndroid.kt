@@ -387,6 +387,7 @@ class MainActivity : ComponentActivity() {
             // prism.type: text typed into the keyboard on show (Search's own, or the one over a page)
             extras.getString("prism.type")?.let { t ->
                 when {
+                    graph.keyboard.isOpen -> graph.keyboard.type(t)
                     graph.screen == Screen.SEARCH && graph.search.sideMode -> graph.search.side.typeKeys(t)
                     graph.screen == Screen.SEARCH -> graph.search.keys.type(t)
                     else -> graph.keyboard.type(t)
@@ -394,7 +395,11 @@ class MainActivity : ComponentActivity() {
             }
             // prism.done: the keyboard's blue key (Done, or Search), as Android's keyboard sends it
             if (extras.containsKey("prism.done")) {
-                if (graph.screen == Screen.SEARCH && graph.search.sideMode) graph.search.side.pressSearch() else graph.typing?.submit()
+                when {
+                    graph.keyboard.isSide -> graph.keyboard.submit()
+                    graph.screen == Screen.SEARCH && graph.search.sideMode -> graph.search.side.pressSearch()
+                    else -> graph.typing?.submit()
+                }
             }
             if (extras.containsKey("prism.picture")) graph.home.pinnedPicture = extras.getInt("prism.picture").takeIf { it >= 0 }
         }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.prismtv.core.keyboard.WordPredictor
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
 
@@ -26,7 +27,27 @@ data class TextAsk(
     /** A password: shown as dots, and Android's keyboard keeps it out of its suggestions. Never kept or logged. */
     val secret: Boolean = false,
     val done: (String) -> Unit,
-)
+) {
+    /** What kind of text it wants, for the keyboard's help ([Words]). */
+    val words: Words
+        get() = when {
+            secret -> Words.SECRET
+            doneLabel == "Search" || title.startsWith("Search") -> Words.SEARCH
+            PLAIN_WORDS.containsMatchIn("$title $hint") -> Words.PLAIN
+            else -> Words.TEXT
+        }
+
+    private companion object {
+        val PLAIN_WORDS = Regex("\\b(link|links|address|url|code|key|id|token|pin|digits|minutes|user name|https?)\\b|://|\\.json", RegexOption.IGNORE_CASE)
+    }
+}
+
+/**
+ * What kind of text an ask wants. A search is corrected and completed; a name gets word suggestions but is never
+ * corrected; a link, an address, a code or a key is taken letter for letter (no suggestions, no capitals); a password
+ * is never suggested, remembered or dictated.
+ */
+enum class Words { SEARCH, TEXT, PLAIN, SECRET }
 
 /**
  * Prism TV's keyboard (the Kodi skin's, gen_keyboard.py, which follows the launcher's bottom keyboard): a row of
@@ -38,12 +59,52 @@ data class TextAsk(
  * Home app's remote, a phone and voice can type too: Prism TV keeps the title and the text field, and its keys are
  * not drawn. Back still leaves; OK asks for Android's keyboard again if it was put away.
  */
-class KeyboardModel(private val motion: FocusMotion) {
+class KeyboardModel(
+    private val motion: FocusMotion,
+    /** The side keyboard's word lists, once read. */
+    predictor: () -> WordPredictor? = { null },
+    /** Voice typing on or off for the side keyboard; what is heard comes back through [side]'s heard. */
+    private val dictate: (Boolean) -> Unit = {},
+) {
     /** Android's keyboard types (shown by MainActivity's text box); Prism TV's own keys are not drawn. */
     var system by mutableStateOf(false)
 
     /** Where a key's own sound goes (typing, delete, clear, shift and 123: the launcher's keyboard sounds). */
     var sound: (Cue) -> Unit = {}
+        set(value) {
+            field = value
+            side.sound = value
+        }
+
+    /**
+     * Settings › Keyboard: ABC puts every ask on the side keyboard, as the Kodi skin's keyboard is with ABC (Trung,
+     * 15 Dec 2026: "I also prefer the side keyboard for music search ... Also server and other pages"): the keys down
+     * the left, what it is for over them, the text large on the right, the word chips under it. Asked as each ask
+     * opens; false: Android's keyboard (or the bottom keys) as before.
+     */
+    var sideWanted: () -> Boolean = { false }
+
+    /** Settings › Keyboard › Auto-correction and Predictive text, for a search on the side keyboard. */
+    var corrections: () -> Boolean = { true }
+    var predictions: () -> Boolean = { true }
+
+    /** The side keyboard: Search's keys, its blue key the ask's (a tick, or the magnifier for a search). */
+    val side: SideKeyboardModel = SideKeyboardModel(
+        motion, predictor,
+        // a password is never said out loud
+        dictate = { on -> if (!on || ask?.secret != true) dictate(on) },
+        toResults = { false },
+        search = { handOver(side.text) },
+    )
+
+    /** This ask is on the side keyboard. */
+    var sideOn by mutableStateOf(false)
+        private set
+
+    val isSide: Boolean get() = ask != null && sideOn
+
+    /** The text as it stands, whichever keys type it. */
+    val current: String get() = if (sideOn) side.text else text
 
     /** Counts the asks to show Android's keyboard again (OK on the field once it was put away). */
     var showAgain by mutableIntStateOf(0)
@@ -75,7 +136,13 @@ class KeyboardModel(private val motion: FocusMotion) {
     private var aim = 0f
 
     fun open(a: TextAsk) {
+        if (sideOn && side.listening) dictate(false)
         ask = a
+        sideOn = sideWanted()
+        if (sideOn) {
+            val w = a.words
+            side.open(a.text, autoCorrect = w == Words.SEARCH && corrections(), predictive = (w == Words.SEARCH || w == Words.TEXT) && predictions())
+        }
         text = a.text
         symbols = false
         shift = false
@@ -86,18 +153,22 @@ class KeyboardModel(private val motion: FocusMotion) {
     }
 
     fun close() {
+        if (sideOn && side.listening) dictate(false)
         ask = null
     }
 
     /** Text typed some other way (debug builds' `prism.type`, for CI's pictures). */
     fun type(more: String) {
-        text += more
+        if (sideOn) side.typeKeys(more) else text += more
     }
 
-    /** The text put in whole (Search's suggestion chosen). */
+    /** The text put in whole (Search's suggestion chosen, the phone). */
     fun replace(with: String) {
-        text = with
+        if (sideOn) side.replaceText(with) else text = with
     }
+
+    /** OK held on the side keyboard: a letter's accents, Delete a word, abc caps lock. */
+    fun hold(): Boolean = isSide && side.hold()
 
     val rows: List<List<Key>>
         get() = if (symbols) SYMBOLS else LETTERS
@@ -117,6 +188,15 @@ class KeyboardModel(private val motion: FocusMotion) {
     private fun nearest(r: Int, x: Float): Int = rows[r].indices.minBy { kotlin.math.abs(middle(r, it) - x) }
 
     fun onKey(k: Nav): Boolean {
+        if (sideOn) {
+            when (k) {
+                // Back closes a held key's accents first, then leaves without keeping the text
+                Nav.BACK -> if (!side.closeAccents()) close()
+                Nav.MENU -> Unit
+                else -> side.onKey(k)
+            }
+            return true
+        }
         if (system) {
             // Android's keyboard has the arrows and OK; one that reaches here was not for it
             when (k) {
@@ -196,9 +276,13 @@ class KeyboardModel(private val motion: FocusMotion) {
 
     /** The blue key: the text is handed over (also Enter or Done typed from a phone). */
     fun submit() {
+        if (sideOn) side.pressSearch() else handOver(text)
+    }
+
+    private fun handOver(typed: String) {
         val a = ask ?: return
         if (!a.stays) close()
-        a.done(text.trim())
+        a.done(typed.trim())
     }
 
     companion object {

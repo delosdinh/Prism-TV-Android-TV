@@ -17,6 +17,7 @@ import android.widget.FrameLayout
 import androidx.compose.runtime.snapshotFlow
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.keyboard.TextAsk
+import com.prismtv.tv.keyboard.Words
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -77,9 +78,17 @@ internal class TextBridge(private val activity: MainActivity, private val graph:
         }
         if (box.text.toString() != t.text) put(t.text)
         ownKeys = !t.system
-        // a password asked for straight after a user name: the same box, told it holds a password now
-        val wanted = InputType.TYPE_CLASS_TEXT or
-            (if (t.ask?.secret == true) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        // what kind of text, so the keyboard app helps as it should: a search is corrected and completed, a name gets
+        // suggestions, a link or a key is taken letter for letter, a password is never suggested. (It said "no
+        // suggestions" for everything until 15 Dec 2026, so the launcher's keyboard showed none: Trung's photo of
+        // Music's search, "auto complete or suggestion not working".) A password asked for straight after a user
+        // name: the same box, told it holds a password now.
+        val wanted = InputType.TYPE_CLASS_TEXT or when (t.ask?.words ?: Words.SEARCH) {
+            Words.SECRET -> InputType.TYPE_TEXT_VARIATION_PASSWORD
+            Words.PLAIN -> InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            Words.SEARCH -> InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+            Words.TEXT -> InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        }
         if (box.isFocusable && box.inputType != wanted) {
             box.inputType = wanted
             imm?.restartInput(box)

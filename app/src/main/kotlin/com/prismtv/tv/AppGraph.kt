@@ -398,7 +398,10 @@ class AppGraph(
             val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.keyboard.WordPredictor.bundled(platform.keyboardStore) }.getOrNull() }
             wordPredictor = p
             readingWords = false
-            if (p != null) search.side.listsReady()
+            if (p != null) {
+                search.side.listsReady()
+                keyboard.side.listsReady()
+            }
         }
     }
 
@@ -1051,7 +1054,11 @@ class AppGraph(
     val samples = SamplesModel(close = { screen = Screen.HOME })
 
     /** The keyboard, over whichever page asked for text. */
-    val keyboard = KeyboardModel(motion)
+    val keyboard: KeyboardModel = KeyboardModel(
+        motion,
+        predictor = { wordPredictor },
+        dictate = { on -> platform.dictate(on) { h -> background { keyboard.side.heard(h) } } },
+    )
 
     /**
      * Android's keyboard types into every keyboard (Trung's pick, 9 Dec 2026), Prism TV's own keys only where the box
@@ -1070,7 +1077,7 @@ class AppGraph(
      */
     val typing: KeyboardModel?
         get() = when {
-            keyboard.isOpen -> keyboard
+            keyboard.isOpen -> keyboard.takeIf { !it.isSide }
             screen == Screen.SEARCH && !search.sideMode && search.keys.isOpen && !search.inResults && search.suggestAt < 0 -> search.keys
             else -> null
         }
@@ -1291,6 +1298,7 @@ class AppGraph(
         }
 
         override fun keyboard(): Triple<Boolean, String, String>? {
+            if (keyboard.isSide) keyboard.ask?.let { a -> return Triple(true, if (a.secret) "" else keyboard.current, a.title) }
             if (screen == Screen.SEARCH && search.sideMode && !search.inResults) return Triple(true, search.side.text, "Search")
             val k = typing ?: return null
             val a = k.ask ?: return Triple(true, k.text, "Search")
@@ -1299,6 +1307,11 @@ class AppGraph(
         }
 
         override fun type(text: String, done: Boolean) {
+            if (keyboard.isSide) {
+                keyboard.replace(text)
+                if (done) keyboard.submit()
+                return
+            }
             if (screen == Screen.SEARCH && search.sideMode && !search.inResults) {
                 search.side.replaceText(text)
                 if (done) search.side.pressSearch()
@@ -1821,9 +1834,9 @@ class AppGraph(
     }?.takeIf { (t, _) -> t.kind == Kind.MOVIE || t.kind == Kind.TV || t.kind == Kind.EPISODE }
 
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
-    fun canHold(): Boolean = !startingUp && offer == null && !keyboard.isOpen && !pop.isOpen &&
-        (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) ||
-            (screen == Screen.SEARCH && search.sideMode && !search.inResults))
+    fun canHold(): Boolean = !startingUp && offer == null && !pop.isOpen && (keyboard.isSide ||
+        !keyboard.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) ||
+            (screen == Screen.SEARCH && search.sideMode && !search.inResults)))
 
     /**
      * OK held (550 ms, the launcher's long press): the card's menu, as the add-on's (kodi_items.py on Home's and the
@@ -1831,6 +1844,7 @@ class AppGraph(
      * one: OK then does what it always does.
      */
     fun onHold(): Boolean {
+        if (keyboard.isOpen) return keyboard.hold()
         if (screen == Screen.EDIT_HOME && !pop.isOpen) {
             editHome.onHold()
             return true
@@ -3150,6 +3164,10 @@ class AppGraph(
 
     init {
         keyboard.sound = ::cue
+        // Settings › Keyboard: ABC puts every ask on the side keyboard (its word lists read as it first opens)
+        keyboard.sideWanted = { (store[SIDE_KEYBOARD] != "qwerty").also { if (it) readWords() } }
+        keyboard.corrections = { store[AUTO_CORRECT] != "false" }
+        keyboard.predictions = { store[PREDICTIVE] != "false" }
         search.keys.sound = ::cue
         search.side.sound = ::cue
         lastFeedStamp = feedStamp()

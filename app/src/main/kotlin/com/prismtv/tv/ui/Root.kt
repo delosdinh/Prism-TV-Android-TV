@@ -187,7 +187,8 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                             PopMenuView(graph.pop)
                         }
                         AnimatedVisibility(graph.keyboard.isOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
-                            KeyboardOverlay(graph.keyboard)
+                            // with ABC every ask is on the side keyboard, full screen as the skin's (its fade: 220 in, 200 out)
+                            if (graph.keyboard.sideOn) SideKeyboardScreen(graph.keyboard, home) else KeyboardOverlay(graph.keyboard)
                         }
                         Notice(graph.notice, noticeShown)
                         // the update: the normal pop-up, fading in and out as the menus do

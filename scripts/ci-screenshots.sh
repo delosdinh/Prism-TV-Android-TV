@@ -567,6 +567,22 @@ shot "music-card"
 again --es prism.keys hold
 sleep 0.8
 shot "music-card-menu"
+# Search Music on the side keyboard (Keyboard: ABC, the default; Trung, 15 Dec 2026): what it is for over the keys,
+# the text large on the right, then typed with the word chips under it; then Light
+fresh --es prism.set.appearance dark --es prism.action music
+sleep 2.5
+again --es prism.keys right,down,up,ok
+sleep 1
+shot "music-search-keyboard"
+again --es prism.type "'daft pun'"
+sleep 1
+shot "music-search-typed"
+fresh --es prism.set.appearance light --es prism.action music
+sleep 2.5
+again --es prism.keys right,down,up,ok
+again --es prism.type "'the weeknd blin'"
+sleep 1
+shot "music-search-typed-light"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page albums
 sleep 2.5
 shot "music-albums"

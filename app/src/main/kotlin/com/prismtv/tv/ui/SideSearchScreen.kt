@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -88,6 +89,17 @@ private val BLUE = Color(0xFF0A84FF)
 private val MIC_RED = Color(0xFFFF375F)
 
 private val CUBIC_OUT = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
+
+/** The side keyboard's measures for its other page (the keyboard over a page, [SideKeyboardScreen]). */
+internal object SideMeasures {
+    val x0: Dp get() = X0
+    val gridW: Dp get() = GRID_W
+    val keyH: Dp get() = KEY_H
+    val pitchY: Dp get() = PITCH_Y
+    val chipH: Dp get() = CHIP_H
+    val keysY: Dp get() = KEYS_Y
+    val blue: Color get() = BLUE
+}
 
 private fun colX(col: Int): Dp = X0 + (PITCH_X * col).dp
 
@@ -145,10 +157,10 @@ private fun Field(kb: SideKeyboardModel, ink: Color) {
  * one in focus in sight; or what voice typing hears, or a short notice; or a held key's accents.
  */
 @Composable
-private fun Chips(kb: SideKeyboardModel, c: KeyColours, lit: Boolean) {
+internal fun Chips(kb: SideKeyboardModel, c: KeyColours, lit: Boolean, x: Dp = X0, y: Dp = CHIPS_Y, width: Dp = GRID_W) {
     val accents = kb.accents
     if (accents != null) {
-        AccentStrip(accents, kb.accentAt, c)
+        AccentStrip(accents, kb.accentAt, c, x, y)
         return
     }
     val scroll = rememberScrollState()
@@ -163,7 +175,7 @@ private fun Chips(kb: SideKeyboardModel, c: KeyColours, lit: Boolean) {
             tween(160, easing = CUBIC_OUT),
         )
     }
-    Box(Modifier.offset(X0, CHIPS_Y).width(GRID_W).height(CHIP_H)) {
+    Box(Modifier.offset(x, y).width(width).height(CHIP_H)) {
         val notice = kb.notice
         when {
             kb.listening -> Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +191,7 @@ private fun Chips(kb: SideKeyboardModel, c: KeyColours, lit: Boolean) {
                     val grow by animateFloatAsState(if (focused) 1.08f else 1f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "chip")
                     Box(
                         Modifier.padding(end = 8.dp).height(CHIP_H - 2.dp)
-                            .then(if (focused) Modifier.widthIn(max = GRID_W) else Modifier.widthIn(max = 130.dp))
+                            .then(if (focused) Modifier.widthIn(max = width) else Modifier.widthIn(max = 130.dp))
                             .graphicsLayer { scaleX = grow; scaleY = grow }
                             .background(if (focused) c.focus else if (fix) c.key else c.function.copy(alpha = 0.55f), RoundedCornerShape(50))
                             .padding(horizontal = 12.dp),
@@ -195,7 +207,7 @@ private fun Chips(kb: SideKeyboardModel, c: KeyColours, lit: Boolean) {
 
 /** A held key's variants where the chips are (the skin's place): each a key unit wide, the one in focus 1.12. */
 @Composable
-private fun AccentStrip(list: List<String>, at: Int, c: KeyColours) {
+private fun AccentStrip(list: List<String>, at: Int, c: KeyColours, x: Dp = X0, y: Dp = CHIPS_Y) {
     val unit = 25.5.dp
     val pad = 6.dp
     val gap = 4.dp
@@ -204,7 +216,7 @@ private fun AccentStrip(list: List<String>, at: Int, c: KeyColours) {
     val w = unit * list.size + gap * (list.size - 1) + pad * 2
     val h = KEY_H + pad * 2
     Box(
-        Modifier.offset(X0, CHIPS_Y + CHIP_H / 2 - h / 2).size(w, h).zIndex(2f)
+        Modifier.offset(x, y + CHIP_H / 2 - h / 2).size(w, h).zIndex(2f)
             .graphicsLayer {
                 val a = appear.value
                 alpha = a.coerceIn(0f, 1f)
@@ -233,9 +245,9 @@ private fun AccentStrip(list: List<String>, at: Int, c: KeyColours) {
 
 /** The grid: letters with no key caps (Apple TV's); only the key in focus is a cap, and the lit layer's switch. */
 @Composable
-private fun Keys(kb: SideKeyboardModel, c: KeyColours, lit: Boolean) {
+internal fun Keys(kb: SideKeyboardModel, c: KeyColours, lit: Boolean, top: Dp = KEYS_Y, done: ImageVector = Icons.Rounded.Search) {
     val dim = if (kb.listening) 0.45f else 1f
-    Box(Modifier.offset(0.dp, KEYS_Y).graphicsLayer { alpha = dim }) {
+    Box(Modifier.offset(0.dp, top).graphicsLayer { alpha = dim }) {
         kb.rows.forEach { row ->
             row.forEachIndexed { i, k ->
                 key(k.row, k.col) {
@@ -246,7 +258,7 @@ private fun Keys(kb: SideKeyboardModel, c: KeyColours, lit: Boolean) {
                         SideKind.SYMBOLS -> kb.layer == SideGrid.SYMBOLS
                         else -> false
                     }
-                    SideCap(k, focused, on, kb, c)
+                    SideCap(k, focused, on, kb, c, done)
                 }
             }
         }
@@ -254,7 +266,7 @@ private fun Keys(kb: SideKeyboardModel, c: KeyColours, lit: Boolean) {
 }
 
 @Composable
-private fun SideCap(k: SideKey, focused: Boolean, on: Boolean, kb: SideKeyboardModel, c: KeyColours) {
+private fun SideCap(k: SideKey, focused: Boolean, on: Boolean, kb: SideKeyboardModel, c: KeyColours, done: ImageVector) {
     val grow by animateFloatAsState(if (focused) 1.14f else 1f, spring(dampingRatio = 0.85f, stiffness = 1100f), label = "sideKey")
     val shape = RoundedCornerShape(10.dp)
     val w = colX(k.col + k.span - 1) + KEY_W - colX(k.col)
@@ -296,7 +308,7 @@ private fun SideCap(k: SideKey, focused: Boolean, on: Boolean, kb: SideKeyboardM
             )
             SideKind.NUMBERS, SideKind.SYMBOLS -> PText(k.label, 16.sp, FontWeight.Medium, ink, scaled = false)
             SideKind.MIC -> PIcon(Icons.Rounded.Mic, ink, 22.dp)
-            SideKind.SEARCH -> PIcon(Icons.Rounded.Search, ink, 20.dp)
+            SideKind.SEARCH -> PIcon(done, ink, if (done == Icons.Rounded.Search) 20.dp else 23.dp)
             SideKind.SPACE -> PText("space", 13.sp, FontWeight.Medium, ink.copy(alpha = 0.75f), scaled = false)
             SideKind.DELETE -> PIcon(Icons.AutoMirrored.Rounded.Backspace, ink, 21.dp)
             SideKind.CLEAR -> PText("clear", 13.sp, FontWeight.Medium, ink, scaled = false)
