@@ -1,14 +1,14 @@
-   8.25 s  whole 200  open=1  most=1  requests=1
-   8.26 s  range 4194304-8388607 206  open=2  most=2  requests=2
-   8.27 s  range 8388608-12582911 206  open=3  most=3  requests=3
-   8.30 s  range 23576764-23576832 206  open=4  most=4  requests=4
-   8.32 s  range 757-23576763 206  open=4  most=4  requests=5
-   8.33 s  closed by Prism TV  open=4  most=4  requests=5
-   8.33 s  range 4195061-8389364 206  open=4  most=4  requests=6
-   8.33 s  closed by Prism TV  open=4  most=4  requests=6
-   8.35 s  range 8389365-12583668 206  open=4  most=4  requests=7
-   8.35 s  closed by Prism TV  open=4  most=4  requests=7
-  10.48 s  range 12583669-16777972 206  open=2  most=4  requests=8
-  10.51 s  closed by Prism TV  open=2  most=4  requests=8
-  10.93 s  range 16777973-20972276 206  open=2  most=4  requests=9
-  11.47 s  range 20972277-23576763 206  open=3  most=4  requests=10
+   9.48 s  whole 200  open=1  most=1  requests=1
+   9.49 s  range 4194304-8388607 206  open=2  most=2  requests=2
+   9.50 s  range 8388608-12582911 206  open=3  most=3  requests=3
+   9.53 s  range 23574277-23574345 206  open=4  most=4  requests=4
+   9.56 s  closed by Prism TV  open=3  most=4  requests=4
+   9.56 s  range 757-23574276 206  open=3  most=4  requests=5
+   9.56 s  closed by Prism TV  open=3  most=4  requests=5
+   9.57 s  range 4195061-8389364 206  open=3  most=4  requests=6
+   9.57 s  range 8389365-12583668 206  open=4  most=4  requests=7
+   9.58 s  closed by Prism TV  open=4  most=4  requests=7
+  11.71 s  range 12583669-16777972 206  open=2  most=4  requests=8
+  11.78 s  range 16777973-20972276 206  open=3  most=4  requests=9
+  11.84 s  closed by Prism TV  open=3  most=4  requests=9
+  11.85 s  range 20972277-23574276 206  open=3  most=4  requests=10
