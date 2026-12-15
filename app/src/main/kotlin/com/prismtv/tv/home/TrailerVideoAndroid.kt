@@ -18,6 +18,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
@@ -34,6 +35,7 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
     private var player: ExoPlayer? by mutableStateOf(null)
     private var drawn = false
     private var failed = false
+    private var retried = false
     private var view: TextureView? = null
     private var aspect = 0f
 
@@ -58,6 +60,7 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
         stop()
         drawn = false
         failed = false
+        retried = false
         noPicture = false
         aspect = 0f
         val agent = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value ?: "PrismTV-Android"
@@ -72,6 +75,15 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                // the Shield's decoder can refuse a new picture surface as the trailer starts (MediaCodec
+                // setOutputSurface: "requested buffer count 2 is less than minimum 3", his log of 15 Dec 2026): once,
+                // the trailer is opened again where it was, its decoder made afresh on the surface there is now
+                val type = (error as? ExoPlaybackException)?.type
+                if (!retried && player === p && (type == ExoPlaybackException.TYPE_UNEXPECTED || type == ExoPlaybackException.TYPE_RENDERER)) {
+                    retried = true
+                    p.prepare()
+                    return
+                }
                 failed = true
             }
 

@@ -12,16 +12,18 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.prismtv.core.browse.SampleFeed
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Pictures from the web (TMDb's), kept in memory (an eighth of the app's memory) and on disk (the app's cache,
@@ -75,18 +77,22 @@ class WebPictures(context: Context) : PictureSource {
             waiting[k]?.let { false to it } ?: (true to CompletableDeferred<Bitmap?>().also { waiting[k] = it })
         }
         if (!mine) return wait.await()?.asImageBitmap()
-        val made = try {
-            withContext(io) { if (url.startsWith(SAMPLE)) sample(url.removePrefix(SAMPLE), width) else web(url, width) }
-        } catch (e: IOException) {
-            null
+        var made: Bitmap? = null
+        try {
+            made = withContext(io) { if (url.startsWith(SAMPLE)) sample(url.removePrefix(SAMPLE), width) else web(url, width) }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: OutOfMemoryError) {
             memory.evictAll()
             synchronized(held) { held.clear() }
-            null
+        } catch (e: Exception) {
+            // a picture that can't be had is simply not shown: nothing in fetching, keeping or decoding one may close
+            // the app (15 Dec 2026: the disk cache's tidying threw on his Shield and took the app down)
+        } finally {
+            made?.let { memory.put(k, it) }
+            synchronized(waiting) { waiting.remove(k) }
+            wait.complete(made)
         }
-        made?.let { memory.put(k, it) }
-        synchronized(waiting) { waiting.remove(k) }
-        wait.complete(made)
         return made?.asImageBitmap()
     }
 
@@ -101,7 +107,7 @@ class WebPictures(context: Context) : PictureSource {
                 val tmp = File(dir, file.name + ".tmp")
                 tmp.writeBytes(b)
                 tmp.renameTo(file)
-                trim()
+                trimSoon()
             } ?: return null
         }
         return decode(bytes, width)
@@ -132,14 +138,36 @@ class WebPictures(context: Context) : PictureSource {
         return bitmap
     }
 
-    /** The disk cache kept under [DISK_BYTES]: the pictures least recently shown go first. */
+    private val trimming = AtomicBoolean(false)
+    private val trimmedAt = AtomicLong(0)
+
+    /** After a download: the disk cache looked at, at most once in [TRIM_EVERY_MS] and by one thread at a time. */
+    private fun trimSoon() {
+        val now = System.currentTimeMillis()
+        val last = trimmedAt.get()
+        if (now - last < TRIM_EVERY_MS || !trimmedAt.compareAndSet(last, now)) return
+        if (!trimming.compareAndSet(false, true)) return
+        try {
+            trim()
+        } finally {
+            trimming.set(false)
+        }
+    }
+
+    /**
+     * The disk cache kept under [DISK_BYTES]: the pictures least recently shown go first. Each file's time is read
+     * once before sorting: other threads touch the files while this runs (a picture shown again, a new one written),
+     * and a time that changes during the sort broke the sort's rules (Java's "Comparison method violates its general
+     * contract!", the crash on his Shield, 15 Dec 2026).
+     */
     private fun trim() {
-        val files = dir.listFiles()?.filter { it.isFile } ?: return
-        var total = files.sumOf { it.length() }
+        val files = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") } ?: return
+        val known = files.map { Triple(it, it.lastModified(), it.length()) }
+        var total = known.sumOf { it.third }
         if (total <= DISK_BYTES) return
-        for (f in files.sortedBy { it.lastModified() }) {
+        for ((f, _, size) in known.sortedBy { it.second }) {
             if (total <= DISK_BYTES * 3 / 4) break
-            total -= f.length()
+            total -= size
             f.delete()
         }
     }
@@ -188,6 +216,7 @@ class WebPictures(context: Context) : PictureSource {
     private companion object {
         const val SAMPLE = "sample:"
         const val DISK_BYTES = 160L * 1024 * 1024
+        const val TRIM_EVERY_MS = 20_000L
         val WIDTHS = intArrayOf(240, 400, 640, 960, 1280, 1920)
     }
 }

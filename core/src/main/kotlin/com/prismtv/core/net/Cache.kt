@@ -80,7 +80,9 @@ class DiskCache(private val dir: File) : Cache {
     fun tidy(now: Long, graceMs: Long, maxBytes: Long) {
         val files = dir.listFiles()?.filter { it.isFile } ?: return
         files.filter { it.name.endsWith(".tmp") }.forEach { it.delete() }
-        val live = files.filter { !it.name.endsWith(".tmp") }.sortedBy { it.lastModified() }.toMutableList()
+        // each file's time read once: answers written while this runs would change it mid-sort, which breaks the sort
+        val live = files.filter { !it.name.endsWith(".tmp") }.map { it to it.lastModified() }.sortedBy { it.second }
+            .map { it.first }.toMutableList()
         val it = live.iterator()
         while (it.hasNext()) {
             val f = it.next()

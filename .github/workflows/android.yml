@@ -115,6 +115,19 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --stacktrace $GRADLE_VERSION_ARGS :app:assembleGithubRelease :app:bundlePlayRelease 2>&1 | tee -a build-log.txt
 
+      # The release build's R8 mapping, kept by version on ci-results (mapping/0.1.N/), so that a crash's stack from a
+      # box (the app's shared log names the version) can be read back into the code's own names.
+      - name: Keep the R8 mapping
+        if: github.event_name == 'push'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p mapping-out
+          for f in app/build/outputs/mapping/*Release/mapping.txt; do
+            [ -f "$f" ] && gzip -9c "$f" > "mapping-out/$(basename "$(dirname "$f")")-mapping.txt.gz"
+          done
+          bash scripts/publish-ci-results.sh mapping-out "mapping/${PRISM_VN}" || true
+
       # Both GitHub-edition APKs must really carry the permanent key, or Software update could never install them.
       - name: Check APK signatures
         if: env.PRISM_SIGNED == 'true'
