@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.MusicPagesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:36:19.586Z" hostname="runnervm5g69j" time="0.042">
-  <properties/>
-  <testcase name="cardMenusAndTheLibrary" classname="com.prismtv.tv.MusicPagesTest" time="0.027"/>
-  <testcase name="listenNowAlbumNowPlayingAndBack" classname="com.prismtv.tv.MusicPagesTest" time="0.015"/>
-  <system-out><![CDATA[]]></system-out>
-  <system-err><![CDATA[]]></system-err>
-</testsuite>

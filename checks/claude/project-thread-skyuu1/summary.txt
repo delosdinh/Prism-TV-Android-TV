@@ -1,5 +1,15 @@
-BUILD SUCCESSFUL in 2m 32s
-86 actionable tasks: 45 executed, 41 from cache
+> Task :app:checkGithubDebugAarMetadata FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797309753837.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/build/reports/problems/problems-report.html
+--
+* What went wrong:
+Execution failed for task ':app:checkGithubDebugAarMetadata'.
+> Could not resolve all files for configuration ':app:githubDebugRuntimeClasspath'.
+   > Could not find androidx.media3:media3-exoplayer:1.12.0.
+--
+BUILD FAILED in 20s
+15 actionable tasks: 7 executed, 8 from cache
     Updating crates.io index
  Downloading crates ...
 --
@@ -13,5 +23,15 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 --
-BUILD SUCCESSFUL in 1m 56s
-148 actionable tasks: 65 executed, 12 from cache, 71 up-to-date
+> Task :player:compileDebugKotlin FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797309788362.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/build/reports/problems/problems-report.html
+--
+* What went wrong:
+Execution failed for task ':player:compileDebugKotlin'.
+> Error while evaluating property 'friendPathsSet$kotlin_gradle_plugin_common' of task ':player:compileDebugKotlin'.
+   > Could not resolve all files for configuration ':player:debugCompileClasspath'.
+--
+BUILD FAILED in 17s
+57 actionable tasks: 25 executed, 27 from cache, 5 up-to-date
