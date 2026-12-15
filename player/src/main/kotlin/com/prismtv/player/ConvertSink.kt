@@ -35,16 +35,18 @@ internal class ConvertSink(
 
     private val converting: Boolean get() = handle != 0L
 
-    override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
+    // (Media3 1.11: a sink is configured with one AudioSinkConfig; the old three-argument form is final and calls this)
+    override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
         stop()
         // (a decoder that asks for its channels to be reordered is left alone: the frames take Android's 5.1 order)
-        if (outputChannels == null && start(inputFormat)) return
+        if (audioSinkConfig.outputChannelMapping == null && start(audioSinkConfig)) return
         told("")
-        super.configure(inputFormat, specifiedBufferSize, outputChannels)
+        super.configure(audioSinkConfig)
     }
 
-    /** Sets the sink up for Dolby as it is and opens the encoder, when [f] is sound this can convert. */
-    private fun start(f: Format): Boolean {
+    /** Sets the sink up for Dolby as it is and opens the encoder, when [config]'s sound is sound this can convert. */
+    private fun start(config: AudioSink.AudioSinkConfig): Boolean {
+        val f = config.format
         if (want == AudioConvert.OFF || !Ac3Native.ready) return false
         if (f.sampleMimeType != MimeTypes.AUDIO_RAW || !SurroundFrames.takes(f.channelCount, f.sampleRate)) return false
         val isFloat = f.pcmEncoding == C.ENCODING_PCM_FLOAT
@@ -65,7 +67,9 @@ internal class ConvertSink(
                 continue
             }
             try {
-                inner.configure(target, 0, null)
+                inner.configure(
+                    AudioSink.AudioSinkConfig.Builder(target).setTimeline(config.timeline).setMediaPeriodId(config.mediaPeriodId).build(),
+                )
             } catch (e: AudioSink.ConfigurationException) {
                 Ac3Native.close(h)
                 continue

@@ -453,8 +453,9 @@ class ExoEngine(private val context: Context) : Engine {
             return super.onInputFormatChanged(formatHolder)
         }
 
-        override fun onPositionReset(positionUs: Long, joining: Boolean) {
-            super.onPositionReset(positionUs, joining)
+        // (Media3 1.11 adds whether the stream starts again at a key frame)
+        override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
+            super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
             fresh = true
         }
 
