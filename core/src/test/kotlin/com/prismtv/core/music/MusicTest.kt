@@ -157,6 +157,25 @@ class MusicTest {
     }
 
     @Test
+    fun `lyrics come from LRCLIB's copy timed for the length that plays`() {
+        val copies = """[
+            {"trackName":"Song","artistName":"Star","duration":215.0,"syncedLyrics":"[00:12.00]Radio edit","plainLyrics":"Radio edit"},
+            {"trackName":"Song","artistName":"Star","duration":241.0,"syncedLyrics":"[00:30.00]Album","plainLyrics":"Album"},
+            {"trackName":"Song (Live)","artistName":"Star","duration":300.0,"syncedLyrics":"[00:50.00]Live","plainLyrics":"Live"}
+        ]"""
+        val web = FakeWeb(mapOf("https://lrclib.net/api/search" to copies))
+        val lyrics = Lyrics(web, MemoryCache(), "1")
+        val song = MusicItem("catalog", MusicKind.TRACK, "dz:1", title = "Song", artist = "Star", duration = 215)
+        assertEquals("Radio edit", lyrics.get(song, web = true).lines.first { it.words.isNotEmpty() }.words)
+        // the stream that plays is the album's: its own copy, kept apart from the listed length's
+        assertEquals("Album", lyrics.get(song, web = true, seconds = 240).lines.first { it.words.isNotEmpty() }.words)
+        // no timed copy near the length: the words only, never lines that would run wrong
+        val far = lyrics.get(song.copy(id = "dz:2"), web = true, seconds = 400)
+        assertTrue(far.lines.isEmpty())
+        assertTrue(far.plain.isNotEmpty())
+    }
+
+    @Test
     fun `Listen Now shows a kept copy and asks the source again behind it`() {
         var now = 0L
         var asked = 0

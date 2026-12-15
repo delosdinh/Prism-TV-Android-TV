@@ -54,6 +54,9 @@ class MusicPlayer(
 
     val positionMs: Long get() = engine()?.positionMs ?: 0L
     val durationMs: Long get() = engine()?.durationMs?.takeIf { it > 0 } ?: ((now?.duration ?: 0) * 1000L)
+
+    /** The playing stream's own length in seconds, as the box's player reads it (0: not known yet). */
+    val streamSeconds: Int get() = if (loading) 0 else ((engine()?.durationMs ?: 0L).coerceAtLeast(0L) / 1000L).toInt()
     val codec: String get() = engine()?.codec.orEmpty()
 
     private var ask = 0

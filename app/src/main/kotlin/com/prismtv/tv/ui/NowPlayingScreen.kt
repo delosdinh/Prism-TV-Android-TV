@@ -179,16 +179,19 @@ private fun Lyrics(model: NowPlayingModel, pos: LongState) {
     val l = model.lyrics
     val lines = l?.lines.orEmpty()
     if (lines.isNotEmpty()) {
+        // Settings › Music › Lyrics timing moves every line earlier (or later) by the same time
+        val lead = model.lead
+        fun sec() = pos.longValue / 1000.0 + lead
         // the page is drawn again only when the line changes; the light within a line follows in the drawing
-        val now by remember(lines) { derivedStateOf { Lrc.lineAt(lines, pos.longValue / 1000.0).coerceAtLeast(0) } }
+        val now by remember(lines, lead) { derivedStateOf { Lrc.lineAt(lines, sec()).coerceAtLeast(0) } }
         val scroll by animateDpAsState(-LYRIC_ROW * (now - 1), tween(450, easing = FastOutSlowInEasing), label = "npLyrics")
         Box(Modifier.offset(X0, 175.dp).size(W, 290.dp).clipToBounds()) {
             lines.forEachIndexed { i, line ->
                 if (i < now - 2 || i > now + 4) return@forEachIndexed
                 val at = Modifier.offset(y = LYRIC_ROW * i + scroll).width(W)
                 when {
-                    line.words.isEmpty() -> if (i == now) PauseDots(at) { pauseGone(lines, i, pos.longValue / 1000.0) }
-                    i == now -> SungLine(line.words, at) { Lrc.sung(lines, i, pos.longValue / 1000.0).toFloat() }
+                    line.words.isEmpty() -> if (i == now) PauseDots(at) { pauseGone(lines, i, sec()) }
+                    i == now -> SungLine(line.words, at) { Lrc.sung(lines, i, sec()).toFloat() }
                     else -> PText(line.words, LYRIC_SIZE, FontWeight.Bold, Color.White.copy(alpha = UNSUNG), at, maxLines = 2)
                 }
             }

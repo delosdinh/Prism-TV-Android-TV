@@ -16,8 +16,8 @@ import com.prismtv.tv.Nav
  */
 class NowPlayingModel(
     val player: MusicPlayer,
-    /** The song's lyrics (blocking; null: lyrics switched off). */
-    private val lyricsOf: suspend (MusicItem) -> LyricsFound?,
+    /** The song's lyrics for a stream of so many seconds (0: not known yet) (blocking; null: lyrics switched off). */
+    private val lyricsOf: suspend (MusicItem, Int) -> LyricsFound?,
     private val autoplay: () -> Boolean,
     private val setAutoplay: (Boolean) -> Unit,
     /** The more button's menu for the song. */
@@ -26,6 +26,8 @@ class NowPlayingModel(
     private val background: (suspend () -> Unit) -> Unit,
     /** The music screensaver (the skin's button between Lyrics and Stop: his "add a button in the now playing to show screensaver"). */
     private val saver: () -> Unit = {},
+    /** Settings › Music › Lyrics timing: every line shown this many seconds earlier (less than 0: later). */
+    private val leadOf: () -> Double = { 0.0 },
 ) {
     enum class Focus { MORE, PREV, PLAY, NEXT, LYRICS, SAVER, STOP, QUEUE, SHUFFLE, REPEAT, AUTO, LIST, SCROLL }
 
@@ -52,10 +54,19 @@ class NowPlayingModel(
     var autoOn by mutableStateOf(true)
         private set
 
+    /** The lyrics' lead in seconds ([leadOf], read as the page opens and when it is changed). */
+    var lead by mutableStateOf(0.0)
+        private set
+
+    fun leadChanged() {
+        lead = leadOf()
+    }
+
     fun open(start: String = "") {
         mode = start
         focus = if (start == "queue") Focus.SHUFFLE else Focus.PLAY
         autoOn = autoplay()
+        lead = leadOf()
         listAt = 0
         listFirst = 0
         follow()
@@ -69,10 +80,25 @@ class NowPlayingModel(
         lyrics = null
         scroll = 0
         background {
-            val found = runCatching { lyricsOf(t) }.getOrNull()
+            val found = runCatching { lyricsOf(t, 0) }.getOrNull()
             if (player.now?.key == t.key) lyrics = found ?: LyricsFound()
             // the next song's looked up now too (kept), so its lyrics are there as it starts
-            player.queue.peekNext()?.takeIf { it.key != t.key }?.let { n -> runCatching { lyricsOf(n) } }
+            player.queue.peekNext()?.takeIf { it.key != t.key }?.let { n -> runCatching { lyricsOf(n, 0) } }
+            // once the player knows the stream's own length: LRCLIB's copy timed for that length, where it is not the
+            // length the song was listed with (another release's copy runs early or late all through)
+            var waited = 0L
+            while (found != null && player.now?.key == t.key && waited < LENGTH_WAIT_MS) {
+                val s = player.streamSeconds
+                if (s > 0) {
+                    if (kotlin.math.abs(s - t.duration) > 2) {
+                        val better = runCatching { lyricsOf(t, s) }.getOrNull()
+                        if (better != null && player.now?.key == t.key) lyrics = better
+                    }
+                    break
+                }
+                kotlinx.coroutines.delay(500)
+                waited += 500
+            }
         }
     }
 
@@ -192,5 +218,8 @@ class NowPlayingModel(
     companion object {
         const val LIST_SHOWN = 4
         const val PLAIN_LINES = 14
+
+        /** How long a song's stream length is waited for (a slow add-on's stream can take that long to open). */
+        const val LENGTH_WAIT_MS = 45_000L
     }
 }

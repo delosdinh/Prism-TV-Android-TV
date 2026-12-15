@@ -475,6 +475,25 @@ object AndroidCatalogue {
         Visible.All(listOf(Cond("focus_sway", "true", false), Cond("lite_mode", "false", false))), true,
     )
 
+    /**
+     * Lyrics timing (Android only; Trung, 15 Dec 2026: "Lyrics not very in sync"): every line shown earlier or later by
+     * the same time, for a sound system that delays the sound (a soundbar or an amplifier decoding Dolby Atmos) or a
+     * copy timed a touch off. Milliseconds earlier; also in Now Playing's more menu.
+     */
+    const val LYRICS_TIMING = "lyrics_timing"
+
+    val LYRICS_TIMING_ROW = Row.Pick(
+        LYRICS_TIMING, "Lyrics timing",
+        "Moves every line of the lyrics on Now Playing earlier or later by the same time. If the words light up after they are sung, show them earlier; a soundbar or an amplifier can hold the sound back a little.",
+        "0",
+        listOf(
+            Choice("1500", "1.5 s earlier"), Choice("1000", "1 s earlier"), Choice("750", "0.75 s earlier"),
+            Choice("500", "0.5 s earlier"), Choice("250", "0.25 s earlier"), Choice("0", "As timed"),
+            Choice("-250", "0.25 s later"), Choice("-500", "0.5 s later"), Choice("-1000", "1 s later"),
+        ),
+        Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
+    )
+
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
@@ -489,7 +508,13 @@ object AndroidCatalogue {
     val tabs: List<Tab> = Catalogue.tabs.map { tab ->
         val groups = tab.groups.filter { it.label !in LEFT_OUT_GROUPS }.mapNotNull { g ->
             if (tab.name == "System" && g.label == "Kodi") return@mapNotNull ANDROID_GROUP
-            val rows = g.rows.mapNotNull(::adapt).flatMap { if (it is Row.Stored && it.id == "focus_sway") listOf(it, LEAN_SIZE_ROW) else listOf(it) } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
+            val rows = g.rows.mapNotNull(::adapt).flatMap {
+                when {
+                    it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
+                    it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
+                    else -> listOf(it)
+                }
+            } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
             if (rows.isEmpty()) null else g.copy(rows = rows)
         }
         val placed = when (tab.name) {
@@ -531,6 +556,7 @@ object AndroidCatalogue {
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
         put(BACK_BROWSE, BACK_ROW.defaultText)
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
+        put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -552,6 +578,7 @@ object AndroidCatalogue {
         PLAYER_ROWS.forEach { put(it.id, it) }
         put(BACK_BROWSE, BACK_ROW)
         put(LEAN_SIZE, LEAN_SIZE_ROW)
+        put(LYRICS_TIMING, LYRICS_TIMING_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
@@ -563,6 +590,7 @@ object AndroidCatalogue {
         UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
+        LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),

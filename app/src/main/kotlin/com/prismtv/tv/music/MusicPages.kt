@@ -10,6 +10,7 @@ import com.prismtv.core.music.MusicLibrary
 import com.prismtv.core.music.MusicStream
 import com.prismtv.core.music.MusicWords
 import com.prismtv.core.music.SampleMusic
+import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.tv.Screen
 import com.prismtv.tv.keyboard.TextAsk
 import com.prismtv.tv.menu.PopMenuModel
@@ -122,15 +123,28 @@ class MusicPages(
         close = ::back,
         background = background,
         saver = { saver() },
+        leadOf = { lyricsLead(setting(LYRICS_TIMING)) },
     )
 
     private fun autoplayOn() = setting("music_autoplay") != "false"
 
-    private suspend fun lyricsOf(t: MusicItem): LyricsFound? {
+    private suspend fun lyricsOf(t: MusicItem, seconds: Int): LyricsFound? {
         if (setting("lyrics") == "off") return null
         if (sample()) return SampleMusic.lyrics(t)
         val l = lyrics ?: return LyricsFound()
-        return io { l.get(t, web = setting("lyrics") != "mine") }
+        return io { l.get(t, web = setting("lyrics") != "mine", seconds = seconds) }
+    }
+
+    /** Now Playing's more › Lyrics Timing…: the same choices as Settings › Music › Lyrics timing, the one in use ticked. */
+    private fun lyricsTiming() {
+        val now = setting(LYRICS_TIMING).ifEmpty { "0" }
+        val rows = AndroidCatalogue.LYRICS_TIMING_ROW.choices.map { c ->
+            PopRow(c.name, if (c.value == now) "check_circle" else "radio_button_unchecked") {
+                setSetting(LYRICS_TIMING, c.value)
+                nowPlaying.leadChanged()
+            }
+        }
+        pop.show(rows, heading = "Lyrics Timing", note = "If the words come too late, show them earlier.", at = rows.indices.firstOrNull { AndroidCatalogue.LYRICS_TIMING_ROW.choices[it].value == now } ?: 0)
     }
 
     // -- the pages -------------------------------------------------------------------------------------------------
@@ -282,6 +296,7 @@ class MusicPages(
             PopRow.of("Lyrics") { nowPlaying.show("lyrics") },
             PopRow.of("Up Next") { nowPlaying.show("queue") },
         )
+        if (setting("lyrics") != "off") rows += PopRow.of("Lyrics Timing…") { lyricsTiming() }
         if (t.src.isNotEmpty()) {
             rows += libraryRow(t)
             rows += PopRow.of("Add to a Playlist…") { choosePlaylist(listOf(t)) }
@@ -403,5 +418,9 @@ class MusicPages(
 
     companion object {
         const val MAX_TRAIL = 12
+        const val LYRICS_TIMING = AndroidCatalogue.LYRICS_TIMING
+
+        /** Lyrics timing's value (milliseconds earlier) in seconds; 0 for anything else. */
+        fun lyricsLead(stored: String): Double = (stored.trim().toIntOrNull() ?: 0).coerceIn(-3000, 3000) / 1000.0
     }
 }

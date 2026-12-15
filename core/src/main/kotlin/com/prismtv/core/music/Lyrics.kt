@@ -142,30 +142,53 @@ object Lrc {
 }
 
 class Lyrics(private val http: Http, private val cache: Cache, private val version: String, private val clock: () -> Long = System::currentTimeMillis) {
-    /** The song's lyrics ([web]: LRCLIB may be asked). Kept a month, a miss a day. Blocking. */
-    fun get(t: MusicItem, web: Boolean): LyricsFound {
-        val key = "lyrics:${t.src}:${t.id}"
+    /**
+     * The song's lyrics ([web]: LRCLIB may be asked). Kept a month, a miss a day. Blocking.
+     *
+     * [seconds]: the length of the stream that plays, when the player knows it. LRCLIB often has several copies of a
+     * song, timed to different releases (a radio edit, a remaster, a video's intro); a copy timed to another release
+     * runs early or late all through (Trung, 15 Dec 2026: "Lyrics not very in sync"). So every copy is looked at and
+     * the timed one closest in length to what plays is taken; one more than [MOST_OFF] seconds off shows as words
+     * only, never lines that would run wrong. Without LRCLIB's search, its own match for the length (/api/get).
+     */
+    fun get(t: MusicItem, web: Boolean, seconds: Int = 0): LyricsFound {
+        val length = seconds.takeIf { it > 0 } ?: t.duration
+        val own = seconds > 0 && kotlin.math.abs(seconds - t.duration) > 2
+        val key = "lyrics:${t.src}:${t.id}" + if (own) "@$seconds" else ""
         cache.read(key)?.takeIf { it.until > clock() }?.let { return of(it.body) }
         if (!web) return LyricsFound()
         val title = MusicWords.plainTitle(t.title)
         val artist = MusicWords.plainTitle(t.artist.split(',')[0])
         if (title.isEmpty() || artist.isEmpty()) return LyricsFound()
-        val params = mutableMapOf<String, Any?>("track_name" to title, "artist_name" to artist)
-        if (t.album.isNotEmpty()) params["album_name"] = MusicWords.plainTitle(t.album)
-        if (t.duration > 0) params["duration"] = t.duration
-        val a = http.get(withQuery(LRCLIB, params), mapOf("User-Agent" to "Prism TV $version (an Android TV app)"))
-        if (a.status == 0) return LyricsFound()
-        val d = parseJson(a.body) as? JsonObject
-        val found = when {
-            !a.ok -> LyricsFound()
-            d("instrumental").bool == true -> LyricsFound(instrumental = true)
-            else -> {
-                val synced = d("syncedLyrics").str
-                LyricsFound(Lrc.withPauses(Lrc.parse(synced)), if (synced.isNotEmpty()) "" else d("plainLyrics").str)
-            }
+        val headers = mapOf("User-Agent" to "Prism TV $version (an Android TV app)")
+        val listed = http.get(withQuery(SEARCH, mapOf("track_name" to title, "artist_name" to artist)), headers)
+        val found = if (listed.ok && parseJson(listed.body) is JsonArray) {
+            pick(parseJson(listed.body).arr.mapNotNull { it as? JsonObject }, title, artist, length)
+        } else {
+            val params = mutableMapOf<String, Any?>("track_name" to title, "artist_name" to artist)
+            if (t.album.isNotEmpty()) params["album_name"] = MusicWords.plainTitle(t.album)
+            if (length > 0) params["duration"] = length
+            val a = http.get(withQuery(LRCLIB, params), headers)
+            if (a.status == 0) return LyricsFound()
+            if (a.ok) (parseJson(a.body) as? JsonObject)?.let { pick(listOf(it), title, artist, length) } ?: LyricsFound() else LyricsFound()
         }
-        cache.write(key, Kept(text(found), clock() + if (found.any) MONTH else DAY))
+        cache.write(key, Kept(text(found), clock() + if (found.any || found.instrumental) MONTH else DAY))
         return found
+    }
+
+    /** The copy for a song of [length] seconds among LRCLIB's: the same song by the same artist, timed and closest in length. */
+    private fun pick(all: List<JsonObject>, title: String, artist: String, length: Int): LyricsFound {
+        val name = MusicWords.songName(title)
+        val by = MusicWords.plain(artist)
+        val same = all.filter { MusicWords.songName(it("trackName").str) == name && by in MusicWords.plain(it("artistName").str) }
+            .ifEmpty { all.filter { by in MusicWords.plain(it("artistName").str) } }
+            .ifEmpty { all }
+        fun off(o: JsonObject) = if (length > 0) kotlin.math.abs((o("duration").double ?: 0.0) - length) else 0.0
+        val timed = same.filter { it("syncedLyrics").str.isNotEmpty() }.minByOrNull(::off)
+        if (timed != null && (length <= 0 || off(timed) <= MOST_OFF)) return LyricsFound(Lrc.withPauses(Lrc.parse(timed("syncedLyrics").str)))
+        val worded = (listOfNotNull(timed) + same.filter { it("plainLyrics").str.isNotEmpty() }.sortedBy(::off)).firstOrNull()
+        if (worded != null) return LyricsFound(plain = worded("plainLyrics").str.ifEmpty { Lrc.parse(worded("syncedLyrics").str).joinToString("\n") { it.words } })
+        return if (same.isNotEmpty() && same.minByOrNull(::off)?.let { it("instrumental").bool } == true) LyricsFound(instrumental = true) else LyricsFound()
     }
 
     private fun text(f: LyricsFound) = JsonObject(mapOf(
@@ -193,6 +216,10 @@ class Lyrics(private val http: Http, private val cache: Cache, private val versi
 
     companion object {
         const val LRCLIB = "https://lrclib.net/api/get"
+        const val SEARCH = "https://lrclib.net/api/search"
+
+        /** A timed copy this many seconds longer or shorter than the song is another release's: words only. */
+        const val MOST_OFF = 8.0
         const val DAY = 24 * 3_600_000L
         const val MONTH = 30 * DAY
     }

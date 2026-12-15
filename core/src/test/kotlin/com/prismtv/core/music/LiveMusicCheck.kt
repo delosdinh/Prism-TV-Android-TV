@@ -41,4 +41,20 @@ class LiveMusicCheck {
         }.onFailure { sb.append("FAILED: $it\n") }
         out("youtube-up-next.txt", sb.toString())
     }
+
+    @Test
+    fun lrclibCopies() {
+        assumeTrue(System.getenv("PRISM_LIVE") == "1")
+        val sb = StringBuilder()
+        runCatching {
+            val lyrics = Lyrics(UrlHttp(), MemoryCache(), "check")
+            val song = MusicItem("catalog", MusicKind.TRACK, "dz:0", title = "Dreams", artist = "Fleetwood Mac", duration = 257)
+            for (s in listOf(0, 257, 270, 400)) {
+                val f = lyrics.get(song, web = true, seconds = s)
+                val first = f.lines.firstOrNull { it.words.isNotEmpty() }
+                sb.append("Dreams at ${if (s == 0) "the listed 257" else s.toString()} s: ${f.lines.size} timed lines, first at ${first?.at} \"${first?.words}\"; words only: ${f.plain.isNotEmpty()}\n")
+            }
+        }.onFailure { sb.append("FAILED: $it\n") }
+        out("lrclib.txt", sb.toString())
+    }
 }

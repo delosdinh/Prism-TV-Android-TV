@@ -1940,10 +1940,13 @@ class AppGraph(
 
     /** Home's trailer looks at what is in front (twice a second, and after each key). */
     fun trailerTick() {
-        cardTrailer.tick(title.title, ready = title.staged && title.textIn, open = screen == Screen.TITLE && title.canStage && !sampleTitles)
+        // music queued (playing, starting, between songs or paused) keeps both trailers quiet: one sound at a time, as
+        // Kodi's Player.HasAudio (a song still being found used to let Home's trailer start over it)
+        val musicOn = music.player.now != null
+        cardTrailer.tick(title.title, ready = title.staged && title.textIn, open = screen == Screen.TITLE && title.canStage && !sampleTitles && !musicOn)
         val onHome = screen == Screen.HOME && offer == null && !startingUp
         val focused = if (home.area == com.prismtv.tv.home.HomeArea.ROWS || home.area == com.prismtv.tv.home.HomeArea.SPOTLIGHT) home.focused else null
-        val busy = player.item != null || music.player.playing || sampleTitles
+        val busy = player.item != null || musicOn || sampleTitles
         homeTrailer.tick(focused, onHome, busy, canStart = !pop.isOpen && !keyboard.isOpen)
     }
     private var trailerAsk = 0

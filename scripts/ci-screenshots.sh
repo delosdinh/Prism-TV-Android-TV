@@ -610,6 +610,17 @@ if adb shell pidof "$PKG" >/dev/null 2>&1; then echo "MUSIC ALIVE" > "$OUT/music
 timeout 20 adb logcat -d -b crash >> "$OUT/music-real.txt" 2>&1 || true
 timeout 20 adb shell dumpsys media_session 2>/dev/null | grep -i -A6 "$PKG" | head -40 >> "$OUT/music-real.txt" || true
 timeout 20 adb logcat -d -s PrismTV:V ExoPlayerImpl:V MediaSessionService:V AndroidRuntime:E | tail -60 >> "$OUT/music-real.txt" 2>&1 || true
+# Back out of Now Playing, then out of the page it came back to, with the remote's own Back key: the song plays on
+# (Trung, 15 Dec 2026: "Navigating back should also not stop the play"). state=3 is playing.
+timeout 10 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+sleep 3
+timeout 10 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1
+sleep 8
+shot "music-back"
+{
+  if adb shell pidof "$PKG" >/dev/null 2>&1; then echo "MUSIC ALIVE"; else echo "MUSIC DIED"; fi
+  timeout 20 adb shell dumpsys media_session 2>/dev/null | grep -A12 "package=$PKG" | grep -o "state=PlaybackState {state=[0-9]*, position=[0-9]*" | head -3
+} > "$OUT/music-back.txt" 2>&1 || true
 # ASS subtitles drawn by libass over a real video (tools/testmedia/ass-test.mkv, made here: a gradient, silence and
 # styled, placed, turned, moving and karaoke lines), through the box's own player (Media3 1.8): at 6 s and 12 s, then
 # with The subtitles' own style off (Media3's plain lines in the subtitle style). The file goes into the app's own
