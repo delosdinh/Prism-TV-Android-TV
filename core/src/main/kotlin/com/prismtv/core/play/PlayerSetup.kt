@@ -399,6 +399,56 @@ data class BufferSetup(
 }
 
 /**
+ * Settings › Playback › Network (Nuvio's VOD disk cache and parallel connections): films and episodes kept on the
+ * box's storage as they load ([cache]), and how many connections load one at once ([connections]). Live TV has
+ * neither ([live]).
+ */
+data class NetworkSetup(
+    val cache: DiskCache = DiskCache.OFF,
+    val connections: Int = 1,
+    /** A live channel: never cached, one connection. */
+    val live: Boolean = false,
+) {
+    /** Connections for this video (one for live TV). */
+    val connectionsNow: Int get() = if (live) 1 else connections.coerceIn(1, MOST)
+
+    /** The disk cache is used for this video. */
+    val cacheNow: Boolean get() = !live && cache != DiskCache.OFF
+
+    companion object {
+        const val CACHE_ID = "net_cache"
+        const val CONNECTIONS_ID = "net_connections"
+        const val MOST = 4
+    }
+}
+
+/** How much of the box's storage the disk cache may take. */
+enum class DiskCache(val stored: String, val title: String, val megabytes: Int) {
+    OFF("off", "Off", 0),
+    AUTO("auto", "Auto", -1),
+    ONE("1024", "1 GB", 1024),
+    TWO("2048", "2 GB", 2048),
+    FOUR("4096", "4 GB", 4096);
+
+    /**
+     * Bytes, from the storage free where the cache lives ([free]): Auto about a tenth of it (Nuvio's), 256 MB to
+     * 8 GB; a size chosen at most half of it, so the box keeps room for itself.
+     */
+    fun bytes(free: Long): Long {
+        val mb = 1024L * 1024
+        return when (this) {
+            OFF -> 0
+            AUTO -> (free / 10).coerceIn(256 * mb, 8192 * mb)
+            else -> minOf(megabytes * mb, maxOf(free / 2, 256 * mb))
+        }
+    }
+
+    companion object {
+        fun of(stored: String?): DiskCache = entries.firstOrNull { it.stored == stored } ?: OFF
+    }
+}
+
+/**
  * The player's settings at the moment a video starts (Settings › Playback), with what the box can do. Read from the
  * settings each time, so a change applies to the next video.
  */
@@ -437,9 +487,11 @@ data class PlayerSetup(
     val myLanguages: List<String> = listOf("en"),
     /** How subtitles look. */
     val subtitleStyle: SubtitleStyle = SubtitleStyle(),
+    /** The disk cache and connections (Settings › Playback › Network). */
+    val network: NetworkSetup = NetworkSetup(),
 ) {
-    /** The parts that need the player made again (Media3 fixes them when it is built). */
-    fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, convert, buffer, toneMap)
+    /** The parts that need the player made again (Media3 fixes them when it is built; the disk cache's size too). */
+    fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, convert, buffer, toneMap, network.cache)
 
     companion object {
         const val TUNNELLING = "tunnelling"
@@ -458,7 +510,7 @@ data class PlayerSetup(
          * From the settings ([values]: id -> stored text) and the box. [original] is the language the title was made
          * in (TMDb's original_language), for Audio language › Original first.
          */
-        fun from(values: (String) -> String, caps: BoxCaps, original: String? = null): PlayerSetup {
+        fun from(values: (String) -> String, caps: BoxCaps, original: String? = null, live: Boolean = false): PlayerSetup {
             val main = values("lang_main").ifEmpty { "en" }
             val second = values("lang_second").takeIf { it.isNotEmpty() && it != "none" }
             val mine = listOfNotNull(main, second).distinct()
@@ -502,6 +554,11 @@ data class PlayerSetup(
                 subtitles = values("subtitle_mode").ifEmpty { "auto" },
                 myLanguages = mine,
                 subtitleStyle = SubtitleStyle.from(values),
+                network = NetworkSetup(
+                    cache = DiskCache.of(values(NetworkSetup.CACHE_ID)),
+                    connections = values(NetworkSetup.CONNECTIONS_ID).toIntOrNull() ?: 1,
+                    live = live,
+                ),
             )
         }
     }

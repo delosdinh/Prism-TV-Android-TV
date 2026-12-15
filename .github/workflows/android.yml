@@ -331,6 +331,17 @@ jobs:
           name: prism-tv-apks
           path: apks
 
+      # Settings › Playback › Network: a made-up 23 MB video (30 s at 6 Mb/s), played over HTTP from this runner with
+      # several connections and the disk cache (scripts/range-server.py); too large to keep in the repository
+      - name: Make the network test video
+        continue-on-error: true
+        run: |
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; }
+          mkdir -p net-media
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 \
+            -t 30 -c:v libx264 -preset ultrafast -b:v 6M -maxrate 6M -bufsize 12M -pix_fmt yuv420p -c:a aac -b:a 128k net-media/net-test.mkv
+          ls -l net-media
+
       - name: Boot Android TV emulator and take pictures
         uses: reactivecircus/android-emulator-runner@v2
         with:

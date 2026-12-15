@@ -11,7 +11,9 @@ import com.prismtv.core.looks.TextSize
 import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.DvMode
+import com.prismtv.core.play.DiskCache
 import com.prismtv.core.play.DvPlan
+import com.prismtv.core.play.NetworkSetup
 import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.ToneMap
 import com.prismtv.core.play.RateMatch
@@ -373,6 +375,20 @@ object AndroidCatalogue {
         Row.Pick(PlayerSetup.BUF_MEMORY, "Memory for the buffer", "Auto: a share of the memory the box gives Prism TV. More holds more of a large 4K file ahead; too much can make the box close Prism TV, so sizes above what the box allows are cut to it.", "auto", listOf(Choice("auto", "Auto"), Choice("64", "64 MB"), Choice("128", "128 MB"), Choice("256", "256 MB"), Choice("384", "384 MB")), null, true),
     )
 
+    /** Nuvio's VOD disk cache and parallel connections (his ask, 9 Dec 2026: "It also has the buffer and network settings"). */
+    private val NETWORK_ROWS = listOf(
+        Row.Pick(
+            NetworkSetup.CACHE_ID, "Disk cache",
+            "Films and episodes are kept on the box’s storage as they load, so going back to a part already seen plays it from the box instead of loading it again. Auto: about a tenth of the free space. Android empties it when storage runs low. Not for live TV. From the next video.",
+            DiskCache.OFF.stored, DiskCache.entries.map { Choice(it.stored, it.title) }, null, true,
+        ),
+        Row.Pick(
+            NetworkSetup.CONNECTIONS_ID, "Connections per video",
+            "How many connections load a film or episode at once. More can be faster where a server caps each connection’s speed, as some debrid services do; a server that turns several away goes back to one. Not for live TV or streams that come in pieces (HLS, DASH).",
+            "1", listOf(Choice("1", "One"), Choice("2", "Two"), Choice("3", "Three"), Choice("4", "Four")), null, true,
+        ),
+    )
+
     private fun <T> picks(options: List<SubtitleStyle.Option<T>>) = options.map { Choice(it.stored, it.title) }
 
     /** How subtitles look: Kodi's own subtitle settings don't come across (Trung, 9 Dec 2026); Nuvio has the same set. */
@@ -405,6 +421,7 @@ object AndroidCatalogue {
         Group("Video", listOf(RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
         Group("Audio", listOf(PASSTHROUGH_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
         Group("Buffer", BUFFER_ROWS),
+        Group("Network", NETWORK_ROWS),
     )
 
     /**
@@ -581,6 +598,8 @@ object AndroidCatalogue {
         PlayerSetup.BUF_STALL to Glyph("timelapse", 0x3D9BFF, 0x0A5FE0),
         PlayerSetup.BUF_BEHIND to Glyph("history", 0x3D9BFF, 0x0A5FE0),
         PlayerSetup.BUF_MEMORY to Glyph("memory", 0x9C9CA3, 0x5E5E64),
+        NetworkSetup.CACHE_ID to Glyph("save", 0x3D9BFF, 0x0A5FE0),
+        NetworkSetup.CONNECTIONS_ID to Glyph("lan", 0x4CD964, 0x239B3E),
     )
 
     /**

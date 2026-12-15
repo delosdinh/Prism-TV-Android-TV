@@ -635,6 +635,31 @@ shot "ass-subtitles-later"
 ass_video --es prism.set.sub_own_style false
 sleep 6
 shot "ass-plain"
+# Settings › Playback › Network: a 23 MB made-up video over HTTP from the runner (the emulator reaches it at 10.0.2.2),
+# each connection held to about 2 MB/s as a debrid server might: three connections at once, and the disk cache filling
+NET_FILE="net-media/net-test.mkv"
+if [ -f "$NET_FILE" ]; then
+  python3 -I "$(dirname "$0")/range-server.py" net-media 8765 > "$OUT/net-server.txt" 2>&1 &
+  NET_SERVER=$!
+  sleep 1
+  fresh
+  timeout 20 adb logcat -c || true
+  again --es prism.set.net_connections 3 --es prism.set.net_cache 1024 --es prism.action video --es prism.url "http://10.0.2.2:8765/net-test.mkv"
+  sleep 12
+  shot "net-video"
+  {
+    if adb shell pidof "$PKG" >/dev/null 2>&1; then echo "NET ALIVE"; else echo "NET DIED"; fi
+    echo "disk cache (KB):"
+    timeout 20 adb shell "run-as $PKG du -sk cache/video" 2>&1
+    timeout 20 adb logcat -d -b crash 2>&1
+    timeout 20 adb logcat -d -s ExoPlayerImpl:V PrismTV:V AndroidRuntime:E 2>&1 | tail -60
+    echo "server:"
+    tail -40 "$OUT/net-server.txt"
+  } > "$OUT/net-test.txt"
+  kill "$NET_SERVER" 2>/dev/null || true
+else
+  echo "no network test video (ffmpeg step failed)" > "$OUT/net-test.txt"
+fi
 # The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
 fresh --es prism.sample on --es prism.action sources
 sleep 1.5

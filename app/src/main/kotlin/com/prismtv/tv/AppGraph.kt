@@ -2344,7 +2344,7 @@ class AppGraph(
             val read = store.reader()
             // a language chosen on the phone for this one play (the add-on's pt.audio.once)
             val once = audioOnce?.takeIf { it.first == p }?.second
-            PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps, p.title.language)
+            PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps, p.title.language, live = p.live)
         },
         screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         streams = { p, list, s ->

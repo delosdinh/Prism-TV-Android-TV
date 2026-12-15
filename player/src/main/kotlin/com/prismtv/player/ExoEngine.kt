@@ -24,6 +24,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
@@ -75,6 +76,9 @@ import java.util.Locale
 /** How many times a failed read of the film is tried again from where it stopped (Media3's own: 3). */
 private const val RETRIES = 6
 
+/** How Prism TV names itself to the servers it reads videos from. */
+private const val AGENT = "PrismTV-Android"
+
 /**
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
  * receiver or TV as they are when the HDMI end takes them (ExoPlayer's audio sink asks the box); a video's own frame
@@ -94,7 +98,7 @@ private const val RETRIES = 6
 @OptIn(markerClass = [UnstableApi::class])
 class ExoEngine(private val context: Context) : Engine {
     private val web = DefaultHttpDataSource.Factory()
-        .setUserAgent("PrismTV-Android")
+        .setUserAgent(AGENT)
         .setConnectTimeoutMs(15_000)
         .setReadTimeoutMs(30_000)
         .setAllowCrossProtocolRedirects(true)
@@ -103,7 +107,18 @@ class ExoEngine(private val context: Context) : Engine {
     @Volatile private var streamHeaders: Map<String, String> = emptyMap()
     @Volatile private var subtitleLinks: Set<String> = emptySet()
 
-    private val sources = DefaultDataSource.Factory(context, ResolvingDataSource.Factory(web) { spec ->
+    /** A film's or an episode's bytes over several connections (Settings › Playback › Network; one for live TV). */
+    private val parallel = ParallelDataSource.Factory(web, AGENT) { current.network.connectionsNow }
+
+    /** The disk cache over them, when Settings › Playback › Network › Disk cache has one (made with the player). */
+    @Volatile private var cached: DataSource.Factory? = null
+
+    private val network = DataSource.Factory {
+        val c = cached
+        if (c != null && current.network.cacheNow) c.createDataSource() else parallel.createDataSource()
+    }
+
+    private val sources = DefaultDataSource.Factory(context, ResolvingDataSource.Factory(network) { spec ->
         val h = streamHeaders
         if (h.isNotEmpty() && spec.uri.toString() !in subtitleLinks) spec.withAdditionalHeaders(h) else spec
     })
@@ -177,6 +192,9 @@ class ExoEngine(private val context: Context) : Engine {
     private var subtitlesChecked = false
 
     private fun make(s: PlayerSetup): ExoPlayer {
+        // the disk cache's size is fixed when Media3's cache is made: made again with the player (the old one is
+        // released by then, so nothing reads from it)
+        cached = VideoCache.use(context, s.network.cache)?.let { VideoCache.factory(it, parallel) }
         val b = s.buffer
         val ahead = b.minAheadMs.coerceAtLeast(15_000)
         val load = DefaultLoadControl.Builder()
@@ -925,6 +943,14 @@ class ExoEngine(private val context: Context) : Engine {
             }
             subtitleKind()?.let { out += "Subtitles" to it }
             out += "Loaded ahead" to "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000} s"
+            // Settings › Playback › Network: how the film is loading
+            val ways = ParallelDataSource.lastWay
+            if (ways > 0) {
+                out += "Loading" to listOfNotNull(
+                    if (ways > 1) "$ways connections" else "One connection",
+                    if (cached != null && current.network.cacheNow) "kept in the disk cache" else null,
+                ).joinToString(" · ")
+            }
             out += "Dropped frames" to dropped.toString()
             return out
         }

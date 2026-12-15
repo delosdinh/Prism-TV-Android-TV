@@ -50,6 +50,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "keyboard" -> Icons.Rounded.Keyboard
     "label" -> Icons.Rounded.Label
     "landscape" -> Icons.Rounded.Landscape
+    "lan" -> Icons.Rounded.Lan
     "language" -> Icons.Rounded.Language
     "last_page" -> Icons.Rounded.LastPage
     "library_music" -> Icons.Rounded.LibraryMusic
@@ -81,6 +82,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "refresh" -> Icons.Rounded.Refresh
     "replay" -> Icons.Rounded.Replay
     "restore" -> Icons.Rounded.Restore
+    "save" -> Icons.Rounded.Save
     "search" -> Icons.Rounded.Search
     "settings" -> Icons.Rounded.Settings
     "settings_backup_restore" -> Icons.Rounded.SettingsBackupRestore
