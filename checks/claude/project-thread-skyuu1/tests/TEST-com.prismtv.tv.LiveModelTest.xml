@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.LiveModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:18:54.583Z" hostname="runnervm5g69j" time="0.033">
+<testsuite name="com.prismtv.tv.LiveModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:40:32.356Z" hostname="runnervm5g69j" time="0.036">
   <properties/>
-  <testcase name="opensOnTheChannelsWithAGuide" classname="com.prismtv.tv.LiveModelTest" time="0.013"/>
-  <testcase name="walkingTheTimeline" classname="com.prismtv.tv.LiveModelTest" time="0.002"/>
+  <testcase name="opensOnTheChannelsWithAGuide" classname="com.prismtv.tv.LiveModelTest" time="0.015"/>
+  <testcase name="walkingTheTimeline" classname="com.prismtv.tv.LiveModelTest" time="0.003"/>
   <testcase name="theSeriesPageListsTheAddonsSeriesAndTheirEpisodes" classname="com.prismtv.tv.LiveModelTest" time="0.014"/>
   <testcase name="favouritesRecentlyWatchedAndWhatsOn" classname="com.prismtv.tv.LiveModelTest" time="0.004"/>
   <testcase name="noChannelsPointsToAddSources" classname="com.prismtv.tv.LiveModelTest" time="0.0"/>
