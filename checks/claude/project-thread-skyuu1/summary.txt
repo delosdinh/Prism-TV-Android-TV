@@ -1,15 +1,15 @@
 > Task :app:checkGithubDebugAarMetadata FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797309753837.json
+> Task :design:packageDebugResources FROM-CACHE
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/tests-1797310410698.json
 
-[Incubating] Problems report is available at: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/build/reports/problems/problems-report.html
 --
 * What went wrong:
 Execution failed for task ':app:checkGithubDebugAarMetadata'.
-> Could not resolve all files for configuration ':app:githubDebugRuntimeClasspath'.
-   > Could not find androidx.media3:media3-exoplayer:1.12.0.
+> A failure occurred while executing com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction
+   > 12 issues were found when checking AAR metadata:
 --
-BUILD FAILED in 20s
-15 actionable tasks: 7 executed, 8 from cache
+BUILD FAILED in 18s
+18 actionable tasks: 7 executed, 11 from cache
     Updating crates.io index
  Downloading crates ...
 --
@@ -23,15 +23,27 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 --
+> Task :app:checkGithubDebugAarMetadata FAILED
+> Task :app:mapGithubDebugSourceSetPaths
+
 > Task :player:compileDebugKotlin FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797309788362.json
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/ConvertSink.kt:38:5 'configure' in 'ForwardingAudioSink' is final and cannot be overridden.
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/ExoEngine.kt:456:9 'onPositionReset' overrides nothing. Potential signatures for overriding:
+fun onPositionReset(p0: Long, p1: Boolean, p2: Boolean): Unit
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/ExoEngine.kt:457:47 No value passed for parameter 'p2'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797310440679.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/build/reports/problems/problems-report.html
 --
 * What went wrong:
-Execution failed for task ':player:compileDebugKotlin'.
-> Error while evaluating property 'friendPathsSet$kotlin_gradle_plugin_common' of task ':player:compileDebugKotlin'.
-   > Could not resolve all files for configuration ':player:debugCompileClasspath'.
+Execution failed for task ':app:checkGithubDebugAarMetadata'.
+> A failure occurred while executing com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction
+   > 12 issues were found when checking AAR metadata:
 --
-BUILD FAILED in 17s
-57 actionable tasks: 25 executed, 27 from cache, 5 up-to-date
+* What went wrong:
+Execution failed for task ':player:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+--
+BUILD FAILED in 21s
+71 actionable tasks: 31 executed, 27 from cache, 13 up-to-date
