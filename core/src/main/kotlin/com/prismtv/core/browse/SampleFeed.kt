@@ -172,7 +172,8 @@ object SampleFeed : Feed {
             crew = listOf(Credit(810_000, "Lee Ward", if (tv) "Creator" else "Director", "")),
             directors = if (tv) emptyList() else listOf("Lee Ward"),
             facts = listOf("Released" to "${t.year ?: 2026}", "Language" to "English", "Studio" to "Sample Pictures"),
-            seasonList = if (tv) (1..maxOf(1, t.seasons)).map { SeasonInfo(it, "Season $it", 8, "", "") } else emptyList(),
+            // the second season has a name of its own, as many shows' do (the side bar's three-line pills for CI)
+            seasonList = if (tv) (1..maxOf(1, t.seasons)).map { SeasonInfo(it, if (it == 2) "The Long Way Home" else "Season $it", 8, "", "") } else emptyList(),
             recommendations = (1..10).map { title(i + it * 3) },
         )
     }

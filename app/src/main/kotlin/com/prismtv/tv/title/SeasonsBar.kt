@@ -149,13 +149,24 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     /** "Season 2" (or "Specials"). */
     fun seasonName(s: SeasonInfo): String = if (s.number == 0) "Specials" else "Season ${s.number}"
 
-    /** Under a season: its own name (when it has one) and how many episodes it has. */
-    fun seasonLine(s: SeasonInfo): String {
+    /**
+     * A season's own name, when it has one ("Book 4: Balance" for Avatar's fourth season): its second line
+     * (0.99.118). Specials have none (TMDb names them "Specials", already the first line).
+     */
+    fun seasonOwn(s: SeasonInfo): String {
         val generic = "Season ${s.number}"
-        val own = s.name.takeIf { it.isNotEmpty() && it != generic && !it.lowercase().startsWith("season ") && s.number != 0 }.orEmpty()
-        val count = if (s.episodes > 0) "${s.episodes} episode${if (s.episodes == 1) "" else "s"}" else ""
-        return listOf(own, count).filter { it.isNotEmpty() }.joinToString("  ·  ")
+        return s.name.takeIf { it.isNotEmpty() && it != generic && !it.lowercase().startsWith("season ") && s.number != 0 }.orEmpty()
     }
+
+    /** How many episodes a season has ("12 episodes"), its last line. */
+    fun seasonCount(s: SeasonInfo): String =
+        if (s.episodes > 0) "${s.episodes} episode${if (s.episodes == 1) "" else "s"}" else ""
+
+    /**
+     * The pills are three lines high when any season has a name of its own (0.99.118: Season 4, Book 4: Balance,
+     * 12 episodes, one under another), else two.
+     */
+    val names: Boolean get() = seasons.any { seasonOwn(it).isNotEmpty() }
 
     /** Under the show's name: how many seasons and episodes. */
     val sub: String
@@ -178,15 +189,31 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     /** What the episodes column says when it has none. */
     val note: String get() = if (loading && shown == null) "Loading…" else if (shown != null && episodes.isEmpty()) "No episodes yet" else ""
 
-    /** An episode's name: E3 · its title (none with Spoilers set to hide, unless watched or begun). */
-    fun episodeName(e: Title): String {
+    /** Neither watched nor begun: with Spoilers on Blur or Hide its picture is blurred, with Hide its title hidden. */
+    private fun fresh(e: Title): Boolean {
         val k = key(e)
-        val hidden = spoilers == "hide" && k !in marks.watched && (marks.part[k] ?: 0) !in 2..94
-        val title = if (hidden) "" else e.title
-        return "E${e.episode ?: ""}" + if (title.isNotEmpty()) "  ·  $title" else ""
+        return k !in marks.watched && (marks.part[k] ?: 0) !in 2..94
     }
 
-    /** Under it: Playing now or Up next, how long it is (or what is left), when it aired. */
+    /** "Episode 3" ("Special 3" among the specials). */
+    private fun number(e: Title): String = (if ((e.season ?: shown ?: 1) == 0) "Special " else "Episode ") + (e.episode ?: "")
+
+    /**
+     * An episode's row (0.99.118, his "the artwork and besides it: episode number - air date / Episode title"): its
+     * title, or "Episode 3" with Spoilers set to Hide while it is neither watched nor begun.
+     */
+    fun episodeName(e: Title): String {
+        val hidden = spoilers == "hide" && fresh(e)
+        return e.title.takeIf { !hidden && it.isNotEmpty() } ?: number(e)
+    }
+
+    /** Over the title: "Episode 3 · 30 Sep 1984" (only the day when the number is the title already). */
+    fun episodeTop(e: Title): String {
+        val shownTitle = episodeName(e) != number(e)
+        return listOf(if (shownTitle) number(e) else "", Titles.shortDate(e.airDate)).filter { it.isNotEmpty() }.joinToString("  ·  ")
+    }
+
+    /** Under the title: Playing now or Up next, then how long it is (or what is left of it). */
     fun episodeLine(e: Title): String {
         val k = key(e)
         val part = marks.part[k] ?: 0
@@ -197,8 +224,23 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
                 else -> ""
             },
             if (part in 2..94) Titles.remainingText(e.runtime, part) else Titles.runtimeText(e.runtime),
-            Titles.shortDate(e.airDate),
         ).filter { it.isNotEmpty() }.joinToString("  ·  ")
+    }
+
+    /** How far a part-watched episode got (per cent, the cards' bar on its picture), else null. */
+    fun progress(e: Title): Int? = (marks.part[key(e)] ?: 0).takeIf { it in 2..94 }
+
+    /** Its picture is blurred (Spoilers on Blur or Hide, as on the show page's cards). */
+    fun blurred(e: Title): Boolean = spoilers != "show" && fresh(e)
+
+    /**
+     * Its picture (TMDb's still, else the show's wide picture), at the size the row draws it (TMDb's w300 for the
+     * 185 px picture; the smallest, w92, stretched when blurred, as the show page's).
+     */
+    fun picture(e: Title): String {
+        val url = e.still.ifEmpty { e.landscape }.ifEmpty { show?.landscape.orEmpty() }.ifEmpty { show?.fanart.orEmpty() }
+        if ("/t/p/" !in url) return url
+        return url.replaceFirst(Regex("/t/p/[a-z0-9]+/"), if (blurred(e)) "/t/p/w92/" else "/t/p/w300/")
     }
 
     fun isPlaying(e: Title): Boolean = key(e) == playing

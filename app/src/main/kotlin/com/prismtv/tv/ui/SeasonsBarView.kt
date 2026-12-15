@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,14 +25,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassRole
@@ -40,6 +47,7 @@ import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalPalette
+import com.prismtv.tv.pictures.rememberPicture
 import com.prismtv.tv.title.SeasonsBar
 import kotlinx.coroutines.delay
 
@@ -49,20 +57,37 @@ private val BarShape = RoundedCornerShape(28.dp)
 private val BarRow = RoundedCornerShape(14.dp)
 private val INK = Color(0xFF1C1C1E)
 
-// prismtv-seasons.xml (gen_dialogs.seasons_bar, 0.99.117), 1080p px / 2: the panel 592 x 492 dp at 344, 24; the
-// seasons column 268 dp wide in rows 49 dp apart, the episodes column 282 dp wide in rows 55 dp apart, both from 81 dp
+// prismtv-seasons.xml (gen_dialogs.seasons_bar, 0.99.118), 1080p px / 2: the panel 592 x 492 dp at 344, 24; both
+// lists from 81 dp, 397 dp tall. The seasons' column 188 dp wide at 16 dp, its pills 180 dp wide and 42 dp high (two
+// lines) or 56 (three: a season of the show has a name of its own), 49 or 63 dp apart; the episodes' column 362 dp wide
+// at 214 dp, rows 354 x 60 dp, 67 dp apart, each with its picture (92.5 x 52 dp, 4 dp corners) at its left. A row lies
+// 4 dp in and 2.5 dp down in its place (design.ROW_PAD: room for the focused shadow).
 private val SEASON_STEP = 49.dp
-private val EPISODE_STEP = 55.dp
+private val SEASON_STEP3 = 63.dp
+private val EPISODE_STEP = 67.dp
 private val LIST_H = 397.dp
+private val SEASONS_X = 16.dp
+private val SEASONS_W = 188.dp
+private val EPISODES_X = 214.dp
+private val EPISODES_W = 362.dp
+private val PILL_W = 180.dp
+private val ROW_W = 354.dp
+private val ROW_IN = 4.dp
+private val ROW_DOWN = 2.5.dp
+private val PIC = RoundedCornerShape(4.dp)
 
 /**
  * The seasons side bar (the add-on's prismtv-seasons.xml): the screen dims, the panel slides in 48 dp from the right
- * (260 ms) in the pop-ups' glass; the show's name and its count of seasons and episodes, then SEASONS and the focused
- * season's episodes side by side. The row in focus is the focus colour and a little larger; while the episodes have
- * the focus, their season stays bright at 70 % with dark words (0.99.117, his "Focus season should be bolder").
+ * (260 ms); the show's name and its count of seasons and episodes, then SEASONS and the focused season's episodes side
+ * by side. The row in focus is the focus colour and a little larger; while the episodes have the focus, their season
+ * stays bright at 70 % with dark words (0.99.117, his "Focus season should be bolder").
+ *
+ * [onPage]: over a show's page the panel is the long-press menu's glass and sees the page under it blurred, words and
+ * all (0.99.119, his "With the information page version, possible to follow the context menu blurring of what's
+ * behind it?"); over the video (the player's Episodes button) it is the flat panel, as Kodi has it.
  */
 @Composable
-fun SeasonsBarView(bar: SeasonsBar) {
+fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false) {
     val p = LocalPalette.current
     // the episodes of the season the focus rests on, fetched after a moment (not every season passed)
     LaunchedEffect(bar.open, bar.wanted) {
@@ -81,39 +106,48 @@ fun SeasonsBarView(bar: SeasonsBar) {
             exit = slideOutHorizontally(tween(180, easing = CubicIn)) { (48 * it / 592f).toInt().coerceAtLeast(1) } + fadeOut(tween(180, easing = CubicIn)),
             modifier = Modifier.offset(344.dp, 24.dp),
         ) {
-            Panel(bar)
+            Panel(bar, onPage)
         }
     }
 }
 
 @Composable
-private fun Panel(bar: SeasonsBar) {
+private fun Panel(bar: SeasonsBar, onPage: Boolean) {
     val p = LocalPalette.current
     val show = bar.show ?: return
     Box(
         Modifier
             .size(592.dp, 492.dp)
-            .glass(BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
-            .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)), BarShape, alpha = p.panelAlpha.coerceAtLeast(0.86f)),
+            .then(
+                if (onPage) Modifier.glass(BarShape, role = GlassRole.BAR, shadow = true)
+                else Modifier
+                    .glass(BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                    .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)), BarShape, alpha = p.panelAlpha.coerceAtLeast(0.86f)),
+            ),
     ) {
         PText(show.title, 15.5.sp, FontWeight.SemiBold, p.text, Modifier.offset(24.dp, 12.dp).width(544.dp), maxLines = 1)
         PText(bar.sub, 12.sp, FontWeight.Medium, p.textSecondary, Modifier.offset(24.dp, 38.dp).width(544.dp), maxLines = 1)
-        PText("SEASONS", 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(30.dp, 63.dp).width(260.dp), letterSpacing = 0.6.sp)
-        PText(bar.episodesTitle, 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(308.dp, 63.dp).width(274.dp), maxLines = 1, letterSpacing = 0.6.sp)
+        PText("SEASONS", 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(30.dp, 63.dp).width(180.dp), letterSpacing = 0.6.sp)
+        PText(bar.episodesTitle, 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(228.dp, 63.dp).width(354.dp), maxLines = 1, letterSpacing = 0.6.sp)
         // the seasons
-        Column(bar.seasons.size, bar.seasonAt, SEASON_STEP, Modifier.offset(16.dp, 81.dp).size(268.dp, LIST_H)) { i ->
+        val three = bar.names
+        val seasonStep = if (three) SEASON_STEP3 else SEASON_STEP
+        Column(bar.seasons.size, bar.seasonAt, seasonStep, Modifier.offset(SEASONS_X, 81.dp).size(SEASONS_W, LIST_H)) { i ->
             val s = bar.seasons[i]
             val chosen = i == bar.seasonAt
-            SeasonRow(bar.seasonName(s), bar.seasonLine(s), focused = chosen && !bar.onEpisodes, marked = chosen && bar.onEpisodes)
+            SeasonRow(bar.seasonName(s), bar.seasonOwn(s), bar.seasonCount(s), three, seasonStep, focused = chosen && !bar.onEpisodes, marked = chosen && bar.onEpisodes)
         }
         // the episodes of the season shown
         if (bar.episodes.isNotEmpty()) {
-            Column(bar.episodes.size, bar.episodeAt, EPISODE_STEP, Modifier.offset(294.dp, 81.dp).size(282.dp, LIST_H)) { i ->
+            Column(bar.episodes.size, bar.episodeAt, EPISODE_STEP, Modifier.offset(EPISODES_X, 81.dp).size(EPISODES_W, LIST_H)) { i ->
                 val e = bar.episodes[i]
-                EpisodeRow(bar.episodeName(e), bar.episodeLine(e), focused = bar.onEpisodes && i == bar.episodeAt, playing = bar.isPlaying(e), watched = bar.isWatched(e))
+                EpisodeRow(
+                    bar.picture(e), bar.blurred(e), bar.progress(e), bar.episodeTop(e), bar.episodeName(e), bar.episodeLine(e),
+                    focused = bar.onEpisodes && i == bar.episodeAt, playing = bar.isPlaying(e), watched = bar.isWatched(e),
+                )
             }
         } else if (bar.note.isNotEmpty()) {
-            Box(Modifier.offset(294.dp, 81.dp).size(282.dp, EPISODE_STEP), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            Box(Modifier.offset(EPISODES_X, 81.dp).size(EPISODES_W, EPISODE_STEP), contentAlignment = Alignment.Center) {
                 PText(bar.note, 13.5.sp, FontWeight.Medium, p.textSecondary, align = TextAlign.Center)
             }
         }
@@ -133,47 +167,93 @@ private fun Column(n: Int, at: Int, step: Dp, modifier: Modifier, row: @Composab
     }
 }
 
-/** A season's row: Season 2, and under it its own name and how many episodes. */
+/**
+ * A line of words centred on [middle] (dp from its row's place, as the skin's label of that height centres its words),
+ * [x] in, [width] wide; scrolling sideways while [scroll] (the skin's labels of the focused row scroll).
+ */
 @Composable
-private fun SeasonRow(name: String, line: String, focused: Boolean, marked: Boolean) {
-    val p = LocalPalette.current
-    val grow by animateFloatAsState(if (focused) 1.035f else 1f, tween(180, easing = CubicOut), label = "barSeason")
-    val bright = focused || marked
-    Box(
-        Modifier.offset(y = 2.dp).size(268.dp, SEASON_STEP - 4.dp)
-            .graphicsLayer { scaleX = grow; scaleY = grow }
-            .then(
-                when {
-                    focused -> Modifier.background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)), BarRow)
-                    marked -> Modifier.background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)), BarRow, alpha = 0.7f)
-                    else -> Modifier
-                },
-            ),
-    ) {
-        PText(name, 14.5.sp, FontWeight.Medium, if (bright) INK else p.text, Modifier.offset(14.dp, 5.dp).width(232.dp), maxLines = 1)
-        PText(line, 12.sp, FontWeight.Medium, if (focused) Color(0xFF6E6E73) else if (marked) Color(0xFF48484A) else p.textSecondary, Modifier.offset(14.dp, 24.dp).width(232.dp), maxLines = 1)
+private fun Line(text: String, x: Dp, middle: Dp, width: Dp, size: TextUnit, colour: Color, scroll: Boolean = false) {
+    if (text.isEmpty()) return
+    val tall = 20.dp
+    Box(Modifier.offset(x, middle - tall / 2).size(width, tall), contentAlignment = Alignment.CenterStart) {
+        PText(text, size, FontWeight.Medium, colour, if (scroll) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier, maxLines = 1)
     }
 }
 
-/** An episode's row: E3 · its title, and under it Playing now (green) or Up next, its length, when it aired; ticked once watched. */
+/**
+ * A season's pill (0.99.118, his "Season 4 / If it has a different name "Book 4: Balance" / 12 episodes / In a
+ * condensed pill"): its words one under another. In three-line pills a season without a name of its own centres its
+ * two; a name longer than the pill scrolls while it has the focus.
+ */
 @Composable
-private fun EpisodeRow(name: String, line: String, focused: Boolean, playing: Boolean, watched: Boolean) {
+private fun SeasonRow(name: String, own: String, count: String, three: Boolean, step: Dp, focused: Boolean, marked: Boolean) {
+    val p = LocalPalette.current
+    val grow by animateFloatAsState(if (focused) 1.035f else 1f, tween(180, easing = CubicOut), label = "barSeason")
+    val bright = focused || marked
+    val second = if (focused) Color(0xFF6E6E73) else if (marked) Color(0xFF48484A) else p.textSecondary
+    Box(Modifier.size(SEASONS_W, step).graphicsLayer { scaleX = grow; scaleY = grow }) {
+        if (bright) {
+            Box(
+                Modifier.offset(ROW_IN, ROW_DOWN).size(PILL_W, step - 7.dp)
+                    .background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)), BarRow, alpha = if (focused) 1f else 0.7f),
+            )
+        }
+        val ink = if (bright) INK else p.text
+        when {
+            three && own.isNotEmpty() -> {
+                Line(name, 14.dp, 16.5.dp, 152.dp, 14.5.sp, ink)
+                Line(own, 14.dp, 32.5.dp, 152.dp, 12.sp, second, scroll = focused)
+                Line(count, 14.dp, 46.5.dp, 152.dp, 12.sp, second)
+            }
+            three -> {
+                Line(name, 14.dp, 23.dp, 152.dp, 14.5.sp, ink)
+                Line(count, 14.dp, 40.dp, 152.dp, 12.sp, second)
+            }
+            else -> {
+                Line(name, 14.dp, 16.5.dp, 152.dp, 14.5.sp, ink)
+                Line(count, 14.dp, 33.5.dp, 152.dp, 12.sp, second)
+            }
+        }
+    }
+}
+
+/**
+ * An episode's row (0.99.118): its picture at the left (blurred by the Spoilers setting, as on the show page; a
+ * part-watched one with the cards' bar at its foot), and beside it "Episode 3 · 30 Sep 1984" over the title, under that
+ * Playing now (green) or Up next and how long it is or what is left of it; ticked once watched. The title scrolls
+ * while the row has the focus.
+ */
+@Composable
+private fun EpisodeRow(
+    url: String, blur: Boolean, progress: Int?, top: String, name: String, line: String,
+    focused: Boolean, playing: Boolean, watched: Boolean,
+) {
     val p = LocalPalette.current
     val grow by animateFloatAsState(if (focused) 1.035f else 1f, tween(180, easing = CubicOut), label = "barEpisode")
     val green = if (focused || p.appearance == com.prismtv.core.looks.Appearance.LIGHT) Color(0xFF248A3D) else Color(0xFF30D158)
-    Box(
-        Modifier.offset(y = 2.dp).size(282.dp, EPISODE_STEP - 4.dp)
-            .graphicsLayer { scaleX = grow; scaleY = grow }
-            .background(
+    val second = if (focused) Color(0xFF6E6E73) else p.textSecondary
+    val picture = rememberPicture(url, if (blur) 92 else 300)
+    Box(Modifier.size(EPISODES_W, EPISODE_STEP).graphicsLayer { scaleX = grow; scaleY = grow }) {
+        Box(
+            Modifier.offset(ROW_IN, ROW_DOWN).size(ROW_W, 60.dp).background(
                 if (focused) Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)) else Brush.verticalGradient(listOf(p.rowIdle, p.rowIdle)),
                 BarRow,
             ),
-    ) {
-        PText(name, 14.5.sp, FontWeight.Medium, if (focused) INK else p.text, Modifier.offset(14.dp, 7.dp).width(222.dp), maxLines = 1)
-        PText(
-            line, 12.sp, FontWeight.Medium, if (playing) green else if (focused) Color(0xFF6E6E73) else p.textSecondary,
-            Modifier.offset(14.dp, 27.dp).width(222.dp), maxLines = 1,
         )
-        if (watched) PIcon(Icons.Rounded.Check, if (focused) INK else p.textSecondary, 18.dp, Modifier.offset(246.dp, 16.dp).height(18.dp))
+        // the picture (a grey place for it while it comes), 8 dp in from the row's edge
+        Box(Modifier.offset(8.dp, 6.5.dp).size(92.5.dp, 52.dp).clip(PIC).background(Color(0x1F808080))) {
+            if (picture != null) Canvas(if (blur) Modifier.fillMaxSize().blur(6.dp) else Modifier.fillMaxSize()) { drawCover(picture, size) }
+        }
+        if (progress != null) {
+            Canvas(Modifier.offset(12.dp, 52.5.dp).size(84.5.dp, 2.dp)) {
+                val r = CornerRadius(size.height / 2)
+                drawRoundRect(Color.White.copy(alpha = 0x55 / 255f), cornerRadius = r)
+                drawRoundRect(Color.White, size = Size(size.width * progress / 100f, size.height), cornerRadius = r)
+            }
+        }
+        Line(top, 110.5.dp, 17.5.dp, 209.5.dp, 12.sp, second)
+        Line(name, 110.5.dp, 32.5.dp, 209.5.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused)
+        Line(line, 110.5.dp, 47.5.dp, 209.5.dp, 12.sp, if (playing) green else second)
+        if (watched) PIcon(Icons.Rounded.Check, if (focused) INK else p.textSecondary, 18.dp, Modifier.offset(326.dp, 23.5.dp).height(18.dp))
     }
 }

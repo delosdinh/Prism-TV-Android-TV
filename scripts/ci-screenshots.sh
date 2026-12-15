@@ -266,7 +266,11 @@ sleep 1
 again --es prism.keys ok
 sleep 1
 shot "title-season-menu"
-again --es prism.keys back
+# Right: the episodes, each with its picture, "Episode 3 · day" over its title (the add-on's 0.99.118)
+again --es prism.keys right
+sleep 1.2
+shot "title-season-episodes"
+again --es prism.keys back,back
 again --es prism.keys down,down
 sleep 1
 shot "title-cast"
