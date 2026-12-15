@@ -2651,7 +2651,8 @@ class AppGraph(
             url = url, headers = emptyMap(), name = "Test", description = "Test video", bingeGroup = "",
             filename = url.substringAfterLast('/'), size = 0, addon = "Test",
         )
-        startPlaying(SampleSources.item, listOf(Sources.describe(file, 0)), 0, fallBack = false, from = screen)
+        // untracked: a 20 s file is far shorter than the made-up film, which would read as a debrid "not ready" clip
+        startPlaying(SampleSources.item.copy(untracked = true), listOf(Sources.describe(file, 0)), 0, fallBack = false, from = screen)
     }
 
     /** Debug builds (CI's pictures): the loading page, as while the add-ons are asked for a made-up film. */
