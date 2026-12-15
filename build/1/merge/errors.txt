@@ -2,6 +2,6 @@ FAILURE: Build failed with an exception.
 
 * What went wrong:
 Execution failed for task ':app:checkGithubDebugAarMetadata'.
-> Could not resolve all files for configuration ':app:githubDebugRuntimeClasspath'.
-   > Could not find androidx.media3:media3-exoplayer:1.12.0.
-     Searched in the following locations:
+> A failure occurred while executing com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction
+   > 12 issues were found when checking AAR metadata:
+     
