@@ -383,7 +383,7 @@ object AndroidCatalogue {
         Row.Pick(SubtitleStyle.BACKGROUND, "Background", "A dark box behind the words: none, see-through, or solid.", "none", SubtitleStyle.Back.entries.map { Choice(it.stored, it.title) }, null, true),
         Row.Pick(SubtitleStyle.POSITION, "Position", "How far up from the foot of the picture the subtitles sit.", "normal", picks(SubtitleStyle.POSITIONS), null, true),
         Row.Toggle(SubtitleStyle.BOLD, "Bold", "Thicker letters, easier to read from across the room.", false, null, true),
-        Row.Toggle(SubtitleStyle.OWN, "The subtitles’ own style", "Subtitles that carry their own colours, sizes and places (anime’s ASS subtitles, styled SRT) keep them. Off: they all look as set above.", true, null, true),
+        Row.Toggle(SubtitleStyle.OWN, "The subtitles’ own style", "ASS and SSA subtitles (anime’s, most often) are drawn as the file makes them, fonts, colours, places and karaoke, by libass as Kodi draws them; styled SRT keeps its colours. Off: they all look as set above. From the next video.", true, null, true),
     )
 
     private val PLAYER_GROUPS = listOf(

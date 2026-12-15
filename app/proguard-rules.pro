@@ -17,3 +17,11 @@
     native <methods>;
 }
 -keepnames class androidx.media3.decoder.SimpleDecoderOutputBuffer
+
+# libass's subtitles (ass-media): its Matroska reader reads two of Media3's own fields by name, and libass's Kotlin
+# side is called from its native library
+-keepclassmembers class androidx.media3.extractor.mkv.MatroskaExtractor {
+    androidx.media3.extractor.ExtractorOutput extractorOutput;
+    androidx.media3.common.util.ParsableByteArray subtitleSample;
+}
+-keep class io.github.peerless2012.ass.** { *; }

@@ -23,5 +23,8 @@ dependencies {
     implementation(libs.media3.effect)
     // the subtitles' drawing and the frame that keeps a film's shape (not its player screen: Prism TV draws its own)
     implementation(libs.media3.ui)
+    // ASS/SSA subtitles drawn by libass (AssOverlay); its Kotlin side (ass-kt) is used directly too
+    implementation(libs.ass.media)
+    implementation(libs.ass.kt)
     implementation(libs.androidx.annotation)
 }

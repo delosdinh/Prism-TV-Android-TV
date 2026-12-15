@@ -181,7 +181,8 @@ object ResolutionMatch {
 
 /**
  * How subtitles look (Settings › Playback › Subtitle style; Kodi's own subtitle settings don't come across, and
- * Nuvio has the same set). Subtitles that carry their own look (ASS, styled SRT) keep it when [ownStyles] is on.
+ * Nuvio has the same set). Subtitles that carry their own look keep it when [ownStyles] is on: ASS/SSA drawn by libass
+ * (laid over the picture, as Kodi draws them), styled SRT with its colours.
  */
 data class SubtitleStyle(
     /** Text height as a share of the picture's height. */

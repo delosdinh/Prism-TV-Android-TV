@@ -12,8 +12,10 @@ serializationJson = "1.8.1"
 profileinstaller = "1.4.1"
 # QR codes for the sign-in pages (Apache 2.0, plain Java, Maven Central)
 zxing = "3.5.3"
-# the player (Apache 2.0); the launcher's version, so both apps build the same way
-media3 = "1.5.1"
+# the player (Apache 2.0). 1.8 (15 Dec 2026, from the launcher's 1.5.1): libass's subtitles laid over the picture need it
+media3 = "1.8.0"
+# ASS/SSA subtitles drawn by libass, as Kodi draws them (MIT; libass ISC, its fonts' and text libraries in licences/libass.md)
+assMedia = "0.5.1"
 # Android TV's Watch Next and channels, which the launcher's widgets and Spotlight read (Apache 2.0)
 tvprovider = "1.1.0"
 annotation = "1.9.1"
@@ -45,6 +47,8 @@ media3-exoplayer-dash = { group = "androidx.media3", name = "media3-exoplayer-da
 media3-effect = { group = "androidx.media3", name = "media3-effect", version.ref = "media3" }
 media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+ass-media = { group = "io.github.peerless2012", name = "ass-media", version.ref = "assMedia" }
+ass-kt = { group = "io.github.peerless2012", name = "ass-kt", version.ref = "assMedia" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

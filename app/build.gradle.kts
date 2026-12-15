@@ -111,6 +111,8 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // libass brings the NDK's C++ library; one copy if anything else ever brings it too
+        jniLibs.pickFirsts += "**/libc++_shared.so"
     }
     // The interface sounds are lossless FLAC. SoundPool opens them straight from the APK, which only works for files
     // stored uncompressed (FLAC isn't on the build's own list): the launcher's set-up.

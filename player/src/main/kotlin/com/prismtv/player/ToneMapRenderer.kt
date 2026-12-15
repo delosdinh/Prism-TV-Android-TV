@@ -5,17 +5,12 @@ import android.os.Handler
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.C
-import androidx.media3.common.ColorInfo
-import androidx.media3.common.DebugViewProvider
 import androidx.media3.common.Effect
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.PreviewingVideoGraph
-import androidx.media3.common.VideoGraph
 import androidx.media3.common.util.GlUtil
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.DefaultVideoFrameProcessor
-import androidx.media3.effect.PreviewingSingleInputVideoGraph
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -23,7 +18,6 @@ import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.video.PlaybackVideoGraphWrapper
 import androidx.media3.exoplayer.video.VideoFrameReleaseControl
 import androidx.media3.exoplayer.video.VideoRendererEventListener
-import java.util.concurrent.Executor
 
 /**
  * HDR to SDR (Settings › Playback; Trung, 14 Dec 2026: "So can we add tone mapping?"): Media3's video renderer whose
@@ -32,10 +26,13 @@ import java.util.concurrent.Executor
  *
  * It takes only HDR10 and HLG HEVC, AV1 and VP9 (Dolby Vision stays with the box), and only where the graphics chip
  * can read the decoder's 10-bit picture (EXT_YUV_target); anything else goes to the next video renderer, the usual one.
- * Media3 reports no video size on this path, so the engine takes the film's shape from its format.
+ *
+ * Media3 1.8: the renderer is given an empty list of video effects, which is what puts its frames through the video
+ * graph (the path of ExoPlayer.setVideoEffects), and the graph it makes is asked for OpenGL tone mapping. The engine
+ * still takes the film's shape from its format until a video size comes.
  */
 @OptIn(markerClass = [UnstableApi::class])
-internal class ToneMapRenderer private constructor(
+internal class ToneMapRenderer(
     context: Context,
     adapters: MediaCodecAdapter.Factory,
     selector: MediaCodecSelector,
@@ -44,10 +41,22 @@ internal class ToneMapRenderer private constructor(
     handler: Handler?,
     listener: VideoRendererEventListener?,
     maxDropped: Int,
-    private val graph: PlaybackVideoGraphWrapper,
     /** This renderer has the video (true) or let it go (false): Stream info says the picture is made SDR here. */
     private val inUse: (Boolean) -> Unit,
-) : MediaCodecVideoRenderer(context, adapters, selector, joiningMs, fallback, handler, listener, maxDropped, 30f, graph.sink) {
+) : MediaCodecVideoRenderer(
+    MediaCodecVideoRenderer.Builder(context)
+        .setCodecAdapterFactory(adapters)
+        .setMediaCodecSelector(selector)
+        .setAllowedJoiningTimeMs(joiningMs)
+        .setEnableDecoderFallback(fallback)
+        .setEventHandler(handler)
+        .setEventListener(listener)
+        .setMaxDroppedFramesToNotify(maxDropped),
+) {
+    init {
+        // no effects, but a video graph: the frames go through the graphics chip
+        handleMessage(Renderer.MSG_SET_VIDEO_EFFECTS, emptyList<Effect>())
+    }
 
     override fun getName(): String = "ToneMapRenderer"
 
@@ -55,6 +64,10 @@ internal class ToneMapRenderer private constructor(
         if (!takes(format)) return RendererCapabilities.create(C.FORMAT_UNSUPPORTED_TYPE)
         return super.supportsFormat(mediaCodecSelector, format)
     }
+
+    /** Media3's own video graph for this renderer, its output always SDR (BT.709, limited range): HDR in is tone mapped. */
+    override fun createPlaybackVideoGraphWrapper(context: Context, videoFrameReleaseControl: VideoFrameReleaseControl): PlaybackVideoGraphWrapper =
+        super.createPlaybackVideoGraphWrapper(context, videoFrameReleaseControl).also { it.setRequestOpenGlToneMapping(true) }
 
     override fun onEnabled(joining: Boolean, mayRenderStartOfStream: Boolean) {
         super.onEnabled(joining, mayRenderStartOfStream)
@@ -64,47 +77,6 @@ internal class ToneMapRenderer private constructor(
     override fun onDisabled() {
         super.onDisabled()
         inUse(false)
-    }
-
-    override fun onRelease() {
-        super.onRelease()
-        // the renderer doesn't own a video sink it was handed: the graph is let go here
-        runCatching { graph.release() }
-    }
-
-    /**
-     * The frame timing the graph's release control asks about: the renderer's own answers (it is made after the
-     * control, so it is handed in once made).
-     */
-    private class Timing : VideoFrameReleaseControl.FrameTimingEvaluator {
-        lateinit var renderer: MediaCodecVideoRenderer
-
-        override fun shouldForceReleaseFrame(earlyUs: Long, elapsedSinceLastReleaseUs: Long): Boolean =
-            renderer.shouldForceReleaseFrame(earlyUs, elapsedSinceLastReleaseUs)
-
-        override fun shouldDropFrame(earlyUs: Long, elapsedRealtimeUs: Long, isLastFrame: Boolean): Boolean =
-            renderer.shouldDropFrame(earlyUs, elapsedRealtimeUs, isLastFrame)
-
-        override fun shouldIgnoreFrame(
-            earlyUs: Long, positionUs: Long, elapsedRealtimeUs: Long, isLastFrame: Boolean, treatDroppedBuffersAsSkipped: Boolean,
-        ): Boolean = renderer.shouldIgnoreFrame(earlyUs, positionUs, elapsedRealtimeUs, isLastFrame, treatDroppedBuffersAsSkipped)
-    }
-
-    /** Media3's single-input video graph, its output always SDR (BT.709, limited range): HDR in is tone mapped. */
-    private class SdrGraph : PreviewingVideoGraph.Factory {
-        private val inner = PreviewingSingleInputVideoGraph.Factory(DefaultVideoFrameProcessor.Factory.Builder().build())
-
-        override fun create(
-            context: Context,
-            outputColorInfo: ColorInfo,
-            debugViewProvider: DebugViewProvider,
-            listener: VideoGraph.Listener,
-            listenerExecutor: Executor,
-            compositionEffects: List<Effect>,
-            initialTimestampOffsetUs: Long,
-        ): PreviewingVideoGraph = inner.create(
-            context, ColorInfo.SDR_BT709_LIMITED, debugViewProvider, listener, listenerExecutor, compositionEffects, initialTimestampOffsetUs,
-        )
     }
 
     companion object {
@@ -120,25 +92,6 @@ internal class ToneMapRenderer private constructor(
             val hdr = f.colorInfo?.colorTransfer.let { it == C.COLOR_TRANSFER_ST2084 || it == C.COLOR_TRANSFER_HLG }
             val codec = f.sampleMimeType in setOf(MimeTypes.VIDEO_H265, MimeTypes.VIDEO_AV1, MimeTypes.VIDEO_VP9)
             return hdr && codec && gpuReady
-        }
-
-        fun make(
-            context: Context,
-            adapters: MediaCodecAdapter.Factory,
-            selector: MediaCodecSelector,
-            joiningMs: Long,
-            fallback: Boolean,
-            handler: Handler?,
-            listener: VideoRendererEventListener?,
-            maxDropped: Int,
-            inUse: (Boolean) -> Unit,
-        ): ToneMapRenderer {
-            val timing = Timing()
-            val release = VideoFrameReleaseControl(context.applicationContext, timing, joiningMs)
-            val graph = PlaybackVideoGraphWrapper.Builder(context, release).setPreviewingVideoGraphFactory(SdrGraph()).build()
-            return ToneMapRenderer(context, adapters, selector, joiningMs, fallback, handler, listener, maxDropped, graph, inUse).also {
-                timing.renderer = it
-            }
         }
     }
 }

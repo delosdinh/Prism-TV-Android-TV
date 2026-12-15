@@ -2641,6 +2641,19 @@ class AppGraph(
         startPlaying(SampleEngine.item, SampleSources.sources(), 0, fallBack = false, from = screen)
     }
 
+    /**
+     * Debug builds (CI's pictures): a real video file through the box's own player, under a made-up film's name (CI
+     * has no add-ons): the ASS subtitle test (libass drawing over the picture).
+     */
+    fun openTestVideo(url: String) {
+        sampleEngine = null
+        val file = com.prismtv.core.stremio.Stream(
+            url = url, headers = emptyMap(), name = "Test", description = "Test video", bingeGroup = "",
+            filename = url.substringAfterLast('/'), size = 0, addon = "Test",
+        )
+        startPlaying(SampleSources.item, listOf(Sources.describe(file, 0)), 0, fallBack = false, from = screen)
+    }
+
     /** Debug builds (CI's pictures): the loading page, as while the add-ons are asked for a made-up film. */
     fun openSampleLoading() {
         playerFrom = screen

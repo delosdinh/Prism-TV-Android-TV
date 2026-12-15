@@ -51,6 +51,18 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.text.SubtitleParser
+import io.github.peerless2012.ass.media.AssHandler
+import io.github.peerless2012.ass.media.AssHandlerConfig
+import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
+import io.github.peerless2012.ass.media.kt.withAssSupport
+import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
+import io.github.peerless2012.ass.media.type.AssRenderType
 import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.Downmix
 import com.prismtv.core.play.DvRoute
@@ -138,6 +150,14 @@ class ExoEngine(private val context: Context) : Engine {
     /** Media3's track chooser (one per player: made again with it). */
     private lateinit var tracks: DefaultTrackSelector
 
+    /** libass for this player's ASS/SSA subtitles (one per player: made again with it). */
+    private lateinit var ass: AssHandler
+
+    init {
+        // libass finds the box's fonts with fontconfig, which keeps what it found in the app's cache (not each time)
+        runCatching { android.system.Os.setenv("XDG_CACHE_HOME", context.cacheDir.path, true) }
+    }
+
     private var player: ExoPlayer = make(current)
 
     /** The surface the video is drawn on, kept to give to a player made again. */
@@ -170,16 +190,55 @@ class ExoEngine(private val context: Context) : Engine {
         )
             .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
-        return ExoPlayer.Builder(context, renderers)
-            .setTrackSelector(tracks)
-            .setLoadControl(load)
+        // ASS/SSA subtitles drawn by libass, as Kodi draws them (laid over the picture: AssOverlay), when Subtitle
+        // style › The subtitles' own style is on; else Media3 reads them as plain lines in your style
+        val libass = AssHandler(AssRenderType.OVERLAY_CANVAS, AssHandlerConfig(maxRenderPixels = 1920 * 1080))
+        ass = libass
+        val readers = SubtitleReaders(AssSubtitleParserFactory(libass)) { current.subtitleStyle.ownStyles }
+        val media = DefaultMediaSourceFactory(sources, Extractors(libass, readers))
+            .setSubtitleParserFactory(readers)
             // a dropped connection is tried again from where it stopped a few more times than Media3's three (Kodi's
             // reader reconnects too): a debrid server closing a long read stopped the film (Trung, 13 Dec 2026)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(RETRIES)))
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(RETRIES))
+        return ExoPlayer.Builder(context, renderers.withAssSupport(libass))
+            .setTrackSelector(tracks)
+            .setLoadControl(load)
+            .setMediaSourceFactory(media)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .build()
-            .also { listen(it) }
+            .also {
+                listen(it)
+                libass.init(it)
+            }
+    }
+
+    /**
+     * Media3's file readers, with Matroska's read by ass-media's (MIT): it hands an ASS track's lines and the file's
+     * own fonts to libass as they are read.
+     */
+    private class Extractors(private val ass: AssHandler, private val readers: SubtitleParser.Factory) : ExtractorsFactory {
+        private val base = DefaultExtractorsFactory()
+
+        private fun withAss(list: Array<Extractor>): Array<Extractor> =
+            list.map { if (it is MatroskaExtractor) AssMatroskaExtractor(readers, ass) else it }.toTypedArray()
+
+        override fun createExtractors(): Array<Extractor> = withAss(base.createExtractors())
+
+        override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
+            withAss(base.createExtractors(uri, responseHeaders))
+    }
+
+    /** Subtitle readers: ASS/SSA to libass when [ownStyles] says so (read as each video opens), the rest Media3's. */
+    private class SubtitleReaders(private val libass: SubtitleParser.Factory, private val ownStyles: () -> Boolean) : SubtitleParser.Factory {
+        private val plain = DefaultSubtitleParserFactory()
+
+        override fun supportsFormat(format: Format): Boolean = plain.supportsFormat(format)
+
+        override fun getCueReplacementBehavior(format: Format): Int = plain.getCueReplacementBehavior(format)
+
+        override fun create(format: Format): SubtitleParser =
+            if (format.sampleMimeType == MimeTypes.TEXT_SSA && ownStyles()) libass.create(format) else plain.create(format)
     }
 
     /**
@@ -215,7 +274,7 @@ class ExoEngine(private val context: Context) : Engine {
             if (s.toneMap) {
                 out.add(
                     0,
-                    ToneMapRenderer.make(
+                    ToneMapRenderer(
                         context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
                         eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, toneMapping,
                     ),
@@ -525,6 +584,10 @@ class ExoEngine(private val context: Context) : Engine {
         val fill = ViewGroup.LayoutParams.MATCH_PARENT
         box.addView(view, FrameLayout.LayoutParams(fill, fill))
         box.addView(subs, FrameLayout.LayoutParams(fill, fill))
+        if (!behind) {
+            fullBox = box
+            putAss(box)
+        }
         outer.addView(box, FrameLayout.LayoutParams(fill, fill, Gravity.CENTER))
         frame = box
         subtitleView = subs
@@ -537,6 +600,16 @@ class ExoEngine(private val context: Context) : Engine {
 
     /** The full-screen view [videoView] made last, whose bars True black bars leaves undrawn. */
     private var fullIn: View? = null
+
+    /** The full-screen view's picture frame, where libass's subtitles are laid over the video. */
+    private var fullBox: FrameLayout? = null
+
+    /** libass's subtitles over [box] for the player now (one made with a player made again replaces the last). */
+    private fun putAss(box: FrameLayout) {
+        (0 until box.childCount).map { box.getChildAt(it) }.filterIsInstance<AssOverlay>().forEach { box.removeView(it) }
+        val fill = ViewGroup.LayoutParams.MATCH_PARENT
+        box.addView(AssOverlay(box.context, ass), FrameLayout.LayoutParams(fill, fill))
+    }
 
     /** The view [videoView] made last: the one the video is drawn in now. */
     private var shownIn: View? = null
@@ -658,10 +731,13 @@ class ExoEngine(private val context: Context) : Engine {
         fullIn?.setBackgroundColor(if (s.trueBlack) Color.TRANSPARENT else Color.BLACK)
         if (s.buildKey() != madeWith) {
             // the sound and buffer settings are fixed when the player is made: made again, on the same surface
+            val oldAss = ass
             player.release()
             player = make(s)
             madeWith = s.buildKey()
             surface?.let { player.setVideoSurfaceView(it) }
+            fullBox?.let(::putAss)
+            oldAss.release()
         }
         subtitleView?.let { style(it, s.subtitleStyle) }
         tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling))
@@ -777,7 +853,10 @@ class ExoEngine(private val context: Context) : Engine {
     override val about: String
         get() = listOfNotNull(video(player.videoFormat), audio(player.audioFormat)).joinToString(" · ")
 
-    fun release() = player.release()
+    fun release() {
+        player.release()
+        ass.release()
+    }
 
     /** The video's tracks of one kind that the box can play, each with an id ("group:track") for choosing it. */
     private fun refs(type: Int): List<Triple<String, Tracks.Group, Int>> =
@@ -844,10 +923,19 @@ class ExoEngine(private val context: Context) : Engine {
                 audio(f)?.let { out += "Audio" to it + how }
                 if (soundConverted.isNotEmpty()) out += "Sound out" to soundConverted
             }
+            subtitleKind()?.let { out += "Subtitles" to it }
             out += "Loaded ahead" to "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000} s"
             out += "Dropped frames" to dropped.toString()
             return out
         }
+
+    /** The subtitles shown, when they are ASS/SSA: drawn by libass, or read as plain lines in your style. */
+    private fun subtitleKind(): String? {
+        val g = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected } ?: return null
+        val f = (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } ?: return null
+        if (f.sampleMimeType != MimeTypes.TEXT_SSA && f.codecs != MimeTypes.TEXT_SSA) return null
+        return if (ass.track != null) "ASS, drawn as the file makes them (libass)" else "ASS, in your subtitle style"
+    }
 
     private fun video(f: Format?): String? {
         f ?: return null

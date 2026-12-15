@@ -606,6 +606,31 @@ if adb shell pidof "$PKG" >/dev/null 2>&1; then echo "MUSIC ALIVE" > "$OUT/music
 timeout 20 adb logcat -d -b crash >> "$OUT/music-real.txt" 2>&1 || true
 timeout 20 adb shell dumpsys media_session 2>/dev/null | grep -i -A6 "$PKG" | head -40 >> "$OUT/music-real.txt" || true
 timeout 20 adb logcat -d -s PrismTV:V ExoPlayerImpl:V MediaSessionService:V AndroidRuntime:E | tail -60 >> "$OUT/music-real.txt" 2>&1 || true
+# ASS subtitles drawn by libass over a real video (tools/testmedia/ass-test.mkv, made here: a gradient, silence and
+# styled, placed, turned, moving and karaoke lines), through the box's own player (Media3 1.8): at 6 s and 12 s, then
+# with The subtitles' own style off (Media3's plain lines in the subtitle style). The file goes into the app's own
+# folder through run-as (the debug build); what the player said goes to ass-test.txt.
+ASS_FILE="$(dirname "$0")/../tools/testmedia/ass-test.mkv"
+ass_video() {
+  fresh
+  timeout 60 adb push "$ASS_FILE" /data/local/tmp/ass-test.mkv >/dev/null 2>&1
+  timeout 60 adb shell "cat /data/local/tmp/ass-test.mkv | run-as $PKG sh -c 'mkdir -p files && cat > files/ass-test.mkv'" 2>&1
+  timeout 20 adb logcat -c || true
+  again --es prism.set.subtitle_mode always "$@" --es prism.action video --es prism.url "file:///data/data/$PKG/files/ass-test.mkv"
+}
+ass_video
+sleep 4
+shot "ass-subtitles"
+sleep 6
+shot "ass-subtitles-later"
+{
+  if adb shell pidof "$PKG" >/dev/null 2>&1; then echo "ASS ALIVE"; else echo "ASS DIED"; fi
+  timeout 20 adb logcat -d -b crash 2>&1
+  timeout 20 adb logcat -d -s AssHandler:V ExoPlayerImpl:V MediaCodecVideoRenderer:V PrismTV:V AndroidRuntime:E 2>&1 | tail -80
+} > "$OUT/ass-test.txt"
+ass_video --es prism.set.sub_own_style false
+sleep 6
+shot "ass-plain"
 # The source list (made-up sources: CI has no add-ons): the list, the 4K filter from the Filters menu, a tab
 fresh --es prism.sample on --es prism.action sources
 sleep 1.5
