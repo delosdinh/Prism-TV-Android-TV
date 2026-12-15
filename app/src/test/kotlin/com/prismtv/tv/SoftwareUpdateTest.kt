@@ -106,6 +106,25 @@ class SoftwareUpdateTest {
     }
 
     @Test
+    fun thePopUpHasInstallNowAndNotNowButtons() {
+        graph.autoCheck()
+        graph.updateFound(ready)
+        graph.tick()
+        assertEquals(ready, graph.offer)
+        assertEquals(0, graph.offerAt)      // Install now in focus
+        graph.onKey(Nav.DOWN)
+        assertEquals(1, graph.offerAt)
+        graph.onKey(Nav.DOWN)               // round, as the action sheet
+        assertEquals(0, graph.offerAt)
+        graph.onKey(Nav.UP)
+        graph.onKey(Nav.OK)                 // Not now
+        assertNull(graph.offer)
+        assertEquals(0, platform.installs)
+        assertEquals("41", store[AndroidCatalogue.UPDATE_SKIPPED])
+        assertEquals(listOf("Install now", "Not now"), UpdateOffer.WORDS)
+    }
+
+    @Test
     fun afterAnUpdatePrismTvSaysOnceWhichVersionItIs() {
         assertNull(graph.notice)            // the first start says nothing
         assertEquals("0.1.40", store[AndroidCatalogue.VERSION_SEEN])

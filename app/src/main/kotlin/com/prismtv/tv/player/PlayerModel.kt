@@ -261,6 +261,12 @@ class PlayerModel(
     /** The tags on the glass panel's title line: the picture's size, its HDR and the sound (4K, DOLBY VISION, ATMOS). */
     val chips: List<String> get() = chipsOf(about)
 
+    /**
+     * The video is HDR10, HDR10+, HLG or Dolby Vision (the skin's VideoPlayer.HdrType not empty): pop-ups over it are
+     * filled more (filmfill.py: 98 %, else 95 %).
+     */
+    val overHdr: Boolean get() = chips.any { it == "DOLBY VISION" || it.startsWith("HDR") || it == "HLG" }
+
     /** The buttons shown now (the seeking ones only when the video's length is known). */
     val buttons: List<PlayerButton>
         get() = (if (panel) PANEL_ORDER else PlayerButton.entries).filter { b ->

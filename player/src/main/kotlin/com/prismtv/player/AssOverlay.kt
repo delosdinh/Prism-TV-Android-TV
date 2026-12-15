@@ -43,7 +43,8 @@ internal class AssOverlay(context: Context, private val ass: AssHandler) : View(
     }
 
     /** The film's time (microseconds), from the player's thread. */
-    private val onTime: (Long) -> Unit = { us -> executor?.asyncRenderFrame(us, AssTexType.BITMAP_ALPHA, drawn) }
+    // the colours made for the video's own colour matrix (BT.601 / 709 / 2020, as VSFilter's: ass-media 0.6)
+    private val onTime: (Long) -> Unit = { us -> executor?.asyncRenderFrame(us, AssTexType.BITMAP_ALPHA, ass.videoColorSpace, drawn) }
 
     /** libass's renderer made (a video with ASS subtitles) or let go (a new video). */
     private val onRender: (AssRender?) -> Unit = { r ->

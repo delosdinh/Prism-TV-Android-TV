@@ -53,7 +53,8 @@ import kotlinx.coroutines.delay
 
 private val CubicOut = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 private val CubicIn = CubicBezierEasing(0.32f, 0f, 0.67f, 0f)
-private val BarShape = RoundedCornerShape(28.dp)
+// the pop-up panel's corners (design.part_panel: 64 px), as the side bar's mask in Kodi (popglass.bar_pictures)
+private val BarShape = RoundedCornerShape(32.dp)
 private val BarRow = RoundedCornerShape(14.dp)
 private val INK = Color(0xFF1C1C1E)
 
@@ -82,12 +83,13 @@ private val PIC = RoundedCornerShape(4.dp)
  * by side. The row in focus is the focus colour and a little larger; while the episodes have the focus, their season
  * stays bright at 70 % with dark words (0.99.117, his "Focus season should be bolder").
  *
- * [onPage]: over a show's page the panel is the long-press menu's glass and sees the page under it blurred, words and
- * all (0.99.119, his "With the information page version, possible to follow the context menu blurring of what's
- * behind it?"); over the video (the player's Episodes button) it is the flat panel, as Kodi has it.
+ * [onPage]: over a show's page the panel is frosted glass that sees the page under it blurred, words and all, as the
+ * long-press menu does (0.99.119, his "With the information page version, possible to follow the context menu blurring of what's
+ * behind it?"); over the video (the player's Episodes button) it is the flat panel, as Kodi has it, filled [fill] (Kodi's
+ * film fill: 95 %, 98 % over HDR and Dolby Vision video).
  */
 @Composable
-fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false) {
+fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false, fill: Float = FILM_FILL) {
     val p = LocalPalette.current
     // the episodes of the season the focus rests on, fetched after a moment (not every season passed)
     LaunchedEffect(bar.open, bar.wanted) {
@@ -106,29 +108,33 @@ fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false) {
             exit = slideOutHorizontally(tween(180, easing = CubicIn)) { (48 * it / 592f).toInt().coerceAtLeast(1) } + fadeOut(tween(180, easing = CubicIn)),
             modifier = Modifier.offset(344.dp, 24.dp),
         ) {
-            Panel(bar, onPage)
+            Panel(bar, onPage, fill)
         }
     }
 }
 
 @Composable
-private fun Panel(bar: SeasonsBar, onPage: Boolean) {
+private fun Panel(bar: SeasonsBar, onPage: Boolean, fill: Float) {
     val p = LocalPalette.current
     val show = bar.show ?: return
     Box(
         Modifier
             .size(592.dp, 492.dp)
             .then(
-                if (onPage) Modifier.glass(BarShape, role = GlassRole.BAR, shadow = true)
+                // frosted, flat: Kodi's side bar glass is the page's piece blurred, with no lens (a lens's rim, drawn
+                // larger, smeared the page's season pill over the show's line on Android 11: CI, 15 Dec 2026)
+                if (onPage) Modifier.glass(BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
                 else Modifier
                     .glass(BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
-                    .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)), BarShape, alpha = p.panelAlpha.coerceAtLeast(0.86f)),
+                    .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)), BarShape, alpha = fill),
             ),
     ) {
-        PText(show.title, 15.5.sp, FontWeight.SemiBold, p.text, Modifier.offset(24.dp, 12.dp).width(544.dp), maxLines = 1)
-        PText(bar.sub, 12.sp, FontWeight.Medium, p.textSecondary, Modifier.offset(24.dp, 38.dp).width(544.dp), maxLines = 1)
-        PText("SEASONS", 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(30.dp, 63.dp).width(180.dp), letterSpacing = 0.6.sp)
-        PText(bar.episodesTitle, 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(228.dp, 63.dp).width(354.dp), maxLines = 1, letterSpacing = 0.6.sp)
+        // the skin's labels, each centred in its height: the show (48, 36, 48 px high), its count (86, 32 high), the
+        // two lists' headings (124, 30 high)
+        Line(show.title, 24.dp, 30.dp, 544.dp, 15.5.sp, p.text, weight = FontWeight.SemiBold)
+        Line(bar.sub, 24.dp, 51.dp, 544.dp, 12.sp, p.textSecondary)
+        Line("SEASONS", 30.dp, 69.5.dp, 180.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
+        Line(bar.episodesTitle, 228.dp, 69.5.dp, 354.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
         // the seasons
         val three = bar.names
         val seasonStep = if (three) SEASON_STEP3 else SEASON_STEP
@@ -172,13 +178,23 @@ private fun Column(n: Int, at: Int, step: Dp, modifier: Modifier, row: @Composab
  * [x] in, [width] wide; scrolling sideways while [scroll] (the skin's labels of the focused row scroll).
  */
 @Composable
-private fun Line(text: String, x: Dp, middle: Dp, width: Dp, size: TextUnit, colour: Color, scroll: Boolean = false) {
+private fun Line(
+    text: String, x: Dp, middle: Dp, width: Dp, size: TextUnit, colour: Color, scroll: Boolean = false,
+    weight: FontWeight = FontWeight.Medium, spacing: TextUnit = TextUnit.Unspecified,
+) {
     if (text.isEmpty()) return
-    val tall = 20.dp
+    val tall = 24.dp
     Box(Modifier.offset(x, middle - tall / 2).size(width, tall), contentAlignment = Alignment.CenterStart) {
-        PText(text, size, FontWeight.Medium, colour, if (scroll) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier, maxLines = 1)
+        PText(
+            text, size, weight, colour, if (scroll) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier, maxLines = 1,
+            letterSpacing = spacing,
+        )
     }
 }
+
+/** Kodi's pop-ups over a film (filmfill.py): 95 % filled, 98 % over HDR and Dolby Vision video. */
+const val FILM_FILL = 0.95f
+const val FILM_FILL_HDR = 0.98f
 
 /**
  * A season's pill (0.99.118, his "Season 4 / If it has a different name "Book 4: Balance" / 12 episodes / In a
@@ -201,16 +217,16 @@ private fun SeasonRow(name: String, own: String, count: String, three: Boolean, 
         val ink = if (bright) INK else p.text
         when {
             three && own.isNotEmpty() -> {
-                Line(name, 14.dp, 16.5.dp, 152.dp, 14.5.sp, ink)
+                Line(name, 14.dp, 16.5.dp, 152.dp, 14.5.sp, ink, weight = FontWeight.Normal)
                 Line(own, 14.dp, 32.5.dp, 152.dp, 12.sp, second, scroll = focused)
                 Line(count, 14.dp, 46.5.dp, 152.dp, 12.sp, second)
             }
             three -> {
-                Line(name, 14.dp, 23.dp, 152.dp, 14.5.sp, ink)
+                Line(name, 14.dp, 23.dp, 152.dp, 14.5.sp, ink, weight = FontWeight.Normal)
                 Line(count, 14.dp, 40.dp, 152.dp, 12.sp, second)
             }
             else -> {
-                Line(name, 14.dp, 16.5.dp, 152.dp, 14.5.sp, ink)
+                Line(name, 14.dp, 16.5.dp, 152.dp, 14.5.sp, ink, weight = FontWeight.Normal)
                 Line(count, 14.dp, 33.5.dp, 152.dp, 12.sp, second)
             }
         }
@@ -252,7 +268,7 @@ private fun EpisodeRow(
             }
         }
         Line(top, 110.5.dp, 17.5.dp, 209.5.dp, 12.sp, second)
-        Line(name, 110.5.dp, 32.5.dp, 209.5.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused)
+        Line(name, 110.5.dp, 32.5.dp, 209.5.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal)
         Line(line, 110.5.dp, 47.5.dp, 209.5.dp, 12.sp, if (playing) green else second)
         if (watched) PIcon(Icons.Rounded.Check, if (focused) INK else p.textSecondary, 18.dp, Modifier.offset(326.dp, 23.5.dp).height(18.dp))
     }

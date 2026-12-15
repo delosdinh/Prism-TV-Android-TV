@@ -166,7 +166,7 @@ fun PlayerScreen(model: PlayerModel) {
             lastPanel?.let { SourcePanel(model, it) }
         }
         // Episodes: the show's seasons side bar over the video (the show page's own)
-        model.episodesBar?.let { SeasonsBarView(it) }
+        model.episodesBar?.let { SeasonsBarView(it, fill = if (model.overHdr) FILM_FILL_HDR else FILM_FILL) }
         // Skip Intro / Recap / Credits (prismtv-skip.xml: a white pill, 240 x 60 px at 1600, 936)
         var lastSkip by remember { mutableStateOf(model.skip) }
         model.skip?.let { lastSkip = it }
@@ -462,7 +462,8 @@ private fun SourcePanel(model: PlayerModel, at: Int) {
                 .background(
                     Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)),
                     RoundedCornerShape(28.dp),
-                    alpha = p.panelAlpha.coerceAtLeast(0.86f),
+                    // Kodi's film fill: a pop-up over the video 95 % filled, 98 % over HDR
+                    alpha = if (model.overHdr) FILM_FILL_HDR else FILM_FILL,
                 ),
         ) {
             PText("Sources", 19.sp, FontWeight.SemiBold, ink, Modifier.offset(x = 20.dp, y = 14.dp))

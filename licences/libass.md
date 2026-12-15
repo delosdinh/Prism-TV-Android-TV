@@ -1,7 +1,7 @@
 # ASS/SSA subtitles drawn by libass
 
 Prism TV draws ASS and SSA subtitles (fonts, colours, places, karaoke) with libass, as Kodi does, through two
-libraries from Maven Central (`io.github.peerless2012:ass-media` and `ass-kt` 0.5.1, MIT, by peerless2012:
+libraries from Maven Central (`io.github.peerless2012:ass-media` and `ass-kt` 0.6.0-rc01, MIT, by peerless2012:
 https://github.com/peerless2012/libass-android). `player/.../AssOverlay.kt` is written after ass-media's canvas
 overlay (MIT).
 

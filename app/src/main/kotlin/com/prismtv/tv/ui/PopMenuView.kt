@@ -192,7 +192,14 @@ fun PopMenuView(model: PopMenuModel) {
  * dims by 35 %; it opens from 90 % of its size (200 ms).
  */
 @Composable
-private fun ActionSheet(model: PopMenuModel) {
+private fun ActionSheet(model: PopMenuModel) = SheetPanel(model.heading, model.note, model.rows.map { it.words }, model.at)
+
+/**
+ * The action sheet's panel (the design page's menus.pick): a heading, a few words under it and plain buttons, on frosted
+ * glass in the middle over a dimmed page, growing in from 90 %. Other pop-ups that ask one thing (the update) use it too.
+ */
+@Composable
+fun SheetPanel(heading: String, note: String, words: List<String>, at: Int, noteLines: Int = 3) {
     val p = LocalPalette.current
     val appear = remember { Animatable(0.9f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(200, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f))) }
@@ -208,16 +215,16 @@ private fun ActionSheet(model: PopMenuModel) {
                 .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PText(model.heading, 15.5.sp, FontWeight.Medium, p.text, Modifier.fillMaxWidth().height(22.dp), align = TextAlign.Center)
+            PText(heading, 15.5.sp, FontWeight.Medium, p.text, Modifier.fillMaxWidth().height(22.dp), align = TextAlign.Center)
             Spacer(Modifier.height(3.dp))
             PText(
-                model.note, 12.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth().heightIn(min = 16.dp),
-                align = TextAlign.Center, maxLines = 3, lineHeight = 16.sp,
+                note, 12.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth().heightIn(min = 16.dp),
+                align = TextAlign.Center, maxLines = noteLines, lineHeight = 16.sp,
             )
             Spacer(Modifier.height(12.dp))
-            model.rows.forEachIndexed { i, r ->
+            words.forEachIndexed { i, w ->
                 if (i > 0) Spacer(Modifier.height(8.dp))
-                GlassButton(r.words, null, focused = i == model.at, modifier = Modifier.width(SHEET_BTN_W.dp), height = 44.dp, textSize = 14.5.sp)
+                GlassButton(w, null, focused = i == at, modifier = Modifier.width(SHEET_BTN_W.dp), height = 44.dp, textSize = 14.5.sp)
             }
         }
     }

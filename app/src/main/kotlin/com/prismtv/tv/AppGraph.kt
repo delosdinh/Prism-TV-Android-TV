@@ -224,7 +224,12 @@ private object NoWeb : Http {
 }
 
 /** A newer version, waiting for a yes. */
-data class UpdateOffer(val versionName: String, val notes: String, val versionCode: Int = 0)
+data class UpdateOffer(val versionName: String, val notes: String, val versionCode: Int = 0) {
+    companion object {
+        /** The pop-up's buttons, in order (Back is the second). */
+        val WORDS = listOf("Install now", "Not now")
+    }
+}
 
 /**
  * Prism TV's parts, made once for the app's life: the settings, the look, and one small model per screen. Keys come
@@ -258,6 +263,9 @@ class AppGraph(
 
     /** A newer version found by Software update, waiting for OK (install) or Back (not now). */
     var offer by mutableStateOf<UpdateOffer?>(null)
+
+    /** The update pop-up's button in focus (0 Install now, 1 Not now). */
+    var offerAt by mutableIntStateOf(0)
         private set
 
     /** What Check for updates shows on its right after a look: checking, up to date, a version ready, or no answer. */
@@ -3180,13 +3188,19 @@ class AppGraph(
         // the music screensaver: any key closes it and does nothing else (MusicSaverWindow.onAction)
         if (musicSaver.open) return musicSaver.onKey()
         offer?.let {
-            when (k) {
-                Nav.OK -> {
+            val install = k == Nav.OK && offerAt == 0
+            when {
+                k == Nav.UP || k == Nav.DOWN -> {
+                    // two buttons, round as every list (the action sheet's keys)
+                    offerAt = 1 - offerAt
+                    motion.moved(0f, if (k == Nav.UP) -1f else 1f)
+                }
+                install -> {
                     offer = null
                     show("Downloading Prism TV ${it.versionName}…")
                     platform.installUpdate()
                 }
-                Nav.BACK -> {
+                k == Nav.OK || k == Nav.BACK || k == Nav.MENU -> {
                     offer = null
                     // not offered on its own again (Check for updates still offers it)
                     store[AndroidCatalogue.UPDATE_SKIPPED] = it.versionCode.toString()
@@ -3311,6 +3325,7 @@ class AppGraph(
     private fun runAction(name: String): Boolean = when (name) {
         "android_settings" -> platform.openAndroidSettings()
         AndroidCatalogue.SOFTWARE_UPDATE -> found?.let {
+            offerAt = 0
             offer = it
             true
         } ?: lookForUpdate(automatic = false)
@@ -3493,7 +3508,10 @@ class AppGraph(
                 found = offer
                 updateStatus = "${offer.versionName} ready"
                 when {
-                    asked -> this.offer = offer
+                    asked -> {
+                        offerAt = 0
+                        this.offer = offer
+                    }
                     offer.versionCode.toString() != store[AndroidCatalogue.UPDATE_SKIPPED] -> waiting = offer
                 }
             }
@@ -3508,6 +3526,7 @@ class AppGraph(
         val w = waiting ?: return
         if (!quiet) return
         waiting = null
+        offerAt = 0
         offer = w
     }
 

@@ -190,7 +190,13 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                             KeyboardOverlay(graph.keyboard)
                         }
                         Notice(graph.notice, noticeShown)
-                        graph.offer?.let { UpdatePopup(it) }
+                        // the update: the normal pop-up, fading in and out as the menus do
+                        val offer = graph.offer
+                        AnimatedVisibility(offer != null, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
+                            val last = remember { androidx.compose.runtime.mutableStateOf(offer) }
+                            if (offer != null) last.value = offer
+                            last.value?.let { UpdatePopup(it, graph.offerAt) }
+                        }
                     },
                 )
                 }
@@ -261,28 +267,14 @@ private fun Notice(text: String?, shown: Boolean) {
     }
 }
 
-/** Software update found a newer Prism TV: OK installs it, Back leaves it for now. */
+/**
+ * Software update found a newer Prism TV: the normal pop-up (Trung, 15 Dec 2026: "the update pop up should look like
+ * the normal popups"). Install now / Not now; Back is Not now.
+ */
 @Composable
-private fun UpdatePopup(offer: UpdateOffer) {
-    val p = LocalPalette.current
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier
-                .width(318.dp)
-                .glass(RoundedCornerShape(22.dp), material = MaterialDesign.FROSTED, shadow = true)
-                .padding(horizontal = 24.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            PText("Prism TV ${offer.versionName} is ready", 19.sp, FontWeight.Bold, p.text, align = TextAlign.Center, maxLines = 2)
-            if (offer.notes.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                PText(offer.notes, 13.sp, FontWeight.Normal, p.textSecondary, align = TextAlign.Center, maxLines = 6, lineHeight = 18.sp)
-            }
-            Spacer(Modifier.height(14.dp))
-            PText("OK to install  ·  Back for not now", 13.sp, FontWeight.Medium, p.text, align = TextAlign.Center)
-            Spacer(Modifier.height(6.dp))
-            // Android closes an app that updates itself: the launcher shows until Prism TV is opened again
-            PText("Prism TV closes while it installs. Open it again from Home.", 12.sp, FontWeight.Normal, p.textSecondary, align = TextAlign.Center, maxLines = 2)
-        }
-    }
+private fun UpdatePopup(offer: UpdateOffer, at: Int) {
+    // Android closes an app that updates itself: the launcher shows until Prism TV is opened again
+    val closes = "Prism TV closes while it installs. Open it again from Home."
+    val note = if (offer.notes.isBlank()) closes else offer.notes.trim() + "\n" + closes
+    SheetPanel("Prism TV ${offer.versionName} is ready", note, UpdateOffer.WORDS, at, noteLines = 6)
 }
