@@ -56,6 +56,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.metadata.Chapter
 import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import io.github.peerless2012.ass.media.AssHandler
@@ -544,6 +545,7 @@ class ExoEngine(private val context: Context) : Engine {
             override fun onTracksChanged(tracks: Tracks) {
                 pickWanted(tracks)
                 subtitlesForAudio(tracks)
+                chapterStarts = chaptersOf(tracks)
             }
             override fun onCues(cueGroup: CueGroup) {
                 subtitleView?.setCues(cueGroup.cues)
@@ -830,6 +832,7 @@ class ExoEngine(private val context: Context) : Engine {
         dropped = 0
         shapeTold = false
         aspect = 0f
+        chapterStarts = emptyList()
         subtitleView?.setCues(emptyList())
         wanted = null
         streamHeaders = headers
@@ -871,6 +874,24 @@ class ExoEngine(private val context: Context) : Engine {
 
     override val about: String
         get() = listOfNotNull(video(player.videoFormat), audio(player.audioFormat)).joinToString(" · ")
+
+    /** The chapters' starts (Media3 1.11 puts Matroska's and MP4's in each track's metadata), read as tracks change. */
+    @Volatile private var chapterStarts: List<Long> = emptyList()
+
+    override val chapters: List<Long> get() = chapterStarts
+
+    /** Every track's chapters, once each, in order; hidden ones left out (not for a list of chapters, says Media3). */
+    private fun chaptersOf(tracks: Tracks): List<Long> {
+        val starts = sortedSetOf<Long>()
+        for (g in tracks.groups) for (i in 0 until g.length) {
+            val m = g.getTrackFormat(i).metadata ?: continue
+            for (k in 0 until m.length()) {
+                val e = m.get(k)
+                if (e is Chapter && !e.isHidden && e.startTimeMs != C.TIME_UNSET && e.startTimeMs >= 0) starts += e.startTimeMs
+            }
+        }
+        return starts.toList()
+    }
 
     fun release() {
         player.release()

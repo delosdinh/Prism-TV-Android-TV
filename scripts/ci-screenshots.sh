@@ -662,6 +662,15 @@ shot "ass-subtitles-later"
 ass_video --es prism.set.sub_own_style false
 sleep 6
 shot "ass-plain"
+# the test video's four chapters (0, 5, 10, 15 s): marks on the bar at a quarter, a half and three quarters, and Start
+# over named Previous chapter (the skin's PTOSDHint); then OK on it (Kodi's GetPreviousChapter: within 5 s of a
+# chapter's start, the one before's start, else that chapter's own)
+again --es prism.keys up,left,left
+sleep 1
+shot "player-chapters"
+again --es prism.keys ok
+sleep 1
+shot "player-chapters-previous"
 # Settings › Playback › Network: a 23 MB made-up video over HTTP from the runner (the emulator reaches it at 10.0.2.2),
 # each connection held to about 2 MB/s as a debrid server might: three connections at once, and the disk cache filling
 NET_FILE="net-media/net-test.mkv"

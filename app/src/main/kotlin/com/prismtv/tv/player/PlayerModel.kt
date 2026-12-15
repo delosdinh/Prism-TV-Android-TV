@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.ServerRef
+import com.prismtv.core.play.Chapters
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.Segments
@@ -145,6 +146,10 @@ class PlayerModel(
     var durationMs by mutableLongStateOf(0L)
         private set
     var bufferedMs by mutableLongStateOf(0L)
+        private set
+
+    /** The video's chapters (their starts in ms; [Chapters]): Start over and Skip ahead go by them, the bar marks them. */
+    var chapters by mutableStateOf<List<Long>>(emptyList())
         private set
     var about by mutableStateOf("")
         private set
@@ -295,7 +300,13 @@ class PlayerModel(
             onBar -> "Use left and right to move through the video"
             else -> when (val b = buttons.getOrNull(buttonAt.coerceIn(0, (buttons.size - 1).coerceAtLeast(0)))) {
                 PlayerButton.PLAY -> if (playing) "Pause" else "Play"
-                PlayerButton.SKIP -> if (nextUp != null) "Next episode" else b.label
+                // the skin's PTOSDHint: chapters make them Previous and Next chapter
+                PlayerButton.START_OVER -> if (chapters.isNotEmpty()) "Previous chapter" else b.label
+                PlayerButton.SKIP -> when {
+                    nextUp != null -> "Next episode"
+                    chapters.isNotEmpty() -> "Next chapter"
+                    else -> b.label
+                }
                 PlayerButton.PARTY -> party()?.let { "Watch Party  ·  $it" } ?: "Start a Watch Party"
                 null -> ""
                 else -> b.label
@@ -316,6 +327,7 @@ class PlayerModel(
         positionMs = 0
         durationMs = 0
         about = ""
+        chapters = emptyList()
         status = words
     }
 
@@ -358,6 +370,7 @@ class PlayerModel(
         positionMs = startMs
         durationMs = 0
         about = ""
+        chapters = emptyList()
         status = "Starting…"
         sample = e is SampleEngine
         show()
@@ -620,6 +633,7 @@ class PlayerModel(
         durationMs = e.durationMs
         bufferedMs = e.bufferedMs
         if (about.isEmpty()) about = e.about
+        e.chapters.let { if (it != chapters) chapters = it }
     }
 
     /** What a trailer plays is nobody's business: no party, no account, no kept place. */
@@ -866,12 +880,18 @@ class PlayerModel(
 
     private fun press(b: PlayerButton, e: Engine?) {
         when (b) {
-            PlayerButton.START_OVER -> seekTo(e, 0)
+            // (the skin's 600: PlayerControl(Previous) with chapters, else Seek to the start)
+            PlayerButton.START_OVER -> seekTo(e, if (chapters.isEmpty()) 0 else Chapters.previous(chapters, e?.positionMs ?: positionMs))
             PlayerButton.BACK10 -> seekBy(e, -SEEK_MS)
             PlayerButton.PLAY -> toggle(e)
             PlayerButton.FWD10 -> seekBy(e, SEEK_MS)
-            // the next episode when it is out (the skin's Next), else Kodi's big step
-            PlayerButton.SKIP -> nextUp?.let { goNext(it) } ?: seekBy(e, BIG_STEP_MS)
+            // the next episode when it is out (the skin's Next), else the next chapter (none after the last, as Kodi),
+            // else Kodi's big step
+            PlayerButton.SKIP -> when {
+                nextUp != null -> nextUp?.let { goNext(it) }
+                chapters.isNotEmpty() -> Chapters.next(chapters, e?.positionMs ?: positionMs)?.let { seekTo(e, it) }
+                else -> seekBy(e, BIG_STEP_MS)
+            }
             PlayerButton.STOP -> stopAndClose(keepPlace = true)
             PlayerButton.SUBTITLES -> {
                 val tracks = e?.subtitleTracks.orEmpty()

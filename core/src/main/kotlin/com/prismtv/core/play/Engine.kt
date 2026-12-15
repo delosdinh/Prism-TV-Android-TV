@@ -32,6 +32,9 @@ interface Engine {
     /** One of [subtitleTracks], or null for none. */
     fun chooseSubtitles(id: String?) = Unit
 
+    /** The video's chapters: their starts in ms, in order (empty: none, or not read yet). See [Chapters]. */
+    val chapters: List<Long> get() = emptyList()
+
     /** Stream info: what plays and how, line by line (name, value). */
     val details: List<Pair<String, String>> get() = emptyList()
 

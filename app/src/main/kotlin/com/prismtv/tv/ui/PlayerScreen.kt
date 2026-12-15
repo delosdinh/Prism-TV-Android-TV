@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import com.prismtv.core.play.Chapters
 import com.prismtv.design.components.GlassButton
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -228,6 +229,7 @@ private fun Controls(model: PlayerModel) {
             if (model.durationMs > 0) {
                 drawRoundRect(Color.White.copy(alpha = 0.25f), size = Size(size.width * loaded, size.height), cornerRadius = r)
                 drawRoundRect(Color.White, size = Size(size.width * played, size.height), cornerRadius = r)
+                chapterMarks(model.chapters, model.durationMs)
                 // the bar in focus (the buttons' Down): the skin's nub at the place
                 if (model.buttonsOpen && model.onBar) drawCircle(Color.White, 9.dp.toPx(), Offset(size.width * played, size.height / 2))
             }
@@ -303,6 +305,7 @@ private fun GlassPanel(model: PlayerModel) {
                 if (model.durationMs > 0) {
                     drawRoundRect(ink.copy(alpha = 0.22f), size = Size(size.width * loaded, size.height), cornerRadius = r)
                     drawRoundRect(ink, size = Size(size.width * played, size.height), cornerRadius = r)
+                    chapterMarks(model.chapters, model.durationMs)
                     if (open && model.onBar) drawCircle(ink, 9.dp.toPx(), Offset(size.width * played, size.height / 2))
                 }
             }
@@ -572,5 +575,16 @@ private fun Spinner(modifier: Modifier) {
         val w = 3.dp.toPx()
         drawArc(Color.White.copy(alpha = 0.2f), 0f, 360f, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w))
         drawArc(Color.White, turn, 90f, false, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
+    }
+}
+
+/**
+ * The chapters' marks on the bar (the skin's ranges control on Player.Chapters: its right texture, white.png 8 px at
+ * 99000000, centred on each chapter's start but the first): a square of 60 % black as tall as the bar.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.chapterMarks(chapters: List<Long>, durationMs: Long) {
+    val w = 4.dp.toPx()
+    for (f in Chapters.marks(chapters, durationMs)) {
+        drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(size.width * f - w / 2, 0f), size = Size(w, size.height))
     }
 }
