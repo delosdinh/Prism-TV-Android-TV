@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:17:33.208Z" hostname="runnervm5g69j" time="0.017">
+<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:34:51.310Z" hostname="runnervm5g69j" time="0.016">
   <properties/>
-  <testcase name="sleepTimerAsksForATimeCancelsAndEnds" classname="com.prismtv.tv.ControlCentreModelTest" time="0.007"/>
+  <testcase name="sleepTimerAsksForATimeCancelsAndEnds" classname="com.prismtv.tv.ControlCentreModelTest" time="0.006"/>
   <testcase name="settingsButtonOpensPrismTvSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
   <testcase name="nowPlayingCardStandsBetweenTheCirclesAndWatchParty" classname="com.prismtv.tv.ControlCentreModelTest" time="0.002"/>
   <testcase name="keysFollowTheSkin" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
