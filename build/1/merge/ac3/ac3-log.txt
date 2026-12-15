@@ -13,7 +13,7 @@ Get:4 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2
 dpkg-source: info: extracting ffmpeg in ffmpeg-8.0.1
 dpkg-source: info: unpacking ffmpeg_8.0.1.orig.tar.xz
 dpkg-source: info: unpacking ffmpeg_8.0.1-3ubuntu2.debian.tar.xz
-Fetched 11.5 MB in 2s (6987 kB/s)
+Fetched 11.5 MB in 2s (6991 kB/s)
 FFmpeg source: ffmpeg-8.0.1 (/home/runner/work/_temp/prism-ffmpeg/ffmpeg_8.0.1-3ubuntu2.dsc)
 License: LGPL version 2.1 or later
 arm64-v8a libprismac3.so:
@@ -66,21 +66,21 @@ x86_64 libswresample.so:
   0x0000000000000001 (NEEDED)          Shared library: [libavutil.so]
   0x0000000000000001 (NEEDED)          Shared library: [libm.so]
   0x0000000000000001 (NEEDED)          Shared library: [libc.so]
--rwxr-xr-x 1 runner runner 840392 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libavcodec.so
--rwxr-xr-x 1 runner runner 683664 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libavutil.so
--rwxr-xr-x 1 runner runner   7184 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismac3.so
--rwxr-xr-x 1 runner runner 602312 Dec 15 03:34 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismdovi.so
--rwxr-xr-x 1 runner runner   9848 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismff.so
--rwxr-xr-x 1 runner runner  91040 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libswresample.so
--rwxr-xr-x 1 runner runner 807092 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libavcodec.so
--rwxr-xr-x 1 runner runner 623548 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libavutil.so
--rwxr-xr-x 1 runner runner   5364 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismac3.so
--rwxr-xr-x 1 runner runner 427108 Dec 15 03:34 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismdovi.so
--rwxr-xr-x 1 runner runner   7572 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismff.so
--rwxr-xr-x 1 runner runner  86736 Dec 15 03:35 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libswresample.so
--rwxr-xr-x 1 runner runner 916000 Dec 15 03:36 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libavcodec.so
--rwxr-xr-x 1 runner runner 690616 Dec 15 03:36 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libavutil.so
--rwxr-xr-x 1 runner runner   7048 Dec 15 03:36 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismac3.so
--rwxr-xr-x 1 runner runner 647992 Dec 15 03:34 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismdovi.so
--rwxr-xr-x 1 runner runner   9776 Dec 15 03:36 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismff.so
--rwxr-xr-x 1 runner runner 104584 Dec 15 03:36 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libswresample.so
+-rwxr-xr-x 1 runner runner 840392 Dec 15 04:46 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libavcodec.so
+-rwxr-xr-x 1 runner runner 683664 Dec 15 04:46 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libavutil.so
+-rwxr-xr-x 1 runner runner   7184 Dec 15 04:46 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismac3.so
+-rwxr-xr-x 1 runner runner 602312 Dec 15 04:43 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismdovi.so
+-rwxr-xr-x 1 runner runner   9848 Dec 15 04:46 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismff.so
+-rwxr-xr-x 1 runner runner  91040 Dec 15 04:46 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libswresample.so
+-rwxr-xr-x 1 runner runner 807092 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libavcodec.so
+-rwxr-xr-x 1 runner runner 623548 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libavutil.so
+-rwxr-xr-x 1 runner runner   5364 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismac3.so
+-rwxr-xr-x 1 runner runner 427108 Dec 15 04:43 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismdovi.so
+-rwxr-xr-x 1 runner runner   7572 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismff.so
+-rwxr-xr-x 1 runner runner  86736 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libswresample.so
+-rwxr-xr-x 1 runner runner 916000 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libavcodec.so
+-rwxr-xr-x 1 runner runner 690616 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libavutil.so
+-rwxr-xr-x 1 runner runner   7048 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismac3.so
+-rwxr-xr-x 1 runner runner 647992 Dec 15 04:43 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismdovi.so
+-rwxr-xr-x 1 runner runner   9776 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismff.so
+-rwxr-xr-x 1 runner runner 104584 Dec 15 04:47 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libswresample.so
