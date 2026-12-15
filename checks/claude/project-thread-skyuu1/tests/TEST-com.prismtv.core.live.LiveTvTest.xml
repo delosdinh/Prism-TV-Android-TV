@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.live.LiveTvTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:35:07.566Z" hostname="runnervm5g69j" time="0.043">
+<testsuite name="com.prismtv.core.live.LiveTvTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:17:45.726Z" hostname="runnervm5g69j" time="0.05">
   <properties/>
-  <testcase name="aGuideIsReadAsItComesPlainOrGzippedInItsWindow" classname="com.prismtv.core.live.LiveTvTest" time="0.019"/>
-  <testcase name="channelsComeFromEveryLinkAndTheXtreamLoginAndAreKept" classname="com.prismtv.core.live.LiveTvTest" time="0.016"/>
-  <testcase name="theGuideMatchesLooselyAndKeepsOneLane" classname="com.prismtv.core.live.LiveTvTest" time="0.003"/>
+  <testcase name="aGuideIsReadAsItComesPlainOrGzippedInItsWindow" classname="com.prismtv.core.live.LiveTvTest" time="0.034"/>
+  <testcase name="channelsComeFromEveryLinkAndTheXtreamLoginAndAreKept" classname="com.prismtv.core.live.LiveTvTest" time="0.012"/>
+  <testcase name="theGuideMatchesLooselyAndKeepsOneLane" classname="com.prismtv.core.live.LiveTvTest" time="0.002"/>
   <testcase name="keptCopiesRoundTrip" classname="com.prismtv.core.live.LiveTvTest" time="0.001"/>
   <testcase name="aPlaylistGivesNamesGroupsHeadersAndTheGuidesItNames" classname="com.prismtv.core.live.LiveTvTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>

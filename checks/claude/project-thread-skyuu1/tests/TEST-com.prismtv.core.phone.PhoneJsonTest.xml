@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.phone.PhoneJsonTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:35:09.937Z" hostname="runnervm5g69j" time="0.089">
+<testsuite name="com.prismtv.core.phone.PhoneJsonTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:17:48.187Z" hostname="runnervm5g69j" time="0.047">
   <properties/>
-  <testcase name="theAddOnsAndMadeRowsAreAddedFromThePhoneWithoutTheirLinks" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.011"/>
-  <testcase name="statsInTheAddOnsShape" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.009"/>
-  <testcase name="settingsPageAndChanges" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.045"/>
-  <testcase name="cardsAndLinks" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.009"/>
-  <testcase name="rowsEdits" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.01"/>
+  <testcase name="theAddOnsAndMadeRowsAreAddedFromThePhoneWithoutTheirLinks" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.014"/>
+  <testcase name="statsInTheAddOnsShape" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.007"/>
+  <testcase name="settingsPageAndChanges" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.022"/>
+  <testcase name="cardsAndLinks" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.002"/>
+  <testcase name="rowsEdits" classname="com.prismtv.core.phone.PhoneJsonTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

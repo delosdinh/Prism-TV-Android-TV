@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.TitlesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:35:06.583Z" hostname="runnervm5g69j" time="0.046">
+<testsuite name="com.prismtv.core.browse.TitlesTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:17:44.717Z" hostname="runnervm5g69j" time="0.039">
   <properties/>
-  <testcase name="theTitlePagesFacts" classname="com.prismtv.core.browse.TitlesTest" time="0.021"/>
-  <testcase name="aFilmFromItsDetails" classname="com.prismtv.core.browse.TitlesTest" time="0.005"/>
-  <testcase name="aShowFromAListResultUsesTheGenreMap" classname="com.prismtv.core.browse.TitlesTest" time="0.004"/>
-  <testcase name="aShowsStateAndLine" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
-  <testcase name="aTitleSaysWhatIsHappeningWithIt" classname="com.prismtv.core.browse.TitlesTest" time="0.011"/>
-  <testcase name="smallHelpers" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
-  <testcase name="topTenTakesThePosterWithoutLetteringAndLogosArePng" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="theTitlePagesFacts" classname="com.prismtv.core.browse.TitlesTest" time="0.012"/>
+  <testcase name="aFilmFromItsDetails" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="aShowFromAListResultUsesTheGenreMap" classname="com.prismtv.core.browse.TitlesTest" time="0.005"/>
+  <testcase name="aShowsStateAndLine" classname="com.prismtv.core.browse.TitlesTest" time="0.003"/>
+  <testcase name="aTitleSaysWhatIsHappeningWithIt" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="smallHelpers" classname="com.prismtv.core.browse.TitlesTest" time="0.002"/>
+  <testcase name="topTenTakesThePosterWithoutLetteringAndLogosArePng" classname="com.prismtv.core.browse.TitlesTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
