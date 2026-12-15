@@ -52,12 +52,12 @@ object AndroidCatalogue {
     private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot", "photos_kodi")
 
     /**
-     * Settings left out for now: YouTube's suggestions are not built in the app yet; Google's word suggestions over the
-     * bottom keyboard are not either (the side keyboard has the launcher's own). The compact keyboard is Kodi's own
-     * keyboard.
+     * Settings left out for now: Google's word suggestions over the bottom keyboard are not built (the side keyboard
+     * has the launcher's own). The compact keyboard is Kodi's own keyboard. (YouTube suggestions came back 15 Dec 2026:
+     * the app asks YouTube Music itself, [com.prismtv.core.music.YouTubeUpNext].)
      */
     private val LATER_SETTINGS = setOf(
-        "yt_suggest", "kb_suggest", "kb_card",
+        "kb_suggest", "kb_card",
     )
 
     /**

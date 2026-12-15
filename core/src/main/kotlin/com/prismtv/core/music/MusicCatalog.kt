@@ -237,6 +237,19 @@ class CatalogMusic(
 
     override fun stream(track: MusicItem) = eclipse().stream(complete(track))
 
+    /**
+     * A song of the catalogue by its artist and title (a YouTube suggestion's; the add-on's find_song), or null. The
+     * artist must be the same too: Deezer's artist filter is loose, and another artist's version is not the song.
+     */
+    fun findSong(artist: String, title: String): MusicItem? {
+        data(dz("/search", mapOf("q" to "artist:\"$artist\" track:\"$title\"", "limit" to 5), 7 * DAY)).firstOrNull {
+            (same(it("title_short").str.ifEmpty { it("title").str }, title) || same(it("title").str, title)) &&
+                same((it("artist") as? JsonObject)("name").str, artist)
+        }?.let { return track(it) }
+        return data(dz("/search", mapOf("q" to "$artist $title", "limit" to 5), 7 * DAY))
+            .firstOrNull { same((it("artist") as? JsonObject)("name").str, artist) }?.let { track(it) }
+    }
+
     /** Songs like this one, the free way: Deezer's radio of its artist, the song itself left out. */
     fun radio(track: MusicItem, limit: Int = 25): List<MusicItem> {
         var artist = track.artistId

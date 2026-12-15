@@ -286,6 +286,19 @@ jobs:
         continue-on-error: true
         run: ./gradlew --no-daemon :app:lintGithubDebug :design:lintDebug 2>&1 | tee -a checks-log.txt
 
+      # The real music services (YouTube Music's Up Next, Deezer, LRCLIB), which cloud sessions cannot reach: what they
+      # answered goes to checks/<branch>/live/. Never fails the build.
+      - name: Live music checks
+        if: always()
+        continue-on-error: true
+        env:
+          PRISM_LIVE: '1'
+          PRISM_LIVE_OUT: ${{ github.workspace }}/out/live
+        run: |
+          mkdir -p out/tests
+          cp core/build/test-results/test/*.xml out/tests/ 2>/dev/null || true
+          ./gradlew --no-daemon :core:test --tests 'com.prismtv.core.music.LiveMusicCheck' --rerun 2>&1 | tail -20
+
       - name: Publish reports
         if: always()
         env:

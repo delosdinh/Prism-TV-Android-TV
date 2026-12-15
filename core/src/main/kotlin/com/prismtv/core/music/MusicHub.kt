@@ -176,8 +176,72 @@ class MusicHub(
     fun streamOptions(track: MusicItem): List<MusicStream> =
         eclipse().options(if (track.src == "catalog") catalog.complete(track) else track)
 
-    /** Songs to go on with when the queue runs out (Up Next's autoplay): Deezer's radio of the artist. */
-    fun moreLike(track: MusicItem): List<MusicItem> = if (eclipse().ready()) runCatching { catalog.radio(track) }.getOrDefault(emptyList()) else emptyList()
+    private val youtube by lazy { YouTubeUpNext(http, { setting("region").ifEmpty { "AU" } }, clock) }
+    private val liking = ConcurrentHashMap<String, Any>()
+
+    /**
+     * Songs to go on with when the queue runs out (Up Next's autoplay) and for Start Radio (music.py more_like):
+     * YouTube's suggestions for the song ([youtubeLike]), else Deezer's radio of its artist, else the artist's other
+     * songs from the song's own source. Kept ten minutes (a minute when none), and asked once at a time per song:
+     * Start Radio and autoplay can ask for the same song together.
+     */
+    fun moreLike(track: MusicItem): List<MusicItem> {
+        val key = "music:like:${track.src}:${track.id.ifEmpty { MusicWords.plain(track.title + " " + track.artist) }}"
+        synchronized(liking.computeIfAbsent(key) { Any() }) {
+            val now = clock()
+            cache.read(key)?.takeIf { it.until >= now }?.let { return itemsOf(it.body) }
+            val found = findMoreLike(track)
+            cache.write(key, Kept(itemsText(found), clock() + if (found.isEmpty()) 60_000L else 600_000L))
+            return found
+        }
+    }
+
+    private fun findMoreLike(track: MusicItem): List<MusicItem> {
+        val catalogue = runCatching { eclipse().ready() }.getOrDefault(false)
+        if (catalogue) {
+            // an artist's station (Start Radio on an artist) is Deezer's radio of the artist, as the add-on's artist_radio
+            if (track.title.isNotEmpty()) runCatching { youtubeLike(track) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+            runCatching { catalog.radio(track) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+        }
+        return runCatching { artistsSongs(track) }.getOrDefault(emptyList())
+    }
+
+    /**
+     * YouTube's own suggestions for the song (youtube_like), each found in the catalogue so it plays from the Eclipse
+     * add-ons, five asked of Deezer at a time (its limit of questions a second). Off with Settings › Music › YouTube
+     * suggestions; Original songs leaves covers out.
+     */
+    fun youtubeLike(track: MusicItem, limit: Int = 25): List<MusicItem> {
+        val how = setting(YT_SUGGEST).ifEmpty { "covers" }
+        if (how == "off") return emptyList()
+        val artist = MusicWords.plainTitle(track.artist.split(',')[0])
+        val seen = hashSetOf(MusicWords.songName(track.title))
+        val songs = youtube.after(artist, MusicWords.plainTitle(track.title)).mapNotNull { YouTubeUpNext.asSong(it, how == "covers") }
+            .filter { seen.add(MusicWords.songName(it.title)) }
+        return parallel(songs.take(limit + 10).map { s -> { catalog.findSong(s.artist, s.title) } }, atOnce = 5)
+            .filterNotNull().filter { it.id != track.id }.distinctBy { it.id }.take(limit)
+    }
+
+    /** The artist's other songs from the song's own source: their top songs, then four albums (the add-on's last way). */
+    private fun artistsSongs(track: MusicItem): List<MusicItem> {
+        val src = (if (track.src == "library") null else source(track.src)) ?: return emptyList()
+        val name = track.artist.split(',')[0].trim()
+        if (name.isEmpty()) return emptyList()
+        val found = src.search(name)
+        val artist = found.artists.firstOrNull { it.title.equals(track.artist, ignoreCase = true) || it.title.equals(name, ignoreCase = true) }
+        val out = ArrayList<MusicItem>()
+        if (artist != null) {
+            val page = src.artistPage(artist)
+            out += page.top
+            for (album in page.albums.take(4)) {
+                if (out.size >= 25) break
+                out += src.tracksOf(album)
+            }
+        }
+        if (out.isEmpty()) out += found.tracks
+        return out.filter { it.id != track.id }.take(25)
+    }
+
 
     /** The add-on keys a song can be asked of ("Play from…" picks one). */
     fun addonKey(name: String): String? = eclipse().let { e -> e.order(MusicItem("eclipse", MusicKind.TRACK, "")).firstOrNull { it.name == name }?.key }
@@ -192,6 +256,8 @@ class MusicHub(
         val KINDS = listOf("catalog", "plex", "jellyfin", "emby", "eclipse")
         val NAMES = mapOf("plex" to "Plex", "jellyfin" to "Jellyfin", "emby" to "Emby", "eclipse" to "Eclipse", "catalog" to "Catalogue", "library" to "Your Library")
         const val ECLIPSE_LINKS = "eclipse_links"
+        /** Settings › Music › YouTube suggestions: off, originals, covers (the default, as the add-on). */
+        const val YT_SUGGEST = "yt_suggest"
         const val KEEP_MS = 30 * 60_000L
         const val STALE_MS = 3 * 24 * 3_600_000L
 

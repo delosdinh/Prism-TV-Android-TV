@@ -1,0 +1,176 @@
+package com.prismtv.core.music
+
+import com.prismtv.core.net.Http
+import com.prismtv.core.net.invoke
+import com.prismtv.core.net.objs
+import com.prismtv.core.net.parseJson
+import com.prismtv.core.net.str
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+/** A song YouTube suggests: its artist, its title, its length in seconds (0: not said). */
+data class Suggested(val artist: String, val title: String, val seconds: Int = 0)
+
+/**
+ * YouTube's own suggestions after a song (the add-on's youtube_like; Trung, 15 Dec 2026: "the same up next algorithm
+ * as Kodi", "I believe Kodi uses YouTube music algorithm"). The add-on asks Kodi's YouTube add-on for the related videos
+ * of the song's video and reads each video's title back into a song. Android has no such add-on, so the app asks YouTube
+ * Music itself, as its web player does: the song's video by a search of songs, then YouTube Music's Up Next for it (the
+ * radio it plays after the song: the "next" answer for the playlist RDAMVM<id>). Its songs come with their artist and
+ * title already apart, so no video title has to be read. No key and no sign-in.
+ *
+ * YouTube has no public interface for this: when an answer is missing or its shape has changed, this finds nothing and
+ * Deezer's radio goes on ([MusicHub.moreLike]).
+ */
+class YouTubeUpNext(
+    private val http: Http,
+    private val country: () -> String = { "AU" },
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    /** The video of a song (YouTube Music's own song where it has it), or null. */
+    fun songId(artist: String, title: String): String? {
+        val body = ask("search", JsonObject(mapOf("query" to JsonPrimitive("$artist $title"), "params" to JsonPrimitive(SONGS_ONLY)))) ?: return null
+        val found = searchResults(body)
+        val a = MusicWords.plain(artist)
+        val t = MusicWords.songName(title)
+        return (found.firstOrNull { MusicWords.songName(it.second.title) == t && a.isNotEmpty() && a in MusicWords.plain(it.second.artist) }
+            ?: found.firstOrNull { MusicWords.songName(it.second.title) == t }
+            ?: found.firstOrNull())?.first
+    }
+
+    /** YouTube Music's Up Next after the video [id], the song itself left out. */
+    fun upNext(id: String): List<Suggested> {
+        val body = ask("next", JsonObject(mapOf(
+            "videoId" to JsonPrimitive(id), "playlistId" to JsonPrimitive("RDAMVM$id"), "isAudioOnly" to JsonPrimitive(true),
+            "enablePersistentPlaylistPanel" to JsonPrimitive(true), "tunerSettingValue" to JsonPrimitive("AUTOMIX_SETTING_NORMAL"),
+        ))) ?: return emptyList()
+        return queueOf(body).filter { it.first != id }.map { it.second }
+    }
+
+    /** The song's suggestions: [upNext] of [songId]; empty when YouTube found nothing. */
+    fun after(artist: String, title: String): List<Suggested> = songId(artist, title)?.let(::upNext).orEmpty()
+
+    private fun ask(what: String, extra: JsonObject): JsonElement? {
+        val client = JsonObject(mapOf(
+            "clientName" to JsonPrimitive("WEB_REMIX"), "clientVersion" to JsonPrimitive(clientVersion()),
+            "hl" to JsonPrimitive("en"), "gl" to JsonPrimitive(country().take(2).uppercase().ifEmpty { "AU" }),
+        ))
+        val body = JsonObject(mapOf("context" to JsonObject(mapOf("client" to client))) + extra)
+        val a = http.post("$BASE/$what?prettyPrint=false", body.toString(), HEADERS)
+        return if (a.ok) parseJson(a.body) else null
+    }
+
+    /** As YouTube Music's own web player says it: 1.<yesterday>.01.00 (a version of today may not be out everywhere yet). */
+    private fun clientVersion(): String =
+        "1." + DateTimeFormatter.ofPattern("yyyyMMdd").format(Instant.ofEpochMilli(clock() - 86_400_000L).atZone(ZoneOffset.UTC)) + ".01.00"
+
+    companion object {
+        const val BASE = "https://music.youtube.com/youtubei/v1"
+
+        /** A search of songs only (YouTube Music's own filter). */
+        const val SONGS_ONLY = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
+
+        private val HEADERS = mapOf(
+            "Origin" to "https://music.youtube.com",
+            "Referer" to "https://music.youtube.com/",
+            "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0",
+            "Accept" to "*/*",
+            // the consent page Europe gets first, already answered "no thanks"
+            "Cookie" to "SOCS=CAI",
+        )
+
+        private val TIME = Regex("^(\\d+):(\\d\\d)(?::(\\d\\d))?$")
+
+        /** 3:05 -> 185, 1:02:03 -> 3723; 0 for anything else. */
+        fun seconds(text: String): Int {
+            val m = TIME.find(text.trim()) ?: return 0
+            val (a, b, c) = m.destructured
+            return if (c.isEmpty()) a.toInt() * 60 + b.toInt() else a.toInt() * 3600 + b.toInt() * 60 + c.toInt()
+        }
+
+        private fun runs(e: JsonElement?): List<String> = (e as? JsonObject)("runs").objs.map { it("text").str }
+
+        /** The first artist of a byline ("Artist & Other • Album • 2020" -> "Artist"). */
+        fun firstArtist(byline: String): String =
+            byline.split(" • ")[0].split(Regex("\\s*(,|\\s&\\s|\\sfeat\\.?\\s|\\sft\\.?\\s|\\swith\\s)\\s*", RegexOption.IGNORE_CASE))[0].trim()
+
+        /** Every object under [key] anywhere in [e], in order; nothing under "counterpart" (the same song as a video). */
+        private fun under(e: JsonElement?, key: String, out: MutableList<JsonObject> = ArrayList()): List<JsonObject> {
+            when (e) {
+                is JsonObject -> for ((k, v) in e) {
+                    if (k == "counterpart") continue
+                    if (k == key && v is JsonObject) out += v else under(v, key, out)
+                }
+                is JsonArray -> e.forEach { under(it, key, out) }
+                else -> {}
+            }
+            return out
+        }
+
+        /** A search's songs: (video, the song). */
+        fun searchResults(body: JsonElement?): List<Pair<String, Suggested>> = under(body, "musicResponsiveListItemRenderer").mapNotNull { r ->
+            val id = r("playlistItemData").let { (it as? JsonObject)("videoId").str }.ifEmpty {
+                under(r, "watchEndpoint").firstOrNull()?.let { it("videoId").str }.orEmpty()
+            }
+            val cols = r("flexColumns").objs.map { c -> runs((c("musicResponsiveListItemFlexColumnRenderer") as? JsonObject)("text")) }
+            val title = cols.getOrNull(0)?.joinToString("").orEmpty()
+            val second = cols.getOrNull(1).orEmpty()
+            // the unfiltered search starts the line with what it is ("Song • Artist • …")
+            val parts = second.joinToString("").split(" • ").let { if (it.firstOrNull() in KINDS && it.size > 1) it.drop(1) else it }
+            if (id.isEmpty() || title.isEmpty()) null
+            else id to Suggested(firstArtist(parts.firstOrNull().orEmpty()), title, parts.lastOrNull()?.let(::seconds) ?: 0)
+        }
+
+        /** The songs of a "next" answer's queue: (video, the song). */
+        fun queueOf(body: JsonElement?): List<Pair<String, Suggested>> = under(body, "playlistPanelVideoRenderer").mapNotNull { r ->
+            val id = r("videoId").str
+            val title = runs(r("title")).joinToString("")
+            val byline = runs(r("longBylineText")).joinToString("").ifEmpty { runs(r("shortBylineText")).joinToString("") }
+            val length = runs(r("lengthText")).firstOrNull().orEmpty()
+            if (id.isEmpty() || title.isEmpty()) null else id to Suggested(firstArtist(byline), title, seconds(length))
+        }
+
+        private val KINDS = setOf("Song", "Video", "Episode")
+
+        private val VIDEO_WORDS = Regex(
+            "\\s*[(\\[][^)\\]]*(official|video|audio|lyric|visuali|\\bhd\\b|\\b4k\\b|\\bmv\\b|m/v|clip)[^)\\]]*[)\\]]",
+            RegexOption.IGNORE_CASE,
+        )
+        private val NOT_SONGS = listOf("react", "tutorial", "interview", "podcast", "trailer", "teaser", "full album",
+            "playlist", "mix 20", "compilation", "behind the scenes")
+        private val NEVER = Regex("\\b(karaoke|instrumental|sped up|slowed|nightcore|8d audio|reverb)\\b", RegexOption.IGNORE_CASE)
+        private val COVER = Regex("\\b(cover|tribute|in the style of)\\b", RegexOption.IGNORE_CASE)
+
+        /**
+         * A suggestion as a song to look for (the add-on's song_of_video): video words such as "(Official Video)" taken
+         * out; null for what is not a song as sung (karaoke, instrumental, sped up, slowed, …), for videos about songs
+         * (reactions, interviews, …), and for covers when [covers] is off.
+         */
+        fun asSong(s: Suggested, covers: Boolean): Suggested? {
+            val raw = MusicWords.plainTitle(s.title)
+            var title = VIDEO_WORDS.replace(raw, "")
+            title = title.split(Regex("\\s\\|\\s|\\s//\\s"))[0].trim()
+            val low = title.lowercase()
+            if (NOT_SONGS.any { it in low }) return null
+            val words = raw + " " + s.artist
+            if (NEVER.containsMatchIn(words)) return null
+            if (!covers && COVER.containsMatchIn(words)) return null
+            var artist = s.artist.replace(Regex("\\s*-\\s*topic$|vevo$", RegexOption.IGNORE_CASE), "").trim()
+            // a video's title can still say "Artist - Song"
+            if (" - " in title) {
+                val (a, t) = title.split(" - ", limit = 2).map { it.trim() }
+                if (artist.isEmpty() || MusicWords.plain(a) == MusicWords.plain(artist)) {
+                    artist = a
+                    title = t
+                }
+            }
+            title = title.replace(Regex("\\s*[(\\[]\\s*(lyrics?|audio)\\s*[)\\]]", RegexOption.IGNORE_CASE), "").trim(' ', '"', '\'')
+            return if (artist.isNotEmpty() && title.isNotEmpty()) Suggested(artist, title, s.seconds) else null
+        }
+    }
+}
