@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.LiveModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T00:48:18.435Z" hostname="runnervm5g69j" time="0.047">
+<testsuite name="com.prismtv.tv.LiveModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T01:51:23.971Z" hostname="runnervm5g69j" time="0.04">
   <properties/>
-  <testcase name="opensOnTheChannelsWithAGuide" classname="com.prismtv.tv.LiveModelTest" time="0.018"/>
+  <testcase name="opensOnTheChannelsWithAGuide" classname="com.prismtv.tv.LiveModelTest" time="0.015"/>
   <testcase name="walkingTheTimeline" classname="com.prismtv.tv.LiveModelTest" time="0.004"/>
-  <testcase name="theSeriesPageListsTheAddonsSeriesAndTheirEpisodes" classname="com.prismtv.tv.LiveModelTest" time="0.018"/>
+  <testcase name="theSeriesPageListsTheAddonsSeriesAndTheirEpisodes" classname="com.prismtv.tv.LiveModelTest" time="0.016"/>
   <testcase name="favouritesRecentlyWatchedAndWhatsOn" classname="com.prismtv.tv.LiveModelTest" time="0.004"/>
-  <testcase name="noChannelsPointsToAddSources" classname="com.prismtv.tv.LiveModelTest" time="0.001"/>
+  <testcase name="noChannelsPointsToAddSources" classname="com.prismtv.tv.LiveModelTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
