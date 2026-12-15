@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SearchTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:18:27.977Z" hostname="runnervm5g69j" time="0.061">
+<testsuite name="com.prismtv.tv.SearchTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:36:20.051Z" hostname="runnervm5g69j" time="0.092">
   <properties/>
-  <testcase name="aHeldLetterOffersItsAccents" classname="com.prismtv.tv.SearchTest" time="0.002"/>
-  <testcase name="theSideKeyboardTypesCorrectsAndReachesTheResults" classname="com.prismtv.tv.SearchTest" time="0.054"/>
+  <testcase name="aHeldLetterOffersItsAccents" classname="com.prismtv.tv.SearchTest" time="0.003"/>
+  <testcase name="theSideKeyboardTypesCorrectsAndReachesTheResults" classname="com.prismtv.tv.SearchTest" time="0.083"/>
   <testcase name="withAndroidsKeyboardBackWithNothingFoundLeavesAtOnce" classname="com.prismtv.tv.SearchTest" time="0.0"/>
   <testcase name="resultsComeAsYouTypeAndSearchOpensTheResultsPage" classname="com.prismtv.tv.SearchTest" time="0.001"/>
-  <testcase name="withAndroidsKeyboardBackPutsItAwayForTheSuggestionsThenLeaves" classname="com.prismtv.tv.SearchTest" time="0.001"/>
+  <testcase name="withAndroidsKeyboardBackPutsItAwayForTheSuggestionsThenLeaves" classname="com.prismtv.tv.SearchTest" time="0.002"/>
   <testcase name="suggestionsOverTheTextSearchForATitleOrOpenAPerson" classname="com.prismtv.tv.SearchTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
