@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.SourceRowsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:34:26.356Z" hostname="runnervm5g69j" time="0.024">
+<testsuite name="com.prismtv.core.browse.SourceRowsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:15:11.986Z" hostname="ip-10-0-142-118" time="0.033">
   <properties/>
-  <testcase name="anAddOnRowMergesItsCataloguesAndShowsEachTitleOnce" classname="com.prismtv.core.browse.SourceRowsTest" time="0.009"/>
+  <testcase name="anAddOnRowMergesItsCataloguesAndShowsEachTitleOnce" classname="com.prismtv.core.browse.SourceRowsTest" time="0.016"/>
   <testcase name="anAddonsCataloguesAreOfferedAsTheAddOnOffersThem" classname="com.prismtv.core.browse.SourceRowsTest" time="0.002"/>
-  <testcase name="catalogueTitlesTakeTurns" classname="com.prismtv.core.browse.SourceRowsTest" time="0.002"/>
-  <testcase name="aFoldersFiltersBecomeTmdbsDiscoverWords" classname="com.prismtv.core.browse.SourceRowsTest" time="0.001"/>
+  <testcase name="catalogueTitlesTakeTurns" classname="com.prismtv.core.browse.SourceRowsTest" time="0.0"/>
+  <testcase name="aFoldersFiltersBecomeTmdbsDiscoverWords" classname="com.prismtv.core.browse.SourceRowsTest" time="0.002"/>
   <testcase name="addOnAndCollectionRowsAreKeptInTheLayout" classname="com.prismtv.core.browse.SourceRowsTest" time="0.002"/>
   <testcase name="aCollectionIsARowOfItsFoldersAndAFolderHasATabPerSource" classname="com.prismtv.core.browse.SourceRowsTest" time="0.007"/>
   <system-out><![CDATA[]]></system-out>

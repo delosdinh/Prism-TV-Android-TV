@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.diag.LogMaskTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:34:26.485Z" hostname="runnervm5g69j" time="0.016">
+<testsuite name="com.prismtv.core.diag.LogMaskTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:15:12.135Z" hostname="ip-10-0-142-118" time="0.016">
   <properties/>
   <testcase name="diagnosticsNameAnAddOnOrShowOnlyItsHost" classname="com.prismtv.core.diag.LogMaskTest" time="0.003"/>
   <testcase name="linksKeysPlacesAndKeptSecretsAreMasked" classname="com.prismtv.core.diag.LogMaskTest" time="0.012"/>

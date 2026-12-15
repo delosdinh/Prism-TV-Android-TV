@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.HomeTrailerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-15T05:16:27.560Z" hostname="runnervm5g69j" time="0.006">
+<testsuite name="com.prismtv.tv.HomeTrailerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:16:11.557Z" hostname="ip-10-0-142-118" time="0.005">
   <properties/>
   <testcase name="offByDefaultNothingStarts" classname="com.prismtv.tv.HomeTrailerTest" time="0.002"/>
   <testcase name="aCardsTrailerStartsTwoSecondsAfterItsWordsAndStopsWithAnotherTitle" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
-  <testcase name="anotherCardOrLeavingHomeStopsItAndFullScreenTakesKeys" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
+  <testcase name="anotherCardOrLeavingHomeStopsItAndFullScreenTakesKeys" classname="com.prismtv.tv.HomeTrailerTest" time="0.0"/>
   <testcase name="restingOnATitleStartsItsTrailerThenThePictureGivesWayAndBackStopsIt" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
   <testcase name="aFilmOrMusicStopsItAndATitleWithNoTrailerIsNotAskedAgain" classname="com.prismtv.tv.HomeTrailerTest" time="0.001"/>
   <testcase name="aCardsTrailerPlaysAgainWhenTheCardOpensAgain" classname="com.prismtv.tv.HomeTrailerTest" time="0.0"/>

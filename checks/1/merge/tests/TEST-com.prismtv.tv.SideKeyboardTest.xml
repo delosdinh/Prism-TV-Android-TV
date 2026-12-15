@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.SideKeyboardTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:22:13.433Z" hostname="ip-10-0-142-118" time="0.002">
+  <properties/>
+  <testcase name="with Android's keyboard chosen the ask stays off the side keys" classname="com.prismtv.tv.SideKeyboardTest" time="0.0"/>
+  <testcase name="an ask opens on the side keys, types with them and hands the text over with the tick" classname="com.prismtv.tv.SideKeyboardTest" time="0.001"/>
+  <testcase name="what each ask wants - searches corrected, links letter for letter, passwords never said" classname="com.prismtv.tv.SideKeyboardTest" time="0.001"/>
+  <testcase name="Back leaves without the text, and the phone types into it" classname="com.prismtv.tv.SideKeyboardTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
