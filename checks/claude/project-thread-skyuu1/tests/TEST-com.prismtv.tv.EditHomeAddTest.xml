@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.EditHomeAddTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:40:01.065Z" hostname="runnervm5g69j" time="30.247">
+<testsuite name="com.prismtv.tv.EditHomeAddTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:41:19.877Z" hostname="ip-10-0-134-65" time="30.241">
   <properties/>
-  <testcase name="catalogueTicksBecomeAGroupRowWhoseTilesOrPostersCanBeChosen" classname="com.prismtv.tv.EditHomeAddTest" time="2.861"/>
+  <testcase name="catalogueTicksBecomeAGroupRowWhoseTilesOrPostersCanBeChosen" classname="com.prismtv.tv.EditHomeAddTest" time="2.856"/>
   <testcase name="aCollectionIsARowOfItsFolders" classname="com.prismtv.tv.EditHomeAddTest" time="1.054"/>
   <testcase name="aRowIsMadeFromFiltersAndFromAPersonAndCanBeEdited" classname="com.prismtv.tv.EditHomeAddTest" time="17.915"/>
-  <testcase name="anAddOnsRowIsAddedFromItsSourcesList" classname="com.prismtv.tv.EditHomeAddTest" time="3.508"/>
+  <testcase name="anAddOnsRowIsAddedFromItsSourcesList" classname="com.prismtv.tv.EditHomeAddTest" time="3.507"/>
   <testcase name="builtInRowsSayWhereTheyComeFromAndShowAPreview" classname="com.prismtv.tv.EditHomeAddTest" time="4.909"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

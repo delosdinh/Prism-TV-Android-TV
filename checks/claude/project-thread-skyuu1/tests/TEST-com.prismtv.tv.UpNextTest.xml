@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.UpNextTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:46:33.617Z" hostname="runnervm5g69j" time="0.053">
+<testsuite name="com.prismtv.tv.UpNextTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:47:52.173Z" hostname="ip-10-0-134-65" time="0.04">
   <properties/>
-  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
-  <testcase name="keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.011"/>
-  <testcase name="theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
-  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
+  <testcase name="theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
   <testcase name="theGlassPanelHasItsOwnRowWithTheBarAbove" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
-  <testcase name="withoutAutoplayTheCardSaysUpNextAndGoes" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
-  <testcase name="theCardComesUpNearTheEndAndCountsDownToTheNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="withoutAutoplayTheCardSaysUpNextAndGoes" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="theCardComesUpNearTheEndAndCountsDownToTheNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
   <testcase name="theVideoWaitsWhileTheTvSwitchesItsMode" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

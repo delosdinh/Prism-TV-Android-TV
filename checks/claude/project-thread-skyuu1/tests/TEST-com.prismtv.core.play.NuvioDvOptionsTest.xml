@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.NuvioDvOptionsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:39:30.666Z" hostname="runnervm5g69j" time="0.001">
+<testsuite name="com.prismtv.core.play.NuvioDvOptionsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:40:53.129Z" hostname="ip-10-0-134-65" time="0.001">
   <properties/>
   <testcase name="theOtherThreeFollowTheirSwitches" classname="com.prismtv.core.play.NuvioDvOptionsTest" time="0.001"/>
   <testcase name="profile5As81OnlyWhereTheDecoderLacksFive" classname="com.prismtv.core.play.NuvioDvOptionsTest" time="0.0"/>

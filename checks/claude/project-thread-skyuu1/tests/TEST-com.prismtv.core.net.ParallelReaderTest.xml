@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.net.ParallelReaderTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-15T06:39:28.620Z" hostname="runnervm5g69j" time="1.834">
+<testsuite name="com.prismtv.core.net.ParallelReaderTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-15T10:40:51.347Z" hostname="ip-10-0-134-65" time="1.646">
   <properties/>
-  <testcase name="theNetworkSettings" classname="com.prismtv.core.net.ParallelReaderTest" time="0.035"/>
-  <testcase name="aChunkThatBreaksIsAskedForAgainFromWhereItStopped" classname="com.prismtv.core.net.ParallelReaderTest" time="0.317"/>
-  <testcase name="aStretchInTheMiddleAndAFirstRequestAlreadyOpen" classname="com.prismtv.core.net.ParallelReaderTest" time="0.012"/>
-  <testcase name="theWholeStretchComesOutInOrder" classname="com.prismtv.core.net.ParallelReaderTest" time="0.01"/>
-  <testcase name="aRangeIsReadOnlyWhenTheServerAnswersThatRange" classname="com.prismtv.core.net.ParallelReaderTest" time="0.347"/>
-  <testcase name="onlyAsManyChunksAsConnectionsAreAskedForAhead" classname="com.prismtv.core.net.ParallelReaderTest" time="0.207"/>
-  <testcase name="aChunkThatKeepsFailingFailsTheRead" classname="com.prismtv.core.net.ParallelReaderTest" time="0.904"/>
+  <testcase name="theNetworkSettings" classname="com.prismtv.core.net.ParallelReaderTest" time="0.013"/>
+  <testcase name="aChunkThatBreaksIsAskedForAgainFromWhereItStopped" classname="com.prismtv.core.net.ParallelReaderTest" time="0.316"/>
+  <testcase name="aStretchInTheMiddleAndAFirstRequestAlreadyOpen" classname="com.prismtv.core.net.ParallelReaderTest" time="0.016"/>
+  <testcase name="theWholeStretchComesOutInOrder" classname="com.prismtv.core.net.ParallelReaderTest" time="0.008"/>
+  <testcase name="aRangeIsReadOnlyWhenTheServerAnswersThatRange" classname="com.prismtv.core.net.ParallelReaderTest" time="0.184"/>
+  <testcase name="onlyAsManyChunksAsConnectionsAreAskedForAhead" classname="com.prismtv.core.net.ParallelReaderTest" time="0.205"/>
+  <testcase name="aChunkThatKeepsFailingFailsTheRead" classname="com.prismtv.core.net.ParallelReaderTest" time="0.903"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
