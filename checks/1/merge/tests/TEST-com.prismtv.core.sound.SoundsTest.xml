@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sound.SoundsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:49:11.964Z" hostname="runnervm5g69j" time="0.002">
+<testsuite name="com.prismtv.core.sound.SoundsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T00:46:57.108Z" hostname="runnervm5g69j" time="0.002">
   <properties/>
   <testcase name="withoutSoundsByFocusEveryMoveIsTheSmallTick" classname="com.prismtv.core.sound.SoundsTest" time="0.001"/>
-  <testcase name="volumeAndStartUpFollowSettings" classname="com.prismtv.core.sound.SoundsTest" time="0.001"/>
+  <testcase name="volumeAndStartUpFollowSettings" classname="com.prismtv.core.sound.SoundsTest" time="0.0"/>
   <testcase name="eachKindHasItsSwitch" classname="com.prismtv.core.sound.SoundsTest" time="0.0"/>
   <testcase name="everyCueIsHeardByDefault" classname="com.prismtv.core.sound.SoundsTest" time="0.0"/>
   <testcase name="interfaceSoundsOffIsSilence" classname="com.prismtv.core.sound.SoundsTest" time="0.0"/>

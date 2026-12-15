@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PopMenuTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:50:15.862Z" hostname="runnervm5g69j" time="0.003">
+<testsuite name="com.prismtv.tv.PopMenuTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-15T00:48:18.952Z" hostname="runnervm5g69j" time="0.004">
   <properties/>
-  <testcase name="okRunsTheRowAfterClosing" classname="com.prismtv.tv.PopMenuTest" time="0.0"/>
+  <testcase name="okRunsTheRowAfterClosing" classname="com.prismtv.tv.PopMenuTest" time="0.001"/>
   <testcase name="opensByTheCard" classname="com.prismtv.tv.PopMenuTest" time="0.001"/>
-  <testcase name="aShortPlainListInTheMiddleIsAnActionSheet" classname="com.prismtv.tv.PopMenuTest" time="0.001"/>
-  <testcase name="backCloses" classname="com.prismtv.tv.PopMenuTest" time="0.001"/>
+  <testcase name="aShortPlainListInTheMiddleIsAnActionSheet" classname="com.prismtv.tv.PopMenuTest" time="0.002"/>
+  <testcase name="backCloses" classname="com.prismtv.tv.PopMenuTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
