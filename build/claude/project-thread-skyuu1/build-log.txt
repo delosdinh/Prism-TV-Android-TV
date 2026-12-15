@@ -28,198 +28,100 @@ Daemon will be stopped at the end of the build
 > Task :probe:writeDebugAarMetadata
 > Task :app:generateGithubDebugResValues FROM-CACHE
 > Task :design:generateDebugResValues FROM-CACHE
-> Task :app:checkGithubDebugAarMetadata FAILED
 > Task :design:generateDebugResources FROM-CACHE
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1797310701215.json
+> Task :app:checkGithubDebugAarMetadata
+> Task :design:packageDebugResources FROM-CACHE
+> Task :player:generateDebugResValues FROM-CACHE
+> Task :player:generateDebugResources FROM-CACHE
+> Task :player:packageDebugResources FROM-CACHE
+> Task :probe:generateDebugResValues FROM-CACHE
+> Task :probe:generateDebugResources FROM-CACHE
+> Task :probe:packageDebugResources FROM-CACHE
+> Task :app:mapGithubDebugSourceSetPaths
+> Task :app:generateGithubDebugResources FROM-CACHE
+> Task :app:packageGithubDebugResources FROM-CACHE
+> Task :app:mergeGithubDebugResources
+> Task :app:createGithubDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksGithubDebug FROM-CACHE
+> Task :design:extractDeepLinksDebug FROM-CACHE
+> Task :design:processDebugManifest FROM-CACHE
+> Task :player:extractDeepLinksDebug FROM-CACHE
+> Task :player:processDebugManifest FROM-CACHE
+> Task :probe:extractDeepLinksDebug FROM-CACHE
+> Task :probe:processDebugManifest FROM-CACHE
+> Task :app:parseGithubDebugLocalResources
+> Task :app:processGithubDebugMainManifest
+> Task :app:processGithubDebugManifest
+> Task :design:compileDebugLibraryResources FROM-CACHE
+> Task :app:processGithubDebugManifestForPackage
+> Task :player:compileDebugLibraryResources FROM-CACHE
+> Task :probe:compileDebugLibraryResources FROM-CACHE
+> Task :design:parseDebugLocalResources
+> Task :player:parseDebugLocalResources
+> Task :probe:parseDebugLocalResources
+> Task :probe:generateDebugRFile
+> Task :design:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :player:generateDebugRFile
+> Task :design:generateDebugRFile
+> Task :design:javaPreCompileDebug FROM-CACHE
+> Task :app:processGithubDebugResources
+> Task :player:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :player:javaPreCompileDebug FROM-CACHE
+> Task :probe:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :probe:javaPreCompileDebug FROM-CACHE
+> Task :app:javaPreCompileGithubDebug FROM-CACHE
+> Task :app:mergeGithubDebugShaders
+> Task :app:compileGithubDebugShaders NO-SOURCE
+> Task :app:generateGithubDebugAssets UP-TO-DATE
+> Task :design:mergeDebugShaders
+> Task :design:compileDebugShaders NO-SOURCE
+> Task :design:generateDebugAssets UP-TO-DATE
+> Task :design:mergeDebugAssets
+> Task :player:mergeDebugShaders
+> Task :player:compileDebugShaders NO-SOURCE
+> Task :player:generateDebugAssets UP-TO-DATE
+> Task :player:mergeDebugAssets
+> Task :probe:mergeDebugShaders
+> Task :probe:compileDebugShaders NO-SOURCE
+> Task :probe:generateDebugAssets UP-TO-DATE
+> Task :probe:mergeDebugAssets
+> Task :app:mergeGithubDebugAssets
+> Task :app:compressGithubDebugAssets
+> Task :probe:compileDebugKotlin
+> Task :probe:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:checkGithubDebugDuplicateClasses
+> Task :app:desugarGithubDebugFileDependencies
+> Task :probe:bundleLibCompileToJarDebug
+
+> Task :player:compileDebugKotlin FAILED
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/ConvertSink.kt:38:5 'configure' in 'ForwardingAudioSink' is final and cannot be overridden.
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/ExoEngine.kt:456:9 'onPositionReset' overrides nothing. Potential signatures for overriding:
+fun onPositionReset(p0: Long, p1: Boolean, p2: Boolean): Unit
+e: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/kotlin/com/prismtv/player/ExoEngine.kt:457:47 No value passed for parameter 'p2'.
+
+> Task :design:compileDebugKotlin
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:51:30 'val Icons.Rounded.Label: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Label.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:55:34 'val Icons.Rounded.LastPage: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.LastPage.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:65:30 'val Icons.Rounded.Notes: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Notes.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:76:43 'val Icons.Rounded.PlaylistAddCheck: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistAddCheck.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:77:38 'val Icons.Rounded.PlaylistPlay: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.PlaylistPlay.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:90:35 'val Icons.Rounded.ShortText: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ShortText.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:95:29 'val Icons.Rounded.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Sort.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:103:32 'val Icons.Rounded.Subject: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Subject.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:121:36 'val Icons.Rounded.VolumeDown: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeDown.
+w: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/design/src/main/kotlin/com/prismtv/design/components/GlyphIcons.kt:122:34 'val Icons.Rounded.VolumeUp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.VolumeUp.
+
+> Task :app:mergeExtDexGithubDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1797311293523.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/build/reports/problems/problems-report.html
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:checkGithubDebugAarMetadata'.
-> A failure occurred while executing com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction
-   > 12 issues were found when checking AAR metadata:
-     
-       1.  Dependency 'androidx.media3:media3-exoplayer-hls:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-       2.  Dependency 'androidx.media3:media3-exoplayer-dash:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-       3.  Dependency 'androidx.media3:media3-exoplayer:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-       4.  Dependency 'androidx.media3:media3-effect:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-       5.  Dependency 'androidx.media3:media3-ui:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-       6.  Dependency 'androidx.media3:media3-extractor:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-       7.  Dependency 'androidx.media3:media3-container:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-       8.  Dependency 'androidx.media3:media3-datasource:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-       9.  Dependency 'androidx.media3:media3-decoder:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-      10.  Dependency 'androidx.media3:media3-database:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-      11.  Dependency 'androidx.media3:media3-common:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
-     
-      12.  Dependency 'androidx.media3:media3-session:1.11.1' requires libraries and applications that
-           depend on it to compile against version 36 or later of the
-           Android APIs.
-     
-           :app is currently compiled against android-35.
-     
-           Recommended action: Update this project to use a newer compileSdk
-           of at least 36, for example 36.
-     
-           Note that updating a library or application's compileSdk (which
-           allows newer APIs to be used) can be done separately from updating
-           targetSdk (which opts the app in to new runtime behavior) and
-           minSdk (which determines which devices the app can be installed
-           on).
+Execution failed for task ':player:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
 
 * Try:
 > Run with --info or --debug option to get more log output.
@@ -227,7 +129,7 @@ Execution failed for task ':app:checkGithubDebugAarMetadata'.
 > Get more help at https://help.gradle.org.
 
 * Exception is:
-org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:checkGithubDebugAarMetadata'.
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':player:compileDebugKotlin'.
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.lambda$executeIfValid$1(ExecuteActionsTaskExecuter.java:130)
 	at org.gradle.internal.Try$Failure.ifSuccessfulOrElse(Try.java:293)
 	at org.gradle.api.internal.tasks.execution.ExecuteActionsTaskExecuter.executeIfValid(ExecuteActionsTaskExecuter.java:128)
@@ -258,9 +160,38 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':app:che
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:111)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:46)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
-Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionException: A failure occurred while executing com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction
+Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionException: A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
 	at org.gradle.workers.internal.DefaultWorkerExecutor$WorkItemExecution.waitForCompletion(DefaultWorkerExecutor.java:287)
 	at org.gradle.internal.work.DefaultAsyncWorkTracker.lambda$waitForItemsAndGatherFailures$2(DefaultAsyncWorkTracker.java:130)
 	at org.gradle.internal.Factories$1.create(Factories.java:31)
@@ -310,8 +241,13 @@ Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionExcept
 	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:40)
 	at org.gradle.internal.execution.steps.ResolveInputChangesStep.execute(ResolveInputChangesStep.java:29)
 	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithoutCache(BuildCacheStep.java:189)
-	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$1(BuildCacheStep.java:75)
-	at org.gradle.internal.Either$Right.fold(Either.java:175)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeAndStoreInCache(BuildCacheStep.java:145)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$4(BuildCacheStep.java:101)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$executeWithCache$5(BuildCacheStep.java:101)
+	at org.gradle.internal.Try$Success.map(Try.java:175)
+	at org.gradle.internal.execution.steps.BuildCacheStep.executeWithCache(BuildCacheStep.java:85)
+	at org.gradle.internal.execution.steps.BuildCacheStep.lambda$execute$0(BuildCacheStep.java:74)
+	at org.gradle.internal.Either$Left.fold(Either.java:115)
 	at org.gradle.internal.execution.caching.CachingState.fold(CachingState.java:62)
 	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:73)
 	at org.gradle.internal.execution.steps.BuildCacheStep.execute(BuildCacheStep.java:48)
@@ -334,7 +270,7 @@ Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionExcept
 	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:64)
 	at org.gradle.internal.execution.steps.AbstractCaptureStateBeforeExecutionStep.execute(AbstractCaptureStateBeforeExecutionStep.java:43)
 	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.executeWithNonEmptySources(AbstractSkipEmptyWorkStep.java:125)
-	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:56)
+	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:61)
 	at org.gradle.internal.execution.steps.AbstractSkipEmptyWorkStep.execute(AbstractSkipEmptyWorkStep.java:36)
 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsStartedStep.execute(MarkSnapshottingInputsStartedStep.java:38)
 	at org.gradle.internal.execution.steps.LoadPreviousExecutionStateStep.execute(LoadPreviousExecutionStateStep.java:36)
@@ -383,190 +319,41 @@ Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionExcept
 	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph$BuildOperationAwareExecutionAction.execute(DefaultTaskExecutionGraph.java:303)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:459)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:376)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:111)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.executeWithServices(DefaultTaskExecutionGraph.java:138)
+	at org.gradle.execution.taskgraph.DefaultTaskExecutionGraph.execute(DefaultTaskExecutionGraph.java:123)
+	at org.gradle.execution.SelectedTaskExecutionAction.execute(SelectedTaskExecutionAction.java:35)
+	at org.gradle.execution.DryRunBuildExecutionAction.execute(DryRunBuildExecutionAction.java:51)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor$ExecuteTasks.call(BuildOperationFiringBuildWorkerExecutor.java:43)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.execution.BuildOperationFiringBuildWorkerExecutor.execute(BuildOperationFiringBuildWorkerExecutor.java:40)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$10(DefaultBuildLifecycleController.java:313)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:266)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$8(StateTransitionController.java:177)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:46)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:177)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:304)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:220)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:263)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:127)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:181)
+	at org.gradle.composite.internal.DefaultBuildController.access$000(DefaultBuildController.java:50)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:198)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:198)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:48)
-Caused by: java.lang.RuntimeException: 12 issues were found when checking AAR metadata:
-
-  1.  Dependency 'androidx.media3:media3-exoplayer-hls:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
-  2.  Dependency 'androidx.media3:media3-exoplayer-dash:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
-  3.  Dependency 'androidx.media3:media3-exoplayer:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
-  4.  Dependency 'androidx.media3:media3-effect:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
-  5.  Dependency 'androidx.media3:media3-ui:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
-  6.  Dependency 'androidx.media3:media3-extractor:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
-  7.  Dependency 'androidx.media3:media3-container:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
-  8.  Dependency 'androidx.media3:media3-datasource:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
-  9.  Dependency 'androidx.media3:media3-decoder:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
- 10.  Dependency 'androidx.media3:media3-database:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
- 11.  Dependency 'androidx.media3:media3-common:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-
- 12.  Dependency 'androidx.media3:media3-session:1.11.1' requires libraries and applications that
-      depend on it to compile against version 36 or later of the
-      Android APIs.
-
-      :app is currently compiled against android-35.
-
-      Recommended action: Update this project to use a newer compileSdk
-      of at least 36, for example 36.
-
-      Note that updating a library or application's compileSdk (which
-      allows newer APIs to be used) can be done separately from updating
-      targetSdk (which opts the app in to new runtime behavior) and
-      minSdk (which determines which devices the app can be installed
-      on).
-	at com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction.execute(CheckAarMetadataTask.kt:288)
+Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilation error. See log for more details
+	at org.jetbrains.kotlin.gradle.tasks.TasksUtilsKt.throwExceptionIfCompilationFailed(tasksUtils.kt:21)
+	at org.jetbrains.kotlin.compilerRunner.GradleKotlinCompilerWork.run(GradleKotlinCompilerWork.kt:119)
+	at org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction.execute(GradleCompilerRunnerWithWorkers.kt:76)
 	at org.gradle.workers.internal.DefaultWorkerServer.execute(DefaultWorkerServer.java:63)
 	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:66)
 	at org.gradle.workers.internal.NoIsolationWorkerFactory$1$1.create(NoIsolationWorkerFactory.java:62)
@@ -602,5 +389,5 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD FAILED in 18s
-13 actionable tasks: 8 executed, 5 from cache
+BUILD FAILED in 2m 13s
+66 actionable tasks: 38 executed, 28 from cache
