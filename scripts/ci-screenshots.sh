@@ -571,7 +571,7 @@ shot "music-card-menu"
 # the text large on the right, then typed with the word chips under it; then Light
 fresh --es prism.set.appearance dark --es prism.action music
 sleep 2.5
-again --es prism.keys right,down,up,ok
+again --es prism.keys right,up,ok
 sleep 1
 shot "music-search-keyboard"
 again --es prism.type "'daft pun'"
@@ -579,7 +579,7 @@ sleep 1
 shot "music-search-typed"
 fresh --es prism.set.appearance light --es prism.action music
 sleep 2.5
-again --es prism.keys right,down,up,ok
+again --es prism.keys right,up,ok
 again --es prism.type "'the weeknd blin'"
 sleep 1
 shot "music-search-typed-light"
