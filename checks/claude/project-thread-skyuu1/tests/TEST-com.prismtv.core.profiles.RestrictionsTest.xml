@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.profiles.RestrictionsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-15T00:46:29.497Z" hostname="runnervm5g69j" time="0.01">
+<testsuite name="com.prismtv.core.profiles.RestrictionsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-15T03:17:26.063Z" hostname="runnervm5g69j" time="0.019">
   <properties/>
   <testcase name="theStateIsKeptInTheAddonsShapeWithItsPinHash" classname="com.prismtv.core.profiles.RestrictionsTest" time="0.004"/>
   <testcase name="ratingsReadAsTheAddonReadsThem" classname="com.prismtv.core.profiles.RestrictionsTest" time="0.0"/>
-  <testcase name="aRestrictedProfileSeesOnlyTitlesWithinItsRating" classname="com.prismtv.core.profiles.RestrictionsTest" time="0.006"/>
+  <testcase name="aRestrictedProfileSeesOnlyTitlesWithinItsRating" classname="com.prismtv.core.profiles.RestrictionsTest" time="0.015"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
