@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.ProfilesAppTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:49:59.987Z" hostname="ip-10-0-138-13" time="0.015">
+<testsuite name="com.prismtv.tv.ProfilesAppTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-15T00:47:36.972Z" hostname="runnervm5g69j" time="0.017">
   <properties/>
-  <testcase name="aProfileIsAddedChangedAndSwitchedTo" classname="com.prismtv.tv.ProfilesAppTest" time="0.006"/>
+  <testcase name="aProfileIsAddedChangedAndSwitchedTo" classname="com.prismtv.tv.ProfilesAppTest" time="0.007"/>
   <testcase name="aRemovedProfileTakesItsSettingsWithIt" classname="com.prismtv.tv.ProfilesAppTest" time="0.001"/>
-  <testcase name="aRestrictedProfileHidesWhatItShouldAndAsksForItsPin" classname="com.prismtv.tv.ProfilesAppTest" time="0.004"/>
+  <testcase name="aRestrictedProfileHidesWhatItShouldAndAsksForItsPin" classname="com.prismtv.tv.ProfilesAppTest" time="0.005"/>
   <testcase name="withMoreThanOneProfileItAsksWhoIsWatchingOnceHomeIsUp" classname="com.prismtv.tv.ProfilesAppTest" time="0.002"/>
   <testcase name="restrictionsAreTurnedOffAndRemovedWithThePin" classname="com.prismtv.tv.ProfilesAppTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>

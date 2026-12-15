@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.SoonTagTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:48:56.840Z" hostname="ip-10-0-138-13" time="0.023">
+<testsuite name="com.prismtv.core.browse.SoonTagTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T00:46:28.151Z" hostname="runnervm5g69j" time="0.027">
   <properties/>
-  <testcase name="aShowsNextEpisodeCountsDownThenShowsItsDay" classname="com.prismtv.core.browse.SoonTagTest" time="0.023"/>
-  <testcase name="aFilmSaysOutAndTheColoursFollow" classname="com.prismtv.core.browse.SoonTagTest" time="0.0"/>
+  <testcase name="aShowsNextEpisodeCountsDownThenShowsItsDay" classname="com.prismtv.core.browse.SoonTagTest" time="0.024"/>
+  <testcase name="aFilmSaysOutAndTheColoursFollow" classname="com.prismtv.core.browse.SoonTagTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

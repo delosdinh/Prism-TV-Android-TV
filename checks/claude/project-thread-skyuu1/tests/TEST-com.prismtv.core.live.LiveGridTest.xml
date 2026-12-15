@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.live.LiveGridTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:48:57.499Z" hostname="ip-10-0-138-13" time="0.012">
+<testsuite name="com.prismtv.core.live.LiveGridTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-15T00:46:28.798Z" hostname="runnervm5g69j" time="0.018">
   <properties/>
-  <testcase name="favouritesAndRecentlyWatched" classname="com.prismtv.core.live.LiveGridTest" time="0.004"/>
-  <testcase name="theCellUnderAPlace" classname="com.prismtv.core.live.LiveGridTest" time="0.0"/>
+  <testcase name="favouritesAndRecentlyWatched" classname="com.prismtv.core.live.LiveGridTest" time="0.008"/>
+  <testcase name="theCellUnderAPlace" classname="com.prismtv.core.live.LiveGridTest" time="0.001"/>
   <testcase name="blocksStandByTheirTimes" classname="com.prismtv.core.live.LiveGridTest" time="0.002"/>
   <testcase name="madeUpChannelsHaveAGuideForMostOfThem" classname="com.prismtv.core.live.LiveGridTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>

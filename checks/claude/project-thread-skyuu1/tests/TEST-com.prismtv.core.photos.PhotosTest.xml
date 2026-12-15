@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.photos.PhotosTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-14T20:48:58.142Z" hostname="ip-10-0-138-13" time="0.026">
+<testsuite name="com.prismtv.core.photos.PhotosTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-15T00:46:29.354Z" hostname="runnervm5g69j" time="0.022">
   <properties/>
-  <testcase name="madeUpPhotos" classname="com.prismtv.core.photos.PhotosTest" time="0.009"/>
-  <testcase name="plexPhotosCarryTheTokenInTheirPictures" classname="com.prismtv.core.photos.PhotosTest" time="0.007"/>
+  <testcase name="madeUpPhotos" classname="com.prismtv.core.photos.PhotosTest" time="0.01"/>
+  <testcase name="plexPhotosCarryTheTokenInTheirPictures" classname="com.prismtv.core.photos.PhotosTest" time="0.003"/>
   <testcase name="jellyfinPhotosNewestFirstAndItsAlbums" classname="com.prismtv.core.photos.PhotosTest" time="0.006"/>
-  <testcase name="monthsAndNothingSignedIn" classname="com.prismtv.core.photos.PhotosTest" time="0.001"/>
+  <testcase name="monthsAndNothingSignedIn" classname="com.prismtv.core.photos.PhotosTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
