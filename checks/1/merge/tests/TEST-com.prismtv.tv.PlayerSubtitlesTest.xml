@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PlayerSubtitlesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:15:55.648Z" hostname="runnervm5g69j" time="0.023">
+<testsuite name="com.prismtv.tv.PlayerSubtitlesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:27:01.729Z" hostname="ip-10-0-141-112" time="0.023">
   <properties/>
-  <testcase name="noOffersOrAFailedDownloadSaySo" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.011"/>
+  <testcase name="noOffersOrAFailedDownloadSaySo" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.012"/>
   <testcase name="theListPutsMyLanguagesFirstThenTheRestByName" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.001"/>
-  <testcase name="moreListsTheOffersAndOkAddsOneWhileItPlays" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.006"/>
+  <testcase name="moreListsTheOffersAndOkAddsOneWhileItPlays" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.005"/>
   <testcase name="untrackedPlaysAndTitlesWithoutAnImdbIdHaveNoMore" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

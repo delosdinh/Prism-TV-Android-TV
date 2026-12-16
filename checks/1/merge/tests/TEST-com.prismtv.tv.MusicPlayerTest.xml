@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.MusicPlayerTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:12:55.151Z" hostname="runnervm5g69j" time="0.007">
+<testsuite name="com.prismtv.tv.MusicPlayerTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:24:01.271Z" hostname="ip-10-0-141-112" time="0.007">
   <properties/>
   <testcase name="aPlayerThatRefusesIsSaidAndTheNextSongTried" classname="com.prismtv.tv.MusicPlayerTest" time="0.004"/>
-  <testcase name="aCopyTheBoxCannotPlayGivesWayToAnotherAddOnsCopy" classname="com.prismtv.tv.MusicPlayerTest" time="0.002"/>
-  <testcase name="aSourceThatFailsSkipsTheSong" classname="com.prismtv.tv.MusicPlayerTest" time="0.001"/>
+  <testcase name="aCopyTheBoxCannotPlayGivesWayToAnotherAddOnsCopy" classname="com.prismtv.tv.MusicPlayerTest" time="0.001"/>
+  <testcase name="aSourceThatFailsSkipsTheSong" classname="com.prismtv.tv.MusicPlayerTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
