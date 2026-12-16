@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.photos.PhotosTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:32.831Z" hostname="runnervm5g69j" time="0.017">
+<testsuite name="com.prismtv.core.photos.PhotosTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:40.624Z" hostname="ip-10-0-141-28" time="0.026">
   <properties/>
-  <testcase name="madeUpPhotos" classname="com.prismtv.core.photos.PhotosTest" time="0.008"/>
-  <testcase name="plexPhotosCarryTheTokenInTheirPictures" classname="com.prismtv.core.photos.PhotosTest" time="0.004"/>
-  <testcase name="jellyfinPhotosNewestFirstAndItsAlbums" classname="com.prismtv.core.photos.PhotosTest" time="0.004"/>
-  <testcase name="monthsAndNothingSignedIn" classname="com.prismtv.core.photos.PhotosTest" time="0.0"/>
+  <testcase name="madeUpPhotos" classname="com.prismtv.core.photos.PhotosTest" time="0.01"/>
+  <testcase name="plexPhotosCarryTheTokenInTheirPictures" classname="com.prismtv.core.photos.PhotosTest" time="0.006"/>
+  <testcase name="jellyfinPhotosNewestFirstAndItsAlbums" classname="com.prismtv.core.photos.PhotosTest" time="0.006"/>
+  <testcase name="monthsAndNothingSignedIn" classname="com.prismtv.core.photos.PhotosTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

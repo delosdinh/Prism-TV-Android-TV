@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sync.AlertsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:33.314Z" hostname="runnervm5g69j" time="0.013">
+<testsuite name="com.prismtv.core.sync.AlertsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:41.009Z" hostname="ip-10-0-141-28" time="0.012">
   <properties/>
-  <testcase name="aClearedOneStaysAwayAndTheFocusKeepsItsRow" classname="com.prismtv.core.sync.AlertsTest" time="0.007"/>
+  <testcase name="aClearedOneStaysAwayAndTheFocusKeepsItsRow" classname="com.prismtv.core.sync.AlertsTest" time="0.006"/>
   <testcase name="onlyTheWeekEitherSideIsShownWithTheAddOnsWords" classname="com.prismtv.core.sync.AlertsTest" time="0.006"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sync.StremioLibraryTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:33.368Z" hostname="runnervm5g69j" time="0.021">
+<testsuite name="com.prismtv.core.sync.StremioLibraryTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:41.075Z" hostname="ip-10-0-141-28" time="0.025">
   <properties/>
-  <testcase name="aFinishedEpisodeIsMarkedAndThePlaceMovesOnToTheNextUnwatched" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.01"/>
+  <testcase name="aFinishedEpisodeIsMarkedAndThePlaceMovesOnToTheNextUnwatched" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.015"/>
   <testcase name="theSyncWritesAndTheScrobbleReachStremioWhenItIsSentTo" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.009"/>
   <testcase name="aPlaceIsKeptOnATitleOnlyPlayedAsStremiosAppsKeepIt" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.0"/>
   <testcase name="aFilmsMarksCountAndTheLibraryIsTheWatchlist" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.001"/>
-  <testcase name="theWatchedFieldIsWrittenAsStremioWritesIt" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.001"/>
+  <testcase name="theWatchedFieldIsWrittenAsStremioWritesIt" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.LyricsFillTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:30.661Z" hostname="runnervm5g69j" time="0.007">
+<testsuite name="com.prismtv.core.music.LyricsFillTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:38.474Z" hostname="ip-10-0-141-28" time="0.004">
   <properties/>
-  <testcase name="a short line before a long pause lights at a singer's pace, not over the pause" classname="com.prismtv.core.music.LyricsFillTest" time="0.006"/>
-  <testcase name="a line that times its words lights word by word" classname="com.prismtv.core.music.LyricsFillTest" time="0.0"/>
-  <testcase name="a line lights from the left over its time, done just before the next" classname="com.prismtv.core.music.LyricsFillTest" time="0.001"/>
+  <testcase name="a short line before a long pause lights at a singer's pace, not over the pause" classname="com.prismtv.core.music.LyricsFillTest" time="0.001"/>
+  <testcase name="a line that times its words lights word by word" classname="com.prismtv.core.music.LyricsFillTest" time="0.003"/>
+  <testcase name="a line lights from the left over its time, done just before the next" classname="com.prismtv.core.music.LyricsFillTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
