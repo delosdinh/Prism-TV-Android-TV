@@ -16,5 +16,6 @@ samples (where the launcher and the Kodi skin differ).
 
 Licences: Inter (SIL Open Font License, `licences/Inter-OFL.txt`); Material Symbols (Apache 2.0, through
 Compose's material-icons-extended); Media3 and the parts adapted from it (Apache 2.0, `licences/Apache-2.0.txt`);
-FFmpeg (LGPL 2.1, `licences/native-ac3.md`); libdovi and hdr10plus (MIT, `licences/native-dovi.md`); libass and
-the libraries it is built with (`licences/libass.md`).
+FFmpeg (LGPL 2.1, `licences/native-ac3.md`; LGPL 3 when the second player is in the build); libdovi and hdr10plus
+(MIT, `licences/native-dovi.md`); libass and the libraries it is built with (`licences/libass.md`); mpv, the second
+player, and the libraries it is built with (LGPL and more liberal, `licences/native-mpv.md`).

@@ -21,5 +21,9 @@ CI builds these libraries for each processor (`scripts/build-ac3.sh`):
   module (Copyright (C) 2016 The Android Open Source Project), **Apache License 2.0**
   (`Apache-2.0.txt`); each file says so and what was changed.
 
+When the second player is in the build (`native-mpv.md`), its fuller FFmpeg libraries (the same source, more
+decoders, LGPL 3 or later because of Mbed TLS: `LGPL-3.0.txt`) take these libraries' place, and both glue libraries are
+linked against them (`scripts/build-mpv-glue.sh`).
+
 FFmpeg's source is the Ubuntu package named in each build's log (`build/<branch>/ac3/ac3-log.txt` on the
 `ci-results` branch); the exact configure line is in `scripts/build-ac3.sh`.

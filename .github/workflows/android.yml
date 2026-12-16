@@ -18,7 +18,8 @@ jobs:
   build:
     name: Build APKs and Play bundle
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # the second player's libraries take about 15 minutes to build when they aren't in the cache
+    timeout-minutes: 75
     permissions:
       contents: write   # only to save the build log to the ci-results branch when a build fails
     outputs:
@@ -98,6 +99,55 @@ jobs:
           cp ac3-log.txt ac3-out/ 2>/dev/null || echo "no log" > ac3-out/ac3-log.txt
           echo "${{ steps.ac3.outcome }}" > ac3-out/outcome.txt
           bash scripts/publish-ci-results.sh ac3-out "build/${GITHUB_REF_NAME}/ac3" || true
+
+      # The second player (libmpv on LGPL FFmpeg; scripts/build-mpv.sh) for each processor, kept in the cache until the
+      # script changes. If it fails the APKs are still built without it (Media3 then plays everything, as before, and
+      # Settings › Playback › Video player is hidden); its log goes to ci-results either way.
+      - name: Second player from the cache
+        id: mpv-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/prism-mpv/out
+          key: mpv-v1-${{ hashFiles('scripts/build-mpv.sh') }}
+
+      - name: Second player
+        id: mpv
+        if: steps.mpv-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          : > mpv-log.txt
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            bash scripts/build-mpv.sh "$abi" 2>&1 | tee -a mpv-log.txt
+          done
+
+      - name: Keep the second player in the cache
+        if: steps.mpv.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/prism-mpv/out
+          key: mpv-v1-${{ hashFiles('scripts/build-mpv.sh') }}
+
+      - name: Second player into the APK
+        id: mpv-glue
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash scripts/build-mpv-glue.sh 2>&1 | tee mpv-glue-log.txt
+
+      - name: Publish the second player's log
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p mpv-out
+          cp mpv-log.txt mpv-glue-log.txt mpv-out/ 2>/dev/null || true
+          [ -f mpv-out/mpv-log.txt ] || echo "built before: from the cache (${{ steps.mpv-cache.outputs.cache-hit }})" > mpv-out/mpv-log.txt
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cat "$RUNNER_TEMP/prism-mpv/out/$abi/versions.txt" 2>/dev/null | sed "s/^/$abi /" >> mpv-out/versions.txt || true
+          done
+          echo "cache ${{ steps.mpv-cache.outputs.cache-hit }} build ${{ steps.mpv.outcome }} glue ${{ steps.mpv-glue.outcome }}" > mpv-out/outcome.txt
+          bash scripts/publish-ci-results.sh mpv-out "build/${GITHUB_REF_NAME}/mpv" || true
 
       - name: Build debug APKs
         run: |

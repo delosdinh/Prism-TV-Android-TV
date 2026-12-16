@@ -97,7 +97,7 @@ private const val AGENT = "PrismTV-Android"
  * are fixed when Media3's player is made, so a change to them makes it again before the next video.
  */
 @OptIn(markerClass = [UnstableApi::class])
-class ExoEngine(private val context: Context) : Engine {
+class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private val web = DefaultHttpDataSource.Factory()
         .setUserAgent(AGENT)
         .setConnectTimeoutMs(15_000)
@@ -593,7 +593,7 @@ class ExoEngine(private val context: Context) : Engine {
      * scope film keeps its bars; nothing is stretched), the subtitles at the foot of the picture, as Kodi's "bottom of
      * the video".
      */
-    fun videoView(context: Context, behind: Boolean = false): View {
+    override fun videoView(context: Context, behind: Boolean): View {
         // True black bars (Settings › Playback): the bars left undrawn while full screen, so the screen's own black shows
         val outer = FrameLayout(context).apply { setBackgroundColor(if (!behind && current.trueBlack) Color.TRANSPARENT else Color.BLACK) }
         if (!behind) fullIn = outer
@@ -633,7 +633,7 @@ class ExoEngine(private val context: Context) : Engine {
      * ([android.view.PixelCopy]); null where it gives none: tunnelled playback and some hardware video paths hand the
      * picture to the screen without the app ever seeing it, a protected film, no picture yet.
      */
-    fun copyPicture(width: Int, done: (android.graphics.Bitmap?, android.graphics.Rect?) -> Unit) {
+    override fun copyPicture(width: Int, done: (android.graphics.Bitmap?, android.graphics.Rect?) -> Unit) {
         val view = surface
         if (view == null || !view.holder.surface.isValid || view.width <= 0 || view.height <= 0 || width <= 0) {
             done(null, null)
@@ -676,7 +676,7 @@ class ExoEngine(private val context: Context) : Engine {
      * [view] (one [videoView] made) went: the surface and the subtitles let go, unless the video has moved on to a newer
      * view already (full screen and behind the pages swap views; the new one is made before the old one goes).
      */
-    fun detachVideo(view: View? = null) {
+    override fun detachVideo(view: View?) {
         if (view != null && view !== shownIn) return
         attach(null)
         subtitleView = null
@@ -939,7 +939,7 @@ class ExoEngine(private val context: Context) : Engine {
         return found.map { it.key to it.value }
     }
 
-    fun release() {
+    override fun release() {
         player.release()
         ass.release()
     }

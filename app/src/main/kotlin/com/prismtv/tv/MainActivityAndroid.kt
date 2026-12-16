@@ -35,7 +35,7 @@ import com.prismtv.core.play.Engine
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.RateMatch
 import com.prismtv.player.BoxCapsReader
-import com.prismtv.player.ExoEngine
+import com.prismtv.player.PlayerPair
 import com.prismtv.design.glass.GlassPlatform
 import com.prismtv.design.glass.LIQUID_SIGMA_DP
 import com.prismtv.tv.cc.NetState
@@ -66,8 +66,9 @@ class MainActivity : ComponentActivity() {
     private var bridge: TextBridge? = null
 
     /** The player (Media3), made the first time something plays and let go when the activity ends. */
-    private var exo: ExoEngine? = null
-    private val engine: ExoEngine get() = exo ?: ExoEngine(this).also { exo = it }
+    /** Media3, with mpv behind it for a video Media3 can't play (Settings › Playback › Video player). */
+    private var pair: PlayerPair? = null
+    private val engine: PlayerPair get() = pair ?: PlayerPair.make(this).also { pair = it }
 
     /** Home's trailer player (its own small ExoPlayer, made when a trailer starts). */
     private val trailerVideo by lazy { com.prismtv.tv.home.ExoTrailerVideo(this) }
@@ -203,7 +204,7 @@ class MainActivity : ComponentActivity() {
 
     /** A small copy of the film's picture for the player panels' glass (Env.videoCopy); null where the box gives none. */
     private suspend fun copyVideo(width: Int): com.prismtv.tv.ui.VideoCopy? {
-        val e = exo ?: return null
+        val e = pair ?: return null
         return kotlinx.coroutines.suspendCancellableCoroutine { k ->
             e.copyPicture(width) { bitmap, at ->
                 val copy = bitmap?.let {
@@ -252,8 +253,8 @@ class MainActivity : ComponentActivity() {
         graph.stopSounds()
         runCatching { window.removeOnFrameMetricsAvailableListener(frameWatch) }
         frameThread?.quitSafely()
-        exo?.release()
-        exo = null
+        pair?.release()
+        pair = null
         super.onDestroy()
     }
 

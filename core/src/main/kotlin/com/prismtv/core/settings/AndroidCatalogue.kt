@@ -11,6 +11,7 @@ import com.prismtv.core.looks.TextSize
 import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.DvMode
+import com.prismtv.core.play.EngineMode
 import com.prismtv.core.play.DiskCache
 import com.prismtv.core.play.DvPlan
 import com.prismtv.core.play.NetworkSetup
@@ -322,6 +323,17 @@ object AndroidCatalogue {
         false, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
     )
 
+    /**
+     * The second player (libmpv; his 16 Dec 2026 "continue building and porting to full"): shown only where the app
+     * has mpv for the box's processor.
+     */
+    private val ENGINE_ROW = Row.Pick(
+        EngineMode.ID, "Video player",
+        "Media3, then mpv: Media3 plays every video it can, with all the Dolby Vision, HDR and sound settings here; when it can’t play one (an old format, a file it reads wrong), mpv plays the same video from where it stopped. mpv for every video: mpv plays everything, with the box’s own decoders where it can. mpv turns HDR into SDR itself and doesn’t send Dolby Vision to the TV. New: not yet tried on a box.",
+        EngineMode.AUTO.stored, EngineMode.entries.map { Choice(it.stored, it.title) },
+        Visible.All(listOf(Cond(BoxCaps.MPV, "true"))), true,
+    )
+
     private val TUNNEL_ROW = Row.Toggle(
         PlayerSetup.TUNNELLING, "Tunnelled playback",
         "The box’s hardware keeps the picture and the sound in step by itself. It can help a box that drops frames; on others it brings stutters. Leave it off unless a video stutters.",
@@ -418,7 +430,7 @@ object AndroidCatalogue {
                 TRUE_BLACK_ROW,
             ),
         ),
-        Group("Video", listOf(RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
+        Group("Video", listOf(ENGINE_ROW, RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
         Group("Audio", listOf(PASSTHROUGH_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
         Group("Buffer", BUFFER_ROWS),
         Group("Network", NETWORK_ROWS),

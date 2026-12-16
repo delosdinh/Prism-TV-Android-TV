@@ -29,6 +29,8 @@ data class BoxCaps(
     val dovi: Boolean = false,
     /** Prism TV's Dolby encoder (FFmpeg's AC-3 and E-AC-3) is in the app for this box's processor. */
     val encoder: Boolean = false,
+    /** Prism TV's second player (libmpv) is in the app for this box's processor ([EngineMode]). */
+    val mpv: Boolean = false,
 ) {
     enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
 
@@ -86,6 +88,7 @@ data class BoxCaps(
         CONVERT -> (encoder && passthrough.any { it == "Dolby Digital" || it == "Dolby Digital Plus" }).toString()
         RESOLUTION_SWITCHING -> resolutionSwitching.toString()
         SWITCHING -> (rateSwitching || resolutionSwitching).toString()
+        MPV -> mpv.toString()
         else -> null
     }
 
@@ -126,6 +129,8 @@ data class BoxCaps(
         /** The HDMI takes Dolby Digital or Dolby Digital Plus: other surround sound can be converted to it. */
         const val CONVERT = "cap.convert"
         const val RESOLUTION_SWITCHING = "cap.resolution_switching"
+        /** The second player (libmpv) is in the app for this box: Settings › Playback › Video player shows. */
+        const val MPV = "cap.mpv"
 
         /** The TV offers more than one rate or more than one resolution. */
         const val SWITCHING = "cap.mode_switching"
@@ -370,6 +375,25 @@ enum class ToneMap(val stored: String, val title: String) {
     }
 }
 
+/**
+ * Settings › Playback › Video player (Nuvio's "ExoPlayer or libmpv, auto-switch on error"; his call of 10 Dec 2026, mpv
+ * "later", then 16 Dec "continue building and porting to full"). Media3 plays everything it can, with all its Dolby
+ * Vision, HDR and sound work; mpv (LGPL libmpv and FFmpeg, built by CI) takes over a video Media3 can't play (an old
+ * format, a file it reads wrong) from the same place. mpv draws the picture itself, so HDR reaches the TV as SDR and
+ * Dolby Vision isn't converted: it is the second player, not the first.
+ */
+enum class EngineMode(val stored: String, val title: String) {
+    AUTO("auto", "Media3, then mpv"),
+    MEDIA3("media3", "Media3 only"),
+    MPV("mpv", "mpv for every video"),
+    ;
+
+    companion object {
+        const val ID = "player_engine"
+        fun of(stored: String): EngineMode = entries.firstOrNull { it.stored == stored } ?: AUTO
+    }
+}
+
 /** When the TV's refresh rate is changed to the video's (Nuvio's "Refresh rate switching"). */
 enum class RateMatch(val stored: String, val title: String) {
     OFF("off", "Off"),
@@ -489,6 +513,8 @@ data class PlayerSetup(
     val subtitleStyle: SubtitleStyle = SubtitleStyle(),
     /** The disk cache and connections (Settings › Playback › Network). */
     val network: NetworkSetup = NetworkSetup(),
+    /** Which player plays (Settings › Playback › Video player): Media3, and mpv when Media3 can't. */
+    val engine: EngineMode = EngineMode.MEDIA3,
 ) {
     /** The parts that need the player made again (Media3 fixes them when it is built; the disk cache's size too). */
     fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, convert, buffer, toneMap, network.cache)
@@ -559,6 +585,7 @@ data class PlayerSetup(
                     connections = values(NetworkSetup.CONNECTIONS_ID).toIntOrNull() ?: 1,
                     live = live,
                 ),
+                engine = if (caps.mpv) EngineMode.of(values(EngineMode.ID)) else EngineMode.MEDIA3,
             )
         }
     }
