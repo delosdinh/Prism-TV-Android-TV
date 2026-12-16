@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.ServerPlayTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T12:42:07.292Z" hostname="runnervm5g69j" time="0.007">
+<testsuite name="com.prismtv.tv.ServerPlayTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:04:51.723Z" hostname="runnervm5g69j" time="0.008">
   <properties/>
-  <testcase name="itStartsAtTheServersPlaceAndTellsTheServerAsItPlays" classname="com.prismtv.tv.ServerPlayTest" time="0.005"/>
-  <testcase name="fromTheBeginningStartsAtNoughtAndTheEndTellsTheWholeLength" classname="com.prismtv.tv.ServerPlayTest" time="0.002"/>
-  <testcase name="aServersFileHasNoStreamsOrPartyButton" classname="com.prismtv.tv.ServerPlayTest" time="0.0"/>
+  <testcase name="itStartsAtTheServersPlaceAndTellsTheServerAsItPlays" classname="com.prismtv.tv.ServerPlayTest" time="0.006"/>
+  <testcase name="fromTheBeginningStartsAtNoughtAndTheEndTellsTheWholeLength" classname="com.prismtv.tv.ServerPlayTest" time="0.001"/>
+  <testcase name="aServersFileHasNoStreamsOrPartyButton" classname="com.prismtv.tv.ServerPlayTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
