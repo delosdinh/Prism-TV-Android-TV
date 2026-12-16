@@ -30,9 +30,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -204,7 +205,13 @@ private fun Column(n: Int, at: Int, step: Dp, modifier: Modifier, row: @Composab
     val shown = (LIST_H / step).toInt()
     val first = (at - shown + 2).coerceAtLeast(0).coerceAtMost((n - shown).coerceAtLeast(0))
     val scroll by animateDpAsState(-(step * first), tween(200, easing = CubicOut), label = "barScroll")
-    Box(modifier.clipToBounds()) {
+    // cut off above and below only (rows scroll out there): the focused row grows past the list's sides, as on Kodi
+    // (16 Dec 2026: the chapters' focused row lost its round ends at the list's edges)
+    Box(
+        modifier.drawWithContent {
+            clipRect(left = -size.width, top = 0f, right = size.width * 2, bottom = size.height) { this@drawWithContent.drawContent() }
+        },
+    ) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(n - 1, first + shown)) key(i) {
             Box(Modifier.offset(y = step * i + scroll)) { row(i) }
         }

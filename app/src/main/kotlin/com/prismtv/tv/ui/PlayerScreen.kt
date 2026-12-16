@@ -219,17 +219,23 @@ private fun Controls(model: PlayerModel) {
     Box(Modifier.fillMaxSize()) {
         // the dark fall-off (scrim_bottom.png at 0, 620 px, 1920 x 460)
         Box(Modifier.offset(y = 310.dp).fillMaxWidth().height(230.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.8f)))))
-        val logo = rememberPicture(item.title.logo.takeIf { it.isNotEmpty() }, 600)
-        if (logo != null) {
-            Canvas(Modifier.offset(x = 48.dp, y = 345.dp).size(230.dp, 56.dp)) { drawLogo(logo, size) }
-        } else {
-            PText(item.heading, 23.sp, FontWeight.Bold, Color.White, Modifier.offset(x = 48.dp, y = 367.dp).width(550.dp), shadow = true)
-        }
-        PText(item.line, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(x = 48.dp, y = 426.dp).width(320.dp), shadow = true)
-        // what is playing (resolution, codec, HDR, sound) on the right while the row of buttons is closed: its right
-        // half sits where the row's right-hand buttons come (CI's picture, 9 Dec 2026)
-        if (model.about.isNotEmpty() && !model.buttonsOpen) {
-            PText(model.about, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(x = 432.dp, y = 427.dp).width(480.dp), align = TextAlign.End, shadow = true)
+        // the title, its line and what is playing step aside while paused: the paused screen has them (the skin's
+        // group is !Player.Paused, fading over 200 ms)
+        AnimatedVisibility(!model.paused, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            Box(Modifier.fillMaxSize()) {
+                val logo = rememberPicture(item.title.logo.takeIf { it.isNotEmpty() }, 600)
+                if (logo != null) {
+                    Canvas(Modifier.offset(x = 48.dp, y = 345.dp).size(230.dp, 56.dp)) { drawLogo(logo, size) }
+                } else {
+                    PText(item.heading, 23.sp, FontWeight.Bold, Color.White, Modifier.offset(x = 48.dp, y = 367.dp).width(550.dp), shadow = true)
+                }
+                PText(item.line, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(x = 48.dp, y = 426.dp).width(320.dp), shadow = true)
+                // what is playing (resolution, codec, HDR, sound) on the right while the row of buttons is closed: its
+                // right half sits where the row's right-hand buttons come (CI's picture, 9 Dec 2026)
+                if (model.about.isNotEmpty() && !model.buttonsOpen) {
+                    PText(model.about, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(x = 432.dp, y = 427.dp).width(480.dp), align = TextAlign.End, shadow = true)
+                }
+            }
         }
         val d = model.durationMs.coerceAtLeast(1)
         val played = (model.positionMs.toFloat() / d).coerceIn(0f, 1f)
