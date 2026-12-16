@@ -88,6 +88,11 @@ import com.prismtv.design.components.PText
 import com.prismtv.tv.pictures.rememberPicture
 import com.prismtv.tv.player.PlayerModel
 import kotlinx.coroutines.delay
+import com.prismtv.tv.sources.PlayItem
+import com.prismtv.core.weather.WeatherWords
+import com.prismtv.core.weather.Weather
+import com.prismtv.core.looks.GlassLook
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.border
 import androidx.compose.ui.unit.Dp
@@ -103,7 +108,7 @@ import androidx.compose.foundation.layout.widthIn
  * Stop, Subtitles, Audio, Stream info and Streams on the right, what the focused one does written above it.
  */
 @Composable
-fun PlayerScreen(model: PlayerModel) {
+fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boolean = false) {
     val env = LocalEnv.current
     val item = model.item
     LaunchedEffect(item) {
@@ -138,6 +143,12 @@ fun PlayerScreen(model: PlayerModel) {
         }
         val loading = model.status.isNotEmpty()
         if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
+        // paused: the picture dimmed, the title, its synopsis and when it ends (gen_player.seek_bar), under the controls
+        AnimatedVisibility(model.paused && item != null, enter = fadeIn(tween(500, delayMillis = 700)), exit = fadeOut(tween(200))) {
+            var lastPaused by remember { mutableStateOf(item) }
+            if (item != null) lastPaused = item
+            lastPaused?.let { PausedScreen(model, it, weather, fahrenheit) }
+        }
         val panel = model.panel
         // (the sources panel takes the controls' place: they went on under it, through it)
         val clear = model.sourcePanel == null
@@ -262,12 +273,17 @@ private fun GlassPanel(model: PlayerModel) {
     val drop by animateDpAsState(if (open) 0.dp else P_DROP, tween(240, easing = FastOutSlowInEasing), label = "panel")
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.offset(y = 310.dp).fillMaxWidth().height(230.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.7f)))))
-        // the time, and when the title ends (the skin's clock pill)
-        val left = (model.durationMs - model.positionMs).coerceAtLeast(0)
-        val clock = env.clock() + if (model.durationMs > 0) "  ·  Ends at " + env.timeAt(System.currentTimeMillis() + left) else ""
-        Box(Modifier.fillMaxWidth().padding(top = 28.dp, end = 28.dp), contentAlignment = Alignment.TopEnd) {
-            Box(Modifier.height(30.dp).glass(RoundedCornerShape(50)).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                PText(clock, 13.sp, FontWeight.SemiBold, ink)
+        // the time, and when the title ends (the skin's clock pill, with the controls up: osd_panel), "Ends at" in the
+        // soft ink after the time (0.99.120, his "the ends at should be a bit lighter"); paused with the controls down
+        // the paused screen's capsule has the time and the weather instead
+        if (open) {
+            val left = (model.durationMs - model.positionMs).coerceAtLeast(0)
+            val ends = if (model.durationMs > 0 && !model.live) "Ends at " + env.timeAt(System.currentTimeMillis() + left) else ""
+            Box(Modifier.fillMaxWidth().padding(top = 28.dp, end = 28.dp), contentAlignment = Alignment.TopEnd) {
+                Row(Modifier.height(30.dp).glass(RoundedCornerShape(50)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PText(env.clock(), 13.sp, FontWeight.SemiBold, ink)
+                    if (ends.isNotEmpty()) PText(ends, 13.sp, FontWeight.SemiBold, glassSoftText(), Modifier.padding(start = 7.dp))
+                }
             }
         }
         // the glass: full with the row open, short for the bar alone (the same foot)
@@ -586,5 +602,84 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.chapterMarks(chapte
     val w = 4.dp.toPx()
     for (f in Chapters.marks(chapters, durationMs)) {
         drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(size.width * f - w / 2, 0f), size = Size(w, size.height))
+    }
+}
+
+/** The skin's DSGInkSoft: the soft words on glass (dark at 60 % on Light's pale glass, else white at 70 %). */
+@Composable
+private fun glassSoftText(): Color = if (LocalLook.current.glassLook == GlassLook.LIGHT) Color(0x99161923) else Color(0xB3FFFFFF)
+
+/** The left shade (the skin's scrim_left.png, 1200 px wide: black 92 % at the edge, 53 % at 56 %, none at its end). */
+private val PausedScrim = Brush.horizontalGradient(
+    0f to Color.Black.copy(alpha = 0.92f), 0.5625f to Color.Black.copy(alpha = 0.53f), 0.98f to Color.Transparent,
+    endX = 1200f,
+)
+
+/**
+ * The paused screen (gen_player.seek_bar, both layouts; 1080p px / 2): the picture dimmed by half and shaded from the
+ * left, the title's logo (or its name), then "S1 E3 · The episode", the year, genres and length, the synopsis, and
+ * (0.99.120, his "I kinda like the ends at time where it was below the synopsis when paused") "Ends at" on a glass
+ * pill under it in the soft ink; on the glass panel not while its controls are up (their capsule has it). The glass
+ * panel's capsule top right then holds the time and the weather (0.99.120: "the actual clock on the top right capsule
+ * should just show you the current time and weather"), or the time alone with no weather.
+ */
+@Composable
+private fun PausedScreen(model: PlayerModel, item: PlayItem, weather: Weather?, fahrenheit: Boolean) {
+    val env = LocalEnv.current
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0x80 / 255f)))
+        Box(Modifier.size(600.dp, 540.dp).drawBehind { drawRect(PausedScrim, size = Size(size.width, size.height)) })
+        val logo = rememberPicture(item.title.logo.takeIf { it.isNotEmpty() && !item.live }, 640)
+        if (logo != null) {
+            Canvas(Modifier.offset(x = 48.dp, y = 125.dp).size(320.dp, 90.dp)) { drawLogo(logo, size) }
+        } else {
+            Box(Modifier.offset(x = 48.dp, y = 135.dp).size(500.dp, 80.dp), contentAlignment = Alignment.BottomStart) {
+                PText(item.heading, 48.sp, FontWeight.Bold, Color.White, shadow = true)
+            }
+        }
+        Column(Modifier.offset(x = 48.dp, y = 228.dp).width(460.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (item.isEpisode) {
+                PText(item.line, 15.5.sp, FontWeight.SemiBold, Color.White, Modifier.height(20.dp))
+            }
+            val length = if (model.durationMs > 0 && !model.live) {
+                val m = model.durationMs / 60_000
+                "%d:%02d".format(m / 60, m % 60)
+            } else ""
+            val meta = listOf(item.title.year?.toString().orEmpty(), item.title.genres.joinToString(" / "), length)
+                .filter { it.isNotEmpty() }.joinToString("  ·  ")
+            if (meta.isNotEmpty()) PText(meta, 11.sp, FontWeight.Medium, Color(0xB3FFFFFF), Modifier.height(16.dp))
+            if (item.plot.isNotEmpty()) {
+                PText(item.plot, 11.5.sp, FontWeight.Normal, Color(0xE6FFFFFF), Modifier.width(440.dp).heightIn(min = 15.dp, max = 102.dp), maxLines = 6, lineHeight = 16.5.sp)
+            }
+            AnimatedVisibility(model.durationMs > 0 && !model.live && (!model.panel || !model.buttonsOpen), enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+                val left = (model.durationMs - model.positionMs).coerceAtLeast(0)
+                Box(Modifier.padding(top = 2.dp, bottom = 2.dp).size(135.dp, 25.dp).glass(RoundedCornerShape(12.5.dp)), contentAlignment = Alignment.Center) {
+                    PText("Ends at " + env.timeAt(System.currentTimeMillis() + left), 13.5.sp, FontWeight.SemiBold, glassSoftText())
+                }
+            }
+        }
+        // the glass panel's capsule, paused with its controls down: the time and the weather (gen_player.weather_pill)
+        AnimatedVisibility(model.panel && !model.buttonsOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            var time by remember { mutableStateOf(env.clock()) }
+            LaunchedEffect(Unit) {
+                while (true) {
+                    time = env.clock()
+                    delay(5_000)
+                }
+            }
+            val ink = glassText()
+            Box(Modifier.fillMaxWidth().padding(top = 28.dp, end = 28.dp), contentAlignment = Alignment.TopEnd) {
+                Row(Modifier.height(30.dp).glass(RoundedCornerShape(50)).padding(start = 13.dp, end = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PText(time, 13.5.sp, FontWeight.Medium, ink)
+                    if (weather != null) {
+                        Spacer(Modifier.width(6.dp))
+                        WeatherGlyph(weather.kind, weather.isDay, 18.dp, ink)
+                        PText(WeatherWords.degrees(weather.tempC, fahrenheit), 13.5.sp, FontWeight.Medium, ink, Modifier.padding(start = 3.dp).widthIn(min = 28.dp), align = TextAlign.Center)
+                    } else {
+                        Spacer(Modifier.width(4.dp))
+                    }
+                }
+            }
+        }
     }
 }

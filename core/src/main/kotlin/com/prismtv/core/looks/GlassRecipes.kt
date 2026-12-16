@@ -173,10 +173,30 @@ object GlassRecipes {
     fun edge(look: GlassLook): Int = EDGE.getValue(look)
 }
 
-/** One cell of the long-press menu's table: its glass, words, and focused row. Colours 0xAARRGGBB. */
-data class MenuCell(val glass: Tint, val ink: Int, val focus: Long, val focusInk: Long) {
+/**
+ * One cell of the long-press menu's table: its glass, words, and focused row (colours 0xAARRGGBB); the table's [row]
+ * (the appearance whose words go on it: the side bar takes that appearance's text colours, looks.py bar_variables) and
+ * whether it is the [clear] column.
+ */
+data class MenuCell(
+    val glass: Tint, val ink: Int, val focus: Long, val focusInk: Long,
+    val row: Appearance = Appearance.DARK, val clear: Boolean = false,
+) {
     /** Dark words on pale glass. */
     val darkInk: Boolean get() = ink == 0x111114
+
+    /**
+     * The menu's glass over a picture whose mean brightness (0..255, Rec. 601 luma, as Pillow's "L") under it is
+     * [under] (menus.glaze): the picture dimmed by [MenuGlass.DIM], the cell's tint over it, and with white words on
+     * Clear glass, everything dimmed evenly so its mean is at most [MenuGlass.WHITE_INK_MOST] (readable_under_white).
+     * Returns that last dimming, 0..1 (0: none).
+     */
+    fun readableDim(under: Float): Float {
+        if (darkInk || !clear || under <= 0f) return 0f
+        val tint = MenuGlass.luma(glass.rgb)
+        val mean = under * (1f - MenuGlass.DIM) * (1f - glass.alpha) + tint * glass.alpha
+        return if (mean <= MenuGlass.WHITE_INK_MOST) 0f else 1f - MenuGlass.WHITE_INK_MOST / mean
+    }
 }
 
 /**
@@ -216,11 +236,31 @@ object MenuGlass {
      */
     const val FLAT_LIFT = 0.6f
 
+    /** DialogContextMenu.xml: the screen dims 38 % under the menu (0x61), and its glass sees the screen so (menus.DIM). */
+    const val DIM = 0x61 / 255f
+
+    /**
+     * Dark words need pale glass: over a blurred picture white glass under dark words is never less than Light
+     * Liquid's 62 % (menus.DARK_INK_GLASS: Clear's white at 42 % over a dimmed picture was a mid grey).
+     */
+    const val DARK_INK_GLASS = 0.62f
+
+    /**
+     * (0.99.113) White words need the glass at most this bright where they stand (menus.WHITE_INK_MOST: the mean, 0..255;
+     * about 6:1 for white words against it).
+     */
+    const val WHITE_INK_MOST = 96f
+
+    /** Rec. 601 luma of 0xRRGGBB, 0..255 (Pillow's "L"). */
+    fun luma(rgb: Int): Float = ((rgb shr 16 and 0xFF) * 299 + (rgb shr 8 and 0xFF) * 587 + (rgb and 0xFF) * 114) / 1000f
+
     fun cell(row: Appearance, column: Column, blurredUnder: Boolean = true): MenuCell {
         val (rgb, alpha, ink) = TABLE.getValue(row to column)
-        val a = if (blurredUnder) alpha else 1f - (1f - alpha) * FLAT_LIFT
+        val a = if (blurredUnder) {
+            if (ink == 0x111114) maxOf(alpha, DARK_INK_GLASS) else alpha
+        } else 1f - (1f - alpha) * FLAT_LIFT
         // dark words on white glass take Light's darkened focused row: a white one would not show
         val (focus, focusInk) = FOCUS.getValue(if (ink == 0x111114) Appearance.LIGHT else row)
-        return MenuCell(Tint(rgb, a), ink, focus, focusInk)
+        return MenuCell(Tint(rgb, a), ink, focus, focusInk, row, column == Column.CLEAR)
     }
 }

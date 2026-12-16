@@ -33,7 +33,8 @@ enum class PlayerButton(val label: String) {
 
     /**
      * (the add-on's 0.99.116, Trung: "Episode panel too in playing shows") While an episode plays: the show's seasons
-     * side bar over the video, on the episode playing; a pick plays that episode.
+     * side bar over the video, on the episode playing; a pick plays that episode. (0.99.120) For a film whose file has
+     * chapters: its chapters ("Chapters"); an episode's bar then has Episodes and Chapters pills.
      */
     EPISODES("Episodes"),
     STREAMS("Streams"),
@@ -287,7 +288,12 @@ class PlayerModel(
                 // a live channel: its streams were tried in turn as it opened
                 PlayerButton.STREAMS -> item?.tracked == true
                 // an episode of a show of Prism TV's (a server's file, a live channel or a trailer: none)
-                PlayerButton.EPISODES -> episodesBar != null && item?.tracked == true && item?.isEpisode == true && (item?.title?.tmdb ?: 0) > 0
+                // (0.99.120) or any other video whose file has two chapters or more (a trailer or a channel: never):
+                // its chapters
+                PlayerButton.EPISODES -> episodesBar != null && (
+                    (item?.tracked == true && item?.isEpisode == true && (item?.title?.tmdb ?: 0) > 0) ||
+                        (!isTrailer && !isLive && Chapters.listed(chapters))
+                    )
                 PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
                 else -> true
             }
@@ -308,6 +314,7 @@ class PlayerModel(
                     else -> b.label
                 }
                 PlayerButton.PARTY -> party()?.let { "Watch Party  ·  $it" } ?: "Start a Watch Party"
+                PlayerButton.EPISODES -> if (item?.isEpisode == true) "Episodes" else "Chapters"
                 null -> ""
                 else -> b.label
             }
@@ -637,6 +644,15 @@ class PlayerModel(
     }
 
     /** What a trailer plays is nobody's business: no party, no account, no kept place. */
+    /**
+     * (the skin's seek bar window) Paused, not waiting for the video: the paused screen shows (the picture dimmed, the
+     * title, its synopsis and when it ends).
+     */
+    val paused: Boolean get() = item != null && started && !playing && !buffering && status.isEmpty()
+
+    /** A live channel plays (no "Ends at"). */
+    val live: Boolean get() = isLive
+
     private val isTrailer: Boolean get() = item?.trailer == true
 
     /** A live channel: nothing kept, nobody told. */
@@ -917,19 +933,32 @@ class PlayerModel(
         }
     }
 
-    /** The seasons side bar over the video, on the episode playing (its show's seasons are fetched first). */
+    /**
+     * The seasons side bar over the video, on the episode playing (its show's seasons are fetched first); (0.99.120)
+     * with the file's chapters as a second pill, or a film's chapters alone (actions.episodes).
+     */
     private fun openEpisodes() {
         val p = item ?: return
         val bar = episodesBar ?: return
+        val e0 = engine()
+        val rows = Chapters.rows(chapters, e0?.chapterNames.orEmpty(), durationMs, e0?.positionMs ?: positionMs)
+        val seek = { ms: Long -> seekTo(engine(), ms) }
+        fun film() {
+            controlsUntil = 0L
+            buttonsOpen = false
+            val sub = listOf(p.title.year?.toString().orEmpty(), "${rows.size} chapters").filter { it.isNotEmpty() }.joinToString("  ·  ")
+            bar.openChapters(p.title, sub, rows, p.title.fanart.ifEmpty { p.title.landscape }, seek)
+        }
+        if (!p.tracked || !p.isEpisode || p.title.tmdb <= 0) {
+            if (rows.isEmpty()) say("This video has no chapters.") else film()
+            return
+        }
         worker.launch {
             val found = runCatching { showOf(p) }.getOrNull()
             if (item !== p) return@launch
-            val (show, marks, next) = found ?: run {
-                say("This show’s seasons couldn’t be found.")
-                return@launch
-            }
-            if (show.seasonList.isEmpty()) {
-                say("This show’s seasons couldn’t be found.")
+            val (show, marks, next) = found?.takeIf { it.first.seasonList.isNotEmpty() } ?: run {
+                // the seasons could not be read: the file's chapters alone, if it has any
+                if (rows.isNotEmpty()) film() else say("This show’s seasons couldn’t be found.")
                 return@launch
             }
             val now = (p.season ?: 1) to (p.episode ?: 1)
@@ -938,11 +967,12 @@ class PlayerModel(
             buttonsOpen = false
             bar.openFor(
                 show, p.season, marks = marks, playing = now, upNext = next, spoilers = setting("spoilers").ifEmpty { "show" },
-                episodesOnly = true,
+                episodesOnly = true, chapters = rows, chapterPicture = p.still.ifEmpty { p.title.landscape }.ifEmpty { p.title.fanart },
+                pickChapter = seek,
             ) { n, e ->
                 if (e == null || (n to (e.episode ?: 0)) == now) return@openFor
                 stopAndClose(keepPlace = true, leave = false)
-                playPicked(PlayItem(p.title, n, e.episode ?: 1, e.title, e.still))
+                playPicked(PlayItem(p.title, n, e.episode ?: 1, e.title, e.still, episodePlot = e.plot))
             }
         }
     }

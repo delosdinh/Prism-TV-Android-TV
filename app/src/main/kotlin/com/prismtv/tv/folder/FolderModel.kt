@@ -13,6 +13,7 @@ import com.prismtv.core.browse.Title
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
@@ -119,7 +120,7 @@ class FolderModel(
             to > first + full - 1 -> (to - full + 1).coerceAtLeast(0)
             else -> first
         }
-        if (to >= shown.size - 6) wanted++
+        if (to >= shown.size - AHEAD) wanted++
         return shown[to]
     }
 
@@ -146,6 +147,7 @@ class FolderModel(
         served = -1
         tabAt = 0
         onTabs = true
+        logoAsked.clear()
         titles.clear()
         pages.clear()
         ended.clear()
@@ -218,6 +220,32 @@ class FolderModel(
         titles[tab] = (have + got).distinctBy { it.key }
     }
 
+    /**
+     * (the add-on's 0.99.120, Trung of a collection's page: "why is there only text instead of the artwork? Pretty
+     * artwork are available for these titles") Pages bring logos for their first cards only, so further along the row
+     * a title stood as text: the cards round the focus are looked up as it moves, each once, [LOGO_BEHIND] behind and
+     * [LOGO_AHEAD] ahead, the focused one and those beside it first (the screen asks after each move).
+     */
+    suspend fun logosNear() {
+        val t = tile ?: return
+        if (t.kind == Kind.PERSON || tabs.getOrNull(tabAt)?.people == true) return
+        val list = shown
+        val pos = if (onTabs) 0 else at
+        val want = list.subList((pos - LOGO_BEHIND).coerceAtLeast(0), (pos + LOGO_AHEAD + 1).coerceAtMost(list.size))
+            .filter { it.logo.isEmpty() && it.tmdb > 0 && (it.kind == Kind.MOVIE || it.kind == Kind.TV) && logoAsked.add(it.key) }
+            .sortedBy { kotlin.math.abs(list.indexOf(it) - pos) > 1 }
+        if (want.isEmpty()) return
+        val tab = tabAt
+        // not cancelled by the next move: each card is asked for once
+        withContext(NonCancellable) {
+            val got = withContext(Dispatchers.IO) { runCatching { feed().logos(want) }.getOrNull() } ?: return@withContext
+            if (tile != t) return@withContext
+            val found = got.filter { it.logo.isNotEmpty() }.associateBy { it.key }
+            if (found.isNotEmpty()) titles[tab] = titles[tab].orEmpty().map { found[it.key] ?: it }
+        }
+    }
+    private val logoAsked = HashSet<String>()
+
     fun onKey(k: Nav): Boolean {
         if (onView) {
             when (k) {
@@ -277,7 +305,7 @@ class FolderModel(
                         to > first + full - 1 -> (to - full + 1).coerceAtLeast(0)
                         else -> first
                     }
-                    if (to >= shown.size - 6) wanted++
+                    if (to >= shown.size - AHEAD) wanted++
                     motion.moved(way.toFloat(), 0f)
                 } else {
                     motion.bumped(way.toFloat(), 0f)
@@ -345,7 +373,7 @@ class FolderModel(
             else -> gridFirst
         }
         first = (to - full + 1).coerceAtLeast(0).coerceAtMost(to)
-        if (to >= shown.size - 2 * across) wanted++
+        if (to >= shown.size - GRID_AHEAD) wanted++
         motion.moved(dx, dy)
     }
 
@@ -386,6 +414,14 @@ class FolderModel(
     private val full: Int get() = if (peopleTab) PEOPLE_FULL else FULL
 
     companion object {
+        /** More titles are asked for this many cards before the row's end, or the grid's (windows.RowsWindow.AHEAD). */
+        const val AHEAD = 16
+        const val GRID_AHEAD = 27
+
+        /** Logos looked up round the focus (windows.RowsWindow LOGO_BEHIND, LOGO_AHEAD). */
+        const val LOGO_BEHIND = 4
+        const val LOGO_AHEAD = 16
+
         /** Posters wholly on the screen (nine, Home's, 186 px apart from 110 px); people (eight, 230 px apart). */
         const val FULL = 9
         const val PEOPLE_FULL = 8

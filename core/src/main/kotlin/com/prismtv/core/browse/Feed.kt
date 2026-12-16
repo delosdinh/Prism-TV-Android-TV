@@ -50,6 +50,9 @@ interface Feed {
 
     /** A collection folder's tabs and the collection's name ([folder] then takes the tab's number as its sort); null when it is gone. */
     suspend fun folderTabs(f: Folder): Pair<List<String>, String>? = null
+
+    /** [items] with their title logos looked up (TMDb's, kept a month): the browse page's cards round its focus. */
+    suspend fun logos(items: List<Title>): List<Title> = items
 }
 
 /** Lists taken in turn (films and shows side by side), each title once. */
@@ -116,6 +119,8 @@ class TmdbFeed(
         if (f.target == SourceRows.FOLDER) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { sources?.folderTabs(f.id) } else null
 
     override suspend fun person(p: Title): PersonPage? = if (p.tmdb > 0) browse.person(p.tmdb) else null
+
+    override suspend fun logos(items: List<Title>): List<Title> = browse.addLogos(items, items.size)
 
     override suspend fun search(text: String): Found {
         if (text.isBlank()) return Found.NONE

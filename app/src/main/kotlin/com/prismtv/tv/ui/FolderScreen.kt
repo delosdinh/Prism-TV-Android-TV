@@ -58,6 +58,7 @@ import com.prismtv.design.motion.growSpec
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.tv.folder.FolderModel
 import com.prismtv.tv.pictures.rememberPicture
+import kotlinx.coroutines.delay
 
 /**
  * A browse page (the skin's prismtv-rows.xml): its name and line at the top left, the focused title's picture and words
@@ -68,6 +69,11 @@ fun FolderScreen(model: FolderModel) {
     val tile = model.tile ?: return
     val look = LocalLook.current
     LaunchedEffect(model.wanted) { model.fill() }
+    // the logos of the cards round the focus, looked up as it moves (0.99.120)
+    LaunchedEffect(model.tabAt, model.at, model.onTabs, model.shown.size) {
+        delay(120)
+        model.logosNear()
+    }
     val backdrop = rememberBackdrop(look.blurLevel)
     val wanted = rememberPicture(model.focused?.fanart, 1920)
     var picture by remember { mutableStateOf<ImageBitmap?>(null) }

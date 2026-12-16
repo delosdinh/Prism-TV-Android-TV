@@ -545,7 +545,9 @@ class ExoEngine(private val context: Context) : Engine {
             override fun onTracksChanged(tracks: Tracks) {
                 pickWanted(tracks)
                 subtitlesForAudio(tracks)
-                chapterStarts = chaptersOf(tracks)
+                val read = chaptersOf(tracks)
+                chapterTitles = read.map { it.second }
+                chapterStarts = read.map { it.first }
             }
             override fun onCues(cueGroup: CueGroup) {
                 subtitleView?.setCues(cueGroup.cues)
@@ -833,6 +835,7 @@ class ExoEngine(private val context: Context) : Engine {
         shapeTold = false
         aspect = 0f
         chapterStarts = emptyList()
+        chapterTitles = emptyList()
         subtitleView?.setCues(emptyList())
         wanted = null
         streamHeaders = headers
@@ -877,20 +880,28 @@ class ExoEngine(private val context: Context) : Engine {
 
     /** The chapters' starts (Media3 1.11 puts Matroska's and MP4's in each track's metadata), read as tracks change. */
     @Volatile private var chapterStarts: List<Long> = emptyList()
+    @Volatile private var chapterTitles: List<String> = emptyList()
 
     override val chapters: List<Long> get() = chapterStarts
+    override val chapterNames: List<String> get() = chapterTitles
 
-    /** Every track's chapters, once each, in order; hidden ones left out (not for a list of chapters, says Media3). */
-    private fun chaptersOf(tracks: Tracks): List<Long> {
-        val starts = sortedSetOf<Long>()
+    /**
+     * Every track's chapters, once each, in order, with their names (the first track's that has one; "" for none);
+     * hidden ones left out (not for a list of chapters, says Media3).
+     */
+    private fun chaptersOf(tracks: Tracks): List<Pair<Long, String>> {
+        val found = sortedMapOf<Long, String>()
         for (g in tracks.groups) for (i in 0 until g.length) {
             val m = g.getTrackFormat(i).metadata ?: continue
             for (k in 0 until m.length()) {
                 val e = m.get(k)
-                if (e is Chapter && !e.isHidden && e.startTimeMs != C.TIME_UNSET && e.startTimeMs >= 0) starts += e.startTimeMs
+                if (e is Chapter && !e.isHidden && e.startTimeMs != C.TIME_UNSET && e.startTimeMs >= 0) {
+                    val name = e.title?.value.orEmpty().trim()
+                    if (found[e.startTimeMs].isNullOrEmpty()) found[e.startTimeMs] = name
+                }
             }
         }
-        return starts.toList()
+        return found.map { it.key to it.value }
     }
 
     fun release() {

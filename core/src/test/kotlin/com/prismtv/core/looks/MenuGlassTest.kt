@@ -21,9 +21,28 @@ class MenuGlassTest {
     fun clearMenuInLightKeepsWhiteGlassWithDarkWords() {
         val cell = LookState(appearance = Appearance.LIGHT, menuColour = MenuColour.CLEAR).menuCell()
         assertEquals(0xFFFFFF, cell.glass.rgb)
-        assertEquals(0.42f, cell.glass.alpha, 0.001f)
+        // over a blurred picture white glass under dark words is never less than 62 % (menus.DARK_INK_GLASS)
+        assertEquals(0.62f, cell.glass.alpha, 0.001f)
         assertTrue(cell.darkInk)
         assertEquals(0x38000000L, cell.focus)     // black 22 % over the light glass
+        assertEquals(Appearance.LIGHT, cell.row)
+        assertTrue(cell.clear)
+        // the flat tint (over a film) keeps the table's 42 % lifted (looks.py menu_cell)
+        assertEquals(1f - 0.58f * 0.6f, MenuGlass.cell(Appearance.LIGHT, MenuGlass.Column.CLEAR, blurredUnder = false).glass.alpha, 0.001f)
+    }
+
+    @Test
+    fun clearGlassUnderWhiteWordsIsDimmedOnABrightPictureOnly() {
+        // menus.glaze + readable_under_white: picture x (1 - 0x61/255), then 8E8E96 at 40 %; mean above 96 dimmed to 96
+        val cell = LookState(appearance = Appearance.DARK, menuColour = MenuColour.CLEAR).menuCell()
+        assertEquals(0f, cell.readableDim(70f), 0.0001f)            // a dark film's picture: 70 -> 43 -> 83, left alone
+        val bright = 200f
+        val mean = bright * (1f - MenuGlass.DIM) * 0.6f + MenuGlass.luma(0x8E8E96) * 0.4f
+        assertEquals(1f - 96f / mean, cell.readableDim(bright), 0.0001f)
+        // dark words, or a cell that is not Clear: never
+        assertEquals(0f, LookState(appearance = Appearance.LIGHT, menuColour = MenuColour.CLEAR).menuCell().readableDim(250f), 0f)
+        assertEquals(0f, LookState(appearance = Appearance.DARK, menuColour = MenuColour.DARK).menuCell().readableDim(250f), 0f)
+        assertEquals(142.912f, MenuGlass.luma(0x8E8E96), 0.01f)
     }
 
     @Test

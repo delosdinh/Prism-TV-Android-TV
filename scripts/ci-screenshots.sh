@@ -372,6 +372,35 @@ for look in dark:dark light:light; do
   sleep 0.6
   shot "menu-card-${look##*:}"
 done
+# (the add-on's 0.99.121) the long-press menu and the show page's side bar on the Menu colour's own glass, in his look:
+# Dark with Menu colour Clear (white words; over a bright picture the glass is dimmed further until they read)
+fresh --es prism.sample on --es prism.set.appearance dark --es prism.set.menu_colour clear --es prism.action home
+again --es prism.keys down
+again --es prism.keys down,right
+sleep 1.5
+again --es prism.keys hold
+sleep 0.6
+shot "menu-card-clear"
+fresh --es prism.sample on --es prism.set.appearance dark --es prism.set.menu_colour clear --es prism.action home
+again --es prism.keys down,right,right,ok
+sleep 1.5
+again --es prism.keys up
+sleep 0.6
+again --es prism.keys ok
+sleep 0.6
+again --es prism.keys ok,down
+again --es prism.keys down,right
+sleep 1.5
+again --es prism.keys down,right
+sleep 1.5
+again --es prism.keys up
+sleep 1
+again --es prism.keys ok
+sleep 1.5
+shot "title-season-menu-clear"
+again --es prism.keys right
+sleep 1.2
+shot "title-season-episodes-clear"
 # Edit Home: Movies' rows in Dark and Light, a row picked up and moved, a row's options (OK held)
 for look in dark:dark light:light; do
   fresh --es prism.set.appearance "${look%%:*}" --es prism.action edit_home --es prism.tab movies --es prism.keys down
@@ -671,6 +700,15 @@ shot "player-chapters"
 again --es prism.keys ok
 sleep 1
 shot "player-chapters-previous"
+# (the add-on's 0.99.120) a film's Chapters button (the Episodes button's place) and its side bar: the chapters with
+# the title's picture and each one's number, "Chapter 3 · 0:10" over its name, the one that plays in green
+again --es prism.keys left
+sleep 0.5
+shot "player-chapters-button"
+again --es prism.keys ok
+sleep 1.2
+shot "player-chapters-bar"
+again --es prism.keys back
 # Settings › Playback › Network: a 23 MB made-up video over HTTP from the runner (the emulator reaches it at 10.0.2.2),
 # each connection held to about 2 MB/s as a debrid server might: three connections at once, and the disk cache filling
 NET_FILE="net-media/net-test.mkv"
@@ -773,6 +811,20 @@ shot "player-upnext"
 player --es prism.set.appearance light --es prism.at 600
 again --es prism.keys up
 shot "player-buttons-light"
+# paused (gen_player.seek_bar): the picture dimmed, the title, the episode's synopsis and "Ends at" under it in the soft
+# ink; on the glass panel the capsule holds the time and the weather, and with the row open the time and "Ends at"
+# (the add-on's 0.99.120)
+player --es prism.at 600
+again --es prism.keys play_pause
+sleep 2
+shot "player-paused"
+player --es prism.set.osd_layout panel --es prism.at 600
+again --es prism.keys play_pause
+sleep 2
+shot "player-paused-panel"
+again --es prism.keys up
+sleep 0.6
+shot "player-paused-panel-row"
 # the glass panel layout (Settings › Playback › Player controls): the bar alone, then the row open
 player --es prism.set.osd_layout panel --es prism.at 600
 shot "player-panel-bar"

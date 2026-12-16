@@ -673,13 +673,13 @@ class TitleModel(
         val s = aim?.season ?: t.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
         val n = aim?.episode ?: 1
         val ep = episodes.firstOrNull { it.season == s && it.episode == n }
-        play(PlayItem(t, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = aim?.percent ?: 0.0), list)
+        play(PlayItem(t, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), episodePlot = ep?.plot.orEmpty(), resumePercent = aim?.percent ?: 0.0), list)
     }
 
     private fun playEpisode() {
         val t = title ?: return
         val ep = episodes.getOrNull(at(TitlePart.EPISODES)) ?: return
-        play(PlayItem(t, ep.season ?: season, ep.episode ?: 1, ep.title, ep.still), false)
+        play(PlayItem(t, ep.season ?: season, ep.episode ?: 1, ep.title, ep.still, episodePlot = ep.plot), false)
     }
 
     private fun back() {

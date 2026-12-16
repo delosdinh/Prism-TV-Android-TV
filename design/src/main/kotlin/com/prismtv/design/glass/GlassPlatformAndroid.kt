@@ -1,9 +1,12 @@
 package com.prismtv.design.glass
 
+import android.graphics.Bitmap
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RenderEffect
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asComposeRenderEffect
 
 /** What this box can draw: live blur from Android 12, the lens shader from Android 13. */
@@ -14,6 +17,19 @@ object GlassPlatform {
     /** The Liquid Glass lens for a surface of this size, or null where the box has no runtime shaders. */
     fun lensEffect(width: Float, height: Float, margin: Float, radius: Float, bevel: Float, strength: Float, dark: Boolean): RenderEffect? =
         if (lensShader) LensShader.effect(width, height, margin, radius, bevel, strength, dark) else null
+
+    /**
+     * The pixels (0xAARRGGBB) of a copy of a layer ([androidx.compose.ui.graphics.layer.GraphicsLayer.toImageBitmap]):
+     * from Android 9 that copy is a hardware bitmap, which cannot be read until copied to memory. Null when it fails.
+     */
+    fun pixels(image: ImageBitmap): IntArray? = runCatching {
+        val bitmap = image.asAndroidBitmap()
+        val readable = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+        val out = IntArray(readable.width * readable.height)
+        readable.getPixels(out, 0, readable.width, 0, 0, readable.width, readable.height)
+        if (readable !== bitmap) readable.recycle()
+        out
+    }.getOrNull()
 }
 
 /**

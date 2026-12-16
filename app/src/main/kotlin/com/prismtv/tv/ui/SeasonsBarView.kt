@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -76,6 +77,10 @@ private val ROW_W = 354.dp
 private val ROW_IN = 4.dp
 private val ROW_DOWN = 2.5.dp
 private val PIC = RoundedCornerShape(4.dp)
+// (0.99.120) the chapters' list: from the seasons' left to the episodes' right (SB_CW 1104 px), its rows as wide
+private val CHAPTERS_W = 560.dp
+private val CHAPTER_ROW_W = 552.dp
+private val TAB = RoundedCornerShape(50)
 
 /**
  * The seasons side bar (the add-on's prismtv-seasons.xml): the screen dims, the panel slides in 48 dp from the right
@@ -83,10 +88,13 @@ private val PIC = RoundedCornerShape(4.dp)
  * by side. The row in focus is the focus colour and a little larger; while the episodes have the focus, their season
  * stays bright at 70 % with dark words (0.99.117, his "Focus season should be bolder").
  *
- * [onPage]: over a show's page the panel is frosted glass that sees the page under it blurred, words and all, as the
- * long-press menu does (0.99.119, his "With the information page version, possible to follow the context menu blurring of what's
- * behind it?"); over the video (the player's Episodes button) it is the flat panel, as Kodi has it, filled [fill] (Kodi's
- * film fill: 95 %, 98 % over HDR and Dolby Vision video).
+ * [onPage]: over a show's page the panel stands on the long-press menu's own glass, which sees the page under it
+ * blurred, words and all (0.99.119, his "With the information page version, possible to follow the context menu
+ * blurring of what's behind it?"; 0.99.121, his "are you sure it's doing the same blur or background effects as the
+ * context menu?"): the Menu colour's tint and the menu's dimming ([rememberMenuGlass]), the screen round it dimmed as
+ * under the menu (38 %), its words in the text colours of the menu's row (the bright rows keep theirs). Over the video
+ * (the player's Episodes button) it is the flat panel, as Kodi has it, filled [fill] (Kodi's film fill: 95 %, 98 % over
+ * HDR and Dolby Vision video), in the System colour.
  */
 @Composable
 fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false, fill: Float = FILM_FILL) {
@@ -100,7 +108,7 @@ fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false, fill: Float = FILM_
     }
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(bar.open, enter = fadeIn(tween(260, easing = CubicOut)), exit = fadeOut(tween(180, easing = CubicIn))) {
-            Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black.copy(alpha = p.dim)) }
+            Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black.copy(alpha = if (onPage) MENU_SCREEN_DIM else p.dim)) }
         }
         AnimatedVisibility(
             bar.open,
@@ -115,19 +123,28 @@ fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false, fill: Float = FILM_
 
 @Composable
 private fun Panel(bar: SeasonsBar, onPage: Boolean, fill: Float) {
-    val p = LocalPalette.current
     val show = bar.show ?: return
+    val menu = if (onPage) rememberMenuGlass() else null
+    // on the menu's glass the words take its row's colours (looks.py PTBarInk, PTBarInk2), else the System colour's
+    val page = LocalPalette.current
+    val p = if (menu != null) page.copy(text = menu.text, textSecondary = menu.text2) else page
+    CompositionLocalProvider(LocalPalette provides p) { PanelBody(bar, show, menu, fill) }
+}
+
+@Composable
+private fun PanelBody(bar: SeasonsBar, show: com.prismtv.core.browse.Title, menu: MenuGlassLook?, fill: Float) {
+    val p = LocalPalette.current
     Box(
         Modifier
             .size(592.dp, 492.dp)
             .then(
-                // frosted, flat: Kodi's side bar glass is the page's piece blurred, with no lens (a lens's rim, drawn
-                // larger, smeared the page's season pill over the show's line on Android 11: CI, 15 Dec 2026); it sees
-                // the page dimmed as the screen round it is (popglass.glass_colour: the dimming and the tint as one)
-                if (onPage) {
-                    Modifier.glass(
+                // flat: Kodi's side bar glass is the page's piece blurred and glazed as the menu's (menus.bar_piece), with
+                // no lens (a lens's rim, drawn larger, smeared the page's season pill over the show's line on Android 11:
+                // CI, 15 Dec 2026); only the panel's shape and rim over it
+                if (menu != null) {
+                    Modifier.then(menu.place).glass(
                         BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true,
-                        veil = Color.Black.copy(alpha = p.dim),
+                        tint = menu.tint, veil = menu.veil,
                     )
                 } else {
                     Modifier
@@ -137,9 +154,23 @@ private fun Panel(bar: SeasonsBar, onPage: Boolean, fill: Float) {
             ),
     ) {
         // the skin's labels, each centred in its height: the show (48, 36, 48 px high), its count (86, 32 high), the
-        // two lists' headings (124, 30 high)
-        Line(show.title, 24.dp, 30.dp, 544.dp, 15.5.sp, p.text, weight = FontWeight.SemiBold)
-        Line(bar.sub, 24.dp, 51.dp, 544.dp, 12.sp, p.textSecondary)
+        // two lists' headings (124, 30 high); short of the pills while they are there (0.99.120)
+        val head = if (bar.tabs) 340.dp else 544.dp
+        Line(show.title, 24.dp, 30.dp, head, 15.5.sp, p.text, weight = FontWeight.SemiBold)
+        Line(bar.sub, 24.dp, 51.dp, head, 12.sp, p.textSecondary)
+        if (bar.tabs) {
+            // Episodes / Chapters: the Settings pages' pills at the panel's top right (gen_dialogs SB_TAB_*: 200 x 70 px)
+            TabPill("Episodes", 376.dp, chosen = !bar.chapterMode, focused = bar.onTabs && !bar.chapterMode)
+            TabPill("Chapters", 476.dp, chosen = bar.chapterMode, focused = bar.onTabs && bar.chapterMode)
+        }
+        if (bar.chapterMode) {
+            // (0.99.120) the chapters: one list the width of both columns, the one that plays in focus
+            Line(bar.chaptersTitle, 30.dp, 69.5.dp, 540.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
+            Column(bar.chapters.size, bar.chapterAt, EPISODE_STEP, Modifier.offset(SEASONS_X, 81.dp).size(CHAPTERS_W, LIST_H)) { i ->
+                ChapterRowView(bar.chapters[i], i + 1, bar.chapterPicture, focused = !bar.onTabs && i == bar.chapterAt)
+            }
+            return@Box
+        }
         Line("SEASONS", 30.dp, 69.5.dp, 180.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
         Line(bar.episodesTitle, 228.dp, 69.5.dp, 354.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
         // the seasons
@@ -148,7 +179,7 @@ private fun Panel(bar: SeasonsBar, onPage: Boolean, fill: Float) {
         Column(bar.seasons.size, bar.seasonAt, seasonStep, Modifier.offset(SEASONS_X, 81.dp).size(SEASONS_W, LIST_H)) { i ->
             val s = bar.seasons[i]
             val chosen = i == bar.seasonAt
-            SeasonRow(bar.seasonName(s), bar.seasonOwn(s), bar.seasonCount(s), three, seasonStep, focused = chosen && !bar.onEpisodes, marked = chosen && bar.onEpisodes)
+            SeasonRow(bar.seasonName(s), bar.seasonOwn(s), bar.seasonCount(s), three, seasonStep, focused = chosen && !bar.onEpisodes && !bar.onTabs, marked = chosen && (bar.onEpisodes || bar.onTabs))
         }
         // the episodes of the season shown
         if (bar.episodes.isNotEmpty()) {
@@ -156,7 +187,7 @@ private fun Panel(bar: SeasonsBar, onPage: Boolean, fill: Float) {
                 val e = bar.episodes[i]
                 EpisodeRow(
                     bar.picture(e), bar.blurred(e), bar.progress(e), bar.episodeTop(e), bar.episodeName(e), bar.episodeLine(e),
-                    focused = bar.onEpisodes && i == bar.episodeAt, playing = bar.isPlaying(e), watched = bar.isWatched(e),
+                    focused = bar.onEpisodes && !bar.onTabs && i == bar.episodeAt, playing = bar.isPlaying(e), watched = bar.isWatched(e),
                 )
             }
         } else if (bar.note.isNotEmpty()) {
@@ -278,5 +309,70 @@ private fun EpisodeRow(
         Line(name, 110.5.dp, 32.5.dp, 209.5.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal)
         Line(line, 110.5.dp, 47.5.dp, 209.5.dp, 12.sp, if (playing) green else second)
         if (watched) PIcon(Icons.Rounded.Check, if (focused) INK else p.textSecondary, 18.dp, Modifier.offset(326.dp, 23.5.dp).height(18.dp))
+    }
+}
+
+/**
+ * (0.99.120) Episodes or Chapters at the side bar's top right (gen_dialogs.seasons_bar: the Settings pages' pills,
+ * 200 x 70 px, pt_small): the one shown rests on glass, the focused one is the bright pill with dark words.
+ */
+@Composable
+private fun TabPill(words: String, x: Dp, chosen: Boolean, focused: Boolean) {
+    val p = LocalPalette.current
+    val grow by animateFloatAsState(if (focused) 1.05f else 1f, tween(180, easing = CubicOut), label = "barTab")
+    Box(Modifier.offset(x, 14.dp).size(100.dp, 35.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(92.dp, 27.dp).graphicsLayer { scaleX = grow; scaleY = grow }
+                .then(
+                    when {
+                        focused -> Modifier.clip(TAB).background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)))
+                        chosen -> Modifier.glass(TAB, role = GlassRole.CONTROL, material = MaterialDesign.FROSTED)
+                        else -> Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            PText(words, 13.5.sp, FontWeight.Medium, if (focused) INK else p.text.copy(alpha = 0.85f), align = TextAlign.Center)
+        }
+    }
+}
+
+/**
+ * (0.99.120) A chapter's row, an episode row's shape the width of both columns: the title's picture dimmed with the
+ * chapter's number over it (Kodi takes no frame from a link, prismtv/chapters.py), the bar of how far into it the
+ * video is on the one that plays; "Chapter 3 · 24:10" over its name (scrolling while in focus), under that how long it
+ * is or "Playing now · 6 min left" in green.
+ */
+@Composable
+private fun ChapterRowView(row: com.prismtv.core.play.ChapterRow, number: Int, url: String, focused: Boolean) {
+    val p = LocalPalette.current
+    val grow by animateFloatAsState(if (focused) 1.035f else 1f, tween(180, easing = CubicOut), label = "barChapter")
+    val green = if (focused || p.appearance == com.prismtv.core.looks.Appearance.LIGHT) Color(0xFF248A3D) else Color(0xFF30D158)
+    val second = if (focused) Color(0xFF6E6E73) else p.textSecondary
+    val picture = rememberPicture(url.ifEmpty { null }, 300)
+    Box(Modifier.size(CHAPTERS_W, EPISODE_STEP).graphicsLayer { scaleX = grow; scaleY = grow }) {
+        Box(
+            Modifier.offset(ROW_IN, ROW_DOWN).size(CHAPTER_ROW_W, 60.dp).background(
+                if (focused) Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)) else Brush.verticalGradient(listOf(p.rowIdle, p.rowIdle)),
+                BarRow,
+            ),
+        )
+        Box(Modifier.offset(8.dp, 6.5.dp).size(92.5.dp, 52.dp).clip(PIC).background(Color(0x1F808080))) {
+            if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, size) }
+            Box(Modifier.fillMaxSize().background(Color(0x73000000)))
+        }
+        Box(Modifier.offset(8.dp, 4.5.dp).size(92.5.dp, 52.dp), contentAlignment = Alignment.Center) {
+            PText("$number", 23.sp, FontWeight.Bold, Color(0xFFFEFEFE), shadow = true)
+        }
+        row.progress?.let { done ->
+            Canvas(Modifier.offset(12.dp, 52.5.dp).size(84.5.dp, 2.dp)) {
+                val r = CornerRadius(size.height / 2)
+                drawRoundRect(Color.White.copy(alpha = 0x55 / 255f), cornerRadius = r)
+                drawRoundRect(Color.White, size = Size(size.width * done / 100f, size.height), cornerRadius = r)
+            }
+        }
+        Line(row.label2, 110.5.dp, 17.5.dp, 431.5.dp, 12.sp, second)
+        Line(row.label, 110.5.dp, 32.5.dp, 431.5.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal)
+        Line(row.info, 110.5.dp, 47.5.dp, 431.5.dp, 12.sp, if (row.playing) green else second)
     }
 }

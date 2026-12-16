@@ -38,4 +38,32 @@ class ChaptersTest {
         assertEquals(listOf(0.25f, 0.75f), Chapters.marks(listOf(0L, 500L, 1_500L, 2_000L), 2_000))
         assertEquals(emptyList<Float>(), Chapters.marks(starts, 0))
     }
+
+    @Test
+    fun `the side bar's rows say each chapter's name, start and length, and how far the one that plays has got`() {
+        // as prismtv/chapters.py rows: 0, 5:00, 25:00 of a 30-minute video, 7:30 in
+        val rows = Chapters.rows(listOf(0L, 300_000L, 1_500_000L), listOf("Chapter 01", "The Heist", ""), 1_800_000, 450_000)
+        assertEquals(listOf("Chapter 1", "The Heist", "Chapter 3"), rows.map { it.label })
+        assertEquals(listOf("0:00", "Chapter 2  ·  5:00", "25:00"), rows.map { it.label2 })
+        assertEquals(listOf("5 min", "Playing now  ·  18 min left", "5 min"), rows.map { it.info })
+        assertEquals(listOf(false, true, false), rows.map { it.playing })
+        assertEquals(12, rows[1].progress)          // 2:30 of 20:00
+        assertNull(rows[0].progress)
+        // the last half minute of a chapter: Playing now alone
+        assertEquals("Playing now", Chapters.rows(listOf(0L, 60_000L), emptyList(), 120_000, 100_000)[1].info)
+        // one chapter alone counts as none
+        assertEquals(emptyList<ChapterRow>(), Chapters.rows(listOf(0L), listOf("Intro"), 60_000, 0))
+    }
+
+    @Test
+    fun `a chapter's name that is only its number or its time is no name`() {
+        assertEquals("", Chapters.plainName("Chapter 03", 0))
+        assertEquals("", Chapters.plainName("Kapitel 3", 0))
+        assertEquals("", Chapters.plainName("7", 0))
+        assertEquals("", Chapters.plainName("00:24:10.000", 1_450_000))
+        assertEquals("", Chapters.plainName("24:10 opening", 1_450_000))
+        assertEquals("Opening credits", Chapters.plainName(" Opening credits ", 0))
+        assertEquals("1:02:03", Chapters.clock(3_723_000))
+        assertEquals("4:05", Chapters.clock(245_000))
+    }
 }

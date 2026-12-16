@@ -204,7 +204,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                 // the player above everything, outside the glass's picture-taking: the video's surface shows through a
                 // hole the app's drawing leaves, which a layer would fill (no fade on it for the same reason)
                 if (graph.screen == Screen.PLAYER || graph.partyOverPlayer) {
-                    PlayerScreen(graph.player)
+                    PlayerScreen(graph.player, weather = graph.weatherNow, fahrenheit = graph.fahrenheit)
                     // Watch Party's page opened from the player: over it, the video playing on underneath
                     if (graph.partyOverPlayer) PartyScreen(graph.party, home)
                     Notice(graph.notice, noticeShown)

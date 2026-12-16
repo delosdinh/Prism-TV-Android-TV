@@ -750,7 +750,7 @@ class AppGraph(
         livePreview.stop()
         val item = PlayItem(
             Title(Kind.TV, title = show.name, plot = ep.plot.ifEmpty { show.description }, poster = show.poster, fanart = show.art, landscape = show.art, logo = show.logo),
-            season = ep.season, episode = ep.episode, episodeName = ep.title, still = ep.thumb, untracked = true,
+            season = ep.season, episode = ep.episode, episodeName = ep.title, still = ep.thumb, untracked = true, episodePlot = ep.plot,
         )
         val ask = ++liveAsk
         playerFrom = Screen.LIVE
@@ -962,6 +962,7 @@ class AppGraph(
             PlayItem(
                 t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = ""),
                 season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = t.progress.toDouble(),
+                episodePlot = t.plot,
             )
         } else {
             PlayItem(t.copy(progress = 0, subtitle = ""), resumePercent = t.progress.toDouble())
@@ -1462,7 +1463,7 @@ class AppGraph(
             }
             val percent = aim?.takeIf { it.season == season && it.episode == episode }?.percent ?: 0.0
             leaving()
-            play(PlayItem(page, season, episode, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = percent), false)
+            play(PlayItem(page, season, episode, ep?.title.orEmpty(), ep?.still.orEmpty(), episodePlot = ep?.plot.orEmpty(), resumePercent = percent), false)
         }
     }
 
@@ -2037,7 +2038,7 @@ class AppGraph(
         }
         val resume = if (fromStart) 0.0 else t.progress.toDouble()
         val item = when (t.kind) {
-            Kind.EPISODE -> PlayItem(showOf(t), season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = resume, fromStart = fromStart)
+            Kind.EPISODE -> PlayItem(showOf(t), season = t.season, episode = t.episode, episodeName = t.title, still = t.still, episodePlot = t.plot, resumePercent = resume, fromStart = fromStart)
             Kind.MOVIE -> PlayItem(t.copy(progress = 0, subtitle = "", hide = null), resumePercent = resume, fromStart = fromStart)
             else -> return
         }
@@ -2077,7 +2078,7 @@ class AppGraph(
                 runCatching { feed().episodes(plain, s).firstOrNull { it.episode == n } }.getOrNull()
             }
             leaving()
-            play(PlayItem(plain, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = aim?.percent ?: 0.0), false)
+            play(PlayItem(plain, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), episodePlot = ep?.plot.orEmpty(), resumePercent = aim?.percent ?: 0.0), false)
         }
     }
 
@@ -2224,7 +2225,7 @@ class AppGraph(
                 else -> {
                     val ep = b.episodes(page, link.season ?: 1).firstOrNull { it.episode == link.episode }
                     leaving()
-                    play(PlayItem(page, link.season, link.episode, ep?.title.orEmpty(), ep?.still.orEmpty(), resumePercent = link.percent), list = false)
+                    play(PlayItem(page, link.season, link.episode, ep?.title.orEmpty(), ep?.still.orEmpty(), episodePlot = ep?.plot.orEmpty(), resumePercent = link.percent), list = false)
                 }
             }
         }
@@ -2497,7 +2498,7 @@ class AppGraph(
                 val ep = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { b.episodes(page, s) }.getOrNull()?.firstOrNull { it.episode == t.episode }
                 }
-                play(PlayItem(page, s, t.episode, ep?.title.orEmpty(), ep?.still.orEmpty()), list = false)
+                play(PlayItem(page, s, t.episode, ep?.title.orEmpty(), ep?.still.orEmpty(), episodePlot = ep?.plot.orEmpty()), list = false)
             }
         }
     }
@@ -2596,7 +2597,7 @@ class AppGraph(
         val today = java.time.LocalDate.now().toString()
         for ((s, n) in listOf(season to number + 1, season + 1 to 1)) {
             val ep = runCatching { b.episodes(p.title, s) }.getOrNull()?.firstOrNull { it.episode == n } ?: continue
-            if (ep.airDate.isNotEmpty() && ep.airDate.take(10) <= today) return PlayItem(p.title, s, n, ep.title, ep.still)
+            if (ep.airDate.isNotEmpty() && ep.airDate.take(10) <= today) return PlayItem(p.title, s, n, ep.title, ep.still, episodePlot = ep.plot)
         }
         return null
     }
@@ -2615,7 +2616,7 @@ class AppGraph(
         }
         val item = PlayItem(
             t.copy(progress = 0, subtitle = "", hide = null), season = t.season, episode = t.episode,
-            episodeName = ref.episodeName, still = t.landscape, fromStart = fromStart,
+            episodeName = ref.episodeName, still = t.landscape, fromStart = fromStart, episodePlot = t.plot,
         )
         val ask = ++serverAsk
         val from = if (screen == Screen.PLAYER) playerFrom else screen

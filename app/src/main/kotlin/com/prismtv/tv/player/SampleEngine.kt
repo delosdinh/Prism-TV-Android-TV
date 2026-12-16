@@ -84,7 +84,11 @@ class SampleEngine(private val atMs: Long) : Engine {
         const val LENGTH_MS = 2_700_000L
 
         /** The made-up episode the pictures show, and the one after it. */
-        val item = PlayItem(SampleFeed.title(1).copy(imdb = "tt0000001"), 1, 4, "The Long Night")
+        val item = PlayItem(
+            SampleFeed.title(1).copy(imdb = "tt0000001"), 1, 4, "The Long Night",
+            episodePlot = "A storm cuts the town off for a night. Old friends wait it out in the lighthouse, and one of them " +
+                "has not told the others why she came back.",
+        )
         val next = PlayItem(SampleFeed.title(1).copy(imdb = "tt0000001"), 1, 5, "First Light")
 
         /** A made-up intro (1:00 to 2:00) and credits (from 43:00). */

@@ -78,14 +78,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.MenuPlace
-import com.prismtv.core.looks.GlassLook
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.core.looks.MaterialDesign
 import com.prismtv.design.components.GlassButton
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.glass.glass
-import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.menu.PopMenuModel
 
@@ -98,15 +96,11 @@ import com.prismtv.tv.menu.PopMenuModel
 @Composable
 fun PopMenuView(model: PopMenuModel) {
     if (model.sheet) return ActionSheet(model)
-    val look = LocalLook.current.glassLook
-    val pale = look == GlassLook.LIGHT
-    val ink = if (pale) Color(0xFF111114) else Color.White
-    // the skin's PTMenuFocus: a soft pill (black 22 % on Light's pale glass, else white or the Balanced lilac at 18 %)
-    val focus = when (look) {
-        GlassLook.LIGHT -> Color(0x38000000)
-        GlassLook.BALANCED -> Color(0x2EE6E7FF)
-        else -> Color(0x2EFFFFFF)
-    }
+    // the Menu colour's glass (Settings › Appearance › Menu colour; looks.py MENU_TABLE), its words and its focused
+    // row: the skin's PTMenuFocus, a soft pill (black 22 % on pale glass, else white or the Balanced lilac at 18 %)
+    val menu = rememberMenuGlass()
+    val ink = menu.ink
+    val focus = menu.focus
     val rows = model.rows
     val shown = minOf(rows.size, MenuPlace.MOST_ROWS)
     val first = (model.at - shown + 1).coerceAtLeast(0).coerceAtMost((rows.size - shown).coerceAtLeast(0))
@@ -115,7 +109,7 @@ fun PopMenuView(model: PopMenuModel) {
     val wide = if (note.isNotEmpty()) NOTE_W else if (model.wide) LIST_W else MenuPlace.MENU_W
     val tall = MenuPlace.height(rows.size) + head
     val place = model.place
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f))) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = MENU_SCREEN_DIM))) {
         val x = place?.x ?: ((MenuPlace.SCREEN_W - wide) / 2)
         val y = when (place?.mode) {
             MenuPlace.Mode.BELOW -> place.y
@@ -130,7 +124,8 @@ fun PopMenuView(model: PopMenuModel) {
             Column(
                 Modifier
                     .width(wide.dp)
-                    .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true)
+                    .then(menu.place)
+                    .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true, tint = menu.tint, veil = menu.veil)
                     .padding(MenuPlace.PAD.dp),
             ) {
                 if (head > 0f) {

@@ -12,6 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.GraphicsContext
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -27,7 +29,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.LookState
@@ -77,6 +81,44 @@ class Backdrop internal constructor(
     internal fun release() {
         liquidSteps.release(context)
         frostedSteps.release(context)
+    }
+
+    /**
+     * The mean brightness (0..255, Rec. 601 luma, as Pillow's "L") of the page's picture inside [box] (pixels, in the
+     * page's picture from its [origin]), read from a copy [MEASURE] px wide; null over a film, with no picture, or when
+     * it cannot be read. For the long-press menu's Clear glass under white words (MenuCell.readableDim).
+     */
+    suspend fun meanLuma(box: Rect): Float? {
+        if (overVideo || !hasPicture || box.width < 1f || box.height < 1f) return null
+        val w = MEASURE
+        val h = (MEASURE * box.height / box.width).roundToInt().coerceIn(1, MEASURE * 4)
+        val layer = context.createGraphicsLayer()
+        return try {
+            layer.record(Density(1f), LayoutDirection.Ltr, IntSize(w, h)) {
+                scale(w / box.width, h / box.height, pivot = Offset.Zero) {
+                    translate(-box.left, -box.top) { drawLayer(sharp) }
+                }
+            }
+            val px = GlassPlatform.pixels(layer.toImageBitmap()) ?: return null
+            if (px.isEmpty()) return null
+            var sum = 0.0
+            for (c in px) {
+                val a = (c ushr 24 and 0xFF) / 255.0
+                sum += a * ((c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114) / 1000.0
+            }
+            (sum / px.size).toFloat()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } finally {
+            context.releaseGraphicsLayer(layer)
+        }
+    }
+
+    companion object {
+        /** How many pixels across [meanLuma] reads. */
+        const val MEASURE = 48
     }
 }
 

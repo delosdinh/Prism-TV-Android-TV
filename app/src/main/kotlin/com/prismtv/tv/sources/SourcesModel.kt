@@ -39,6 +39,8 @@ data class PlayItem(
      * to an account or a party, no Up Next; it can be seeked like any file.
      */
     val untracked: Boolean = false,
+    /** The episode's own synopsis (the paused screen's, as Kodi's VideoPlayer.Plot); a film's is its title's. */
+    val episodePlot: String = "",
 ) {
     /** A title of Prism TV's: its place is kept, accounts and the party hear of it, Up Next and Skip intro apply. */
     val tracked: Boolean get() = !trailer && !live && !untracked && title.server == null
@@ -46,6 +48,9 @@ data class PlayItem(
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"
     val playing: Playing get() = Playing(title.tmdb, title.imdb, season, episode, title.title, title.poster)
+
+    /** The paused screen's synopsis: the episode's own, or the film's. */
+    val plot: String get() = if (isEpisode) episodePlot else title.plot
 
     /** The player's first line: the film's name, or the show's. */
     val heading: String get() = title.title

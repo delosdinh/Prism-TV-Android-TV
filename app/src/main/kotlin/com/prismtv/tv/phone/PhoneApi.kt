@@ -353,7 +353,7 @@ class PhoneApi(
             val s = r.q("season").toIntOrNull() ?: 1
             val n = r.q("episode").toIntOrNull() ?: 1
             val ep = runCatching { tv.feed().episodes(d, s).firstOrNull { it.episode == n } }.getOrNull()
-            PlayItem(d, s, n, ep?.title.orEmpty(), ep?.still.orEmpty())
+            PlayItem(d, s, n, ep?.title.orEmpty(), ep?.still.orEmpty(), episodePlot = ep?.plot.orEmpty())
         } else PlayItem(d)
         if (d.imdb.isEmpty()) return obj("error" to "This title has no IMDb number, so the add-ons can’t be asked.")
         val list = runCatching { tv.sources(item) }.getOrDefault(emptyList())
