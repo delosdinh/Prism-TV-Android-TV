@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.WeatherModelTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:04:52.172Z" hostname="runnervm5g69j" time="0.015">
+<testsuite name="com.prismtv.tv.WeatherModelTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:15:56.235Z" hostname="runnervm5g69j" time="0.008">
   <properties/>
-  <testcase name="theButtonsHighlightsAndTodayMoveAsTheSkinsDo" classname="com.prismtv.tv.WeatherModelTest" time="0.014"/>
+  <testcase name="theButtonsHighlightsAndTodayMoveAsTheSkinsDo" classname="com.prismtv.tv.WeatherModelTest" time="0.008"/>
   <testcase name="withoutHoursTodayCannotBeSelected" classname="com.prismtv.tv.WeatherModelTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
