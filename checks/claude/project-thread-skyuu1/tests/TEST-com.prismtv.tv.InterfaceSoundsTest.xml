@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.InterfaceSoundsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:28:40.806Z" hostname="ip-10-0-141-28" time="0.964">
+<testsuite name="com.prismtv.tv.InterfaceSoundsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:33:40.193Z" hostname="ip-10-0-133-18" time="0.948">
   <properties/>
-  <testcase name="interfaceSoundsOffAndOneKindOff" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.252"/>
+  <testcase name="interfaceSoundsOffAndOneKindOff" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.236"/>
   <testcase name="aNoticeChimesAndTheStartUpPieceFollowsItsSetting" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.002"/>
-  <testcase name="theSideKeyboardTypesWithItsOwnSounds" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.34"/>
-  <testcase name="theBarTicksAsAppsAndTheControlCentreUnfoldsAndFolds" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.244"/>
+  <testcase name="theSideKeyboardTypesWithItsOwnSounds" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.339"/>
+  <testcase name="theBarTicksAsAppsAndTheControlCentreUnfoldsAndFolds" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.246"/>
   <testcase name="settingsOpenClickAndAToggleIsHeard" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.125"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

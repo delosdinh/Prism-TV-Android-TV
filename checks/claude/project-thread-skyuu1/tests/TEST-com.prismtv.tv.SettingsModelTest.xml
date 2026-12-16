@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SettingsModelTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:34:42.585Z" hostname="ip-10-0-141-28" time="0.014">
+<testsuite name="com.prismtv.tv.SettingsModelTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:39:42.001Z" hostname="ip-10-0-133-18" time="0.018">
   <properties/>
-  <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
-  <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="theSevenTabsOfTheAddOn" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="menuColourOpensOnTheStepOfTheMaterialColour" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
   <testcase name="aSwitchRowFlipsAndAListRowPicks" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
-  <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.002"/>
+  <testcase name="anActionNotBuiltYetSaysSo" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="aSliderPageAppliesAsTheKnobMovesAndOkKeepsIt" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
-  <testcase name="openingOnASectionShowsItsPageFromTheTop" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
+  <testcase name="openingOnASectionShowsItsPageFromTheTop" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
   <testcase name="automaticIsTheFourthSystemColour" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
   <testcase name="settingsBackgroundKeepsTheOlderSettingsInStep" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
   <testcase name="theSoftwareUpdateRowHidesInThePlayEdition" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
-  <testcase name="aNumberIsASliderMovedWithLeftAndRight" classname="com.prismtv.tv.SettingsModelTest" time="0.005"/>
-  <testcase name="softwareUpdateIsTheFirstGroupOfSystem" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
-  <testcase name="theListOfSectionsAndTheirPagesWrapAndBackGoesToTheListThenCloses" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="aNumberIsASliderMovedWithLeftAndRight" classname="com.prismtv.tv.SettingsModelTest" time="0.011"/>
+  <testcase name="softwareUpdateIsTheFirstGroupOfSystem" classname="com.prismtv.tv.SettingsModelTest" time="0.001"/>
+  <testcase name="theListOfSectionsAndTheirPagesWrapAndBackGoesToTheListThenCloses" classname="com.prismtv.tv.SettingsModelTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

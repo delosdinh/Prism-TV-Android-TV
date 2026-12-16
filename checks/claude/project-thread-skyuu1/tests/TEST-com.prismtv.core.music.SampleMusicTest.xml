@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.SampleMusicTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:38.629Z" hostname="ip-10-0-141-28" time="0.014">
+<testsuite name="com.prismtv.core.music.SampleMusicTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:32:39.738Z" hostname="ip-10-0-133-18" time="0.018">
   <properties/>
-  <testcase name="the silent player keeps time, pauses and seeks" classname="com.prismtv.core.music.SampleMusicTest" time="0.003"/>
-  <testcase name="the made-up music fills the hub without the web" classname="com.prismtv.core.music.SampleMusicTest" time="0.011"/>
+  <testcase name="the silent player keeps time, pauses and seeks" classname="com.prismtv.core.music.SampleMusicTest" time="0.004"/>
+  <testcase name="the made-up music fills the hub without the web" classname="com.prismtv.core.music.SampleMusicTest" time="0.014"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

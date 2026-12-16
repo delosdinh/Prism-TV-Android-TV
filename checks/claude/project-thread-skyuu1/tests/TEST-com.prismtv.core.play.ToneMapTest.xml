@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.ToneMapTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:40.771Z" hostname="ip-10-0-141-28" time="0.001">
+<testsuite name="com.prismtv.core.play.ToneMapTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:32:41.925Z" hostname="ip-10-0-133-18" time="0.0">
   <properties/>
-  <testcase name="autoFollowsTheTv" classname="com.prismtv.core.play.ToneMapTest" time="0.001"/>
+  <testcase name="autoFollowsTheTv" classname="com.prismtv.core.play.ToneMapTest" time="0.0"/>
   <testcase name="tunnellingGivesWayAndThePlayerIsMadeAgain" classname="com.prismtv.core.play.ToneMapTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
