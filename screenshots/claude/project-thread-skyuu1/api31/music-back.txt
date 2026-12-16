@@ -1,2 +1,2 @@
 MUSIC ALIVE
-state=PlaybackState {state=3, position=24336
+state=PlaybackState {state=3, position=21061
