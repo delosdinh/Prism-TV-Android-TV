@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.MusicPagesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:33:20.109Z" hostname="runnervm5g69j" time="180.11">
+<testsuite name="com.prismtv.tv.MusicPagesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:22:42.710Z" hostname="runnervm5g69j" time="180.126">
   <properties/>
-  <testcase name="cardMenusAndTheLibrary" classname="com.prismtv.tv.MusicPagesTest" time="45.043"/>
-  <testcase name="listenNowAlbumNowPlayingAndBack" classname="com.prismtv.tv.MusicPagesTest" time="135.067"/>
+  <testcase name="cardMenusAndTheLibrary" classname="com.prismtv.tv.MusicPagesTest" time="45.05"/>
+  <testcase name="listenNowAlbumNowPlayingAndBack" classname="com.prismtv.tv.MusicPagesTest" time="135.076"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

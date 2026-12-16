@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.music.EclipseStreamTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:32:19.289Z" hostname="runnervm5g69j" time="0.016">
+<testsuite name="com.prismtv.core.music.EclipseStreamTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:30.596Z" hostname="runnervm5g69j" time="0.022">
   <properties/>
-  <testcase name="a song's link is waited for half a minute and asked again when the add-on is busy" classname="com.prismtv.core.music.EclipseStreamTest" time="0.013"/>
+  <testcase name="a song's link is waited for half a minute and asked again when the add-on is busy" classname="com.prismtv.core.music.EclipseStreamTest" time="0.016"/>
   <testcase name="when Atmos would not play, another add-on's plain copy is chosen" classname="com.prismtv.core.music.EclipseStreamTest" time="0.0"/>
-  <testcase name="a link that is a playlist of parts is known by what the add-on said or by its ending" classname="com.prismtv.core.music.EclipseStreamTest" time="0.001"/>
-  <testcase name="asked once when another add-on is asked at the same time" classname="com.prismtv.core.music.EclipseStreamTest" time="0.002"/>
+  <testcase name="a link that is a playlist of parts is known by what the add-on said or by its ending" classname="com.prismtv.core.music.EclipseStreamTest" time="0.0"/>
+  <testcase name="asked once when another add-on is asked at the same time" classname="com.prismtv.core.music.EclipseStreamTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.Hdr10PlusPlanTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:32:21.428Z" hostname="runnervm5g69j" time="0.001">
+<testsuite name="com.prismtv.core.play.Hdr10PlusPlanTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:32.897Z" hostname="runnervm5g69j" time="0.004">
   <properties/>
-  <testcase name="onByDefaultInAutoOnADolbyVisionTvWithoutHdr10Plus" classname="com.prismtv.core.play.Hdr10PlusPlanTest" time="0.0"/>
-  <testcase name="dolbyVisionAsHdr10PlusOnATvWithHdr10PlusAndNoDolbyVision" classname="com.prismtv.core.play.Hdr10PlusPlanTest" time="0.001"/>
+  <testcase name="onByDefaultInAutoOnADolbyVisionTvWithoutHdr10Plus" classname="com.prismtv.core.play.Hdr10PlusPlanTest" time="0.001"/>
+  <testcase name="dolbyVisionAsHdr10PlusOnATvWithHdr10PlusAndNoDolbyVision" classname="com.prismtv.core.play.Hdr10PlusPlanTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
