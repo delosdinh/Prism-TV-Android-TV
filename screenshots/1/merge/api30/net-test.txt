@@ -1,24 +1,24 @@
 NET ALIVE
 disk cache (KB):
-23112	cache/video
+23096	cache/video
 --------- beginning of main
 --------- beginning of system
-12-15 16:11:41.494 18881 18881 I ExoPlayerImpl: Release 5e0b851 [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
-12-15 16:11:41.585 18881 18881 I ExoPlayerImpl: Init ecd2d2a [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30]
-12-15 16:11:41.590 18881 18881 I ExoPlayerImpl: Release ecd2d2a [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
-12-15 16:11:41.594 18881 18881 I ExoPlayerImpl: Init 32a3782 [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30]
+12-16 11:57:37.992 19401 19401 I ExoPlayerImpl: Release 5273c2a [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
+12-16 11:57:38.074 19401 19401 I ExoPlayerImpl: Init 511b447 [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30]
+12-16 11:57:38.080 19401 19401 I ExoPlayerImpl: Release 511b447 [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
+12-16 11:57:38.086 19401 19401 I ExoPlayerImpl: Init abae53f [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30]
 server:
-   9.48 s  whole 200  open=1  most=1  requests=1
-   9.49 s  range 4194304-8388607 206  open=2  most=2  requests=2
-   9.50 s  range 8388608-12582911 206  open=3  most=3  requests=3
-   9.53 s  range 23574277-23574345 206  open=4  most=4  requests=4
-   9.56 s  closed by Prism TV  open=3  most=4  requests=4
-   9.56 s  range 757-23574276 206  open=3  most=4  requests=5
-   9.56 s  closed by Prism TV  open=3  most=4  requests=5
-   9.57 s  range 4195061-8389364 206  open=3  most=4  requests=6
-   9.57 s  range 8389365-12583668 206  open=4  most=4  requests=7
-   9.58 s  closed by Prism TV  open=4  most=4  requests=7
-  11.71 s  range 12583669-16777972 206  open=2  most=4  requests=8
-  11.78 s  range 16777973-20972276 206  open=3  most=4  requests=9
-  11.84 s  closed by Prism TV  open=3  most=4  requests=9
-  11.85 s  range 20972277-23574276 206  open=3  most=4  requests=10
+   8.30 s  whole 200  open=1  most=1  requests=1
+   8.31 s  range 4194304-8388607 206  open=2  most=2  requests=2
+   8.31 s  range 8388608-12582911 206  open=3  most=3  requests=3
+   8.34 s  range 23576318-23576386 206  open=4  most=4  requests=4
+   8.36 s  range 757-23576317 206  open=4  most=4  requests=5
+   8.37 s  range 4195061-8389364 206  open=5  most=5  requests=6
+   8.37 s  closed by Prism TV  open=5  most=5  requests=6
+   8.38 s  closed by Prism TV  open=4  most=5  requests=6
+   8.39 s  range 8389365-12583668 206  open=4  most=5  requests=7
+   8.40 s  closed by Prism TV  open=4  most=5  requests=7
+  10.41 s  range 12583669-16777972 206  open=3  most=5  requests=8
+  10.53 s  closed by Prism TV  open=2  most=5  requests=8
+  10.64 s  range 16777973-20972276 206  open=2  most=5  requests=9
+  11.63 s  range 20972277-23576317 206  open=3  most=5  requests=10
