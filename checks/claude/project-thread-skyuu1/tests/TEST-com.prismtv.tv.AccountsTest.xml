@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.AccountsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-16T12:35:15.976Z" hostname="runnervm5g69j" time="0.168">
+<testsuite name="com.prismtv.tv.AccountsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-16T12:58:41.346Z" hostname="runnervm5g69j" time="0.244">
   <properties/>
-  <testcase name="theKeyboardGoesToTheNearestKeyAndShiftsOnce" classname="com.prismtv.tv.AccountsTest" time="0.065"/>
-  <testcase name="aTmdbKeyIsTypedSavedAndCheckedAndCanBeRemoved" classname="com.prismtv.tv.AccountsTest" time="0.012"/>
+  <testcase name="theKeyboardGoesToTheNearestKeyAndShiftsOnce" classname="com.prismtv.tv.AccountsTest" time="0.09"/>
+  <testcase name="aTmdbKeyIsTypedSavedAndCheckedAndCanBeRemoved" classname="com.prismtv.tv.AccountsTest" time="0.018"/>
   <testcase name="theCardsGoFourToARowUnderSyncAndAllAccounts" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
   <testcase name="backOnTheKeyboardKeepsNothing" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
-  <testcase name="traktAsksForTheirOwnAppIdThenSignsInWithACodeAndBecomesTheMainSource" classname="com.prismtv.tv.AccountsTest" time="0.088"/>
-  <testcase name="textTypedFromAPhoneGoesIntoTheOpenKeyboardAndDoneHandsItOver" classname="com.prismtv.tv.AccountsTest" time="0.001"/>
+  <testcase name="traktAsksForTheirOwnAppIdThenSignsInWithACodeAndBecomesTheMainSource" classname="com.prismtv.tv.AccountsTest" time="0.134"/>
+  <testcase name="textTypedFromAPhoneGoesIntoTheOpenKeyboardAndDoneHandsItOver" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

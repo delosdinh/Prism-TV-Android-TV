@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PlayerSubtitlesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T12:41:48.079Z" hostname="runnervm5g69j" time="0.028">
+<testsuite name="com.prismtv.tv.PlayerSubtitlesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:05:13.845Z" hostname="runnervm5g69j" time="0.053">
   <properties/>
-  <testcase name="noOffersOrAFailedDownloadSaySo" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.014"/>
+  <testcase name="noOffersOrAFailedDownloadSaySo" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.022"/>
   <testcase name="theListPutsMyLanguagesFirstThenTheRestByName" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.001"/>
-  <testcase name="moreListsTheOffersAndOkAddsOneWhileItPlays" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.007"/>
-  <testcase name="untrackedPlaysAndTitlesWithoutAnImdbIdHaveNoMore" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.006"/>
+  <testcase name="moreListsTheOffersAndOkAddsOneWhileItPlays" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.02"/>
+  <testcase name="untrackedPlaysAndTitlesWithoutAnImdbIdHaveNoMore" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.009"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

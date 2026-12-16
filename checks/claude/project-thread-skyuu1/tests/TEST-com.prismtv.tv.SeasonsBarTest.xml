@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SeasonsBarTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T12:41:48.288Z" hostname="runnervm5g69j" time="0.041">
+<testsuite name="com.prismtv.tv.SeasonsBarTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:05:14.142Z" hostname="runnervm5g69j" time="0.062">
   <properties/>
-  <testcase name="spoilersBlurOrHideOnlyWhatIsNeitherWatchedNorBegun" classname="com.prismtv.tv.SeasonsBarTest" time="0.037"/>
+  <testcase name="spoilersBlurOrHideOnlyWhatIsNeitherWatchedNorBegun" classname="com.prismtv.tv.SeasonsBarTest" time="0.054"/>
   <testcase name="aSeasonsPillHasItsOwnNameAndCountOneUnderAnother" classname="com.prismtv.tv.SeasonsBarTest" time="0.001"/>
-  <testcase name="specialsAreNumberedAsSpecials" classname="com.prismtv.tv.SeasonsBarTest" time="0.001"/>
-  <testcase name="pillsAreTwoLinesWhenNoSeasonHasANameOfItsOwn" classname="com.prismtv.tv.SeasonsBarTest" time="0.0"/>
-  <testcase name="anEpisodeShowsItsNumberAndDayOverItsTitle" classname="com.prismtv.tv.SeasonsBarTest" time="0.001"/>
+  <testcase name="specialsAreNumberedAsSpecials" classname="com.prismtv.tv.SeasonsBarTest" time="0.002"/>
+  <testcase name="pillsAreTwoLinesWhenNoSeasonHasANameOfItsOwn" classname="com.prismtv.tv.SeasonsBarTest" time="0.001"/>
+  <testcase name="anEpisodeShowsItsNumberAndDayOverItsTitle" classname="com.prismtv.tv.SeasonsBarTest" time="0.002"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
