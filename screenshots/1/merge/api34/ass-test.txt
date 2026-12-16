@@ -1,18 +1,18 @@
 ASS ALIVE
 --------- beginning of main
-12-16 14:01:05.673 18423 18423 I ExoPlayerImpl: Release 3a45e57 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
-12-16 14:01:06.002 18423 18423 I ExoPlayerImpl: Init 6548c88 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
-12-16 14:01:06.017 18423 18423 I ExoPlayerImpl: Release 6548c88 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
-12-16 14:01:06.029 18423 18423 I ExoPlayerImpl: Init dd664a0 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
-12-16 14:01:06.049 18423 18423 I AssHandler: onMediaItemTransition: item = androidx.media3.common.MediaItem@29c867d3, reason = 3
-12-16 14:01:06.109 18423 18620 I AssHandler: setVideoSize: width = 1280, height = 720
-12-16 14:01:06.127 18423 18620 I AssHandler: createTrack: format = Format(3, English (ASS), video/x-matroska, text/x-ssa, null, -1, en, [-1, -1, -1.0, null], [-1, -1, -1])
-12-16 14:01:06.127 18423 18620 I AssHandler: createRender
-12-16 14:01:06.237 18423 18423 I AssHandler: onSurfaceSizeChanged: width = 0, height = 0
-12-16 14:01:06.443 18423 18423 I AssHandler: onSurfaceSizeChanged: width = 1920, height = 1080
-12-16 14:01:06.976 18423 18620 I AssHandler: Ass cacheSize: 128MB
-12-16 14:01:06.976 18423 18620 I AssHandler: Ass glyphSize: 10000
-12-16 14:01:08.414 18423 18423 I AssHandler: onTracksChanged androidx.media3.common.Tracks@e75b6204
-12-16 14:01:08.415 18423 18423 I AssHandler: setVideoSize: width = 1280, height = 720
-12-16 14:01:08.415 18423 18423 I AssHandler: subtitle track changed to Format(3, English (ASS), video/x-matroska, application/x-media3-cues, text/x-ssa, -1, en, [-1, -1, -1.0, null], [-1, -1, -1])
-12-16 14:01:08.776 18423 18423 I AssHandler: onVideoSizeChanged: width = 1280, height = 720
+12-16 15:09:22.387 17909 17909 I ExoPlayerImpl: Release 9e31592 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
+12-16 15:09:23.183 17909 17909 I ExoPlayerImpl: Init 3bd8449 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-16 15:09:23.190 17909 17909 I ExoPlayerImpl: Release 3bd8449 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
+12-16 15:09:23.194 17909 17909 I ExoPlayerImpl: Init 8cc7381 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-16 15:09:23.202 17909 17909 I AssHandler: onMediaItemTransition: item = androidx.media3.common.MediaItem@29c867d3, reason = 3
+12-16 15:09:23.234 17909 18101 I AssHandler: setVideoSize: width = 1280, height = 720
+12-16 15:09:23.360 17909 18101 I AssHandler: createTrack: format = Format(3, English (ASS), video/x-matroska, text/x-ssa, null, -1, en, [-1, -1, -1.0, null], [-1, -1, -1])
+12-16 15:09:23.360 17909 18101 I AssHandler: createRender
+12-16 15:09:23.361 17909 17909 I AssHandler: onSurfaceSizeChanged: width = 0, height = 0
+12-16 15:09:24.114 17909 17909 I AssHandler: onSurfaceSizeChanged: width = 1920, height = 1080
+12-16 15:09:24.643 17909 18101 I AssHandler: Ass cacheSize: 128MB
+12-16 15:09:24.643 17909 18101 I AssHandler: Ass glyphSize: 10000
+12-16 15:09:25.369 17909 17909 I AssHandler: onTracksChanged androidx.media3.common.Tracks@e75b6204
+12-16 15:09:25.370 17909 17909 I AssHandler: setVideoSize: width = 1280, height = 720
+12-16 15:09:25.373 17909 17909 I AssHandler: subtitle track changed to Format(3, English (ASS), video/x-matroska, application/x-media3-cues, text/x-ssa, -1, en, [-1, -1, -1.0, null], [-1, -1, -1])
+12-16 15:09:26.844 17909 17909 I AssHandler: onVideoSizeChanged: width = 1280, height = 720
