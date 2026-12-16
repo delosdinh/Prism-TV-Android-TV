@@ -1,5 +1,7 @@
 package com.prismtv.tv.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -45,11 +47,18 @@ class MenuGlassLook(
     val place: Modifier,
 )
 
+/** How often the glass over a playing video reads the picture's brightness under it again. */
+private const val FOLLOW_MS = 1_000L
+
 /** The screen round the menu (and the side bar on its glass) dims this much (DialogContextMenu.xml: 61000000). */
 val MENU_SCREEN_DIM: Float get() = MenuGlass.DIM
 
+/**
+ * [follow]: the picture under the glass keeps changing (a playing video's copy, [VideoGlass]): its brightness is read
+ * again every [FOLLOW_MS] and the dimming eases to it.
+ */
 @Composable
-fun rememberMenuGlass(): MenuGlassLook {
+fun rememberMenuGlass(follow: Boolean = false): MenuGlassLook {
     val look = LocalLook.current
     val backdrop = LocalBackdrop.current
     val blurred = backdrop != null && backdrop.hasPicture && !backdrop.overVideo
@@ -65,10 +74,14 @@ fun rememberMenuGlass(): MenuGlassLook {
         }
         // once the panel has stopped moving (it slides in 260 ms)
         delay(300)
-        val b = bounds[0] ?: return@LaunchedEffect
-        under = backdrop.meanLuma(b.translate(-backdrop.origin)) ?: 0f
+        while (true) {
+            bounds[0]?.let { b -> under = backdrop.meanLuma(b.translate(-backdrop.origin)) ?: 0f }
+            if (!follow) break
+            delay(FOLLOW_MS)
+        }
     }
-    val k = if (blurred) cell.readableDim(under) else 0f
+    val dim = if (blurred) cell.readableDim(under) else 0f
+    val k = if (follow) animateFloatAsState(dim, tween(400), label = "menuGlassDim").value else dim
     val keep = 1f - k
     val base = tint(cell.glass.rgb, cell.glass.alpha)
     val tinted = Color(base.red * keep, base.green * keep, base.blue * keep, base.alpha)

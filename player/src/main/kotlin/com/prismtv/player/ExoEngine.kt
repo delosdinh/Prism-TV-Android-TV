@@ -621,6 +621,41 @@ class ExoEngine(private val context: Context) : Engine {
         return outer
     }
 
+    /** The two pictures [copyPicture] writes into in turn (one may still be on the screen while the other is written). */
+    private val copies = arrayOfNulls<android.graphics.Bitmap>(2)
+    private var copyNext = 0
+    private val copyHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    /**
+     * A small copy of the picture on the screen now, [width] px wide at the surface's shape, and where the surface
+     * stands in the window (px), for the glass of the player's panels (his ask, 16 Dec 2026: the long-press menu's
+     * glass over the video too). Android copies the surface's last picture on its graphics chip
+     * ([android.view.PixelCopy]); null where it gives none: tunnelled playback and some hardware video paths hand the
+     * picture to the screen without the app ever seeing it, a protected film, no picture yet.
+     */
+    fun copyPicture(width: Int, done: (android.graphics.Bitmap?, android.graphics.Rect?) -> Unit) {
+        val view = surface
+        if (view == null || !view.holder.surface.isValid || view.width <= 0 || view.height <= 0 || width <= 0) {
+            done(null, null)
+            return
+        }
+        val height = (width.toLong() * view.height / view.width).toInt().coerceIn(1, width * 4)
+        val k = copyNext
+        copyNext = 1 - k
+        val bitmap = copies[k]?.takeIf { it.width == width && it.height == height && !it.isRecycled }
+            ?: android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888).also { copies[k] = it }
+        val loc = IntArray(2)
+        view.getLocationInWindow(loc)
+        val at = android.graphics.Rect(loc[0], loc[1], loc[0] + view.width, loc[1] + view.height)
+        try {
+            android.view.PixelCopy.request(view, bitmap, { result ->
+                done(if (result == android.view.PixelCopy.SUCCESS) bitmap else null, at)
+            }, copyHandler)
+        } catch (e: Exception) {
+            done(null, null)
+        }
+    }
+
     /** The full-screen view [videoView] made last, whose bars True black bars leaves undrawn. */
     private var fullIn: View? = null
 

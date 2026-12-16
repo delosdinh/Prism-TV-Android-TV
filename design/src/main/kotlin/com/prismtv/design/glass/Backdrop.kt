@@ -281,8 +281,10 @@ fun rememberBackdrop(level: BlurLevel, launcher: Boolean = false): Backdrop {
 /**
  * Records what this node draws (the page's picture and shades, drawn over the whole screen) as [backdrop]'s picture
  * and draws it, and both blurred copies from it. They are rendered only in frames where some glass draws them.
+ * [show] false: recorded only, never shown itself (the player's small copy of the video, which only the glass over the
+ * video shows, blurred).
  */
-fun Modifier.backdropSource(backdrop: Backdrop): Modifier = this
+fun Modifier.backdropSource(backdrop: Backdrop, show: Boolean = true): Modifier = this
     .onGloballyPositioned {
         backdrop.origin = it.positionInRoot()
         backdrop.size = it.size
@@ -290,7 +292,7 @@ fun Modifier.backdropSource(backdrop: Backdrop): Modifier = this
     .drawWithContent {
         val layer = backdrop.sharp
         layer.record { this@drawWithContent.drawContent() }
-        drawLayer(layer)
+        if (show) drawLayer(layer)
         if (GlassPlatform.liveBlur) {
             backdrop.liquidBlur.record { drawLayer(layer) }
             backdrop.frostedBlur.record { drawLayer(layer) }

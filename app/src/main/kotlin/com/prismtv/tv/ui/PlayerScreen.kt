@@ -46,6 +46,7 @@ import com.prismtv.core.looks.MaterialDesign
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.components.glassText
+import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
@@ -61,6 +62,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
@@ -141,6 +143,10 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
         } else {
             env.video(Modifier.fillMaxSize())
         }
+        // the panels' glass over the video: small copies of the picture while the controls or a panel are up
+        val videoGlass = rememberVideoGlass()
+        val panelOpen = model.menu != null || model.info != null || model.sourcePanel != null || model.episodesBar?.open == true
+        VideoGlassSource(videoGlass, active = shown || panelOpen, sample = if (model.sample) env.backdrops.lastOrNull() else null, item = item)
         val loading = model.status.isNotEmpty()
         if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
         // paused: the picture dimmed, the title, its synopsis and when it ends (gen_player.seek_bar), under the controls
@@ -165,8 +171,13 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
         // the pop-ups from the controls stand above them: over the glass panel's top, or the floating row's
         // (his word, 14 Dec 2026: "make sure it sits above the glass"; Audio's and Subtitles' list ran 19 dp into the panel)
         val foot = if (panel) P_TOP - 14.dp else ROW_Y - 4.dp
-        model.menu?.let { TrackList(it, foot) }
-        model.info?.let { StreamInfo(it, foot) }
+        // the panels opened from the controls stand on the long-press menu's glass over the video's copy (his ask, 16
+        // Dec 2026), or on Kodi's flat fill where the box gives no copy
+        val onGlass = videoGlass.shows
+        CompositionLocalProvider(LocalBackdrop provides videoGlass.backdrop) {
+            model.menu?.let { TrackList(it, foot, onGlass) }
+            model.info?.let { StreamInfo(it, foot, onGlass) }
+        }
         // Streams: the sources panel slides in from the right, over the film playing on (the next-episode card's way)
         var lastPanel by remember { mutableStateOf(model.sourcePanel) }
         model.sourcePanel?.let { lastPanel = it }
@@ -175,10 +186,13 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
             enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
             exit = slideOutHorizontally(tween(240)) { it } + fadeOut(tween(240)),
         ) {
-            lastPanel?.let { SourcePanel(model, it) }
+            CompositionLocalProvider(LocalBackdrop provides videoGlass.backdrop) { lastPanel?.let { SourcePanel(model, it, onGlass) } }
         }
-        // Episodes: the show's seasons side bar over the video (the show page's own)
-        model.episodesBar?.let { SeasonsBarView(it, fill = if (model.overHdr) FILM_FILL_HDR else FILM_FILL) }
+        // Episodes and Chapters: the show's seasons side bar over the video (the show page's own), on the menu's glass
+        // as on the show's page when the video's copy is there
+        CompositionLocalProvider(LocalBackdrop provides videoGlass.backdrop) {
+            model.episodesBar?.let { SeasonsBarView(it, menuGlass = onGlass, follow = true, fill = if (model.overHdr) FILM_FILL_HDR else FILM_FILL) }
+        }
         // Skip Intro / Recap / Credits (prismtv-skip.xml: a white pill, 240 x 60 px at 1600, 936)
         var lastSkip by remember { mutableStateOf(model.skip) }
         model.skip?.let { lastSkip = it }
@@ -430,9 +444,13 @@ private val PARTY_BLUE = Color(0xFF3088FF)
 
 /** The Audio or Subtitles list: a glass panel over the right-hand buttons, the playing track ticked. */
 @Composable
-private fun TrackList(m: TrackMenu, foot: Dp) {
+private fun TrackList(m: TrackMenu, foot: Dp, onGlass: Boolean) {
+    // on the menu's glass: its words and its soft focus pill, as the long-press menu's rows
+    val menu = if (onGlass) rememberMenuGlass(follow = true) else null
     val f = glassFocus(LocalLook.current.glassLook)
-    val ink = glassText(GlassRole.BAR)
+    val ink = menu?.ink ?: glassText(GlassRole.BAR)
+    val focusFill = menu?.let { Brush.verticalGradient(listOf(it.focus, it.focus)) } ?: Brush.verticalGradient(listOf(f.top, f.bottom))
+    val focusInk = if (menu != null) ink else f.text
     val shown = 8
     val first = (m.at - shown + 1).coerceAtLeast(0).coerceAtMost((m.tracks.size - shown).coerceAtLeast(0))
     Box(Modifier.fillMaxSize()) {
@@ -441,7 +459,7 @@ private fun TrackList(m: TrackMenu, foot: Dp) {
                 // its foot at [foot]: the heading's 32 dp, the rows' 30 each, the padding's 16
                 .offset(x = 592.dp, y = foot - 48.dp - 30.dp * minOf(shown, m.tracks.size))
                 .width(320.dp)
-                .glass(RoundedCornerShape(18.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                .panelGlass(RoundedCornerShape(18.dp), menu)
                 .padding(8.dp),
         ) {
             PText(m.title, 14.sp, FontWeight.Bold, ink, Modifier.padding(start = 10.dp, top = 4.dp, bottom = 6.dp).height(22.dp))
@@ -451,12 +469,12 @@ private fun TrackList(m: TrackMenu, foot: Dp) {
                     Modifier
                         .fillMaxWidth()
                         .height(30.dp)
-                        .then(if (on) Modifier.background(Brush.verticalGradient(listOf(f.top, f.bottom)), RoundedCornerShape(10.dp)) else Modifier)
+                        .then(if (on) Modifier.background(focusFill, RoundedCornerShape(10.dp)) else Modifier)
                         .padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.width(22.dp)) { if (t.chosen) PIcon(Icons.Rounded.Check, if (on) f.text else ink, 16.dp) }
-                    PText(t.name, 13.sp, FontWeight.Medium, if (on) f.text else ink, maxLines = 1)
+                    Box(Modifier.width(22.dp)) { if (t.chosen) PIcon(Icons.Rounded.Check, if (on) focusInk else ink, 16.dp) }
+                    PText(t.name, 13.sp, FontWeight.Medium, if (on) focusInk else ink, maxLines = 1)
                 }
             }
         }
@@ -469,9 +487,17 @@ private fun TrackList(m: TrackMenu, foot: Dp) {
  * how many, then the source list's own rows (the one playing tagged PLAYING), seven in view, and All sources… last.
  */
 @Composable
-private fun SourcePanel(model: PlayerModel, at: Int) {
-    // the source list's own colours (its rows are the list's): the palette's panel under them, so they read over any
-    // film (glass over a video can only be tinted)
+private fun SourcePanel(model: PlayerModel, at: Int, onGlass: Boolean) {
+    // on the menu's glass over the video's copy the words take the menu's row colours (as the side bar's); else the
+    // source list's own colours on the palette's panel, filled as Kodi fills a pop-up over a film
+    val menu = if (onGlass) rememberMenuGlass(follow = true) else null
+    val page = LocalPalette.current
+    val p = if (menu != null) page.copy(text = menu.text, textSecondary = menu.text2) else page
+    CompositionLocalProvider(LocalPalette provides p) { SourcePanelBody(model, at, menu) }
+}
+
+@Composable
+private fun SourcePanelBody(model: PlayerModel, at: Int, menu: MenuGlassLook?) {
     val p = LocalPalette.current
     val ink = p.text
     val f = glassFocus(LocalLook.current.glassLook)
@@ -483,12 +509,19 @@ private fun SourcePanel(model: PlayerModel, at: Int) {
             Modifier
                 .offset(x = 472.dp, y = 16.dp)
                 .size(472.dp, 508.dp)
-                .glass(RoundedCornerShape(28.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
-                .background(
-                    Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)),
-                    RoundedCornerShape(28.dp),
-                    // Kodi's film fill: a pop-up over the video 95 % filled, 98 % over HDR
-                    alpha = if (model.overHdr) FILM_FILL_HDR else FILM_FILL,
+                .then(
+                    if (menu != null) {
+                        Modifier.panelGlass(RoundedCornerShape(28.dp), menu)
+                    } else {
+                        Modifier
+                            .glass(RoundedCornerShape(28.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                            .background(
+                                Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)),
+                                RoundedCornerShape(28.dp),
+                                // Kodi's film fill: a pop-up over the video 95 % filled, 98 % over HDR
+                                alpha = if (model.overHdr) FILM_FILL_HDR else FILM_FILL,
+                            )
+                    },
                 ),
         ) {
             PText("Sources", 19.sp, FontWeight.SemiBold, ink, Modifier.offset(x = 20.dp, y = 14.dp))
@@ -526,14 +559,15 @@ private const val PANEL_ROWS = 7
 
 /** Stream info: what plays and how (the skin's playerprocessinfo, in short), over the middle of the picture. */
 @Composable
-private fun StreamInfo(lines: List<Pair<String, String>>, foot: Dp) {
-    val ink = glassText(GlassRole.BAR)
+private fun StreamInfo(lines: List<Pair<String, String>>, foot: Dp, onGlass: Boolean) {
+    val menu = if (onGlass) rememberMenuGlass(follow = true) else null
+    val ink = menu?.ink ?: glassText(GlassRole.BAR)
     // in the middle of the screen above the controls
     Box(Modifier.fillMaxWidth().height(foot), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .width(560.dp)
-                .glass(RoundedCornerShape(22.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+                .panelGlass(RoundedCornerShape(22.dp), menu)
                 .padding(horizontal = 24.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -588,6 +622,17 @@ private fun UpNextPanel(card: com.prismtv.tv.player.UpNextCard, model: PlayerMod
         }
     }
 }
+
+/**
+ * A panel's glass over the video: the long-press menu's ([menu]: the video's copy blurred, dimmed and tinted in the
+ * Menu colour, a flat Frosted base under it, no lens) or, with no copy, the Frosted glass tinted only.
+ */
+private fun Modifier.panelGlass(shape: androidx.compose.ui.graphics.Shape, menu: MenuGlassLook?): Modifier =
+    if (menu != null) {
+        this.then(menu.place).glass(shape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true, tint = menu.tint, veil = menu.veil)
+    } else {
+        this.glass(shape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
+    }
 
 /** Loading: a ring turning once a second. */
 @Composable

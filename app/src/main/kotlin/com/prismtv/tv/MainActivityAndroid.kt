@@ -24,6 +24,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -131,6 +132,7 @@ class MainActivity : ComponentActivity() {
                     timeAt = ::timeAt,
                     version = BuildConfig.VERSION_NAME,
                     video = { m -> VideoSurface(m) },
+                    videoCopy = ::copyVideo,
                     videoBehind = { m -> VideoSurface(m, behind = true) },
                     youtube = { m, mod -> YoutubeView(m, mod) },
                     trailer = { m -> trailerVideo.Surface(m) },
@@ -197,6 +199,22 @@ class MainActivity : ComponentActivity() {
         val made = remember { arrayOfNulls<android.view.View>(1) }
         AndroidView(factory = { c -> e.videoView(c, behind).also { made[0] = it } }, modifier = modifier)
         DisposableEffect(e) { onDispose { e.detachVideo(made[0]) } }
+    }
+
+    /** A small copy of the film's picture for the player panels' glass (Env.videoCopy); null where the box gives none. */
+    private suspend fun copyVideo(width: Int): com.prismtv.tv.ui.VideoCopy? {
+        val e = exo ?: return null
+        return kotlinx.coroutines.suspendCancellableCoroutine { k ->
+            e.copyPicture(width) { bitmap, at ->
+                val copy = bitmap?.let {
+                    com.prismtv.tv.ui.VideoCopy(
+                        it.asImageBitmap(),
+                        at?.let { r -> androidx.compose.ui.geometry.Rect(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat()) },
+                    )
+                }
+                if (k.isActive) k.resumeWith(Result.success(copy))
+            }
+        }
     }
 
     override fun onStart() {

@@ -89,16 +89,18 @@ private val TAB = RoundedCornerShape(50)
  * by side. The row in focus is the focus colour and a little larger; while the episodes have the focus, their season
  * stays bright at 70 % with dark words (0.99.117, his "Focus season should be bolder").
  *
- * [onPage]: over a show's page the panel stands on the long-press menu's own glass, which sees the page under it
- * blurred, words and all (0.99.119, his "With the information page version, possible to follow the context menu
- * blurring of what's behind it?"; 0.99.121, his "are you sure it's doing the same blur or background effects as the
- * context menu?"): the Menu colour's tint and the menu's dimming ([rememberMenuGlass]), the screen round it dimmed as
- * under the menu (38 %), its words in the text colours of the menu's row (the bright rows keep theirs). Over the video
- * (the player's Episodes button) it is the flat panel, as Kodi has it, filled [fill] (Kodi's film fill: 95 %, 98 % over
- * HDR and Dolby Vision video), in the System colour.
+ * [menuGlass]: the panel stands on the long-press menu's own glass, which sees what is under it blurred: over a show's
+ * page, the page, words and all (0.99.119, his "With the information page version, possible to follow the context
+ * menu blurring of what's behind it?"; 0.99.121, his "are you sure it's doing the same blur or background effects as
+ * the context menu?"); over the video (the player's Episodes / Chapters button), the video's copy (his ask of 16 Dec
+ * 2026, "including the episode/chapter panels": [VideoGlass]; [follow] then reads its brightness again as the film
+ * moves). The Menu colour's tint and the menu's dimming ([rememberMenuGlass]), the screen round it dimmed as under the
+ * menu (38 %), its words in the text colours of the menu's row (the bright rows keep theirs). Otherwise (over a video
+ * the box gives no copy of) it is the flat panel, as Kodi has it over a film, filled [fill] (Kodi's film fill: 95 %,
+ * 98 % over HDR and Dolby Vision video), in the System colour.
  */
 @Composable
-fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false, fill: Float = FILM_FILL) {
+fun SeasonsBarView(bar: SeasonsBar, menuGlass: Boolean = false, follow: Boolean = false, fill: Float = FILM_FILL) {
     val p = LocalPalette.current
     // the episodes of the season the focus rests on, fetched after a moment (not every season passed)
     LaunchedEffect(bar.open, bar.wanted) {
@@ -109,7 +111,7 @@ fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false, fill: Float = FILM_
     }
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(bar.open, enter = fadeIn(tween(260, easing = CubicOut)), exit = fadeOut(tween(180, easing = CubicIn))) {
-            Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black.copy(alpha = if (onPage) MENU_SCREEN_DIM else p.dim)) }
+            Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black.copy(alpha = if (menuGlass) MENU_SCREEN_DIM else p.dim)) }
         }
         AnimatedVisibility(
             bar.open,
@@ -117,15 +119,15 @@ fun SeasonsBarView(bar: SeasonsBar, onPage: Boolean = false, fill: Float = FILM_
             exit = slideOutHorizontally(tween(180, easing = CubicIn)) { (48 * it / 592f).toInt().coerceAtLeast(1) } + fadeOut(tween(180, easing = CubicIn)),
             modifier = Modifier.offset(344.dp, 24.dp),
         ) {
-            Panel(bar, onPage, fill)
+            Panel(bar, menuGlass, follow, fill)
         }
     }
 }
 
 @Composable
-private fun Panel(bar: SeasonsBar, onPage: Boolean, fill: Float) {
+private fun Panel(bar: SeasonsBar, menuGlass: Boolean, follow: Boolean, fill: Float) {
     val show = bar.show ?: return
-    val menu = if (onPage) rememberMenuGlass() else null
+    val menu = if (menuGlass) rememberMenuGlass(follow) else null
     // on the menu's glass the words take its row's colours (looks.py PTBarInk, PTBarInk2), else the System colour's
     val page = LocalPalette.current
     val p = if (menu != null) page.copy(text = menu.text, textSecondary = menu.text2) else page

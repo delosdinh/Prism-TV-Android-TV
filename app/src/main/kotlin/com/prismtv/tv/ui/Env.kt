@@ -3,6 +3,7 @@ package com.prismtv.tv.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import com.prismtv.tv.pictures.AppPictures
 import com.prismtv.tv.pictures.PictureSource
@@ -23,6 +24,11 @@ class Env(
     val pictures: PictureSource = AppPictures(backdrops),
     /** The video's surface (the box's player draws on it); nothing in tests and on the desktop. */
     val video: @Composable (Modifier) -> Unit = {},
+    /**
+     * A small copy of the playing video's picture, about [Int] px wide, and where the picture stands on the screen (px),
+     * for the glass of the player's panels; null where the box gives none, and in tests.
+     */
+    val videoCopy: suspend (Int) -> VideoCopy? = { null },
     /** The same film's surface behind the pages while browsing, grown to fill the screen; nothing in tests. */
     val videoBehind: @Composable (Modifier) -> Unit = {},
     /** YouTube's own player for a trailer (the box's WebView); nothing in tests and on the desktop. */
@@ -40,3 +46,6 @@ class Env(
 )
 
 val LocalEnv = staticCompositionLocalOf { Env() }
+
+/** A copy of the video's picture ([Env.videoCopy]) and where on the screen the picture stands (px); null: all of it. */
+class VideoCopy(val picture: ImageBitmap, val at: Rect?)

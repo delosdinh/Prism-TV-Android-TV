@@ -264,7 +264,7 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
         },
         over = {
             // the long-press menu's glass over the page, which it sees blurred, words and all (0.99.119)
-            SeasonsBarView(model.bar, onPage = true)
+            SeasonsBarView(model.bar, menuGlass = true)
             AnimatedVisibility(model.rateMenu, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
                 CardMenu("Rate ${t.title}", "", model.rateRows.map { CardAction(it) {} }, model.rateAt)
             }
