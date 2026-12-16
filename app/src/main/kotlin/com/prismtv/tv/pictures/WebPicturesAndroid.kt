@@ -96,43 +96,49 @@ class WebPictures(context: Context) : PictureSource {
         return made?.asImageBitmap()
     }
 
+    /**
+     * From the disk cache, else fetched straight into it; decoded from the file. Nothing holds a picture's whole
+     * file in memory: his Shield's log (15 Dec 2026) showed the large-object heap churning around Home, and every
+     * picture read into a byte array (twice over while a download's buffer grew) was part of it.
+     */
     private fun web(url: String, width: Int): Bitmap? {
         if (!url.startsWith("https://")) return null
         val file = File(dir, sha(url))
-        val bytes = if (file.isFile) {
+        if (file.isFile) {
             file.setLastModified(System.currentTimeMillis())
-            file.readBytes()
-        } else {
-            fetch(url)?.also { b ->
-                val tmp = File(dir, file.name + ".tmp")
-                tmp.writeBytes(b)
-                tmp.renameTo(file)
-                trimSoon()
-            } ?: return null
+            decode(file, width)?.let { return it }
+            file.delete() // a copy that no longer decodes is fetched again
         }
-        return decode(bytes, width)
+        if (!fetch(url, file)) return null
+        trimSoon()
+        return decode(file, width)
     }
 
-    private fun fetch(url: String): ByteArray? {
+    /** The picture written to [file] through a file of its own (two sizes of one picture may load at once). */
+    private fun fetch(url: String, file: File): Boolean {
         val c = URL(url).openConnection() as HttpURLConnection
+        val tmp = File(dir, "${file.name}.${System.nanoTime()}.${(Math.random() * 1e6).toInt()}.tmp")
         return try {
             c.connectTimeout = 8_000
             c.readTimeout = 15_000
             c.setRequestProperty("User-Agent", "PrismTV-Android")
-            if (c.responseCode != 200) null else c.inputStream.use { it.readBytes() }
+            if (c.responseCode != 200) return false
+            c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            tmp.renameTo(file) || file.isFile
         } finally {
+            tmp.delete()
             c.disconnect()
         }
     }
 
-    private fun decode(bytes: ByteArray, width: Int): Bitmap? {
+    private fun decode(file: File, width: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0) return null
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= width) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return null
+        val bitmap = BitmapFactory.decodeFile(file.path, opts) ?: return null
         // logos keep their transparency; the rest could be RGB_565, but posters and backdrops show banding there
         bitmap.prepareToDraw()
         return bitmap
@@ -161,7 +167,11 @@ class WebPictures(context: Context) : PictureSource {
      * contract!", the crash on his Shield, 15 Dec 2026).
      */
     private fun trim() {
-        val files = dir.listFiles()?.filter { it.isFile && !it.name.endsWith(".tmp") } ?: return
+        val all = dir.listFiles() ?: return
+        // a download the app was closed in the middle of
+        val stale = System.currentTimeMillis() - 10 * 60_000L
+        all.filter { it.name.endsWith(".tmp") && it.lastModified() < stale }.forEach { it.delete() }
+        val files = all.filter { it.isFile && !it.name.endsWith(".tmp") }
         val known = files.map { Triple(it, it.lastModified(), it.length()) }
         var total = known.sumOf { it.third }
         if (total <= DISK_BYTES) return

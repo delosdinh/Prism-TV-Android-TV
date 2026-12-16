@@ -18,6 +18,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -29,6 +30,15 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
  */
 /** How long after a trailer stops its player is let go (the card's shrink takes 520 ms). */
 private const val RELEASE_AFTER_MS = 900L
+
+/**
+ * How far ahead a trailer is read: 15 to 20 s and at most 16 MB, not Media3's 50 s (30 to 50 MB of a 1080p trailer).
+ * Every trailer's player has its own buffer, thrown away with it; on Home, where a trailer starts on each title the
+ * focus rests on, that was the large-object churn in his Shield's log (15 Dec 2026).
+ */
+private const val AHEAD_MS = 15_000
+private const val AHEAD_MOST_MS = 20_000
+private const val AHEAD_BYTES = 16 * 1024 * 1024
 
 @OptIn(UnstableApi::class)
 class ExoTrailerVideo(private val context: Context) : TrailerVideo {
@@ -66,8 +76,16 @@ class ExoTrailerVideo(private val context: Context) : TrailerVideo {
         val agent = headers.entries.firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value ?: "PrismTV-Android"
         val web = DefaultHttpDataSource.Factory().setUserAgent(agent).setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) })
+        val load = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                AHEAD_MS, AHEAD_MOST_MS,
+                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS, DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+            )
+            .setTargetBufferBytes(AHEAD_BYTES)
+            .build()
         val p = ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(web))
+            .setLoadControl(load)
             .build()
         p.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
