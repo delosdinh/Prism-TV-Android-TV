@@ -208,6 +208,16 @@ class TitleModel(
     var marks by mutableStateOf(EpisodeMarks())
         private set
 
+    /**
+     * Spoilers set to Hide keep this episode's name and plot off its card (not watched nor begun), and its menu has no
+     * Full synopsis (windows.py hidden_plots).
+     */
+    fun plotHidden(e: Title): Boolean {
+        if (spoilers != "hide") return false
+        val mark = (e.season ?: 0) to (e.episode ?: 0)
+        return mark !in marks.watched && (marks.part[mark] ?: 0) == 0
+    }
+
     /** The film has been watched (Mark as watched shows "Mark as unwatched" then). */
     var watched by mutableStateOf(false)
         private set

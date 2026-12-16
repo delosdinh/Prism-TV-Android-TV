@@ -73,6 +73,7 @@ import com.prismtv.core.browse.MenuDo
 import com.prismtv.core.browse.MenuRow
 import com.prismtv.core.browse.HomeLayout
 import com.prismtv.core.browse.Title
+import com.prismtv.core.browse.Titles
 import com.prismtv.core.sync.HiddenRows
 import com.prismtv.core.sync.MediaRef
 import com.prismtv.tv.menu.CardSpot
@@ -1866,7 +1867,8 @@ class AppGraph(
         val (t, page) = heldCard() ?: return false
         val state = cardState(t)
         val rows = if (page) {
-            CardMenus.page(t, state, synopsis = t.kind == Kind.EPISODE && t.plot.length > SYNOPSIS_CUT)
+            // Full synopsis first for an episode with a plot its card shows (windows.card_menu), however short
+            CardMenus.page(t, state, synopsis = t.kind == Kind.EPISODE && t.plot.isNotBlank() && !title.plotHidden(t))
         } else {
             CardMenus.home(t, state)
         }
@@ -1909,7 +1911,12 @@ class AppGraph(
             MenuDo.CHOOSE -> cardPlay(t, list = true, fromStart = false)
             MenuDo.RESTART -> cardPlay(t, list = false, fromStart = true)
             MenuDo.DETAILS, MenuDo.GO_TO_SHOW -> if (page && t.kind != Kind.EPISODE) title.open(t, over = true) else openTitle(t)
-            MenuDo.SYNOPSIS -> pop.show(listOf(PopRow("Done") {}), heading = "E${t.episode} · ${t.title}", note = t.plot)
+            // the episode's whole synopsis in the same pop-up as the Spotlight's MORE (windows._full_text)
+            MenuDo.SYNOPSIS -> fullText = com.prismtv.tv.home.FullText(
+                t.title.ifBlank { "Episode ${t.episode ?: 1}" },
+                listOf("Season ${t.season ?: 1}, Episode ${t.episode ?: 1}", Titles.episodeLine(t)).filter { it.isNotEmpty() }.joinToString(" · "),
+                t.plot,
+            )
             MenuDo.TRAILER -> playTrailer(showOf(t))
             MenuDo.WATCHLIST_ADD -> cardActions.list(t, true)
             MenuDo.WATCHLIST_REMOVE -> cardActions.list(t, false)
@@ -3587,11 +3594,6 @@ class AppGraph(
 
         /** Your ratings as given here ("movie:603" -> "9"), so the Rate button shows them (ratings_mine's file). */
         const val MY_RATINGS = "my_ratings"
-
-        /** An episode's plot longer than its card's three lines: its menu offers the full synopsis. */
-        /** Hubs the app does not fill yet (the add-on's Servers, IPTV and Photos pages). */
-
-        const val SYNOPSIS_CUT = 140
 
         /** How often the launcher's cards are handed over again while the app is open. */
         const val PUBLISH_MS = 15L * 60 * 1000

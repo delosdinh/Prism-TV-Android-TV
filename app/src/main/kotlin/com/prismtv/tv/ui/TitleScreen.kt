@@ -2,6 +2,9 @@ package com.prismtv.tv.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.EaseInCubic
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -52,6 +55,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -190,6 +194,15 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
     // (the words go at once when the card slides along: the new title's words never fade out)
     val words by animateFloatAsState(if (model.textIn) 1f else 0f, if (model.textIn) tween(300) else snap(), label = "stageWords")
     val growing = grow.value < 0.999f
+    // going down to the rows (prismtv-title.xml): the picture grows to 116 % about (960, 260) px and rises 70 px
+    // (560 ms, cubic out; back up the same way), and a veil of E6060A12 comes over the whole page in 300 ms so the
+    // episodes' and the other rows' words read on a bright picture
+    val inRows = model.part != TitlePart.BUTTONS && !model.canStage
+    val rowsVeil by animateFloatAsState(if (inRows) 1f else 0f, tween(300, easing = LinearEasing), label = "rowsVeil")
+    val rowsGrow by animateFloatAsState(if (inRows) 1f else 0f, tween(560, easing = if (inRows) EaseOutCubic else EaseInCubic), label = "rowsGrow")
+    val density = LocalDensity.current
+    val growAt = with(density) { Offset(ROWS_GROW_X.toPx(), ROWS_GROW_Y.toPx()) }
+    val growUp = with(density) { ROWS_RISE.toPx() }
     // the seasons' side bar sees the page really behind it
     GlassOver(
         open = model.bar.open || model.rateMenu,
@@ -239,6 +252,9 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
                         // picture moves a little slower than its card (the Apple TV app's parallax)
                         instant = model.canStage,
                         pan = { -slide.value * parallaxPx },
+                        grow = { PictureGrow(1f + (ROWS_GROW - 1f) * rowsGrow, growAt, -growUp * rowsGrow) },
+                        // (both read as the page is drawn: the page is not composed again for each frame of them)
+                        over = { if (rowsVeil > 0.001f) drawRect(ROWS_VEIL, alpha = rowsVeil) },
                     )
                     CompositionLocalProvider(LocalBackdrop provides backdrop) {
                         val parts = model.parts.drop(1)
@@ -271,6 +287,13 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
         },
     )
 }
+
+// The rows' parallax and veil (prismtv-title.xml, halved).
+private const val ROWS_GROW = 1.16f
+private val ROWS_GROW_X = 480.dp
+private val ROWS_GROW_Y = 130.dp
+private val ROWS_RISE = 35.dp
+private val ROWS_VEIL = Color(0xE6060A12)
 
 // The card stage (gen_pages.py, halved): the page drawn at 89 % about (960, 400) px, its picture 1210 px tall so the
 // card runs past the bottom of the screen; the card's top corners 44 px round; the neighbours 1739 px apart (75 px of

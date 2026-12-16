@@ -116,6 +116,8 @@ fun PicturePage(
     instant: Boolean = false,
     /** How far the picture is moved across inside the page, in pixels (the card stage's parallax), at most its spare. */
     pan: (() -> Float)? = null,
+    /** The picture alone (not its shades) grown about a point and moved up (the title page going down to its rows). */
+    grow: (() -> PictureGrow)? = null,
 ) {
     val look = LocalLook.current
     var shown by remember { mutableStateOf(picture) }
@@ -153,24 +155,40 @@ fun PicturePage(
         val now = if (swapNow) picture else shown
         val was = if (swapNow || instant) null else before
         val dx = pan?.invoke() ?: 0f
-        if (pictureAlpha < 0.999f) {
-            faded(pictureAlpha) { drawPicturePart(now, empty, fade.value, scale, sweep, was, dx) }
-        } else if (now == null) {
-            empty()
+        val g = grow?.invoke()?.takeIf { it.scale != 1f || it.dy != 0f }
+        if (g != null) withTransform({ translate(0f, g.dy); scale(g.scale, g.scale, g.pivot) }) {
+            drawPictureNow(now, swapNow, was, pictureAlpha, empty, fade.value, scale, sweep, dx)
         } else {
-            val t = if (swapNow) 1f else fade.value
-            val rect = coverRect(IntSize(now.width, now.height), size, scale).panned(dx, size)
-            if (sweep != 0 && !swapNow) {
-                // the turn: the old picture drifts under, the new one pushes in from the side, both opaque
-                was?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).translate(-sweep * size.width * SWEEP_DRIFT * t, 0f)) }
-                drawPicture(now, rect.translate(sweep * size.width * (1f - t), 0f))
-            } else {
-                was?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).panned(dx, size)) }
-                drawPicture(now, rect, alpha = if (was != null) t else 1f)
-            }
+            drawPictureNow(now, swapNow, was, pictureAlpha, empty, fade.value, scale, sweep, dx)
         }
         shades?.let { f -> faded(shadesAlpha) { f(this, size) } }
         over?.invoke(this, size)
+    }
+}
+
+/** How [PicturePage] grows its picture: [scale] about [pivot], then [dy] px down (less than 0: up). */
+class PictureGrow(val scale: Float, val pivot: Offset, val dy: Float)
+
+/** The picture (and the one before it) as [PicturePage] draws it now. */
+private fun DrawScope.drawPictureNow(
+    now: ImageBitmap?, swapNow: Boolean, was: ImageBitmap?, pictureAlpha: Float, empty: DrawScope.() -> Unit,
+    fade: Float, scale: Float, sweep: Int, dx: Float,
+) {
+    if (pictureAlpha < 0.999f) {
+        faded(pictureAlpha) { drawPicturePart(now, empty, fade, scale, sweep, was, dx) }
+    } else if (now == null) {
+        empty()
+    } else {
+        val t = if (swapNow) 1f else fade
+        val rect = coverRect(IntSize(now.width, now.height), size, scale).panned(dx, size)
+        if (sweep != 0 && !swapNow) {
+            // the turn: the old picture drifts under, the new one pushes in from the side, both opaque
+            was?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).translate(-sweep * size.width * SWEEP_DRIFT * t, 0f)) }
+            drawPicture(now, rect.translate(sweep * size.width * (1f - t), 0f))
+        } else {
+            was?.let { drawPicture(it, coverRect(IntSize(it.width, it.height), size, scale).panned(dx, size)) }
+            drawPicture(now, rect, alpha = if (was != null) t else 1f)
+        }
     }
 }
 

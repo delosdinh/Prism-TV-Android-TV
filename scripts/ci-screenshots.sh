@@ -259,7 +259,11 @@ shot "title-episodes"
 again --es prism.keys hold
 sleep 0.6
 shot "menu-episode"
-again --es prism.keys back
+# its first row, Full synopsis: the episode's whole plot in the Spotlight's MORE pop-up (windows._full_text)
+again --es prism.keys ok
+sleep 0.6
+shot "title-episode-synopsis"
+again --es prism.keys ok
 again --es prism.keys up
 sleep 1
 # OK on a season: the side bar of every season with its episodes
