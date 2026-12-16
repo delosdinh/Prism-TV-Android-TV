@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.sync.AlertsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:32:32.143Z" hostname="runnervm5g69j" time="0.035">
+<testsuite name="com.prismtv.core.sync.AlertsTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:29.180Z" hostname="runnervm5g69j" time="0.013">
   <properties/>
-  <testcase name="aClearedOneStaysAwayAndTheFocusKeepsItsRow" classname="com.prismtv.core.sync.AlertsTest" time="0.017"/>
-  <testcase name="onlyTheWeekEitherSideIsShownWithTheAddOnsWords" classname="com.prismtv.core.sync.AlertsTest" time="0.018"/>
+  <testcase name="aClearedOneStaysAwayAndTheFocusKeepsItsRow" classname="com.prismtv.core.sync.AlertsTest" time="0.008"/>
+  <testcase name="onlyTheWeekEitherSideIsShownWithTheAddOnsWords" classname="com.prismtv.core.sync.AlertsTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

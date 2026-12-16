@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.ChaptersTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-15T15:32:31.563Z" hostname="runnervm5g69j" time="0.002">
+<testsuite name="com.prismtv.core.play.ChaptersTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:28.760Z" hostname="runnervm5g69j" time="0.004">
   <properties/>
   <testcase name="the bar is marked at each chapter's start but the first" classname="com.prismtv.core.play.ChaptersTest" time="0.001"/>
+  <testcase name="a chapter's name that is only its number or its time is no name" classname="com.prismtv.core.play.ChaptersTest" time="0.001"/>
   <testcase name="the chapter playing is counted from one, as Kodi's" classname="com.prismtv.core.play.ChaptersTest" time="0.0"/>
+  <testcase name="the side bar's rows say each chapter's name, start and length, and how far the one that plays has got" classname="com.prismtv.core.play.ChaptersTest" time="0.001"/>
   <testcase name="Next goes to the next chapter, and does nothing in the last" classname="com.prismtv.core.play.ChaptersTest" time="0.0"/>
   <testcase name="Previous starts the chapter again, or goes to the one before within five seconds of its start" classname="com.prismtv.core.play.ChaptersTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
