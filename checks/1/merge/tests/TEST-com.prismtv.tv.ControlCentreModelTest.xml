@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:20:29.823Z" hostname="ip-10-0-141-112" time="0.026">
+<testsuite name="com.prismtv.tv.ControlCentreModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:28:10.994Z" hostname="ip-10-0-137-231" time="0.02">
   <properties/>
-  <testcase name="sleepTimerAsksForATimeCancelsAndEnds" classname="com.prismtv.tv.ControlCentreModelTest" time="0.009"/>
+  <testcase name="sleepTimerAsksForATimeCancelsAndEnds" classname="com.prismtv.tv.ControlCentreModelTest" time="0.008"/>
   <testcase name="settingsButtonOpensPrismTvSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
   <testcase name="nowPlayingCardStandsBetweenTheCirclesAndWatchParty" classname="com.prismtv.tv.ControlCentreModelTest" time="0.003"/>
   <testcase name="keysFollowTheSkin" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
   <testcase name="doNotDisturbAndSoundsAreSettings" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
   <testcase name="powerSaysSoWhenTheLauncherCannot" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
-  <testcase name="opensOnPowerWithTheNetworkLookedAt" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
-  <testcase name="theNotificationsStandUnderWatchPartyAndSlideAsideToClear" classname="com.prismtv.tv.ControlCentreModelTest" time="0.005"/>
-  <testcase name="theWeathersCardStandsOverWatchPartyAndOpensTheWeathersChoices" classname="com.prismtv.tv.ControlCentreModelTest" time="0.004"/>
+  <testcase name="opensOnPowerWithTheNetworkLookedAt" classname="com.prismtv.tv.ControlCentreModelTest" time="0.0"/>
+  <testcase name="theNotificationsStandUnderWatchPartyAndSlideAsideToClear" classname="com.prismtv.tv.ControlCentreModelTest" time="0.004"/>
+  <testcase name="theWeathersCardStandsOverWatchPartyAndOpensTheWeathersChoices" classname="com.prismtv.tv.ControlCentreModelTest" time="0.003"/>
   <testcase name="backCloses" classname="com.prismtv.tv.ControlCentreModelTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

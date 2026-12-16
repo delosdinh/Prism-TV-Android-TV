@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.PartyModelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:27:01.363Z" hostname="ip-10-0-141-112" time="0.074">
+<testsuite name="com.prismtv.tv.PartyModelTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:34:42.530Z" hostname="ip-10-0-137-231" time="0.073">
   <properties/>
-  <testcase name="thePlayerTellsThePartyWhatTheViewerDoesAndNotWhatThePartyDoes" classname="com.prismtv.tv.PartyModelTest" time="0.045"/>
-  <testcase name="withoutARelayTheButtonShowsHowToMakeOneAndTakesItsAddress" classname="com.prismtv.tv.PartyModelTest" time="0.005"/>
-  <testcase name="aRefusalIsSaidInPlainWords" classname="com.prismtv.tv.PartyModelTest" time="0.003"/>
-  <testcase name="settingsMenuKeepsTheAddressAndTheName" classname="com.prismtv.tv.PartyModelTest" time="0.001"/>
-  <testcase name="theHostsButtonMakesARoomAndTheRoomHearsOfWhatAlreadyPlays" classname="com.prismtv.tv.PartyModelTest" time="0.012"/>
+  <testcase name="thePlayerTellsThePartyWhatTheViewerDoesAndNotWhatThePartyDoes" classname="com.prismtv.tv.PartyModelTest" time="0.041"/>
+  <testcase name="withoutARelayTheButtonShowsHowToMakeOneAndTakesItsAddress" classname="com.prismtv.tv.PartyModelTest" time="0.004"/>
+  <testcase name="aRefusalIsSaidInPlainWords" classname="com.prismtv.tv.PartyModelTest" time="0.001"/>
+  <testcase name="settingsMenuKeepsTheAddressAndTheName" classname="com.prismtv.tv.PartyModelTest" time="0.0"/>
+  <testcase name="theHostsButtonMakesARoomAndTheRoomHearsOfWhatAlreadyPlays" classname="com.prismtv.tv.PartyModelTest" time="0.015"/>
   <testcase name="anInvitationLinkJoinsKeepsItsRelayAndOpensWhatTheRoomWatches" classname="com.prismtv.tv.PartyModelTest" time="0.004"/>
   <testcase name="theControlCentresPillJoinsAndCirclesGoDownToIt" classname="com.prismtv.tv.PartyModelTest" time="0.0"/>
-  <testcase name="aGuestFollowsTheHostsPauseAndLeavesWithTheRelayTold" classname="com.prismtv.tv.PartyModelTest" time="0.004"/>
+  <testcase name="aGuestFollowsTheHostsPauseAndLeavesWithTheRelayTold" classname="com.prismtv.tv.PartyModelTest" time="0.005"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

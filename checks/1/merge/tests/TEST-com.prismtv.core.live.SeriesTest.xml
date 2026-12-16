@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.live.SeriesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T11:21:26.116Z" hostname="runnervm5g69j" time="0.022">
+<testsuite name="com.prismtv.core.live.SeriesTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:40.146Z" hostname="ip-10-0-137-231" time="0.02">
   <properties/>
-  <testcase name="showsAndEpisodesAreReadAndKept" classname="com.prismtv.core.live.SeriesTest" time="0.019"/>
+  <testcase name="showsAndEpisodesAreReadAndKept" classname="com.prismtv.core.live.SeriesTest" time="0.02"/>
   <testcase name="theSeriesCataloguesOfAddonsWithTheirOwnIds" classname="com.prismtv.core.live.SeriesTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
