@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.phone.PhoneServerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:42.578Z" hostname="ip-10-0-137-231" time="0.08">
+<testsuite name="com.prismtv.core.phone.PhoneServerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:35:02.981Z" hostname="runnervm5g69j" time="0.094">
   <properties/>
-  <testcase name="keysAndPages" classname="com.prismtv.core.phone.PhoneServerTest" time="0.011"/>
-  <testcase name="thePageIsOpenAndItsHostChecked" classname="com.prismtv.core.phone.PhoneServerTest" time="0.023"/>
-  <testcase name="sealedRequestsAreAnsweredSealed" classname="com.prismtv.core.phone.PhoneServerTest" time="0.028"/>
-  <testcase name="theKeyIsThePagesNaclHash" classname="com.prismtv.core.phone.PhoneServerTest" time="0.002"/>
-  <testcase name="aWrongKeyAnOldTimeACopyOrAnotherSiteAreRefused" classname="com.prismtv.core.phone.PhoneServerTest" time="0.015"/>
+  <testcase name="keysAndPages" classname="com.prismtv.core.phone.PhoneServerTest" time="0.008"/>
+  <testcase name="thePageIsOpenAndItsHostChecked" classname="com.prismtv.core.phone.PhoneServerTest" time="0.025"/>
+  <testcase name="sealedRequestsAreAnsweredSealed" classname="com.prismtv.core.phone.PhoneServerTest" time="0.019"/>
+  <testcase name="theKeyIsThePagesNaclHash" classname="com.prismtv.core.phone.PhoneServerTest" time="0.004"/>
+  <testcase name="aWrongKeyAnOldTimeACopyOrAnotherSiteAreRefused" classname="com.prismtv.core.phone.PhoneServerTest" time="0.036"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.browse.CustomRowsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:38.774Z" hostname="ip-10-0-137-231" time="0.193">
+<testsuite name="com.prismtv.core.browse.CustomRowsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:34:59.294Z" hostname="runnervm5g69j" time="0.196">
   <properties/>
-  <testcase name="listLinksAreReadAsTheAddOnReadsThem" classname="com.prismtv.core.browse.CustomRowsTest" time="0.014"/>
-  <testcase name="aListRowNeedsItsKeyAndATraktListReadsItsTitles" classname="com.prismtv.core.browse.CustomRowsTest" time="0.14"/>
-  <testcase name="aMadeRowIsKeptInTheLayoutAsTheAddOnKeepsIt" classname="com.prismtv.core.browse.CustomRowsTest" time="0.03"/>
-  <testcase name="keysNamesAndDiscoverWordsAreTheAddOns" classname="com.prismtv.core.browse.CustomRowsTest" time="0.005"/>
+  <testcase name="listLinksAreReadAsTheAddOnReadsThem" classname="com.prismtv.core.browse.CustomRowsTest" time="0.008"/>
+  <testcase name="aListRowNeedsItsKeyAndATraktListReadsItsTitles" classname="com.prismtv.core.browse.CustomRowsTest" time="0.127"/>
+  <testcase name="aMadeRowIsKeptInTheLayoutAsTheAddOnKeepsIt" classname="com.prismtv.core.browse.CustomRowsTest" time="0.047"/>
+  <testcase name="keysNamesAndDiscoverWordsAreTheAddOns" classname="com.prismtv.core.browse.CustomRowsTest" time="0.011"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

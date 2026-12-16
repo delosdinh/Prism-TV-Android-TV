@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.core.play.ToneMapTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:27:42.909Z" hostname="ip-10-0-137-231" time="0.0">
+<testsuite name="com.prismtv.core.play.ToneMapTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:35:03.388Z" hostname="runnervm5g69j" time="0.0">
   <properties/>
   <testcase name="autoFollowsTheTv" classname="com.prismtv.core.play.ToneMapTest" time="0.0"/>
   <testcase name="tunnellingGivesWayAndThePlayerIsMadeAgain" classname="com.prismtv.core.play.ToneMapTest" time="0.0"/>

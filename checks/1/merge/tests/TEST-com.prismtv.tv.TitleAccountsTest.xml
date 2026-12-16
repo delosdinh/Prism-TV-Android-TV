@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.TitleAccountsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T14:34:43.389Z" hostname="ip-10-0-137-231" time="0.003">
+<testsuite name="com.prismtv.tv.TitleAccountsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:42:00.614Z" hostname="runnervm5g69j" time="0.001">
   <properties/>
-  <testcase name="rateListsTenAndSendsThePick" classname="com.prismtv.tv.TitleAccountsTest" time="0.003"/>
+  <testcase name="rateListsTenAndSendsThePick" classname="com.prismtv.tv.TitleAccountsTest" time="0.001"/>
   <testcase name="aWatchedFilmOffersToUnmarkIt" classname="com.prismtv.tv.TitleAccountsTest" time="0.0"/>
   <testcase name="theWatchlistButtonAddsAndTakesOff" classname="com.prismtv.tv.TitleAccountsTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
