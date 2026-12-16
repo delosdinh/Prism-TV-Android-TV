@@ -27,7 +27,7 @@ class PhoneHost(
     private val server = PhoneServer({ key }, api::handle, log = log)
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "PrismPhoneHost").apply { isDaemon = true } }
 
-    /** The address for the code ("http://ip:port/key/"), "" when it isn't running. */
+    /** The address for the code ("http://ip:port/#k=secret"), "" when it isn't running. */
     val link: String get() = server.link
 
     val running: Boolean get() = server.running
@@ -42,7 +42,8 @@ class PhoneHost(
         val want = shown && store.bool(SETTING)
         if (!recheck && want == wanted) return
         wanted = want
-        if (want && key.isEmpty()) store[KEY] = PhoneServer.newKey()
+        // (a secret from before the requests were sealed is replaced: phones scan the code once more)
+        if (want && PhoneServer.isOld(key)) store[KEY] = PhoneServer.newKey()
         worker.execute {
             val before = server.link
             if (want) {

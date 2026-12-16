@@ -109,8 +109,8 @@ object PhoneHttp {
     }
 
     private val REASONS = mapOf(
-        200 to "OK", 400 to "Bad Request", 403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed",
-        411 to "Length Required", 413 to "Payload Too Large", 421 to "Misdirected Request", 431 to "Request Header Fields Too Large",
+        200 to "OK", 400 to "Bad Request", 401 to "Unauthorized", 403 to "Forbidden", 404 to "Not Found", 405 to "Method Not Allowed",
+        409 to "Conflict", 411 to "Length Required", 413 to "Payload Too Large", 421 to "Misdirected Request", 431 to "Request Header Fields Too Large",
         500 to "Internal Server Error",
     )
 

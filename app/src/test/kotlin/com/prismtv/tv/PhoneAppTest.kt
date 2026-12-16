@@ -5,6 +5,7 @@ import com.prismtv.core.net.parseJson
 import com.prismtv.core.net.str
 import com.prismtv.core.phone.PhoneAnswer
 import com.prismtv.core.phone.PhoneRequest
+import com.prismtv.core.phone.PhoneServer
 import com.prismtv.core.settings.MemoryBackend
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.tv.cc.NetState
@@ -97,12 +98,13 @@ class PhoneAppTest {
         assertEquals(Screen.PHONE, graph.screen)
         val page = graph.phone.page!!
         val key = store["phone_key"]
-        assertEquals(12, key.length)
-        assertTrue(page.steps, Regex("http://127\\.0\\.0\\.1:4714\\d/$key/$").containsMatchIn(page.steps))
+        // the secret goes after "#": a browser never sends it, the page seals every request with it
+        assertEquals(PhoneServer.KEY_LENGTH, key.length)
+        assertTrue(page.steps, Regex("http://127\\.0\\.0\\.1:4714\\d/#k=$key$").containsMatchIn(page.steps))
         assertEquals(listOf("Done", "Accounts on the phone"), page.buttons.map { it.label })
         graph.onKey(Nav.UP)                     // round to the last button
         graph.onKey(Nav.OK)
-        assertTrue(graph.phone.page!!.steps.endsWith("/$key/#setup"))
+        assertTrue(graph.phone.page!!.steps.endsWith("/#k=$key&setup"))
         assertEquals("Phone app home", graph.phone.page!!.buttons.last().label)
         graph.onKey(Nav.BACK)
         assertEquals(Screen.SETTINGS, graph.screen)
@@ -140,7 +142,7 @@ class PhoneAppTest {
         graph.phone.refresh()
         val page = graph.phone.page!!
         assertEquals("Your log, private parts masked", page.heading)
-        assertTrue(page.steps, page.steps.endsWith("/log"))
+        assertTrue(page.steps, page.steps.endsWith("&log"))
         assertEquals(listOf("Done", "Turn Off"), page.buttons.map { it.label })
         val log = String(graph.phoneApi.handle(PhoneRequest("GET", "log", emptyMap(), emptyMap(), ByteArray(0))).body)
         assertTrue(log, log.startsWith("Prism TV: the app's log"))
@@ -160,7 +162,7 @@ class PhoneAppTest {
         graph.phone.refresh()
         val page = graph.phone.page!!
         assertEquals("Welcome to Prism TV", page.heading)
-        assertTrue(page.steps, page.steps.endsWith("#setup"))
+        assertTrue(page.steps, page.steps.endsWith("&setup"))
         assertEquals(listOf("Done", "Type a key"), page.buttons.map { it.label })
         // pasted on the phone: the page says so
         store["mdblist_api_key"] = "abc"

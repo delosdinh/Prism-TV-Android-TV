@@ -95,7 +95,7 @@ class PhoneModel(
             page = if (where.isEmpty()) {
                 SignInPage(com.prismtv.core.settings.FirstRun.HEADING, WELCOME_OFF, status = status, buttons = buttons)
             } else {
-                val link = "$where#setup"
+                val link = "$where&setup"
                 SignInPage(com.prismtv.core.settings.FirstRun.HEADING, WELCOME_STEPS + link, qr = runCatching { QrCode.of(link) }.getOrNull(), status = status, buttons = buttons)
             }
             at = at.coerceIn(0, buttons.size - 1)
@@ -107,7 +107,7 @@ class PhoneModel(
             return
         }
         if (log) {
-            val url = where + "log"
+            val url = "$where&log"
             val buttons = buildList {
                 add(CardAction("Done") { close() })
                 if (switch) add(CardAction("Turn Off") { turnOff() })
@@ -116,7 +116,7 @@ class PhoneModel(
             at = at.coerceIn(0, buttons.size - 1)
             return
         }
-        val link = if (setup) "$where#setup" else where
+        val link = if (setup) "$where&setup" else where
         val buttons = buildList {
             add(CardAction("Done") { close() })
             if (switch) add(CardAction("Turn Off") { turnOff() })
