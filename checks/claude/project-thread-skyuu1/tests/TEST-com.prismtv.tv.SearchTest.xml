@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SearchTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:05:14.072Z" hostname="runnervm5g69j" time="0.068">
+<testsuite name="com.prismtv.tv.SearchTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:17:06.484Z" hostname="runnervm5g69j" time="0.054">
   <properties/>
   <testcase name="aHeldLetterOffersItsAccents" classname="com.prismtv.tv.SearchTest" time="0.002"/>
-  <testcase name="theSideKeyboardTypesCorrectsAndReachesTheResults" classname="com.prismtv.tv.SearchTest" time="0.061"/>
+  <testcase name="theSideKeyboardTypesCorrectsAndReachesTheResults" classname="com.prismtv.tv.SearchTest" time="0.046"/>
   <testcase name="withAndroidsKeyboardBackWithNothingFoundLeavesAtOnce" classname="com.prismtv.tv.SearchTest" time="0.0"/>
   <testcase name="resultsComeAsYouTypeAndSearchOpensTheResultsPage" classname="com.prismtv.tv.SearchTest" time="0.002"/>
   <testcase name="withAndroidsKeyboardBackPutsItAwayForTheSuggestionsThenLeaves" classname="com.prismtv.tv.SearchTest" time="0.001"/>

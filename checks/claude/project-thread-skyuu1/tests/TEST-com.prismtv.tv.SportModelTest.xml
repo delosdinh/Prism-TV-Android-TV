@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SportModelTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:05:14.428Z" hostname="runnervm5g69j" time="0.045">
+<testsuite name="com.prismtv.tv.SportModelTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-16T13:17:06.852Z" hostname="runnervm5g69j" time="0.075">
   <properties/>
-  <testcase name="aLeagueAndADayAreChosenWithOk" classname="com.prismtv.tv.SportModelTest" time="0.036"/>
+  <testcase name="aLeagueAndADayAreChosenWithOk" classname="com.prismtv.tv.SportModelTest" time="0.068"/>
   <testcase name="opensOnTodaysGamesWithTheFirstInFocus" classname="com.prismtv.tv.SportModelTest" time="0.001"/>
-  <testcase name="liveChannelsTabGuideTabAndTheMinuteRefresh" classname="com.prismtv.tv.SportModelTest" time="0.002"/>
-  <testcase name="aGameListsTheChannelsThatNameItsTeamsAndPlaysOne" classname="com.prismtv.tv.SportModelTest" time="0.006"/>
+  <testcase name="liveChannelsTabGuideTabAndTheMinuteRefresh" classname="com.prismtv.tv.SportModelTest" time="0.001"/>
+  <testcase name="aGameListsTheChannelsThatNameItsTeamsAndPlaysOne" classname="com.prismtv.tv.SportModelTest" time="0.004"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>
