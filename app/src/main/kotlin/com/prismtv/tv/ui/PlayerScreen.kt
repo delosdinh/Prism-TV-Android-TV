@@ -647,10 +647,7 @@ private fun PausedScreen(model: PlayerModel, item: PlayItem, weather: Weather?, 
             if (item.isEpisode) {
                 PText(item.line, 15.5.sp, FontWeight.SemiBold, Color.White, Modifier.height(20.dp))
             }
-            val length = if (model.durationMs > 0 && !model.live) {
-                val m = model.durationMs / 60_000
-                "%d:%02d".format(m / 60, m % 60)
-            } else ""
+            val length = if (model.durationMs > 0 && !model.live) PlayerModel.kodiLength(model.durationMs) else ""
             val meta = listOf(item.title.year?.toString().orEmpty(), item.title.genres.joinToString(" / "), length)
                 .filter { it.isNotEmpty() }.joinToString("  ·  ")
             if (meta.isNotEmpty()) PText(meta, 11.sp, FontWeight.Medium, Color(0xB3FFFFFF), Modifier.height(16.dp))

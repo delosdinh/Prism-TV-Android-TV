@@ -1207,5 +1207,18 @@ class PlayerModel(
             val sec = s % 60
             return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
         }
+
+        /**
+         * A length as the paused screen on Kodi shows it (his word, 16 Dec 2026: match Kodi): the skin asks for
+         * Player.Duration(h:mm), a format Kodi does not know, so Kodi guesses (StringUtils::SecondsToTimeString,
+         * TIME_FORMAT_GUESS): "45:00" under an hour, "01:52:03" from an hour.
+         */
+        fun kodiLength(ms: Long): String {
+            val s = (ms.coerceAtLeast(0) / 1000).toInt()
+            val h = s / 3600
+            val m = s / 60 % 60
+            val sec = s % 60
+            return if (h >= 1) "%02d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+        }
     }
 }
