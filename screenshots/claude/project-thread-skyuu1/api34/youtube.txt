@@ -1,4 +1,0 @@
---------- beginning of main
-12-16 12:25:21.599  1548  1984 I PrismYT : ready
-12-16 12:25:22.603  1548  1984 I PrismYT : error 150
-12-16 12:25:22.615  1548  1984 I PrismYT : state -1
