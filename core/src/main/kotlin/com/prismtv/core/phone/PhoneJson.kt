@@ -1,0 +1,213 @@
+package com.prismtv.core.phone
+
+import com.prismtv.core.browse.HomeLayout
+import com.prismtv.core.browse.Kind
+import com.prismtv.core.browse.RowChoice
+import com.prismtv.core.browse.RowSpec
+import com.prismtv.core.browse.Shape
+import com.prismtv.core.browse.Title
+import com.prismtv.core.net.arr
+import com.prismtv.core.net.bool
+import com.prismtv.core.net.int
+import com.prismtv.core.net.str
+import com.prismtv.core.sync.ViewingStats
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+/** JSON from plain values (strings, numbers, booleans, lists, maps, JSON), nulls left out of maps. */
+fun json(v: Any?): JsonElement = when (v) {
+    null -> JsonNull
+    is JsonElement -> v
+    is String -> JsonPrimitive(v)
+    is Number -> JsonPrimitive(v)
+    is Boolean -> JsonPrimitive(v)
+    is Map<*, *> -> JsonObject(v.entries.filter { it.value != null }.associate { (k, x) -> k.toString() to json(x) })
+    is Pair<*, *> -> JsonArray(listOf(json(v.first), json(v.second)))
+    is Triple<*, *, *> -> JsonArray(listOf(json(v.first), json(v.second), json(v.third)))
+    is Iterable<*> -> JsonArray(v.map(::json))
+    is Array<*> -> JsonArray(v.map(::json))
+    else -> JsonPrimitive(v.toString())
+}
+
+fun obj(vararg pairs: Pair<String, Any?>): JsonObject = json(mapOf(*pairs)) as JsonObject
+
+/**
+ * What the phone page reads and writes, in the add-on's shapes (phone.py), so its page works unchanged: cards, the
+ * hubs' rows and their edits, the viewing stats. The links on cards are the app's own ("prism://title?kind=movie&tmdb=603",
+ * "prism://play?…"): [PhoneLink] reads them back.
+ */
+object PhoneJson {
+    /** A phone-sized copy of a TMDb picture (the TV uses w1280 or original backdrops). */
+    fun small(url: String, size: String): String {
+        if (!url.contains("image.tmdb.org/t/p/")) return url
+        val head = url.substringBefore("/t/p/")
+        val tail = url.substringAfter("/t/p/").substringAfter('/')
+        return "$head/t/p/$size/$tail"
+    }
+
+    /** A card for the phone: titles, ids and small pictures (phone._card). */
+    fun card(t: Title): JsonObject {
+        val episode = t.kind == Kind.EPISODE
+        return obj(
+            "title" to if (episode) t.showTitle.ifEmpty { t.title } else t.title,
+            "subtitle" to t.subtitle.ifEmpty { t.year?.toString().orEmpty() },
+            "kind" to t.kind.path,
+            "tmdb" to if (t.tmdb != 0) t.tmdb else "",
+            "season" to (t.season ?: ""),
+            "episode" to (t.episode ?: ""),
+            "resume" to (t.progress in 1..94),
+            "episode_title" to if (episode) t.title else "",
+            "art" to small(t.landscape.ifEmpty { t.fanart }.ifEmpty { t.poster }, "w780"),
+            "poster" to small(t.poster, "w342"),
+            "url" to PhoneLink.open(t),
+        )
+    }
+
+    // ------------------------------------------------------------------------------------------------ rows
+
+    /** Each hub's rows for the Rows and Home tabs (phone._hubs). */
+    fun hubs(layout: Map<String, List<RowSpec>>, enabled: (String) -> Boolean): JsonObject = obj(
+        "hubs" to HomeLayout.HUBS.map { hub ->
+            obj(
+                "id" to hub, "name" to HomeLayout.HUB_NAMES[hub], "enabled" to (hub == "watch" || enabled(hub)),
+                "rows" to layout[hub].orEmpty().mapIndexed { n, r ->
+                    obj(
+                        "index" to n, "title" to r.title, "source" to rowSource(r), "shape" to r.shape.name.lowercase(),
+                        "style" to HomeLayout.SHAPE_NAMES[r.shape],
+                        "shapes" to Shape.entries.filter { it != r.shape }.map { listOf(it.name.lowercase(), HomeLayout.SHAPE_USE[it]) },
+                        "top10" to r.top10, "can_top10" to HomeLayout.canTop10(r), "group" to r.group, "posters" to r.posters,
+                        "hidden" to r.hidden, "named" to (r.id == RowSpec.ADDON || r.id == RowSpec.CUSTOM),
+                    )
+                },
+            )
+        },
+    )
+
+    /** One edit of a hub's rows from the Rows tab (phone._rows_op); the layout after it, or null for none. */
+    fun rowsOp(layout: Map<String, List<RowSpec>>, body: JsonObject): Map<String, List<RowSpec>>? {
+        val hub = body["hub"].str
+        val op = body["op"].str
+        val i = body["index"].int ?: -1
+        val rows = layout[hub] ?: return null
+        if (op == "order") {
+            val order = body["order"].arr.mapNotNull { it.int }
+            if (order.sorted() != rows.indices.toList()) return null
+            return layout + (hub to order.map { rows[it] })
+        }
+        if (i !in rows.indices) return null
+        return when {
+            op == "up" || op == "down" -> HomeLayout.move(layout, hub, i, if (op == "up") -1 else 1)
+            op == "hide" -> HomeLayout.toggleHidden(layout, hub, i)
+            op == "shape" -> HomeLayout.setShape(layout, hub, i, if (rows[i].shape == Shape.POSTER) Shape.LANDSCAPE else Shape.POSTER)
+            op.startsWith("shape_") -> Shape.entries.firstOrNull { it.name.equals(op.removePrefix("shape_"), true) }?.let { HomeLayout.setShape(layout, hub, i, it) }
+            op == "top10_on" || op == "top10_off" -> HomeLayout.setTop10(layout, hub, i, op == "top10_on")
+            op == "posters_on" || op == "posters_off" -> HomeLayout.setGroupPosters(layout, hub, i, op == "posters_on")
+            op == "remove" -> HomeLayout.remove(layout, hub, i)
+            op == "rename" -> body["title"].str.trim().takeIf { it.isNotEmpty() }?.let { HomeLayout.rename(layout, hub, i, it) }
+            else -> null
+        }
+    }
+
+    /** Where a row comes from, under its name on the Rows tab: Built in, Collections, or the add-on's name. */
+    private fun rowSource(r: RowSpec): String = when {
+        r.id == RowSpec.CUSTOM -> com.prismtv.core.browse.CustomRows.sourceLabel(r.q)
+        r.id != RowSpec.ADDON -> "Built in"
+        r.collection -> "Collections"
+        else -> r.srcName.ifEmpty { "An add-on" }
+    }
+
+    /**
+     * The rows a hub can add (phone._addable): Prism TV's own rows, then the collections' and the add-ons' ([extra],
+     * as Edit Home's Add a Row lists them). An add-on's link never goes to the phone (it can hold a key): a choice
+     * carries its row's key, found again among the choices when it comes back.
+     */
+    fun addable(layout: Map<String, List<RowSpec>>, hub: String, extra: List<RowChoice> = emptyList()): JsonObject {
+        val present = layout[hub].orEmpty().map { it.uid }.toSet()
+        return obj(
+            "choices" to HomeLayout.addable(layout, hub).map { id ->
+                obj("type" to "builtin", "id" to id, "title" to com.prismtv.core.browse.Rows.title(id), "from" to "Built in", "source" to "Built in")
+            } + extra.filter { it.row.uid !in present }.map { c ->
+                obj("type" to "extra", "k" to c.row.uid, "title" to c.title, "from" to c.addon, "source" to c.source,
+                    "shape" to c.row.shape.name.lowercase(), "name" to c.row.name, "groupable" to false)
+            },
+        )
+    }
+
+    /** A row added from the phone (phone._add), or null for none; [extra] as for [addable]. */
+    fun add(layout: Map<String, List<RowSpec>>, body: JsonObject, extra: () -> List<RowChoice> = { emptyList() }): Map<String, List<RowSpec>>? {
+        val hub = body["hub"].str
+        val c = body["choice"] as? JsonObject ?: return null
+        if (hub !in layout) return null
+        return when (c["type"].str) {
+            "builtin" -> HomeLayout.add(layout, hub, c["id"].str)
+            "extra" -> {
+                val k = c["k"].str
+                val found = extra().firstOrNull { it.row.uid == k } ?: return null
+                HomeLayout.addRow(layout, hub, found.row)
+            }
+            // Make Your Own on the phone (phone._add 'custom'): wide cards or posters
+            "custom" -> {
+                val q = com.prismtv.core.browse.CustomRows.fromJson(c["q"]) ?: return null
+                val row = RowSpec.custom(q, c["title"].str, if (c["shape"].str == "landscape") Shape.LANDSCAPE else Shape.POSTER) ?: return null
+                HomeLayout.addRow(layout, hub, row)
+            }
+            else -> null
+        }
+    }
+
+    // ----------------------------------------------------------------------------------------------- stats
+
+    private val DAYS = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+    /** The viewing stats as the add-on's stats.compute returns them (the phone's Stats tab). */
+    fun stats(s: ViewingStats?): JsonObject {
+        if (s == null || s.empty) return obj("movies" to 0, "episodes" to 0)
+        return obj(
+            "streak" to s.streak, "last30" to s.last30, "this_month" to s.thisMonth,
+            "busiest" to (s.busiestDay?.let { DAYS[it] } ?: ""),
+            "source" to s.source,
+            "movies" to s.movies, "episodes" to s.episodes, "shows" to s.shows, "hours" to s.hours,
+            "by_hour" to s.byHour,
+            "by_day" to s.byDay.mapIndexed { d, n -> obj("label" to DAYS[d], "count" to n) },
+            "genres" to s.genres.map { obj("label" to it.label, "count" to it.count) },
+            "top_shows" to s.topShows.map { obj("title" to it.title, "episodes" to it.count, "poster" to small(it.poster, "w342")) },
+            "recent_films" to s.recentFilms.map { obj("title" to it.title, "poster" to small(it.poster, "w342"), "year" to it.year, "when" to it.whenText) },
+            "months" to s.months.map { obj("label" to it.label, "count" to it.count) },
+            "split" to obj("movies" to s.movies, "episodes" to s.episodes),
+        )
+    }
+}
+
+/**
+ * The links on the phone's cards and sheets: what OK on a card does on the TV ("prism://title?…": the title's page;
+ * "prism://play?…": play it; "prism://person?id=…"). Only these are followed.
+ */
+object PhoneLink {
+    data class Target(val action: String, val kind: Kind, val tmdb: Int, val season: Int?, val episode: Int?, val resume: Boolean)
+
+    fun open(t: Title): String = when (t.kind) {
+        Kind.MOVIE, Kind.TV -> if (t.tmdb != 0) "prism://title?kind=${t.kind.path}&tmdb=${t.tmdb}" else ""
+        Kind.EPISODE -> if (t.tmdb != 0) "prism://title?kind=tv&tmdb=${t.tmdb}" else ""
+        Kind.PERSON -> if (t.tmdb != 0) "prism://person?id=${t.tmdb}" else ""
+        Kind.FOLDER -> ""
+    }
+
+    fun read(url: String): Target? {
+        if (!url.startsWith("prism://")) return null
+        val action = url.removePrefix("prism://").substringBefore('?')
+        val q = PhoneHttp.parseQuery(url.substringAfter('?', ""))
+        val kind = when (action) {
+            "person" -> Kind.PERSON
+            else -> Kind.entries.firstOrNull { it.path == q["kind"] } ?: return null
+        }
+        val tmdb = (q["tmdb"] ?: q["id"])?.toIntOrNull()?.takeIf { it > 0 } ?: return null
+        if (action !in setOf("title", "play", "person")) return null
+        return Target(action, kind, tmdb, q["season"]?.toIntOrNull(), q["episode"]?.toIntOrNull(), q["resume"] == "1")
+    }
+
+    /** Is a JSON value a true (true, "true", 1)? */
+    fun truthy(e: JsonElement?): Boolean = e.bool ?: (e.str == "true" || e.str == "1")
+}

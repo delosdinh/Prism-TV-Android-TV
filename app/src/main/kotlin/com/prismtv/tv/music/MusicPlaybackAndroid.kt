@@ -1,0 +1,263 @@
+package com.prismtv.tv.music
+
+import android.app.PendingIntent
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.ForwardingSimpleBasePlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.prismtv.core.music.MusicEngine
+import com.prismtv.core.music.MusicEvent
+import com.prismtv.core.music.MusicStream
+import com.prismtv.tv.MainActivity
+import com.prismtv.player.SoundRenderersFactory
+
+/**
+ * The app's one music player (Media3's ExoPlayer, sound only), made once for the app's life. A media session in
+ * [MusicService] wraps it, so the music plays on when Prism TV leaves the screen (Home, another app) and the box's
+ * media keys and Android's own controls reach it. Its next and previous go to Prism TV's queue ([onNext],
+ * [onPrevious]); everything else is the player's own.
+ */
+@OptIn(UnstableApi::class)
+object MusicPlayback {
+    private var exo: ExoPlayer? = null
+    private var connecting: ListenableFuture<MediaController>? = null
+
+    /** The song's headers (an add-on's or a server's), sent with every request for it. */
+    @Volatile var headers: Map<String, String> = emptyMap()
+
+    /** Next and previous from the box's media keys or Android's controls: Prism TV's queue. */
+    var onNext: (() -> Unit)? = null
+    var onPrevious: (() -> Unit)? = null
+
+    fun player(context: Context): ExoPlayer = exo ?: make(context.applicationContext).also { exo = it }
+
+    private fun make(c: Context): ExoPlayer {
+        val web = DefaultHttpDataSource.Factory()
+            .setUserAgent("PrismTV-Android")
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+            .setAllowCrossProtocolRedirects(true)
+        val sources = DefaultDataSource.Factory(c, ResolvingDataSource.Factory(web) { spec ->
+            val h = headers
+            if (h.isNotEmpty()) spec.withAdditionalHeaders(h) else spec
+        })
+        val music = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+        // Prism TV's own sound decoders after the box's: an Atmos song on a box with no Dolby decoder and no Dolby out
+        return ExoPlayer.Builder(c, SoundRenderersFactory(c))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
+            // a film or a call takes the sound: the music pauses (and the player stops it for a film)
+            .setAudioAttributes(music, true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
+    }
+
+    /** What the session shows Android: the player, with next and previous always offered (Prism TV's queue). */
+    fun sessionPlayer(c: Context): Player = object : ForwardingSimpleBasePlayer(player(c)) {
+        override fun getState(): State {
+            val s = super.getState()
+            val commands = s.availableCommands.buildUpon()
+                .add(Player.COMMAND_SEEK_TO_NEXT).add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                .add(Player.COMMAND_SEEK_TO_PREVIOUS).add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+                .build()
+            return s.buildUpon().setAvailableCommands(commands).build()
+        }
+
+        override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = when (seekCommand) {
+            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> {
+                onNext?.invoke()
+                Futures.immediateVoidFuture()
+            }
+            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> {
+                onPrevious?.invoke()
+                Futures.immediateVoidFuture()
+            }
+            else -> super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+        }
+    }
+
+    /** The service started (by connecting to its session), so the music may play on behind other apps. */
+    fun keepAlive(c: Context) {
+        if (connecting != null) return
+        val app = c.applicationContext
+        connecting = MediaController.Builder(app, SessionToken(app, ComponentName(app, MusicService::class.java))).buildAsync()
+    }
+
+    /** The music is over (the app closes): the service is let go. */
+    fun letGo() {
+        connecting?.let { MediaController.releaseFuture(it) }
+        connecting = null
+    }
+}
+
+/** Prism TV's media session: the music plays on in the background, Android shows what plays and its controls work. */
+@OptIn(UnstableApi::class)
+class MusicService : MediaSessionService() {
+    private var session: MediaSession? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, MusicPlayback.sessionPlayer(this)).setSessionActivity(open).build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onDestroy() {
+        // the player is the app's (MusicPlayback): only the session goes
+        session?.release()
+        session = null
+        super.onDestroy()
+    }
+}
+
+/** [MusicEngine] on the app's one music player. Called on the main thread. */
+@OptIn(UnstableApi::class)
+class ExoMusic(private val context: Context) : MusicEngine {
+    private val p: ExoPlayer get() = MusicPlayback.player(context)
+    override var listener: ((MusicEvent) -> Unit)? = null
+    private var told = false
+    private var attached = false
+
+    private val events = object : Player.Listener {
+        override fun onPlaybackStateChanged(state: Int) {
+            when (state) {
+                Player.STATE_READY -> if (!told) {
+                    told = true
+                    listener?.invoke(MusicEvent.Started)
+                }
+                Player.STATE_ENDED -> listener?.invoke(MusicEvent.Ended)
+                else -> Unit
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (told) listener?.invoke(MusicEvent.Playing(isPlaying))
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            // a link that said nothing of its kind and was not a file the player knows: a playlist of parts, as
+            // Kodi's player would have found by looking (HLS, then DASH), before it is called a failure
+            val again = tries.firstOrNull()
+            if (!told && again != null && error.errorCode in NOT_A_FILE) {
+                tries = tries.drop(1)
+                return load(again)
+            }
+            listener?.invoke(MusicEvent.Failed(plain(error)))
+        }
+    }
+
+    private var url = ""
+    private var meta: MediaMetadata = MediaMetadata.EMPTY
+
+    /** The kinds of link still to try for this song when it would not open as the kind it was taken for. */
+    private var tries: List<String> = emptyList()
+
+    override fun play(url: String, headers: Map<String, String>, title: String, artist: String, art: String) =
+        play(MusicStream(url, headers), title, artist, art)
+
+    override fun play(s: MusicStream, title: String, artist: String, art: String) {
+        if (!attached) {
+            p.addListener(events)
+            attached = true
+        }
+        MusicPlayback.keepAlive(context)
+        MusicPlayback.headers = s.headers
+        url = s.url
+        meta = MediaMetadata.Builder().setTitle(title).setArtist(artist)
+            .apply { if (art.startsWith("http")) setArtworkUri(Uri.parse(art)) }
+            .build()
+        told = false
+        // a kind the source named is taken at its word; a link that named none is opened as a file first
+        tries = if (s.kind.isEmpty()) listOf(MusicStream.HLS, MusicStream.DASH) else emptyList()
+        load(s.kind)
+    }
+
+    private fun load(kind: String) {
+        val item = MediaItem.Builder().setUri(url).setMediaMetadata(meta)
+        when (kind) {
+            MusicStream.HLS -> item.setMimeType(MimeTypes.APPLICATION_M3U8)
+            MusicStream.DASH -> item.setMimeType(MimeTypes.APPLICATION_MPD)
+        }
+        p.setMediaItem(item.build())
+        p.prepare()
+        p.playWhenReady = true
+    }
+
+    /** Sound check: the song's level (ExoPlayer's own volume; passthrough audio such as Dolby Atmos is not touched). */
+    override fun volume(level: Float) {
+        p.volume = level.coerceIn(0f, 1f)
+    }
+
+    override fun pause() = p.pause()
+    override fun resume() = p.play()
+    override fun seekTo(ms: Long) = p.seekTo(ms)
+
+    override fun stop() {
+        told = false
+        tries = emptyList()
+        p.stop()
+        p.clearMediaItems()
+    }
+
+    override val positionMs: Long get() = p.currentPosition
+    override val durationMs: Long get() = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+    override val playing: Boolean get() = p.isPlaying
+
+    /** The codec as the music words name it (eac3_joc is Dolby Atmos, flac and alac lossless). */
+    override val codec: String get() = when (val mime = p.audioFormat?.sampleMimeType.orEmpty()) {
+        "audio/eac3-joc" -> "eac3_joc"
+        "audio/eac3" -> "eac3"
+        "audio/ac3" -> "ac3"
+        "audio/true-hd" -> "truehd"
+        "audio/flac" -> "flac"
+        "audio/alac" -> "alac"
+        "audio/mp4a-latm" -> "aac"
+        "audio/mpeg" -> "mp3"
+        "audio/opus" -> "opus"
+        "audio/vorbis" -> "vorbis"
+        "audio/raw" -> "pcm"
+        else -> mime.substringAfter('/')
+    }
+
+    private companion object {
+        /** What the player says of a link that is not a file it knows (a playlist of parts opened as a file). */
+        val NOT_A_FILE = setOf(
+            PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+            PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
+        )
+    }
+
+    private fun plain(e: PlaybackException): String = when (e.errorCode) {
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "no connection to its server"
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "its server refused it"
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> "it is not there any more"
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES -> "this box cannot play its sound"
+        else -> "it could not be played"
+    }
+}

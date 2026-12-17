@@ -1,0 +1,74 @@
+package com.prismtv.core.settings
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Where the settings are kept (SharedPreferences on the box, a map in tests). Values are text, as Kodi keeps them. */
+interface SettingsBackend {
+    fun readAll(): Map<String, String>
+    fun write(id: String, value: String?)
+}
+
+class MemoryBackend(initial: Map<String, String> = emptyMap()) : SettingsBackend {
+    private val values = initial.toMutableMap()
+    override fun readAll(): Map<String, String> = values.toMap()
+    override fun write(id: String, value: String?) {
+        if (value == null) values.remove(id) else values[id] = value
+    }
+}
+
+/**
+ * One typed store for every setting, with the Kodi add-on's ids and defaults ([AndroidCatalogue.defaults]). Only
+ * values changed from their default are stored. [values] changes whenever a setting does.
+ */
+class SettingsStore(
+    private val backend: SettingsBackend,
+    private val defaults: Map<String, String> = AndroidCatalogue.defaults,
+) {
+    private val state = MutableStateFlow(backend.readAll())
+
+    /** The stored values (not the defaults). */
+    val values: StateFlow<Map<String, String>> = state.asStateFlow()
+
+    fun default(id: String): String = defaults[id] ?: ""
+
+    /** The setting's stored value, or its default. */
+    operator fun get(id: String): String = state.value[id] ?: default(id)
+
+    /** A reader over a given snapshot of [values], for code that resolves many settings at once. */
+    fun reader(snapshot: Map<String, String> = state.value): (String) -> String = { id -> snapshot[id] ?: default(id) }
+
+    fun bool(id: String): Boolean = get(id) == "true"
+
+    fun int(id: String): Int = get(id).toIntOrNull() ?: default(id).toIntOrNull() ?: 0
+
+    operator fun set(id: String, value: String) {
+        val stored = if (value == default(id)) null else value
+        if (state.value[id] == stored) return
+        backend.write(id, stored)
+        state.update { if (stored == null) it - id else it + (id to stored) }
+    }
+
+    fun set(id: String, value: Boolean) = set(id, value.toString())
+
+    fun set(id: String, value: Int) = set(id, value.toString())
+
+    /** Puts a setting back to its default. */
+    fun reset(id: String) = set(id, default(id))
+
+    /**
+     * Settings › Appearance › Settings background keeps the older two settings in step, as the add-on's
+     * prismtv/merged.py does, so a backup read by Kodi means the same thing.
+     */
+    fun setSettingsBackground(stored: String) {
+        set("settings_bg", stored)
+        if (stored == "plain") {
+            set("glass_blur", false)
+        } else {
+            set("glass_blur", true)
+            set("blur_level", stored)
+        }
+    }
+}

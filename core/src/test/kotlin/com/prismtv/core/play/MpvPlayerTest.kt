@@ -1,0 +1,132 @@
+package com.prismtv.core.play
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Collections
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/**
+ * MpvPlayer on a made-up libmpv (what it asks mpv, and what it makes of mpv's events). It was also tried by hand
+ * against a real libmpv built by scripts/build-mpv.sh (host), playing a made-up video: tracks, chapters, seeking, the
+ * end, Play again after the end, and a missing file.
+ */
+class MpvPlayerTest {
+    private class FakeLink : MpvLink {
+        val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val events = LinkedBlockingQueue<Array<String?>>()
+        override fun create(logLevel: String) = 7L
+        override fun initialize(handle: Long) = 0
+        override fun destroy(handle: Long) { calls += "destroy" }
+        override fun wakeup(handle: Long) { events.put(arrayOf("0")) }
+        override fun setOption(handle: Long, name: String, value: String): Int { calls += "opt $name=$value"; return 0 }
+        override fun setProperty(handle: Long, name: String, value: String): Int { calls += "set $name=$value"; return 0 }
+        override fun getProperty(handle: Long, name: String): String? = null
+        override fun command(handle: Long, args: Array<String>): Int { calls += "cmd " + args.joinToString(" "); return 0 }
+        override fun observe(handle: Long, name: String, id: Long) = 0
+        override fun waitEvent(handle: Long, timeout: Double): Array<String?>? = events.poll((timeout * 1000).toLong(), TimeUnit.MILLISECONDS)
+        override fun errorWords(code: Int) = "error $code"
+    }
+
+    private class Heard : Engine.Listener {
+        val states: MutableList<Triple<Boolean, Boolean, Boolean>> = Collections.synchronizedList(mutableListOf())
+        val failures: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        override fun state(playing: Boolean, buffering: Boolean, ended: Boolean) { states += Triple(playing, buffering, ended) }
+        override fun failed(why: String, unreachable: Boolean) { failures += why }
+    }
+
+    private fun waitFor(what: String, check: () -> Boolean) {
+        val until = System.currentTimeMillis() + 3000
+        while (!check()) {
+            if (System.currentTimeMillis() > until) throw AssertionError("never: $what")
+            Thread.sleep(10)
+        }
+    }
+
+    private fun player(link: FakeLink, logs: MutableList<String> = mutableListOf()): MpvPlayer =
+        MpvPlayer(link, post = { it() }, fixed = listOf("hwdec" to "mediacodec"), files = null, log = { logs += it })
+
+    @Test
+    fun `open hands mpv the box's options, the headers one by one and the start`() {
+        val link = FakeLink()
+        val p = player(link)
+        p.open("https://example.com/v.mkv", mapOf("Authorization" to "Bearer abc, def", "User-Agent" to "Box UA"), 65_500)
+        val c = link.calls.toList()
+        assertTrue(c.contains("opt vo=null"))
+        assertTrue(c.contains("opt hwdec=mediacodec"))
+        assertTrue(c.contains("cmd change-list http-header-fields append Authorization: Bearer abc, def"))
+        assertFalse(c.any { it.contains("append User-Agent") })
+        assertTrue(c.contains("set user-agent=Box UA"))
+        assertTrue(c.contains("set start=65.500"))
+        assertEquals("cmd loadfile https://example.com/v.mkv replace", c.last { it.startsWith("cmd loadfile") })
+        p.release()
+        assertTrue(link.calls.contains("destroy"))
+    }
+
+    @Test
+    fun `Play after the end opens the video again from the start`() {
+        val link = FakeLink()
+        val heard = Heard()
+        val p = player(link)
+        p.listener = heard
+        p.open("https://example.com/v.mkv", mapOf("X-Key" to "1"), 30_000)
+        link.events.put(arrayOf("8"))
+        link.events.put(arrayOf("21"))
+        link.events.put(arrayOf("7", "0", null, null))
+        waitFor("ended") { heard.states.lastOrNull()?.third == true }
+        link.calls.clear()
+        p.play()
+        val c = link.calls.toList()
+        assertTrue(c.contains("set start=none"))
+        assertTrue(c.contains("cmd change-list http-header-fields append X-Key: 1"))
+        assertTrue(c.contains("cmd loadfile https://example.com/v.mkv replace"))
+        assertFalse(c.any { it.startsWith("cmd seek") })
+        p.release()
+    }
+
+    @Test
+    fun `a video mpv can't open is told as failed, and its log lines lose their links`() {
+        val link = FakeLink()
+        val heard = Heard()
+        val logs = Collections.synchronizedList(mutableListOf<String>())
+        val p = player(link, logs)
+        p.listener = heard
+        p.open("https://example.com/secret/v.mkv", emptyMap(), 0)
+        link.events.put(arrayOf("2", "error", "stream", "Failed to open https://example.com/secret/v.mkv?key=1."))
+        link.events.put(arrayOf("7", "4", "loading failed", null))
+        waitFor("failed") { heard.failures.isNotEmpty() }
+        assertEquals("mpv couldn’t play this video (loading failed).", heard.failures.single())
+        waitFor("log") { logs.isNotEmpty() }
+        assertEquals("mpv stream: Failed to open <link>", logs.single())
+        p.release()
+    }
+
+    @Test
+    fun `Settings › Playback as mpv's options`() {
+        fun of(s: PlayerSetup) = MpvPlayer.optionsFor(s).toMap()
+        val all = of(PlayerSetup())
+        assertEquals("ac3,eac3,truehd,dts,dts-hd", all["audio-spdif"])
+        assertEquals("auto-safe", all["audio-channels"])
+        val stereo = of(PlayerSetup(downmix = true))
+        assertEquals("", stereo["audio-spdif"])
+        assertEquals("stereo", stereo["audio-channels"])
+        assertEquals("no", of(PlayerSetup(subtitles = "off"))["sid"])
+        val always = of(PlayerSetup(subtitles = "always", myLanguages = listOf("vi", "en")))
+        assertEquals("vi,en", always["slang"])
+        assertEquals("yes", always["subs-with-matching-audio"])
+        assertEquals("forced", of(PlayerSetup(subtitles = "forced"))["subs-with-matching-audio"])
+    }
+
+    @Test
+    fun `track names as the Audio and Subtitles buttons list them`() {
+        fun t(type: String, lang: String, title: String, codec: String = "", channels: Int = 0, forced: Boolean = false) =
+            MpvPlayer.MpvTrack("1", type, lang, title, codec, "", channels, false, forced, false, false, false)
+        assertEquals("English · DD+ 5.1", MpvPlayer.trackName(t("audio", "eng", "", "eac3", 6)))
+        assertEquals("French · Commentary · AAC 2.0", MpvPlayer.trackName(t("audio", "fre", "Commentary", "aac", 2)))
+        assertEquals("Vietnamese · Subtitles add-on", MpvPlayer.trackName(t("sub", "vi", "Vietnamese · Subtitles add-on")))
+        assertEquals("English · Forced", MpvPlayer.trackName(t("sub", "en", "", forced = true)))
+        assertEquals("Unknown language", MpvPlayer.trackName(t("sub", "und", "")))
+    }
+}

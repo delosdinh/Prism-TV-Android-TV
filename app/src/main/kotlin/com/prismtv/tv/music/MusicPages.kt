@@ -1,0 +1,426 @@
+package com.prismtv.tv.music
+
+import com.prismtv.core.music.Lyrics
+import com.prismtv.core.music.LyricsFound
+import com.prismtv.core.music.MusicEngine
+import com.prismtv.core.music.MusicHub
+import com.prismtv.core.music.MusicItem
+import com.prismtv.core.music.MusicKind
+import com.prismtv.core.music.MusicLibrary
+import com.prismtv.core.music.MusicStream
+import com.prismtv.core.music.MusicWords
+import com.prismtv.core.music.SampleMusic
+import com.prismtv.core.settings.AndroidCatalogue
+import com.prismtv.tv.Screen
+import com.prismtv.tv.keyboard.TextAsk
+import com.prismtv.tv.menu.PopMenuModel
+import com.prismtv.tv.menu.PopRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * The Music hub's three pages (the Music page, an album, Now Playing), the music that plays and the menus of its
+ * songs, albums and artists (music_window.py's song_menu, item_menu, add_to_queue, choose_playlist, play_from,
+ * start_radio). Back walks back along the pages opened, to where Music was opened from.
+ */
+class MusicPages(
+    /** Every music source together (the made-up music's in debug pictures). */
+    private val hubOf: () -> MusicHub,
+    private val lyrics: Lyrics?,
+    engine: () -> MusicEngine?,
+    private val setting: (String) -> String,
+    private val setSetting: (String, String) -> Unit,
+    private val pop: PopMenuModel,
+    private val type: (TextAsk) -> Unit,
+    private val say: (String) -> Unit,
+    /** The page showing now, and a way to show one. */
+    private val screenNow: () -> Screen,
+    private val show: (Screen) -> Unit,
+    private val background: (suspend () -> Unit) -> Unit,
+    /** Debug pictures: the made-up music and its lyrics. */
+    private val sample: () -> Boolean = { false },
+    /** The music screensaver. */
+    private val saver: () -> Unit = {},
+    /** Something that went wrong playing a song, for the log. */
+    trouble: (Throwable?) -> Unit = {},
+) {
+    private suspend fun <T> io(job: () -> T): T = withContext(Dispatchers.IO) { job() }
+
+    private val hub: MusicHub get() = hubOf()
+    private val library: MusicLibrary get() = hub.library
+
+    /** What Listen Now says when it has no rows (worked out with them, off the main thread). */
+    private var homeEmpty = MusicModel.NO_SOURCES
+
+    val player = MusicPlayer(
+        engine,
+        stream = { t -> io { hub.stream(t) } },
+        moreLike = { t -> io { hub.moreLike(t) } },
+        played = { t -> runCatching { library.played(t) } },
+        autoplay = ::autoplayOn,
+        say = say,
+        background = background,
+        level = { t ->
+            val mode = setting(com.prismtv.core.music.SoundCheck.ID)
+            if (mode != com.prismtv.core.music.SoundCheck.EVEN && mode != com.prismtv.core.music.SoundCheck.ATMOS) null
+            else com.prismtv.core.music.SoundCheck.volumeFor(mode, t.quality, io { hub.loudness(t) })
+        },
+        trouble = trouble,
+        another = { t, failed ->
+            if (!canPlayFrom(t)) MusicStream.NONE
+            else io { MusicStream.insteadOf(failed, runCatching { hub.streamOptions(t) }.getOrDefault(emptyList())) } ?: MusicStream.NONE
+        },
+    )
+
+    val page = MusicModel(
+        homeRows = { fresh ->
+            val (rows, empty, refused) = io {
+                val h = hub
+                val r = h.homeRows(fresh)
+                val words = when {
+                    r.isNotEmpty() -> ""
+                    !h.anySource() -> MusicModel.NO_SOURCES
+                    h.sources().all { it.kind == "eclipse" } -> MusicModel.ECLIPSE_ONLY
+                    else -> "Nothing came from your music sources just now. Search above, or try again in a moment."
+                }
+                Triple(r, words, runCatching { h.refused() }.getOrDefault(emptyList()))
+            }
+            homeEmpty = empty
+            refused.forEach { say("$it plays only in Eclipse itself (its owner set it to Eclipse-only).") }
+            rows
+        },
+        merged = { what, fresh -> io { hub.merged(what, fresh) } },
+        history = { io { library.historyRows() } },
+        artistPage = { a -> io { hub.artistPage(a) } },
+        browse = { m -> io { hub.browse(m) } },
+        search = { q -> io { hub.search(q) } },
+        emptyHome = { homeEmpty },
+        type = { heading, text, done -> type(TextAsk(heading, text, done = done)) },
+        openAlbum = ::openAlbum,
+        playSongs = { songs, at -> playSongs(songs, at, false) },
+        openNowPlaying = ::openNowPlaying,
+        menu = ::cardMenu,
+        close = ::back,
+        background = background,
+        player = player,
+    )
+
+    val album = AlbumModel(
+        tracksOf = { m -> io { hub.tracksOf(m) } },
+        playSongs = ::playSongs,
+        more = ::albumMenu,
+        songMenu = { t, songs -> songMenu(t, songs, "album") },
+        close = ::back,
+        background = background,
+    )
+
+    val nowPlaying = NowPlayingModel(
+        player,
+        lyricsOf = ::lyricsOf,
+        autoplay = ::autoplayOn,
+        setAutoplay = { setSetting("music_autoplay", if (it) "true" else "false") },
+        more = ::nowPlayingMenu,
+        close = ::back,
+        background = background,
+        saver = { saver() },
+        leadOf = { lyricsLead(setting(LYRICS_TIMING)) },
+    )
+
+    private fun autoplayOn() = setting("music_autoplay") != "false"
+
+    private suspend fun lyricsOf(t: MusicItem, seconds: Int): LyricsFound? {
+        if (setting("lyrics") == "off") return null
+        if (sample()) return SampleMusic.lyrics(t)
+        val l = lyrics ?: return LyricsFound()
+        return io { l.get(t, web = setting("lyrics") != "mine", seconds = seconds) }
+    }
+
+    /** Now Playing's more › Lyrics Timing…: the same choices as Settings › Music › Lyrics timing, the one in use ticked. */
+    private fun lyricsTiming() {
+        val now = setting(LYRICS_TIMING).ifEmpty { "0" }
+        val rows = AndroidCatalogue.LYRICS_TIMING_ROW.choices.map { c ->
+            PopRow(c.name, if (c.value == now) "check_circle" else "radio_button_unchecked") {
+                setSetting(LYRICS_TIMING, c.value)
+                nowPlaying.leadChanged()
+            }
+        }
+        pop.show(rows, heading = "Lyrics Timing", note = "If the words come too late, show them earlier.", at = rows.indices.firstOrNull { AndroidCatalogue.LYRICS_TIMING_ROW.choices[it].value == now } ?: 0)
+    }
+
+    // -- the pages -------------------------------------------------------------------------------------------------
+
+    /** The pages to come back to, last first. */
+    private val trail = ArrayList<Screen>()
+
+    private fun go(to: Screen) {
+        val now = screenNow()
+        if (now != to) {
+            trail += now
+            if (trail.size > MAX_TRAIL) trail.removeAt(0)
+        }
+        show(to)
+    }
+
+    /** The Music page (the bar's Music tab). */
+    fun open() {
+        trail.clear()
+        trail += screenNow()
+        page.open()
+        show(Screen.MUSIC)
+    }
+
+    fun back() {
+        show(trail.removeLastOrNull() ?: Screen.HOME)
+    }
+
+    fun openAlbum(m: MusicItem) {
+        album.open(m)
+        go(Screen.ALBUM)
+    }
+
+    /** Now Playing, when music plays (from the Music page's rail, Home, the Control Centre). */
+    fun openNowPlaying(): Boolean {
+        if (player.now == null) {
+            say("Nothing is playing.")
+            return false
+        }
+        nowPlaying.open()
+        go(Screen.NOW_PLAYING)
+        return true
+    }
+
+    private fun playSongs(songs: List<MusicItem>, at: Int, shuffle: Boolean) {
+        if (!player.play(songs, at, shuffle)) return
+        nowPlaying.open()
+        go(Screen.NOW_PLAYING)
+    }
+
+    /** An artist's page on the Music page (Go to …): back along the pages to the Music page, or it opens over them. */
+    private fun toArtist(a: MusicItem) {
+        if (screenNow() != Screen.MUSIC) {
+            val i = trail.lastIndexOf(Screen.MUSIC)
+            if (i >= 0) while (trail.size > i) trail.removeAt(trail.size - 1) else trail += screenNow()
+            show(Screen.MUSIC)
+        }
+        page.showArtist(a)
+    }
+
+    private fun artistOf(t: MusicItem) = MusicItem(t.src, MusicKind.ARTIST, t.artistId, title = t.artist.split(',')[0].trim())
+
+    /** The album a song is on: by its id, else looked for by its name and artist. */
+    private fun goToAlbum(t: MusicItem) {
+        if (t.albumId.isNotEmpty()) {
+            openAlbum(MusicItem(t.src, MusicKind.ALBUM, t.albumId, title = t.album, artist = t.artist, artistId = t.artistId, art = t.art))
+            return
+        }
+        background {
+            val found = io {
+                runCatching {
+                    val f = hub.search("${t.album} ${t.artist.split(',')[0]}").albums
+                    f.firstOrNull { MusicWords.plain(it.title) == MusicWords.plain(t.album) } ?: f.firstOrNull()
+                }.getOrNull()
+            }
+            if (found == null) say("The album could not be found.") else openAlbum(found)
+        }
+    }
+
+    // -- menus -----------------------------------------------------------------------------------------------------
+
+    private fun libraryRow(m: MusicItem) =
+        if (library.has(m)) PopRow.of("Remove from Library") { say(if (library.toggle(m)) "Added to your Library" else "Removed from your Library") }
+        else PopRow.of("Add to Library") { say(if (library.toggle(m)) "Added to your Library" else "Removed from your Library") }
+
+    private fun canPlayFrom(t: MusicItem) = t.src in setOf("eclipse", "catalog") ||
+        (MusicHub.eclipseLinks(setting(MusicHub.ECLIPSE_LINKS)).isNotEmpty() && t.isrc.isNotEmpty())
+
+    /** A card's long press on the Music page: a song's menu, or an album's, a playlist's or an artist's. */
+    private fun cardMenu(m: MusicItem, songs: List<MusicItem>, here: String) {
+        if (m.isTrack) songMenu(m, songs, here) else itemMenu(m)
+    }
+
+    /** A song's own menu (music_window.song_menu). */
+    fun songMenu(t: MusicItem, songs: List<MusicItem>, here: String = "") {
+        val rows = ArrayList<PopRow>()
+        rows += PopRow.of("Play Next") { player.playNext(listOf(t)) }
+        rows += PopRow.of("Add to Up Next") { player.addToEnd(listOf(t)) }
+        rows += PopRow.of("Start Radio") { startRadio(t) }
+        rows += libraryRow(t)
+        rows += PopRow.of("Add to a Playlist…") { choosePlaylist(listOf(t)) }
+        if (canPlayFrom(t)) rows += PopRow.of("Play from…") { playFrom(t, songs) }
+        if ((t.albumId.isNotEmpty() || t.album.isNotEmpty()) && here != "album") rows += PopRow.of("Go to the Album") { goToAlbum(t) }
+        if (t.artist.isNotEmpty()) rows += PopRow.of("Go to ${t.artist.split(',')[0].trim()}") { toArtist(artistOf(t)) }
+        if (here == "recent") {
+            rows += PopRow.of("Remove from Recently Played") {
+                library.forget(t)
+                page.reload()
+            }
+            rows += PopRow.of("Clear Recently Played…") { askClearHistory() }
+        }
+        pop.show(rows, heading = t.title)
+    }
+
+    /** An album's, a playlist's or an artist's card (music_window.item_menu). */
+    private fun itemMenu(m: MusicItem) {
+        if (m.src == "library" && m.kind == MusicKind.PLAYLIST) {
+            if (m.id == MusicLibrary.LIKED.id) return
+            pop.show(listOf(PopRow.of("Delete Playlist") {
+                library.removePlaylist(m.id)
+                say("Playlist deleted")
+                page.reload()
+            }), heading = m.title)
+            return
+        }
+        val rows = arrayListOf(libraryRow(m))
+        if (m.kind == MusicKind.ALBUM && m.artist.isNotEmpty()) rows += PopRow.of("Go to ${m.artist.split(',')[0].trim()}") { toArtist(artistOf(m)) }
+        if (m.kind == MusicKind.ARTIST) {
+            rows += PopRow.of("Start Radio") { startRadio(MusicItem(m.src, MusicKind.TRACK, "", artist = m.title, artistId = m.id)) }
+        }
+        pop.show(rows, heading = m.title)
+    }
+
+    /** The album page's more button. */
+    private fun albumMenu(m: MusicItem, songs: List<MusicItem>) {
+        val rows = arrayListOf(
+            PopRow.of("Play Next") { player.playNext(songs) },
+            PopRow.of("Add to Up Next") { player.addToEnd(songs) },
+            PopRow.of("Add to a Playlist…") { choosePlaylist(songs) },
+        )
+        if (m.src != "library") rows += libraryRow(m)
+        if (m.kind == MusicKind.ALBUM && m.artist.isNotEmpty()) rows += PopRow.of("Go to ${m.artist.split(',')[0].trim()}") { toArtist(artistOf(m)) }
+        pop.show(rows, heading = m.title)
+    }
+
+    /** Now Playing's more button. */
+    private fun nowPlayingMenu(t: MusicItem) {
+        val rows = arrayListOf(
+            PopRow.of("Lyrics") { nowPlaying.show("lyrics") },
+            PopRow.of("Up Next") { nowPlaying.show("queue") },
+        )
+        if (setting("lyrics") != "off") rows += PopRow.of("Lyrics Timing…") { lyricsTiming() }
+        if (t.src.isNotEmpty()) {
+            rows += libraryRow(t)
+            rows += PopRow.of("Add to a Playlist…") { choosePlaylist(listOf(t)) }
+        }
+        if (t.src in setOf("eclipse", "catalog")) rows += PopRow.of("Play from…") { playFrom(t, listOf(t)) }
+        if ((t.albumId.isNotEmpty() || t.album.isNotEmpty()) && t.src.isNotEmpty()) rows += PopRow.of("Go to the Album") { goToAlbum(t) }
+        if (t.artist.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Go to ${t.artist.split(',')[0].trim()}") { toArtist(artistOf(t)) }
+        if (t.title.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Start Radio") { startRadio(t) }
+        rows += PopRow.of("Screensaver") { saver() }
+        pop.show(rows, heading = t.title)
+    }
+
+    /** Add to a Playlist…: one of the person's own, or a new one named on the keyboard. */
+    private fun choosePlaylist(songs: List<MusicItem>) {
+        val mine = library.load().playlists
+        val rows = arrayListOf(PopRow("New Playlist…", "playlist_add") {
+            type(TextAsk("Name of the new playlist") { name ->
+                val id = library.newPlaylist(name) ?: return@TextAsk
+                library.addToPlaylist(id, songs)
+                say("Added to ${name.trim()}")
+            })
+        })
+        mine.forEach { p ->
+            rows += PopRow(p.title, "queue_music") {
+                library.addToPlaylist(p.id, songs)
+                say("Added to ${p.title}")
+            }
+        }
+        pop.show(rows, heading = "Add to a Playlist")
+    }
+
+    /** Play from…: each Eclipse add-on that has the song, with what it sends (Dolby Atmos, Lossless). */
+    private fun playFrom(t: MusicItem, songs: List<MusicItem>) {
+        say("Asking your add-ons…")
+        background {
+            val options = io { runCatching { hub.streamOptions(t) }.getOrDefault(emptyList()) }
+            if (options.isEmpty()) {
+                say("No other source has this song")
+                return@background
+            }
+            val playing = player.now
+            val rows = options.map { s ->
+                val here = playing?.key == t.key && playing.via == s.via
+                val words = "${s.via}  —  ${s.quality.joinToString(" · ").ifEmpty { "Standard" }}${if (here) "  (playing)" else ""}"
+                PopRow(words, if (here) "check_circle" else "folder_open") {
+                    if (here) return@PopRow
+                    val switching = player.now?.key == t.key
+                    player.playFrom(t, s, songs)
+                    if (!switching && screenNow() != Screen.NOW_PLAYING) {
+                        nowPlaying.open()
+                        go(Screen.NOW_PLAYING)
+                    }
+                }
+            }
+            pop.show(rows, heading = "Play from", wide = true)
+        }
+    }
+
+    /** Start Radio: the song (or the artist), then songs like it, as Up Next's autoplay finds them. */
+    private fun startRadio(t: MusicItem) {
+        say("Making a station…")
+        background {
+            val more = io { runCatching { hub.moreLike(t) }.getOrDefault(emptyList()) }
+            val songs = (if (t.title.isNotEmpty()) listOf(t) else emptyList()) + more.filter { it.id != t.id }
+            if (songs.isEmpty()) {
+                say("No station could be made for this.")
+                return@background
+            }
+            playSongs(songs, 0, false)
+        }
+    }
+
+    /** Clear Recently Played…: asks first (music_library.ask_clear_history). */
+    fun askClearHistory() {
+        pop.show(
+            listOf(
+                PopRow.of("Clear Recently Played") {
+                    val n = library.clearHistory()
+                    say(if (n == 0) "Nothing was in Recently Played" else "Recently Played cleared")
+                    if (screenNow() == Screen.MUSIC) page.reload()
+                },
+                PopRow("Cancel") {},
+            ),
+            heading = "Clear Recently Played?",
+            note = "Your library and playlists stay.",
+        )
+    }
+
+    /** Settings › Media › Eclipse Music add-ons…: the links, each can be removed; Add a link types one in. */
+    fun eclipseLinks() {
+        val links = MusicHub.eclipseLinks(setting(MusicHub.ECLIPSE_LINKS))
+        val rows = arrayListOf(PopRow("Add a link…", "add_circle") {
+            type(TextAsk("Eclipse Music add-on link", hint = "https://…/manifest.json") { text ->
+                val now = MusicHub.eclipseLinks(text)
+                if (now.isEmpty()) {
+                    say("That is not an add-on link (it starts with https://).")
+                    return@TextAsk
+                }
+                setSetting(MusicHub.ECLIPSE_LINKS, MusicHub.mergeLinks(setting(MusicHub.ECLIPSE_LINKS), text))
+                hub.forget()
+                say(if (now.size == 1) "Add-on added" else "${now.size} add-ons added")
+            })
+        })
+        links.forEachIndexed { i, link ->
+            rows += PopRow("Remove add-on ${i + 1} (${hostOf(link)})", "do_not_disturb_on", red = true) {
+                setSetting(MusicHub.ECLIPSE_LINKS, links.filter { it != link }.joinToString(" "))
+                hub.forget()
+                say("Add-on removed")
+            }
+        }
+        pop.show(rows, heading = "Eclipse Music add-ons", note = if (links.isEmpty()) "No add-ons yet." else "${links.size} add-on${if (links.size == 1) "" else "s"}.", wide = true)
+    }
+
+    /** A link's host only (its path can hold a private key: never shown whole). */
+    private fun hostOf(link: String): String = runCatching { java.net.URI(link).host.orEmpty() }.getOrDefault("").ifEmpty { "link" }
+
+    /** A film or a trailer starts: the music stops (one player at a time, as Kodi). */
+    fun stopForVideo() = player.stop()
+
+    companion object {
+        const val MAX_TRAIL = 12
+        const val LYRICS_TIMING = AndroidCatalogue.LYRICS_TIMING
+
+        /** Lyrics timing's value (milliseconds earlier) in seconds; 0 for anything else. */
+        fun lyricsLead(stored: String): Double = (stored.trim().toIntOrNull() ?: 0).coerceIn(-3000, 3000) / 1000.0
+    }
+}

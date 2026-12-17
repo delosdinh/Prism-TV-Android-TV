@@ -1,0 +1,126 @@
+package com.prismtv.core.music
+
+/**
+ * Made-up music for the debug build's pictures (CI's emulators have no music sources): albums, artists, playlists,
+ * songs with the app's own drawn pictures, a stream that plays nothing ([SilentEngine]) and timed lyrics. Nothing here
+ * is real or asks the web.
+ */
+object SampleMusic : MusicSource {
+    override val kind = "catalog"
+    override fun ready() = true
+
+    private val ARTISTS = listOf("Aurora Lane", "The Night Owls", "Coastal", "Mira Vale", "Paper Kites Club", "Juno Rivers", "Northbound", "Sola")
+    private val ALBUMS = listOf("Golden Hour", "City Lights", "Low Tide", "Paper Planes", "Midnight Drive", "Open Road", "Glasshouse", "Slow Bloom", "Echoes", "First Light")
+    private val SONGS = listOf("Gold", "Drive", "Harbour", "Neon", "Afterglow", "Satellites", "Undertow", "Wildflower", "Static", "Morning", "Waves", "Embers")
+    private val QUALITY = listOf(listOf(MusicWords.DOLBY_ATMOS), listOf(MusicWords.LOSSLESS_WORD), emptyList(), listOf(MusicWords.HI_RES))
+
+    private fun art(i: Int) = "sample:square/${i % 12}"
+
+    fun album(i: Int) = MusicItem(
+        "catalog", MusicKind.ALBUM, "sa$i", title = ALBUMS[i % ALBUMS.size], artist = ARTISTS[i % ARTISTS.size],
+        artistId = "sr${i % ARTISTS.size}", art = art(i), year = (2016 + i % 9).toString(), genre = listOf("Pop", "Indie", "Electronic", "Rock")[i % 4],
+    )
+
+    fun artist(i: Int) = MusicItem("catalog", MusicKind.ARTIST, "sr$i", title = ARTISTS[i % ARTISTS.size], art = art(i + 5))
+
+    fun song(i: Int, album: Int = i % ALBUMS.size, n: Int = i) = MusicItem(
+        "catalog", MusicKind.TRACK, "ss$i", title = SONGS[i % SONGS.size], artist = ARTISTS[album % ARTISTS.size],
+        artistId = "sr${album % ARTISTS.size}", album = ALBUMS[album % ALBUMS.size], albumId = "sa$album", art = art(album),
+        duration = 150 + (i * 37) % 120, number = n + 1, quality = QUALITY[album % QUALITY.size],
+    )
+
+    private fun playlist(i: Int) = MusicItem("catalog", MusicKind.PLAYLIST, "sp$i", title = listOf("Chill Mix", "Focus", "Road Trip", "Workout", "Sunday Morning")[i % 5], creator = "Prism TV", art = art(i + 3))
+
+    private val MOODS = listOf("Happy", "Chill", "Focus", "Party", "Sleep", "Feel Good")
+    private val GENRES = listOf("Pop", "Rock", "Hip-Hop", "Electronic", "Jazz", "Classical")
+
+    override fun rows(): List<MusicRow> = listOf(
+        MusicRow("Top Songs in Australia", (0 until 12).map { song(it, it % 10, it) }),
+        MusicRow("Top Albums in Australia", (0 until 10).map(::album)),
+        MusicRow("New Releases", (3 until 13).map(::album)),
+        MusicRow("Moods", MOODS.mapIndexed { i, m -> MusicItem("catalog", MusicKind.MOOD, "mood$i", title = m, art = "sample:landscape/${i + 2}") }),
+        MusicRow("Genres", GENRES.mapIndexed { i, g -> MusicItem("catalog", MusicKind.GENRE, "genre$i", title = g, art = "sample:landscape/${i + 8}") }),
+        MusicRow("Popular Artists", ARTISTS.indices.map(::artist)),
+        MusicRow("Popular Playlists", (0 until 5).map(::playlist)),
+    )
+
+    override fun albums(limit: Int) = (0 until 10).map(::album)
+    override fun artists(limit: Int) = ARTISTS.indices.map(::artist)
+    override fun playlists() = (0 until 5).map(::playlist)
+    override fun search(q: String) = Found(albums = (0 until 3).map(::album), artists = (0 until 2).map(::artist), tracks = (0 until 6).map { song(it) })
+
+    override fun tracksOf(item: MusicItem): List<MusicItem> {
+        val a = item.id.removePrefix("sa").removePrefix("sp").toIntOrNull() ?: 0
+        return (0 until 11).map { n -> song(a * 11 + n, a, n) }
+    }
+
+    override fun artistPage(item: MusicItem): ArtistPage {
+        val r = item.id.removePrefix("sr").toIntOrNull() ?: 0
+        return ArtistPage((0 until 8).map { song(r + it * 8, r) }, listOf(album(r), album(r + 8)))
+    }
+
+    override fun stream(track: MusicItem) = MusicStream(realUrl ?: SilentEngine.URL, quality = track.quality, via = "Sample")
+
+    /** Debug builds (CI): a real sound file the made-up songs play instead of silence, through the box's own player. */
+    @Volatile var realUrl: String? = null
+
+    /** Made-up timed lyrics: a line every four seconds. */
+    fun lyrics(t: MusicItem): LyricsFound = LyricsFound(
+        listOf(
+            "Out where the city lights fade", "We drove until the morning came", "♪", "Every road was ours to take",
+            "Golden hour on the water", "Holding on a little longer", "♪", "And the radio kept playing", "All the words we weren’t saying",
+        ).mapIndexed { i, w -> LyricLine(i * 4.0, w) },
+    )
+}
+
+/**
+ * A player that plays nothing: it keeps the time as a song would (the debug build's pictures of Now Playing; CI has
+ * no sound). It plays only [SilentEngine.URL].
+ */
+class SilentEngine(private val clock: () -> Long = System::currentTimeMillis) : MusicEngine {
+    private var startedAt = 0L
+    private var heldAt = 0L
+    private var on = false
+    private var loaded = false
+    override var listener: ((MusicEvent) -> Unit)? = null
+
+    override fun play(url: String, headers: Map<String, String>, title: String, artist: String, art: String) {
+        loaded = true
+        on = true
+        startedAt = clock()
+        listener?.invoke(MusicEvent.Started)
+    }
+
+    override fun pause() {
+        if (!on) return
+        heldAt = positionMs
+        on = false
+        listener?.invoke(MusicEvent.Playing(false))
+    }
+
+    override fun resume() {
+        if (on || !loaded) return
+        startedAt = clock() - heldAt
+        on = true
+        listener?.invoke(MusicEvent.Playing(true))
+    }
+
+    override fun seekTo(ms: Long) {
+        if (on) startedAt = clock() - ms else heldAt = ms
+    }
+
+    override fun stop() {
+        loaded = false
+        on = false
+        heldAt = 0
+    }
+
+    override val positionMs: Long get() = if (!loaded) 0 else if (on) clock() - startedAt else heldAt
+    override val durationMs: Long get() = 0
+    override val playing: Boolean get() = on
+    override val codec: String get() = ""
+
+    companion object {
+        const val URL = "sample:silence"
+    }
+}

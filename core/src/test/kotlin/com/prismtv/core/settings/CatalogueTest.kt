@@ -1,0 +1,105 @@
+package com.prismtv.core.settings
+
+import com.prismtv.core.looks.BlurLevel
+import com.prismtv.core.looks.LookState
+import com.prismtv.core.looks.MaterialColour
+import com.prismtv.core.looks.MaterialDesign
+import com.prismtv.core.looks.MenuColour
+import com.prismtv.core.looks.SettingsBackground
+import com.prismtv.core.looks.SystemColour
+import com.prismtv.core.looks.TextSize
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CatalogueTest {
+    @Test
+    fun theSevenTabsInTheAddonsOrder() {
+        assertEquals(listOf("Home", "Appearance", "Playback", "Sources", "Media", "Accounts", "System"), AndroidCatalogue.tabs.map { it.name })
+    }
+
+    @Test
+    fun theLooksDefaultsAreTheAddons() {
+        val d = AndroidCatalogue.defaults
+        assertEquals("middle", d[SystemColour.ID])          // Balanced
+        assertEquals("glass", d[MaterialDesign.ID])         // Liquid Glass
+        assertEquals("clear", d[MaterialColour.ID])         // Clear Glass
+        assertEquals("bar", d[MenuColour.ID])               // follows the Material colour until moved
+        assertEquals("medium", d[SettingsBackground.ID])   // Android: Blurred (Trung, 9 Dec 2026); Kodi's is Plain
+        assertEquals("true", d["glass_blur"])
+        assertEquals("medium", d[BlurLevel.ID])
+        assertEquals("default", d[TextSize.ID])
+        assertEquals("floating", d["osd_layout"])           // Player controls: Floating buttons
+        // every stored value a slider writes is one of its row's choices in the Kodi list
+        val choices = { id: String -> (AndroidCatalogue.rows.getValue(id) as Row.Pick).choices.map { it.value }.toSet() }
+        assertEquals(SystemColour.entries.map { it.stored }.toSet(), choices(SystemColour.ID))
+        assertEquals(MaterialDesign.entries.map { it.stored }.toSet(), choices(MaterialDesign.ID))
+        assertEquals(MaterialColour.entries.map { it.stored }.toSet(), choices(MaterialColour.ID))
+        assertEquals(MenuColour.entries.map { it.stored }.toSet(), choices(MenuColour.ID))
+        assertEquals(SettingsBackground.entries.map { it.stored }.toSet(), choices(SettingsBackground.ID))
+    }
+
+    @Test
+    fun defaultsResolveToTheHandoversDefaultLook() {
+        val store = SettingsStore(MemoryBackend())
+        val looks = LookState.of(store.reader()) { com.prismtv.core.looks.AutoLook.resolve(it, 12 * 60) }
+        assertEquals(com.prismtv.core.looks.Appearance.BALANCED, looks.appearance)
+        assertEquals(MaterialDesign.LIQUID, looks.material)
+        assertEquals(MaterialColour.CLEAR, looks.materialColour)
+        assertTrue(looks.focusSway && looks.backdropMotion)
+        assertFalse(looks.lite || looks.cardRing)
+    }
+
+    @Test
+    fun kodiOnlyRowsAreLeftOutOnAndroid() {
+        val actions = AndroidCatalogue.tabs.flatMap { t -> t.groups.flatMap { g -> g.rows.filterIsInstance<Row.Action>().map { it.action } } }
+        assertFalse("tmdbhelper_player" in actions)
+        assertFalse(actions.any { it.startsWith("kodi:") })
+        assertTrue("android_settings" in actions)
+        assertTrue("profiles" in actions)
+    }
+
+    @Test
+    fun aRowHidesWhileItsParentIsOff() {
+        val store = SettingsStore(MemoryBackend())
+        val home = AndroidCatalogue.tabs.first { it.name == "Home" }
+        fun shownIds() = AndroidCatalogue.shown(home, store.reader()).flatMap { it.second }.filterIsInstance<Row.Stored>().map { it.id }
+        assertTrue("spotlight_count" in shownIds())
+        store["spotlight_row"] = "off"
+        assertFalse("spotlight_count" in shownIds())
+        assertFalse("spotlight_movies" in shownIds())        // kept by its menu, never a row of its own
+    }
+
+    @Test
+    fun onlyChangedValuesAreStoredAndTheBlurSettingsKeepInStep() {
+        val backend = MemoryBackend()
+        val store = SettingsStore(backend)
+        store[MaterialDesign.ID] = "glass"                      // the default: nothing stored
+        assertTrue(backend.readAll().isEmpty())
+        store.setSettingsBackground("high")
+        assertEquals("true", store["glass_blur"])
+        assertEquals("high", store["blur_level"])
+        store.setSettingsBackground("plain")
+        assertEquals("false", store["glass_blur"])
+        assertEquals("high", store["blur_level"])                // kept for the glass, as merged.py leaves it
+    }
+
+    @Test
+    fun noYouTubeHubOnAndroid() {
+        val groups = AndroidCatalogue.tabs.flatMap { it.groups }.map { it.label }
+        assertFalse("YouTube" in groups)
+        val switches = AndroidCatalogue.switchMenus.values.flatMap { it.switches }.map { it.id }
+        assertFalse("hub_youtube" in switches)
+        assertFalse("hub_addons" in switches)
+        assertTrue("hub_movies" in switches)
+    }
+
+    @Test
+    fun everySectionHasItsTileAndLine() {
+        AndroidCatalogue.tabs.forEach { t ->
+            assertTrue(t.name, AndroidCatalogue.sectionHelp(t)?.isNotBlank() == true)
+            assertTrue(t.name, AndroidCatalogue.sectionGlyph(t) != Catalogue.defaultGlyph)
+        }
+    }
+}

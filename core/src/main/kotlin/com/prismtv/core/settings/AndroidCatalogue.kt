@@ -1,0 +1,677 @@
+package com.prismtv.core.settings
+
+import com.prismtv.core.looks.BlurLevel
+import com.prismtv.core.looks.DesignChoice
+import com.prismtv.core.looks.LEAN_SIZE
+import com.prismtv.core.looks.LEAN_SIZE_DEFAULT
+import com.prismtv.core.looks.OwnFonts
+import com.prismtv.core.looks.SettingsBackground
+import com.prismtv.core.looks.Side
+import com.prismtv.core.looks.TextSize
+import com.prismtv.core.play.AudioConvert
+import com.prismtv.core.play.BoxCaps
+import com.prismtv.core.play.DvMode
+import com.prismtv.core.play.EngineMode
+import com.prismtv.core.play.DiskCache
+import com.prismtv.core.play.DvPlan
+import com.prismtv.core.play.NetworkSetup
+import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.ToneMap
+import com.prismtv.core.play.RateMatch
+import com.prismtv.core.play.ResolutionMatch
+import com.prismtv.core.play.SubtitleStyle
+import com.prismtv.core.play.Surround
+import com.prismtv.core.play.Trailers
+import com.prismtv.core.weather.WeatherWords
+
+/**
+ * Settings as the Android app shows them: the Kodi add-on's catalogue ([Catalogue], generated) with what differs on
+ * Android. The handover's "Android changes to the list": Kodi's settings, add-on browser, weather location and Aerial
+ * set-up become the system settings, an in-app weather location and the launcher's own screensaver.
+ */
+object AndroidCatalogue {
+    /** Rows that only mean something inside Kodi (their action names). */
+    private val KODI_ONLY = setOf(
+        "tmdbhelper_player",            // TMDb Helper is a Kodi add-on
+        "art_4k",                       // Kodi's image cache
+        "aerial_setup",                 // the launcher has its own Aerial screensaver
+        "kodi:ActivateWindow(settings)",
+        "kodi:ActivateWindow(addonbrowser)",
+        "kodi:ActivateWindow(Weather)",
+        "sound_set",                    // other sound sets are Kodi add-ons: the app has Prism TV's own (or none)
+    )
+
+    /** Groups left out on Android. */
+    private val LEFT_OUT_GROUPS = setOf(
+        "YouTube",                      // no YouTube hub in the app (Trung, 9 Dec 2026)
+    )
+
+    /**
+     * Hubs left out on Android: YouTube (Trung, 9 Dec 2026: "i don't think youtube is necessary") and Add-ons (rows
+     * from other Kodi add-ons; Kodi only). Kodi's own music library and picture folders are Kodi's too.
+     */
+    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot", "photos_kodi")
+
+    /**
+     * Settings left out for now: Google's word suggestions over the bottom keyboard are not built (the side keyboard
+     * has the launcher's own). The compact keyboard is Kodi's own keyboard. (YouTube suggestions came back 15 Dec 2026:
+     * the app asks YouTube Music itself, [com.prismtv.core.music.YouTubeUpNext].)
+     */
+    private val LATER_SETTINGS = setOf(
+        "kb_suggest", "kb_card",
+    )
+
+    /**
+     * The TMDb key, as the add-on keeps it (the token or the short key). Each person adds their own (Trung, 9 Dec
+     * 2026); with profiles (build step 7) each profile keeps its own, as every account's keys and sign-ins.
+     */
+    const val TMDB_TOKEN = "tmdb_token"
+    const val TMDB_KEY = "tmdb_api_key"
+
+    /** Android-only settings, with their defaults. */
+    val TEXT_SIZE = Row.Pick(
+        TextSize.ID, "Text size", "How large the words are everywhere in Prism TV.", TextSize.DEFAULT.stored,
+        TextSize.entries.map { Choice(it.stored, it.title) }, visible = null, listed = false,
+    )
+
+    /** Help and diagnostics: the app's own log, not Kodi's. */
+    private const val HELP_HELP = "Test the connections, or share Prism TV’s log with private parts masked."
+
+    /** Help lines that say something else on Android (Kodi reloads its skin for these; Android does not). */
+    private val ANDROID_HELP = mapOf(
+        "textsize" to "Makes the text in Prism TV smaller or larger, like Text Size on Apple TV.",
+        "saver_photos" to "Which photos the screensaver shuffles: every photo of your photo sources (Plex, Jellyfin, Emby), or one of their albums.",
+        "phone" to "Scan the code with your phone's camera. The phone app works on the same Wi-Fi as this box while Prism TV is open: arrange rows, browse and play on the TV, pick sources, sign in, and see your stats.",
+    )
+
+    /**
+     * Stored rows that read otherwise on Android. Trailers from: YouTube trailers play in YouTube's own player inside
+     * Prism TV (Trung, 10 Dec 2026: "Are we able to play trailers in the app from YouTube source?") or in the box's
+     * YouTube app; there is no Kodi YouTube add-on to sign in to.
+     */
+    private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
+        // your own font set comes from the phone app (Kodi's came in a font add-on); the box's own font, not Arial
+        Row.Pick(
+            OwnFonts.ID, "Font",
+            "Inter is Prism TV’s font. The box’s own font has alphabets Inter does not. Your own font set: send your font files from the phone app (Settings › Appearance › Font there); they stay on this box. The text size is kept, and the new font shows at once.",
+            OwnFonts.INTER, listOf(Choice(OwnFonts.INTER, "Inter"), Choice(OwnFonts.SYSTEM, "The box’s own"), Choice(OwnFonts.OWN, "Your own font set")),
+            null, true,
+        ),
+        // Sound check sets the song's own level here (Kodi's music level there)
+        Row.Pick(
+            "sound_check", "Sound check",
+            "Even between songs: each song’s loudness (from Deezer) sets its level before it plays, loud masters a little quieter. Match Dolby Atmos: stereo and hi-res songs are brought all the way down to the loudness Dolby Atmos music is made at, so the two play alike (turn the volume up once). Dolby Atmos itself goes to your amplifier untouched.",
+            "off", listOf(Choice("off", "Off"), Choice("even", "Even between songs"), Choice("atmos", "Match Dolby Atmos")),
+            Visible.All(listOf(Cond("hub_music", "true", false))), true,
+        ),
+        // Prism TV's own profiles (Kodi's are Kodi's)
+        Row.Toggle(
+            "profile_ask", "Ask who’s watching",
+            "With more than one profile, Prism TV asks who is watching once Home is up after a start. Each profile has its own sign-ins, history and settings. Off: it starts with the profile used last.",
+            true, null, true,
+        ),
+        // the box's own screensaver (the launcher's, or Android's) is for when no music plays
+        Row.Pick(
+            "music_saver", "Music screensaver",
+            "While music plays in Prism TV, the screen stays on and this screensaver starts after the box’s own screensaver time: the album that plays, moving on black, or your photos one after another in a random order with the song in a corner.",
+            "album", listOf(Choice("album", "The album that plays"), Choice("photos", "My photos, shuffled")), null, true,
+        ),
+        Row.Pick(
+            "trailer_from", "Trailers from",
+            "IMDb: direct links in Prism TV’s player, the quickest to start; a lower quality starts faster on a slow connection. YouTube: in YouTube’s own player inside Prism TV, which picks the quality itself. YouTube app: in the box’s YouTube app, at its quality (up to 4K there); Back comes back to Prism TV.",
+            "imdb1080",
+            listOf(
+                Choice("imdb1080", "IMDb, 1080p"), Choice("imdb720", "IMDb, 720p"), Choice("imdb480", "IMDb, 480p"),
+                Choice(Trailers.YOUTUBE_HERE, "YouTube"), Choice(Trailers.YOUTUBE_APP, "YouTube app"),
+            ),
+            null, true,
+        ),
+        // Search's keyboard (Trung, 13 Dec 2026: "I still prefer the side keyboard when searching"): the side keyboard
+        // by default; elsewhere (names, links, passwords) Android's keyboard types as before
+        Row.Pick(
+            "kb_layout", "Keyboard in Search",
+            "ABC: the letters in alphabetical order down the left, six across, with suggestions, auto-correction and a microphone key, and what you search for beside it; every edge wraps round. Android’s keyboard: the box’s own keyboard, as for names, links and passwords.",
+            "abc", listOf(Choice("abc", "ABC, down the side"), Choice("qwerty", "Android’s keyboard")),
+            null, true,
+        ),
+        // the sounds' volume is heard at once on Android (Kodi took it as Settings closed)
+        Row.Number(
+            "snd_volume", "Sound volume",
+            "How loud the interface sounds are, from 10 to 100. Films, shows and music keep their own volume.",
+            100, 10, 10, 100, Visible.All(listOf(Cond("snd_on", "true", false))), true,
+        ),
+        // the phone app runs while Prism TV is open (Kodi's ran as long as Kodi did)
+        Row.Toggle(
+            "phone_app", "Phone app",
+            "Arrange rows, paste keys, browse and play on the TV, and see your viewing stats from your phone (on the same Wi-Fi, while Prism TV is open).",
+            true, null, true,
+        ),
+        // the app reads no lyrics out of the song's own file (Kodi did): lyrics come from LRCLIB or not at all
+        Row.Pick(
+            "lyrics", "Lyrics",
+            "Lyrics on Now Playing, line by line as the song plays, from LRCLIB (a free, open lyrics database).",
+            "web", listOf(Choice("off", "Off"), Choice("web", "Look online")),
+            Visible.All(listOf(Cond("hub_music", "true", false))), true,
+        ),
+        // the box has no handy place for a file: a collection and an AIOMetadata export are read from a link
+        Row.Text(
+            "collections_url", "Collections link",
+            "Empty = Kaptain’s Mega Collection. Or a link to a collection file (Nuvio’s collection format, as kaptain.stream exports it).",
+            "", false, null, false,
+        ),
+        Row.Pick(
+            "trailer_mode", "Trailers on Home",
+            "On Home: what happens when you rest on a title. In the background plays its trailer behind the rows; Full screen takes over the screen; Off never starts one. These trailers come from IMDb.",
+            "off", listOf(Choice("background", "In the background"), Choice("fullscreen", "Full screen"), Choice("off", "Off")), null, true,
+        ),
+        Row.Toggle(
+            "subs_mine_only", "Only my languages",
+            "The player’s subtitle list gets what your add-ons have in your language and your second language only. Off: other languages too, yours first (each is fetched as the film starts).",
+            true, Visible.All(listOf(Cond("addon_subtitles", "true", false))), true,
+        ),
+        Row.Text(
+            "aiometa_config", "AIOMetadata config link",
+            "Optional: a link to the file AIOMetadata’s export gives you; collection tabs that use its catalogues are then read straight from TMDb and Trakt.",
+            "", false, null, false,
+        ),
+    ).associateBy { it.id }
+
+    /** Kodi's "Profile name and picture (Kodi: Profiles)" opens Prism TV's own profile editor here. */
+    private fun adapt(row: Row): Row? = when (row) {
+        is Row.Action -> when {
+            row.action in KODI_ONLY -> null
+            row.action == "kodi:ActivateWindow(profiles)" -> row.copy(action = "profiles", label = "Profiles…", help = PROFILES_HELP)
+            row.action in ANDROID_HELP -> row.copy(help = ANDROID_HELP.getValue(row.action))
+            else -> row
+        }
+        is Row.Stored -> if (row.id in LATER_SETTINGS) null else ANDROID_ROWS[row.id] ?: row
+        // Kodi's picture folders are Kodi's own
+        is Row.SwitchMenu -> if (row.menu == "photo_sources") row.copy(help = PHOTO_SOURCES_HELP) else row
+        // a backup is kept on the phone and chosen there: the box has nowhere handy for a file
+        is Row.SubMenu -> when (row.menu) {
+            "backup" -> row.copy(help = BACKUP_HELP)
+            "help" -> row.copy(help = HELP_HELP)
+            else -> row
+        }
+        else -> row
+    }
+
+    private const val PROFILES_HELP =
+        "Who is watching: switch profile, add one, or change a name or a picture (yours shows at the top right). Each profile has its own sign-ins, history, Home rows and settings."
+
+    private const val BACKUP_HELP =
+        "Your settings, sign-ins, Home rows and the look in one file, kept on your phone through the phone app, and read back from it (a backup from the Kodi add-on gives its settings and Home rows)."
+
+    private const val PHOTO_SOURCES_HELP =
+        "Where the Photos page’s pictures come from: Plex, Jellyfin and Emby. Switch Photos on in Home › Hubs and pages."
+
+
+    /**
+     * The GitHub edition's own updates, first on the System tab (Trung, 9 Dec 2026: "Add an update setting in the app
+     * settings"; it was the last row of System). The Play edition hides the group: Google Play updates it.
+     */
+    const val SOFTWARE_UPDATE = "software_update"
+
+    /** Software update › Check automatically: look when Prism TV starts and every six hours, and offer what is found. */
+    const val UPDATE_AUTO = "update_auto"
+
+    /** The version (its code) answered "not now" when offered: not offered on its own again. */
+    const val UPDATE_SKIPPED = "update_skipped"
+
+    /** The version Prism TV last started as: a newer one says once that it has updated. */
+    const val VERSION_SEEN = "version_seen"
+
+    val UPDATE_AUTO_ROW = Row.Toggle(
+        UPDATE_AUTO, "Check automatically",
+        "Looks for a newer Prism TV when it starts and every six hours, and asks before installing it.", true, null, true,
+    )
+
+    private val UPDATE_GROUP = Group(
+        "Software update", listOf(
+            Row.Action(SOFTWARE_UPDATE, "Check for updates", "Looks for a newer Prism TV on its own page on GitHub and installs it after asking. On the right: the version you have, or the one that is ready.", null),
+            UPDATE_AUTO_ROW,
+        ),
+    )
+
+    /**
+     * The player's own settings, Nuvio's set (Trung, 9 Dec 2026: "Should have the playback settings like Nuvio"),
+     * each added when it works. They adapt to the box (his word, same day): a row shows only where this box and TV
+     * can use it ([BoxCaps.answer] answers the "cap.*" conditions).
+     */
+    const val DISPLAY_CAPS = "display_caps"
+
+    private fun shownWhen(cap: String) = Visible.All(listOf(Cond(cap, "true")))
+
+    private val DV_ROW = Row.Pick(
+        DvMode.ID, "Dolby Vision",
+        "Auto: Dolby Vision when the TV shows it; when it says it doesn’t, the HDR10 picture inside the video (profiles 7 and 8), so the colours stay right. HDR10 picture: always that. As it is: always the box’s Dolby Vision decoder. Profile 5 has no HDR10 picture inside, so it always goes to the Dolby Vision decoder.",
+        DvMode.AUTO.stored, DvMode.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.DOLBY_DECODER), true,
+    )
+
+    /** Profile 7 as 8.1 (libdovi; Trung, 13 Dec 2026: "work on the playback things like ... Dolby vision"). */
+    private val DV_CONVERT_ROW = Row.Toggle(
+        DvPlan.CONVERT_7, "Profile 7 as 8.1",
+        "This box’s Dolby Vision decoder takes profile 8 but not profile 7, the profile of UHD Blu-ray remuxes. On: they play in Dolby Vision as profile 8.1, its scene-by-scene picture data kept and the enhancement layer left out (the few discs with a full enhancement layer lose its extra detail), as Kodi does. Off: their HDR10 picture. Only with Dolby Vision on Auto.",
+        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
+    /**
+     * Nuvio's "Preserve DV mapping (DV7 to DV8.1)" (Trung's photos of Nuvio's Dolby Vision settings, 14 Dec 2026): the
+     * reshaping curves of a disc with a full enhancement layer kept as made (libdovi's mode 5) rather than set to do
+     * nothing (mode 2, Kodi's way, the default). Under Profile 7 as 8.1, while it is on.
+     */
+    private val KEEP_MAPPING_ROW = Row.Toggle(
+        DvPlan.KEEP_MAPPING, "Keep the mapping curves",
+        "For the few UHD Blu-ray remuxes with a full enhancement layer, played as 8.1. On: their mapping curves (how the base picture is reshaped) stay as the studio made them, as Nuvio’s Preserve DV mapping does. Off: the curves are set to do nothing and the base picture plays as it is, as Kodi and dovi_tool do. Discs with a minimal enhancement layer, most of them, look the same either way. No extra work for the box.",
+        false, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), Cond(DvPlan.CONVERT_7, "false", negate = true))), true,
+    )
+
+    /** Nuvio's "Convert DV5 to DV8.1": only on a box whose Dolby Vision decoder takes 8 but not 5. Off until tried. */
+    private val DV5_ROW = Row.Toggle(
+        DvPlan.CONVERT_5, "Profile 5 as 8.1",
+        "This box’s Dolby Vision decoder takes profile 8 but not profile 5, the profile of streaming services’ Dolby Vision. On: profile 5 is told to the decoder as 8.1, its picture data left as it is, as Nuvio’s Convert DV5 to DV8.1 does. Off: profile 5 is stopped before its wrong colours show. New: not yet tried on a box. Only with Dolby Vision on Auto.",
+        false, Visible.All(listOf(Cond(BoxCaps.DV5_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
+    /** Nuvio's "Strip HDR10+ metadata": after any conversion, so HDR10+ as Dolby Vision still reads it first. */
+    private val STRIP_HDR10P_ROW = Row.Toggle(
+        DvPlan.STRIP_HDR10P, "Strip HDR10+",
+        "On: the HDR10+ scene-by-scene data is taken out of the video before it reaches the box’s decoder, so the TV gets plain HDR10. For a TV or box that shows HDR10+ badly (too dark, or pumping brightness). With HDR10+ as Dolby Vision on, the Dolby Vision data is made first. Off: HDR10+ goes to the TV as it is.",
+        false, shownWhen(BoxCaps.DOVI), true,
+    )
+
+    /** HDR to SDR on the graphics chip (Trung, 14 Dec 2026: "So can we add tone mapping?"). Off until tried on a box. */
+    private val TONE_MAP_ROW = Row.Pick(
+        ToneMap.ID, "HDR to SDR",
+        "For a TV that shows no HDR. When the TV shows no HDR: Prism TV turns HDR10 and HLG video into SDR itself, on the box’s graphics chip, rather than leaving it to the box, which often looks dull or washed out. Always: on any TV, to see how it looks. Off: the box does it. Dolby Vision and tunnelled playback are left to the box. New: not yet tried on a box.",
+        ToneMap.OFF.stored, ToneMap.entries.map { Choice(it.stored, it.title) }, null, true,
+    )
+
+    /** Nuvio's "True black bars": the bars round the picture left undrawn while a film plays full screen. */
+    private val TRUE_BLACK_ROW = Row.Toggle(
+        PlayerSetup.TRUE_BLACK, "True black bars",
+        "On: Prism TV draws nothing in the bars round the picture (a scope film’s top and bottom), so the screen’s own black shows there and HDR keeps a true black on an OLED. Turn it off if a thin bright line shows at the edge of the picture. Off: the bars are painted black. New: not yet tried on a box.",
+        false, null, true,
+    )
+
+    /**
+     * HDR10+ as Dolby Vision 8.1 (libdovi and hdr10plus; Trung, 9 Dec 2026). On by default (his word, 14 Dec 2026: "on
+     * by default if the display cannot do HDR+ but can for Dolby Vision"): the row shows only on such a TV.
+     */
+    private val HDR10P_ROW = Row.Toggle(
+        DvPlan.HDR10P_TO_DV, "HDR10+ as Dolby Vision",
+        "This TV shows Dolby Vision but not HDR10+. On: a source named HDR10+ plays in Dolby Vision (profile 8.1), its scene-by-scene HDR10+ data turned into Dolby Vision's, so the TV adjusts the picture scene by scene, as dovi_tool does to a file. Off: its HDR10 picture with the TV's own fixed adjustment. New: not yet tried on a box; turn it off if such a source plays wrongly. Only with Dolby Vision on Auto.",
+        true, Visible.All(listOf(Cond(BoxCaps.HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
+    /** Dolby Vision as HDR10+ (Trung, 14 Dec 2026: "the reverse for TVs that can only HDR10+"); on, as its twin. */
+    private val DV_HDR10P_ROW = Row.Toggle(
+        DvPlan.DV_TO_HDR10P, "Dolby Vision as HDR10+",
+        "This TV shows HDR10+ but not Dolby Vision. On: a Dolby Vision video (profile 8.1 or 7) plays as HDR10+, its scene-by-scene Dolby Vision data turned into HDR10+'s, so the TV adjusts the picture scene by scene. Off: its HDR10 picture with the TV's own fixed adjustment. New: not yet tried on a box; turn it off if such a video plays wrongly. Only with Dolby Vision on Auto.",
+        true, Visible.All(listOf(Cond(BoxCaps.DV_HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
+    private val RATE_ROW = Row.Pick(
+        RateMatch.ID, "Match frame rate",
+        "The TV switches to the video’s own frame rate (24 frames a second for most films), so motion is smooth, as Match Frame Rate on Apple TV. The screen goes black for a moment while it switches. When a video starts: the TV stays on that rate after. When it starts and stops: it goes back as the video ends.",
+        RateMatch.OFF.stored, RateMatch.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.RATE_SWITCHING), true,
+    )
+
+    private val RESOLUTION_ROW = Row.Toggle(
+        ResolutionMatch.ID, "Match resolution",
+        "Recommended for high-end TVs. The TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay.",
+        false, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
+    )
+
+    /**
+     * The second player (libmpv; his 16 Dec 2026 "continue building and porting to full"): shown only where the app
+     * has mpv for the box's processor.
+     */
+    private val ENGINE_ROW = Row.Pick(
+        EngineMode.ID, "Video player",
+        "Media3, then mpv: Media3 plays every video it can, with all the Dolby Vision, HDR and sound settings here; when it can’t play one (an old format, a file it reads wrong), mpv plays the same video from where it stopped. mpv for every video: mpv plays everything, with the box’s own decoders where it can. mpv turns HDR into SDR itself and doesn’t send Dolby Vision to the TV. New: not yet tried on a box.",
+        EngineMode.AUTO.stored, EngineMode.entries.map { Choice(it.stored, it.title) },
+        Visible.All(listOf(Cond(BoxCaps.MPV, "true"))), true,
+    )
+
+    private val TUNNEL_ROW = Row.Toggle(
+        PlayerSetup.TUNNELLING, "Tunnelled playback",
+        "The box’s hardware keeps the picture and the sound in step by itself. It can help a box that drops frames; on others it brings stutters. Leave it off unless a video stutters.",
+        false, shownWhen(BoxCaps.TUNNELLING), true,
+    )
+
+    private val PASSTHROUGH_ROW = Row.Toggle(
+        PlayerSetup.PASSTHROUGH, "Surround sound as it is",
+        "Dolby (Atmos included) and DTS sound go to the TV or the amplifier as they are, when it takes them. Off: the box decodes the sound itself; sound it can’t decode (often Dolby TrueHD and DTS) then plays from another of the video’s sound tracks.",
+        true, Visible.All(listOf(Cond(BoxCaps.PASSTHROUGH, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))), true,
+    )
+
+    /**
+     * Which surround formats go out as they are (Kodi's passthrough switches; Trung, 13 Dec 2026: "work on the playback
+     * things like pass through"): only the formats the box's HDMI takes are listed.
+     */
+    private val SURROUND_ROW = Row.SwitchMenu(
+        Surround.MENU, "Formats sent as they are…",
+        "Choose which surround formats go to the TV or amplifier as they are. A format switched off is decoded by the box instead; when the box can’t decode it (often Dolby TrueHD and DTS-HD), another of the video’s sound tracks plays. Only the formats the TV or amplifier takes are listed.",
+        Visible.All(listOf(Cond(BoxCaps.PASSTHROUGH, "true"), Cond(PlayerSetup.PASSTHROUGH, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))),
+    )
+
+    private val SURROUND_MENU = SwitchMenu("Formats sent as they are", Surround.entries.map { MenuSwitch(it.id, it.title, true, it.cap) })
+
+    private val DOWNMIX_ROW = Row.Toggle(
+        PlayerSetup.DOWNMIX, "Stereo sound",
+        "Surround sound is mixed down to two channels, for TV speakers or headphones. The sound then no longer goes to an amplifier as it is.",
+        false, null, true,
+    )
+
+    private val CONVERT_ROW = Row.Pick(
+        AudioConvert.ID, "Surround AAC for soundbars",
+        "Surround sound that isn’t Dolby or DTS (AAC 5.1 and 7.1, found on most streams) reaches the TV as plain sound, which a soundbar on the TV’s ARC can only play as stereo. This makes it Dolby on its way out, which every soundbar plays in full. 7.1 becomes 5.1. When the TV or amplifier doesn’t take Dolby Digital Plus, Dolby Digital is used.",
+        AudioConvert.OFF.stored, AudioConvert.entries.map { Choice(it.stored, it.title) },
+        Visible.All(listOf(Cond(BoxCaps.CONVERT, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))), true,
+    )
+
+    private val SILENCE_ROW = Row.Toggle(
+        PlayerSetup.SKIP_SILENCE, "Skip silence",
+        "Jumps over silent stretches. Meant for talks and podcasts more than films.",
+        false, null, true,
+    )
+
+    private fun seconds(vararg s: String) = s.map { Choice(it, if (it == "0") "None" else "$it s") }
+
+    private val BUFFER_ROWS = listOf(
+        Row.Number(PlayerSetup.BUF_AHEAD, "Load ahead (s)", "How many seconds of the video are loaded ahead of the picture, as far as the memory below allows. More rides out a slow connection.", 50, 15, 5, 300, null, true),
+        Row.Pick(PlayerSetup.BUF_START, "Load before starting", "How much is loaded before a video starts. Less starts sooner; more starts smoother on a slow connection.", "2.5", seconds("1", "2.5", "5", "10", "15"), null, true),
+        Row.Pick(PlayerSetup.BUF_STALL, "Load after a stall", "When the video ran out of loaded picture: how much is loaded again before it goes on.", "5", seconds("2.5", "5", "10", "15", "30"), null, true),
+        Row.Pick(PlayerSetup.BUF_BEHIND, "Keep behind", "How much of what has played stays loaded, so going back a little doesn’t load it again. It takes memory from the buffer.", "0", seconds("0", "10", "30", "60", "120"), null, true),
+        Row.Pick(PlayerSetup.BUF_MEMORY, "Memory for the buffer", "Auto: a share of the memory the box gives Prism TV. More holds more of a large 4K file ahead; too much can make the box close Prism TV, so sizes above what the box allows are cut to it.", "auto", listOf(Choice("auto", "Auto"), Choice("64", "64 MB"), Choice("128", "128 MB"), Choice("256", "256 MB"), Choice("384", "384 MB")), null, true),
+    )
+
+    /** Nuvio's VOD disk cache and parallel connections (his ask, 9 Dec 2026: "It also has the buffer and network settings"). */
+    private val NETWORK_ROWS = listOf(
+        Row.Pick(
+            NetworkSetup.CACHE_ID, "Disk cache",
+            "Films and episodes are kept on the box’s storage as they load, so going back to a part already seen plays it from the box instead of loading it again. Auto: about a tenth of the free space. Android empties it when storage runs low. Not for live TV. From the next video.",
+            DiskCache.OFF.stored, DiskCache.entries.map { Choice(it.stored, it.title) }, null, true,
+        ),
+        Row.Pick(
+            NetworkSetup.CONNECTIONS_ID, "Connections per video",
+            "How many connections load a film or episode at once. More can be faster where a server caps each connection’s speed, as some debrid services do; a server that turns several away goes back to one. Not for live TV or streams that come in pieces (HLS, DASH).",
+            "1", listOf(Choice("1", "One"), Choice("2", "Two"), Choice("3", "Three"), Choice("4", "Four")), null, true,
+        ),
+    )
+
+    private fun <T> picks(options: List<SubtitleStyle.Option<T>>) = options.map { Choice(it.stored, it.title) }
+
+    /** How subtitles look: Kodi's own subtitle settings don't come across (Trung, 9 Dec 2026); Nuvio has the same set. */
+    private val SUBTITLE_STYLE_ROWS = listOf(
+        Row.Pick(SubtitleStyle.SIZE, "Text size", "How big subtitles are, as a share of the picture’s height.", "medium", picks(SubtitleStyle.SIZES), null, true),
+        Row.Pick(SubtitleStyle.COLOUR, "Text colour", "The colour of the words.", "white", picks(SubtitleStyle.COLOURS), null, true),
+        Row.Pick(SubtitleStyle.EDGE, "Edge", "What keeps the words readable on a bright picture: an outline round each letter, a shadow, or none.", "outline", SubtitleStyle.Edge.entries.map { Choice(it.stored, it.title) }, null, true),
+        Row.Pick(SubtitleStyle.BACKGROUND, "Background", "A dark box behind the words: none, see-through, or solid.", "none", SubtitleStyle.Back.entries.map { Choice(it.stored, it.title) }, null, true),
+        Row.Pick(SubtitleStyle.POSITION, "Position", "How far up from the foot of the picture the subtitles sit.", "normal", picks(SubtitleStyle.POSITIONS), null, true),
+        Row.Toggle(SubtitleStyle.BOLD, "Bold", "Thicker letters, easier to read from across the room.", false, null, true),
+        Row.Toggle(SubtitleStyle.OWN, "The subtitles’ own style", "ASS and SSA subtitles (anime’s, most often) are drawn as the file makes them, fonts, colours, places and karaoke, by libass as Kodi draws them; styled SRT keeps its colours. Off: they all look as set above. From the next video.", true, null, true),
+    )
+
+    private val PLAYER_GROUPS = listOf(
+        Group("Subtitle style", SUBTITLE_STYLE_ROWS),
+        Group(
+            "Dolby Vision and HDR", listOf(
+                Row.Action(DISPLAY_CAPS, "This TV and box", "What the TV shows and what the box decodes, as Android reports them. The rows here show only what can be used with them.", null),
+                DV_ROW,
+                DV_CONVERT_ROW,
+                KEEP_MAPPING_ROW,
+                DV5_ROW,
+                HDR10P_ROW,
+                DV_HDR10P_ROW,
+                STRIP_HDR10P_ROW,
+                TONE_MAP_ROW,
+                TRUE_BLACK_ROW,
+            ),
+        ),
+        Group("Video", listOf(ENGINE_ROW, RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
+        Group("Audio", listOf(PASSTHROUGH_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
+        Group("Buffer", BUFFER_ROWS),
+        Group("Network", NETWORK_ROWS),
+    )
+
+    /**
+     * Back while a film plays (Trung, 13 Dec 2026: "browse whilst playing like hitting the back icon, it still plays in
+     * the backdrop and you can browse the hub"): Home comes up with the film playing behind it. Kodi's skin did the
+     * same (the film behind Home, its Now Playing card in the Control Centre).
+     */
+    const val BACK_BROWSE = "back_browse"
+
+    private val BACK_ROW = Row.Toggle(
+        BACK_BROWSE, "Browse while playing",
+        "Back during a film or an episode goes to Home with it still playing behind the pages, its sound on. Play/Pause works from there, and Now Playing in the Control Centre brings it back to full screen. Back while it is paused stops it. Off: Back stops it.",
+        true, null, true,
+    )
+
+    /** The player's own rows, after "Languages and subtitles" on the Playback page. */
+    private val PLAYER_ROWS: List<Row.Stored> = PLAYER_GROUPS.flatMap { g -> g.rows.filterIsInstance<Row.Stored>() }
+
+    /** The launcher-or-skin samples (build step 1, until Trung has chosen). */
+    const val DESIGN_SAMPLES = "design_samples"
+
+    /** The menu of [DesignChoice]s: each difference the app can draw either way, A (launcher) or B (Kodi skin). */
+    const val DESIGN_CHOICES = "design_choices"
+
+    private val DESIGN_CHOICES_MENU = SubMenu(
+        "Design choices",
+        DesignChoice.entries.map { c ->
+            SubMenuItem.Pick(c.id, c.title, c.default.stored, Side.entries.map { Choice(it.stored, it.title) })
+        },
+    )
+
+    /**
+     * The weather on the bar and in the Control Centre. The skin read Kodi's weather add-on (Kodi's Weather… row,
+     * "Change Location there"); Android has none, so Prism TV asks Open-Meteo itself, for the place the internet
+     * connection says (as the launcher does) or one picked here.
+     */
+    const val WEATHER_PLACE = "weather_place"
+
+    val WEATHER_UNIT_ROW = Row.Pick(
+        WeatherWords.UNIT, "Temperature",
+        "How temperatures show on the bar and in the Control Centre. Automatic: Fahrenheit where it is the everyday unit (the United States and a few others), Celsius everywhere else.",
+        "auto", listOf(Choice("auto", "Automatic"), Choice("c", "Celsius"), Choice("f", "Fahrenheit")),
+        Visible.All(listOf(Cond(WeatherWords.PLACE, WeatherWords.OFF, negate = true))), true,
+    )
+
+    /** How far the focused card leans (Android only: the Kodi skin's lean is fixed), after Focus tilt. */
+    val LEAN_SIZE_ROW = Row.Number(
+        LEAN_SIZE, "Tilt size",
+        "How far the card the focus arrives on leans and turns, in per cent. 100 is the Android launcher’s and the Kodi skin’s (3 dp and 3 degrees); more is easier to see from across the room.",
+        LEAN_SIZE_DEFAULT, 50, 25, 250,
+        Visible.All(listOf(Cond("focus_sway", "true", false), Cond("lite_mode", "false", false))), true,
+    )
+
+    /**
+     * Lyrics timing (Android only; Trung, 15 Dec 2026: "Lyrics not very in sync"): every line shown earlier or later by
+     * the same time, for a sound system that delays the sound (a soundbar or an amplifier decoding Dolby Atmos) or a
+     * copy timed a touch off. Milliseconds earlier; also in Now Playing's more menu.
+     */
+    const val LYRICS_TIMING = "lyrics_timing"
+
+    val LYRICS_TIMING_ROW = Row.Pick(
+        LYRICS_TIMING, "Lyrics timing",
+        "Moves every line of the lyrics on Now Playing earlier or later by the same time. If the words light up after they are sung, show them earlier; a soundbar or an amplifier can hold the sound back a little.",
+        "0",
+        listOf(
+            Choice("1500", "1.5 s earlier"), Choice("1000", "1 s earlier"), Choice("750", "0.75 s earlier"),
+            Choice("500", "0.5 s earlier"), Choice("250", "0.25 s earlier"), Choice("0", "As timed"),
+            Choice("-250", "0.25 s later"), Choice("-500", "0.5 s later"), Choice("-1000", "1 s later"),
+        ),
+        Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
+    )
+
+    /** The Android TV group that takes the place of the add-on's Kodi group under System. */
+    private val ANDROID_GROUP = Group(
+        "Android TV", listOf(
+            Row.Action("android_settings", "Android TV settings", "Opens the box’s own settings: display, sound, network and apps.", null),
+            Row.Action(WEATHER_PLACE, "Weather…", "Where the weather on the bar and in the Control Centre is for: the place your internet connection gives (Automatic, the nearest town), a place you pick by its name, or no weather. It comes from Open-Meteo, a free weather service.", null),
+            WEATHER_UNIT_ROW,
+            Row.Action(DESIGN_SAMPLES, "Design samples…", "Where Prism TV Launcher and the Kodi skin look different: both versions side by side, to choose one.", null),
+            Row.SubMenu(DESIGN_CHOICES, "Design choices…", "Where Prism TV Launcher (A) and the Kodi skin (B) draw the same thing differently: pick a side for each and see it at once.", null),
+        ),
+    )
+
+    val tabs: List<Tab> = Catalogue.tabs.map { tab ->
+        val groups = tab.groups.filter { it.label !in LEFT_OUT_GROUPS }.mapNotNull { g ->
+            if (tab.name == "System" && g.label == "Kodi") return@mapNotNull ANDROID_GROUP
+            val rows = g.rows.mapNotNull(::adapt).flatMap {
+                when {
+                    it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
+                    it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
+                    else -> listOf(it)
+                }
+            } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
+            if (rows.isEmpty()) null else g.copy(rows = rows)
+        }
+        val placed = when (tab.name) {
+            "System" -> listOf(UPDATE_GROUP) + groups
+            "Playback" -> groups.indexOfFirst { it.label == "Languages and subtitles" }.let { at ->
+                if (at < 0) groups + PLAYER_GROUPS else groups.take(at + 1) + PLAYER_GROUPS + groups.drop(at + 1)
+            }
+            else -> groups
+        }
+        tab.copy(groups = placed)
+    }
+
+    /** The menus of switches (the hubs' menu without the hubs left out). */
+    val switchMenus: Map<String, SwitchMenu> = Catalogue.switchMenus.mapValues { (_, m) ->
+        m.copy(switches = m.switches.filter { it.id !in LEFT_OUT_SWITCHES })
+    } + (Surround.MENU to SURROUND_MENU)
+
+    /** The menus of rows. */
+    val subMenus: Map<String, SubMenu> = Catalogue.subMenus - "youtube" + (DESIGN_CHOICES to DESIGN_CHOICES_MENU)
+
+    /** Every stored setting: id -> default, the menus' switches and rows included. */
+    val defaults: Map<String, String> = buildMap {
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it.defaultText) } } }
+        Catalogue.switchMenus.values.forEach { m -> m.switches.forEach { put(it.id, it.default.toString()) } }
+        Catalogue.subMenus.values.forEach { m ->
+            m.items.forEach {
+                when (it) {
+                    is SubMenuItem.Pick -> put(it.id, it.default)
+                    is SubMenuItem.Switch -> put(it.id, it.default.toString())
+                    is SubMenuItem.Action -> Unit
+                }
+            }
+        }
+        ANDROID_ROWS.values.forEach { put(it.id, it.defaultText) }
+        put(TEXT_SIZE.id, TEXT_SIZE.default)
+        put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
+        put(WeatherWords.PLACE, "")
+        put(WeatherWords.UNIT, WEATHER_UNIT_ROW.default)
+        PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
+        put(BACK_BROWSE, BACK_ROW.defaultText)
+        put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
+        put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
+        SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
+        put(UPDATE_SKIPPED, "0")
+        put(VERSION_SEEN, "")
+        DesignChoice.entries.forEach { put(it.id, it.default.stored) }
+        // Trung, 9 Dec 2026: Settings background starts Blurred on Android (Kodi's starts Plain); the older two
+        // settings kept in step as SettingsStore.setSettingsBackground keeps them
+        put(SettingsBackground.ID, SettingsBackground.DEFAULT.stored)
+        put("glass_blur", "true")
+        put(BlurLevel.ID, SettingsBackground.DEFAULT.stored)
+    }
+
+    /** Every stored setting's row (for its choices and range), by id. */
+    val rows: Map<String, Row.Stored> = buildMap {
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it) } } }
+        putAll(ANDROID_ROWS)
+        put(TEXT_SIZE.id, TEXT_SIZE)
+        put(UPDATE_AUTO, UPDATE_AUTO_ROW)
+        put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
+        PLAYER_ROWS.forEach { put(it.id, it) }
+        put(BACK_BROWSE, BACK_ROW)
+        put(LEAN_SIZE, LEAN_SIZE_ROW)
+        put(LYRICS_TIMING, LYRICS_TIMING_ROW)
+    }
+
+    /** Tiles for the rows that exist only on Android. */
+    private val ANDROID_GLYPHS = mapOf(
+        "action:android_settings" to Glyph("settings", 0x9C9CA3, 0x5E5E64),
+        "action:$WEATHER_PLACE" to Glyph("wb_sunny", 0x5AB8FF, 0x2B7BE4),
+        WeatherWords.UNIT to Glyph("thermostat", 0x5AB8FF, 0x2B7BE4),
+        "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x3D9BFF, 0x0A5FE0),
+        UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
+        BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
+        LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
+        LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
+        "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
+        "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
+        "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
+        "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
+        TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
+        "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),
+        "menu:${Surround.MENU}" to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
+        DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
+        DvPlan.CONVERT_7 to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
+        DvPlan.HDR10P_TO_DV to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
+        DvPlan.DV_TO_HDR10P to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
+        DvPlan.KEEP_MAPPING to Glyph("gradient", 0xBF5AF2, 0x8E2DC4),
+        DvPlan.CONVERT_5 to Glyph("hdr_on", 0x5E5CE6, 0x3634A3),
+        DvPlan.STRIP_HDR10P to Glyph("visibility_off", 0xFF9F0A, 0xC77700),
+        PlayerSetup.TRUE_BLACK to Glyph("crop_square", 0x8E8E93, 0x48484A),
+        ToneMap.ID to Glyph("wb_sunny", 0xFFD60A, 0xC7A600),
+        RateMatch.ID to Glyph("slow_motion_video", 0x5AC8FA, 0x0A84FF),
+        ResolutionMatch.ID to Glyph("hd", 0x5AC8FA, 0x0A84FF),
+        SubtitleStyle.SIZE to Glyph("format_size", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.COLOUR to Glyph("format_color_fill", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.EDGE to Glyph("gradient", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.BACKGROUND to Glyph("opacity", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.POSITION to Glyph("swap_vert", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.BOLD to Glyph("text_fields", 0x5AC8FA, 0x0A6CFF),
+        SubtitleStyle.OWN to Glyph("palette", 0x5AC8FA, 0x0A6CFF),
+        PlayerSetup.TUNNELLING to Glyph("settings_input_hdmi", 0x9C9CA3, 0x5E5E64),
+        PlayerSetup.PASSTHROUGH to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
+        PlayerSetup.DOWNMIX to Glyph("speaker", 0xFF9F0A, 0xE06A00),
+        AudioConvert.ID to Glyph("speaker_group", 0xFF9F0A, 0xE06A00),
+        PlayerSetup.SKIP_SILENCE to Glyph("fast_forward", 0x4CD964, 0x239B3E),
+        PlayerSetup.BUF_AHEAD to Glyph("cloud_download", 0x3D9BFF, 0x0A5FE0),
+        PlayerSetup.BUF_START to Glyph("hourglass_bottom", 0x3D9BFF, 0x0A5FE0),
+        PlayerSetup.BUF_STALL to Glyph("timelapse", 0x3D9BFF, 0x0A5FE0),
+        PlayerSetup.BUF_BEHIND to Glyph("history", 0x3D9BFF, 0x0A5FE0),
+        PlayerSetup.BUF_MEMORY to Glyph("memory", 0x9C9CA3, 0x5E5E64),
+        NetworkSetup.CACHE_ID to Glyph("save", 0x3D9BFF, 0x0A5FE0),
+        NetworkSetup.CONNECTIONS_ID to Glyph("lan", 0x4CD964, 0x239B3E),
+    )
+
+    /**
+     * Settings' first page, the launcher's way (Trung, 9 Dec 2026, item 14 A): one row per section, each with its
+     * tile and a line on what it holds. The tiles take the launcher's and the skin's glyph pairs.
+     */
+    private val SECTIONS: Map<String, Pair<Glyph, String>> = mapOf(
+        "Home" to (Glyph("dashboard", 0x3D9BFF, 0x0A5FE0) to "The hub bar, rows and cards, the featured banner and spoilers."),
+        "Appearance" to (Glyph("palette", 0x7D7AFF, 0x4B48D6) to "Colour and material, focus and motion, text, the keyboard and sounds."),
+        "Playback" to (Glyph("play_circle", 0x5AC8FA, 0x0A84FF) to "Starting a title, the player, the next episode, languages and subtitles, Dolby Vision, sound, the buffer and trailers."),
+        "Sources" to (Glyph("extension", 0xFF9F0A, 0xE06A00) to "Add-ons, quality, and the info and artwork titles show."),
+        "Media" to (Glyph("live_tv", 0xFF6961, 0xD63A31) to "Live TV, music and photos."),
+        "Accounts" to (Glyph("manage_accounts", 0x5AC8FA, 0x0A6CFF) to "Accounts and sync, profiles, the phone app, your viewing stats and Watch Party."),
+        "System" to (Glyph("settings", 0x9C9CA3, 0x5E5E64) to "Updates, performance, the screensaver, your data and Android TV."),
+    )
+
+    /** A section's tile on Settings' first page. */
+    fun sectionGlyph(tab: Tab): Glyph = SECTIONS[tab.name]?.first ?: Catalogue.defaultGlyph
+
+    /** What a section holds, under its tile on Settings' first page. */
+    fun sectionHelp(tab: Tab): String? = SECTIONS[tab.name]?.second
+
+    /** A row's tile: its own, else its group's, else the default (Kodi: setting_icons.icon_for). */
+    fun glyph(row: Row, group: String?): Glyph =
+        row.key?.let { ANDROID_GLYPHS[it] ?: Catalogue.glyphs[it] }
+            ?: group?.let { Catalogue.groupGlyphs[it] } ?: Catalogue.defaultGlyph
+
+    /** The rows of a tab that show now: listed, and whose "shown only when" holds. */
+    fun shown(tab: Tab, values: (String) -> String): List<Pair<Group, List<Row>>> = tab.groups.map { g ->
+        g to g.rows.filter { row ->
+            val listed = row !is Row.Status && (row !is Row.Stored || row.listed)
+            listed && (row.visible?.holds(values) ?: true)
+        }
+    }.filter { it.second.isNotEmpty() }
+}

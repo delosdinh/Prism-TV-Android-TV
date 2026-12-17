@@ -1,0 +1,395 @@
+package com.prismtv.tv.keyboard
+
+import com.prismtv.core.sound.Cue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.keyboard.Accents
+import com.prismtv.core.keyboard.Chip
+import com.prismtv.core.keyboard.SideGrid
+import com.prismtv.core.keyboard.SideKey
+import com.prismtv.core.keyboard.SideKind
+import com.prismtv.core.keyboard.Typing
+import com.prismtv.core.keyboard.WordPredictor
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+
+/** What voice typing tells the keyboard. */
+sealed interface Heard {
+    /** Android is listening (the remote's microphone). */
+    data object Listening : Heard
+
+    /** The words so far, while still listening. */
+    data class Partly(val text: String) : Heard
+
+    /** What was said, typed into the field. */
+    data class Said(val text: String) : Heard
+
+    /** Nothing was understood, or voice typing could not start: a short notice where the chips are. */
+    data class Failed(val notice: String) : Heard
+
+    /** Listening stopped with nothing to type. */
+    data object Stopped : Heard
+}
+
+/**
+ * Search's side keyboard (Trung, 13 Dec 2026: "I still prefer the side keyboard when searching", with auto-correction,
+ * prediction and the microphone): the launcher's ABC grid down the left, as the Kodi skin's Search has it. The keys,
+ * chips and accents; what a key does to the text is [Typing] (the launcher's rules).
+ *
+ * Every edge wraps (the launcher's): Left on a row's first key is its last; Up from the switches is the chips while they
+ * show, else the last row; Down from the last row the same the other way; a move between rows lands on the key whose
+ * middle is nearest. Right from a row's last key goes across to the results while there are some ([toResults]).
+ */
+class SideKeyboardModel(
+    private val motion: FocusMotion,
+    /** The word lists, once read (null until then: no chips, no corrections). */
+    private val predictor: () -> WordPredictor?,
+    /** Voice typing on (true) or off (false); what is heard comes back through [heard]. */
+    private val dictate: (Boolean) -> Unit,
+    /** Right from a row's last key: true when the results took the focus. */
+    private val toResults: () -> Boolean,
+    /** The blue Search key. */
+    private val search: () -> Unit,
+) {
+    val typing = Typing()
+
+    /** The field's text (Compose state, copied from [typing] after every change). */
+    var text by mutableStateOf("")
+        private set
+    var chips by mutableStateOf<List<Chip>>(emptyList())
+        private set
+
+    var layer by mutableIntStateOf(SideGrid.LETTERS)
+        private set
+    var shift by mutableStateOf(false)
+        private set
+    var capsLock by mutableStateOf(false)
+        private set
+
+    /** The row in focus (-1: the chips) and the key in it. */
+    var row by mutableIntStateOf(SideGrid.START_ROW)
+        private set
+    var col by mutableIntStateOf(SideGrid.START_COL)
+        private set
+
+    /** A held key's variants, in a strip where the chips are (null: closed), and the one in focus. */
+    var accents by mutableStateOf<List<String>?>(null)
+        private set
+    var accentAt by mutableIntStateOf(0)
+        private set
+
+    var listening by mutableStateOf(false)
+        private set
+    var partial by mutableStateOf("")
+        private set
+
+    /** A short line where the chips are ("Didn't catch that"), for a few seconds. */
+    var notice by mutableStateOf<String?>(null)
+        private set
+    private var noticeAt = 0L
+
+    private var lastAbcAt = 0L
+
+    val rows: List<List<SideKey>> get() = SideGrid.rows(layer)
+
+    fun open(start: String = "", autoCorrect: Boolean = true, predictive: Boolean = true) {
+        typing.autoCorrect = autoCorrect
+        typing.predictive = predictive
+        typing.predictor = predictor()
+        typing.setText(start)
+        layer = SideGrid.LETTERS
+        shift = false
+        capsLock = false
+        row = SideGrid.START_ROW
+        col = SideGrid.START_COL
+        accents = null
+        listening = false
+        partial = ""
+        notice = null
+        copy()
+    }
+
+    /** The word lists came in after the keyboard opened. */
+    fun listsReady() {
+        typing.predictor = predictor()
+        typing.refresh()
+        copy()
+    }
+
+    /** The words of what is on show changed (the titles found): such a word is never "corrected". */
+    fun knows(words: (String) -> Boolean) {
+        typing.known = words
+        typing.refresh()
+        copy()
+    }
+
+    /** The field's text from somewhere else (a voice search, the phone). */
+    fun replaceText(t: String) {
+        typing.setText(t)
+        copy()
+    }
+
+    private fun copy() {
+        text = typing.text
+        chips = typing.chips
+        if (row == -1 && !chipsShown) {
+            row = 0
+            col = SideGrid.nearest(layer, 0, slotX(col))
+        } else if (row == -1) {
+            col = col.coerceAtMost(chips.size - 1)
+        }
+    }
+
+    private val chipsShown: Boolean get() = chips.isNotEmpty() && !listening && accents == null
+
+    /** The key in focus (null on the chips). */
+    val focusedKey: SideKey? get() = if (row >= 0) rows.getOrNull(row)?.getOrNull(col) else null
+
+    /** A key of the remote. False: not the keyboard's (Back, which leaves Search). */
+    fun onKey(k: Nav, now: Long = FocusMotion.now()): Boolean {
+        if (notice != null && now - noticeAt > NOTICE_MS) notice = null
+        accents?.let { list -> return accentKey(k, list) }
+        if (row == -1 && !chipsShown) row = 0
+        val last = rows.size - 1
+        when (k) {
+            Nav.LEFT, Nav.RIGHT -> {
+                val max = if (row == -1) chips.size - 1 else rows[row].size - 1
+                val right = k == Nav.RIGHT
+                if (right && col >= max && toResults()) return true
+                if (max <= 0) {
+                    motion.bumped(if (right) 1f else -1f, 0f)
+                    return true
+                }
+                col = if (right) (if (col < max) col + 1 else 0) else (if (col > 0) col - 1 else max)
+                motion.moved(if (right) 1f else -1f, 0f)
+            }
+            Nav.UP -> {
+                when {
+                    row == -1 -> {
+                        row = last
+                        col = SideGrid.nearest(layer, last, slotX(col))
+                    }
+                    row == 0 && chipsShown -> {
+                        val x = rows[0][col].centre
+                        row = -1
+                        col = slotFor(x)
+                    }
+                    row == 0 -> {
+                        val x = rows[0][col].centre
+                        row = last
+                        col = SideGrid.nearest(layer, last, x)
+                    }
+                    else -> {
+                        val x = rows[row][col].centre
+                        row--
+                        col = SideGrid.nearest(layer, row, x)
+                    }
+                }
+                motion.moved(0f, -1f)
+            }
+            Nav.DOWN -> {
+                when {
+                    row == -1 -> {
+                        row = 0
+                        col = SideGrid.nearest(layer, 0, slotX(col))
+                    }
+                    row < last -> {
+                        val x = rows[row][col].centre
+                        row++
+                        col = SideGrid.nearest(layer, row, x)
+                    }
+                    chipsShown -> {
+                        val x = rows[row][col].centre
+                        row = -1
+                        col = slotFor(x)
+                    }
+                    else -> {
+                        val x = rows[row][col].centre
+                        row = 0
+                        col = SideGrid.nearest(layer, 0, x)
+                    }
+                }
+                motion.moved(0f, 1f)
+            }
+            Nav.OK -> if (row == -1) {
+                typing.pick(col)
+                copy()
+            } else {
+                press(rows[row][col], now)
+            }
+            Nav.PLAY_PAUSE -> {
+                typing.space()
+                copy()
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    /** OK held: a letter's accents (a letter with none types its capital), Delete a word, abc caps lock. */
+    fun hold(): Boolean {
+        if (accents != null || row < 0) return false
+        val key = rows[row][col]
+        when (key.kind) {
+            SideKind.CHAR -> {
+                val variants = Accents.of(key.label, shift || capsLock)
+                if (variants != null) {
+                    accents = variants
+                    accentAt = 0
+                } else {
+                    type(key.label.uppercase())
+                }
+            }
+            SideKind.DELETE -> {
+                typing.deleteWord()
+                copy()
+            }
+            SideKind.ABC -> {
+                capsLock = !capsLock
+                shift = capsLock
+                if (layer != SideGrid.LETTERS) layer = SideGrid.LETTERS
+            }
+            SideKind.SPACE -> type(".")
+            else -> press(key, FocusMotion.now())
+        }
+        return true
+    }
+
+    /** Back with a strip open: it closes. True when there was one. */
+    fun closeAccents(): Boolean {
+        if (accents == null) return false
+        accents = null
+        copy()
+        return true
+    }
+
+    private fun accentKey(k: Nav, list: List<String>): Boolean {
+        when (k) {
+            Nav.LEFT, Nav.RIGHT -> if (list.size > 1) {
+                val right = k == Nav.RIGHT
+                accentAt = if (right) (if (accentAt < list.size - 1) accentAt + 1 else 0) else (if (accentAt > 0) accentAt - 1 else list.size - 1)
+                motion.moved(if (right) 1f else -1f, 0f)
+            } else {
+                motion.bumped(if (k == Nav.RIGHT) 1f else -1f, 0f)
+            }
+            Nav.OK -> {
+                accents = null
+                type(list[accentAt])
+            }
+            Nav.BACK -> closeAccents()
+            else -> closeAccents()
+        }
+        return true
+    }
+
+    /** Where a key's own sound goes (the launcher's keyboard sounds). */
+    var sound: (Cue) -> Unit = {}
+
+    private fun press(key: SideKey, now: Long) {
+        sound(
+            when (key.kind) {
+                SideKind.CHAR, SideKind.SPACE -> Cue.Key
+                SideKind.DELETE -> Cue.Delete
+                SideKind.CLEAR -> Cue.Clear
+                SideKind.ABC, SideKind.NUMBERS, SideKind.SYMBOLS -> Cue.Toggle
+                SideKind.MIC, SideKind.SEARCH -> Cue.Click
+            },
+        )
+        when (key.kind) {
+            SideKind.CHAR -> type(if (shift || capsLock) key.label.uppercase() else key.label)
+            SideKind.ABC -> if (layer != SideGrid.LETTERS) {
+                layer = SideGrid.LETTERS
+            } else {
+                // abc again: a capital for one letter; twice quickly: caps lock; once more: small letters
+                when {
+                    capsLock -> { capsLock = false; shift = false }
+                    shift && now - lastAbcAt < CAPS_MS -> capsLock = true
+                    else -> shift = !shift
+                }
+                lastAbcAt = now
+            }
+            SideKind.NUMBERS -> layer = if (layer == SideGrid.NUMBERS) SideGrid.LETTERS else SideGrid.NUMBERS
+            SideKind.SYMBOLS -> layer = if (layer == SideGrid.SYMBOLS) SideGrid.LETTERS else SideGrid.SYMBOLS
+            SideKind.MIC -> if (listening) dictate(false) else {
+                notice = null
+                dictate(true)
+            }
+            SideKind.SEARCH -> pressSearch()
+            SideKind.SPACE -> {
+                typing.space()
+                copy()
+            }
+            SideKind.DELETE -> {
+                typing.delete()
+                copy()
+            }
+            SideKind.CLEAR -> {
+                typing.clear()
+                copy()
+            }
+        }
+    }
+
+    /** The focus comes round from the results on the right: the first key of the row it left from. */
+    fun fromTheRight() {
+        if (row >= 0) col = 0
+    }
+
+    /** Types [s] as keys would (a space is the space key): debug builds' `prism.type`. */
+    fun typeKeys(s: String) {
+        for (c in s) if (c == ' ') typing.space() else typing.type(c.toString())
+        copy()
+    }
+
+    /** The Search key: debug builds' `prism.done`. */
+    fun pressSearch() {
+        typing.finish()
+        copy()
+        search()
+    }
+
+    private fun type(c: String) {
+        typing.type(c)
+        if (shift && !capsLock) shift = false
+        copy()
+    }
+
+    /** What voice typing heard. */
+    fun heard(h: Heard, now: Long = FocusMotion.now()) {
+        when (h) {
+            Heard.Listening -> {
+                listening = true
+                partial = ""
+                notice = null
+            }
+            is Heard.Partly -> partial = h.text
+            is Heard.Said -> {
+                listening = false
+                partial = ""
+                typing.insertDictated(h.text)
+            }
+            is Heard.Failed -> {
+                listening = false
+                partial = ""
+                notice = h.notice
+                noticeAt = now
+            }
+            Heard.Stopped -> {
+                listening = false
+                partial = ""
+            }
+        }
+        copy()
+    }
+
+    /** The chips stand over the left, middle and right thirds of the keys. */
+    private fun slotFor(x: Float): Int = (x / (SideGrid.COLS / 3f)).toInt().coerceIn(0, (chips.size - 1).coerceAtLeast(0))
+    private fun slotX(slot: Int): Float = slot * (SideGrid.COLS / 3f) + SideGrid.COLS / 6f
+
+    private companion object {
+        const val CAPS_MS = 450L
+        const val NOTICE_MS = 2_500L
+    }
+}

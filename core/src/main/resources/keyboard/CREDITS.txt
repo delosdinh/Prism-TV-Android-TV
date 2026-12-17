@@ -1,0 +1,20 @@
+Word lists of the side keyboard (suggestions, auto-correction, next-word prediction)
+=====================================================================================
+
+Both lists are the ones built for the Prism TV Launcher's keyboard (its tools/keyboard folder has the scripts).
+
+en_words.txt
+    The 56,000 most common English words, the most frequent first. A leading "!" marks a known word that is never
+    offered as a suggestion.
+    Word frequencies come from wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq), whose data is licensed
+    under the Creative Commons Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0,
+    https://creativecommons.org/licenses/by-sa/4.0/). This derived list is shared under the same licence.
+
+en_next.txt
+    The words most likely to follow a word or two ("context<TAB>next next ..."), from the most frequent English
+    2-grams and 3-grams (general and fiction, books from 2010 to 2019) of the Google Books Ngram Corpus
+    (https://books.google.com/ngrams/), as cleaned and published by orgtre/google-books-ngram-frequency
+    (https://github.com/orgtre/google-books-ngram-frequency), licensed under the Creative Commons Attribution 3.0
+    licence (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). Only words in en_words.txt are kept.
+
+These two files are data read by Prism TV; they are not part of its program code and keep their own licences.

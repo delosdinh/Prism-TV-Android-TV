@@ -1,0 +1,188 @@
+package com.prismtv.player
+
+import android.content.Context
+import android.net.Uri
+import android.os.StatFs
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
+import com.prismtv.core.net.ParallelReader
+import com.prismtv.core.net.RangeRequest
+import com.prismtv.core.play.DiskCache
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * A film's or an episode's bytes through several connections at once (Settings › Playback › Network › Connections per
+ * video; Nuvio's parallel connections for progressive links), else through one.
+ *
+ * The first request goes out as it would on one connection. When the server says it takes byte ranges (Accept-Ranges,
+ * or an answer with a Content-Range) and more than [ParallelReader.WORTH] is left, [ParallelReader] reads the rest in
+ * chunks over [connections] connections, the first request serving the first chunk. A server that refuses the extra
+ * connections (its error ends the read) is read on one connection from then on, for this run of Prism TV.
+ *
+ * Without ranges a request for a later place would be answered from the start of the file: such a server is always
+ * read on one connection, and a further chunk answered with anything but its own range is refused before a byte of
+ * it is read ([RangeRequest]).
+ */
+@OptIn(markerClass = [UnstableApi::class])
+internal class ParallelDataSource(
+    private val web: HttpDataSource.Factory,
+    private val agent: String,
+    private val connections: () -> Int,
+) : BaseDataSource(true) {
+    private var first: HttpDataSource? = null
+    private var reader: ParallelReader? = null
+    private var host = ""
+    private var uri: Uri? = null
+    private var headers: Map<String, List<String>> = emptyMap()
+    private var opened = false
+
+    class Factory(private val web: HttpDataSource.Factory, private val agent: String, private val connections: () -> Int) : DataSource.Factory {
+        override fun createDataSource(): DataSource = ParallelDataSource(web, agent, connections)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        transferInitializing(dataSpec)
+        val up = web.createDataSource()
+        first = up
+        val length = up.open(dataSpec)
+        uri = up.uri ?: dataSpec.uri
+        headers = up.responseHeaders
+        host = dataSpec.uri.host.orEmpty()
+        val n = connections()
+        if (n > 1 && length != C.LENGTH_UNSET.toLong() && length >= ParallelReader.WORTH && host !in single && takesRanges(up)) {
+            val at = dataSpec.position
+            val where = uri ?: dataSpec.uri
+            val sent = dataSpec.httpRequestHeaders
+            // each further chunk asks for its own range of where the first request ended up (after any redirect)
+            reader = ParallelReader(at, at + length, n, first = Stream(up)) { from, to ->
+                RangeRequest.open(where.toString(), sent, from, to, agent)
+            }
+            first = null
+        }
+        // a film's own read (not a small piece such as a subtitle) says how it is loading, for Stream info
+        if (length == C.LENGTH_UNSET.toLong() || length >= ParallelReader.WORTH) lastWay = if (reader != null) n else 1
+        opened = true
+        transferStarted(dataSpec)
+        return length
+    }
+
+    /** The answer says byte ranges are taken: Accept-Ranges: bytes, or a part of the file was sent (206). */
+    private fun takesRanges(up: HttpDataSource): Boolean {
+        if (up.responseCode == 206) return true
+        return headers.entries.any { (k, v) -> k.equals("Accept-Ranges", ignoreCase = true) && v.any { it.contains("bytes", ignoreCase = true) } }
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        val r = reader
+        val n = if (r != null) {
+            try {
+                r.read(buffer, offset, length)
+            } catch (e: IOException) {
+                // the extra connections were turned away or broke: one connection for this server from now on
+                if (host.isNotEmpty()) single += host
+                throw e
+            }
+        } else {
+            first?.read(buffer, offset, length) ?: throw IOException("not open")
+        }
+        if (n < 0 || n == C.RESULT_END_OF_INPUT) return C.RESULT_END_OF_INPUT
+        bytesTransferred(n)
+        return n
+    }
+
+    override fun getUri(): Uri? = uri
+
+    override fun getResponseHeaders(): Map<String, List<String>> = headers
+
+    override fun close() {
+        try {
+            reader?.close()
+            first?.close()
+        } finally {
+            reader = null
+            first = null
+            if (opened) {
+                opened = false
+                transferEnded()
+            }
+        }
+    }
+
+    /** An open request read as a stream (for [ParallelReader]). */
+    private class Stream(private val source: DataSource) : InputStream() {
+        override fun read(): Int {
+            val one = ByteArray(1)
+            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val n = source.read(b, off, len)
+            return if (n == C.RESULT_END_OF_INPUT) -1 else n
+        }
+
+        override fun close() = source.close()
+    }
+
+    companion object {
+        /** Servers that turned the extra connections away: one connection for them (this run of Prism TV). */
+        private val single: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** Connections the last film read opened with (Stream info's Loading line); 0 before any. */
+        @Volatile var lastWay = 0
+    }
+}
+
+/**
+ * The disk cache for films and episodes (Settings › Playback › Network › Disk cache; Nuvio's VOD disk cache): Media3's
+ * cache in the app's own cache folder (Android empties it when storage runs low), the least recently read parts let go
+ * first. One at a time, as Media3 asks; made again when its size changes (the player is made again first).
+ */
+@OptIn(markerClass = [UnstableApi::class])
+internal object VideoCache {
+    private const val FOLDER = "video"
+    private var cache: SimpleCache? = null
+    private var made: DiskCache = DiskCache.OFF
+    private var database: StandaloneDatabaseProvider? = null
+
+    /** The cache for [choice] (null for Off: the cache and its folder are let go). */
+    @Synchronized
+    fun use(context: Context, choice: DiskCache): SimpleCache? {
+        if (choice == made && (cache != null || choice == DiskCache.OFF)) return cache
+        val dir = File(context.cacheDir, FOLDER)
+        val db = database ?: StandaloneDatabaseProvider(context.applicationContext).also { database = it }
+        runCatching { cache?.release() }
+        cache = null
+        made = choice
+        if (choice == DiskCache.OFF) {
+            if (dir.exists()) runCatching { SimpleCache.delete(dir, db) }
+            return null
+        }
+        dir.mkdirs()
+        val free = runCatching { StatFs(context.cacheDir.path).availableBytes }.getOrDefault(0L)
+        // what the cache holds already counts as room it may use
+        val held = dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        val bytes = choice.bytes(free + held)
+        return runCatching { SimpleCache(dir, LeastRecentlyUsedCacheEvictor(bytes), db) }.getOrNull().also { cache = it }
+    }
+
+    /** Films and episodes read through [cache], what is not in it from [upstream]. */
+    fun factory(cache: SimpleCache, upstream: DataSource.Factory): DataSource.Factory =
+        CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(upstream)
+            // a broken cache file is read past from the server rather than stopping the video
+            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+}
