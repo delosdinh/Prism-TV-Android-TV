@@ -1,0 +1,13 @@
+MPV ALIVE
+--------- beginning of main
+12-17 02:01:50.419 19213 19492 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+12-17 02:01:50.420 19213 19492 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec 0x0 failed to start
+12-17 02:01:50.421 19213 19492 W PrismMpv: mpv vd: Could not open codec.
+12-17 02:01:51.956 19213 19492 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+12-17 02:01:51.958 19213 19492 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec 0x0 failed to start
+12-17 02:01:51.958 19213 19492 W PrismMpv: mpv vd: Could not open codec.
+12-17 02:01:52.346 19213 19492 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec 0x0 failed to start
+12-17 02:01:52.347 19213 19492 W PrismMpv: mpv vd: Could not open codec.
+12-17 02:01:52.347 19213 19492 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+12-17 02:01:52.347 19213 19492 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec 0x0 failed to start
+12-17 02:01:52.348 19213 19492 W PrismMpv: mpv vd: Could not open codec.
