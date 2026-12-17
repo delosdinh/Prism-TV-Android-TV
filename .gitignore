@@ -17,3 +17,4 @@ app_ids.json
 prismtv-backup-*.json
 *.p12
 player/src/main/jniLibs/
+player/src/debug/jniLibs/

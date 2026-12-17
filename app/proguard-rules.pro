@@ -18,6 +18,11 @@
 }
 -keepnames class androidx.media3.decoder.SimpleDecoderOutputBuffer
 
+# The second player's glue (native/mpv): its functions are found by the class's own name
+-keep class com.prismtv.player.MpvNative {
+    native <methods>;
+}
+
 # libass's subtitles (ass-media): its Matroska reader reads two of Media3's own fields by name, and libass's Kotlin
 # side is called from its native library
 -keepclassmembers class androidx.media3.extractor.mkv.MatroskaExtractor {

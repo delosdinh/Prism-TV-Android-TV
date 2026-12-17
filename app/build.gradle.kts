@@ -113,6 +113,9 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // libass brings the NDK's C++ library; one copy if anything else ever brings it too
         jniLibs.pickFirsts += "**/libc++_shared.so"
+        // the native libraries packed in the APK (the second player's FFmpeg and libmpv are about 16 MB a processor,
+        // three processors): the download about half the size; Android unpacks only the box's own on install
+        jniLibs.useLegacyPackaging = true
     }
     // The interface sounds are lossless FLAC. SoundPool opens them straight from the APK, which only works for files
     // stored uncompressed (FLAC isn't on the build's own list): the launcher's set-up.

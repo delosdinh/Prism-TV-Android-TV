@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds libmpv for Prism TV's second player (player/MpvEngine.kt: what plays a video Media3 can't), for one processor:
-#   scripts/build-mpv.sh arm64-v8a | armeabi-v7a | x86_64     (CI, with Android's NDK)
+#   scripts/build-mpv.sh arm64-v8a | armeabi-v7a | x86_64 | x86   (CI, with Android's NDK)
 #   scripts/build-mpv.sh host                                 (this computer, to try the build without the NDK)
 # into $MPV_OUT/<abi> (default $RUNNER_TEMP/prism-mpv/out/<abi>): lib/ holds libmpv.so and FFmpeg's shared libraries,
 # include/ their headers. scripts/build-mpv-glue.sh then puts them in the APK with the app's glue.
@@ -16,7 +16,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-ABI="${1:?which processor: arm64-v8a, armeabi-v7a, x86_64 or host}"
+ABI="${1:?which processor: arm64-v8a, armeabi-v7a, x86_64, x86 or host}"
 WORK="${MPV_WORK:-${RUNNER_TEMP:-/tmp}/prism-mpv}"
 SRC="${MPV_SRC:-$WORK/src}"
 OUT="${MPV_OUT:-$WORK/out}/$ABI"
@@ -74,8 +74,11 @@ else
     # 32-bit ARM boxes: NEON (every Android TV box has it), as mpv-android builds it
     armeabi-v7a) T=armv7a-linux-androideabi$API; FAMILY=arm; CPU=armv7-a; FFARCH=arm
       FFMORE=(--enable-neon --extra-cflags="-mfpu=neon"); ASS_ASM=disabled ;;
-    # the emulator CI pictures on: no assembly needed
+    # 64-bit x86 (rare boxes and emulators): no assembly needed
     x86_64) T=x86_64-linux-android$API; FAMILY=x86_64; CPU=x86-64; FFARCH=x86_64; FFMORE=(--disable-x86asm); ASS_ASM=disabled ;;
+    # 32-bit x86: the emulators CI takes its pictures on (debug builds only); no assembly at all (Android refuses the
+    # text relocations FFmpeg's 32-bit x86 assembly needs)
+    x86) T=i686-linux-android$API; FAMILY=x86; CPU=i686; FFARCH=x86; FFMORE=(--disable-asm); ASS_ASM=disabled ;;
     *) echo "unknown processor $ABI"; exit 1 ;;
   esac
   CC="$TC/bin/$T-clang"; CXX="$TC/bin/$T-clang++"
