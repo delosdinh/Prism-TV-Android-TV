@@ -94,7 +94,11 @@ class SideKeyboardModel(
 
     val rows: List<List<SideKey>> get() = SideGrid.rows(layer)
 
-    fun open(start: String = "", autoCorrect: Boolean = true, predictive: Boolean = true) {
+    fun open(start: String = "", autoCorrect: Boolean = true, predictive: Boolean = true, online: Boolean = false) {
+        this.online = online
+        onlineFor = ""
+        onlineWords = emptyList()
+        askedFor = null
         typing.autoCorrect = autoCorrect
         typing.predictive = predictive
         typing.predictor = predictor()
@@ -133,7 +137,12 @@ class SideKeyboardModel(
 
     private fun copy() {
         text = typing.text
-        chips = typing.chips
+        chips = merged()
+        val asked = typing.text.trim()
+        if (online && asked != askedFor) {
+            askedFor = asked
+            askOnline?.invoke(asked)
+        }
         if (row == -1 && !chipsShown) {
             row = 0
             col = SideGrid.nearest(layer, 0, slotX(col))
@@ -214,8 +223,7 @@ class SideKeyboardModel(
                 motion.moved(0f, 1f)
             }
             Nav.OK -> if (row == -1) {
-                typing.pick(col)
-                copy()
+                pickChip(col)
             } else {
                 press(rows[row][col], now)
             }
@@ -286,6 +294,49 @@ class SideKeyboardModel(
 
     /** Where a key's own sound goes (the launcher's keyboard sounds). */
     var sound: (Cue) -> Unit = {}
+
+    /**
+     * Settings › Keyboard › Keyboard suggestions (the add-on's suggest.py): told the text each time it changes while
+     * [open] said so (a search, a name); the app asks Google's suggestion service on its own thread and hands the
+     * completions back through [heardOnline]. They follow the keyboard's own chips, three chips at most, none twice.
+     */
+    var askOnline: ((String) -> Unit)? = null
+    private var online = false
+    private var onlineFor = ""
+    private var onlineWords: List<String> = emptyList()
+    private var askedFor: String? = null
+
+    /** The service's completions of [forText]; dropped when the text has moved on since. */
+    fun heardOnline(forText: String, words: List<String>) {
+        if (!online || !forText.equals(typing.text.trim(), ignoreCase = true)) return
+        onlineFor = forText
+        onlineWords = words
+        copy()
+    }
+
+    /** The keyboard's own chips first, then the service's completions of the whole text. */
+    private fun merged(): List<Chip> {
+        val own = typing.chips
+        val t = typing.text.trim()
+        if (!online || onlineWords.isEmpty() || !onlineFor.equals(t, ignoreCase = true) || own.size >= MAX_CHIPS) return own
+        val word = typing.currentWord()
+        val before = typing.text.dropLast(word.length)
+        val seen = own.map { (if (it.kind == Chip.Kind.TYPED) typing.text else before + it.text).trim().lowercase() }.toMutableSet()
+        seen += t.lowercase()
+        val out = own.toMutableList()
+        for (w in onlineWords) {
+            if (out.size >= MAX_CHIPS) break
+            if (seen.add(w.trim().lowercase())) out += Chip(w, Chip.Kind.WHOLE)
+        }
+        return out
+    }
+
+    /** OK on a chip: the keyboard's own as [Typing.pick]; a completion puts its whole text in (as the add-on's pick). */
+    private fun pickChip(slot: Int) {
+        val c = chips.getOrNull(slot) ?: return
+        if (c.kind == Chip.Kind.WHOLE) typing.setText(c.text + " ") else typing.pick(slot)
+        copy()
+    }
 
     private fun press(key: SideKey, now: Long) {
         sound(
@@ -391,5 +442,7 @@ class SideKeyboardModel(
     private companion object {
         const val CAPS_MS = 450L
         const val NOTICE_MS = 2_500L
+        // the chips stand over the left, middle and right thirds of the keys
+        const val MAX_CHIPS = 3
     }
 }

@@ -67,4 +67,31 @@ class SideKeyboardTest {
         kb.type("x")
         assertEquals("x", kb.current)
     }
+
+    @Test
+    fun `Keyboard suggestions - completions in the chips for a search or a name, never for a link or a password`() {
+        val asked = ArrayList<String>()
+        kb.online = { true }
+        kb.side.askOnline = { asked += it }
+        kb.open(TextAsk("Search Music") {})
+        kb.side.typeKeys("daft")
+        assertEquals("daft", asked.last())
+        // an answer for text that has moved on is dropped
+        kb.side.heardOnline("daf", listOf("daf one"))
+        assertTrue(kb.side.chips.isEmpty())
+        kb.side.heardOnline("daft", listOf("daft punk", "Daft", "daft punk get lucky", "daft punk one more time", "daft punk discovery"))
+        assertEquals(listOf("daft punk", "daft punk get lucky", "daft punk one more time"), kb.side.chips.map { it.text })
+        // a link and a password never ask
+        asked.clear()
+        kb.open(TextAsk("Eclipse Music add-on link", hint = "https://…/manifest.json") {})
+        kb.side.typeKeys("abc")
+        kb.open(TextAsk("Jellyfin password (not kept)", secret = true) {})
+        kb.side.typeKeys("abc")
+        assertTrue(asked.isEmpty())
+        // switched off
+        kb.online = { false }
+        kb.open(TextAsk("Row name") {})
+        kb.side.typeKeys("abc")
+        assertTrue(asked.isEmpty())
+    }
 }

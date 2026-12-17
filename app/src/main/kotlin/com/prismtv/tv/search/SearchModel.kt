@@ -95,8 +95,8 @@ class SearchModel(
     var first by mutableIntStateOf(0)
         private set
 
-    fun open(autoCorrect: Boolean = true, predictive: Boolean = true) {
-        if (sideMode) side.open("", autoCorrect, predictive)
+    fun open(autoCorrect: Boolean = true, predictive: Boolean = true, online: Boolean = false) {
+        if (sideMode) side.open("", autoCorrect, predictive, online)
         keys.open(TextAsk("", hint = "Movies, shows and people", doneLabel = "Search", stays = true) { page() })
         side.knows { false }
         knownWords = emptySet()

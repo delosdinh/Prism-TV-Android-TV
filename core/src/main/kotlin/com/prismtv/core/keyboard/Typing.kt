@@ -2,7 +2,8 @@ package com.prismtv.core.keyboard
 
 /** A suggestion chip over the side keyboard's keys. */
 data class Chip(val text: String, val kind: Kind) {
-    enum class Kind { TYPED, CORRECTION, COMPLETION, PREDICTION }
+    /** WHOLE: the suggestion service's completion of the whole text (Settings › Keyboard › Keyboard suggestions). */
+    enum class Kind { TYPED, CORRECTION, COMPLETION, PREDICTION, WHOLE }
 
     /** What the chip shows: the word as typed in quotes, as on the launcher. */
     val shown: String get() = if (kind == Kind.TYPED) "“$text”" else text

@@ -88,6 +88,9 @@ class KeyboardModel(
     var corrections: () -> Boolean = { true }
     var predictions: () -> Boolean = { true }
 
+    /** Settings › Keyboard › Keyboard suggestions: Google's completions in the chips, for a search or a name. */
+    var online: () -> Boolean = { false }
+
     /** The side keyboard: Search's keys, its blue key the ask's (a tick, or the magnifier for a search). */
     val side: SideKeyboardModel = SideKeyboardModel(
         motion, predictor,
@@ -141,7 +144,12 @@ class KeyboardModel(
         sideOn = sideWanted()
         if (sideOn) {
             val w = a.words
-            side.open(a.text, autoCorrect = w == Words.SEARCH && corrections(), predictive = (w == Words.SEARCH || w == Words.TEXT) && predictions())
+            side.open(
+                a.text,
+                autoCorrect = w == Words.SEARCH && corrections(),
+                predictive = (w == Words.SEARCH || w == Words.TEXT) && predictions(),
+                online = (w == Words.SEARCH || w == Words.TEXT) && online(),
+            )
         }
         text = a.text
         symbols = false

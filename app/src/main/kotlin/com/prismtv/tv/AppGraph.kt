@@ -26,6 +26,7 @@ import com.prismtv.design.motion.FocusMotion
 import com.prismtv.core.accounts.Accounts
 import com.prismtv.core.accounts.Keep
 import com.prismtv.core.accounts.KeyCheck
+import com.prismtv.core.keyboard.Suggest
 import com.prismtv.core.sync.Alerts
 import com.prismtv.core.sync.MdblistSource
 import com.prismtv.core.sync.NuvioSource
@@ -445,7 +446,7 @@ class AppGraph(
         // Settings › Appearance › Keyboard in Search: ABC (the side keyboard) unless Android's keyboard is chosen
         search.sideMode = store[SIDE_KEYBOARD] != "qwerty"
         if (search.sideMode) readWords()
-        search.open(autoCorrect = store[AUTO_CORRECT] != "false", predictive = store[PREDICTIVE] != "false")
+        search.open(autoCorrect = store[AUTO_CORRECT] != "false", predictive = store[PREDICTIVE] != "false", online = store[SUGGEST] != "false")
         screen = Screen.SEARCH
     }
 
@@ -1184,6 +1185,22 @@ class AppGraph(
         if (tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return null
         val id = ids["tmdb"]?.toIntOrNull() ?: ids["imdb"]?.let { tmdb?.findImdb(it) }?.takeIf { it.first == kind }?.second ?: return null
         return b.details(kind, id)
+    }
+
+    /** Settings › Keyboard › Keyboard suggestions (the add-on's suggest.py): Google's completions for the chips. */
+    private val suggest by lazy { Suggest(http) }
+    private var suggestAsk = 0
+
+    /** [text] changed on [side]: its completions asked a quarter of a second after typing rests (a newer ask wins). */
+    private fun askSuggest(text: String, side: com.prismtv.tv.keyboard.SideKeyboardModel) {
+        val n = ++suggestAsk
+        if (!Suggest.allowed(text)) return
+        worker.launch {
+            pause(250)
+            if (n != suggestAsk) return@launch
+            val words = io { suggest.words(text) }
+            if (n == suggestAsk && words.isNotEmpty()) side.heardOnline(text, words)
+        }
     }
 
     private val worker = object : Worker {
@@ -3176,8 +3193,11 @@ class AppGraph(
         keyboard.sideWanted = { (store[SIDE_KEYBOARD] != "qwerty").also { if (it) readWords() } }
         keyboard.corrections = { store[AUTO_CORRECT] != "false" }
         keyboard.predictions = { store[PREDICTIVE] != "false" }
+        keyboard.online = { store[SUGGEST] != "false" }
+        keyboard.side.askOnline = { t -> askSuggest(t, keyboard.side) }
         search.keys.sound = ::cue
         search.side.sound = ::cue
+        search.side.askOnline = { t -> askSuggest(t, search.side) }
         lastFeedStamp = feedStamp()
         // After an update, say once which app it was: both apps are called Prism TV, and Android closes an app
         // that updates itself, which leaves the launcher on the screen (Trung, 9 Dec 2026: "the current update
@@ -3588,6 +3608,7 @@ class AppGraph(
         const val SIDE_KEYBOARD = "kb_layout"
         const val AUTO_CORRECT = "kb_autocorrect"
         const val PREDICTIVE = "kb_predictive"
+        const val SUGGEST = "kb_suggest"
 
         /** The watchlist as last read is read again after this long (watchlist.TTL). */
         const val WATCHLIST_TTL = 30L * 60 * 1000
