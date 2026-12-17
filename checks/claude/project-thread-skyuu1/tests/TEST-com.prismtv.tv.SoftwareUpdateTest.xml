@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.prismtv.tv.SoftwareUpdateTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-16T15:39:42.023Z" hostname="ip-10-0-133-18" time="0.01">
+<testsuite name="com.prismtv.tv.SoftwareUpdateTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-17T01:13:18.479Z" hostname="runnervm5g69j" time="0.006">
   <properties/>
-  <testcase name="afterAnUpdatePrismTvSaysOnceWhichVersionItIs" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.005"/>
+  <testcase name="afterAnUpdatePrismTvSaysOnceWhichVersionItIs" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.002"/>
   <testcase name="theRowShowsTheVersionThenWhatALookFound" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.0"/>
-  <testcase name="thePlayEditionHasNoUpdateRowsAndNeverLooks" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
+  <testcase name="thePlayEditionHasNoUpdateRowsAndNeverLooks" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.0"/>
   <testcase name="anUpdateFoundOnItsOwnWaitsForHomeAndNotNowIsRemembered" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
-  <testcase name="checkAutomaticallyOffLooksOnlyWhenAsked" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
+  <testcase name="checkAutomaticallyOffLooksOnlyWhenAsked" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.0"/>
   <testcase name="checkForUpdatesOffersAFoundVersionAndOkInstalls" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
-  <testcase name="theAutomaticLookRunsAtMostEverySixHours" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
-  <testcase name="thePopUpHasInstallNowAndNotNowButtons" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.0"/>
+  <testcase name="theAutomaticLookRunsAtMostEverySixHours" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.0"/>
+  <testcase name="thePopUpHasInstallNowAndNotNowButtons" classname="com.prismtv.tv.SoftwareUpdateTest" time="0.001"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

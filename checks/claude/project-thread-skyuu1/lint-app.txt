@@ -77,13 +77,13 @@ activityCompose = "1.10.1"
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:6: Warning: A newer version of androidx.activity:activity-compose than 1.10.1 is available: 1.13.0 [GradleDependency]
 activityCompose = "1.10.1"
                   ~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:7: Warning: A newer version of androidx.core:core-ktx than 1.15.0 is available: 1.19.1 [GradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:7: Warning: A newer version of androidx.core:core-ktx than 1.15.0 is available: 1.20.0 [GradleDependency]
 coreKtx = "1.15.0"
           ~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:7: Warning: A newer version of androidx.core:core-ktx than 1.15.0 is available: 1.19.1 [GradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:7: Warning: A newer version of androidx.core:core-ktx than 1.15.0 is available: 1.20.0 [GradleDependency]
 coreKtx = "1.15.0"
           ~~~~~~~~
-/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:7: Warning: A newer version of androidx.core:core-ktx than 1.15.0 is available: 1.19.1 [GradleDependency]
+/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:7: Warning: A newer version of androidx.core:core-ktx than 1.15.0 is available: 1.20.0 [GradleDependency]
 coreKtx = "1.15.0"
           ~~~~~~~~
 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/gradle/libs.versions.toml:8: Warning: A newer version of androidx.lifecycle:lifecycle-runtime-compose than 2.8.7 is available: 2.11.1 [GradleDependency]
