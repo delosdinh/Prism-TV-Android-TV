@@ -1,1 +1,4 @@
 MPV ALIVE
+--------- beginning of main
+12-17 02:03:23.137 18408 18601 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+12-17 02:03:23.399 18408 18601 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
