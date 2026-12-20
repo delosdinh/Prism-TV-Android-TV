@@ -12,11 +12,13 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.prismtv.core.browse.SampleFeed
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import java.io.File
 import java.lang.ref.WeakReference
 import java.net.HttpURLConnection
@@ -46,10 +48,23 @@ class WebPictures(context: Context) : PictureSource {
             }
         }
     }
-    private val waiting = HashMap<String, CompletableDeferred<Bitmap?>>()
+
+    /** A picture being made, and how many are waiting for it right now. */
+    private class Making {
+        lateinit var job: Deferred<Bitmap?>
+        var askers = 0
+    }
+
+    private val waiting = HashMap<String, Making>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val io = Dispatchers.IO.limitedParallelism(6)
+
+    /**
+     * Where pictures are made: not in the asker's coroutine, so a picture finished after its asker left (the focus
+     * moved on) is kept, not thrown away and made again when the focus comes back.
+     */
+    private val making = CoroutineScope(SupervisorJob() + io)
 
     private fun key(url: String, width: Int) = "$width|$url"
 
@@ -73,15 +88,35 @@ class WebPictures(context: Context) : PictureSource {
         val width = bucket(maxWidth)
         val k = key(url, width)
         inMemory(k)?.let { return it.asImageBitmap() }
-        val (mine, wait) = synchronized(waiting) {
-            waiting[k]?.let { false to it } ?: (true to CompletableDeferred<Bitmap?>().also { waiting[k] = it })
+        val m = synchronized(waiting) {
+            waiting.getOrPut(k) {
+                Making().also { me -> me.job = making.async(start = CoroutineStart.LAZY) { make(k, url, width, me) } }
+            }.also { it.askers++ }
         }
-        if (!mine) return wait.await()?.asImageBitmap()
+        m.job.start()
+        return try {
+            m.job.await()?.asImageBitmap()
+        } finally {
+            synchronized(waiting) { m.askers-- }
+        }
+    }
+
+    /**
+     * Fetched to the disk cache if it isn't there, then decoded, unless nobody waits for it any more by then: Home's
+     * picture is asked for at full size for every card the focus passes, and decoding each (about 8 MB at 1920 px)
+     * after the focus had moved on was wasted work and memory churn. The file is kept; the decode waits for a real ask.
+     */
+    private fun make(k: String, url: String, width: Int, me: Making): Bitmap? {
+        // only this picture's own entry is let go (a new ask after a skipped decode has an entry of its own)
+        fun letGo() {
+            if (waiting[k] === me) waiting.remove(k)
+        }
         var made: Bitmap? = null
         try {
-            made = withContext(io) { if (url.startsWith(SAMPLE)) sample(url.removePrefix(SAMPLE), width) else web(url, width) }
-        } catch (e: CancellationException) {
-            throw e
+            val file = if (url.startsWith(SAMPLE)) null else (onDisk(url) ?: return null)
+            val wanted = synchronized(waiting) { me.askers > 0 || run { letGo(); false } }
+            if (!wanted) return null
+            made = if (file == null) sample(url.removePrefix(SAMPLE), width) else decode(file, width)
         } catch (e: OutOfMemoryError) {
             memory.evictAll()
             synchronized(held) { held.clear() }
@@ -90,28 +125,34 @@ class WebPictures(context: Context) : PictureSource {
             // the app (15 Dec 2026: the disk cache's tidying threw on his Shield and took the app down)
         } finally {
             made?.let { memory.put(k, it) }
-            synchronized(waiting) { waiting.remove(k) }
-            wait.complete(made)
+            synchronized(waiting) { letGo() }
         }
-        return made?.asImageBitmap()
+        return made
     }
 
     /**
-     * From the disk cache, else fetched straight into it; decoded from the file. Nothing holds a picture's whole
+     * Memory is short (Android's trim levels): the pictures kept in memory shrink to [fraction] of their room (0: all
+     * let go). Pictures on the screen stay drawn; they are found again while something holds them.
+     */
+    fun shrink(fraction: Float) {
+        if (fraction <= 0f) memory.evictAll() else memory.trimToSize((memory.maxSize() * fraction).toInt())
+    }
+
+    /**
+     * The picture's file in the disk cache, fetched into it first when it isn't there. Nothing holds a picture's whole
      * file in memory: his Shield's log (15 Dec 2026) showed the large-object heap churning around Home, and every
      * picture read into a byte array (twice over while a download's buffer grew) was part of it.
      */
-    private fun web(url: String, width: Int): Bitmap? {
+    private fun onDisk(url: String): File? {
         if (!url.startsWith("https://")) return null
         val file = File(dir, sha(url))
-        if (file.isFile) {
+        if (file.isFile && file.length() > 0) {
             file.setLastModified(System.currentTimeMillis())
-            decode(file, width)?.let { return it }
-            file.delete() // a copy that no longer decodes is fetched again
+            return file
         }
         if (!fetch(url, file)) return null
         trimSoon()
-        return decode(file, width)
+        return file
     }
 
     /** The picture written to [file] through a file of its own (two sizes of one picture may load at once). */
@@ -134,7 +175,10 @@ class WebPictures(context: Context) : PictureSource {
     private fun decode(file: File, width: Int): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0) return null
+        if (bounds.outWidth <= 0) {
+            file.delete() // a copy that no longer decodes is fetched again next time
+            return null
+        }
         var sample = 1
         while (bounds.outWidth / (sample * 2) >= width) sample *= 2
         val opts = BitmapFactory.Options().apply { inSampleSize = sample }

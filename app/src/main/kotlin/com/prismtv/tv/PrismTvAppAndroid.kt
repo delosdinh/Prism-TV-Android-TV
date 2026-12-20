@@ -1,6 +1,7 @@
 package com.prismtv.tv
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Context
 import com.prismtv.core.diag.CrashNote
 import com.prismtv.core.net.DiskCache
@@ -78,10 +79,34 @@ class PrismTvApp : Application() {
         load(profiles.activeId)
     }
 
+    /** The web answers kept in memory (the disk keeps them too): let go when Android asks for memory back. */
+    private var answersInMemory: MemoryCache? = null
+
+    /**
+     * Android asks for memory back: a film playing, or Prism TV gone to the background. Pictures and web answers kept
+     * in memory shrink or go; both are on disk and come back when they are shown again. Before, nothing let go, and the
+     * picture memory (an eighth of the app's heap) stayed full under a 4K film and in the background.
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (!::pictures.isInitialized) return
+        @Suppress("DEPRECATION") // the RUNNING_ levels: Android 14 no longer sends them, Android 11 to 13 do
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> {
+                pictures.shrink(0f)
+                answersInMemory?.clear()
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> pictures.shrink(0.5f)
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL -> pictures.shrink(0.25f)
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> pictures.shrink(0.5f)
+        }
+    }
+
     private fun load(id: String) {
         store = SettingsStore(PrefsBackend(this, Profiles.settingsFile(id)))
         val answers = DiskCache(File(cacheDir, Profiles.answersFolder(id)))
-        web = Web(UrlHttp(), LayeredCache(MemoryCache(), answers))
+        val inMemory = MemoryCache().also { answersInMemory = it }
+        web = Web(UrlHttp(), LayeredCache(inMemory, answers))
         // answers gone stale over a week ago go, and the whole stays under 40 MB
         thread(name = "tidy", isDaemon = true) { runCatching { answers.tidy(System.currentTimeMillis(), 7L * 24 * 3_600_000, 40L * 1024 * 1024) } }
     }

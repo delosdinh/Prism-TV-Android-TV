@@ -22,8 +22,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.imageResource
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -123,8 +121,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             // debug builds add their test picture (src/debug: a made-up city full of edges, for CI's glass pictures)
             val detail = if (BuildConfig.DEBUG) resources.getIdentifier("backdrop_detail", "drawable", packageName) else 0
-            val own = (listOf(R.drawable.backdrop_dusk, R.drawable.backdrop_coast, R.drawable.backdrop_aurora) + listOfNotNull(detail.takeIf { it != 0 }))
-                .map { ImageBitmap.imageResource(it) }
+            // each decoded the first time it is shown (about 8 MB each at 1920×1080; most runs never show them)
+            val own = remember(detail) {
+                com.prismtv.tv.pictures.OwnPictures(
+                    resources,
+                    listOf(R.drawable.backdrop_dusk, R.drawable.backdrop_coast, R.drawable.backdrop_aurora) + listOfNotNull(detail.takeIf { it != 0 }),
+                )
+            }
             val env = remember(own) {
                 Env(
                     backdrops = own,
