@@ -567,6 +567,9 @@ class TitleModel(
         // the full page of a title that opened as a card: Up and Back at its top bring the card back
         if (canStage && part == TitlePart.BUTTONS && (k == Nav.UP || k == Nav.BACK)) {
             staged = true
+            // the card has Play alone: the focus left on another button (Trailer) made OK there start the trailer, with
+            // its sound, under a card that showed Play (his boxes, 21 Dec 2026)
+            buttonAt = 0
             motion.moved(0f, -1f)
             return true
         }

@@ -686,7 +686,8 @@ private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, 
 /** The Spotlight's buttons and page dots (its words are the [Hero]'s). */
 @Composable
 private fun Spotlight(model: HomeModel) {
-    val on = model.area == HomeArea.SPOTLIGHT
+    // not while the synopsis above holds the focus ("MORE"): two lit at once on his boxes (21 Dec 2026)
+    val on = model.area == HomeArea.SPOTLIGHT && !model.plotFocused
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier.padding(start = HERO_X, top = BUTTONS_TOP),

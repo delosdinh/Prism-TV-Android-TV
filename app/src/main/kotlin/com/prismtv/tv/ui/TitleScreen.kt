@@ -439,7 +439,7 @@ private fun TitleWords(t: Title, model: TitleModel) {
         Row(Modifier.offset(y = BUTTONS_TOP), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             // the card shows Play alone (the skin's stage hides the other buttons)
             (if (model.staged) model.buttons.take(1) else model.buttons).forEachIndexed { i, b ->
-                val on = model.part == TitlePart.BUTTONS && i == model.buttonAt
+                val on = model.part == TitlePart.BUTTONS && i == model.buttonAt && !model.plotFocused
                 if (b == TitleButton.PLAY) {
                     GlassButton(model.playLabel, Icons.Rounded.PlayArrow, on, Modifier.widthIn(min = 100.dp), height = 36.dp, textSize = 13.5.sp)
                 } else {

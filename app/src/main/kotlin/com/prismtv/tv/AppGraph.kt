@@ -1084,7 +1084,9 @@ class AppGraph(
         else -> null
     }
 
-    val samples = SamplesModel(close = { screen = Screen.HOME })
+    /** Where Back from the design samples goes: the page they were opened from (Settings), not Home (his boxes, 21 Dec 2026). */
+    private var samplesFrom = Screen.HOME
+    val samples = SamplesModel(close = { screen = samplesFrom })
 
     /** The keyboard, over whichever page asked for text. */
     val keyboard: KeyboardModel = KeyboardModel(
@@ -3271,6 +3273,7 @@ class AppGraph(
 
     fun openSamples(page: Int = 0) {
         samples.open(page)
+        if (screen != Screen.SAMPLES) samplesFrom = screen
         screen = Screen.SAMPLES
     }
 
