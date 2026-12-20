@@ -23,7 +23,8 @@ class MpvPlayerTest {
         override fun wakeup(handle: Long) { events.put(arrayOf("0")) }
         override fun setOption(handle: Long, name: String, value: String): Int { calls += "opt $name=$value"; return 0 }
         override fun setProperty(handle: Long, name: String, value: String): Int { calls += "set $name=$value"; return 0 }
-        override fun getProperty(handle: Long, name: String): String? = null
+        val props: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
+        override fun getProperty(handle: Long, name: String): String? = props[name]
         override fun command(handle: Long, args: Array<String>): Int { calls += "cmd " + args.joinToString(" "); return 0 }
         override fun observe(handle: Long, name: String, id: Long) = 0
         override fun waitEvent(handle: Long, timeout: Double): Array<String?>? = events.poll((timeout * 1000).toLong(), TimeUnit.MILLISECONDS)
@@ -101,6 +102,37 @@ class MpvPlayerTest {
         waitFor("log") { logs.isNotEmpty() }
         assertEquals("mpv stream: Failed to open <link>", logs.single())
         p.release()
+    }
+
+    @Test
+    fun `a debug trace passes on only the decoder and picture lines, and each video says its decoder once`() {
+        val link = FakeLink()
+        val logs: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        val p = MpvPlayer(link, post = { it() }, fixed = emptyList(), files = null, log = { logs += it }, trace = true)
+        p.open("https://example.com/v.mkv", emptyMap(), 0)
+        link.events.put(arrayOf("2", "v", "cplayer", "Opening https://example.com/v.mkv?key=abc"))
+        link.events.put(arrayOf("2", "v", "demux", "Trying demuxers"))
+        link.events.put(arrayOf("2", "v", "vd", "Trying hardware decoding via h264-mediacodec."))
+        link.events.put(arrayOf("2", "v", "vo/gpu/aimagereader", "Loaded from https://example.com/x"))
+        link.props["hwdec-current"] = "no"
+        link.props["video-codec-name"] = "h264"
+        link.events.put(arrayOf("22", "width", "1280"))
+        link.events.put(arrayOf("21"))
+        link.events.put(arrayOf("21"))
+        waitFor("decoder line") { logs.any { it.startsWith("mpv video decoder") } }
+        Thread.sleep(100)
+        assertEquals(
+            listOf(
+                "mpv vd: Trying hardware decoding via h264-mediacodec.",
+                "mpv vo/gpu/aimagereader: Loaded from <link>",
+                "mpv video decoder: software (h264)",
+            ),
+            logs.toList(),
+        )
+        p.release()
+        // without a trace, only errors (and the decoder line)
+        assertTrue(MpvPlayer.traced("ffmpeg/video"))
+        assertTrue(!MpvPlayer.traced("vdx") && !MpvPlayer.traced("cplayer"))
     }
 
     @Test

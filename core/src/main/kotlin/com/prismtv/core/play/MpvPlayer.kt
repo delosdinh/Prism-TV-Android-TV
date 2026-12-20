@@ -37,6 +37,8 @@ class MpvPlayer(
     private val fixed: List<Pair<String, String>>,
     private val files: File?,
     private val log: (String) -> Unit = {},
+    /** Debug builds: mpv's decoder and picture lines at its "v" level too ([TRACED]), so CI shows why hwdec failed. */
+    private val trace: Boolean = false,
 ) : Engine {
     private var h = 0L
     private var events: Thread? = null
@@ -47,6 +49,7 @@ class MpvPlayer(
     /** The video last opened, so Play after its end opens it again (mpv lets a finished file go). */
     private var lastUrl: String? = null
     private var lastHeaders: Map<String, String> = emptyMap()
+    @Volatile private var decoderTold = false
     override var listener: Engine.Listener? = null
 
     /** What the event thread last read; the main thread reads it. */
@@ -99,7 +102,7 @@ class MpvPlayer(
 
     private fun start(): Boolean {
         if (h != 0L) return true
-        val made = runCatching { link.create("warn") }.getOrDefault(0L)
+        val made = runCatching { link.create(if (trace) "v" else "warn") }.getOrDefault(0L)
         if (made == 0L) return false
         for ((k, v) in BASE + fixed) link.setOption(made, k, v)
         if (link.initialize(made) < 0) {
@@ -133,6 +136,7 @@ class MpvPlayer(
         lastHeaders = headers
         now = Now(opened = true)
         told = null
+        decoderTold = false
         pos = startMs / 1000.0
         dur = 0.0
         cacheTime = 0.0
@@ -321,11 +325,15 @@ class MpvPlayer(
                     if (n.opened) now = Now(n.opened, n.loaded, restarted = true, paused = n.paused, pausedForCache = n.pausedForCache)
                     tellState()
                     tellShape()
+                    tellDecoder()
                 }
                 EVENT_END_FILE -> ended(e[1]?.toIntOrNull() ?: -1, e[2])
                 EVENT_LOG_MESSAGE -> {
                     val level = e[1].orEmpty()
-                    if (level == "error" || level == "fatal") log("mpv ${e[2].orEmpty()}: ${maskLinks(e[3].orEmpty().trim())}")
+                    val module = e[2].orEmpty()
+                    if (level == "error" || level == "fatal" || (trace && traced(module))) {
+                        log("mpv $module: ${maskLinks(e[3].orEmpty().trim())}")
+                    }
                 }
                 EVENT_SHUTDOWN -> running = false
             }
@@ -380,6 +388,15 @@ class MpvPlayer(
      * The video's rate and size, once a video, when both are known (Match frame rate, Match resolution): the rate comes
      * a moment after the size, so the size alone waits for it until the video starts.
      */
+    /** Once a video, in the log: which decoder mpv ended up with (the box's MediaCodec or FFmpeg in software). */
+    private fun tellDecoder() {
+        if (decoderTold || width <= 0) return
+        decoderTold = true
+        val hw = link.getProperty(h, "hwdec-current").orEmpty()
+        val codec = link.getProperty(h, "video-codec-name").orEmpty()
+        log("mpv video decoder: " + (if (hw.isBlank() || hw == "no") "software" else hw) + (if (codec.isNotBlank()) " ($codec)" else ""))
+    }
+
     private fun tellShape() {
         if (shapeTold || width <= 0 || height <= 0) return
         if (fps == null && !now.restarted) return
@@ -528,6 +545,11 @@ class MpvPlayer(
         }
 
         /** Any link in a log line taken out (a link can hold a key). */
+        /** The modules a trace passes on: the decoders, hardware decoding and the picture output (no links or headers). */
+        val TRACED = listOf("vd", "ffmpeg/video", "hwdec", "vo/gpu")
+
+        fun traced(module: String): Boolean = TRACED.any { module == it || module.startsWith("$it/") }
+
         fun maskLinks(text: String): String = Regex("""[A-Za-z][A-Za-z0-9+.-]*://\S+""").replace(text, "<link>")
 
         private fun argb(c: Int): String = String.format(Locale.ROOT, "#%08X", c)

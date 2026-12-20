@@ -1,9 +1,12 @@
 package com.prismtv.player
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import android.media.MediaCodecList
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -192,6 +195,8 @@ class MpvEngine private constructor(private val mpv: MpvPlayer) : Engine by mpv,
             if (!MpvNative.ready) return null
             val app = context.applicationContext
             val main = Handler(Looper.getMainLooper())
+            val trace = (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (trace) logDecoders()
             val player = MpvPlayer(
                 link = NativeLink(app),
                 post = { f -> main.post(f) },
@@ -199,8 +204,27 @@ class MpvEngine private constructor(private val mpv: MpvPlayer) : Engine by mpv,
                 files = File(app.cacheDir, "mpv-subtitles").apply { mkdirs() },
                 // mpv's own error lines, every link already taken out (MpvPlayer.maskLinks)
                 log = { line -> Log.w(TAG, line) },
+                trace = trace,
             )
             return MpvEngine(player)
+        }
+
+        /**
+         * Debug builds: the box's video decoders as Android lists them, the way FFmpeg picks one (it passes over any
+         * that is software only), so CI's log says why mpv's hardware decoding did or didn't start.
+         */
+        private fun logDecoders() {
+            runCatching {
+                for (info in MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos) {
+                    if (info.isEncoder) continue
+                    val types = info.supportedTypes.filter { it.startsWith("video/") }
+                    if (types.isEmpty()) continue
+                    val how = if (Build.VERSION.SDK_INT >= 29) {
+                        " software-only=${info.isSoftwareOnly} hardware=${info.isHardwareAccelerated} vendor=${info.isVendor}"
+                    } else ""
+                    Log.w(TAG, "decoder ${info.name} ${types.joinToString(",")}$how")
+                }
+            }
         }
 
         /** The box's own options: picture and sound outputs, decoders, the certificates and the subtitle font. */

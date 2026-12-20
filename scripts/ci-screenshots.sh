@@ -715,7 +715,7 @@ shot "player-chapters-bar"
 again --es prism.keys back
 # mpv, the second player (Settings › Playback › Video player: mpv for every video; scripts/build-mpv.sh): the same test
 # video through libmpv (its own subtitles by libass, the picture by OpenGL ES), then Stream info ("Player: mpv ...").
-# Whether the app lived, and mpv's error lines, go to mpv-test.txt.
+# Whether the app lived, and mpv's error lines (and in this debug build its decoder lines), go to mpv-test.txt.
 timeout 20 adb logcat -c || true
 ass_video --es prism.set.player_engine mpv
 sleep 6
@@ -726,7 +726,10 @@ shot "mpv-info"
 {
   if adb shell pidof "$PKG" >/dev/null 2>&1; then echo "MPV ALIVE"; else echo "MPV DIED"; fi
   timeout 20 adb logcat -d -b crash 2>&1
-  timeout 20 adb logcat -d -s PrismMpv:V PrismTV:V AndroidRuntime:E 2>&1 | tail -80
+  # debug builds also list the box's video decoders and mpv's decoder / picture lines (MpvPlayer.TRACED)
+  timeout 20 adb logcat -d -s PrismMpv:V PrismTV:V AndroidRuntime:E 2>&1 | tail -300
+  echo "--- Android's codec lines"
+  timeout 20 adb logcat -d -s CCodec:W MediaCodec:W Codec2Client:W MediaCodecList:W 2>&1 | tail -40
 } > "$OUT/mpv-test.txt"
 # Settings › Playback › Network: a 23 MB made-up video over HTTP from the runner (the emulator reaches it at 10.0.2.2),
 # each connection held to about 2 MB/s as a debrid server might: three connections at once, and the disk cache filling
