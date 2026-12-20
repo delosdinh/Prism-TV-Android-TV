@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity() {
                     startUpLoop = { m -> com.prismtv.tv.ui.StartUpLoop(m) },
                     startUpLogo = { m -> com.prismtv.tv.ui.StartUpLogo(m) },
                     startUpRibbon = { m -> com.prismtv.tv.ui.StartUpRibbon(m) },
+                    appIcon = { m -> com.prismtv.tv.ui.AppIcon(m) },
                 )
             }
             CompositionLocalProvider(LocalEnv provides env) { PrismRoot(graph) }
@@ -378,6 +379,8 @@ class MainActivity : ComponentActivity() {
             // album, nowplaying, lyrics, queue
             "music" -> if (BuildConfig.DEBUG) graph.openSampleMusic(extras.getString("prism.page") ?: "home")
             "ask" -> if (BuildConfig.DEBUG) graph.openSampleAsk()
+            // the banner over Home (debug builds: its words from prism.page)
+            "notice" -> if (BuildConfig.DEBUG) graph.show(extras.getString("prism.page") ?: "That source didn’t play. Trying the next one…")
             // the Live TV page with made-up channels and programmes (debug builds: CI has no live TV sources)
             "live" -> if (BuildConfig.DEBUG) graph.openSampleLive()
             // the guide's Sport page with made-up games over the made-up channels (debug builds)

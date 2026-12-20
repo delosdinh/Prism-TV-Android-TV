@@ -584,7 +584,8 @@ private fun StreamInfo(lines: List<Pair<String, String>>, foot: Dp, onGlass: Boo
 
 /**
  * The next-episode card (prismtv-upnext.xml, 1080p px / 2): a 270 x 200 glass panel at 650, 310 over the foot's
- * fall-off; the countdown, the episode's still, "S1 E2 · its name", Play Now and Keep Watching.
+ * fall-off; the countdown, the episode's still, "S1 E2 · its name", Play Now and Keep Watching ("Not Now" once the
+ * episode has ended under it, 0.99.122).
  */
 @Composable
 private fun UpNextPanel(card: com.prismtv.tv.player.UpNextCard, model: PlayerModel) {
@@ -617,7 +618,7 @@ private fun UpNextPanel(card: com.prismtv.tv.player.UpNextCard, model: PlayerMod
             PText("S${ep.season} E${ep.episode}  ·  ${ep.episodeName}", 15.sp, FontWeight.SemiBold, ink, Modifier.padding(top = 4.dp).height(20.dp), maxLines = 1)
             Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 GlassButton("Play Now", null, card.at == 0, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
-                GlassButton("Keep Watching", null, card.at == 1, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
+                GlassButton(card.keep, null, card.at == 1, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
             }
         }
     }

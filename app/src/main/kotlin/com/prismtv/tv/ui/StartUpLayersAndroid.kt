@@ -71,6 +71,12 @@ fun StartUpLoop(modifier: Modifier) {
     }
 }
 
+/** The app's launcher icon (res/mipmap ic_launcher), for the banner. */
+@Composable
+fun AppIcon(modifier: Modifier) {
+    Image(painterResource(R.mipmap.ic_launcher), null, modifier, contentScale = ContentScale.Crop)
+}
+
 /** His mark (res/drawable-nodpi/boot_logo.webp: lifted out of his master, as the skin's boot_logo.png). */
 @Composable
 fun StartUpLogo(modifier: Modifier) {

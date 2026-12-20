@@ -133,6 +133,101 @@ class UpNextTest {
         assertEquals(listOf(next), played)
     }
 
+    /** The video runs to its end at [atMs]. */
+    private fun ends(atMs: Long) {
+        video.positionMs = atMs
+        video.playing = false
+        video.listener?.state(playing = false, buffering = false, ended = true)
+    }
+
+    @Test
+    fun theEpisodeRunningOutUnderTheCardPlaysTheNextOneAtOnce() {
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_600_000
+        model.tick()
+        assertNotNull(model.upNext)
+        ends(2_700_000)
+        assertEquals(listOf(next), played)
+        assertEquals(0, closed)
+    }
+
+    @Test
+    fun withoutAutoplayTheCardStaysAfterTheEndSayingNotNow() {
+        // (0.99.122) the card used to go with the player as the file ended under it
+        settings["autoplay_next"] = "false"
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_600_000
+        model.tick()
+        assertEquals("Keep Watching", model.upNext!!.keep)
+        ends(2_700_000)
+        assertEquals(true, model.afterEnd)
+        assertEquals("Not Now", model.upNext!!.keep)
+        assertEquals(false, model.controls)
+        assertEquals(0, closed)
+        // the rest of its time, then it goes and the player with it
+        now += 20_000
+        model.tick()
+        assertNull(model.upNext)
+        assertEquals(1, closed)
+        assertEquals(emptyList<PlayItem>(), played)
+    }
+
+    @Test
+    fun notNowAfterTheEndLeavesAndPlayNowPlays() {
+        settings["autoplay_next"] = "false"
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_600_000
+        model.tick()
+        ends(2_700_000)
+        model.onKey(Nav.RIGHT)
+        model.onKey(Nav.OK)
+        assertEquals(1, closed)
+        assertNull(model.item)
+        // again, Play Now this time
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_600_000
+        model.tick()
+        ends(2_700_000)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(next), played)
+    }
+
+    @Test
+    fun anEpisodeThatEndsBeforeItsCardGetsOneAfterTheEnd() {
+        // a source shorter than it was said to be: the card's moment (99 %) never came
+        settings["upnext_percent"] = "99"
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_500_000
+        model.tick()
+        assertNull(model.upNext)
+        ends(2_640_000)
+        val card = model.upNext!!
+        assertEquals(next, card.next)
+        assertEquals(true, card.ended)
+        assertEquals("Next episode in 10", model.upNextLine)
+        assertEquals(0, closed)
+        now += 10_000
+        model.tick()
+        assertEquals(listOf(next), played)
+    }
+
+    @Test
+    fun aStreamBrokenOffEarlyOrALastEpisodeJustCloses() {
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 1_000_000
+        model.tick()
+        ends(1_200_000)
+        assertNull(model.upNext)
+        assertEquals(false, model.afterEnd)
+        assertEquals(1, closed)
+        // no episode after it
+        val last = PlayItem(show, 1, 9, "Nine")
+        model.start(last, SampleSources.sources(), 0, fallBack = false)
+        ends(2_700_000)
+        assertNull(model.upNext)
+        assertEquals(2, closed)
+    }
+
     @Test
     fun theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext() {
         segments = introAndCredits

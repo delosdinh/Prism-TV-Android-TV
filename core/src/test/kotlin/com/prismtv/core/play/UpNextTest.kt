@@ -23,6 +23,19 @@ class UpNextTest {
     }
 
     @Test
+    fun creditsAtTheFilesEndBringTheCardBeforeTheEnd() {
+        // (0.99.122) a source cut without its credits: they are said to start at (or past) its end
+        assertFalse(UpNext.due("credits", 2600.0, 2640.0, 2700.0).now)
+        assertTrue(UpNext.due("credits", 2620.0, 2640.0, 2700.0).now)
+        assertFalse(UpNext.due("credits", 2620.0, 2640.0, 2700.0).atCredits)
+        // 5 s from the end still counts as the end
+        assertTrue(UpNext.due("credits", 2621.0, 2640.0, 2636.0, countdown = 20).now)
+        assertFalse(UpNext.due("credits", 2610.0, 2640.0, 2636.0, countdown = 20).now)
+        // credits well inside the file: at the credits, as before
+        assertTrue(UpNext.due("credits", 2500.0, 2640.0, 2500.0).atCredits)
+    }
+
+    @Test
     fun theCountdownNeverRunsPastTheEnd() {
         assertEquals(20, UpNext.seconds(20, 2600.0, 2700.0, atCredits = false))
         assertEquals(12, UpNext.seconds(20, 2688.0, 2700.0, atCredits = false))

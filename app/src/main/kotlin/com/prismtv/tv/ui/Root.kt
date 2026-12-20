@@ -1,12 +1,20 @@
 package com.prismtv.tv.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -24,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -216,7 +225,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                     PlayerScreen(graph.player, weather = graph.weatherNow, fahrenheit = graph.fahrenheit)
                     // Watch Party's page opened from the player: over it, the video playing on underneath
                     if (graph.partyOverPlayer) PartyScreen(graph.party, home)
-                    Notice(graph.notice, noticeShown)
+                    Notice(graph.notice, noticeShown, overFilm = true)
                 }
                 // a YouTube trailer: YouTube's own player (a WebView), also outside the glass's picture-taking, with
                 // nothing drawn over it (YouTube's rule)
@@ -260,18 +269,41 @@ fun DesignCanvas(content: @Composable () -> Unit) {
 private const val DESIGN_W = 960f
 private const val DESIGN_H = 540f
 
-/** A short line at the foot of the screen, gone after four seconds. */
+/**
+ * A short word from Prism TV, gone after four seconds: the skin's banner (DialogNotification.xml, his design page's,
+ * 0.99.69; 1080p px / 2), 312 x 66 dp at 618, 80 under the status capsule, the app's picture 42 dp with 12 dp corners,
+ * "Prism TV" over the words. It drops 24 dp into place (240 ms) and slides 20 dp right as it goes (280 ms). On the bar's
+ * own glass, seeing the page behind it (0.99.122, his "nor is the notification toast" following the bar's Liquid
+ * Glass); over a playing film the Frosted glass, tinted.
+ */
 @Composable
-private fun Notice(text: String?, shown: Boolean) {
-    Box(Modifier.fillMaxSize().padding(bottom = 34.dp), contentAlignment = Alignment.BottomCenter) {
-        AnimatedVisibility(shown && text != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
-            Box(
+private fun Notice(text: String?, shown: Boolean, overFilm: Boolean = false) {
+    val px = LocalDensity.current
+    val soft = if (com.prismtv.design.theme.LocalLook.current.glassLook == com.prismtv.core.looks.GlassLook.LIGHT) {
+        androidx.compose.ui.graphics.Color(0x99161923)
+    } else {
+        androidx.compose.ui.graphics.Color(0xB3FFFFFF)
+    }
+    Box(Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            shown && text != null,
+            modifier = Modifier.offset(x = 618.dp, y = 80.dp),
+            enter = slideInVertically(tween(240, easing = FastOutSlowInEasing)) { -with(px) { 24.dp.roundToPx() } } + fadeIn(tween(220)),
+            exit = slideOutHorizontally(tween(280, easing = FastOutLinearInEasing)) { with(px) { 20.dp.roundToPx() } } + fadeOut(tween(280)),
+        ) {
+            Row(
                 Modifier
-                    .widthIn(max = 640.dp)
-                    .glass(RoundedCornerShape(50), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
-                    .padding(horizontal = 22.dp, vertical = 10.dp),
+                    .width(312.dp)
+                    .heightIn(min = 66.dp)
+                    .glass(RoundedCornerShape(15.dp), role = GlassRole.BAR, material = if (overFilm) MaterialDesign.FROSTED else null, shadow = true)
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                PText(text.orEmpty(), 14.sp, FontWeight.Medium, glassText(GlassRole.BAR), maxLines = 2, align = TextAlign.Center)
+                LocalEnv.current.appIcon(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)))
+                Column(Modifier.padding(start = 10.dp)) {
+                    PText("Prism TV", 13.5.sp, FontWeight.Medium, glassText(GlassRole.BAR), maxLines = 1)
+                    PText(text.orEmpty(), 12.sp, FontWeight.Medium, soft, Modifier.padding(top = 2.dp), maxLines = 3)
+                }
             }
         }
     }

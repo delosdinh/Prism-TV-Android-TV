@@ -43,6 +43,8 @@ class Env(
     val startUpLogo: @Composable (Modifier) -> Unit = {},
     /** The turning ribbon over the mark's play symbol. */
     val startUpRibbon: @Composable (Modifier) -> Unit = {},
+    /** The app's own picture (its launcher icon), for the banner; nothing on the desktop. */
+    val appIcon: @Composable (Modifier) -> Unit = {},
 )
 
 val LocalEnv = staticCompositionLocalOf { Env() }

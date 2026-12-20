@@ -624,6 +624,16 @@ shot "keyboard-card"
 again --es prism.type "'living ro'"
 sleep 1
 shot "keyboard-card-typed"
+# the banner (0.99.122: on the bar's glass), dark and light
+# (it stays four seconds: shown once Home is up, pictured within them)
+fresh --es prism.set.appearance dark
+sleep 2
+again --es prism.action notice
+shot "notice-dark"
+fresh --es prism.set.appearance light
+sleep 2
+again --es prism.action notice
+shot "notice-light"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page albums
 sleep 2.5
 shot "music-albums"

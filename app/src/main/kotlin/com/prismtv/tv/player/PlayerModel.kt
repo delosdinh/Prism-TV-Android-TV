@@ -48,9 +48,13 @@ enum class PlayerButton(val label: String) {
 
 /**
  * The next-episode card (the add-on's prismtv-upnext.xml): the episode, the seconds left of its countdown (counted to
- * [endsAt]), whether it then plays by itself, and the pill in focus (0 Play Now, 1 Keep Watching).
+ * [endsAt]), whether it then plays by itself, and the pill in focus (0 Play Now, 1 Keep Watching). [ended]
+ * (0.99.122): the episode has run out under it, so the second pill says "Not Now".
  */
-data class UpNextCard(val next: PlayItem, val endsAt: Long, val autoplay: Boolean, val at: Int = 0)
+data class UpNextCard(val next: PlayItem, val endsAt: Long, val autoplay: Boolean, val at: Int = 0, val ended: Boolean = false) {
+    /** The second pill's words. */
+    val keep: String get() = if (ended) "Not Now" else "Keep Watching"
+}
 
 /** The Skip Intro / Recap / Credits button (prismtv-skip.xml): its words, where OK goes, and which stretch it is for. */
 data class SkipButton(val label: String, val toS: Double, val key: Pair<String, Double>)
@@ -225,6 +229,15 @@ class PlayerModel(
     /** The card has come up (or was asked for) for this video: not again. */
     private var upNextAsked = false
 
+    /**
+     * (0.99.122, Trung 20 Dec 2026: "after the title finishes it not auto playing the next episode") The episode ran to
+     * its end and the player stays on it while the next-episode card decides: the card that was up without autoplay
+     * (for the rest of its time), the card that was on its way, or one that comes now with a short countdown.
+     */
+    var afterEnd by mutableStateOf(false)
+        private set
+    private var endedAt = 0L
+
     /** The Skip button, while up. */
     var skip by mutableStateOf<SkipButton?>(null)
         private set
@@ -256,7 +269,7 @@ class PlayerModel(
     /** Which of [sourceRows] plays now. */
     val playingAt: Int get() = index
 
-    val controls: Boolean get() = controlsUntil > clock() || !playing || menu != null || info != null || sourcePanel != null
+    val controls: Boolean get() = !afterEnd && (controlsUntil > clock() || !playing || menu != null || info != null || sourcePanel != null)
 
     /**
      * Settings › Playback › Player controls: the glass panel (the skin's 0.99.107 layout, his pick from its sample) or
@@ -348,6 +361,7 @@ class PlayerModel(
         switchedFrom = null
         upNext = null
         upNextAsked = false
+        afterEnd = false
         sourcePanel = null
         skip = null
         segments = emptyMap()
@@ -473,15 +487,52 @@ class PlayerModel(
             tellParty("ended")
             tell("stop", 100.0)
             item?.takeIf { it.tracked }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
-            val card = upNext
-            if (card != null && card.autoplay) {
+            afterTheEnd(ranOut = durationMs > 0 && positionMs * 100.0 / durationMs >= UpNext.ENDED_NEAR)
+        }
+    }
+
+    /**
+     * The episode's video ended (the add-on's Monitor._next_after and UpNextWindow.over, 0.99.122). The card is up: with
+     * autoplay the next episode plays at once; without, the card stays for the rest of its time. The card is on its
+     * way: the player waits for it. No card came (the file ended before the card's moment: a source shorter than the
+     * running time it was told): one comes now, with a short countdown. Otherwise, or a stream broken off early, the
+     * player closes.
+     */
+    private fun afterTheEnd(ranOut: Boolean) {
+        val p = item
+        val card = upNext
+        val episode = p != null && p.isEpisode && !p.trailer && !p.live
+        when {
+            card != null && card.autoplay -> {
                 upNext = null
                 stopAndClose(keepPlace = false, leave = false)
                 playNext(card.next)
-            } else {
-                stopAndClose(keepPlace = false)
             }
+            card != null && ranOut -> holdAfterEnd(card.copy(ended = true))
+            episode && ranOut && upNextAsked -> holdAfterEnd(null)
+            episode && ranOut -> {
+                upNextAsked = true
+                holdAfterEnd(null)
+                askNext(p!!, minOf(setting("upnext_seconds").toIntOrNull() ?: 20, UpNext.AFTER_END), setting("autoplay_next") != "false")
+            }
+            else -> stopAndClose(keepPlace = false)
         }
+    }
+
+    /** The player stays on the ended episode with nothing over it but the next-episode card ([afterEnd]). */
+    private fun holdAfterEnd(card: UpNextCard?) {
+        afterEnd = true
+        endedAt = clock()
+        started = false
+        held = false
+        playing = false
+        menu = null
+        info = null
+        sourcePanel = null
+        skip = null
+        controlsUntil = 0L
+        closeButtons()
+        upNext = card
     }
 
     private fun didNotPlay(why: String) {
@@ -527,6 +578,10 @@ class PlayerModel(
     fun tick() {
         val e = engine() ?: return
         if (item == null || source == null) return
+        if (afterEnd) {
+            upNextTick()
+            return
+        }
         read(e)
         keep(force = false)
         segmentTick(e)
@@ -596,8 +651,13 @@ class PlayerModel(
         val card = upNext
         if (card != null) {
             if (clock() >= card.endsAt) {
-                if (card.autoplay) goNext(card.next) else upNext = null
+                if (card.autoplay) goNext(card.next) else putCardAway()
             }
+            return
+        }
+        // the episode has ended and its card is still on its way: not waited for for ever
+        if (afterEnd) {
+            if (clock() - endedAt > AFTER_END_WAIT_MS) stopAndClose(keepPlace = false)
             return
         }
         if (!p.isEpisode || upNextAsked || !started || durationMs <= 0) return
@@ -608,14 +668,30 @@ class PlayerModel(
         )
         if (!due.now) return
         upNextAsked = true
-        val seconds = UpNext.seconds(countdown, positionMs / 1000.0, durationMs / 1000.0, due.atCredits)
-        val autoplay = setting("autoplay_next") != "false"
+        askNext(p, UpNext.seconds(countdown, positionMs / 1000.0, durationMs / 1000.0, due.atCredits), setting("autoplay_next") != "false")
+    }
+
+    /**
+     * The next episode's details, then its card counting down [seconds]. A card that arrives after the episode ended
+     * says so ("Not Now"); none to show then closes the player.
+     */
+    private fun askNext(p: PlayItem, seconds: Int, autoplay: Boolean) {
         worker.launch {
-            val next = runCatching { nextEpisode(p) }.getOrNull() ?: return@launch
-            // still the same episode playing
+            val next = runCatching { nextEpisode(p) }.getOrNull()
+            // still the same episode playing (or ended and waiting)
             if (item !== p) return@launch
-            upNext = UpNextCard(next, clock() + seconds * 1000L, autoplay)
+            if (next == null) {
+                if (afterEnd) stopAndClose(keepPlace = false)
+                return@launch
+            }
+            upNext = UpNextCard(next, clock() + seconds * 1000L, autoplay, ended = afterEnd)
         }
+    }
+
+    /** Keep Watching, Not Now, Back, or the countdown's end without autoplay: the card goes (and an ended player with it). */
+    private fun putCardAway() {
+        upNext = null
+        if (afterEnd) stopAndClose(keepPlace = false)
     }
 
     /** Play Now, the countdown's end, or the episode's end with the card up: the next episode. */
@@ -628,9 +704,9 @@ class PlayerModel(
     private fun upNextKey(card: UpNextCard, k: Nav) {
         when (k) {
             Nav.LEFT, Nav.RIGHT -> upNext = card.copy(at = 1 - card.at)
-            Nav.OK -> if (card.at == 0) goNext(card.next) else upNext = null
-            Nav.BACK -> upNext = null
-            Nav.PLAY_PAUSE -> toggle(engine())
+            Nav.OK -> if (card.at == 0) goNext(card.next) else putCardAway()
+            Nav.BACK -> putCardAway()
+            Nav.PLAY_PAUSE -> if (!afterEnd) toggle(engine())
             Nav.UP, Nav.DOWN, Nav.MENU -> Unit
         }
     }
@@ -730,6 +806,11 @@ class PlayerModel(
         }
         upNext?.let {
             upNextKey(it, k)
+            return true
+        }
+        // ended, the card on its way: Back leaves, nothing else does anything
+        if (afterEnd) {
+            if (k == Nav.BACK) stopAndClose(keepPlace = false)
             return true
         }
         // the Skip button: OK skips; any other key puts it away and does what it always does
@@ -1109,6 +1190,7 @@ class PlayerModel(
         info = null
         sourcePanel = null
         upNext = null
+        afterEnd = false
         skip = null
         nextUp = null
         closeButtons()
@@ -1140,6 +1222,9 @@ class PlayerModel(
 
     companion object {
         const val LAYOUT = "osd_layout"
+
+        /** How long an ended episode waits for its next-episode card's details before the player closes. */
+        const val AFTER_END_WAIT_MS = 15_000L
 
         /**
          * The glass panel's row, left to right (gen_player.osd_panel): Episodes (an episode), Streams, Audio, Subtitles, Start over, Back 10 |
