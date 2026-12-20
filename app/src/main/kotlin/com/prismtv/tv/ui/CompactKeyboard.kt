@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -97,7 +98,8 @@ private fun FieldText(text: String, hint: String, ink: Color) {
     val caret = rememberInfiniteTransition(label = "cardCaret")
     val blink by caret.animateFloat(1f, 0f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "cardBlink")
     val scroll = rememberScrollState()
-    LaunchedEffect(text) { scroll.animateScrollTo(scroll.maxValue) }
+    // the end of the text in view: follows the row's width as it is measured (a long name slides along)
+    LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
     Box(Modifier.offset(CARD_X + 14.dp, FIELD_Y).size(CARD_W - 28.dp, FIELD_H), contentAlignment = Alignment.CenterStart) {
         Row(Modifier.horizontalScroll(scroll, enabled = false), verticalAlignment = Alignment.CenterVertically) {
             if (text.isNotEmpty()) PText(text, 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1)
