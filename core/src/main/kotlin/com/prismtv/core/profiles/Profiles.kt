@@ -122,7 +122,7 @@ object Profiles {
         }
         ids += DesignChoice.entries.map { it.id }
         ids += AndroidCatalogue.TEXT_SIZE.id
-        ids += listOf("phone_key", "phone_app", AndroidCatalogue.VERSION_SEEN, AndroidCatalogue.UPDATE_AUTO, AndroidCatalogue.UPDATE_SKIPPED)
+        ids += listOf("phone_key", "phone_app", AndroidCatalogue.VERSION_SEEN, AndroidCatalogue.UPDATE_AUTO, AndroidCatalogue.UPDATE_PREVIEWS, AndroidCatalogue.UPDATE_SKIPPED)
         // never a sign-in, a key or a connection's status, whatever tab it sits on
         ids.filterNot { it.startsWith("status_") || personal(it) }.toSet()
     }

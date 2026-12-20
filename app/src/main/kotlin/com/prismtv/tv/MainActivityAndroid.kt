@@ -705,7 +705,7 @@ class MainActivity : ComponentActivity() {
             // CI's Android TV emulators never look on their own: an offer would cover the pictures
             if (automatic && isEmulator) return false
             lifecycleScope.launch {
-                Updater.check().fold(
+                Updater.check(previews = graph.store.bool(com.prismtv.core.settings.AndroidCatalogue.UPDATE_PREVIEWS)).fold(
                     onSuccess = { info ->
                         pendingUpdate = info
                         graph.updateFound(info?.let { UpdateOffer(it.versionName, it.notes, it.versionCode) }, current = BuildConfig.VERSION_NAME)

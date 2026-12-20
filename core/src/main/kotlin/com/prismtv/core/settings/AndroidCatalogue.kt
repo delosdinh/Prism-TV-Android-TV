@@ -213,6 +213,13 @@ object AndroidCatalogue {
     /** Software update › Check automatically: look when Prism TV starts and every six hours, and offer what is found. */
     const val UPDATE_AUTO = "update_auto"
 
+    /**
+     * Software update › Preview builds (Trung's card, 20 Dec 2026: "Stable, previews opt-in"). Off: only the stable
+     * release, built from main once a build has been tried on a box. On: the newer of stable and preview, every build
+     * as soon as CI makes it.
+     */
+    const val UPDATE_PREVIEWS = "update_previews"
+
     /** The version (its code) answered "not now" when offered: not offered on its own again. */
     const val UPDATE_SKIPPED = "update_skipped"
 
@@ -224,10 +231,16 @@ object AndroidCatalogue {
         "Looks for a newer Prism TV when it starts and every six hours, and asks before installing it.", true, null, true,
     )
 
+    val UPDATE_PREVIEWS_ROW = Row.Toggle(
+        UPDATE_PREVIEWS, "Preview builds",
+        "Off: only finished versions, tried on a box before they come out. On: every new build as soon as it is made, before anyone has tried it, for testing.", false, null, true,
+    )
+
     private val UPDATE_GROUP = Group(
         "Software update", listOf(
             Row.Action(SOFTWARE_UPDATE, "Check for updates", "Looks for a newer Prism TV on its own page on GitHub and installs it after asking. On the right: the version you have, or the one that is ready.", null),
             UPDATE_AUTO_ROW,
+            UPDATE_PREVIEWS_ROW,
         ),
     )
 

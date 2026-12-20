@@ -37,7 +37,9 @@ sealed interface InstallEvent {
 }
 
 /**
- * Self-update from GitHub. CI publishes `update.json` next to the APKs on the `preview` release; Prism TV
+ * Self-update from GitHub. CI publishes `update.json` next to the APK on two releases: `stable` (main, after a build
+ * has been tried on a box) and `preview` (every build); Prism TV reads stable, and preview as well when Settings ›
+ * System › Preview builds is on (Trung's card, 20 Dec 2026: "Stable, previews opt-in"). Prism TV
  * compares its version code, asks the user, downloads the APK, checks it's signed with the
  * same key, and installs it through [PackageInstaller]. On Android 12+ an app updating itself needs no
  * extra system prompt once the user has agreed in Prism TV; Android 11 and older show the system's
@@ -46,10 +48,16 @@ sealed interface InstallEvent {
 object Updater {
     private const val TAG = "PrismUpdate"
     /**
-     * Where CI publishes the APK and update.json: this repository's own "preview" release (BuildConfig.UPDATE_URL;
-     * the repository is public, Trung 9 Dec 2026). The Play edition has none: Google Play updates it.
+     * Where CI publishes the APK and update.json: this repository's own releases (BuildConfig.UPDATE_URL + "/stable"
+     * or "/preview"; the repository is public, Trung 9 Dec 2026). The Play edition has none: Google Play updates it.
      */
-    private val RELEASES: List<String> = if (BuildConfig.PLAY) emptyList() else listOf(BuildConfig.UPDATE_URL).filter { it.isNotBlank() }
+    private fun releases(previews: Boolean): List<String> {
+        if (BuildConfig.PLAY || BuildConfig.UPDATE_URL.isBlank()) return emptyList()
+        return (if (previews) listOf("stable", "preview") else listOf("stable")).map { "${BuildConfig.UPDATE_URL}/$it" }
+    }
+
+    /** A release that isn't there (no stable version has come out yet): nothing newer there, not a failure. */
+    private class NoRelease(url: String) : Exception("No release at $url")
 
     private val _events = MutableSharedFlow<InstallEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<InstallEvent> = _events
@@ -58,31 +66,36 @@ object Updater {
         _events.tryEmit(e)
     }
 
-    /** Returns the newer build, or null when this is the latest. */
-    suspend fun check(): Result<UpdateInfo?> = withContext(Dispatchers.IO) {
-        stable().map { info -> info?.takeIf { it.versionCode > BuildConfig.VERSION_CODE } }
+    /** Returns the newer build, or null when this is the latest. [previews]: Preview builds is on. */
+    suspend fun check(previews: Boolean): Result<UpdateInfo?> = withContext(Dispatchers.IO) {
+        newest(previews).map { info -> info?.takeIf { it.versionCode > BuildConfig.VERSION_CODE } }
     }
 
-    /** The newest build on the first stable source that answers (whatever its version). */
-    private fun stable(): Result<UpdateInfo?> =
+    /**
+     * The newest build on the releases this box follows (whatever its version): with previews, the newer of stable
+     * and preview. Fails only when no release could be read and at least one failed for another reason than not
+     * being there.
+     */
+    private fun newest(previews: Boolean): Result<UpdateInfo?> =
         runCatching {
+            val sources = releases(previews)
+            if (sources.isEmpty()) throw IllegalStateException("No update source")
             var lastError: Throwable? = null
-            var release = ""
-            var text: String? = null
-            for (r in RELEASES) {
-                text = runCatching { httpText("$r/update.json") }.onFailure { lastError = it }.getOrNull()
-                if (text != null) {
-                    release = r
-                    break
-                }
+            val found = sources.mapNotNull { r ->
+                runCatching { parse(httpText("$r/update.json"), r) }
+                    .onFailure { if (it !is NoRelease) lastError = it }
+                    .getOrNull()
             }
-            parse(text ?: throw (lastError ?: IllegalStateException("No update source")), release)
+            if (found.isEmpty()) lastError?.let { throw it }
+            found.maxByOrNull { it.versionCode }
         }.onFailure { Log.w(TAG, "Update check failed", it) }
 
     private fun parse(text: String, release: String): UpdateInfo {
         val json = JSONObject(text)
         val code = json.getInt("versionCode")
-        val apk = if (BuildConfig.DEBUG) json.optString("debugApk", "prismtv-debug.apk") else json.optString("apk", "prismtv.apk")
+        val plain = json.optString("apk", "prismtv.apk")
+        // the stable release carries no debug build (a debug build takes intents a box shouldn't): the plain one then
+        val apk = if (BuildConfig.DEBUG) json.optString("debugApk", "").ifBlank { plain } else plain
         return UpdateInfo(
             versionCode = code,
             versionName = json.optString("versionName", code.toString()),
@@ -190,6 +203,7 @@ object Updater {
             } else {
                 if (code !in 200..299) {
                     c.disconnect()
+                    if (code == 404) throw NoRelease(target)
                     error("HTTP $code for $target")
                 }
                 return c

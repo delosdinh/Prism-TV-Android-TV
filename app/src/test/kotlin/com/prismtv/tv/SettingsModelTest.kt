@@ -166,11 +166,12 @@ class SettingsModelTest {
 
     @Test
     fun theSoftwareUpdateRowHidesInThePlayEdition() {
-        val play = SettingsModel(store, { false }, {}, hiddenRows = setOf("software_update", "update_auto"))
+        val play = SettingsModel(store, { false }, {}, hiddenRows = setOf("software_update", "update_auto", "update_previews"))
         val system = play.tabs.indexOfFirst { it.name == "System" }
         val rows = play.entries(system).map { it.row }
         assertFalse(rows.any { it is Row.Action && it.action == "software_update" })
         assertFalse(rows.any { it is Row.Toggle && it.id == "update_auto" })
+        assertFalse(rows.any { it is Row.Toggle && it.id == "update_previews" })
         assertFalse(play.entries(system).any { it.group.label == "Software update" })
         assertTrue(model.entries(system).any { it.row.let { r -> r is Row.Action && r.action == "software_update" } })
     }
@@ -178,11 +179,14 @@ class SettingsModelTest {
     @Test
     fun softwareUpdateIsTheFirstGroupOfSystem() {
         val system = model.tabs.indexOfFirst { it.name == "System" }
-        val first = model.entries(system).take(2)
+        val first = model.entries(system).take(3)
         assertEquals("Software update", first[0].group.label)
         assertEquals("software_update", (first[0].row as Row.Action).action)
         assertEquals("update_auto", (first[1].row as Row.Toggle).id)
         assertEquals("true", store["update_auto"])
+        // stable only unless asked for (Trung's card, 20 Dec 2026: "Stable, previews opt-in")
+        assertEquals("update_previews", (first[2].row as Row.Toggle).id)
+        assertEquals("false", store["update_previews"])
         assertEquals(null, model.valueOf(first[1].row))
         val shown = SettingsModel(store, { true }, {}, actionValue = { if (it == "software_update") "Version 1.2" else null })
         assertEquals("Version 1.2", shown.valueOf(first[0].row))

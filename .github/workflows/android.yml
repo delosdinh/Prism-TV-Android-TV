@@ -49,10 +49,13 @@ jobs:
           PRISM_KEYSTORE_PASSWORD: ${{ secrets.PRISM_KEYSTORE_PASSWORD }}
         run: bash scripts/signing-key.sh
 
+      # VERSION holds the next stable version: main's builds are that version, every other branch's are its previews
+      # ("1.0.0-preview.250"). The run number keeps every build's code higher than the last, whatever its branch.
       - name: Version
         run: |
           VC=$((1000 + GITHUB_RUN_NUMBER))
-          VN="0.1.${GITHUB_RUN_NUMBER}"
+          NEXT="$(tr -d ' \r\n' < VERSION)"
+          if [ "$GITHUB_REF_NAME" = "main" ]; then VN="$NEXT"; else VN="${NEXT}-preview.${GITHUB_RUN_NUMBER}"; fi
           echo "PRISM_VC=$VC" >> "$GITHUB_ENV"
           echo "PRISM_VN=$VN" >> "$GITHUB_ENV"
           ARGS="-PprismVersionCode=$VC -PprismVersionName=$VN -PprismUpdateRepo=$GITHUB_REPOSITORY"
@@ -225,16 +228,19 @@ jobs:
           grep -E "^e: |error:|What went wrong|FAILURE" -A4 build-log.txt > out/errors.txt || true
           bash scripts/publish-ci-results.sh out "build/${GITHUB_REF_NAME}"
 
-  # Puts the build up for download and Software update: this repository's "preview" release (the repository is
-  # public, so boxes read it without signing in). Pushes only, and only a build signed with the permanent key.
+  # Puts the build up for download and Software update (the repository is public, so boxes read it without signing
+  # in). Pushes only, and only a build signed with the permanent key. main: the "stable" release that every box
+  # follows, plus a release of its own per version ("v1.0.0") so an older version stays downloadable; other
+  # branches: the "preview" release, followed only by boxes with Settings › System › Preview builds on (Trung's
+  # card, 20 Dec 2026: "Stable, previews opt-in").
   publish:
-    name: Publish preview release
+    name: Publish release
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write   # to update the "preview" release
+      contents: write   # to update the "stable", "preview" or "test" release
     env:
       PRISM_SIGNED: ${{ needs.build.outputs.signed }}
       PRISM_SIGNER_SHA256: ${{ needs.build.outputs.signer }}
@@ -248,8 +254,8 @@ jobs:
           name: prism-tv-apks
           path: apks
 
-      # Which branches feed the preview release: every branch, or only those in the repository variable
-      # PREVIEW_BRANCHES (space-separated) once it is set (say "main" when friends install it).
+      # Which branches feed the preview release: every branch but main, or only those in the repository variable
+      # PREVIEW_BRANCHES (space-separated) once it is set. main always feeds stable.
       - name: Choose
         id: choose
         env:
@@ -262,12 +268,26 @@ jobs:
           tag=preview
           if [ -z "$PREVIEW_BRANCHES" ] || [[ " $PREVIEW_BRANCHES " == *" $GITHUB_REF_NAME "* ]]; then go=true; fi
           if [[ " $TEST_BRANCHES " == *" $GITHUB_REF_NAME "* ]]; then go=true; tag=test; fi
+          if [ "$GITHUB_REF_NAME" = "main" ]; then go=true; tag=stable; fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [ "$PRISM_SIGNED" != "true" ]; then
             echo "::notice::Not signed with the permanent key: nothing published (docs/release-signing.md)."
             go=false
           fi
           echo "go=$go" >> "$GITHUB_OUTPUT"
+
+      # Two different builds must never both be "1.0.0": after a version comes out, VERSION goes up before main's next
+      # build (docs/releasing.md).
+      - name: Check the version is new
+        if: steps.choose.outputs.go == 'true' && steps.choose.outputs.tag == 'stable'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "v$PRISM_VN" >/dev/null 2>&1; then
+            echo "::error::Version $PRISM_VN is already out (release v$PRISM_VN). Raise VERSION, then push main again."
+            exit 1
+          fi
 
       - name: Prepare release files
         if: steps.choose.outputs.go == 'true'
@@ -278,47 +298,65 @@ jobs:
         run: |
           mkdir -p dist
           cp apks/github/release/app-github-release.apk dist/prismtv.apk
-          cp apks/github/debug/app-github-debug.apk dist/prismtv-debug.apk
+          # the stable release carries no debug build: it takes test intents a friend's box has no use for
+          [ "$RELEASE_TAG" = "stable" ] || cp apks/github/debug/app-github-debug.apk dist/prismtv-debug.apk
           NOTES="$(bash scripts/update-notes.sh)"
           python3 - "$NOTES" > dist/update.json <<'PY'
           import json, os, sys
-          print(json.dumps({
+          info = {
             "versionCode": int(os.environ["PRISM_VC"]),
             "versionName": os.environ["PRISM_VN"],
+            "channel": os.environ["RELEASE_TAG"],
             "commit": os.environ["GITHUB_SHA"][:7],
             "notes": sys.argv[1],
             "apk": "prismtv.apk",
-            "debugApk": "prismtv-debug.apk",
             "signer": os.environ.get("PRISM_SIGNER_SHA256", ""),
-          }, indent=2))
+          }
+          if os.path.exists("dist/prismtv-debug.apk"):
+            info["debugApk"] = "prismtv-debug.apk"
+          print(json.dumps(info, indent=2))
           PY
           cat dist/update.json
 
-      # A stable link for Downloader on Android TV:
-      # https://github.com/<owner>/<repo>/releases/download/preview/prismtv.apk (a test branch: .../download/test/...)
-      - name: Publish preview release
+      # A link for Downloader on Android TV that always gives the newest:
+      # https://github.com/<owner>/<repo>/releases/download/stable/prismtv.apk (previews: .../download/preview/...,
+      # a test branch: .../download/test/...)
+      - name: Publish release
         if: steps.choose.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ steps.choose.outputs.tag }}
         run: |
-          TITLE="Prism TV preview"
-          [ "$TAG" = "preview" ] || TITLE="Prism TV test build (not offered by Software update)"
+          case "$TAG" in
+            stable) TITLE="Prism TV (newest version: ${PRISM_VN})"; KIND="--prerelease=false" ;;
+            preview) TITLE="Prism TV preview"; KIND="--prerelease" ;;
+            *) TITLE="Prism TV test build (not offered by Software update)"; KIND="--prerelease" ;;
+          esac
+          FILES="dist/prismtv.apk dist/update.json"
+          [ -f dist/prismtv-debug.apk ] && FILES="$FILES dist/prismtv-debug.apk"
           NOTES="Latest build of \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7}), version ${PRISM_VN}.
 
           Install on Android TV with Downloader: \`https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/prismtv.apk\`
 
           Prism TV updates itself after that (Settings › System › Software update).
 
-          - prismtv.apk: optimised build (recommended)
+          - prismtv.apk: optimised build (recommended)"
+          [ -f dist/prismtv-debug.apk ] && NOTES="$NOTES
           - prismtv-debug.apk: debug build"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --prerelease --title "$TITLE" --notes "$NOTES"
+            gh release edit "$TAG" $KIND --latest=false --title "$TITLE" --notes "$NOTES"
           else
-            gh release create "$TAG" --prerelease --title "$TITLE" --target "$GITHUB_SHA" --notes "$NOTES"
+            gh release create "$TAG" $KIND --latest=false --title "$TITLE" --target "$GITHUB_SHA" --notes "$NOTES"
           fi
-          gh release upload "$TAG" dist/prismtv.apk dist/prismtv-debug.apk dist/update.json --clobber
+          # shellcheck disable=SC2086
+          gh release upload "$TAG" $FILES --clobber
+          # each stable version also keeps a release of its own, so it can be installed again later
+          if [ "$TAG" = "stable" ]; then
+            gh release create "v$PRISM_VN" --latest --title "Prism TV $PRISM_VN" --target "$GITHUB_SHA" \
+              --notes "Prism TV ${PRISM_VN} (${GITHUB_SHA::7}). $(python3 -c 'import json; print(json.load(open("dist/update.json"))["notes"])')" \
+              dist/prismtv.apk
+          fi
 
   # Unit tests (:core and :party on the JVM, :app with Robolectric) and Android Lint, beside the build. Reports go
   # to ci-results under checks/<branch>/; the job fails if a test fails.

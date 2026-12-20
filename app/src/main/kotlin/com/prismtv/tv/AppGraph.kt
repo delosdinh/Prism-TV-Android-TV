@@ -288,7 +288,7 @@ class AppGraph(
         store,
         runAction = ::runAction,
         close = { screen = Screen.HOME },
-        hiddenRows = if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO) else emptySet(),
+        hiddenRows = if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO, AndroidCatalogue.UPDATE_PREVIEWS) else emptySet(),
         actionValue = {
             when (it) {
                 AndroidCatalogue.SOFTWARE_UPDATE -> updateStatus ?: "Version ${platform.versionName}"

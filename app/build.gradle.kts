@@ -19,7 +19,8 @@ android {
     }
 
     // Two editions from one codebase (docs/editions.md), as the launcher has them:
-    //  - github: the APK for Trung and his friends, from this repository's "preview" release. Software Update.
+    //  - github: the APK for Trung and his friends, from this repository's "stable" release (main), or its "preview"
+    //    release for boxes that ask for previews. Software Update.
     //  - play:   for Google Play later. No self-updater. Its own package name, so both can sit on one TV.
     flavorDimensions += "store"
     productFlavors {
@@ -27,7 +28,8 @@ android {
             dimension = "store"
             buildConfigField("boolean", "PLAY", "false")
             val updateRepo = (project.findProperty("prismUpdateRepo") as String?) ?: "delosdinh/Prism-TV-Android-TV"
-            buildConfigField("String", "UPDATE_URL", "\"https://github.com/$updateRepo/releases/download/preview\"")
+            // the channel's release tag ("stable" or "preview") goes after it
+            buildConfigField("String", "UPDATE_URL", "\"https://github.com/$updateRepo/releases/download\"")
         }
         create("play") {
             dimension = "store"
