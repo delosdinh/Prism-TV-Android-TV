@@ -18,3 +18,6 @@ prismtv-backup-*.json
 *.p12
 player/src/main/jniLibs/
 player/src/debug/jniLibs/
+
+# Kotlin compiler caches of the local check builds (tools/jvmcheck, tools/composecheck)
+.kotlin/
