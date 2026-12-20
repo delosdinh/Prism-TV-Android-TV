@@ -254,9 +254,15 @@ jobs:
         id: choose
         env:
           PREVIEW_BRANCHES: ${{ vars.PREVIEW_BRANCHES }}
+          # test branches go to their own "test" release instead: their builds are installed on a box by hand for
+          # measuring, and the preview the boxes update from isn't switched between two branches
+          TEST_BRANCHES: claude/project-thread-fer11r
         run: |
           go=false
+          tag=preview
           if [ -z "$PREVIEW_BRANCHES" ] || [[ " $PREVIEW_BRANCHES " == *" $GITHUB_REF_NAME "* ]]; then go=true; fi
+          if [[ " $TEST_BRANCHES " == *" $GITHUB_REF_NAME "* ]]; then go=true; tag=test; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [ "$PRISM_SIGNED" != "true" ]; then
             echo "::notice::Not signed with the permanent key: nothing published (docs/release-signing.md)."
             go=false
@@ -268,6 +274,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # update-notes.sh reads the last published notes
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.choose.outputs.tag }}
         run: |
           mkdir -p dist
           cp apks/github/release/app-github-release.apk dist/prismtv.apk
@@ -288,27 +295,30 @@ jobs:
           cat dist/update.json
 
       # A stable link for Downloader on Android TV:
-      # https://github.com/<owner>/<repo>/releases/download/preview/prismtv.apk
+      # https://github.com/<owner>/<repo>/releases/download/preview/prismtv.apk (a test branch: .../download/test/...)
       - name: Publish preview release
         if: steps.choose.outputs.go == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.choose.outputs.tag }}
         run: |
+          TITLE="Prism TV preview"
+          [ "$TAG" = "preview" ] || TITLE="Prism TV test build (not offered by Software update)"
           NOTES="Latest build of \`${GITHUB_REF_NAME}\` (${GITHUB_SHA::7}), version ${PRISM_VN}.
 
-          Install on Android TV with Downloader: \`https://github.com/${GITHUB_REPOSITORY}/releases/download/preview/prismtv.apk\`
+          Install on Android TV with Downloader: \`https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/prismtv.apk\`
 
           Prism TV updates itself after that (Settings › System › Software update).
 
           - prismtv.apk: optimised build (recommended)
           - prismtv-debug.apk: debug build"
-          if gh release view preview >/dev/null 2>&1; then
-            gh release edit preview --prerelease --title "Prism TV preview" --notes "$NOTES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --prerelease --title "$TITLE" --notes "$NOTES"
           else
-            gh release create preview --prerelease --title "Prism TV preview" --target "$GITHUB_SHA" --notes "$NOTES"
+            gh release create "$TAG" --prerelease --title "$TITLE" --target "$GITHUB_SHA" --notes "$NOTES"
           fi
-          gh release upload preview dist/prismtv.apk dist/prismtv-debug.apk dist/update.json --clobber
+          gh release upload "$TAG" dist/prismtv.apk dist/prismtv-debug.apk dist/update.json --clobber
 
   # Unit tests (:core and :party on the JVM, :app with Robolectric) and Android Lint, beside the build. Reports go
   # to ci-results under checks/<branch>/; the job fails if a test fails.
