@@ -1,11 +1,11 @@
 package com.prismtv.core.sources
 
 import com.prismtv.core.net.Http
+import com.prismtv.core.net.answersWithin
 import com.prismtv.core.stremio.Addon
 import com.prismtv.core.stremio.Stream
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 import kotlin.math.ln
 
 /**
@@ -424,13 +424,15 @@ object Sources {
     data class Found(val addon: String, val sources: List<Source>, val answered: Boolean)
 
     /**
-     * Asks every add-on that gives streams for this title, all at once (each at most [waitS] seconds): a film's IMDb
-     * id, or an episode's "tt…:season:episode". [manifests] keeps the add-ons read before.
+     * Asks every add-on that gives streams for this title, all at once (at most [waitS] seconds for the whole list,
+     * not each add-on in turn): a film's IMDb id, or an episode's "tt…:season:episode". [manifests] keeps the add-ons
+     * read before.
      */
     fun find(http: Http, links: List<String>, type: String, imdb: String, season: Int? = null, episode: Int? = null, manifests: MutableMap<String, Addon> = mutableMapOf(), waitS: Long = 20): List<Found> {
         if (imdb.isEmpty() || links.isEmpty()) return emptyList()
         val id = Addon.streamId(type, imdb, season, episode)
-        val pool = Executors.newFixedThreadPool(links.size.coerceIn(1, 8))
+        // every add-on at once (more than eight queued behind the first ones and lost their time)
+        val pool = Executors.newFixedThreadPool(links.distinct().size.coerceIn(1, 16))
         try {
             val jobs = links.distinct().map { link ->
                 pool.submit(
@@ -447,7 +449,7 @@ object Sources {
                     },
                 )
             }
-            return jobs.mapNotNull { job -> runCatching { job.get(waitS, TimeUnit.SECONDS) }.getOrNull() }
+            return answersWithin(jobs, waitS * 1000).filterNotNull()
         } finally {
             pool.shutdownNow()
         }

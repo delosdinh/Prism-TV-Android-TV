@@ -92,6 +92,41 @@ class SourcesTest {
     }
 
     @Test
+    fun slowAddonsShareOneWaitInsteadOfEachAddingTheirOwn() {
+        // two add-ons that never answer in time, then one that does: the list comes after one wait, not two
+        val web = Web { _, url, _ ->
+            when {
+                url.startsWith("https://dead") -> { Thread.sleep(3_000); HttpAnswer(0, "") }
+                url == "https://one.example/manifest.json" -> HttpAnswer(200, """{"id":"one","name":"One","resources":["stream"],"types":["movie"],"idPrefixes":["tt"]}""")
+                url.startsWith("https://one.example/stream/movie/tt0133093") -> HttpAnswer(200, """{"streams":[{"url":"https://cdn.example/m.mkv","name":"One 2160p","description":"Film 2160p WEB-DL"}]}""")
+                else -> HttpAnswer(404, "")
+            }
+        }
+        val links = listOf("https://dead1.example/manifest.json", "https://dead2.example/manifest.json", "https://one.example/manifest.json")
+        val start = System.nanoTime()
+        val found = Sources.find(web, links, "movie", "tt0133093", waitS = 1)
+        val tookMs = (System.nanoTime() - start) / 1_000_000
+        assertEquals(listOf("One"), found.map { it.addon })
+        assertTrue("took $tookMs ms", tookMs < 1_600)
+    }
+
+    @Test
+    fun moreThanEightAddonsAreAllAskedAtOnce() {
+        // nine add-ons that each take 600 ms: with eight at a time the ninth started late and missed a 1 s wait
+        val web = Web { _, url, _ ->
+            val n = Regex("https://a(\\d)\\.example").find(url)?.groupValues?.get(1)
+            when {
+                n == null -> HttpAnswer(404, "")
+                url.endsWith("manifest.json") -> { Thread.sleep(600); HttpAnswer(200, """{"id":"a$n","name":"A$n","resources":["stream"],"types":["movie"],"idPrefixes":["tt"]}""") }
+                else -> HttpAnswer(200, """{"streams":[{"url":"https://cdn.example/$n.mkv","name":"A$n 1080p","description":"Film 1080p"}]}""")
+            }
+        }
+        val links = (1..9).map { "https://a$it.example/manifest.json" }
+        val found = Sources.find(web, links, "movie", "tt0133093", waitS = 1)
+        assertEquals(9, found.size)
+    }
+
+    @Test
     fun theSameAddonFromTwoPlacesIsAskedOnce() {
         assertEquals("addon.example/abc", AddonLinks.same("https://Addon.example/abc/manifest.json"))
         assertEquals("addon.example/abc", AddonLinks.same("stremio://addon.example/abc/"))
