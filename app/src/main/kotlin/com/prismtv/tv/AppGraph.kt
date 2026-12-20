@@ -309,7 +309,9 @@ class AppGraph(
     private val webCache: com.prismtv.core.net.Cache? = web?.cache
 
     val tmdb: Tmdb? = web?.let { Tmdb(it.http, ::tmdbKey, it.cache) }
-    private val browse: Browse? = tmdb?.let { Browse(it) }
+    private val browse: Browse? = tmdb?.let { t ->
+        Browse(t).also { b -> web?.let { w -> b.omdb = com.prismtv.core.browse.Omdb(w.http, w.cache, { store[com.prismtv.core.browse.Omdb.SETTING] }) } }
+    }
     private val tmdbFeed: TmdbFeed? = browse?.let { TmdbFeed(it) { id -> store[id] } }
 
     /** Debug builds (CI's pictures, `prism.sample`): the made-up titles whatever the key. */

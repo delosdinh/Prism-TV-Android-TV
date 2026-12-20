@@ -40,6 +40,9 @@ data class Collection(val id: String, val name: String, val kind: Kind, val para
 class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now) {
     private val maps = ConcurrentHashMap<Kind, Map<Int, String>>()
 
+    /** Awards as card tags (Settings › Accounts › OMDb API key), added with the logos; null: none. */
+    var omdb: Omdb? = null
+
     fun genreMap(kind: Kind): Map<Int, String> = maps.getOrPut(kind) {
         tmdb.genres(kind).mapNotNull { g -> g["id"].int?.let { it to g["name"].str } }.toMap()
     }
@@ -79,7 +82,10 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
                 else -> null
             }
         }
-        return head.mapIndexed { i, t -> found[i] ?: t } + items.drop(limit)
+        val done = head.mapIndexed { i, t -> found[i] ?: t }
+        // an award as the tag where nothing is happening with the title (catalogs.add_awards); never waits for OMDb
+        val tagged = omdb?.let { o -> runCatching { o.addAwards(done) }.getOrDefault(done) } ?: done
+        return tagged + items.drop(limit)
     }
 
     /** Top 10 cards: the poster without lettering where TMDb has one. */
