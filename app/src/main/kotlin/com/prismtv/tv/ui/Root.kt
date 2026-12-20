@@ -182,6 +182,10 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                             if (full != null) shown.value = full
                             shown.value?.let { FullTextScreen(it) }
                         }
+                        // music's Play from… page (prismtv-musicsources.xml: it fades in 260 ms and out 200 ms)
+                        AnimatedVisibility(graph.music.sources.isOpen, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
+                            MusicSourcesScreen(graph.music.sources, home)
+                        }
                         // a card's long-press menu, and the lists it leads to (the skin's: it fades in and out in place)
                         AnimatedVisibility(graph.pop.isOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
                             PopMenuView(graph.pop)

@@ -328,7 +328,23 @@ class MusicPages(
         pop.show(rows, heading = "Add to a Playlist")
     }
 
-    /** Play from…: each Eclipse add-on that has the song, with what it sends (Dolby Atmos, Lossless). */
+    /** "Play from…" as the films' source list (the add-on's 0.99.111 page): over the music pages, OK picks, Back none. */
+    val sources = MusicSourcesModel()
+
+    /** Debug pictures: the page for [t] with three made-up add-ons, the second playing. */
+    fun sampleSources(t: MusicItem) {
+        fun s(via: String, q: List<String>, detail: String) = MusicStream("https://music.example/$via", quality = q, via = via, detail = detail)
+        sources.open(
+            t,
+            listOf(
+                MusicSourcesModel.Row(s("Sample Hi-Res", listOf(MusicWords.HI_RES), "FLAC  ·  24-bit  ·  96 kHz"), false),
+                MusicSourcesModel.Row(s("Sample Atmos", listOf(MusicWords.DOLBY_ATMOS, MusicWords.LOSSLESS_WORD), "E-AC-3 JOC"), true),
+                MusicSourcesModel.Row(s("Sample Standard", emptyList(), "AAC  ·  44.1 kHz"), false),
+            ),
+        ) {}
+    }
+
+    /** Play from…: each Eclipse add-on that has the song, with what it sends (Dolby Atmos, Lossless), on its page. */
     private fun playFrom(t: MusicItem, songs: List<MusicItem>) {
         say("Asking your add-ons…")
         background {
@@ -338,20 +354,16 @@ class MusicPages(
                 return@background
             }
             val playing = player.now
-            val rows = options.map { s ->
-                val here = playing?.key == t.key && playing.via == s.via
-                val words = "${s.via}  —  ${s.quality.joinToString(" · ").ifEmpty { "Standard" }}${if (here) "  (playing)" else ""}"
-                PopRow(words, if (here) "check_circle" else "folder_open") {
-                    if (here) return@PopRow
-                    val switching = player.now?.key == t.key
-                    player.playFrom(t, s, songs)
-                    if (!switching && screenNow() != Screen.NOW_PLAYING) {
-                        nowPlaying.open()
-                        go(Screen.NOW_PLAYING)
-                    }
+            val rows = options.map { s -> MusicSourcesModel.Row(s, playing = playing?.key == t.key && playing.via == s.via) }
+            sources.open(t, rows) { s ->
+                if (rows.any { it.playing && it.stream === s }) return@open
+                val switching = player.now?.key == t.key
+                player.playFrom(t, s, songs)
+                if (!switching && screenNow() != Screen.NOW_PLAYING) {
+                    nowPlaying.open()
+                    go(Screen.NOW_PLAYING)
                 }
             }
-            pop.show(rows, heading = "Play from", wide = true)
         }
     }
 

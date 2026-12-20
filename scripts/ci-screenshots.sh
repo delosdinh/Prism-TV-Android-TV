@@ -625,6 +625,13 @@ shot "music-album"
 again --es prism.keys down,down
 sleep 0.8
 shot "music-album-tracks"
+# music's Play from… page (the add-on's prismtv-musicsources.xml) with three made-up add-ons, then a move down
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page sources
+sleep 6
+shot "music-sources"
+again --es prism.keys down
+sleep 0.8
+shot "music-sources-down"
 for page in nowplaying lyrics queue; do
   fresh --es prism.set.appearance dark --es prism.action music --es prism.page "$page"
   sleep 6

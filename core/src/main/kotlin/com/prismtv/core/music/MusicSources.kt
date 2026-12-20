@@ -350,7 +350,7 @@ class EclipseAddon(link: String, private val http: Http, private val pause: (Lon
         val d = parseJson(a.body) as? JsonObject ?: return MusicStream.NONE
         val link = d("url").str.ifEmpty { d("streamUrl").str }
         return if (link.isEmpty()) MusicStream.NONE
-        else MusicStream(link, quality = MusicWords.streamQuality(d), via = name, kind = MusicStream.kindOf(link, d))
+        else MusicStream(link, quality = MusicWords.streamQuality(d), via = name, kind = MusicStream.kindOf(link, d), detail = MusicWords.codecWords(d))
     }
 
     /**

@@ -63,4 +63,19 @@ class EclipseStreamTest {
         assertEquals(otherAtmos, MusicStream.insteadOf(flac, listOf(flac, otherAtmos)))
         assertNull(MusicStream.insteadOf(atmos, listOf(atmos.copy(url = "https://a/2"))))
     }
+
+    @Test
+    fun `what an add-on sends, in words, as the add-on's music source page writes it`() {
+        fun w(json: String) = MusicWords.codecWords(com.prismtv.core.net.parseJson(json) as JsonObject)
+        assertEquals("FLAC  ·  24-bit  ·  96 kHz", w("""{"codec":"flac","bitDepth":24,"sampleRate":96000}"""))
+        assertEquals("E-AC-3 JOC", w("""{"format":"eac3_joc"}"""))
+        assertEquals("XYZ  ·  44.1 kHz", w("""{"codec":"xyz","sampleRate":44.1}"""))
+        assertEquals("AAC  ·  44.1 kHz", w("""{"container":"mp4a","sampleRate":44100}"""))
+        assertEquals("ALAC", w("""{"codec":"alac","bitDepth":"16","sampleRate":"bad"}"""))
+        assertEquals("FLAC  ·  48 kHz", w("""{"codec":" FLAC ","sampleRate":48000.0}"""))
+        assertEquals("", w("{}"))
+        assertEquals("", MusicWords.codecWords(null))
+        val s = EclipseAddon("https://addon.example/x/manifest.json", Slow(listOf(HttpAnswer(200, song)))) {}.streamId("42")
+        assertEquals("E-AC-3", s.detail)
+    }
 }

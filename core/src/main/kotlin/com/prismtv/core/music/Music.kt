@@ -2,8 +2,10 @@ package com.prismtv.core.music
 
 import com.prismtv.core.net.arr
 import com.prismtv.core.net.bool
+import com.prismtv.core.net.double
 import com.prismtv.core.net.int
 import com.prismtv.core.net.invoke
+import com.prismtv.core.net.long
 import com.prismtv.core.net.str
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -136,6 +138,8 @@ data class MusicStream(
     val quality: List<String> = emptyList(),
     val via: String = "",
     val kind: String = "",
+    /** What the add-on says it sends, in words ("FLAC  ·  24-bit  ·  96 kHz"; MusicWords.codecWords), or "". */
+    val detail: String = "",
 ) {
     val ok: Boolean get() = url.isNotEmpty()
 
@@ -230,6 +234,33 @@ object MusicWords {
         if (atmos || c in ATMOS || "atmos" in c) out += DOLBY_ATMOS
         if (c in LOSSLESS || c.startsWith("pcm")) out += if (bits > 16 || rate > 48000) HI_RES else LOSSLESS_WORD
         return out
+    }
+
+    private val CODEC_NAMES = mapOf(
+        "eac3" to "E-AC-3", "ec-3" to "E-AC-3", "eac3_joc" to "E-AC-3 JOC", "ac3" to "AC-3", "flac" to "FLAC",
+        "alac" to "ALAC", "aac" to "AAC", "mp3" to "MP3", "opus" to "Opus", "vorbis" to "Vorbis", "mp4a" to "AAC",
+    )
+
+    /** What an add-on's /stream answer says it sends, in words: "FLAC  ·  24-bit  ·  96 kHz", or "" (_codec_words). */
+    fun codecWords(answer: JsonObject?): String {
+        if (answer == null) return ""
+        val codec = answer("codec").str.trim().ifEmpty { answer("container").str.trim() }.ifEmpty { answer("format").str.trim() }
+        val out = ArrayList<String>()
+        if (codec.isNotEmpty()) out += CODEC_NAMES[codec.lowercase()] ?: codec.uppercase()
+        // as the add-on: a bit depth or rate that isn't a number drops both
+        val bitsSaid = answer("bitDepth").str
+        val rateSaid = answer("sampleRate").str
+        val bitsRead = if (bitsSaid.isEmpty()) 0L else answer("bitDepth").long
+        val rateRead = if (rateSaid.isEmpty()) 0.0 else answer("sampleRate").double
+        val bad = bitsRead == null || rateRead == null
+        val bits = if (bad) 0L else bitsRead!!
+        val rate = if (bad) 0.0 else rateRead!!
+        if (bits != 0L) out += "$bits-bit"
+        if (rate != 0.0) {
+            val khz = Math.round((if (rate > 1000) rate / 1000.0 else rate) * 10) / 10.0
+            out += (if (khz == Math.floor(khz)) khz.toLong().toString() else khz.toString()) + " kHz"
+        }
+        return out.joinToString("  ·  ")
     }
 
     /** Labels from an Eclipse add-on's /stream answer (stream_quality). */

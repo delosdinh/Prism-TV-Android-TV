@@ -1738,17 +1738,19 @@ class AppGraph(
         trouble = { e -> e?.let(platform::noteTrouble) },
     )
 
-    /** Debug builds: the Music page with the made-up music ([page]: home, albums, album, nowplaying, lyrics, queue, saver, saver-photos). */
+    /** Debug builds: the Music page with the made-up music ([page]: home, albums, album, nowplaying, lyrics, queue, saver, saver-photos, sources). */
     fun openSampleMusic(page: String) {
         sampleMusic = true
         music.open()
         when (page) {
             "albums", "artists", "playlists" -> music.page.open(page)
             "album" -> music.openAlbum(com.prismtv.core.music.SampleMusic.album(1))
-            "nowplaying", "lyrics", "queue", "saver", "saver-photos" -> {
-                music.player.play((0 until 11).map { com.prismtv.core.music.SampleMusic.song(it, 1, it) }, 2)
+            "nowplaying", "lyrics", "queue", "saver", "saver-photos", "sources" -> {
+                val songs = (0 until 11).map { com.prismtv.core.music.SampleMusic.song(it, 1, it) }
+                music.player.play(songs, 2)
                 music.openNowPlaying()
                 if (page == "lyrics" || page == "queue") music.nowPlaying.show(page)
+                if (page == "sources") music.sampleSources(songs[2])
                 if (page.startsWith("saver")) {
                     samplePhotos = page == "saver-photos"
                     if (samplePhotos) store[com.prismtv.core.music.MusicSaver.SETTING] = "photos"
@@ -3059,10 +3061,10 @@ class AppGraph(
     private fun videoUp(): Boolean = screen == Screen.PLAYER || screen == Screen.YOUTUBE || (screen == Screen.PARTY && player.item != null)
 
     /** What is on the screen: a different one after a key is a page or a layer that opened or closed. */
-    private fun surface(): List<Any?> = listOf(screen, pop.isOpen, keyboard.isOpen, offer != null, settings.onSections, settings.stack.size, search.sideMode && search.side.accents != null)
+    private fun surface(): List<Any?> = listOf(screen, pop.isOpen, keyboard.isOpen, offer != null, music.sources.isOpen, settings.onSections, settings.stack.size, search.sideMode && search.side.accents != null)
 
     /** Where the focus is on screens whose models tell [motion] nothing (a change after an arrow is a move). */
-    private fun focusSig(): List<Any?> = when (screen) {
+    private fun focusSig(): List<Any?> = if (music.sources.isOpen) listOf("music sources", music.sources.at) else when (screen) {
         Screen.SETTINGS -> listOf(settings.tab, settings.onSections, settings.rowFocus(), settings.listAt, settings.stepAt)
         Screen.MUSIC -> with(music.page) { listOf(area, railAt, rowAt, cardAt[rowAt], gridAt, sideAt) }
         Screen.ALBUM -> with(music.album) { listOf(focus, at) }
@@ -3271,6 +3273,8 @@ class AppGraph(
             when {
                 keyboard.isOpen -> keyboard.onKey(k)
                 pop.isOpen -> pop.onKey(k)
+                // music's Play from… page: OK picks a source, Back none (the add-on's SourcesPage)
+                music.sources.isOpen -> music.sources.onKey(k)
                 // the whole synopsis: OK or Back closes it (FullTextWindow), nothing else goes past it
                 fullText != null -> {
                     if (k == Nav.OK || k == Nav.BACK || k == Nav.MENU) fullText = null
