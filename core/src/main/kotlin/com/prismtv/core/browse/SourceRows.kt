@@ -240,8 +240,75 @@ class SourceRows(
     private suspend fun cards(chunks: List<List<Pair<JsonObject, String>>>, limit: Int): List<Title> {
         val seen = HashSet<String>()
         val picked = mixCatalogues(chunks).filter { (m, _) -> m["id"].str.let { it.isNotEmpty() && seen.add(it) } }.take(limit)
-        val found = parallel(picked, 8) { (m, k) -> card(m, k) }.filterNotNull()
+        val made = parallel(picked, 8) { (m, k) -> card(m, k) }.filterNotNull()
+        // before the logos: a dead logo link makes room for TMDb's
+        val found = try {
+            checkPictures(made)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            made
+        }
         return runCatching { browse.addLogos(found) }.getOrDefault(found)
+    }
+
+    /**
+     * An add-on's picture links can be dead (addon_rows.check_pictures, 0.84.0: his log had 539 "not found" answers
+     * from a ratings-poster service whose token didn't work, and the cards stayed empty). Up to three links of each
+     * kind (poster, backdrop, logo) are tried once per server; a kind whose links all answer "not there" is dropped for
+     * that server's cards (kept half an hour, six hours when they were there) and TMDb's pictures take their place.
+     * A server that can't be reached proves nothing and changes nothing. TMDb's own pictures are never tried.
+     */
+    internal suspend fun checkPictures(found: List<Title>): List<Title> {
+        val kinds = listOf<Pair<String, (Title) -> String>>("poster" to { it.poster }, "fanart" to { it.fanart }, "logo" to { it.logo })
+        val asks = ArrayList<Triple<String, String, List<String>>>()
+        for ((field, of) in kinds) {
+            val servers = LinkedHashMap<String, MutableList<String>>()
+            for (t in found) {
+                val link = of(t)
+                if (!link.startsWith("http://") && !link.startsWith("https://")) continue
+                val host = runCatching { java.net.URI(link).rawAuthority.orEmpty().lowercase() }.getOrDefault("")
+                if (host.isEmpty() || OWN_PICTURES.any { host.endsWith(it) }) continue
+                servers.getOrPut(host) { ArrayList() }.add(link)
+            }
+            for ((host, links) in servers) asks += Triple(field, host, links)
+        }
+        if (asks.isEmpty()) return found
+        val dead = each(asks, 6) { (field, host, links) ->
+            val key = "pictures:$host:$field"
+            val now = clock()
+            val kept = cache.read(key)?.takeIf { it.until > now }?.body
+            val isDead = if (kept != null) {
+                kept == "dead"
+            } else {
+                val answers = links.take(3).map { link ->
+                    runCatching { http.get(link, mapOf("Range" to "bytes=0-1023")).status }.getOrDefault(0)
+                }
+                val gone = answers.isNotEmpty() && answers.all { it in DEAD_ANSWERS }
+                cache.write(key, Kept(if (gone) "dead" else "alive", now + if (gone) PICTURES_DEAD_MS else PICTURES_ALIVE_MS))
+                gone
+            }
+            if (isDead) field to host else null
+        }.filterNotNull().toSet()
+        if (dead.isEmpty()) return found
+        fun hostOf(link: String) = runCatching { java.net.URI(link).rawAuthority.orEmpty().lowercase() }.getOrDefault("")
+        val stripped = found.map { t ->
+            var c = t
+            if ("poster" to hostOf(t.poster) in dead) c = c.copy(poster = "", landscape = if (c.landscape == t.poster) "" else c.landscape)
+            if ("fanart" to hostOf(t.fanart) in dead) c = c.copy(fanart = "", landscape = if (c.landscape == t.fanart) "" else c.landscape)
+            if ("logo" to hostOf(t.logo) in dead) c = c.copy(logo = "")
+            // a wide card falls back on the poster only when there is no backdrop
+            if (c.landscape.isEmpty() && c.fanart.isNotEmpty()) c = c.copy(landscape = c.fanart)
+            c
+        }
+        // TMDb's poster and backdrop for the cards left without (catalogs.add_pictures)
+        return each(stripped, 8) { t ->
+            if (t.tmdb <= 0 || (t.kind != Kind.MOVIE && t.kind != Kind.TV) || (t.poster.isNotEmpty() && t.fanart.isNotEmpty())) return@each t
+            val d = browse.details(t.kind, t.tmdb) ?: return@each t
+            val poster = t.poster.ifEmpty { d.poster }
+            val fanart = t.fanart.ifEmpty { d.fanart }
+            t.copy(poster = poster, fanart = fanart, landscape = t.landscape.ifEmpty { d.landscape.ifEmpty { fanart.ifEmpty { poster } } })
+        }.mapIndexed { i, t -> t ?: stripped[i] }
     }
 
     // ------------------------------------------------------------------------------------- groups of catalogues
@@ -626,6 +693,12 @@ class SourceRows(
             .mapNotNull { c -> c["id"].int?.let { Triple(it, c["name"].str, c["origin_country"].str) } }.take(20)
 
     companion object {
+        /** check_pictures: a server's pictures that were there are asked again after 6 h, dead ones after half an hour. */
+        const val PICTURES_ALIVE_MS = 6 * 3600 * 1000L
+        const val PICTURES_DEAD_MS = 30 * 60 * 1000L
+        val DEAD_ANSWERS = setOf(401, 403, 404, 410)
+        val OWN_PICTURES = listOf("image.tmdb.org")
+
         const val TYPED = "Typed links"
         const val COLLECTIONS = "Collections"
         const val FOLDER = "kfolder"

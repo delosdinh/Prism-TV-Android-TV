@@ -144,4 +144,42 @@ class SourceRowsTest {
         val b = listOf("b1").map { Title(kind = Kind.MOVIE, title = it) }
         assertEquals(listOf("a1", "b1", "a2", "a3"), SourceRows.interleave(listOf(a, b)).map { it.title })
     }
+
+    @Test
+    fun deadPictureLinksOfAnAddOnAreDroppedForTmdbsAndKeptAsDeadForHalfAnHour() = runBlocking {
+        val asked: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
+        val web = FakeWeb { url ->
+            when {
+                url == "https://one.example/manifest.json" -> HttpAnswer(200, manifest)
+                url == "https://one.example/catalog/movie/trend.json" -> HttpAnswer(200, """{"metas": [
+                    {"id": "tmdb:11", "type": "movie", "name": "A", "poster": "https://rated.example/p/11.jpg", "background": "https://art.example/b/11.jpg"},
+                    {"id": "tmdb:12", "type": "movie", "name": "B", "poster": "https://rated.example/p/12.jpg", "logo": "https://down.example/l/12.png"}]}""")
+                url == "https://one.example/catalog/series/trend.json" -> HttpAnswer(200, """{"metas": []}""")
+                url.startsWith("https://rated.example/") -> { asked += url; HttpAnswer(403, "") }
+                url.startsWith("https://art.example/") -> { asked += url; HttpAnswer(206, "x") }
+                url.startsWith("https://down.example/") -> { asked += url; HttpAnswer(0, "") }
+                url.contains("/movie/11") -> HttpAnswer(200, """{"id": 11, "title": "A", "poster_path": "/a.jpg"}""")
+                url.contains("/movie/12") -> HttpAnswer(200, """{"id": 12, "title": "B", "poster_path": "/b.jpg", "backdrop_path": "/bb.jpg"}""")
+                else -> HttpAnswer(404, "")
+            }
+        }
+        val r = rows(web)
+        val both = r.catalogChoices().first { it.title == "Trending (Movies & Shows)" }.row
+        val titles = r.row(both)
+        val a = titles.first { it.tmdb == 11 }
+        val b = titles.first { it.tmdb == 12 }
+        // the rating service's posters all answered "not there": TMDb's instead; the live backdrop stays
+        assertTrue(a.poster, a.poster.startsWith("https://image.tmdb.org/") && a.poster.endsWith("/a.jpg"))
+        assertEquals("https://art.example/b/11.jpg", a.fanart)
+        assertEquals("https://art.example/b/11.jpg", a.landscape)
+        assertTrue(b.poster.endsWith("/b.jpg") && b.fanart.endsWith("/bb.jpg"))
+        assertTrue(b.landscape.isNotEmpty() && !b.landscape.startsWith("https://rated.example/"))
+        // a server that can't be reached proves nothing: its logo is kept
+        assertEquals("https://down.example/l/12.png", b.logo)
+        // each server's links tried once (three at most), then remembered
+        assertEquals(4, asked.size)
+        assertTrue(web.asked.toList().filter { it.first.startsWith("https://rated.example/") }.all { it.second["Range"] == "bytes=0-1023" })
+        r.row(both)
+        assertEquals(4, asked.size)
+    }
 }
