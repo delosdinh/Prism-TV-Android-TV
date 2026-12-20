@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.sync.UpcomingCalendar
@@ -63,7 +64,7 @@ fun UpcomingScreen(model: UpcomingModel, home: Backdrop?) {
         if (words.isNotEmpty()) PText(words, 16.sp, FontWeight.Medium, p.text, Modifier.offset(HEAD_X, 210.dp).width(750.dp))
         // the row of days, scrolled as a Kodi list (260 ms, cubic out) so the focused day stays on the screen
         val scroll by animateDpAsState(-STEP * model.first, tween(260, easing = FastOutSlowInEasing), label = "upcomingScroll")
-        Box(Modifier.offset(LIST_X + scroll, LIST_TOP)) {
+        Box(Modifier.offset { IntOffset((LIST_X + scroll).roundToPx(), LIST_TOP.roundToPx()) }) {
             model.days.forEachIndexed { i, day ->
                 if (i >= model.first - 1 && i <= model.first + UpcomingModel.SHOWN) {
                     DayColumn(day, if (i == model.at) model.slot else 0, Modifier.offset(STEP * i + PAD, PAD))

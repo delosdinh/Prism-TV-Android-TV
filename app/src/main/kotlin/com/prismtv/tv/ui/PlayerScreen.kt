@@ -84,6 +84,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.design.components.PText
@@ -309,11 +310,11 @@ private fun GlassPanel(model: PlayerModel) {
         // the glass: full with the row open, short for the bar alone (the same foot)
         Box(
             Modifier
-                .offset(x = 28.dp, y = P_TOP + drop)
+                .offset { IntOffset(28.dp.roundToPx(), (P_TOP + drop).roundToPx()) }
                 .size(904.dp, P_H - drop)
                 .glass(RoundedCornerShape(32.dp)),
         )
-        Box(Modifier.offset(y = drop).fillMaxSize()) {
+        Box(Modifier.offset { IntOffset(0, drop.roundToPx()) }.fillMaxSize()) {
             val logo = rememberPicture(item.title.logo.takeIf { it.isNotEmpty() }, 600)
             if (logo != null && model.playing) {
                 Canvas(Modifier.offset(x = 56.dp, y = P_TOP - 8.dp - 60.dp).size(260.dp, 60.dp)) { drawLogo(logo, size) }

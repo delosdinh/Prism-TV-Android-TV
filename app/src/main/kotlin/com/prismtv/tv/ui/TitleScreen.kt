@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -262,7 +263,7 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
                         val tops = parts.runningFold(0.dp) { y, p -> y + heightOf(p) }
                         val at = parts.indexOf(if (model.part == TitlePart.EPISODES) TitlePart.SEASONS else model.part)
                         val lift by animateDpAsState(if (at < 0) 0.dp else PARTS_TOP + tops[at] - PART_AT, tween(380, easing = Ease), label = "lift")
-                        Box(Modifier.fillMaxSize().offset(y = -lift)) {
+                        Box(Modifier.fillMaxSize().offset { IntOffset(0, -lift.roundToPx()) }) {
                             // on the card only its words show, and those a moment after it
                             Box(Modifier.alpha(if (model.canStage) words else 1f)) { TitleWords(t, model) }
                             // the rows below come with the full page
@@ -532,7 +533,7 @@ private fun Seasons(model: TitleModel, t: Title, lit: Boolean) {
         else -> firstHeld[0]
     }.coerceIn(0, (t.seasonList.size - inView).coerceAtLeast(0))
     val scroll by animateDpAsState(-(step * firstHeld[0]), tween(200, easing = Ease), label = "seasons")
-    Box(Modifier.fillMaxWidth().padding(start = X).offset(x = scroll)) {
+    Box(Modifier.fillMaxWidth().padding(start = X).offset { IntOffset(scroll.roundToPx(), 0) }) {
         t.seasonList.forEachIndexed { i, s ->
             val chosen = i == model.at(TitlePart.SEASONS)
             val focused = lit && chosen
@@ -595,7 +596,7 @@ private fun Episodes(model: TitleModel, lit: Boolean) {
     val at = model.at(TitlePart.EPISODES)
     val first = model.first(TitlePart.EPISODES)
     val scroll by animateDpAsState(-(EP_STEP * first), tween(260, easing = Ease), label = "episodes")
-    Box(Modifier.fillMaxWidth().offset(x = X + scroll, y = 10.dp)) {
+    Box(Modifier.fillMaxWidth().offset { IntOffset((X + scroll).roundToPx(), 10.dp.roundToPx()) }) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(eps.size - 1, first + 5)) key(i) {
             val mark = (eps[i].season ?: 0) to (eps[i].episode ?: 0)
             val watched = mark in model.marks.watched
@@ -673,7 +674,7 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
         // EPISODE n, the name, the plot and the line (the skin's 268 px, 6 dp under the still; 135 dp on the plate, so
         // the line ends inside it): 2 dp in and 11 dp lower on the plate while focused
         Column(
-            Modifier.offset(x = 7.dp + 2.dp * raised, y = 124.dp + 11.dp * raised).width(EP_W - 18.dp)
+            Modifier.offset { IntOffset((7.dp + 2.dp * raised).roundToPx(), (124.dp + 11.dp * raised).roundToPx()) }.width(EP_W - 18.dp)
                 .graphicsLayer { alpha = if (chosen) 0.72f + 0.28f * raised else 1f },
         ) {
             val number = e.episode?.let { (if ((e.season ?: 1) == 0) "Special $it" else "Episode $it") } ?: ""
@@ -693,7 +694,7 @@ private fun CardRow(name: String, titles: List<Title>, shape: Shape, at: Int, fi
     val scroll by animateDpAsState(-(size.step * first), tween(260, easing = Ease), label = "cardRow")
     Box(Modifier.fillMaxWidth()) {
         if (name.isNotEmpty()) PText(name, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
-        Box(Modifier.offset(x = X + scroll, y = if (name.isEmpty()) 6.dp else 30.dp)) {
+        Box(Modifier.offset { IntOffset((X + scroll).roundToPx(), (if (name.isEmpty()) 6.dp else 30.dp).roundToPx()) }) {
             for (i in (first - 1).coerceAtLeast(0)..minOf(titles.size - 1, first + 11)) {
                 // keyed by place in the row, so a card keeps its own grow and tilt as the row scrolls
                 key(i) { Card(titles[i], shape, 0, lit && i == at, lit, Modifier.offset(x = size.step * i)) }
@@ -711,7 +712,7 @@ private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
     val scroll by animateDpAsState(-(step * first), tween(260, easing = Ease), label = "people")
     Box(Modifier.fillMaxWidth()) {
         PText("Cast & Crew", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
-        Box(Modifier.offset(x = X + scroll, y = 32.dp)) {
+        Box(Modifier.offset { IntOffset((X + scroll).roundToPx(), 32.dp.roundToPx()) }) {
             for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 11)) key(i) {
                 val c = people[i]
                 val focused = lit && i == at

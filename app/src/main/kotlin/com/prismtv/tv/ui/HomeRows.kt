@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -112,7 +113,7 @@ internal fun HomeRow(
     val scroll by animateDpAsState(-(size.step * firstAt), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "rowScroll")
     Box(modifier.fillMaxWidth()) {
         PText(name, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = HERO_X), shadow = true)
-        Box(Modifier.offset(x = LIST_X + CARD_X + scroll, y = 33.dp)) {
+        Box(Modifier.offset { IntOffset((LIST_X + CARD_X + scroll).roundToPx(), 33.dp.roundToPx()) }) {
             val from = (firstAt - 1).coerceAtLeast(0)
             val to = minOf(row.titles.size - 1, firstAt + HOME_FULL_MAX + 1)
             // the focused card's glow first, under every card of the row (the skin draws it under the rows)
@@ -129,7 +130,7 @@ internal fun HomeRow(
                 val shift by animateDpAsState(aside, tween(if (lit) GROW_MS else SHRINK_MS), label = "room")
                 Card(
                     t, row.spec.shape, if (row.spec.top10 && !Rows.isViewAll(t)) i + 1 else 0, focused, lit,
-                    Modifier.offset(x = size.step * i + shift), size, captions, titles,
+                    Modifier.offset { IntOffset((size.step * i + shift).roundToPx(), 0) }, size, captions, titles,
                 )
             }
         }

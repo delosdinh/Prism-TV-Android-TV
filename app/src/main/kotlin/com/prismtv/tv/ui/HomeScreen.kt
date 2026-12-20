@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassLook
@@ -210,7 +211,7 @@ fun HomeScreen(
                 if (title != null && Rows.isViewAll(title)) Unit
                 else if (title != null && words > 0.01f) {
                     Hero(
-                        title, Modifier.alpha(words).offset(y = drop), turning = model.turnWay != 0, plot = !model.hidePlot,
+                        title, Modifier.alpha(words).offset { IntOffset(0, drop.roundToPx()) }, turning = model.turnWay != 0, plot = !model.hidePlot,
                         plotFocused = model.plotFocused, onCut = if (!inRows) model::cut else null,
                     )
                 } else if (title == null) {
@@ -320,7 +321,7 @@ private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean, wideRow: Bo
     val at = if (inRows) model.rowAt.coerceIn(0, rows.size - 1) else 0
     AnimatedContent(
         targetState = at,
-        modifier = Modifier.fillMaxSize().offset(y = top),
+        modifier = Modifier.fillMaxSize().offset { IntOffset(0, top.roundToPx()) },
         transitionSpec = {
             val down = targetState > initialState
             (slideInVertically(tween(320, easing = Drop)) { h -> if (down) h / 3 else -h / 3 } + fadeIn(tween(220))) togetherWith
@@ -544,7 +545,7 @@ private fun SideMenu(model: HomeModel, focused: Boolean, avatar: String, who: St
     val items = model.sideItems
     val ink = glassText(GlassRole.BAR)
     val blue = if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
-    Box(Modifier.fillMaxSize().offset(x = shift).alpha(shown)) {
+    Box(Modifier.fillMaxSize().offset { IntOffset(shift.roundToPx(), 0) }.alpha(shown)) {
         Box(Modifier.offset(20.dp, 24.dp).size(210.dp, (76 + items.size * 34).dp).glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true))
         Box(Modifier.offset(35.dp, 39.dp)) {
             if (hasAvatar(avatar)) AvatarDisc(avatar, 36.dp)

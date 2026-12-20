@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.photos.Photo
@@ -120,7 +121,7 @@ private fun Grid(model: PhotosModel) {
             val p = model.items[i]
             val col = i % PhotosModel.COLUMNS
             val row = i / PhotosModel.COLUMNS
-            Square(p, lit && i == model.at, Modifier.offset(8.dp + STEP * col + 2.dp, 8.dp + STEP * row + 2.dp + scroll))
+            Square(p, lit && i == model.at, Modifier.offset { IntOffset((8.dp + STEP * col + 2.dp).roundToPx(), (8.dp + STEP * row + 2.dp + scroll).roundToPx()) })
         }
     }
 }

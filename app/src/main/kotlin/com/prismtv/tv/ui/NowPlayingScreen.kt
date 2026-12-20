@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -188,7 +189,7 @@ private fun Lyrics(model: NowPlayingModel, pos: LongState) {
         Box(Modifier.offset(X0, 175.dp).size(W, 290.dp).clipToBounds()) {
             lines.forEachIndexed { i, line ->
                 if (i < now - 2 || i > now + 4) return@forEachIndexed
-                val at = Modifier.offset(y = LYRIC_ROW * i + scroll).width(W)
+                val at = Modifier.offset { IntOffset(0, (LYRIC_ROW * i + scroll).roundToPx()) }.width(W)
                 when {
                     line.words.isEmpty() -> if (i == now) PauseDots(at) { pauseGone(lines, i, sec()) }
                     i == now -> SungLine(line.words, at) { Lrc.sung(lines, i, sec()).toFloat() }
@@ -305,7 +306,7 @@ private fun Queue(model: NowPlayingModel) {
         songs.forEachIndexed { i, s ->
             if (i < model.listFirst - 1 || i > model.listFirst + NowPlayingModel.LIST_SHOWN) return@forEachIndexed
             val on = lit && model.listAt == i
-            Box(Modifier.offset(y = 50.dp * i + scroll).size(W + 14.dp, 50.dp).then(if (on) Modifier.clip(RoundedCornerShape(13.dp)).background(Color.White) else Modifier)) {
+            Box(Modifier.offset { IntOffset(0, (50.dp * i + scroll).roundToPx()) }.size(W + 14.dp, 50.dp).then(if (on) Modifier.clip(RoundedCornerShape(13.dp)).background(Color.White) else Modifier)) {
                 val art = rememberPicture(s.art.takeIf { it.isNotEmpty() }, 120)
                 Box(Modifier.offset(7.dp, 3.dp).size(44.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
                     if (art != null) Canvas(Modifier.fillMaxSize()) { drawCover(art, this.size) }

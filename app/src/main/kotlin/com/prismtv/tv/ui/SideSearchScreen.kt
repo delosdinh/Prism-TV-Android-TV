@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -325,7 +326,7 @@ private fun Results(model: SearchModel, ink: Color, soft: Color) {
         results.isNotEmpty() -> {
             PText("Top Results", 13.5.sp, FontWeight.Medium, soft, Modifier.offset(RESULTS_X, 22.dp).width(450.dp))
             val scroll by animateDpAsState(-(RESULT_STEP_Y * model.first), tween(220, easing = CUBIC_OUT), label = "resultsScroll")
-            Box(Modifier.offset(RESULTS_X, RESULTS_Y + scroll)) {
+            Box(Modifier.offset { IntOffset(RESULTS_X.roundToPx(), (RESULTS_Y + scroll).roundToPx()) }) {
                 val from = ((model.first - 1) * 3).coerceAtLeast(0)
                 val to = minOf(results.size - 1, (model.first + 4) * 3 - 1)
                 // the focused result's glow under the grid (the skin's page_glow)
@@ -340,9 +341,9 @@ private fun Results(model: SearchModel, ink: Color, soft: Color) {
                     val y = RESULT_STEP_Y * (i / 3)
                     Card(t, Shape.LANDSCAPE, 0, focused, model.inResults, Modifier.offset(x, y), caption = false)
                     val drop by animateDpAsState(if (focused) 5.dp else 0.dp, tween(200), label = "resultName")
-                    PText(t.title, 12.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.85f), Modifier.offset(x, y + 91.dp + drop).width(150.dp))
+                    PText(t.title, 12.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.85f), Modifier.offset { IntOffset(x.roundToPx(), (y + 91.dp + drop).roundToPx()) }.width(150.dp))
                     val kind = if (t.kind == Kind.TV) "TV Show" else "Movie"
-                    PText(listOfNotNull(t.year?.toString(), kind).joinToString("  ·  "), 9.sp, FontWeight.SemiBold, soft, Modifier.offset(x, y + 107.dp + drop).width(150.dp))
+                    PText(listOfNotNull(t.year?.toString(), kind).joinToString("  ·  "), 9.sp, FontWeight.SemiBold, soft, Modifier.offset { IntOffset(x.roundToPx(), (y + 107.dp + drop).roundToPx()) }.width(150.dp))
                 }
             }
         }

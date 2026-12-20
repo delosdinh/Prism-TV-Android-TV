@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.FilledRow
@@ -102,7 +103,7 @@ fun FolderScreen(model: FolderModel) {
             }
             // in Spread out the tabs rise 240 dp (gen_rows_xml.GRID_UP) and the grid fills the screen under them
             val tabsY by animateDpAsState(if (model.grid) 85.dp else 325.dp, tween(320, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "tabsRise")
-            LazyRow(Modifier.offset(y = tabsY), state = tabRow, contentPadding = PaddingValues(start = HERO_X, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(Modifier.offset { IntOffset(0, tabsY.roundToPx()) }, state = tabRow, contentPadding = PaddingValues(start = HERO_X, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(model.tabs) { i, tab ->
                     val focused = model.onTabs && i == model.tabAt
                     val active = i == model.tabAt
@@ -141,7 +142,7 @@ fun FolderScreen(model: FolderModel) {
 private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
     val step = 115.dp
     val scroll by animateDpAsState(-(step * first), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "people")
-    Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
+    Box(Modifier.fillMaxWidth().offset { IntOffset((HERO_X - 10.dp + scroll).roundToPx(), 372.dp.roundToPx()) }) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) key(i) {
             PersonCard(people[i], lit && i == at, Modifier.offset(x = step * i))
         }
@@ -205,7 +206,7 @@ private fun SpreadGrid(model: FolderModel, people: Boolean) {
             val col = i % across
             val row = i / across
             if (people) {
-                PersonCard(t, focused, Modifier.offset(x = 55.dp - 10.dp + 115.dp * col, y = 35.dp + rowH * row + scroll))
+                PersonCard(t, focused, Modifier.offset { IntOffset((55.dp - 10.dp + 115.dp * col).roundToPx(), (35.dp + rowH * row + scroll).roundToPx()) })
             } else {
                 val x = 55.dp + 96.dp * col
                 val y = 33.dp + rowH * row + scroll

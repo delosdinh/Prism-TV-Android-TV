@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import com.prismtv.core.weather.Weather
@@ -420,7 +421,7 @@ private fun NoteCard(note: CcNote, y: Dp, dim: Color, focused: Boolean, open: Bo
             )
         }
     }
-    Lit(focused, Modifier.offset(CC_X - slide, y).size(CC_W, NOTE_H), RoundedCornerShape(18.dp), dim) { f ->
+    Lit(focused, Modifier.offset { IntOffset((CC_X - slide).roundToPx(), y.roundToPx()) }.size(CC_W, NOTE_H), RoundedCornerShape(18.dp), dim) { f ->
         val ink = inkOf(f)
         val soft = ink.copy(alpha = if (f) 0.60f else 0.70f)
         Box(Modifier.fillMaxSize()) {

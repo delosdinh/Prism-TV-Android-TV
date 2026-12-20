@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,7 +90,7 @@ private fun Tracks(model: AlbumModel) {
     val lit = model.focus == AlbumModel.Focus.TRACKS
     val scroll by animateDpAsState(-ROW * model.first, tween(200, easing = FastOutSlowInEasing), label = "albumTracks")
     Box(Modifier.offset(LIST_X, LIST_Y).size(LIST_W, 325.dp).clip(RoundedCornerShape(0.dp))) {
-        Box(Modifier.offset(y = scroll)) {
+        Box(Modifier.offset { IntOffset(0, scroll.roundToPx()) }) {
             model.tracks.forEachIndexed { i, t ->
                 if (i < model.first - 1 || i > model.first + AlbumModel.SHOWN) return@forEachIndexed
                 val on = lit && model.at == i
