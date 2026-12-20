@@ -803,8 +803,15 @@ class LiveModel(
     }
 
     private fun playChannel(ch: Channel) {
-        put(LiveTv.RECENT, LiveTv.remembered(recentIds(), ch.id).joinToString(","))
         play(ch, nowNext(ch).first?.title.orEmpty())
+    }
+
+    /**
+     * A channel that had something to play: first in Recently Watched (iptv.remember). Only once its streams are found:
+     * a channel with nothing to play went into the list on his boxes (21 Dec 2026).
+     */
+    fun remember(ch: Channel) {
+        put(LiveTv.RECENT, LiveTv.remembered(recentIds(), ch.id).joinToString(","))
     }
 
     // ---- the Series page (guide._series, _fill_shows, _open_show, _back_to_shows; iptv.play_episode) -------------

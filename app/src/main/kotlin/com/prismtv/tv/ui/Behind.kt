@@ -15,13 +15,16 @@ import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.backdropSource
 import com.prismtv.design.glass.rememberBackdrop
 import com.prismtv.design.theme.LocalLook
+import kotlinx.coroutines.delay
 
 /**
  * Glass over a page (the keyboard, pop-ups, menus, the Control Centre) sees the page that is really behind it,
  * blurred live: everything [page] draws (its picture, rows, words and glass), not only the page's picture.
  *
- * While [open], the page's picture is taken again every frame, so the blur follows whatever moves under the glass
- * (a page's parts can redraw on their own without the page's picture being taken again).
+ * While [open], the page's picture is taken again every frame for the first [LIVE_MS] (the glass and what is under
+ * it are still moving), then 10 times a second, so the blur follows whatever moves under the glass (a page's parts
+ * can redraw on their own without the page's picture being taken again). Every frame for as long as it stayed open
+ * kept a pop-up left up (Software update's offer on a quiet Home) redrawing the whole page 60 times a second.
  */
 @Composable
 fun GlassOver(
@@ -38,10 +41,22 @@ fun GlassOver(
     SideEffect { behind.overVideo = overVideo }
     val frame = remember { mutableLongStateOf(0L) }
     LaunchedEffect(open) {
-        while (open) withFrameMillis { frame.longValue = it }
+        if (!open) return@LaunchedEffect
+        val start = withFrameMillis { it }
+        while (true) {
+            val now = withFrameMillis { it }
+            frame.longValue = now
+            if (now - start > LIVE_MS) delay(STEADY_MS)
+        }
     }
     Box(modifier) {
         Box(Modifier.fillMaxSize().drawBehind { frame.longValue }.backdropSource(behind)) { page() }
         CompositionLocalProvider(LocalBackdrop provides behind) { over() }
     }
 }
+
+/** How long after opening the glass follows the page every frame. */
+private const val LIVE_MS = 1_000L
+
+/** Then how often it takes the page again. */
+private const val STEADY_MS = 100L

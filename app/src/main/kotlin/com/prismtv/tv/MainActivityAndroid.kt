@@ -226,6 +226,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // the phone app answers while Prism TV is on the screen
         graph.shown(true)
+        // a paused film let go of its decoders when Prism TV left the screen: read again where it was
+        graph.player.shownAgain()
     }
 
     override fun onStop() {

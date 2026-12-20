@@ -1211,13 +1211,28 @@ class PlayerModel(
         show()
     }
 
-    /** The app went to the background: pause, and keep the place. */
+    /** The engine let go of the paused video as the app left the screen ([Engine.sleep]): read again on return. */
+    private var asleep = false
+
+    /**
+     * The app went to the background: pause, and keep the place. The decoders and the buffer go too, and come back when
+     * Prism TV does ([shownAgain]): kept, they held both decoders and about 300 MB on his AM9 Pro after Home was
+     * pressed, and the launcher's picture behind looked broken (21 Dec 2026).
+     */
     fun paused() {
         val e = engine() ?: return
         if (item == null) return
         if (playing) e.pause()
         read(e)
         keep(force = true)
+        if (started) asleep = e.sleep()
+    }
+
+    /** Prism TV is on the screen again: a video let go of in [paused] is read again where it was, paused. */
+    fun shownAgain() {
+        if (!asleep) return
+        asleep = false
+        engine()?.wake()
     }
 
     companion object {

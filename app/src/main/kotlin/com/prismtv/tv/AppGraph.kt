@@ -746,6 +746,7 @@ class AppGraph(
                 show("Nothing to play on ${ch.name} right now.")
                 return@background
             }
+            live.remember(ch)
             startPlaying(item, list, 0, fallBack = true, from = Screen.LIVE)
         }
     }
