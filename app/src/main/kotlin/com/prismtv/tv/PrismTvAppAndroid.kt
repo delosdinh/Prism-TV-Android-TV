@@ -42,6 +42,17 @@ class PrismTvApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // debug builds say (in the log, tag StrictMode) whenever the main thread touches the disk or the network, and
+        // when a stream, a registration or the activity is left open: CI keeps those lines (strictmode.txt)
+        if (BuildConfig.DEBUG) {
+            android.os.StrictMode.setThreadPolicy(
+                android.os.StrictMode.ThreadPolicy.Builder().detectDiskReads().detectDiskWrites().detectNetwork().penaltyLog().build(),
+            )
+            android.os.StrictMode.setVmPolicy(
+                android.os.StrictMode.VmPolicy.Builder()
+                    .detectLeakedClosableObjects().detectLeakedRegistrationObjects().detectActivityLeaks().penaltyLog().build(),
+            )
+        }
         // a crash is written down (its kinds and places, never its messages) for the next start and the shared log
         val before = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
