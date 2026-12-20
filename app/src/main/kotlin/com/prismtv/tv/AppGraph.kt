@@ -1738,6 +1738,11 @@ class AppGraph(
         trouble = { e -> e?.let(platform::noteTrouble) },
     )
 
+    /** Debug builds: a keyboard over Home asking for a name (the side keyboard, or the compact card with kb_card). */
+    fun openSampleAsk() {
+        keyboard.open(com.prismtv.tv.keyboard.TextAsk("Name this row") {})
+    }
+
     /** Debug builds: the Music page with the made-up music ([page]: home, albums, album, nowplaying, lyrics, queue, saver, saver-photos, sources). */
     fun openSampleMusic(page: String) {
         sampleMusic = true
@@ -3193,6 +3198,7 @@ class AppGraph(
         keyboard.sound = ::cue
         // Settings › Keyboard: ABC puts every ask on the side keyboard (its word lists read as it first opens)
         keyboard.sideWanted = { (store[SIDE_KEYBOARD] != "qwerty").also { if (it) readWords() } }
+        keyboard.cardWanted = { store["kb_card"] == "true" }
         keyboard.corrections = { store[AUTO_CORRECT] != "false" }
         keyboard.predictions = { store[PREDICTIVE] != "false" }
         keyboard.online = { store[SUGGEST] != "false" }

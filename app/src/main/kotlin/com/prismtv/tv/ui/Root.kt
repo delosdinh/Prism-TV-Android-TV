@@ -192,7 +192,12 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         }
                         AnimatedVisibility(graph.keyboard.isOpen, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) {
                             // with ABC every ask is on the side keyboard, full screen as the skin's (its fade: 220 in, 200 out)
-                            if (graph.keyboard.sideOn) SideKeyboardScreen(graph.keyboard, home) else KeyboardOverlay(graph.keyboard)
+                            // (Compact keyboard outside Search: the same keys on the launcher's small card at the bottom)
+                            when {
+                                graph.keyboard.sideOn && graph.keyboard.card -> CompactKeyboard(graph.keyboard)
+                                graph.keyboard.sideOn -> SideKeyboardScreen(graph.keyboard, home)
+                                else -> KeyboardOverlay(graph.keyboard)
+                            }
                         }
                         Notice(graph.notice, noticeShown)
                         // the update: the normal pop-up, fading in and out as the menus do

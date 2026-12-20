@@ -377,6 +377,7 @@ class MainActivity : ComponentActivity() {
             // the Music hub with made-up music (debug builds: CI has no music sources); prism.page: home, albums,
             // album, nowplaying, lyrics, queue
             "music" -> if (BuildConfig.DEBUG) graph.openSampleMusic(extras.getString("prism.page") ?: "home")
+            "ask" -> if (BuildConfig.DEBUG) graph.openSampleAsk()
             // the Live TV page with made-up channels and programmes (debug builds: CI has no live TV sources)
             "live" -> if (BuildConfig.DEBUG) graph.openSampleLive()
             // the guide's Sport page with made-up games over the made-up channels (debug builds)

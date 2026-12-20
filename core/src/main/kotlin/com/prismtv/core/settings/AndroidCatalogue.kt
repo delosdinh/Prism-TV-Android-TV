@@ -53,13 +53,11 @@ object AndroidCatalogue {
     private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot", "photos_kodi")
 
     /**
-     * Settings left out for now: the compact keyboard is Kodi's own keyboard. (Google's suggestions came 17 Dec 2026:
-     * the side keyboard's chips, [com.prismtv.core.keyboard.Suggest].) (YouTube suggestions came back 15 Dec 2026:
-     * the app asks YouTube Music itself, [com.prismtv.core.music.YouTubeUpNext].)
+     * Settings left out for now: none. (The compact keyboard came 20 Dec 2026: ui/CompactKeyboard. Google's
+     * suggestions 17 Dec 2026: the side keyboard's chips, [com.prismtv.core.keyboard.Suggest]. YouTube suggestions came
+     * back 15 Dec 2026: the app asks YouTube Music itself, [com.prismtv.core.music.YouTubeUpNext].)
      */
-    private val LATER_SETTINGS = setOf(
-        "kb_card",
-    )
+    private val LATER_SETTINGS = emptySet<String>()
 
     /**
      * The TMDb key, as the add-on keeps it (the token or the short key). Each person adds their own (Trung, 9 Dec

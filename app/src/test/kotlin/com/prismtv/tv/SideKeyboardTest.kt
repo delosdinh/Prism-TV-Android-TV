@@ -94,4 +94,24 @@ class SideKeyboardTest {
         kb.side.typeKeys("abc")
         assertTrue(asked.isEmpty())
     }
+
+    @Test
+    fun `Compact keyboard outside Search - every ask but a search on the card, only with ABC`() {
+        kb.cardWanted = { true }
+        kb.open(TextAsk("Row name") {})
+        assertTrue(kb.sideOn && kb.card)
+        kb.open(TextAsk("Jellyfin password (not kept)", secret = true) {})
+        assertTrue(kb.card)
+        kb.open(TextAsk("Search Music") {})
+        assertTrue(kb.sideOn && !kb.card)
+        // switched off, or Android's keyboard (no side keyboard): never the card
+        kb.cardWanted = { false }
+        kb.open(TextAsk("Row name") {})
+        assertTrue(!kb.card)
+        kb.cardWanted = { true }
+        kb.sideWanted = { false }
+        kb.open(TextAsk("Row name") {})
+        assertTrue(!kb.card)
+        kb.sideWanted = { true }
+    }
 }

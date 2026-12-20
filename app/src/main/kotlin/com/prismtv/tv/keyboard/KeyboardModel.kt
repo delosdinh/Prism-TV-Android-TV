@@ -100,8 +100,18 @@ class KeyboardModel(
         search = { handOver(side.text) },
     )
 
+    /**
+     * Settings › Keyboard › Compact keyboard outside Search (kb_card, ABC only): every ask but a search on the
+     * launcher's compact ABC card at the bottom centre instead of down the side (the Kodi skin's PTKbCard).
+     */
+    var cardWanted: () -> Boolean = { false }
+
     /** This ask is on the side keyboard. */
     var sideOn by mutableStateOf(false)
+        private set
+
+    /** This ask's side keyboard is drawn as the compact card ([cardWanted]): the same keys, chips and text. */
+    var card by mutableStateOf(false)
         private set
 
     val isSide: Boolean get() = ask != null && sideOn
@@ -142,6 +152,7 @@ class KeyboardModel(
         if (sideOn && side.listening) dictate(false)
         ask = a
         sideOn = sideWanted()
+        card = sideOn && a.words != Words.SEARCH && cardWanted()
         if (sideOn) {
             val w = a.words
             side.open(

@@ -616,6 +616,14 @@ again --es prism.keys right,up,ok
 again --es prism.type "'the weeknd blin'"
 sleep 1
 shot "music-search-typed-light"
+# Compact keyboard outside Search (kb_card, the Kodi skin's PTKbCard): a name asked over Home on the launcher's small
+# ABC card at the bottom centre, then typed
+fresh --es prism.set.appearance dark --es prism.set.kb_card true --es prism.action ask
+sleep 2
+shot "keyboard-card"
+again --es prism.type "'living ro'"
+sleep 1
+shot "keyboard-card-typed"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page albums
 sleep 2.5
 shot "music-albums"
