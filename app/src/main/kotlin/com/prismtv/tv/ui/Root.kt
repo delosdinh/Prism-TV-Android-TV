@@ -318,6 +318,7 @@ private fun Notice(text: String?, shown: Boolean, overFilm: Boolean = false) {
 private fun UpdatePopup(offer: UpdateOffer, at: Int) {
     // Android closes an app that updates itself: the launcher shows until Prism TV is opened again
     val closes = "Prism TV closes while it installs. Open it again from Home."
-    val note = if (offer.notes.isBlank()) closes else offer.notes.trim() + "\n" + closes
-    SheetPanel("Prism TV ${offer.versionName} is ready", note, UpdateOffer.WORDS, at, noteLines = 6)
+    val notes = offer.shortNotes()
+    val note = if (notes.isBlank()) closes else notes + "\n" + closes
+    SheetPanel("Prism TV ${offer.versionName} is ready", note, UpdateOffer.WORDS, at, noteLines = 9)
 }

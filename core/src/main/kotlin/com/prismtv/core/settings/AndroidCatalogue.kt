@@ -485,7 +485,7 @@ object AndroidCatalogue {
 
     val WEATHER_UNIT_ROW = Row.Pick(
         WeatherWords.UNIT, "Temperature",
-        "How temperatures show on the bar and in the Control Centre. Automatic: Fahrenheit where it is the everyday unit (the United States and a few others), Celsius everywhere else.",
+        "How temperatures show on the bar and in the Control Centre. Automatic: the unit of the weather’s place, Fahrenheit in the United States and a few others, Celsius everywhere else.",
         "auto", listOf(Choice("auto", "Automatic"), Choice("c", "Celsius"), Choice("f", "Fahrenheit")),
         Visible.All(listOf(Cond(WeatherWords.PLACE, WeatherWords.OFF, negate = true))), true,
     )
@@ -574,6 +574,7 @@ object AndroidCatalogue {
         ANDROID_ROWS.values.forEach { put(it.id, it.defaultText) }
         put(TEXT_SIZE.id, TEXT_SIZE.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
+        put(UPDATE_PREVIEWS, UPDATE_PREVIEWS_ROW.defaultText)
         put(WeatherWords.PLACE, "")
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW.default)
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
@@ -597,6 +598,7 @@ object AndroidCatalogue {
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
+        put(UPDATE_PREVIEWS, UPDATE_PREVIEWS_ROW)
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
         PLAYER_ROWS.forEach { put(it.id, it) }
         put(BACK_BROWSE, BACK_ROW)
@@ -611,6 +613,7 @@ object AndroidCatalogue {
         WeatherWords.UNIT to Glyph("thermostat", 0x5AB8FF, 0x2B7BE4),
         "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x3D9BFF, 0x0A5FE0),
         UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
+        UPDATE_PREVIEWS to Glyph("bug_report", 0xFF9F0A, 0xE06A00),
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),

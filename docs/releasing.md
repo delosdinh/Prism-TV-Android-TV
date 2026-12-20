@@ -22,7 +22,8 @@ The stable release carries no debug APK.
 
 1. The work is on its branch, CI is clean (debug-crash.txt and release-smoke.txt on every emulator), and the
    build has been tried on the Shield and the AM9 Pro.
-2. A pull request into `main`; Trung merges it.
+2. `WHATS-NEW.txt` says what's new for friends, one short plain line per change (Software update shows the first
+   few). A pull request into `main`; Trung merges it.
 3. CI on `main` builds `VERSION`, publishes it to `stable` and to its own `v<VERSION>` release.
 4. Straight after, raise `VERSION` on the working branch (`1.0.0` → `1.0.1` for fixes, `1.1.0` for new things),
    so previews are named after the next version. CI refuses to publish a version name that is already out.

@@ -227,9 +227,36 @@ private object NoWeb : Http {
 
 /** A newer version, waiting for a yes. */
 data class UpdateOffer(val versionName: String, val notes: String, val versionCode: Int = 0) {
+    /**
+     * What's new as the pop-up shows it: whole changes ("; " between them in update.json), each on its own line, as
+     * many as fit in about [budget] letters, the first one shortened at a word if it alone is longer. On his AM9 Pro
+     * (21 Dec 2026) six long changes ran past the pop-up's lines and cut off mid-word.
+     */
+    fun shortNotes(budget: Int = NOTES_BUDGET): String {
+        val items = notes.split("; ", "\n").map { it.trim().removeSuffix(";").trim() }.filter { it.isNotEmpty() }
+        val kept = mutableListOf<String>()
+        var used = 0
+        for (item in items) {
+            val line = if (kept.isEmpty() && item.length > budget) shorten(item, budget) else item
+            if (kept.isNotEmpty() && used + line.length > budget) break
+            kept += line
+            used += line.length
+        }
+        return kept.joinToString("\n")
+    }
+
+    private fun shorten(text: String, max: Int): String {
+        val cut = text.take(max - 1)
+        val atWord = cut.lastIndexOf(' ').takeIf { it > max / 2 } ?: cut.length
+        return cut.take(atWord).trimEnd(' ', ',', ';', ':') + "…"
+    }
+
     companion object {
         /** The pop-up's buttons, in order (Back is the second). */
         val WORDS = listOf("Install now", "Not now")
+
+        /** About four of the pop-up's lines of notes (318 dp wide, 12 sp). */
+        const val NOTES_BUDGET = 190
     }
 }
 
@@ -2879,8 +2906,12 @@ class AppGraph(
             else -> weatherFound
         }
 
-    /** Temperatures in Fahrenheit (Settings › System › Temperature; Automatic: the box's country). */
-    val fahrenheit: Boolean get() = com.prismtv.core.weather.WeatherWords.fahrenheit(store[com.prismtv.core.weather.WeatherWords.UNIT])
+    /** Temperatures in Fahrenheit (Settings › System › Temperature; Automatic: the weather place's country, else the box's). */
+    val fahrenheit: Boolean
+        get() = com.prismtv.core.weather.WeatherWords.fahrenheit(
+            store[com.prismtv.core.weather.WeatherWords.UNIT],
+            weatherNow?.country?.takeIf { it.isNotEmpty() } ?: java.util.Locale.getDefault().country,
+        )
 
     /**
      * The weather asked for again every half hour while Prism TV is open (the launcher's), at once when the place

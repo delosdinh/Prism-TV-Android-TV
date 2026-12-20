@@ -67,6 +67,19 @@ class WeatherTest {
     }
 
     @Test
+    fun automaticTemperaturesFollowThePlacesCountryNotOnlyTheBoxs() {
+        // his AM9 Pro (set to the United States) showed 67° beside the launcher's 19° (21 Dec 2026)
+        val found = WeatherWords.places("""{"results":[{"name":"Springfield","latitude":-27.6,"longitude":152.9,"country":"Australia","country_code":"AU"}]}""")
+        assertEquals("AU", found.single().country)
+        assertEquals(found.single(), WeatherPlace.of(found.single().stored))
+        val here = WeatherWords.located("""{"city":"Springfield","latitude":-27.6,"longitude":152.9,"country_code":"au"}""")
+        assertEquals("AU", here?.country)
+        // a place kept before countries were kept still reads, with none
+        assertEquals("", WeatherPlace.of("""{"name":"Springfield","lat":1.0,"lon":2.0,"area":""}""")?.country)
+        assertFalse(WeatherWords.fahrenheit("", here!!.country))
+    }
+
+    @Test
     fun theSourceKeepsTheForecastHalfAnHourAndFindsTheConnectionsPlaceOnceADay() {
         var now = 1_000_000L
         val http = Asked { url ->
