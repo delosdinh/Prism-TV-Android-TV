@@ -33,7 +33,8 @@ fun GlassOver(
     over: @Composable () -> Unit,
 ) {
     val behind = rememberBackdrop(LocalLook.current.blurLevel)
-    remember(behind) { behind.hasPicture = true }
+    // once per backdrop (returning it: remember is for values, lint RememberReturnType)
+    remember(behind) { behind.apply { hasPicture = true } }
     SideEffect { behind.overVideo = overVideo }
     val frame = remember { mutableLongStateOf(0L) }
     LaunchedEffect(open) {

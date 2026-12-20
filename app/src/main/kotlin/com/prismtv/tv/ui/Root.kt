@@ -69,7 +69,8 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
             // the whole Home screen, for the launcher's Settings background (Settings › System › Design choices)
             val sceneWanted = look.choices.launcher(com.prismtv.core.looks.DesignChoice.SETTINGS_BACKDROP)
             val scene = rememberBackdrop(look.settingsBackground.blurLevel ?: look.blurLevel, launcher = true)
-            remember(scene) { scene.hasPicture = true }
+            // once per backdrop (returning it: remember is for values, lint RememberReturnType)
+            remember(scene) { scene.apply { hasPicture = true } }
             var noticeShown by remember { mutableStateOf(false) }
             LaunchedEffect(graph.noticeTick) {
                 if (graph.notice == null) return@LaunchedEffect
