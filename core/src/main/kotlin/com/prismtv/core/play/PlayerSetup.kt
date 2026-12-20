@@ -478,6 +478,9 @@ enum class DiskCache(val stored: String, val title: String, val megabytes: Int) 
  */
 data class PlayerSetup(
     val dv: DvRoute = DvRoute.DOLBY_FIRST,
+    /** Settings › Playback › Dolby Vision, and what the box and TV say: Stream info and the log tell why from them. */
+    val dvMode: DvMode = DvMode.AUTO,
+    val dvCaps: BoxCaps = BoxCaps(),
     /** Profile 7 goes to the decoder as 8.1 ([DvPlan.convert7]). */
     val convert7: Boolean = false,
     /** HDR10+ goes to the decoder as Dolby Vision 8.1 ([DvPlan.hdr10pToDv]; narrowed to the source playing). */
@@ -553,6 +556,8 @@ data class PlayerSetup(
             }
             return PlayerSetup(
                 dv = DvPlan.route(DvMode.of(values(DvMode.ID)), caps),
+                dvMode = DvMode.of(values(DvMode.ID)),
+                dvCaps = BoxCaps(dvProfiles = caps.dvProfiles, tvHdr = caps.tvHdr),
                 convert7 = DvPlan.convert7(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_7) != "false"),
                 hdr10pToDv = DvPlan.hdr10pToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10P_TO_DV) != "false"),
                 keepMapping = values(DvPlan.KEEP_MAPPING) == "true",

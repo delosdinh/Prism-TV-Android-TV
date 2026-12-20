@@ -49,12 +49,21 @@ object BoxCapsReader {
         }
     }.toSet()
 
-    /** HDR kinds the TV shows; null when Android reports none at all (some boxes say nothing, whatever the TV). */
+    /**
+     * HDR kinds the TV shows; null when Android reports none at all (some boxes say nothing, whatever the TV). From
+     * Android 14 the display's mode says it too (the older list is deprecated there): both are read.
+     */
     @Suppress("DEPRECATION")
     private fun tvHdr(display: Display): Set<BoxCaps.Hdr>? {
-        val types = runCatching { display.hdrCapabilities?.supportedHdrTypes }.getOrNull() ?: return null
+        val old = runCatching { display.hdrCapabilities?.supportedHdrTypes?.toList() }.getOrNull().orEmpty()
+        val mode = if (android.os.Build.VERSION.SDK_INT >= 34) {
+            runCatching { display.mode.supportedHdrTypes.toList() }.getOrNull().orEmpty()
+        } else {
+            emptyList()
+        }
+        val types = (old + mode).distinct()
         if (types.isEmpty()) return null
-        return types.toList().mapNotNull {
+        return types.mapNotNull {
             when (it) {
                 Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> BoxCaps.Hdr.DOLBY_VISION
                 Display.HdrCapabilities.HDR_TYPE_HDR10 -> BoxCaps.Hdr.HDR10

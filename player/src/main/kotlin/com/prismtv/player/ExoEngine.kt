@@ -34,10 +34,12 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
 import android.os.Handler
+import android.util.Log
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
@@ -67,6 +69,7 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.Downmix
+import com.prismtv.core.play.DvDecoders
 import com.prismtv.core.play.DvRoute
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
@@ -85,10 +88,12 @@ private const val AGENT = "PrismTV-Android"
  * receiver or TV as they are when the HDMI end takes them (ExoPlayer's audio sink asks the box); a video's own frame
  * rate is asked of the TV when the switch is seamless. The stream's headers (an add-on's) go with every request.
  *
- * Dolby Vision: the box's Dolby Vision decoder plays it when it has one for the video's profile (and Media3 already
- * plays profile 8's HDR10 picture when the TV cannot show Dolby Vision). Where the box has no decoder for the
- * profile, profiles 7 (UHD Blu-ray remuxes) and 8 play their HDR10 base layer on the box's HEVC decoder, as Kodi does
- * on the Shield. Profile 5 has no HDR10 picture inside: it always goes to a Dolby Vision decoder; on a box with none
+ * Dolby Vision: the box's Dolby Vision decoder plays it when it has one for the video's profile, unless Settings ›
+ * Playback › Dolby Vision (Auto with a TV that Android says can't show it, or HDR10 picture) wants the picture
+ * underneath. Prism TV orders the decoders itself ([DvDecoders]): Media3 alone drops the Dolby Vision decoder whenever
+ * Android doesn't list Dolby Vision for the TV. Where the box has no decoder for the profile, profiles 7 (UHD Blu-ray
+ * remuxes) and 8 play their HDR10 base layer on the box's HEVC decoder, as Kodi does on the Shield, and AV1's profile
+ * 10 its picture on the AV1 decoder. Profile 5 has no HDR10 picture inside: it always goes to a Dolby Vision decoder; on a box with none
  * the colours would be wrong (green and purple), so it is refused in plain words.
  *
  * Settings › Playback ([PlayerSetup], read again for every video): Dolby Vision's way (the HDR10 picture first when the
@@ -151,6 +156,8 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
      * The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8); the HEVC
      * ones first when the HDR10 picture is wanted (Settings › Playback › Dolby Vision, or Auto with a TV that says it
      * can't show Dolby Vision). Profile 5 then lands on HEVC and is moved to the Dolby Vision decoder (checkDolbyVision).
+     * This list only says whether a video can play at all; the decoders it is tried on come from the video renderer
+     * ([DoviVideoRenderer.getDecoderInfos]), which knows the video's own codec.
      */
     private val selector = MediaCodecSelector { mime, secure, tunnel ->
         val own = MediaCodecUtil.getDecoderInfos(mime, secure, tunnel)
@@ -205,7 +212,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             .build()
         val renderers = Renderers(
             context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, now = { current }, converted = { converted = it },
-            soundTold = { soundConverted = it }, toneMapping = { toneMapped = it },
+            soundTold = { soundConverted = it }, toneMapping = { toneMapped = it }, dolbyOnly = { dolbyOnly },
         )
             .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
@@ -276,8 +283,13 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         private val soundTold: (String) -> Unit,
         /** HDR to SDR has the video (true) or not. */
         private val toneMapping: (Boolean) -> Unit,
+        /** Profile 5 is being played again on the Dolby Vision decoders alone ([checkDolbyVision]). */
+        private val dolbyOnly: () -> Boolean,
     ) : DefaultRenderersFactory(context) {
-        /** Media3's video renderer, as one that can play Dolby Vision profile 7 as 8.1 ([DoviVideoRenderer]). */
+        /**
+         * Media3's video renderer, as Prism TV's ([DoviVideoRenderer]): its own order of decoders for Dolby Vision, and
+         * profile 7 as 8.1 and the other conversions where the box has the library.
+         */
         override fun buildVideoRenderers(
             context: Context,
             extensionRendererMode: Int,
@@ -299,12 +311,12 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
                     ),
                 )
             }
-            if (!Dovi.ready) return
             val at = out.indexOfFirst { it.javaClass == MediaCodecVideoRenderer::class.java }
             if (at < 0) return
             out[at] = DoviVideoRenderer(
                 context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
                 eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, convert7, hdr10pToDv, now, converted,
+                dolbyOnly,
             )
         }
 
@@ -356,7 +368,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
      * (libdovi, [Dovi]). Anything that can't be converted goes in as it was.
      */
     private class DoviVideoRenderer(
-        context: Context,
+        private val ctx: Context,
         adapters: MediaCodecAdapter.Factory,
         selector: MediaCodecSelector,
         joiningMs: Long,
@@ -369,7 +381,8 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         private val hdr10pToDv: () -> Boolean,
         private val now: () -> PlayerSetup,
         private val converted: (Converted) -> Unit,
-    ) : MediaCodecVideoRenderer(context, adapters, selector, joiningMs, fallback, handler, listener, maxDropped) {
+        private val dolbyOnly: () -> Boolean,
+    ) : MediaCodecVideoRenderer(ctx, adapters, selector, joiningMs, fallback, handler, listener, maxDropped) {
         private var rewriting = Converted.NONE
 
         /** HDR10+ is taken out of each access unit, after any conversion (Settings › Playback › Strip HDR10+). */
@@ -430,6 +443,31 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int =
             super.supportsFormat(mediaCodecSelector, as81(format) ?: as85(format) ?: format)
 
+        /**
+         * The decoders a video is tried on. Dolby Vision in Prism TV's own order ([DvDecoders.order]): Media3's leaves
+         * the Dolby Vision decoder out whenever Android doesn't list Dolby Vision for the TV (some boxes list nothing),
+         * whatever Settings › Playback › Dolby Vision says, and the picture underneath goes to its own codec's
+         * decoders (AV1's for profile 10, not HEVC's).
+         */
+        override fun getDecoderInfos(mediaCodecSelector: MediaCodecSelector, format: Format, requiresSecureDecoder: Boolean): List<MediaCodecInfo> {
+            val media3 = super.getDecoderInfos(mediaCodecSelector, format, requiresSecureDecoder)
+            if (format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION) return media3
+            val baseMime = DvDecoders.baseMime(format.codecs) ?: return media3
+            return runCatching {
+                val tunnel = runCatching { getConfiguration().tunneling }.getOrDefault(false)
+                val dolby = MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, requiresSecureDecoder, tunnel)
+                val (taking, other) = dolby.partition { it.isFormatFunctionallySupported(ctx, format) }
+                val base = MediaCodecUtil.getDecoderInfosSortedByFormatSupport(
+                    ctx, MediaCodecUtil.getDecoderInfos(baseMime, requiresSecureDecoder, tunnel), format,
+                )
+                val colour = format.colorInfo
+                val pqFull = colour != null && colour.colorTransfer == C.COLOR_TRANSFER_ST2084 && colour.colorRange == C.COLOR_RANGE_FULL
+                DvDecoders.order(now().dv, DvDecoders.hasOwnPicture(format.codecs, pqFull), dolbyOnly(), taking, base, other)
+                    .distinctBy { it.name }
+                    .ifEmpty { media3 }
+            }.getOrDefault(media3)
+        }
+
         override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
             val f = formatHolder.format
             val p7 = f?.let(::as81)
@@ -462,7 +500,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
 
         override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
             super.onQueueInputBuffer(buffer)
-            if ((rewriting == Converted.NONE && !strip) || buffer.isEncrypted) return
+            if (!Dovi.ready || (rewriting == Converted.NONE && !strip) || buffer.isEncrypted) return
             val data = buffer.data ?: return
             if (!data.isDirect || !data.hasRemaining()) return
             val at = data.position()
@@ -527,6 +565,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
 
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 decoder = decoderName
+                tellDolbyVision()
                 checkDolbyVision()
             }
 
@@ -840,6 +879,17 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private fun dvDecoded(): Boolean? = if (decoder.isEmpty()) null else decoder in dolbyDecoders
 
     /**
+     * One line in the log for a Dolby Vision video: what it is, what Android says of the TV and the box, the decoder it
+     * went to and, when that is the picture underneath, why (his masked log answers "why did it play as HDR10?").
+     */
+    private fun tellDolbyVision() {
+        val f = videoFormat ?: return
+        if (f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION || decoder.isEmpty()) return
+        val line = DvDecoders.logLine(f.codecs, current.dvMode, current.dvCaps, decoder, dvDecoded() == true, dvProfile(f))
+        Log.i("PrismTV", if (converted == Converted.NONE) line else "$line · converted: ${converted.name.lowercase()}")
+    }
+
+    /**
      * Profile 5 on a decoder that is not Dolby Vision's: played again on the box's Dolby Vision decoder when it has
      * one, else stopped before its wrong colours show.
      */
@@ -1045,7 +1095,10 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
                 }
                 when {
                     converted == Converted.DV_AS_HDR10_PLUS -> "$name, played as HDR10+ made from it"
-                    dvDecoded() == false -> "$name, played as HDR10"
+                    dvDecoded() == false -> {
+                        val picture = if (f.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG) "HLG" else "HDR10"
+                        "$name, played as $picture (" + DvDecoders.whyHdr10(dv, current.dvMode, current.dvCaps) + ")"
+                    }
                     else -> name
                 }
             }
