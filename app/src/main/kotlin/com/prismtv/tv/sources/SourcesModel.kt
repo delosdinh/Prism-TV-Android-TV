@@ -90,6 +90,11 @@ class SourcesModel(
     /** Sort by (setting source_sort): its value, and a change of it. */
     private val sort: () -> String = { "recommended" },
     private val setSort: (String) -> Unit = {},
+    /**
+     * A title's IMDb id when Play came before its page had one (its details not in yet, or a row's card): the
+     * details asked (network); empty when there is none.
+     */
+    private val imdbOf: suspend (Title) -> String = { "" },
 ) {
     var item by mutableStateOf<PlayItem?>(null)
         private set
@@ -165,13 +170,31 @@ class SourcesModel(
         all = emptyList()
         tabs = listOf("all" to "All")
         empty = ""
-        if (p.title.imdb.isEmpty()) {
-            empty = "This title has no IMDb ID, so the add-ons can’t be asked for it."
+        val canLookUp = p.title.imdb.isEmpty() && p.title.tmdb > 0
+        if (p.title.imdb.isEmpty() && !canLookUp) {
+            empty = NO_IMDB
             return
         }
         searching = true
         val ask = ++asked
         worker.launch {
+            val p = if (!canLookUp) p else {
+                // Play pressed before the page's details were in (seen on his boxes): their IMDb id asked first
+                val id = try {
+                    imdbOf(p.title)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    ""
+                }
+                if (ask != asked) return@launch
+                if (id.isEmpty()) {
+                    searching = false
+                    empty = NO_IMDB
+                    return@launch
+                }
+                p.copy(title = p.title.copy(imdb = id)).also { item = it }
+            }
             val found = io {
                 val l = links()
                 if (l.isEmpty()) null else find(l, p)
@@ -325,6 +348,8 @@ class SourcesModel(
     }
 
     companion object {
+        const val NO_IMDB = "This title has no IMDb ID, so the add-ons can’t be asked for it."
+
         /** Rows on the screen at once (57 dp each from 100 dp down). */
         const val ROWS = 7
 

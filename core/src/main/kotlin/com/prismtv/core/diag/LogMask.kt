@@ -1,5 +1,6 @@
 package com.prismtv.core.diag
 
+import com.prismtv.core.browse.TmdbTrouble
 import com.prismtv.core.net.parseJson
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -89,7 +90,31 @@ object LogMask {
 object Diagnostics {
     data class Tracker(val name: String, val on: Boolean, val main: Boolean, val send: Boolean)
 
-    fun lines(tmdb: String, trackers: List<Tracker>, links: List<String>, named: (String) -> String?): List<String> {
+    /**
+     * TMDb's line: [check] is the key's check ([com.prismtv.core.browse.Tmdb.check], null = it works); null when
+     * there is no web at all. (Before 21 Dec 2026 a working key read "no answer (network)": its null was taken
+     * for no answer.)
+     */
+    fun tmdbState(check: (() -> TmdbTrouble?)?): String {
+        if (check == null) return "no answer (network)"
+        val trouble = try {
+            check()
+        } catch (e: Exception) {
+            TmdbTrouble.OFFLINE
+        }
+        return when (trouble) {
+            null -> "OK"
+            TmdbTrouble.KEY_REFUSED -> "key refused"
+            TmdbTrouble.NO_KEY -> "no key yet"
+            TmdbTrouble.OFFLINE -> "no answer (network)"
+        }
+    }
+
+    /**
+     * [links] are the add-on links typed in (each asked for its name); [fromAccounts] how many add-ons the signed-in
+     * accounts bring (Nuvio, Stremio), shown when there are any: "Add-on links: 0" alone read as no add-ons at all.
+     */
+    fun lines(tmdb: String, trackers: List<Tracker>, links: List<String>, fromAccounts: Int = 0, named: (String) -> String?): List<String> {
         val out = arrayListOf("TMDb: $tmdb")
         for (t in trackers) {
             val role = when {
@@ -99,6 +124,7 @@ object Diagnostics {
             }
             out += "${t.name}: ${if (t.on) "connected" else "not set up"} ($role)"
         }
+        if (fromAccounts > 0) out += "Add-ons from accounts: $fromAccounts"
         out += "Add-on links: ${links.size}"
         for (link in links) {
             val name = runCatching { named(link) }.getOrNull()

@@ -1316,7 +1316,9 @@ class AppGraph(
         override fun guide() = liveTv.guide()
 
         override fun check(id: String) = accountsData.check(id) {
-            when (tmdb?.check() ?: TmdbTrouble.OFFLINE) {
+            // check()'s null is the key working (a "?: OFFLINE" after it read every working key as no answer)
+            val t = tmdb
+            when (if (t == null) TmdbTrouble.OFFLINE else t.check()) {
                 null -> com.prismtv.core.accounts.Check(true, "Working")
                 TmdbTrouble.KEY_REFUSED -> com.prismtv.core.accounts.Check(false, "Key refused")
                 TmdbTrouble.NO_KEY -> com.prismtv.core.accounts.Check(false, "No key yet")
@@ -2370,6 +2372,7 @@ class AppGraph(
         order = ::orderSources,
         sort = { store["source_sort"].ifEmpty { "recommended" } },
         setSort = { store["source_sort"] = it },
+        imdbOf = { t -> feed().details(t)?.imdb.orEmpty() },
     )
 
     /** Where Back from the source list goes: the title's page, or Home (a Continue Watching card). */
@@ -3530,15 +3533,11 @@ class AppGraph(
         show("Checking…")
         background {
             val lines = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val tmdbState = when (runCatching { tmdb?.check() ?: TmdbTrouble.OFFLINE }.getOrDefault(TmdbTrouble.OFFLINE)) {
-                    null -> "OK"
-                    TmdbTrouble.KEY_REFUSED -> "key refused"
-                    TmdbTrouble.NO_KEY -> "no key yet"
-                    TmdbTrouble.OFFLINE -> "no answer (network)"
-                }
+                val tmdbState = com.prismtv.core.diag.Diagnostics.tmdbState(tmdb?.let { t -> { t.check() } })
                 val trackers = accountsData.sync.rows().map { com.prismtv.core.diag.Diagnostics.Tracker(it.name, it.on, it.main, it.send) }
                 val links = com.prismtv.core.sources.AddonLinks.typed(store[com.prismtv.core.sources.AddonLinks.TYPED])
-                com.prismtv.core.diag.Diagnostics.lines(tmdbState, trackers, links) { link ->
+                val fromAccounts = runCatching { addonLinks.fromAccounts().size }.getOrDefault(0)
+                com.prismtv.core.diag.Diagnostics.lines(tmdbState, trackers, links, fromAccounts) { link ->
                     com.prismtv.core.stremio.Addon.load(accountsData.http, link)?.name
                 }
             }
