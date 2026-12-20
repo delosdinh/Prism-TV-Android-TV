@@ -152,6 +152,22 @@ jobs:
           echo "cache ${{ steps.mpv-cache.outputs.cache-hit }} build ${{ steps.mpv.outcome }} glue ${{ steps.mpv-glue.outcome }}" > mpv-out/outcome.txt
           bash scripts/publish-ci-results.sh mpv-out "build/${GITHUB_REF_NAME}/mpv" || true
 
+      # A stable version must carry every native library: on main a failed one fails the build, so nothing is
+      # published; on other branches the APKs still go out without it (the app works with less), with a warning.
+      - name: Native libraries
+        run: |
+          MISSING=""
+          [ "${{ steps.dovi.outcome }}" = "failure" ] && MISSING="$MISSING dovi"
+          [ "${{ steps.ac3.outcome }}" = "failure" ] && MISSING="$MISSING ac3"
+          [ "${{ steps.mpv.outcome }}" = "failure" ] && MISSING="$MISSING mpv"
+          [ "${{ steps.mpv-glue.outcome }}" = "failure" ] && MISSING="$MISSING mpv-glue"
+          if [ -z "$MISSING" ]; then echo "Every native library was built."; exit 0; fi
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            echo "::error::Not built:$MISSING. A stable version must have them all."
+            exit 1
+          fi
+          echo "::warning::Not built:$MISSING. These APKs work without them, with less."
+
       - name: Build debug APKs
         run: |
           set -o pipefail
