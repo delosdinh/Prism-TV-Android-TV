@@ -393,7 +393,7 @@ class MpvPlayer(
         if (decoderTold || width <= 0) return
         decoderTold = true
         val hw = link.getProperty(h, "hwdec-current").orEmpty()
-        val codec = link.getProperty(h, "video-codec-name").orEmpty()
+        val codec = link.getProperty(h, "video-format").orEmpty()
         log("mpv video decoder: " + (if (hw.isBlank() || hw == "no") "software" else hw) + (if (codec.isNotBlank()) " ($codec)" else ""))
     }
 

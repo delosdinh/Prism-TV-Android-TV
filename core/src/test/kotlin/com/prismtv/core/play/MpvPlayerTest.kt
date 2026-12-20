@@ -115,7 +115,7 @@ class MpvPlayerTest {
         link.events.put(arrayOf("2", "v", "vd", "Trying hardware decoding via h264-mediacodec."))
         link.events.put(arrayOf("2", "v", "vo/gpu/aimagereader", "Loaded from https://example.com/x"))
         link.props["hwdec-current"] = "no"
-        link.props["video-codec-name"] = "h264"
+        link.props["video-format"] = "h264"
         link.events.put(arrayOf("22", "width", "1280"))
         link.events.put(arrayOf("21"))
         link.events.put(arrayOf("21"))
