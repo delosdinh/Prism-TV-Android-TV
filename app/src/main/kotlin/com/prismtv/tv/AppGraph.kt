@@ -3536,7 +3536,8 @@ class AppGraph(
                 val tmdbState = com.prismtv.core.diag.Diagnostics.tmdbState(tmdb?.let { t -> { t.check() } })
                 val trackers = accountsData.sync.rows().map { com.prismtv.core.diag.Diagnostics.Tracker(it.name, it.on, it.main, it.send) }
                 val links = com.prismtv.core.sources.AddonLinks.typed(store[com.prismtv.core.sources.AddonLinks.TYPED])
-                val fromAccounts = runCatching { addonLinks.fromAccounts().size }.getOrDefault(0)
+                // each add-on once, as Add-ons to search for sources lists them (one in Nuvio and Stremio counted twice: 11 for 9)
+                val fromAccounts = runCatching { addonLinks.fromAccountsOnce().size }.getOrDefault(0)
                 com.prismtv.core.diag.Diagnostics.lines(tmdbState, trackers, links, fromAccounts) { link ->
                     com.prismtv.core.stremio.Addon.load(accountsData.http, link)?.name
                 }

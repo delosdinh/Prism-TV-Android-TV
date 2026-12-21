@@ -134,6 +134,8 @@ class SourcesTest {
         val keep = Keep({ kept[it] ?: "" }, { k, v -> kept[k] = v })
         val links = AddonLinks(Accounts(Web { _, _, _ -> HttpAnswer(404, "") }, keep))
         assertEquals(listOf("https://a.example/manifest.json"), links.forStreams())
+        // no account signed in: nothing from accounts, whatever is typed
+        assertEquals(emptyList<Pair<String, String>>(), links.fromAccountsOnce())
     }
 
     @Test

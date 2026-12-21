@@ -53,6 +53,12 @@ class AddonLinks(private val accounts: Accounts, private val clock: () -> Long =
     }
 
     /**
+     * The accounts' add-ons that the typed links don't already have, each once (Diagnostics; the same ones that
+     * "Add-ons to search for sources" lists after the typed links). An add-on in both Nuvio and Stremio counts once.
+     */
+    fun fromAccountsOnce(): List<Pair<String, String>> = listed().drop(typed(accounts.keep[TYPED]).size)
+
+    /**
      * Every add-on in use, switched off for sources or not, as (link, where it comes from: [TYPED_SOURCE], "Nuvio" or
      * "Stremio"), for Home rows from add-ons (the add-on's addon_rows uses every add-on). Network the first time in 30
      * minutes.
