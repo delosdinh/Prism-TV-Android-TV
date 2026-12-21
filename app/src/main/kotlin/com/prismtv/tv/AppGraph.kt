@@ -1902,7 +1902,7 @@ class AppGraph(
 
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
     fun canHold(): Boolean = !startingUp && offer == null && !pop.isOpen && (keyboard.isSide ||
-        !keyboard.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) ||
+        !keyboard.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) || (screen == Screen.NOW_PLAYING && music.nowPlaying.canHold) ||
             (screen == Screen.SEARCH && search.sideMode && !search.inResults)))
 
     /**
@@ -1922,6 +1922,10 @@ class AppGraph(
         }
         if (screen == Screen.ALBUM && music.album.canHold) {
             music.album.hold()
+            return true
+        }
+        if (screen == Screen.NOW_PLAYING && music.nowPlaying.canHold) {
+            music.nowPlaying.hold()
             return true
         }
         if (screen == Screen.SEARCH && search.hold()) return true

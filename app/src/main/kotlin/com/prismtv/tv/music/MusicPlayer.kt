@@ -10,17 +10,21 @@ import com.prismtv.core.music.MusicItem
 import com.prismtv.core.music.MusicQueue
 import com.prismtv.core.music.MusicStream
 import com.prismtv.core.music.MusicWords
+import com.prismtv.core.music.UpNextMix
 
 /**
  * The music that plays (music.play and Kodi's music queue in the add-on): the queue, the song's stream asked for as
  * it starts (the next one's got ready while this one plays, so Next is quick), the box's audio player, Recently
- * Played, and Up Next's autoplay (more songs like the last one before the queue runs out).
+ * Played, and Up Next's autoplay, which keeps Up Next filled (Trung, 21 Dec 2026): with [REFILL_AT] songs or fewer to
+ * come, songs like the one playing are added, the person's own mixed in ([UpNextMix]), up to about [FILL_TO].
  */
 class MusicPlayer(
     private val engine: () -> MusicEngine?,
     /** The song's stream (blocking; called on a worker thread by [background]'s caller). */
     private val stream: suspend (MusicItem) -> MusicStream,
     private val moreLike: suspend (MusicItem) -> List<MusicItem>,
+    /** The person's own songs (Liked Songs, their playlists) for autoplay to mix in. */
+    private val yours: suspend () -> List<MusicItem> = { emptyList() },
     private val played: (MusicItem) -> Unit,
     private val autoplay: () -> Boolean,
     private val say: (String) -> Unit,
@@ -64,6 +68,12 @@ class MusicPlayer(
     /** Where the next song to start begins (ms): "Play from…" switching the song that plays goes on where it was. */
     private var startAt = 0L
     private var grownFor = ""
+
+    /** The songs autoplay added (taken out of Up Next again when Autoplay is switched off). */
+    private val autoKeys = HashSet<String>()
+
+    /** Songs taken out of Up Next by hand: autoplay never brings them back while this music plays. */
+    private val dropped = ArrayList<MusicItem>()
 
     /** The stream the box's player was given for the song that plays. */
     private var given: MusicStream? = null
@@ -173,19 +183,47 @@ class MusicPlayer(
         }
     }
 
-    /** Autoplay: the last song of the queue started, so songs like it are added (once per song). */
+    /**
+     * Autoplay keeps Up Next filled: when a song starts with [REFILL_AT] songs or fewer to come, songs like it are added
+     * (the person's own mixed in), up to about [FILL_TO]; once a song. A second ask, from the last song found, when the
+     * first did not fill it. A queue on repeat goes round instead.
+     */
     private fun grow() {
         val t = now ?: return
-        if (!queue.isLast || !autoplay() || grownFor == t.key) return
+        if (!autoplay() || queue.repeat != MusicQueue.Repeat.OFF || grownFor == t.key) return
+        if (queue.upNext.size > REFILL_AT) return
         grownFor = t.key
         background {
-            val more = moreLike(t).filter { m -> queue.songs.none { it.key == m.key } }
-            if (more.isNotEmpty() && now?.key == t.key) {
+            val room = FILL_TO - queue.upNext.size
+            val mine = runCatching { yours() }.getOrDefault(emptyList())
+            val have = queue.songs + dropped
+            var more = UpNextMix.pick(runCatching { moreLike(t) }.getOrDefault(emptyList()), mine, t, have, room)
+            val last = more.lastOrNull()
+            if (last != null && more.size < room && now?.key == t.key) {
+                more = more + UpNextMix.pick(runCatching { moreLike(last) }.getOrDefault(emptyList()), mine, last, have + more, room - more.size)
+            }
+            if (more.isNotEmpty() && now?.key == t.key && autoplay()) {
                 queue.addToEnd(more)
+                autoKeys += more.map { it.key }
                 changed()
                 getNextReady()
             }
         }
+    }
+
+    /** Now Playing's Autoplay switch: off takes autoplay's songs out of Up Next; on fills it again at once. */
+    fun autoplayChanged(on: Boolean) {
+        if (now == null) return
+        if (on) {
+            grownFor = ""
+            grow()
+            return
+        }
+        if (queue.removeUpcoming(autoKeys) > 0) {
+            changed()
+            getNextReady()
+        }
+        autoKeys.clear()
     }
 
     fun onEvent(e: MusicEvent) {
@@ -270,6 +308,27 @@ class MusicPlayer(
         if (queue.jump(upNextIndex) != null) { changed(); begin() }
     }
 
+    /** A song of Up Next moved up (-1) or down (1). Its new place in Up Next, or -1. */
+    fun move(upNextIndex: Int, by: Int): Int {
+        val to = queue.move(upNextIndex, by)
+        if (to >= 0) {
+            changed()
+            getNextReady()
+        }
+        return to
+    }
+
+    /** A song taken out of Up Next. */
+    fun remove(upNextIndex: Int): MusicItem? {
+        val gone = queue.remove(upNextIndex) ?: return null
+        autoKeys -= gone.key
+        dropped += gone
+        ready.remove(gone.key)
+        changed()
+        getNextReady()
+        return gone
+    }
+
     fun playNext(tracks: List<MusicItem>) {
         if (now == null) { play(tracks); return }
         queue.playNext(tracks.filter { it.isTrack })
@@ -310,6 +369,9 @@ class MusicPlayer(
         loading = false
         queue.clear()
         ready.clear()
+        autoKeys.clear()
+        dropped.clear()
+        grownFor = ""
         changed()
     }
 
@@ -330,5 +392,11 @@ class MusicPlayer(
         /** The longest a song waits for its loudness from Deezer before it plays at its own level. */
         const val LEVEL_WAIT_MS = 2_500L
         const val RESTART_MS = 3_000L
+
+        /** Autoplay fills Up Next when this many songs or fewer are to come… */
+        const val REFILL_AT = 15
+
+        /** …up to about this many. */
+        const val FILL_TO = 50
     }
 }

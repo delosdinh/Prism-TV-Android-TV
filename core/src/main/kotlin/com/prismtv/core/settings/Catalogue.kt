@@ -172,7 +172,7 @@ object Catalogue {
                 Row.Toggle("music_suggest_youtube", "YouTube suggestions", "When the queue runs out (Up Next’s autoplay), more songs from YouTube’s own suggestions for the song, asked through Kodi’s YouTube add-on and played from your Eclipse add-ons. Off: songs of the artist and artists like them (Deezer).", true, null, false),
                 Row.Toggle("music_covers", "Include covers", "Other artists’ versions of a song (covers, tributes) among YouTube’s suggestions. Karaoke, instrumental, sped-up and slowed versions are always left out.", true, null, false),
                 Row.Text("eclipse_links", "Eclipse Music add-on links", "The Eclipse Music add-on links typed in the row above.", "", false, null, false),
-                Row.Toggle("music_autoplay", "Autoplay", "When Up Next runs out, more songs of the artist are added (Now Playing’s Up Next switch).", true, null, false),
+                Row.Toggle("music_autoplay", "Autoplay", "Keeps Up Next filled with about 50 songs like the one playing, some of your Liked Songs among them. Off takes them out again (Now Playing’s Up Next switch).", true, null, false),
             )),
             Group("Photos", listOf(
                 Row.SwitchMenu("photo_sources", "Photo sources…", "Where the Photos page’s pictures come from: Kodi’s picture folders, Plex, Jellyfin and Emby. Switch Photos on in Home › Hubs and pages.", Visible.All(listOf(Cond("hub_photos", "true", false)))),

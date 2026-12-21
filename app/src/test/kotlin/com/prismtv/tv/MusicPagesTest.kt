@@ -71,7 +71,9 @@ class MusicPagesTest {
         assertEquals(Screen.NOW_PLAYING, graph.screen)
         val player = graph.music.player
         assertEquals("ss1", player.now!!.id)
-        assertEquals(10, player.queue.upNext.size)
+        // the row's other ten songs come next, then autoplay's songs like it (Up Next keeps itself filled)
+        assertEquals((2 until 12).map { "ss$it" }, player.queue.upNext.take(10).map { it.id })
+        assertTrue(player.queue.upNext.size > 10)
         // Up Next from the bottom row, then a song of it
         val np = graph.music.nowPlaying
         graph.onKey(Nav.DOWN)

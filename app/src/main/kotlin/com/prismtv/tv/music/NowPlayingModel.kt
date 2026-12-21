@@ -22,6 +22,8 @@ class NowPlayingModel(
     private val setAutoplay: (Boolean) -> Unit,
     /** The more button's menu for the song. */
     private val more: (MusicItem) -> Unit,
+    /** The menu of a song of Up Next (its place in Up Next): Play Now, Move Up / Down, Remove, Library… */
+    private val queueMenu: (Int, MusicItem) -> Unit = { _, _ -> },
     private val close: () -> Unit,
     private val background: (suspend () -> Unit) -> Unit,
     /** The music screensaver (the skin's button between Lyrics and Stop: his "add a button in the now playing to show screensaver"). */
@@ -187,6 +189,7 @@ class NowPlayingModel(
                     Nav.UP -> if (listAt == 0) focus = Focus.SHUFFLE else moveList(listAt - 1)
                     Nav.DOWN -> if (listAt + 1 < n) moveList(listAt + 1) else focus = Focus.QUEUE
                     Nav.OK -> if (listAt < n) { player.jump(listAt); listAt = 0; listFirst = 0 }
+                    Nav.MENU -> hold()
                     else -> Unit
                 }
             }
@@ -198,6 +201,25 @@ class NowPlayingModel(
             else -> Unit
         }
         return true
+    }
+
+    /** A song of Up Next in focus has a menu (hold OK, or Menu). */
+    val canHold: Boolean get() = mode == "queue" && focus == Focus.LIST && listAt < player.queue.upNext.size
+
+    fun hold() {
+        if (canHold) queueMenu(listAt, player.queue.upNext[listAt])
+    }
+
+    /** The Up Next menu moved or took out a song: the focus goes with it ([to], its new place; -1 stays). */
+    fun moved(to: Int) {
+        val n = player.queue.upNext.size
+        if (n == 0) {
+            listAt = 0
+            listFirst = 0
+            if (focus == Focus.LIST) focus = Focus.SHUFFLE
+            return
+        }
+        if (to >= 0) moveList(to.coerceAtMost(n - 1))
     }
 
     private fun moveList(to: Int) {

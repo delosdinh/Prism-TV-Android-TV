@@ -104,4 +104,44 @@ class MusicPlayerTest {
         assertEquals(3, kept.size)
         assertTrue(said.first().contains("stopped"))
     }
+
+    @Test
+    fun upNextKeepsItselfFilledWithYourSongsMixedInAndAutoplayOffTakesThemOut() {
+        var auto = true
+        val radio = (0 until 40).map { com.prismtv.core.music.MusicItem("catalog", com.prismtv.core.music.MusicKind.TRACK, "r$it", title = "Radio $it", artist = songs[0].artist) }
+        val liked = listOf(com.prismtv.core.music.MusicItem("library", com.prismtv.core.music.MusicKind.TRACK, "mine", title = "Mine", artist = songs[0].artist))
+        val asked = ArrayList<String>()
+        val engine = SilentEngine()
+        val p = MusicPlayer(
+            engine = { engine },
+            stream = { t -> MusicStream("https://example.invalid/${t.key}") },
+            moreLike = { t -> asked += t.id; if (t.id == songs[0].id) radio.take(25) else radio.drop(25) },
+            yours = { liked },
+            played = {},
+            autoplay = { auto },
+            say = { said += it },
+            background = { f -> runBlocking { f() } },
+        )
+        p.play(songs, 0)
+        // 2 songs to come, so autoplay filled Up Next: the radio of the song, then of the last song it found
+        assertEquals(listOf(songs[0].id, "r24"), asked)
+        val next = p.queue.upNext
+        assertEquals(listOf(songs[1].id, songs[2].id), next.take(2).map { it.id })
+        assertEquals(2 + 25 + 15 + 1, next.size)
+        assertEquals("mine", next[2 + 3].id)
+        // more than 15 to come: the next song adds nothing
+        p.next()
+        assertEquals(2, asked.size)
+        // the Up Next menu: Move Down, Remove (it never comes back), Play Now
+        assertEquals(1, p.move(0, 1))
+        assertEquals(songs[2].id, p.queue.upNext[1].id)
+        val gone = p.remove(1)
+        assertEquals(songs[2].id, gone?.id)
+        assertTrue(p.queue.upNext.none { it.id == songs[2].id })
+        // Autoplay off: autoplay's songs leave Up Next, the person's own queue stays
+        auto = false
+        p.autoplayChanged(false)
+        assertEquals(emptyList<String>(), p.queue.upNext.map { it.id })
+        assertEquals(songs[1].id, p.now?.id)
+    }
 }

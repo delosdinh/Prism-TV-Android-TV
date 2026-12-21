@@ -56,6 +56,7 @@ class MusicPages(
         engine,
         stream = { t -> io { hub.stream(t) } },
         moreLike = { t -> io { hub.moreLike(t) } },
+        yours = { io { library.load().let { d -> d.songs + d.playlists.flatMap { it.tracks } } } },
         played = { t -> runCatching { library.played(t) } },
         autoplay = ::autoplayOn,
         say = say,
@@ -119,8 +120,12 @@ class MusicPages(
         player,
         lyricsOf = ::lyricsOf,
         autoplay = ::autoplayOn,
-        setAutoplay = { setSetting("music_autoplay", if (it) "true" else "false") },
+        setAutoplay = {
+            setSetting("music_autoplay", if (it) "true" else "false")
+            player.autoplayChanged(it)
+        },
         more = ::nowPlayingMenu,
+        queueMenu = ::upNextMenu,
         close = ::back,
         background = background,
         saver = { saver() },
@@ -312,6 +317,30 @@ class MusicPages(
         if (t.artist.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Go to ${t.artist.split(',')[0].trim()}") { toArtist(artistOf(t)) }
         if (t.title.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Start Radio") { startRadio(t) }
         rows += PopRow.of("Screensaver") { saver() }
+        pop.show(rows, heading = t.title)
+    }
+
+    /**
+     * A song of Now Playing's Up Next (hold OK or Menu; Trung, 21 Dec 2026): play it now, move it up or down, take it
+     * out, like it (the Library's Liked Songs), add it to a playlist, go to its artist.
+     */
+    private fun upNextMenu(i: Int, t: MusicItem) {
+        val last = player.queue.upNext.size - 1
+        val rows = arrayListOf(PopRow.of("Play Now") {
+            player.jump(i)
+            nowPlaying.moved(0)
+        })
+        if (i > 0) rows += PopRow.of("Move Up") { nowPlaying.moved(player.move(i, -1)) }
+        if (i < last) rows += PopRow.of("Move Down") { nowPlaying.moved(player.move(i, 1)) }
+        rows += PopRow.of("Remove from Up Next") {
+            player.remove(i)
+            nowPlaying.moved(minOf(i, player.queue.upNext.size - 1))
+        }
+        if (t.src.isNotEmpty()) {
+            rows += libraryRow(t)
+            rows += PopRow.of("Add to a Playlist…") { choosePlaylist(listOf(t)) }
+        }
+        if (t.artist.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Go to ${t.artist.split(',')[0].trim()}") { toArtist(artistOf(t)) }
         pop.show(rows, heading = t.title)
     }
 

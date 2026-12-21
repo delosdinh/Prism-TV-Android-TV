@@ -658,6 +658,14 @@ for page in nowplaying lyrics queue; do
   sleep 6
   shot "music-$page"
 done
+# Up Next's own menu on a song (hold OK; Trung, 21 Dec 2026), then Move Down: the song and the focus go down one;
+# autoplay has filled the list (the made-up artist's songs) past the 8 songs the queue started with
+again --es prism.keys down,hold
+sleep 0.8
+shot "music-queue-menu"
+again --es prism.keys down,ok
+sleep 0.8
+shot "music-queue-moved"
 # the music plays on: the Control Centre's Now Playing card (a button in focus, then the cover)
 again --es prism.action cc
 again --es prism.keys down,down,down
