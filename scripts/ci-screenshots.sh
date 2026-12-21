@@ -420,10 +420,13 @@ shot "edit-home-moving"
 again --es prism.keys ok,hold
 sleep 0.6
 shot "edit-home-menu"
-# Edit the Bar: the pages in order, Photos off
+# Edit the Bar: the pages under "In the bar", "In the Prism menu" and "Off"; then the list's end (Off has none)
 fresh --es prism.set.appearance dark --es prism.action edit_bar --es prism.keys down,down
 sleep 1
 shot "edit-bar-dark"
+again --es prism.keys down,down,down,down,down,down,down,down
+sleep 1
+shot "edit-bar-end"
 # Add a Row (made-up add-ons and collection): the page on Built In with a row's preview, Your Add-ons' sources, one
 # source's rows
 fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok

@@ -563,7 +563,9 @@ class PhoneApi(
                 val f = fields[k] ?: continue
                 val text = v.str.trim()
                 if (text.isEmpty()) continue
+                val before = tv.store[k]
                 tv.store[k] = text
+                tv.accountsData.keySaved(k, before, text)
                 saved += f.heading
             }
             if (saved.isNotEmpty()) tv.accountsChanged()

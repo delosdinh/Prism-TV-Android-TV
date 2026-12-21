@@ -30,7 +30,7 @@ class CatalogueTest {
         assertEquals("true", d["glass_blur"])
         assertEquals("medium", d[BlurLevel.ID])
         assertEquals("default", d[TextSize.ID])
-        assertEquals("floating", d["osd_layout"])           // Player controls: Floating buttons
+        assertEquals("panel", d["osd_layout"])              // Player controls: Glass panel (Trung, 21 Dec 2026)
         // every stored value a slider writes is one of its row's choices in the Kodi list
         val choices = { id: String -> (AndroidCatalogue.rows.getValue(id) as Row.Pick).choices.map { it.value }.toSet() }
         assertEquals(SystemColour.entries.map { it.stored }.toSet(), choices(SystemColour.ID))
