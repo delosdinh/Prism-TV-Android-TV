@@ -1,21 +1,20 @@
 package com.prismtv.tv.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -32,11 +31,12 @@ import androidx.compose.ui.unit.IntSize
 import com.prismtv.design.glass.Backdrop
 import com.prismtv.design.glass.backdropSource
 import com.prismtv.design.theme.LocalLook
+import kotlinx.coroutines.delay
 
 /** The Spotlight's turn (gen_skin SWEEP_MS) and how far the old picture drifts under the new (200 of 1920 px). */
-private const val SWEEP_MS = 650
-private const val SWEEP_DRIFT = 200f / 1920f
-private val EaseOutCubic = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
+internal const val SWEEP_MS = 650
+internal const val SWEEP_DRIFT = 200f / 1920f
+internal val EaseOutCubic = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** Where a picture covering [box] (its 16:9 frame cropped, as Kodi's "scale" does) and zoomed by [scale] is drawn. */
 fun coverRect(picture: IntSize, box: Size, scale: Float = 1f): Rect {
@@ -143,13 +143,9 @@ fun PicturePage(
     }
     val has = shown != null
     SideEffect { backdrop.hasPicture = has }
-    val scale = if (moving) {
-        val t = rememberInfiniteTransition(label = "slow movement")
-        t.animateFloat(1.08f, 1.0f, infiniteRepeatable(tween(30_000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom").value
-    } else {
-        1.04f
-    }
+    val zoom = if (moving) rememberSlowMovement() else remember { mutableFloatStateOf(STILL_ZOOM) }
     Canvas(modifier.fillMaxSize().backdropSource(backdrop)) {
+        val scale = zoom.floatValue
         // (a picture taking the place of another at once is drawn from the frame it comes, not the next)
         val swapNow = instant && picture != null && picture != shown
         val now = if (swapNow) picture else shown
@@ -164,6 +160,47 @@ fun PicturePage(
         shades?.let { f -> faded(shadesAlpha) { f(this, size) } }
         over?.invoke(this, size)
     }
+}
+
+/** The picture's size when Backdrop motion is off or the page stands still. */
+private const val STILL_ZOOM = 1.04f
+
+/** Backdrop motion: from 1.08 to 1.0 times and back, 30 s each way at an even pace. */
+private const val SLOW_FROM = 1.08f
+private const val SLOW_TO = 1.0f
+private const val SLOW_MS = 30_000L
+
+/**
+ * How often Backdrop motion moves the picture: 5 times a second. It moves about 5 px a second on a 1080p screen, so
+ * each step is about a pixel, smoothed by the picture's filtering. Every frame (as before, an infinite transition)
+ * kept the whole page and every glass over it redrawing 60 times a second while Home stood still: about 90 % of a
+ * core on his AM9 Pro and 68 % on the Shield (21 Dec 2026). At 10 a second that fell to about 18 % and 10 %, but the
+ * AM9 Pro took 31 ms to draw each of those frames, so the steps are halved again.
+ */
+private const val SLOW_STEP_MS = 200L
+
+/**
+ * The picture's zoom while Backdrop motion is on, stepped every [SLOW_STEP_MS]. Read only when drawing, so a step
+ * redraws the page without composing it again. Frame times keep it still while the app is in the background, and with
+ * Android's animations off (CI's emulators) it stands at the end, as the infinite transition did.
+ */
+@Composable
+private fun rememberSlowMovement(): MutableFloatState {
+    val zoom = remember { mutableFloatStateOf(SLOW_FROM) }
+    LaunchedEffect(Unit) {
+        if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) == 0f) {
+            zoom.floatValue = SLOW_TO
+            return@LaunchedEffect
+        }
+        val start = withFrameMillis { it }
+        while (true) {
+            val t = ((withFrameMillis { it } - start) % (2 * SLOW_MS)).toFloat() / SLOW_MS
+            val k = if (t <= 1f) t else 2f - t
+            zoom.floatValue = SLOW_FROM + (SLOW_TO - SLOW_FROM) * k
+            delay(SLOW_STEP_MS)
+        }
+    }
+    return zoom
 }
 
 /** How [PicturePage] grows its picture: [scale] about [pivot], then [dy] px down (less than 0: up). */

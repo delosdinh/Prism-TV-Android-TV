@@ -1,0 +1,2 @@
+# What's new in the next stable version, as Software update shows it on the TV: one short plain line per change,
+# for friends, not for developers. Lines starting with # are left out. Rewrite it for each version (docs/releasing.md).

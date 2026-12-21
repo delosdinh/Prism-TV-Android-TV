@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -215,7 +216,7 @@ private fun Column(n: Int, at: Int, step: Dp, modifier: Modifier, row: @Composab
         },
     ) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(n - 1, first + shown)) key(i) {
-            Box(Modifier.offset(y = step * i + scroll)) { row(i) }
+            Box(Modifier.offset { IntOffset(0, (step * i + scroll).roundToPx()) }) { row(i) }
         }
     }
 }

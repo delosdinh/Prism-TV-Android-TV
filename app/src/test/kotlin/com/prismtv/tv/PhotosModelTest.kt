@@ -38,12 +38,18 @@ class PhotosModelTest {
         m.onKey(Nav.OK)
         assertTrue(m.viewing)
         assertEquals("44 of 44", m.viewCount)
+        assertEquals(0, m.viewWay)                               // a photo opened cross-fades
         m.onKey(Nav.RIGHT)
         assertEquals("1 of 44", m.viewCount)
+        assertEquals(1, m.viewWay)                               // Right pushes the next one in from the right
+        m.onKey(Nav.LEFT)
+        assertEquals(-1, m.viewWay)
+        m.onKey(Nav.RIGHT)
         m.onKey(Nav.OK)
         assertTrue(m.slideshow)
         m.slide()
         assertEquals("2 of 44", m.viewCount)
+        assertEquals(0, m.viewWay)                               // the slideshow cross-fades
         m.onKey(Nav.BACK)
         assertFalse(m.viewing)
         assertEquals(1, m.at)

@@ -208,7 +208,7 @@ object Titles {
         return ""
     }
 
-    private val CREW_JOBS = listOf("Director", "Creator", "Screenplay", "Writer", "Novel", "Story", "Producer",
+    private val CREW_JOBS = listOf("Director", "Creator", "Showrunner", "Screenplay", "Writer", "Novel", "Story", "Producer",
         "Executive Producer", "Original Music Composer", "Director of Photography")
 
     /** Key crew for the Cast & Crew row: creators and directors, writers, producers, composer, cinematographer. */

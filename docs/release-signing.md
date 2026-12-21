@@ -37,15 +37,16 @@ Open **Actions**, the next run of **Android CI** (or **Run workflow**). In **Bui
 **Signing key** step says `Permanent Prism TV key from the repository secrets, certificate SHA-256 …`: the same
 fingerprint the launcher's runs show. `scripts/signing-key.sh` checks that itself: a key whose certificate is not
 the launcher's (`5dd96cd5…7512be`, public, as any APK shows it) is refused with an error, and the build stays a
-test build. The **Publish preview release** job then puts the build up.
+test build. The **Publish release** job then puts the build up (docs/releasing.md).
 
 Then delete the downloaded files (keep your safe copy).
 
 ## Installing and updating
 
 - First install, with Downloader on the box:
-  `https://github.com/delosdinh/Prism-TV-Android-TV/releases/download/preview/prismtv.apk`
-- After that Prism TV updates itself: Settings › System › Software update asks first, then installs.
-- The repository variable `PREVIEW_BRANCHES` (Settings › Secrets and variables › Actions › Variables), when set
-  (for example to `main`), limits which branches publish. Unset: every branch publishes, which suits testing on
-  your own boxes but not friends' boxes.
+  `https://github.com/delosdinh/Prism-TV-Android-TV/releases/download/stable/prismtv.apk`
+  (previews: `.../download/preview/prismtv.apk`).
+- After that Prism TV updates itself: Settings › System › Software update asks first, then installs. It follows
+  the stable release, and the preview release too when **Preview builds** is on (docs/releasing.md).
+- The repository variable `PREVIEW_BRANCHES` (Settings › Secrets and variables › Actions › Variables), when set,
+  limits which branches publish previews. Unset: every branch but main does. main always publishes stable.

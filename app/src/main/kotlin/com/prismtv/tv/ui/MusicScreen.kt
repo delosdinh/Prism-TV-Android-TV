@@ -54,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -207,7 +208,7 @@ private fun Rows(model: MusicModel) {
     val p = LocalPalette.current
     val lit = model.area == MusicModel.Area.ROWS
     val scroll by animateDpAsState(-(ROW_H + ROW_GAP) * model.firstRow, tween(320, easing = FastOutSlowInEasing), label = "musicRows")
-    Box(Modifier.offset(y = TOP + scroll)) {
+    Box(Modifier.offset { IntOffset(0, (TOP + scroll).roundToPx()) }) {
         model.rows.forEachIndexed { r, row ->
             if (r < model.firstRow - 1 || r > model.firstRow + MusicModel.ROWS_SHOWN) return@forEachIndexed
             Box(Modifier.offset(y = (ROW_H + ROW_GAP) * r)) {
@@ -223,7 +224,7 @@ private fun CardRow(model: MusicModel, r: Int, row: MusicRow, rowLit: Boolean) {
     val first = model.rowFirst(r)
     val at = model.cardAt[r] ?: 0
     val shift by animateDpAsState(-SLOT * first, tween(260, easing = FastOutSlowInEasing), label = "musicRow")
-    Box(Modifier.offset(x = LEFT + shift, y = 23.dp)) {
+    Box(Modifier.offset { IntOffset((LEFT + shift).roundToPx(), 23.dp.roundToPx()) }) {
         row.items.forEachIndexed { i, m ->
             if (i < first - 1 || i > first + model.cardsShown + 1) return@forEachIndexed
             MusicCard(m, rowLit && at == i, CARD, Modifier.offset(x = SLOT * i + CARD_PAD, y = CARD_PAD))
@@ -238,7 +239,7 @@ private fun Grid(model: MusicModel) {
     val top = model.gridTop
     val cols = model.cols
     val scroll by animateDpAsState(-GRID_H * top, tween(260, easing = FastOutSlowInEasing), label = "musicGrid")
-    Box(Modifier.offset(x = SEARCH_X, y = TOP + scroll)) {
+    Box(Modifier.offset { IntOffset(SEARCH_X.roundToPx(), (TOP + scroll).roundToPx()) }) {
         model.grid.forEachIndexed { i, m ->
             val r = i / cols
             if (r < top - 1 || r > top + MusicModel.GRID_ROWS_SHOWN) return@forEachIndexed

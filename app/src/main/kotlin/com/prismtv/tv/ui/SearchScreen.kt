@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.FilledRow
@@ -73,7 +74,7 @@ fun SearchScreen(model: SearchModel, home: Backdrop?) {
                     HomeRow(
                         FilledRow(RowSpec("search", Shape.LANDSCAPE), model.results),
                         model.at, model.first, lit = model.inResults,
-                        Modifier.offset(x = aside, y = 46.dp),
+                        Modifier.offset { IntOffset(aside.roundToPx(), 46.dp.roundToPx()) },
                         name = if (aside > 0.dp) "" else "Top Results",
                     )
                 }

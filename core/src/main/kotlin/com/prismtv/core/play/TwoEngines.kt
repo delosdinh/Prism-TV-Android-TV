@@ -91,6 +91,8 @@ class TwoEngines(private val first: Engine, private val second: () -> Engine?) :
     override fun pause() = current.pause()
     override fun seekTo(ms: Long) = current.seekTo(ms)
     override fun stop() = current.stop()
+    override fun sleep(): Boolean = current.sleep()
+    override fun wake() = current.wake()
 
     override val positionMs: Long get() = current.positionMs
     override val durationMs: Long get() = current.durationMs

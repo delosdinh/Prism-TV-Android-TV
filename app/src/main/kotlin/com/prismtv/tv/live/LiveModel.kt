@@ -18,6 +18,8 @@ import com.prismtv.core.live.LiveTv
 import com.prismtv.core.live.Programme
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
+import com.prismtv.core.keyboard.Matching
+import com.prismtv.tv.keyboard.PreviewCard
 import com.prismtv.tv.keyboard.TextAsk
 import com.prismtv.tv.menu.PopRow
 
@@ -787,24 +789,49 @@ class LiveModel(
         menu(options, ch.name)
     }
 
+    /**
+     * Search channels: words in any order, the last half typed, accents and case not counting ("bbc on" finds BBC One
+     * HD; Matching), the best matches first. The channels found show beside the keys as typed, with what is on now
+     * (Trung, 21 Dec 2026: "make sure the regular search and IPTV search is also smart"); OK on one plays it.
+     */
     private fun search() {
-        type(TextAsk("Search channels", doneLabel = "Search") { typed ->
-            val text = typed.trim().lowercase()
-            if (text.isEmpty()) return@TextAsk
-            val found = chans.filter { it.name.lowercase().contains(text) }
-            if (found.isEmpty()) {
-                say("No channels match “${typed.trim()}”")
-                return@TextAsk
-            }
-            open = -1
-            showRows(found, "Search", "“${typed.trim()}”")
-            focusOn(Area.CHANNELS)
-        })
+        type(TextAsk(
+            "Search channels", doneLabel = "Search",
+            preview = { q -> Matching.best(q, chans) { it.name }.map(::channelCard) },
+            pick = { card, text ->
+                showFound(text)
+                (card.item as? Channel)?.let(::playChannel)
+            },
+        ) { typed -> showFound(typed) })
     }
 
+    /** The channels matching [typed] in the list (the search's results), or a word that none does. */
+    private fun showFound(typed: String) {
+        val text = typed.trim()
+        if (text.isEmpty()) return
+        val found = Matching.best(text, chans) { it.name }
+        if (found.isEmpty()) {
+            say("No channels match “$text”")
+            return
+        }
+        open = -1
+        showRows(found, "Search", "“$text”")
+        focusOn(Area.CHANNELS)
+    }
+
+    private fun channelCard(ch: Channel): PreviewCard =
+        PreviewCard(ch.name, nowNext(ch).first?.title.orEmpty().ifEmpty { ch.group }, ch.logo, fit = true, item = ch)
+
     private fun playChannel(ch: Channel) {
-        put(LiveTv.RECENT, LiveTv.remembered(recentIds(), ch.id).joinToString(","))
         play(ch, nowNext(ch).first?.title.orEmpty())
+    }
+
+    /**
+     * A channel that had something to play: first in Recently Watched (iptv.remember). Only once its streams are found:
+     * a channel with nothing to play went into the list on his boxes (21 Dec 2026).
+     */
+    fun remember(ch: Channel) {
+        put(LiveTv.RECENT, LiveTv.remembered(recentIds(), ch.id).joinToString(","))
     }
 
     // ---- the Series page (guide._series, _fill_shows, _open_show, _back_to_shows; iptv.play_episode) -------------
@@ -1036,10 +1063,19 @@ class LiveModel(
 
     /** Search on the Series page: the series of the category open whose names hold the words. */
     private fun searchSeries() {
-        type(TextAsk("Search series", doneLabel = "Search") { typed ->
-            val text = typed.trim().lowercase()
+        val among = shows
+        type(TextAsk(
+            "Search series", doneLabel = "Search",
+            preview = { q -> Matching.best(q, among) { it.name }.map { PreviewCard(it.name, it.year, it.poster.ifEmpty { it.art }, item = it) } },
+            pick = { card, _ ->
+                val show = card.item as? SeriesShow
+                val pos = shows.indexOfFirst { it.id == show?.id }
+                if (show != null && pos >= 0 && mode == Mode.SHOWS) openShow(pos)
+            },
+        ) { typed ->
+            val text = typed.trim()
             if (text.isEmpty()) return@TextAsk
-            val found = shows.filter { it.name.lowercase().contains(text) }
+            val found = Matching.best(text, shows) { it.name }
             if (found.isEmpty()) {
                 say("No series match “${typed.trim()}” here")
                 return@TextAsk

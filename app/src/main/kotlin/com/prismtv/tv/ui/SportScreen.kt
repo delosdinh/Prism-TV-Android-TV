@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -99,7 +100,7 @@ private fun Scores(model: SportModel) {
     Box(Modifier.offset(LEFT, 133.dp).size(WIDE, SEG_H + 14.dp).clip(RoundedCornerShape(0.dp))) {
         model.leagues.forEachIndexed { i, name ->
             if (i >= model.leagueFirst - 1 && i <= model.leagueFirst + SportModel.LEAGUES_SHOWN) {
-                Segment(model.leagueLabel(name), TINY, 138.dp, name == model.league, model.area == SportModel.Area.LEAGUES && model.leagueAt == i, Modifier.offset(145.dp * i + shift, 7.dp))
+                Segment(model.leagueLabel(name), TINY, 138.dp, name == model.league, model.area == SportModel.Area.LEAGUES && model.leagueAt == i, Modifier.offset { IntOffset((145.dp * i + shift).roundToPx(), 7.dp.roundToPx()) })
             }
         }
     }
@@ -110,7 +111,7 @@ private fun Scores(model: SportModel) {
             if (row >= model.gameRow - 1 && row <= model.gameRow + SportModel.GAME_ROWS) {
                 GameCard(
                     g, Sport.statusText(g, env.timeAt), model.area == SportModel.Area.GAMES && model.gameAt == i,
-                    Modifier.offset(GAME_W * (i % SportModel.GAME_COLUMNS) + 7.dp, GAME_H * row + 5.dp + scroll),
+                    Modifier.offset { IntOffset((GAME_W * (i % SportModel.GAME_COLUMNS) + 7.dp).roundToPx(), (GAME_H * row + 5.dp + scroll).roundToPx()) },
                 )
             }
         }
@@ -130,7 +131,7 @@ private fun Channels(model: SportModel) {
         model.channels.forEachIndexed { i, r ->
             val row = i / SportModel.CHAN_COLUMNS
             if (row >= model.chanRow - 1 && row <= model.chanRow + SportModel.CHAN_ROWS) {
-                ChannelCard(r, model.channelLine(r), model.area == SportModel.Area.CHANNELS && model.chanAt == i, Modifier.offset(CHAN_W * (i % SportModel.CHAN_COLUMNS) + 6.dp, CHAN_H * row + 5.dp + scroll))
+                ChannelCard(r, model.channelLine(r), model.area == SportModel.Area.CHANNELS && model.chanAt == i, Modifier.offset { IntOffset((CHAN_W * (i % SportModel.CHAN_COLUMNS) + 6.dp).roundToPx(), (CHAN_H * row + 5.dp + scroll).roundToPx()) })
             }
         }
     }

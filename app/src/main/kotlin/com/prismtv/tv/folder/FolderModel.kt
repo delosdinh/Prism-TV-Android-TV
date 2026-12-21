@@ -84,6 +84,15 @@ class FolderModel(
     var first by mutableIntStateOf(0)
         private set
 
+    /**
+     * How the focused title's picture comes in, as on Home (Trung, 21 Dec 2026: "it's not sweeping the backdrop page
+     * like the home hub, it's just cross fading ... make sure each page uses the same animation principles"): 1 or -1
+     * after Left or Right from title to title, the Spotlight's turn from that side; 0 (a cross-fade) after any other
+     * change (a tab, a row up or down in Spread out, the page opened).
+     */
+    var turnWay by mutableIntStateOf(0)
+        private set
+
     /** Bumped when a page more is wanted (the screen loads it). */
     var wanted by mutableIntStateOf(0)
         private set
@@ -247,6 +256,7 @@ class FolderModel(
     private val logoAsked = HashSet<String>()
 
     fun onKey(k: Nav): Boolean {
+        turnWay = 0
         if (onView) {
             when (k) {
                 Nav.OK -> spread(!grid)
@@ -300,6 +310,7 @@ class FolderModel(
                 val to = if (tabAt in ended && shown.size > 1) (at + way + shown.size) % shown.size else at + way
                 if (to in shown.indices) {
                     at = to
+                    turnWay = way
                     first = when {
                         to < first -> to
                         to > first + full - 1 -> (to - full + 1).coerceAtLeast(0)
@@ -335,8 +346,8 @@ class FolderModel(
         val n = shown.size
         val col = at % across
         when (k) {
-            Nav.LEFT -> if (col > 0) go(at - 1, -1f, 0f) else motion.bumped(-1f, 0f)
-            Nav.RIGHT -> if (col < across - 1 && at + 1 < n) go(at + 1, 1f, 0f) else {
+            Nav.LEFT -> if (col > 0) go(at - 1, -1f, 0f).also { turnWay = -1 } else motion.bumped(-1f, 0f)
+            Nav.RIGHT -> if (col < across - 1 && at + 1 < n) go(at + 1, 1f, 0f).also { turnWay = 1 } else {
                 if (tabAt !in ended) wanted++
                 motion.bumped(1f, 0f)
             }

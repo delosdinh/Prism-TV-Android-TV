@@ -33,6 +33,9 @@ adb logcat -c || true
 # Warnings and worse from the whole run (a made-up emulator: nothing private), kept if the emulator goes away.
 adb logcat -v time '*:W' > "$OUT/logcat-warnings.txt" 2>&1 &
 LOGCAT_PID=$!
+# The debug build's StrictMode lines (main thread on the disk or the network, streams left open), the whole run.
+adb logcat -v time -s StrictMode:V > "$OUT/strictmode.txt" 2>&1 &
+STRICT_PID=$!
 
 # The emulator can stop answering (API 34 did, after two pictures): then say where, keep what was seen, and stop
 # instead of waiting on a dead emulator until the job's time runs out.
@@ -1085,7 +1088,35 @@ timeout 30 adb logcat -d -s PrismYT:I > "$OUT/youtube.txt" 2>&1 || true
 again --es prism.keys back
 shot "youtube-closed"
 
+# How Home moves under the remote (the debug build with the made-up titles: slower than the release build, so compare
+# runs, not numbers): keys sent one by one through Android's input, as a remote's are. Frame times over the moves, the
+# app's memory before and after, and after opening and closing the title page 8 times.
+PERFD="$OUT/perf-debug.txt"
+press() { local k="$1" n="$2"; for _ in $(seq 1 "$n"); do timeout 10 adb shell input keyevent "$k"; sleep 0.1; done; }
+memline() { timeout 30 adb shell dumpsys meminfo "$PKG" | tr -d '\r' | grep -E "^ *(Java Heap|Native Heap|Graphics|TOTAL PSS|TOTAL):" | sed -E 's/ +/ /g' | paste -sd ';'; }
+frames() { timeout 30 adb shell dumpsys gfxinfo "$PKG" | tr -d '\r' | grep -E "Total frames|Janky frames:|50th percentile|90th percentile|95th percentile|99th percentile|Number Slow UI|Number Slow bitmap|Number Frame deadline" | sed "s/^/$1: /"; }
+fresh --es prism.sample on --es prism.action home
+sleep 8
+echo "memory idle: $(memline)" | tee "$PERFD"
+timeout 30 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1
+press KEYCODE_DPAD_DOWN 1; press KEYCODE_DPAD_RIGHT 12; press KEYCODE_DPAD_DOWN 1; press KEYCODE_DPAD_RIGHT 12
+press KEYCODE_DPAD_DOWN 1; press KEYCODE_DPAD_LEFT 8; press KEYCODE_DPAD_UP 2
+sleep 2
+frames rows | tee -a "$PERFD"
+echo "memory after rows: $(memline)" | tee -a "$PERFD"
+timeout 30 adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1
+for _ in 1 2 3 4 5 6 7 8; do press KEYCODE_DPAD_CENTER 1; sleep 3; press KEYCODE_BACK 1; sleep 2; done
+frames title | tee -a "$PERFD"
+echo "memory after title pages: $(memline)" | tee -a "$PERFD"
+shot "perf-after"
+
 timeout 30 adb logcat -d -b crash > "$OUT/debug-crash.txt" 2>&1 || true
+# StrictMode's lines in short: each kind of violation, and the app's own frame that caused it, counted
+kill "$STRICT_PID" 2>/dev/null
+{
+  echo "kinds:"; grep -oE "android\.os\.strictmode\.[A-Za-z]+" "$OUT/strictmode.txt" | sort | uniq -c | sort -rn
+  echo "first app frames:"; awk '/policy violation/ {want=1; next} want && /at com\.prismtv\./ {sub(/.*at /, ""); print; want=0}' "$OUT/strictmode.txt" | sort | uniq -c | sort -rn | head -40
+} > "$OUT/strictmode-summary.txt" 2>&1
 
 if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
   # The optimised (R8) build: it must start and stay up; how long a cold start takes (emulator: compare runs only).
@@ -1116,10 +1147,18 @@ if [ -n "$RELEASE_APK" ] && [ -f "$RELEASE_APK" ]; then
     cold="$cold $t"; sleep 4
   done
   echo "cold start ms: $cold  (median $(echo $cold | tr ' ' '\n' | median))" | tee -a "$PERF"
-  # frames on Home with the slow movement running, and in Settings
+  # (Home has no titles here: no TMDb key on CI. Before, this read 3 or 4 frames of an idle Home.) Settings moved
+  # through with the remote instead: the sections list, a section's rows, back out; the app's memory after.
+  sleep 4
+  adb shell input keyevent KEYCODE_BACK; sleep 2
+  adb shell input keyevent KEYCODE_MENU; sleep 3
+  echo "memory in settings: $(memline)" | tee -a "$PERF"
   adb shell dumpsys gfxinfo "$PKG" reset >/dev/null 2>&1
-  adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 1; adb shell input keyevent KEYCODE_DPAD_RIGHT; sleep 6
-  adb shell dumpsys gfxinfo "$PKG" | grep -E "Total frames|Janky frames|50th|90th|99th" | sed 's/^/home: /' | tee -a "$PERF"
+  press KEYCODE_DPAD_DOWN 6; press KEYCODE_DPAD_RIGHT 1; sleep 1; press KEYCODE_DPAD_DOWN 15; press KEYCODE_DPAD_UP 15
+  press KEYCODE_BACK 1; press KEYCODE_DPAD_DOWN 1; press KEYCODE_DPAD_RIGHT 1; sleep 1; press KEYCODE_DPAD_DOWN 12
+  sleep 2
+  frames settings | tee -a "$PERF"
+  echo "memory after settings: $(memline)" | tee -a "$PERF"
 fi
 kill "$LOGCAT_PID" 2>/dev/null
 echo "done"

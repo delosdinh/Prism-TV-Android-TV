@@ -213,6 +213,13 @@ object AndroidCatalogue {
     /** Software update › Check automatically: look when Prism TV starts and every six hours, and offer what is found. */
     const val UPDATE_AUTO = "update_auto"
 
+    /**
+     * Software update › Preview builds (Trung's card, 20 Dec 2026: "Stable, previews opt-in"). Off: only the stable
+     * release, built from main once a build has been tried on a box. On: the newer of stable and preview, every build
+     * as soon as CI makes it.
+     */
+    const val UPDATE_PREVIEWS = "update_previews"
+
     /** The version (its code) answered "not now" when offered: not offered on its own again. */
     const val UPDATE_SKIPPED = "update_skipped"
 
@@ -224,10 +231,16 @@ object AndroidCatalogue {
         "Looks for a newer Prism TV when it starts and every six hours, and asks before installing it.", true, null, true,
     )
 
+    val UPDATE_PREVIEWS_ROW = Row.Toggle(
+        UPDATE_PREVIEWS, "Preview builds",
+        "Off: only finished versions, tried on a box before they come out. On: every new build as soon as it is made, before anyone has tried it, for testing.", false, null, true,
+    )
+
     private val UPDATE_GROUP = Group(
         "Software update", listOf(
             Row.Action(SOFTWARE_UPDATE, "Check for updates", "Looks for a newer Prism TV on its own page on GitHub and installs it after asking. On the right: the version you have, or the one that is ready.", null),
             UPDATE_AUTO_ROW,
+            UPDATE_PREVIEWS_ROW,
         ),
     )
 
@@ -456,6 +469,9 @@ object AndroidCatalogue {
     /** The menu of [DesignChoice]s: each difference the app can draw either way, A (launcher) or B (Kodi skin). */
     const val DESIGN_CHOICES = "design_choices"
 
+    /** The rows for comparing the launcher's look with the Kodi skin's, left out of stable builds (Trung, 21 Dec 2026). */
+    val DESIGN_ROWS = setOf(DESIGN_SAMPLES, DESIGN_CHOICES)
+
     private val DESIGN_CHOICES_MENU = SubMenu(
         "Design choices",
         DesignChoice.entries.map { c ->
@@ -472,7 +488,7 @@ object AndroidCatalogue {
 
     val WEATHER_UNIT_ROW = Row.Pick(
         WeatherWords.UNIT, "Temperature",
-        "How temperatures show on the bar and in the Control Centre. Automatic: Fahrenheit where it is the everyday unit (the United States and a few others), Celsius everywhere else.",
+        "How temperatures show on the bar and in the Control Centre. Automatic: the unit of the weather’s place, Fahrenheit in the United States and a few others, Celsius everywhere else.",
         "auto", listOf(Choice("auto", "Automatic"), Choice("c", "Celsius"), Choice("f", "Fahrenheit")),
         Visible.All(listOf(Cond(WeatherWords.PLACE, WeatherWords.OFF, negate = true))), true,
     )
@@ -561,6 +577,7 @@ object AndroidCatalogue {
         ANDROID_ROWS.values.forEach { put(it.id, it.defaultText) }
         put(TEXT_SIZE.id, TEXT_SIZE.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
+        put(UPDATE_PREVIEWS, UPDATE_PREVIEWS_ROW.defaultText)
         put(WeatherWords.PLACE, "")
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW.default)
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
@@ -584,6 +601,7 @@ object AndroidCatalogue {
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
+        put(UPDATE_PREVIEWS, UPDATE_PREVIEWS_ROW)
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
         PLAYER_ROWS.forEach { put(it.id, it) }
         put(BACK_BROWSE, BACK_ROW)
@@ -598,6 +616,7 @@ object AndroidCatalogue {
         WeatherWords.UNIT to Glyph("thermostat", 0x5AB8FF, 0x2B7BE4),
         "action:$SOFTWARE_UPDATE" to Glyph("system_update", 0x3D9BFF, 0x0A5FE0),
         UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
+        UPDATE_PREVIEWS to Glyph("bug_report", 0xFF9F0A, 0xE06A00),
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),

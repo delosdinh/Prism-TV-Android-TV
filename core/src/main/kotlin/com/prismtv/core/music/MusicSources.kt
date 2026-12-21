@@ -500,14 +500,20 @@ class EclipseMusic(private val addons: List<EclipseAddon>, private val clock: ()
     }
 }
 
-/** Runs each call on its own thread; the results in the order given (null where one failed or took over [waitS] s). */
+/**
+ * Runs each call on its own thread; the results in the order given (null where one failed or was late). All at once:
+ * [waitS] seconds for all of them together. [atOnce] at a time: each call may wait [waitS] after the one before
+ * (later calls only start as earlier ones end).
+ */
 fun <T> parallel(calls: List<() -> T>, atOnce: Int = 0, waitS: Long = 25): List<T?> {
     if (calls.isEmpty()) return emptyList()
     if (calls.size == 1) return listOf(runCatching { calls[0]() }.getOrNull())
-    val pool = java.util.concurrent.Executors.newFixedThreadPool(if (atOnce > 0) atOnce else calls.size)
+    val together = atOnce <= 0 || atOnce >= calls.size
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(if (together) calls.size else atOnce)
     return try {
         val futures = calls.map { c -> pool.submit<T> { c() } }
-        futures.map { f -> runCatching { f.get(waitS, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() }
+        if (together) com.prismtv.core.net.answersWithin(futures, waitS * 1000)
+        else futures.map { f -> runCatching { f.get(waitS, java.util.concurrent.TimeUnit.SECONDS) }.getOrNull() }
     } finally {
         pool.shutdownNow()
     }

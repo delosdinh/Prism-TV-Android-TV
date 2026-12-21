@@ -48,6 +48,20 @@ class TitleAccountsTest {
     }
 
     @Test
+    fun backToTheCardLeavesTheFocusOnPlayNotTheButtonUsedOnTheFullPage() {
+        // his boxes (21 Dec 2026): Back from the full page to the card left the focus on Trailer, so OK started it
+        model.openStaged(film, null to null)
+        model.textIn = true
+        model.onKey(Nav.DOWN)                                   // the full page
+        assertFalse(model.staged)
+        repeat(model.buttons.indexOf(TitleButton.WATCHLIST)) { model.onKey(Nav.RIGHT) }
+        assertTrue(model.buttonAt > 0)
+        model.onKey(Nav.BACK)                                   // the card again
+        assertTrue(model.staged)
+        assertEquals(0, model.buttonAt)
+    }
+
+    @Test
     fun theWatchlistButtonAddsAndTakesOff() {
         model.open(film)
         assertEquals("Add to Watchlist", model.labelOf(TitleButton.WATCHLIST))

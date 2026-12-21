@@ -61,6 +61,8 @@ data class Weather(
     val hours: List<WeatherHour> = emptyList(),
     /** When it was asked for (ms), for the page's "Updated". */
     val at: Long = 0L,
+    /** The place's country (ISO code), when known: what Automatic temperatures follow. */
+    val country: String = "",
 ) {
     /** The UV index now (the hour's average). */
     val uv: Double? get() = hours.firstOrNull()?.uv
@@ -75,7 +77,14 @@ data class Weather(
 }
 
 /** Where the weather is for: a place picked in Settings, or the one the internet connection says. */
-data class WeatherPlace(val name: String, val lat: Double, val lon: Double, val area: String = "") {
+data class WeatherPlace(
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    val area: String = "",
+    /** The place's country (ISO code, "AU"), when the answer gave it: Automatic temperatures follow it. */
+    val country: String = "",
+) {
     /** What a pick list shows: the place and its region and country. */
     val title: String get() = if (area.isEmpty()) name else "$name, $area"
 
@@ -86,6 +95,7 @@ data class WeatherPlace(val name: String, val lat: Double, val lon: Double, val 
             put("lat", lat)
             put("lon", lon)
             put("area", area)
+            if (country.isNotEmpty()) put("country", country)
         }.toString()
 
     companion object {
@@ -94,7 +104,7 @@ data class WeatherPlace(val name: String, val lat: Double, val lon: Double, val 
             val o = parseJson(stored).obj ?: return null
             val lat = o["lat"].double ?: return null
             val lon = o["lon"].double ?: return null
-            return WeatherPlace(o["name"].str, lat, lon, o["area"].str)
+            return WeatherPlace(o["name"].str, lat, lon, o["area"].str, o["country"].str)
         }
     }
 }
@@ -104,7 +114,11 @@ object WeatherWords {
     const val PLACE = "weather_place"
     const val OFF = "off"
 
-    /** Temperature: Automatic (the box's country: Fahrenheit in the US and a few others), Celsius or Fahrenheit. */
+    /**
+     * Temperature: Automatic, Celsius or Fahrenheit. Automatic follows the weather's place (Fahrenheit in the US and a
+     * few others), else the box's country: many boxes come set to the United States wherever they are (his AM9 Pro
+     * showed 67° beside the launcher's 19°, 21 Dec 2026).
+     */
     const val UNIT = "weather_unit"
 
     /** Where Fahrenheit is the everyday unit (the launcher's list). */
@@ -200,7 +214,7 @@ object WeatherWords {
         val lon = o["longitude"].double ?: return@mapNotNull null
         val name = o["name"].str.ifEmpty { return@mapNotNull null }
         val area = listOf(o["admin1"].str, o["country"].str).filter { it.isNotEmpty() && it != name }.distinct().joinToString(", ")
-        WeatherPlace(name, lat, lon, area)
+        WeatherPlace(name, lat, lon, area, o["country_code"].str.uppercase())
     }.take(8)
 
     /** The internet connection's place (ipapi.co, else ipwho.is): its city and where it is. */
@@ -209,7 +223,7 @@ object WeatherWords {
         if (o["error"].str == "true" || o["success"].str == "false") return null
         val lat = o["latitude"].double ?: return null
         val lon = o["longitude"].double ?: return null
-        return WeatherPlace(o["city"].str, lat, lon)
+        return WeatherPlace(o["city"].str, lat, lon, country = o["country_code"].str.uppercase())
     }
 }
 
@@ -238,7 +252,7 @@ class WeatherSource(private val http: Http, private val cache: Cache, private va
         if (fresh) http.get(url).takeIf { it.ok }?.body?.let { cache.write(key, com.prismtv.core.net.Kept(it, now + KEPT_MS)) }
         val body = cache.fetch(key, KEPT_MS, now) { http.get(url).takeIf { it.ok }?.body }
         val at = cache.read(key)?.until?.minus(KEPT_MS) ?: now
-        return WeatherWords.parse(body, place.name)?.copy(at = at)
+        return WeatherWords.parse(body, place.name)?.copy(at = at, country = place.country)
     }
 
     /** Places called [name] (Open-Meteo's geocoding), the likeliest first. */

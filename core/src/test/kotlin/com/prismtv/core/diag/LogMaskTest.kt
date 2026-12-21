@@ -47,4 +47,20 @@ class LogMaskTest {
             lines,
         )
     }
+
+    @Test
+    fun aWorkingTmdbKeyReadsOkNotNoAnswer() {
+        // seen on his boxes 21 Dec 2026: TMDb answered, Diagnostics said "no answer (network)"
+        assertEquals("OK", Diagnostics.tmdbState { null })
+        assertEquals("key refused", Diagnostics.tmdbState { com.prismtv.core.browse.TmdbTrouble.KEY_REFUSED })
+        assertEquals("no key yet", Diagnostics.tmdbState { com.prismtv.core.browse.TmdbTrouble.NO_KEY })
+        assertEquals("no answer (network)", Diagnostics.tmdbState { throw java.io.IOException("down") })
+        assertEquals("no answer (network)", Diagnostics.tmdbState(null))
+    }
+
+    @Test
+    fun addOnsFromAccountsAreCountedBesideTheTypedLinks() {
+        val lines = Diagnostics.lines("OK", emptyList(), emptyList(), fromAccounts = 9) { null }
+        assertEquals(listOf("TMDb: OK", "Add-ons from accounts: 9", "Add-on links: 0"), lines)
+    }
 }

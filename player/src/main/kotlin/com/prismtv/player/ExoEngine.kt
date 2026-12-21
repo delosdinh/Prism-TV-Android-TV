@@ -909,6 +909,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     }
 
     override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+        asleep = false
         videoFormat = null
         decoder = ""
         dolbyOnly = false
@@ -952,8 +953,28 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     override fun seekTo(ms: Long) = player.seekTo(ms.coerceAtLeast(0))
 
     override fun stop() {
+        asleep = false
         player.stop()
         player.clearMediaItems()
+    }
+
+    /** Asleep ([sleep]): stopped, with the video, its place and its tracks kept for [wake]. */
+    private var asleep = false
+
+    override fun sleep(): Boolean {
+        val s = player.playbackState
+        if (player.currentMediaItem == null || s == Player.STATE_IDLE || s == Player.STATE_ENDED) return false
+        player.playWhenReady = false
+        // Media3: stop() lets go of the decoders and the buffer, and keeps the playlist, the place and the track choices
+        player.stop()
+        asleep = true
+        return true
+    }
+
+    override fun wake() {
+        if (!asleep) return
+        asleep = false
+        player.prepare()
     }
 
     override val positionMs: Long get() = player.currentPosition

@@ -1,12 +1,12 @@
 package com.prismtv.core.play
 
 import com.prismtv.core.net.Http
+import com.prismtv.core.net.answersWithin
 import com.prismtv.core.net.str
 import com.prismtv.core.sources.Languages
 import com.prismtv.core.stremio.Addon
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Subtitles from your subtitle add-ons (the add-on's subtitles.py; Stremio protocol, such as OpenSubtitles v3 in a
@@ -24,10 +24,13 @@ object AddonSubtitles {
         return if (season != null && episode != null) "series" to "$imdb:$season:$episode" else "movie" to imdb
     }
 
-    /** Every subtitle the add-ons at [links] offer for the title, each add-on's own order kept. Network. */
+    /**
+     * Every subtitle the add-ons at [links] offer for the title, each add-on's own order kept (at most [waitS] seconds
+     * for all of them together). Network.
+     */
     fun find(http: Http, links: List<String>, type: String, id: String, manifests: MutableMap<String, Addon>, waitS: Long = 8): List<Offer> {
         if (links.isEmpty()) return emptyList()
-        val pool = Executors.newFixedThreadPool(links.size.coerceIn(1, 6))
+        val pool = Executors.newFixedThreadPool(links.distinct().size.coerceIn(1, 16))
         try {
             val jobs = links.distinct().map { link ->
                 pool.submit(
@@ -46,7 +49,7 @@ object AddonSubtitles {
                     },
                 )
             }
-            return jobs.flatMap { job -> runCatching { job.get(waitS, TimeUnit.SECONDS) }.getOrNull().orEmpty() }
+            return answersWithin(jobs, waitS * 1000).flatMap { it.orEmpty() }
         } finally {
             pool.shutdownNow()
         }

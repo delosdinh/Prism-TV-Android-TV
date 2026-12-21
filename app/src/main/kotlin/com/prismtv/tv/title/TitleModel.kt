@@ -511,7 +511,7 @@ class TitleModel(
             TitlePart.BUTTONS -> buttons.size
             TitlePart.SEASONS -> t.seasonList.size
             TitlePart.EPISODES -> episodes.size
-            TitlePart.CAST -> (t.cast + t.crew).size
+            TitlePart.CAST -> t.castAndCrew.size
             TitlePart.MORE -> t.recommendations.size
             TitlePart.FACTS -> 1
         }
@@ -567,6 +567,9 @@ class TitleModel(
         // the full page of a title that opened as a card: Up and Back at its top bring the card back
         if (canStage && part == TitlePart.BUTTONS && (k == Nav.UP || k == Nav.BACK)) {
             staged = true
+            // the card has Play alone: the focus left on another button (Trailer) made OK there start the trailer, with
+            // its sound, under a card that showed Play (his boxes, 21 Dec 2026)
+            buttonAt = 0
             motion.moved(0f, -1f)
             return true
         }
@@ -650,7 +653,7 @@ class TitleModel(
                     known = if (episodes.isNotEmpty()) season to episodes else null, pick = ::fromBar,
                 )
             }
-            TitlePart.CAST -> (t.cast + t.crew).getOrNull(at(TitlePart.CAST))?.let { c ->
+            TitlePart.CAST -> t.castAndCrew.getOrNull(at(TitlePart.CAST))?.let { c ->
                 openPerson(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, poster = c.thumb))
             }
             TitlePart.MORE -> t.recommendations.getOrNull(at(TitlePart.MORE))?.let { open(it, over = true) }

@@ -143,4 +143,16 @@ class SoftwareUpdateTest {
         val system = g.settings.tabs.indexOfFirst { it.name == "System" }
         assertEquals(false, g.settings.entries(system).any { it.group.label == "Software update" })
     }
+
+    @Test
+    fun thePopUpShowsWholeChangesThatFitNotACutOffList() {
+        val long = "Kodi 0.99.122: the next episode plays as an episode runs out, the banner on the bar's glass"
+        val offer = UpdateOffer("1.0.0", "$long; Dolby Vision: Prism TV orders the decoders itself; A third change that is long enough to go past the budget for sure, it really is", 1300)
+        val lines = offer.shortNotes().split("\n")
+        assertEquals(listOf(long, "Dolby Vision: Prism TV orders the decoders itself"), lines)
+        // one change longer than the budget is shortened at a word
+        val one = UpdateOffer("1.0.0", "word ".repeat(80).trim()).shortNotes(50)
+        assertEquals(true, one.endsWith("…") && one.length <= 50 && !one.contains("wor…"))
+        assertEquals("", UpdateOffer("1.0.0", "").shortNotes())
+    }
 }

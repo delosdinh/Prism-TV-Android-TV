@@ -120,6 +120,8 @@ class SearchModel(
         knownWords = WORD.findAll((got.titles.map { it.title } + got.people.map { it.title }).joinToString(" ").lowercase())
             .map { it.value }.toSet()
         side.knows { it.lowercase() in knownWords }
+        // the titles and people found, offered whole in the side keyboard's chips before the words
+        side.heardFound(text, got.titles.map { it.title } + got.people.map { it.title })
         results = got.titles
         searched = text
         trouble = source.trouble

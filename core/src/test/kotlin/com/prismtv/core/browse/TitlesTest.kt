@@ -32,6 +32,18 @@ class TitlesTest {
     }
 
     @Test
+    fun theDirectorOrShowrunnerLeadsTheCastAndCrewRow() {
+        val film = Titles.movie(j("""{'id': 1, 'title': 'F', 'credits': {'cast': [{'id': 1, 'name': 'Leo', 'character': 'Cobb'},
+            {'id': 3, 'name': 'Ellen', 'character': 'Ariadne'}], 'crew': [{'id': 4, 'name': 'Hans', 'job': 'Original Music Composer'},
+            {'id': 2, 'name': 'Chris', 'job': 'Director'}]}}"""))
+        assertEquals(listOf("Chris", "Leo", "Ellen", "Hans"), film.castAndCrew.map { it.name })
+        val show = Titles.show(j("""{'id': 2, 'name': 'S', 'created_by': [{'id': 9, 'name': 'Vince'}],
+            'aggregate_credits': {'cast': [{'id': 5, 'name': 'Bryan', 'roles': [{'character': 'Walter'}]}],
+            'crew': [{'id': 6, 'name': 'Michelle', 'jobs': [{'job': 'Director'}]}, {'id': 7, 'name': 'Peter', 'jobs': [{'job': 'Showrunner'}]}]}}"""))
+        assertEquals(listOf("Vince", "Peter", "Bryan", "Michelle"), show.castAndCrew.map { it.name })
+    }
+
+    @Test
     fun smallHelpers() {
         assertEquals("Season 1: Murder House", Titles.seasonTitle(1, "Murder House"))
         assertEquals("Season 2", Titles.seasonTitle(2, "Season 2"))

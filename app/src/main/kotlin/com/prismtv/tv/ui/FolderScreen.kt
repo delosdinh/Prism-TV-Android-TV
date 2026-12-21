@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.FilledRow
@@ -79,7 +80,8 @@ fun FolderScreen(model: FolderModel) {
     var picture by remember { mutableStateOf<ImageBitmap?>(null) }
     if (wanted != null) picture = wanted
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
-        PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
+        // Left and Right from title to title: the new picture sweeps in from that side, as on Home
+        PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite, way = model.turnWay)
         // Spread out: the page veiled near-black (pageglass.ROWS_VEIL D9050608) under the grid
         val veil by animateFloatAsState(if (model.grid) 1f else 0f, tween(320), label = "spreadVeil")
         if (veil > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color(0xD9050608)))
@@ -89,7 +91,7 @@ fun FolderScreen(model: FolderModel) {
             if (model.line.isNotEmpty()) {
                 PText(model.line, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), Modifier.padding(start = 56.dp, top = 60.dp).widthIn(max = 440.dp), shadow = true)
             }
-            if (!model.grid) model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = false) }
+            if (!model.grid) model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = model.turnWay != 0) }
             val words = model.empty.ifEmpty { model.tabEmpty }
             if (words.isNotEmpty()) {
                 PText(words, 15.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), Modifier.padding(start = HERO_X).offset(y = 240.dp), shadow = true)
@@ -102,7 +104,7 @@ fun FolderScreen(model: FolderModel) {
             }
             // in Spread out the tabs rise 240 dp (gen_rows_xml.GRID_UP) and the grid fills the screen under them
             val tabsY by animateDpAsState(if (model.grid) 85.dp else 325.dp, tween(320, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "tabsRise")
-            LazyRow(Modifier.offset(y = tabsY), state = tabRow, contentPadding = PaddingValues(start = HERO_X, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyRow(Modifier.offset { IntOffset(0, tabsY.roundToPx()) }, state = tabRow, contentPadding = PaddingValues(start = HERO_X, end = 40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(model.tabs) { i, tab ->
                     val focused = model.onTabs && i == model.tabAt
                     val active = i == model.tabAt
@@ -141,7 +143,7 @@ fun FolderScreen(model: FolderModel) {
 private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
     val step = 115.dp
     val scroll by animateDpAsState(-(step * first), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "people")
-    Box(Modifier.fillMaxWidth().offset(x = HERO_X - 10.dp + scroll, y = 372.dp)) {
+    Box(Modifier.fillMaxWidth().offset { IntOffset((HERO_X - 10.dp + scroll).roundToPx(), 372.dp.roundToPx()) }) {
         for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) key(i) {
             PersonCard(people[i], lit && i == at, Modifier.offset(x = step * i))
         }
@@ -205,7 +207,7 @@ private fun SpreadGrid(model: FolderModel, people: Boolean) {
             val col = i % across
             val row = i / across
             if (people) {
-                PersonCard(t, focused, Modifier.offset(x = 55.dp - 10.dp + 115.dp * col, y = 35.dp + rowH * row + scroll))
+                PersonCard(t, focused, Modifier.offset { IntOffset((55.dp - 10.dp + 115.dp * col).roundToPx(), (35.dp + rowH * row + scroll).roundToPx()) })
             } else {
                 val x = 55.dp + 96.dp * col
                 val y = 33.dp + rowH * row + scroll

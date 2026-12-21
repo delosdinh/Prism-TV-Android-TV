@@ -137,6 +137,9 @@ class SettingsModel(
     /** A setting's value (stored, or its default), for the pages that draw it. */
     fun storeValue(id: String): String = store[id]
 
+    /** The stored values as they change: the screen watches them, as the store itself is not Compose state. */
+    val stored: kotlinx.coroutines.flow.StateFlow<Map<String, String>> get() = store.values
+
     fun switchTitle(p: Page.Switches): String = AndroidCatalogue.switchMenus[p.menu]?.heading.orEmpty()
 
     fun subTitle(p: Page.Sub): String = AndroidCatalogue.subMenus[p.menu]?.heading.orEmpty()
@@ -144,7 +147,7 @@ class SettingsModel(
     /** The rows of a tab that show now, with their groups. */
     fun entries(t: Int = tab): List<Entry> =
         AndroidCatalogue.shown(tabs[t], store.reader().let { read -> { id: String -> caps(id) ?: read(id) } }).flatMap { (group, rows) ->
-            rows.filter { r -> ((r as? Row.Action)?.action ?: (r as? Row.Stored)?.id) !in hiddenRows }
+            rows.filter { r -> ((r as? Row.Action)?.action ?: (r as? Row.Stored)?.id ?: (r as? Row.SubMenu)?.menu) !in hiddenRows }
                 .mapIndexed { i, r -> Entry(r, group, headed = i == 0) }
         }
 

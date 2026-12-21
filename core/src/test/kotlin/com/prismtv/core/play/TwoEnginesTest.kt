@@ -22,6 +22,10 @@ class TwoEnginesTest {
         override fun pause() = Unit
         override fun seekTo(ms: Long) = Unit
         override fun stop() { stops++ }
+        var asleep = false
+        var wakes = 0
+        override fun sleep(): Boolean { asleep = name == "exo"; return asleep }
+        override fun wake() { wakes++; asleep = false }
         override fun addSubtitles(list: List<Engine.OutsideSubtitle>) { subs = list }
         override val about get() = name
     }
@@ -142,5 +146,22 @@ class TwoEnginesTest {
         assertEquals(EngineMode.MEDIA3, PlayerSetup.from({ values[it] ?: "" }, BoxCaps(mpv = false)).engine)
         assertEquals(EngineMode.AUTO, PlayerSetup.from({ "" }, BoxCaps(mpv = true)).engine)
         assertEquals("true", BoxCaps(mpv = true).answer(BoxCaps.MPV))
+    }
+
+    @Test
+    fun theAppLeavingTheScreenPutsThePlayingEngineToSleepAndBackNotTheOther() {
+        val (two, exo, mpv) = pair(EngineMode.AUTO)
+        two.open("https://video.example/film.mkv", emptyMap(), 0)
+        assertTrue("Media3 lets go of its decoders", two.sleep())
+        assertTrue(exo.asleep)
+        assertFalse(mpv.asleep)
+        two.wake()
+        assertEquals(1, exo.wakes)
+        assertEquals(0, mpv.wakes)
+        // mpv keeps everything (the default): nothing to wake
+        val (twoMpv, _, mpvOnly) = pair(EngineMode.MPV)
+        twoMpv.open("https://video.example/film.mkv", emptyMap(), 0)
+        assertFalse(twoMpv.sleep())
+        assertFalse(mpvOnly.asleep)
     }
 }

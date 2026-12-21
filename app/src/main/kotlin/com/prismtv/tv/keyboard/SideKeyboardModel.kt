@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.keyboard.Accents
 import com.prismtv.core.keyboard.Chip
+import com.prismtv.core.keyboard.Matching
 import com.prismtv.core.keyboard.SideGrid
 import com.prismtv.core.keyboard.SideKey
 import com.prismtv.core.keyboard.SideKind
@@ -98,6 +99,8 @@ class SideKeyboardModel(
         this.online = online
         onlineFor = ""
         onlineWords = emptyList()
+        foundFor = ""
+        foundNames = emptyList()
         askedFor = null
         typing.autoCorrect = autoCorrect
         typing.predictive = predictive
@@ -314,27 +317,51 @@ class SideKeyboardModel(
         copy()
     }
 
-    /** The keyboard's own chips first, then the service's completions of the whole text. */
+    /**
+     * The names the page found for [forText] (its titles, songs, channels): those that complete the text are offered
+     * whole in the chips, first (Trung, 21 Dec 2026: "birds of a fea" offered only words, not "Birds of a Feather").
+     * Dropped when the text has moved on since.
+     */
+    fun heardFound(forText: String, names: List<String>) {
+        if (!forText.trim().equals(typing.text.trim(), ignoreCase = true)) return
+        foundFor = forText.trim()
+        foundNames = names
+        copy()
+    }
+    private var foundFor = ""
+    private var foundNames: List<String> = emptyList()
+
+    /**
+     * Whole names first, so a title or song can be had before it is all typed: what the page found that completes the
+     * text, then the suggestion service's completions; then the keyboard's own chips (the word as typed, its
+     * correction, the words it could become) in the slots left, at least one of them while it has any.
+     */
     private fun merged(): List<Chip> {
         val own = typing.chips
         val t = typing.text.trim()
-        if (!online || onlineWords.isEmpty() || !onlineFor.equals(t, ignoreCase = true) || own.size >= MAX_CHIPS) return own
+        val whole = ArrayList<String>()
+        if (foundNames.isNotEmpty() && foundFor.equals(t, ignoreCase = true)) {
+            foundNames.filter { Matching.completes(t, it) }.forEach { whole += it }
+        }
+        if (online && onlineWords.isNotEmpty() && onlineFor.equals(t, ignoreCase = true)) whole += onlineWords
+        if (whole.isEmpty()) return own
         val word = typing.currentWord()
         val before = typing.text.dropLast(word.length)
         val seen = own.map { (if (it.kind == Chip.Kind.TYPED) typing.text else before + it.text).trim().lowercase() }.toMutableSet()
         seen += t.lowercase()
-        val out = own.toMutableList()
-        for (w in onlineWords) {
-            if (out.size >= MAX_CHIPS) break
-            if (seen.add(w.trim().lowercase())) out += Chip(w, Chip.Kind.WHOLE)
+        val room = if (own.isEmpty()) MAX_CHIPS else MAX_CHIPS - 1
+        val out = ArrayList<Chip>()
+        for (w in whole) {
+            if (out.size >= room) break
+            if (seen.add(w.trim().lowercase())) out += Chip(w.trim(), Chip.Kind.WHOLE)
         }
-        return out
+        return (out + own).take(MAX_CHIPS)
     }
 
     /** OK on a chip: the keyboard's own as [Typing.pick]; a completion puts its whole text in (as the add-on's pick). */
     private fun pickChip(slot: Int) {
         val c = chips.getOrNull(slot) ?: return
-        if (c.kind == Chip.Kind.WHOLE) typing.setText(c.text + " ") else typing.pick(slot)
+        if (c.kind == Chip.Kind.WHOLE) typing.setText(c.text + " ") else typing.pick(typing.chips.indexOf(c).coerceAtLeast(0))
         copy()
     }
 

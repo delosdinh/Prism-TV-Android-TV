@@ -99,6 +99,12 @@ interface Platform : ControlCentreModel.Asks {
     /** The Play edition: no Software update. */
     val play: Boolean
 
+    /**
+     * A stable release (built from main, not a preview or a debug build): Settings › System leaves out the design rows
+     * (Trung, 21 Dec 2026: "hide the design rows in stable builds").
+     */
+    val stableBuild: Boolean get() = false
+
     /** The box shows the time in 24 hours (its own setting). */
     val h24: Boolean get() = false
 
@@ -227,9 +233,36 @@ private object NoWeb : Http {
 
 /** A newer version, waiting for a yes. */
 data class UpdateOffer(val versionName: String, val notes: String, val versionCode: Int = 0) {
+    /**
+     * What's new as the pop-up shows it: whole changes ("; " between them in update.json), each on its own line, as
+     * many as fit in about [budget] letters, the first one shortened at a word if it alone is longer. On his AM9 Pro
+     * (21 Dec 2026) six long changes ran past the pop-up's lines and cut off mid-word.
+     */
+    fun shortNotes(budget: Int = NOTES_BUDGET): String {
+        val items = notes.split("; ", "\n").map { it.trim().removeSuffix(";").trim() }.filter { it.isNotEmpty() }
+        val kept = mutableListOf<String>()
+        var used = 0
+        for (item in items) {
+            val line = if (kept.isEmpty() && item.length > budget) shorten(item, budget) else item
+            if (kept.isNotEmpty() && used + line.length > budget) break
+            kept += line
+            used += line.length
+        }
+        return kept.joinToString("\n")
+    }
+
+    private fun shorten(text: String, max: Int): String {
+        val cut = text.take(max - 1)
+        val atWord = cut.lastIndexOf(' ').takeIf { it > max / 2 } ?: cut.length
+        return cut.take(atWord).trimEnd(' ', ',', ';', ':') + "…"
+    }
+
     companion object {
         /** The pop-up's buttons, in order (Back is the second). */
         val WORDS = listOf("Install now", "Not now")
+
+        /** About four of the pop-up's lines of notes (318 dp wide, 12 sp). */
+        const val NOTES_BUDGET = 190
     }
 }
 
@@ -288,7 +321,8 @@ class AppGraph(
         store,
         runAction = ::runAction,
         close = { screen = Screen.HOME },
-        hiddenRows = if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO) else emptySet(),
+        hiddenRows = (if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO, AndroidCatalogue.UPDATE_PREVIEWS) else emptySet()) +
+            (if (platform.stableBuild) AndroidCatalogue.DESIGN_ROWS else emptySet()),
         actionValue = {
             when (it) {
                 AndroidCatalogue.SOFTWARE_UPDATE -> updateStatus ?: "Version ${platform.versionName}"
@@ -719,6 +753,7 @@ class AppGraph(
                 show("Nothing to play on ${ch.name} right now.")
                 return@background
             }
+            live.remember(ch)
             startPlaying(item, list, 0, fallBack = true, from = Screen.LIVE)
         }
     }
@@ -1056,7 +1091,9 @@ class AppGraph(
         else -> null
     }
 
-    val samples = SamplesModel(close = { screen = Screen.HOME })
+    /** Where Back from the design samples goes: the page they were opened from (Settings), not Home (his boxes, 21 Dec 2026). */
+    private var samplesFrom = Screen.HOME
+    val samples = SamplesModel(close = { screen = samplesFrom })
 
     /** The keyboard, over whichever page asked for text. */
     val keyboard: KeyboardModel = KeyboardModel(
@@ -1286,7 +1323,9 @@ class AppGraph(
         override fun guide() = liveTv.guide()
 
         override fun check(id: String) = accountsData.check(id) {
-            when (tmdb?.check() ?: TmdbTrouble.OFFLINE) {
+            // check()'s null is the key working (a "?: OFFLINE" after it read every working key as no answer)
+            val t = tmdb
+            when (if (t == null) TmdbTrouble.OFFLINE else t.check()) {
                 null -> com.prismtv.core.accounts.Check(true, "Working")
                 TmdbTrouble.KEY_REFUSED -> com.prismtv.core.accounts.Check(false, "Key refused")
                 TmdbTrouble.NO_KEY -> com.prismtv.core.accounts.Check(false, "No key yet")
@@ -2340,6 +2379,7 @@ class AppGraph(
         order = ::orderSources,
         sort = { store["source_sort"].ifEmpty { "recommended" } },
         setSort = { store["source_sort"] = it },
+        imdbOf = { t -> feed().details(t)?.imdb.orEmpty() },
     )
 
     /** Where Back from the source list goes: the title's page, or Home (a Continue Watching card). */
@@ -2879,8 +2919,12 @@ class AppGraph(
             else -> weatherFound
         }
 
-    /** Temperatures in Fahrenheit (Settings › System › Temperature; Automatic: the box's country). */
-    val fahrenheit: Boolean get() = com.prismtv.core.weather.WeatherWords.fahrenheit(store[com.prismtv.core.weather.WeatherWords.UNIT])
+    /** Temperatures in Fahrenheit (Settings › System › Temperature; Automatic: the weather place's country, else the box's). */
+    val fahrenheit: Boolean
+        get() = com.prismtv.core.weather.WeatherWords.fahrenheit(
+            store[com.prismtv.core.weather.WeatherWords.UNIT],
+            weatherNow?.country?.takeIf { it.isNotEmpty() } ?: java.util.Locale.getDefault().country,
+        )
 
     /**
      * The weather asked for again every half hour while Prism TV is open (the launcher's), at once when the place
@@ -3239,6 +3283,7 @@ class AppGraph(
 
     fun openSamples(page: Int = 0) {
         samples.open(page)
+        if (screen != Screen.SAMPLES) samplesFrom = screen
         screen = Screen.SAMPLES
     }
 
@@ -3495,15 +3540,12 @@ class AppGraph(
         show("Checking…")
         background {
             val lines = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val tmdbState = when (runCatching { tmdb?.check() ?: TmdbTrouble.OFFLINE }.getOrDefault(TmdbTrouble.OFFLINE)) {
-                    null -> "OK"
-                    TmdbTrouble.KEY_REFUSED -> "key refused"
-                    TmdbTrouble.NO_KEY -> "no key yet"
-                    TmdbTrouble.OFFLINE -> "no answer (network)"
-                }
+                val tmdbState = com.prismtv.core.diag.Diagnostics.tmdbState(tmdb?.let { t -> { t.check() } })
                 val trackers = accountsData.sync.rows().map { com.prismtv.core.diag.Diagnostics.Tracker(it.name, it.on, it.main, it.send) }
                 val links = com.prismtv.core.sources.AddonLinks.typed(store[com.prismtv.core.sources.AddonLinks.TYPED])
-                com.prismtv.core.diag.Diagnostics.lines(tmdbState, trackers, links) { link ->
+                // each add-on once, as Add-ons to search for sources lists them (one in Nuvio and Stremio counted twice: 11 for 9)
+                val fromAccounts = runCatching { addonLinks.fromAccountsOnce().size }.getOrDefault(0)
+                com.prismtv.core.diag.Diagnostics.lines(tmdbState, trackers, links, fromAccounts) { link ->
                     com.prismtv.core.stremio.Addon.load(accountsData.http, link)?.name
                 }
             }

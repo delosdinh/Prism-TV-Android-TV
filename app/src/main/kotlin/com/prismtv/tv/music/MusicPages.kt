@@ -95,7 +95,7 @@ class MusicPages(
         browse = { m -> io { hub.browse(m) } },
         search = { q -> io { hub.search(q) } },
         emptyHome = { homeEmpty },
-        type = { heading, text, done -> type(TextAsk(heading, text, done = done)) },
+        type = type,
         openAlbum = ::openAlbum,
         playSongs = { songs, at -> playSongs(songs, at, false) },
         openNowPlaying = ::openNowPlaying,

@@ -713,10 +713,15 @@ class HomeModel(
     /** The card in focus in the rows, for its long-press menu; null off the rows. */
     fun held(): Title? = if (area == HomeArea.ROWS) rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt)) else null
 
-    /** The Spotlight's clock: turns to the next title when [TURN_MS] have passed since the last turn or move. */
+    /**
+     * The Spotlight's clock: turns to the next title when [TURN_MS] have passed since the last turn or move, while the
+     * focus is on the bar or the capsule. Not while it is on the Spotlight's own buttons: there Left and Right turn it,
+     * and a turn on its own under the focus made OK open the next title instead of the one chosen (three times in a
+     * night's test on his Shield, 21 Dec 2026).
+     */
     fun turn(now: Long, since: Long): Boolean {
         if (now - maxOf(since, lastMove) < TURN_MS) return false
-        if (area == HomeArea.ROWS || spotlight.size < 2) return false
+        if (area == HomeArea.ROWS || area == HomeArea.SPOTLIGHT || spotlight.size < 2) return false
         spotAt = (spotAt + 1) % spotlight.size
         turnWay = 1
         return true

@@ -16,6 +16,15 @@ interface Engine {
     /** Stops and lets go of the video (the engine can open another one after). */
     fun stop()
 
+    /**
+     * The app went to the background with the video paused: let go of the decoders and the buffer, keeping the video,
+     * its place and the tracks chosen, until [wake]. False where the engine keeps everything instead.
+     */
+    fun sleep(): Boolean = false
+
+    /** Back from [sleep]: the video is read again where it was, still paused. */
+    fun wake() = Unit
+
     val positionMs: Long
     val durationMs: Long
     val bufferedMs: Long

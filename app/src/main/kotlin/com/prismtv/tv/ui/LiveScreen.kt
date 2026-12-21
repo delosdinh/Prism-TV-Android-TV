@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,9 +113,9 @@ fun LiveScreen(model: LiveModel, home: Backdrop?, preview: LivePreview? = null) 
     Box(Modifier.fillMaxSize()) {
         SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
         // the categories fold away to the left while a channel of the grid has the focus
-        Categories(model, Modifier.offset(x = FOLD_CATS * fold).alpha(1f - fold))
+        Categories(model, Modifier.offset { IntOffset((FOLD_CATS * fold).roundToPx(), 0) }.alpha(1f - fold))
         // the page moves over into their place
-        Box(Modifier.offset(x = FOLD_PAGE * fold)) {
+        Box(Modifier.offset { IntOffset((FOLD_PAGE * fold).roundToPx(), 0) }) {
             if (model.listShown) {
                 Preview(model, fold, preview)
                 ListHead(model)
@@ -191,7 +192,7 @@ private fun Categories(model: LiveModel, modifier: Modifier) {
                 val focused = lit && i == model.catAt
                 val open = !lit && i == model.open
                 val row = RoundedCornerShape(50)
-                Box(Modifier.offset(y = CAT_ROW * i + scroll).size(178.dp, CAT_ROW)) {
+                Box(Modifier.offset { IntOffset(0, (CAT_ROW * i + scroll).roundToPx()) }.size(178.dp, CAT_ROW)) {
                     when {
                         focused -> Box(Modifier.offset(y = 1.dp).size(178.dp, 27.dp).clip(row).background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom))))
                         open -> Box(Modifier.offset(y = 1.dp).size(178.dp, 27.dp).clip(row).background(p.selected))
@@ -317,7 +318,7 @@ private fun SeriesList(model: LiveModel) {
     val rows = model.seriesRows
     Box(Modifier.offset(LIST_X, LIST_Y).size(670.dp, 314.dp).clip(RoundedCornerShape(0.dp))) {
         for (i in (first - 1).coerceAtLeast(0)..(first + LiveGrid.ROWS).coerceAtMost(rows.size - 1)) {
-            SeriesRowView(rows[i], lit && i == model.chanAt, Modifier.offset(y = ROW * i + scroll))
+            SeriesRowView(rows[i], lit && i == model.chanAt, Modifier.offset { IntOffset(0, (ROW * i + scroll).roundToPx()) })
         }
     }
 }
@@ -352,7 +353,7 @@ private fun Channels(model: LiveModel) {
     val first = model.chanFirst
     Box(Modifier.offset(LIST_X, LIST_Y).size(670.dp + 210.dp, 314.dp).clip(RoundedCornerShape(0.dp))) {
         for (i in (first - 1).coerceAtLeast(0)..(first + LiveGrid.ROWS).coerceAtMost(model.rows.size - 1)) {
-            ChannelRow(model, model.rows[i], i, lit && i == model.chanAt, Modifier.offset(y = ROW * i + scroll))
+            ChannelRow(model, model.rows[i], i, lit && i == model.chanAt, Modifier.offset { IntOffset(0, (ROW * i + scroll).roundToPx()) })
         }
     }
     // the line for now, from the ruler down (none in a grid moved on in time)
@@ -465,7 +466,7 @@ private fun Schedule(model: LiveModel) {
             Box(Modifier.offset(570.dp, 93.dp).size(360.dp, 410.dp).clip(RoundedCornerShape(0.dp))) {
                 model.schedRows.forEachIndexed { i, e ->
                     if (i < model.schedFirst - 1 || i > model.schedFirst + LiveModel.SCHED_ROWS) return@forEachIndexed
-                    SchedRow(e, if (i == 0 && model.schedNow) "Now" else env.timeAt(e.start * 1000), i == model.schedAt, Modifier.offset(y = SCHED_ROW * i + scroll))
+                    SchedRow(e, if (i == 0 && model.schedNow) "Now" else env.timeAt(e.start * 1000), i == model.schedAt, Modifier.offset { IntOffset(0, (SCHED_ROW * i + scroll).roundToPx()) })
                 }
             }
         }
