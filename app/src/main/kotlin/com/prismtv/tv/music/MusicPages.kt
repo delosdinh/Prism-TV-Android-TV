@@ -95,7 +95,7 @@ class MusicPages(
         val video = io { runCatching { hub.youtubeVideo(t) }.getOrNull() } ?: return false
         if (player.now?.key != t.key || screenNow() !in setOf(Screen.MUSIC, Screen.ALBUM, Screen.NOW_PLAYING)) return false
         val name = listOf(t.artist.split(',')[0].trim(), t.title).filter { it.isNotEmpty() }.joinToString(" – ")
-        val opened = youtube(video, name) { how -> player.youtubeOver(how == com.prismtv.tv.trailer.YoutubeEnd.ENDED) }
+        val opened = youtube(video, name) { how -> player.youtubeOver(how) }
         if (opened) say("No music source has “${t.title}”: playing it from YouTube.")
         return opened
     }

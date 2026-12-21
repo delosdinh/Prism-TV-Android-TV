@@ -11,6 +11,7 @@ import com.prismtv.core.music.MusicQueue
 import com.prismtv.core.music.MusicStream
 import com.prismtv.core.music.MusicWords
 import com.prismtv.core.music.UpNextMix
+import com.prismtv.tv.trailer.YoutubeEnd
 
 /**
  * The music that plays (music.play and Kodi's music queue in the add-on): the queue, the song's stream asked for as
@@ -99,6 +100,7 @@ class MusicPlayer(
         val first = tracks.getOrNull(start)?.let { t -> songs.indexOfFirst { it.key == t.key } }?.coerceAtLeast(0) ?: 0
         queue.set(songs, first, shuffle)
         skipped = 0
+        youtubeShut = false
         changed()
         begin()
         return true
@@ -138,8 +140,11 @@ class MusicPlayer(
             if (mine != ask) return@background
             loading = false
             if (!s.ok) {
-                if (runCatching { lastResort(t) }.getOrDefault(false)) {
-                    if (mine != ask) return@background
+                if (!youtubeShut && runCatching { lastResort(t) }.getOrDefault(false)) {
+                    if (mine != ask) {
+                        if (onYoutube.isEmpty()) leaveYoutube()           // another song started meanwhile
+                        return@background
+                    }
                     onYoutube = t.key
                     played(t)
                     getNextReady()
@@ -295,6 +300,12 @@ class MusicPlayer(
     var onYoutube by mutableStateOf("")
         private set
 
+    /**
+     * Back closed YouTube's player: songs that would need it are skipped from then on, so the next one doesn't open it
+     * again straight away, until a song is started by hand (play, Next, Previous, a tap on Up Next).
+     */
+    private var youtubeShut = false
+
     /** Another song starts, or the music stops: YouTube's player closes if it was playing one. */
     private fun leftYoutube() {
         if (onYoutube.isEmpty()) return
@@ -303,14 +314,16 @@ class MusicPlayer(
     }
 
     /**
-     * YouTube's player is over with the song it played for Prism TV: [ended] (it played to the end) or closed (Back, or
-     * YouTube refused it); either way Up Next goes on, as after a song that ends or is skipped.
+     * YouTube's player is over with the song it played for Prism TV: it played to the end, YouTube refused it, or Back
+     * closed it ([youtubeShut]); either way Up Next goes on, as after a song that ends or is skipped.
      */
-    fun youtubeOver(ended: Boolean) {
+    fun youtubeOver(how: YoutubeEnd) {
         val t = now ?: return
         if (onYoutube != t.key) return
         onYoutube = ""
+        val ended = how == YoutubeEnd.ENDED
         if (ended) skipped = 0
+        if (how == YoutubeEnd.CLOSED) youtubeShut = true
         if (queue.next(auto = ended) != null) begin() else finish()
     }
 
@@ -323,6 +336,7 @@ class MusicPlayer(
 
     fun next() {
         if (now == null) return
+        youtubeShut = false
         if (queue.next(auto = false) != null) { skipped = 0; begin() } else finish()
     }
 
@@ -334,6 +348,7 @@ class MusicPlayer(
             return
         }
         queue.previous(restart = false)
+        youtubeShut = false
         begin()
     }
 
@@ -345,7 +360,7 @@ class MusicPlayer(
 
     /** A song of Up Next plays now. */
     fun jump(upNextIndex: Int) {
-        if (queue.jump(upNextIndex) != null) { changed(); begin() }
+        if (queue.jump(upNextIndex) != null) { youtubeShut = false; changed(); begin() }
     }
 
     /** A song of Up Next moved up (-1) or down (1). Its new place in Up Next, or -1. */
