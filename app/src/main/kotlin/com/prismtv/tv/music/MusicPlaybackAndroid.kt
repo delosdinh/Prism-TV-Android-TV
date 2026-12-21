@@ -1,10 +1,16 @@
 package com.prismtv.tv.music
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -127,11 +133,46 @@ class MusicService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    /**
+     * Android can start this service on its own: a media key pressed when no player is active goes to the last app that
+     * played (Prism TV after its music), by starting this service in the foreground. Media3 only goes to the foreground
+     * once something plays, so when the key started nothing Android closed the whole app ten seconds later ("did not
+     * then call Service.startForeground()", his Shield in Music search, 21 Dec 2026). Each start while nothing plays
+     * goes to the foreground at once and leaves it again (the notice is never kept), and the service stops after a
+     * few seconds if nothing has started playing (it stays alive while the app is open: the app is connected to it).
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val r = super.onStartCommand(intent, flags, startId)
+        if (!isPlaybackOngoing) {
+            runCatching {
+                startForeground(START_NOTICE, startNotice(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            }
+            Handler(Looper.getMainLooper()).postDelayed({ if (!isPlaybackOngoing) stopSelf(startId) }, IDLE_STOP_MS)
+        }
+        return r
+    }
+
+    private fun startNotice(): Notification {
+        val notices = getSystemService(NotificationManager::class.java)
+        if (notices.getNotificationChannel(START_CHANNEL) == null) {
+            notices.createNotificationChannel(NotificationChannel(START_CHANNEL, "Music", NotificationManager.IMPORTANCE_LOW))
+        }
+        return Notification.Builder(this, START_CHANNEL).setSmallIcon(applicationInfo.icon).setContentTitle("Prism TV").build()
+    }
+
     override fun onDestroy() {
         // the player is the app's (MusicPlayback): only the session goes
         session?.release()
         session = null
         super.onDestroy()
+    }
+
+    private companion object {
+        /** Not Media3's own notice (1001). */
+        const val START_NOTICE = 4711
+        const val START_CHANNEL = "music_start"
+        const val IDLE_STOP_MS = 5_000L
     }
 }
 
