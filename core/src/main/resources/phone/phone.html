@@ -263,10 +263,59 @@ header{padding-left:12px;padding-right:12px}header h1{margin-left:8px}
 .person .img{width:132px;height:132px;border-radius:50%;margin:0 auto 14px;background:var(--fill) center/cover no-repeat;
 box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .person h2{margin:0 0 4px;font-size:28px}.person p{margin:0;color:var(--dim);font-size:14px}
+/* Music on the phone (stage 2, 21 Dec 2026): the TV's Music page, square cards, songs in lists, Up Next you can swipe */
+#musicSeg{display:none;margin-top:4px}#musicSeg button{padding:7px 11px}
+.tabbar button{padding:6px 8px}
+.mtile{flex:0 0 auto;width:150px;scroll-snap-align:start;border:0;background:none;padding:0;color:inherit;text-align:left}
+.mtile .img{width:100%;aspect-ratio:1;border-radius:10px;background:var(--fill) center/cover no-repeat;box-shadow:0 6px 18px rgba(0,0,0,.35);
+display:flex;align-items:center;justify-content:center;color:var(--dim)}
+.mtile .img svg{width:38%;height:38%;fill:currentColor}
+.mtile.circle .img{border-radius:50%}.mtile.circle .t,.mtile.circle .s{text-align:center}
+.mtile.wide .img{aspect-ratio:16/9}
+.mtile .t{font-size:13px;font-weight:600;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtile .s{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mtile.action .img{background:linear-gradient(160deg,rgba(0,145,255,.35),rgba(255,255,255,.06));color:#fff}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px;margin:6px 16px 0}
+.mgrid .mtile{width:auto}
+.songs{margin:0 8px}
+.song{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:inherit;text-align:left;padding:8px 12px;
+font:inherit;border-radius:12px}
+.song:active{background:var(--card)}
+.song .art{width:46px;height:46px;border-radius:7px;background:var(--fill) center/cover no-repeat;flex:0 0 auto}
+.song .num{width:26px;text-align:center;color:var(--dim);font-size:15px;flex:0 0 auto;font-variant-numeric:tabular-nums}
+.song .grow{flex:1;min-width:0}.song b,.song small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song b{font-weight:500;font-size:15px}.song small{color:var(--dim);font-size:13px;margin-top:2px}
+.song .heart{color:#ff375f;font-size:13px;flex:0 0 auto}
+.song .dots3{border:0;background:none;color:var(--dim);width:36px;height:36px;padding:0;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.song .dots3 svg{width:20px;height:20px;fill:currentColor}
+.mhead{padding:calc(64px + env(safe-area-inset-top)) 20px 10px;text-align:center}
+.mhead .cover{width:min(62vw,250px);aspect-ratio:1;margin:0 auto 16px;border-radius:12px;background:var(--fill) center/cover no-repeat;
+box-shadow:0 18px 44px rgba(0,0,0,.5)}
+.mhead .cover.circle{border-radius:50%;width:min(46vw,180px)}
+.mhead h2{margin:0 0 4px;font-size:24px;line-height:1.15}.mhead p{margin:0;color:var(--dim);font-size:15px}
+.mhead .acts{justify-content:center;margin-top:16px}
+.mhead .pill{padding:11px 26px}
+.round.loved{color:#ff375f}
+.uphint{color:var(--dim);font-size:12px;margin:0 0 8px}
+.uplist{margin:0 -10px}
+.uprow{position:relative;overflow:hidden;border-radius:12px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.uprow:before,.uprow:after{position:absolute;top:0;bottom:0;display:flex;align-items:center;font:600 13px -apple-system,system-ui,sans-serif;
+padding:0 18px;opacity:0;transition:opacity .1s}
+.uprow:before{content:"\2665  Love";left:0;right:40%;background:linear-gradient(90deg,#ff375f,rgba(255,55,95,0));color:#fff}
+.uprow:after{content:"Remove";right:0;left:40%;justify-content:flex-end;background:linear-gradient(270deg,#ff453a,rgba(255,69,58,0));color:#fff}
+.uprow.liking:before,.uprow.removing:after{opacity:1}
+.uprow .song{position:relative;z-index:1;background:rgba(7,9,14,.001);transition:transform .2s}
+.uprow.drag .song{transition:none}
+.uprow.gone{max-height:0!important;transition:max-height .25s,opacity .25s;opacity:0}
+.npage .np-up{margin-top:26px}
+.npage .np-up h3{font-size:18px;margin:0 0 2px}
+.toast{max-width:calc(100% - 40px);width:max-content;text-align:center}
+@media (max-width:380px){#musicSeg button{padding:7px 8px;font-size:13px}.tabbar{gap:2px}.tabbar button{padding:6px 6px}}
+.imp .field input[type=file]{font:15px -apple-system,system-ui,sans-serif;background:none;padding:6px 0}
 </style>
 </head>
 <body>
-<header id="head"><h1 id="title">Home</h1><div class="seg" id="moreSeg"></div><div class="seg" id="hubs"></div></header>
+<header id="head"><h1 id="title">Home</h1><div class="seg" id="moreSeg"></div><div class="seg" id="musicSeg"></div><div class="seg" id="hubs"></div></header>
 <main id="main"><div class="spin"></div></main>
 <!-- a film's, a show's or a person's page, over the tab -->
 <div id="pages"></div>
@@ -277,6 +326,7 @@ box-shadow:0 10px 30px rgba(0,0,0,.45)}
 <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
 <button data-tab="search"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Search</button>
 <button data-tab="remote"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 2h6a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm3 2.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-2 9v2h4v-2zm0 3.5v2h4v-2z"/></svg>Remote</button>
+<button data-tab="music"><svg viewBox="0 0 24 24"><path d="M20 3v12.2a3.3 3.3 0 1 1-2-3V7.4l-8 1.8v8.1a3.3 3.3 0 1 1-2-3V5.6z"/></svg>Music</button>
 <button data-tab="live"><svg viewBox="0 0 24 24"><path d="M3 6h18v11H3zM8 20h8v-1.5H8zM7 3l5 3 5-3" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Live</button>
 <button data-tab="more"><svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>More</button>
 </nav>
@@ -410,13 +460,16 @@ const I = {
   more: 'M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
 };
 const MORE = ['rows', 'settings', 'stats'];
-const NAMES = {home: 'Home', search: 'Search', remote: 'Remote', live: 'Live TV', rows: 'Rows', settings: 'Settings', stats: 'Stats'};
+const NAMES = {home: 'Home', search: 'Search', remote: 'Remote', music: 'Music', live: 'Live TV', rows: 'Rows', settings: 'Settings', stats: 'Stats'};
 function markTab() {
   const on = MORE.includes(state.tab) ? 'more' : state.tab;
   document.querySelectorAll('#tabbar button').forEach(x => x.classList.toggle('on', x.dataset.tab === on));
   const seg = $('#moreSeg');
   seg.style.display = on === 'more' ? 'flex' : 'none';
   seg.innerHTML = MORE.map(t => `<button data-more="${t}" class="${t === state.tab ? 'on' : ''}">${NAMES[t]}</button>`).join('');
+  const ms = $('#musicSeg'), mt = state.musicTab || 'listen';
+  ms.style.display = on === 'music' ? 'flex' : 'none';
+  ms.innerHTML = MUSIC_TABS.map(([t, name]) => `<button data-mtab="${t}" class="${t === mt ? 'on' : ''}">${name}</button>`).join('');
 }
 $('#tabbar').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -504,7 +557,7 @@ function openPage(p) {
   history.pushState({prism: pages.length}, '');
   document.body.classList.add('page');
   window.scrollTo(0, 0);
-  (p.kind === 'title' ? drawTitle(p) : drawPerson(p)).catch(err => { p.el.innerHTML = BACK + `<p class="empty" style="margin-top:100px">${esc(err.message)}</p>`; });
+  (p.draw ? p.draw(p) : p.kind === 'title' ? drawTitle(p) : drawPerson(p)).catch(err => { p.el.innerHTML = BACK + `<p class="empty" style="margin-top:100px">${esc(err.message)}</p>`; });
 }
 function popPage() {
   const p = pages.pop(); if (!p) return;
@@ -692,7 +745,7 @@ async function control(what, seconds) {
   if (what === 'toggle' || !n) setTimeout(nowPoll, 700); else setNow(n);
 }
 function openNow() { $('#npage').classList.add('open'); drawNowPage(); }
-function closeNow() { $('#npage').classList.remove('open'); dragging = false; }
+function closeNow() { $('#npage').classList.remove('open'); dragging = false; clearTimeout(upTimer); }
 function drawNowPage() {
   const n = now, music = n.kind === 'music', seek = !n.live && n.duration > 0;
   $('#npage').innerHTML = `<div class="blur" style="background-image:url('${esc(n.art)}')"></div>
@@ -708,23 +761,296 @@ function drawNowPage() {
       ${music ? `<button data-np="next" aria-label="Next">${ic(I.next)}</button>`
         : `<button data-np="forward" aria-label="Forward 10 seconds" ${seek ? '' : 'disabled'}>${ten(I.fwd)}</button>`}</div>
     <div class="more">${!music && n.next ? `<button class="pill glass" data-np="next">${ic(I.next)}Next: ${esc(n.next)}</button>` : ''}
+      ${music ? `<button class="round" data-np="love" aria-label="Love">${ic(MI.heart)}</button>` : ''}
       <button class="pill glass" data-np="stop">${ic(I.stop)}Stop</button>
-      <button class="pill glass" data-np="remote">${ic(I.remote, true)}Remote</button></div>`;
+      <button class="pill glass" data-np="remote">${ic(I.remote, true)}Remote</button></div>
+    ${music ? '<div class="np-up" id="npUp"></div>' : ''}`;
   const r = $('#npage input[type=range]');
   if (r) {
     r.oninput = () => { dragging = true; $('#npage [data-t1]').textContent = clockText(+r.value); $('#npage [data-t2]').textContent = '−' + clockText(now.duration - r.value); };
     r.onchange = () => { dragging = false; now.position = +r.value; nowAt = Date.now(); control('seek', +r.value / 1000); };
   }
   tickNow();
+  if (music) { upSig = ''; loadUp(); }
 }
 $('#nowbar').onclick = e => { const b = e.target.closest('[data-np]'); if (b) control(b.dataset.np); else openNow(); };
 $('#npage').onclick = e => {
   const b = e.target.closest('[data-np]'); if (!b) return;
   const w = b.dataset.np;
   if (w === 'close') closeNow();
+  else if (w === 'love') { if (M.npNow) loveItem(M.npNow, b); }
   else if (w === 'remote') { closeNow(); goTab('remote'); }
   else { control(w); if (w === 'stop') closeNow(); }
 };
+
+// ================================================================================================================
+// Music on the phone (stage 2; Trung, 21 Dec 2026: "All three stages"): the TV's Music page. Listen Now's rows,
+// your playlists, albums and artists, search, an album's or a playlist's songs, an artist's page; a song tapped
+// plays on the TV. Now Playing shows Up Next: swipe a song right to love it, left to take it out, tap to play it now.
+// A playlist comes in from a Spotify, YouTube or Deezer link, or a file on this phone.
+const MUSIC_TABS = [['listen', 'Listen Now'], ['playlists', 'Playlists'], ['albums', 'Albums'], ['artists', 'Artists']];
+const MI = {
+  note: 'M20 3v12.2a3.3 3.3 0 1 1-2-3V7.4l-8 1.8v8.1a3.3 3.3 0 1 1-2-3V5.6z',
+  person: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z',
+  add: 'M3 6h12v2H3zm0 4h12v2H3zm0 4h8v2H3zm14-1v-3h2v3h3v2h-3v3h-2v-3h-3v-2z',
+  dots: 'M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
+  heart: 'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z',
+  shuffle: 'M17 4l4 4-4 4V9h-2.3l-7.2 8H3v-2h3.6l7.2-8H17zM3 7h4.5l2.2 2.4-1.4 1.5L6.6 9H3zm11.7 8H17v-3l4 4-4 4v-3h-3.2l-2.4-2.7 1.4-1.5z',
+};
+const M = {};      // the music cards on show, by list: what a tap plays or opens
+$('#musicSeg').onclick = e => {
+  const b = e.target.closest('[data-mtab]'); if (!b || b.dataset.mtab === state.musicTab) return;
+  state.musicTab = b.dataset.mtab; state.mq = ''; closePages(); markTab(); renderMusic();
+};
+const mLine = m => m.kind === 'artist' ? 'Artist' : m.kind === 'genre' ? 'Genre' : m.kind === 'mood' ? 'Mood' : (m.line || m.artist || '');
+const mGlyph = m => ic(m.kind === 'artist' ? MI.person : MI.note);
+function mtiles(key, items, extra) {
+  M[key] = items;
+  return (extra || '') + items.map((m, n) => `<button class="mtile ${m.kind === 'artist' ? 'circle' : ''} ${m.kind === 'genre' || m.kind === 'mood' ? 'wide' : ''}"
+    data-mk="${key}" data-mn="${n}"><div class="img" style="${m.art ? `background-image:url('${esc(m.art)}')` : ''}">${m.art ? '' : mGlyph(m)}</div>
+    <div class="t">${esc(m.title)}</div><div class="s">${esc(mLine(m))}</div></button>`).join('');
+}
+const dur = s => s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
+// a list of songs: tap plays the list from there on the TV, the three dots open the song's menu
+function msongs(key, songs, numbered) {
+  M[key] = songs;
+  return `<div class="songs">${songs.map((t, n) => `<button class="song" data-sk="${key}" data-sn="${n}">
+    ${numbered ? `<span class="num">${t.number || n + 1}</span>` : `<span class="art" style="background-image:url('${esc(t.art)}')"></span>`}
+    <span class="grow"><b>${esc(t.title)}${t.explicit ? ' 🅴' : ''}</b><small>${esc([t.artist, dur(t.duration)].filter(Boolean).join(' · '))}</small></span>
+    ${t.liked ? `<span class="heart">${'\u2665'}</span>` : ''}<span class="dots3" data-sm="${n}" role="button" aria-label="More">${ic(MI.dots)}</span></button>`).join('')}</div>`;
+}
+async function renderMusic() {
+  hubBar(false);
+  const tab = state.musicTab || 'listen';
+  $('#main').innerHTML = `<input class="search" id="mq" type="search" placeholder="Search Music" value="${esc(state.mq || '')}"
+    autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" style="margin-top:12px"><div id="mbody"><div class="spin"></div></div>`;
+  const box = $('#mq');
+  box.oninput = () => { clearTimeout(state.mqTimer); state.mqTimer = setTimeout(() => musicSearch(box.value), 450); };
+  box.onkeydown = e => { if (e.key === 'Enter') { box.blur(); clearTimeout(state.mqTimer); musicSearch(box.value); } };
+  if (state.mq) return musicSearch(state.mq);
+  const body = $('#mbody');
+  if (tab === 'listen') {
+    const h = await api('music/home');
+    if (state.tab !== 'music' || (state.musicTab || 'listen') !== 'listen') return;
+    if (h.error) { body.innerHTML = `<p class="empty">${esc(h.error)}</p>`; return; }
+    body.innerHTML = h.rows.length ? h.rows.map((r, i) => `<section class="row"><h3>${esc(r.title)}</h3><div class="strip">${mtiles('ln' + i, r.items)}</div></section>`).join('')
+      : `<p class="empty">${esc(h.empty)}</p>`;
+    return;
+  }
+  const s = await api('music/shelf?what=' + tab);
+  if (state.tab !== 'music' || state.musicTab !== tab) return;
+  if (s.error) { body.innerHTML = `<p class="empty">${esc(s.error)}</p>`; return; }
+  const imp = tab === 'playlists' ? `<button class="mtile action" data-import="1"><div class="img">${ic(MI.add)}</div>
+    <div class="t">Import a Playlist</div><div class="s">Spotify, YouTube, Deezer, files</div></button>` : '';
+  body.innerHTML = s.items.length || imp ? `<div class="mgrid">${mtiles('sh', s.items, imp)}</div>`
+    : `<p class="empty">No ${tab} yet. Add some on the TV, or love a song here.</p>`;
+}
+async function musicSearch(q) {
+  state.mq = q.trim();
+  const body = $('#mbody'); if (!body) return;
+  if (!state.mq) { renderMusic(); return; }
+  body.innerHTML = '<div class="spin"></div>';
+  const mine = state.mq;
+  const f = await api('music/search?q=' + encodeURIComponent(mine)).catch(err => ({error: err.message}));
+  if (mine !== state.mq || state.tab !== 'music') return;
+  if (f.error) { body.innerHTML = `<p class="empty">${esc(f.error)}</p>`; return; }
+  const part = (title, k, items) => items.length ? `<h3 class="sec">${title}</h3><div class="strip">${mtiles(k, items)}</div>` : '';
+  const html = (f.songs.length ? `<h3 class="sec" style="margin-top:6px">Songs</h3>${msongs('ss', f.songs.slice(0, 12))}` : '') +
+    part('Artists', 'sa', f.artists) + part('Albums', 'sl', f.albums) + part('Playlists', 'sp', f.playlists);
+  body.innerHTML = html || '<p class="empty">Nothing found.</p>';
+}
+function musicPlay(songs, at, shuffle) {
+  return api('music/play', {items: songs, at: at || 0, shuffle: !!shuffle})
+    .then(r => { toast(r.ok ? 'Playing on your TV' : (r.why || 'That couldn’t play')); setTimeout(nowPoll, 1200); })
+    .catch(err => toast(err.message));
+}
+function openMusic(m) {
+  if (m.kind === 'track') return;
+  openPage({kind: 'music', it: m, draw: m.kind === 'artist' ? drawArtist : (m.kind === 'genre' || m.kind === 'mood') ? drawBrowse : drawMusicList});
+}
+// a tap in the Music tab or on one of its pages: a card opens (a song plays its row), a song plays, its dots open its menu
+function tapMusic(e) {
+  if (e.target.closest('[data-import]')) { importSheet(); return true; }
+  const dots = e.target.closest('[data-sm]');
+  const row = e.target.closest('[data-sk]');
+  if (row) {
+    const list = M[row.dataset.sk] || [], t = list[+row.dataset.sn];
+    if (!t) return true;
+    if (dots) songSheet(t); else musicPlay(list, +row.dataset.sn);
+    return true;
+  }
+  const c = e.target.closest('[data-mk]'); if (!c) return false;
+  const list = M[c.dataset.mk] || [], m = list[+c.dataset.mn];
+  if (!m) return true;
+  if (m.kind === 'track') { const songs = list.filter(x => x.kind === 'track'); musicPlay(songs, songs.indexOf(m)); }
+  else openMusic(m);
+  return true;
+}
+$('#main').addEventListener('click', e => { if (state.tab === 'music') tapMusic(e); });
+async function drawMusicList(p) {
+  const d = await api('music/open', {item: p.it});
+  if (d.error) throw new Error(d.error);
+  const m = d.item, key = 'ml' + pages.length;
+  const line = m.kind === 'playlist' ? (m.creator || 'Playlist') : [m.artist, m.year].filter(Boolean).join(' · ');
+  p.el.innerHTML = `${BACK}<div class="mhead"><div class="cover" style="${m.art ? `background-image:url('${esc(m.art)}')` : ''}"></div>
+    <h2>${esc(m.title)}</h2><p>${esc(line)}</p>
+    <div class="acts"><button class="pill white" data-mp="play">${ic(I.play)}Play</button>
+      <button class="pill glass" data-mp="shuffle">${ic(MI.shuffle)}Shuffle</button>
+      ${m.kind === 'album' ? `<button class="round ${m.liked ? 'loved' : ''}" data-mp="love" aria-label="Love">${ic(MI.heart)}</button>` : ''}</div></div>
+    ${d.songs.length ? msongs(key, d.songs, m.kind === 'album') : '<p class="empty">No songs here.</p>'}<div style="height:24px"></div>`;
+  p.el.onclick = e => {
+    const b = e.target.closest('[data-mp]');
+    if (b) {
+      if (b.dataset.mp === 'love') loveItem(m, b);
+      else if (d.songs.length) musicPlay(d.songs, 0, b.dataset.mp === 'shuffle');
+      return;
+    }
+    tapMusic(e);
+  };
+}
+async function drawArtist(p) {
+  const d = await api('music/open', {item: p.it});
+  if (d.error) throw new Error(d.error);
+  const m = d.item, key = 'ma' + pages.length;
+  p.el.innerHTML = `${BACK}<div class="mhead"><div class="cover circle" style="${m.art ? `background-image:url('${esc(m.art)}')` : ''}"></div>
+    <h2>${esc(m.title)}</h2>
+    <div class="acts"><button class="pill white" data-mp="play">${ic(I.play)}Play</button>
+      <button class="round ${m.liked ? 'loved' : ''}" data-mp="love" aria-label="Follow">${ic(MI.heart)}</button></div></div>
+    ${d.songs.length ? `<h3 class="sec">Top Songs</h3>${msongs(key + 's', d.songs)}` : ''}
+    ${d.albums.length ? `<h3 class="sec">Albums</h3><div class="strip">${mtiles(key + 'a', d.albums)}</div>` : ''}
+    ${d.songs.length || d.albums.length ? '' : '<p class="empty">Nothing found for this artist.</p>'}<div style="height:24px"></div>`;
+  p.el.onclick = e => {
+    const b = e.target.closest('[data-mp]');
+    if (b) { if (b.dataset.mp === 'love') loveItem(m, b); else if (d.songs.length) musicPlay(d.songs, 0); return; }
+    tapMusic(e);
+  };
+}
+async function drawBrowse(p) {
+  const d = await api('music/open', {item: p.it});
+  if (d.error) throw new Error(d.error);
+  p.el.innerHTML = `${BACK}<div class="mhead" style="padding-bottom:0"><h2>${esc(d.item.title)}</h2></div>` +
+    (d.rows.map((r, i) => `<section class="row"><h3>${esc(r.title)}</h3><div class="strip">${mtiles(`mb${pages.length}:${i}`, r.items)}</div></section>`).join('')
+      || '<p class="empty">Nothing found.</p>') + '<div style="height:24px"></div>';
+  p.el.onclick = tapMusic;
+}
+function loveItem(m, btn) {
+  api('music/like', {item: m}).then(r => {
+    if (!r.ok) return;
+    m.liked = r.liked; if (btn) btn.classList.toggle('loved', r.liked);
+    toast(r.liked ? (m.kind === 'artist' ? 'Following' : m.kind === 'album' ? 'Added to your Library' : 'Loved') : 'Removed from your Library');
+  }).catch(err => toast(err.message));
+}
+// a song's menu: as the TV's (Play Next, Add to Up Next, Love, Go to the artist or the album)
+function songSheet(t) {
+  const rows = [['next', 'Play Next'], ['end', 'Add to Up Next'], ['love', t.liked ? 'Remove from Loved' : 'Love']];
+  if (t.artist) rows.push(['artist', 'Go to ' + t.artist.split(',')[0].trim()]);
+  if (t.album_id) rows.push(['album', 'Go to the Album']);
+  openSheet(t.title, `<div class="list">${rows.map(([k, w]) => `<button class="item" data-ss="${k}" style="width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left">
+    <span class="grow name">${esc(w)}</span></button>`).join('')}</div>`);
+  $('#sheetBody').onclick = e => {
+    const b = e.target.closest('[data-ss]'); if (!b) return;
+    closeSheet();
+    const k = b.dataset.ss;
+    if (k === 'next' || k === 'end') api('music/add', {items: [t], where: k}).then(r => toast(r.ok ? (k === 'next' ? 'Plays next' : 'Added to Up Next') : (r.why || 'That couldn’t be added'))).catch(err => toast(err.message));
+    else if (k === 'love') loveItem(t);
+    else if (k === 'artist') openMusic({src: t.src, kind: 'artist', id: t.artist_id || t.artist, title: t.artist.split(',')[0].trim()});
+    else openMusic({src: t.src, kind: 'album', id: t.album_id, title: t.album, artist: t.artist, art: t.art});
+  };
+}
+// Import a Playlist: a public playlist's link, or a file on this phone; the TV finds the songs and says how it went
+function importSheet() {
+  openSheet('Import a Playlist', `<div class="imp"><div class="list"><label class="field"><b>A playlist’s link</b>
+    <small>Spotify, YouTube or Deezer. The playlist must be public. Spotify shows only its first 100 songs: for a longer one, use a file.</small>
+    <input class="plain" id="impLink" type="url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
+    <button class="btn" id="impGo">Import the Link</button>
+    <div class="list"><label class="field"><b>Or a file</b><small>M3U or M3U8, a CSV (such as Exportify’s or TuneMyMusic’s), or a list of “Artist - Title” lines.</small>
+    <input type="file" id="impFile" accept=".m3u,.m3u8,.csv,.tsv,.txt,text/plain,text/csv"></label></div>
+    <p class="note" id="impNote" style="margin:12px 32px"></p></div>`);
+  $('#impGo').onclick = () => {
+    const link = $('#impLink').value.trim();
+    if (!link) { $('#impLink').focus(); return; }
+    startImport({link});
+  };
+  $('#impFile').onchange = () => {
+    const f = $('#impFile').files[0]; if (!f) return;
+    if (f.size > 3 * 1024 * 1024) { $('#impNote').textContent = 'That file is too big for a playlist.'; return; }
+    const r = new FileReader();
+    r.onload = () => startImport({name: f.name, text: String(r.result || '')});
+    r.readAsText(f);
+  };
+}
+async function startImport(body) {
+  const note = $('#impNote');
+  let r; try { r = await api('music/import', body); } catch (err) { if (note) note.textContent = err.message; return; }
+  if (!r.ok) { if (note) note.textContent = r.note; return; }
+  if (note) note.textContent = 'Bringing it in on your TV…';
+  toast('Bringing it in on your TV…');
+  const watch = async () => {
+    let s; try { s = await api('music/import'); } catch (e) { setTimeout(watch, 3000); return; }
+    if (s.busy) { const n = $('#impNote'); if (n) n.textContent = `Looking for the songs of “${s.busy}”…`; setTimeout(watch, 2000); return; }
+    const n = $('#impNote'); if (n) n.textContent = s.note;
+    toast(s.note.length > 60 ? s.note.slice(0, 58) + '…' : s.note);
+    if (state.tab === 'music' && state.musicTab === 'playlists' && !pages.length) renderMusic();
+  };
+  setTimeout(watch, 1500);
+}
+// -- Now Playing's Up Next (music): swipe right to love, left to take out, tap to play now -----------------------
+let upTimer = 0, upSig = '';
+async function loadUp() {
+  clearTimeout(upTimer);
+  const box = $('#npUp'); if (!box || now.kind !== 'music' || !$('#npage').classList.contains('open')) return;
+  let q; try { q = await api('music/queue'); } catch (e) { upTimer = setTimeout(loadUp, 5000); return; }
+  drawUp(q);
+  upTimer = setTimeout(loadUp, 5000);
+}
+function drawUp(q) {
+  const box = $('#npUp'); if (!box) return;
+  const love = $('#npage [data-np="love"]'); if (love && q.now) { love.classList.toggle('loved', !!q.now.liked); love.dataset.key = q.now.key; M.npNow = q.now; }
+  const sig = JSON.stringify(q.up.map(t => [t.key, !!t.liked]));
+  if (sig === upSig && box.childElementCount) return;
+  upSig = sig;
+  M.up = q.up;
+  box.innerHTML = q.up.length ? `<h3>Up Next</h3><p class="uphint">Swipe right to love a song, left to take it out. Tap to play it now.</p>
+    <div class="uplist">${q.up.map((t, n) => `<div class="uprow" data-un="${n}"><div class="song">
+      <span class="art" style="background-image:url('${esc(t.art)}')"></span>
+      <span class="grow"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span>
+      ${t.liked ? `<span class="heart">${'\u2665'}</span>` : ''}</div></div>`).join('')}</div>${q.more ? `<p class="note">and ${q.more} more</p>` : ''}`
+    : '<h3>Up Next</h3><p class="uphint">Nothing next. Songs like this one follow when Autoplay is on.</p>';
+  box.querySelectorAll('.uprow').forEach(wireSwipe);
+}
+async function upDo(what, n) {
+  const t = (M.up || [])[n]; if (!t) return;
+  try { const q = await api('music/queue', {do: what, i: n, key: t.key}); upSig = ''; drawUp(q); } catch (err) { toast(err.message); }
+  if (what === 'jump') setTimeout(nowPoll, 600);
+  if (what === 'like') toast(t.liked ? 'Removed from Loved' : 'Loved');
+}
+function wireSwipe(row) {
+  const song = row.querySelector('.song'), n = +row.dataset.un;
+  let x0 = null, y0 = 0, dx = 0, sliding = false, id = 0;
+  const reset = () => { row.classList.remove('drag', 'liking', 'removing'); song.style.transform = ''; x0 = null; sliding = false; };
+  row.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; dx = 0; sliding = false; id = e.pointerId; });
+  row.addEventListener('pointermove', e => {
+    if (x0 == null) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (!sliding) {
+      if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { x0 = null; return; }      // a scroll, not a swipe
+      if (Math.abs(mx) < 12) return;
+      sliding = true; row.classList.add('drag'); try { row.setPointerCapture(id); } catch (err) {}
+    }
+    dx = mx; song.style.transform = `translateX(${dx}px)`;
+    row.classList.toggle('liking', dx > 30); row.classList.toggle('removing', dx < -30);
+  });
+  const end = () => {
+    if (x0 == null) return;
+    const was = sliding, moved = dx;
+    reset();
+    if (!was) { upDo('jump', n); return; }
+    if (moved > 90) upDo('like', n);
+    else if (moved < -90) { row.style.maxHeight = row.offsetHeight + 'px'; requestAnimationFrame(() => row.classList.add('gone')); setTimeout(() => upDo('remove', n), 220); }
+  };
+  row.addEventListener('pointerup', end);
+  row.addEventListener('pointercancel', reset);
+}
 
 async function render() {
   $('#title').textContent = NAMES[state.tab];
@@ -735,6 +1061,7 @@ async function render() {
     if (state.tab === 'home') await renderHome();
     else if (state.tab === 'search') renderSearch();
     else if (state.tab === 'remote') renderRemote();
+    else if (state.tab === 'music') await renderMusic();
     else if (state.tab === 'live') await renderLive();
     else if (state.tab === 'rows') await renderRows();
     else if (state.tab === 'settings') await renderSettings();

@@ -126,6 +126,12 @@ interface PhoneTv {
 
     /** A made row's first titles, for the phone's preview (network; throws with words when a list needs a key). */
     suspend fun madeRow(q: com.prismtv.core.browse.RowQuery): List<Title> = emptyList()
+
+    /** The Music hub (its sources, library, player and pages), for the phone's Music tab; null where there is none. */
+    val music: com.prismtv.tv.music.MusicPages? get() = null
+
+    /** A film, an episode or a channel plays on the TV now (songs from the phone wait for it to end). */
+    fun videoPlaying(): Boolean = false
 }
 
 /**
@@ -177,7 +183,8 @@ class PhoneApi(
             "api/people" -> ok(found(r.q("q"), people = true))
             "api/studios" -> ok(found(r.q("q"), people = false))
             "api/fonts" -> ok(fonts())
-            else -> PhoneAnswer.NOT_FOUND
+            else -> if (r.route.startsWith("api/music/")) music.get(r.route.removePrefix("api/music/"), r)?.let(::ok) ?: PhoneAnswer.NOT_FOUND
+                else PhoneAnswer.NOT_FOUND
         }
         // a font file comes as it is, not as JSON
         if (r.route == "api/font") return ok(font(r.q("name"), r.body))
@@ -202,9 +209,13 @@ class PhoneApi(
             "api/check" -> ok(obj())
             "api/restore" -> ok(restore(b))
             "api/fonts_clear" -> ok(fontsClear())
-            else -> PhoneAnswer.NOT_FOUND
+            else -> if (r.route.startsWith("api/music/")) music.post(r.route.removePrefix("api/music/"), b)?.let(::ok) ?: PhoneAnswer.NOT_FOUND
+                else PhoneAnswer.NOT_FOUND
         }
     }
+
+    /** The Music tab's answers ([PhoneMusic]). */
+    private val music = PhoneMusic(tv, main)
 
     private fun page(): String = PhoneApi::class.java.getResourceAsStream("/phone/phone.html")?.use { it.readBytes().toString(Charsets.UTF_8) }
         ?: "<p>The phone app’s page is missing.</p>"

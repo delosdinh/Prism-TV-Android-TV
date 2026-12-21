@@ -210,6 +210,12 @@ class NowPlayingModel(
         if (canHold) queueMenu(listAt, player.queue.upNext[listAt])
     }
 
+    /** Up Next changed from the phone: the focus stays on its row, or on the last one when the list got shorter. */
+    fun queueChanged() {
+        val n = player.queue.upNext.size
+        moved(if (n == 0) 0 else listAt.coerceAtMost(n - 1))
+    }
+
     /** The Up Next menu moved or took out a song: the focus goes with it ([to], its new place; -1 stays). */
     fun moved(to: Int) {
         val n = player.queue.upNext.size

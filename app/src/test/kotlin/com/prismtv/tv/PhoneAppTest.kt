@@ -1,5 +1,6 @@
 package com.prismtv.tv
 
+import com.prismtv.core.net.arr
 import com.prismtv.core.net.bool
 import com.prismtv.core.net.parseJson
 import com.prismtv.core.net.str
@@ -256,5 +257,44 @@ class PhoneAppTest {
         assertFalse(ask("POST", "api/control", """{"do":"explode"}""")["ok"].bool == true)
         ask("POST", "api/control", """{"do":"stop"}""")
         assertEquals("none", ask("GET", "api/now")["kind"].str)
+    }
+
+    @Test
+    fun thePhonesMusicTabPlaysOnTheTvAndChangesUpNext() {
+        graph.openSampleMusic("home")
+        // Listen Now as the TV's, its songs with what plays them (never the stream they played from)
+        val home = ask("GET", "api/music/home")
+        val rows = home["rows"].arr.map { it as JsonObject }
+        assertEquals(graph.music.page.rows.first().title, rows.first()["title"].str)
+        val albums = rows.first { r -> r["items"].arr.any { (it as JsonObject)["kind"].str == "album" } }["items"].arr
+        val album = albums.first() as JsonObject
+        val opened = ask("POST", "api/music/open", """{"item":$album}""")
+        val songs = opened["songs"].arr
+        assertTrue(songs.size > 3)
+        assertTrue(songs.none { (it as JsonObject).containsKey("stream_url") })
+        // a song tapped plays on the TV from there, and Now Playing opens on it
+        val played = ask("POST", "api/music/play", """{"items":$songs,"at":1}""")
+        assertTrue(played["ok"].bool == true)
+        assertEquals((songs[1] as JsonObject)["id"].str, graph.music.player.now!!.id)
+        assertEquals(Screen.NOW_PLAYING, graph.screen)
+        // Up Next from the phone: swipe left takes a song out, swipe right likes it
+        val q = ask("GET", "api/music/queue")
+        val up = q["up"].arr.map { it as JsonObject }
+        val first = up[0]
+        val after = ask("POST", "api/music/queue", """{"do":"remove","i":0,"key":${first["key"]}}""")
+        assertFalse(after["up"].arr.any { (it as JsonObject)["key"] == first["key"] })
+        val second = after["up"].arr[0] as JsonObject
+        val liked = ask("POST", "api/music/queue", """{"do":"like","i":0,"key":${second["key"]}}""")
+        assertTrue((liked["up"].arr[0] as JsonObject)["liked"].bool == true)
+        assertTrue(graph.music.library.load().songs.any { it.key == second["key"].str })
+        // a place that changed meanwhile: the song is found by its key
+        val third = liked["up"].arr[2] as JsonObject
+        ask("POST", "api/music/queue", """{"do":"jump","i":0,"key":${third["key"]}}""")
+        assertEquals(third["id"].str, graph.music.player.now!!.id)
+        // a link that is no playlist: the TV says so
+        assertTrue(ask("POST", "api/music/import", """{"link":"https://example.com/nothing"}""")["ok"].bool == true)
+        assertEquals("That is not a Spotify, YouTube or Deezer playlist link.", ask("GET", "api/music/import")["note"].str)
+        // the library's playlists
+        assertTrue(send("GET", "api/music/shelf", mapOf("what" to "playlists"), ByteArray(0)).containsKey("items"))
     }
 }

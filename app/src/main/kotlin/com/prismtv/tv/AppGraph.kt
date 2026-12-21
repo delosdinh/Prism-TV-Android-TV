@@ -1477,6 +1477,10 @@ class AppGraph(
             }
         }
 
+        override val music: com.prismtv.tv.music.MusicPages get() = this@AppGraph.music
+
+        override fun videoPlaying(): Boolean = player.item != null && player.running
+
         override fun target(kind: Kind, tmdb: Int): com.prismtv.core.sync.PlayTarget? {
             val rows = watchRows ?: return null
             if (tmdb <= 0) return null

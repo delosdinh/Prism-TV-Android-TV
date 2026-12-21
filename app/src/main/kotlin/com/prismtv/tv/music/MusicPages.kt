@@ -47,8 +47,9 @@ class MusicPages(
 ) {
     private suspend fun <T> io(job: () -> T): T = withContext(Dispatchers.IO) { job() }
 
-    private val hub: MusicHub get() = hubOf()
-    private val library: MusicLibrary get() = hub.library
+    /** Every music source together (the phone's Music tab reads it too). */
+    val hub: MusicHub get() = hubOf()
+    val library: MusicLibrary get() = hub.library
 
     /** What Listen Now says when it has no rows (worked out with them, off the main thread). */
     private var homeEmpty = MusicModel.NO_SOURCES
@@ -197,16 +198,20 @@ class MusicPages(
         return true
     }
 
-    private fun playSongs(songs: List<MusicItem>, at: Int, shuffle: Boolean) {
+    private fun playSongs(songs: List<MusicItem>, at: Int, shuffle: Boolean): Boolean {
         val fromPage = screenNow() == Screen.MUSIC
         if (fromPage) page.cover()
         if (!player.play(songs, at, shuffle)) {
             if (fromPage) page.uncover()
-            return
+            return false
         }
         nowPlaying.open()
         go(Screen.NOW_PLAYING)
+        return true
     }
+
+    /** Songs chosen on the phone play on the TV, its Now Playing open as when they are chosen here. */
+    fun playFromPhone(songs: List<MusicItem>, at: Int, shuffle: Boolean): Boolean = playSongs(songs, at, shuffle)
 
     /** An artist's page on the Music page (Go to …): back along the pages to the Music page, or it opens over them. */
     private fun toArtist(a: MusicItem) {
