@@ -16,6 +16,9 @@ The version code is `1000 + the CI run number` on every branch, so a newer build
 With Preview builds on, a box takes whichever of stable and preview is newer. Turning it off never goes back to
 an older version: the box waits until stable passes the version it has.
 
+A stable build (its version has no `-preview`, and not a debug build) leaves the design rows out of Settings ›
+System (Design samples, Design choices); previews and debug builds keep them.
+
 The stable release carries no debug APK.
 
 ## Putting out a version

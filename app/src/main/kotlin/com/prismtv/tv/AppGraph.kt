@@ -99,6 +99,12 @@ interface Platform : ControlCentreModel.Asks {
     /** The Play edition: no Software update. */
     val play: Boolean
 
+    /**
+     * A stable release (built from main, not a preview or a debug build): Settings › System leaves out the design rows
+     * (Trung, 21 Dec 2026: "hide the design rows in stable builds").
+     */
+    val stableBuild: Boolean get() = false
+
     /** The box shows the time in 24 hours (its own setting). */
     val h24: Boolean get() = false
 
@@ -315,7 +321,8 @@ class AppGraph(
         store,
         runAction = ::runAction,
         close = { screen = Screen.HOME },
-        hiddenRows = if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO, AndroidCatalogue.UPDATE_PREVIEWS) else emptySet(),
+        hiddenRows = (if (platform.play) setOf(AndroidCatalogue.SOFTWARE_UPDATE, AndroidCatalogue.UPDATE_AUTO, AndroidCatalogue.UPDATE_PREVIEWS) else emptySet()) +
+            (if (platform.stableBuild) AndroidCatalogue.DESIGN_ROWS else emptySet()),
         actionValue = {
             when (it) {
                 AndroidCatalogue.SOFTWARE_UPDATE -> updateStatus ?: "Version ${platform.versionName}"

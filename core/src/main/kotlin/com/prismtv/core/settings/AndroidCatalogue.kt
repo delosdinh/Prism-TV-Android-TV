@@ -469,6 +469,9 @@ object AndroidCatalogue {
     /** The menu of [DesignChoice]s: each difference the app can draw either way, A (launcher) or B (Kodi skin). */
     const val DESIGN_CHOICES = "design_choices"
 
+    /** The rows for comparing the launcher's look with the Kodi skin's, left out of stable builds (Trung, 21 Dec 2026). */
+    val DESIGN_ROWS = setOf(DESIGN_SAMPLES, DESIGN_CHOICES)
+
     private val DESIGN_CHOICES_MENU = SubMenu(
         "Design choices",
         DesignChoice.entries.map { c ->

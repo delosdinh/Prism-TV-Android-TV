@@ -147,7 +147,7 @@ class SettingsModel(
     /** The rows of a tab that show now, with their groups. */
     fun entries(t: Int = tab): List<Entry> =
         AndroidCatalogue.shown(tabs[t], store.reader().let { read -> { id: String -> caps(id) ?: read(id) } }).flatMap { (group, rows) ->
-            rows.filter { r -> ((r as? Row.Action)?.action ?: (r as? Row.Stored)?.id) !in hiddenRows }
+            rows.filter { r -> ((r as? Row.Action)?.action ?: (r as? Row.Stored)?.id ?: (r as? Row.SubMenu)?.menu) !in hiddenRows }
                 .mapIndexed { i, r -> Entry(r, group, headed = i == 0) }
         }
 

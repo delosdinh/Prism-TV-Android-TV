@@ -177,6 +177,18 @@ class SettingsModelTest {
     }
 
     @Test
+    fun theDesignRowsHideInStableBuilds() {
+        // Trung, 21 Dec 2026: "hide the design rows in stable builds"
+        val stable = SettingsModel(store, { false }, {}, hiddenRows = com.prismtv.core.settings.AndroidCatalogue.DESIGN_ROWS)
+        val system = stable.tabs.indexOfFirst { it.name == "System" }
+        val rows = stable.entries(system).map { it.row }
+        assertFalse(rows.any { it is Row.Action && it.action == "design_samples" })
+        assertFalse(rows.any { it is Row.SubMenu && it.menu == "design_choices" })
+        assertTrue(model.entries(system).any { it.row.let { r -> r is Row.Action && r.action == "design_samples" } })
+        assertTrue(model.entries(system).any { it.row.let { r -> r is Row.SubMenu && r.menu == "design_choices" } })
+    }
+
+    @Test
     fun softwareUpdateIsTheFirstGroupOfSystem() {
         val system = model.tabs.indexOfFirst { it.name == "System" }
         val first = model.entries(system).take(3)

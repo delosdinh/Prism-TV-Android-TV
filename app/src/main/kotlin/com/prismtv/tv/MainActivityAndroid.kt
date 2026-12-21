@@ -519,6 +519,8 @@ class MainActivity : ComponentActivity() {
     /** What Prism TV asks of the box. */
     private inner class AndroidPlatform : Platform {
         override val play: Boolean = BuildConfig.PLAY
+        // previews are named 1.0.0-preview.N (the workflow's Version step); a stable build has the plain VERSION
+        override val stableBuild: Boolean = !BuildConfig.DEBUG && !BuildConfig.VERSION_NAME.contains("-preview")
         override val h24: Boolean get() = DateFormat.is24HourFormat(this@MainActivity)
         override fun smoothness(): String? = smoothLine()
 
