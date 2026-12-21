@@ -1,7 +1,9 @@
 package com.prismtv.tv.ui
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,12 +26,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.BarOrder
@@ -53,6 +57,13 @@ private val ROW_STEP = 51.dp
 private val LIST_X = 460.dp
 private val LIST_TOP = 100.dp
 private const val ROWS_SHOWN = 8
+
+// Edit the Bar's list under its three headings: the window it scrolls in, each heading's height, the gap between places
+private val BAR_TOP = 84.dp
+private val BAR_VIEW_H = 440.dp
+private val HEAD_H = 30.dp
+private val GAP_H = 18.dp
+private val EDGE = 24.dp
 private val PillShape = RoundedCornerShape(50)
 private val RowShape = RoundedCornerShape(14.dp)
 
@@ -113,19 +124,7 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
             }
         }
         if (model.bar) {
-            val first = (model.rowAt - ROWS_SHOWN + 2).coerceIn(0, (model.pages.size - ROWS_SHOWN).coerceAtLeast(0))
-            Column(Modifier.offset(LIST_X, LIST_TOP), verticalArrangement = Arrangement.spacedBy(ROW_STEP - ROW_H)) {
-                model.pages.drop(first).take(ROWS_SHOWN).forEachIndexed { n, page ->
-                    val i = first + n
-                    val off = page.place == BarOrder.Place.OFF
-                    // the skin's row: its name, where it sits ("Tab 2 after Watch Now"), its place's word on the right
-                    EditRow(
-                        BarOrder.NAMES[page.id].orEmpty(), BarOrder.where(model.pages, i, model.menuName),
-                        BarOrder.placeWord(page.place, model.menuName), wide = page.place == BarOrder.Place.BAR, dim = off,
-                        focused = model.area == EditArea.ROWS && model.rowAt == i, moving = model.moving == i,
-                    )
-                }
-            }
+            BarList(model)
             return@Box
         }
         // the rows, scrolled so the focused one stays among the eight shown
@@ -137,6 +136,59 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
                 EditRow(
                     r.title + if (r.top10) " · Top 10" else "", if (r.hidden) "Hidden  ·  Built in" else "Built in",
                     HomeLayout.SHAPE_NAMES[r.shape].orEmpty(), wide = r.shape == Shape.LANDSCAPE, dim = r.hidden,
+                    focused = model.area == EditArea.ROWS && model.rowAt == i, moving = model.moving == i,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Edit the Bar's pages under their places' headings (Trung, 21 Dec 2026: "In the bar, list, blank space, In the menu,
+ * list, blank, Off, list"). A place with no page says so. The list slides so the focused page stays in its window.
+ */
+@Composable
+private fun BarList(model: EditHomeModel) {
+    val p = LocalPalette.current
+    val heads = ArrayList<Pair<Dp, BarOrder.Place>>()
+    val empties = ArrayList<Dp>()
+    val rowsAt = LinkedHashMap<Int, Dp>()
+    var y = 0.dp
+    BarOrder.Place.entries.forEachIndexed { n, place ->
+        heads += y to place
+        y += HEAD_H
+        val mine = model.pages.indices.filter { model.pages[it].place == place }
+        if (mine.isEmpty()) {
+            empties += y
+            y += HEAD_H
+        }
+        mine.forEach {
+            rowsAt[it] = y
+            y += ROW_STEP
+        }
+        if (n < BarOrder.Place.entries.lastIndex) y += GAP_H
+    }
+    val total = y + EDGE
+    val focusAt = rowsAt[model.moving ?: model.rowAt] ?: 0.dp
+    val target = (focusAt - BAR_VIEW_H * 0.45f).coerceIn(0.dp, (total - BAR_VIEW_H).coerceAtLeast(0.dp))
+    val scroll by animateDpAsState(target, tween(220), label = "barScroll")
+    Box(Modifier.offset(LIST_X - EDGE, BAR_TOP).size(ROW_W + EDGE * 2, BAR_VIEW_H).clipToBounds()) {
+        heads.forEach { (top, place) ->
+            PText(
+                BarOrder.heading(place, model.menuName), 15.sp, FontWeight.SemiBold, p.textSecondary,
+                Modifier.offset(EDGE + 6.dp, top - scroll + 5.dp),
+            )
+        }
+        empties.forEach { top ->
+            PText("No pages here", 13.sp, FontWeight.Normal, p.textSecondary.copy(alpha = 0.7f), Modifier.offset(EDGE + 6.dp, top - scroll + 4.dp))
+        }
+        rowsAt.forEach { (i, top) ->
+            val page = model.pages[i]
+            // the skin's row: its name and where it sits ("Tab 2 after Watch Now"); the heading says its place
+            Box(Modifier.offset(EDGE, top - scroll)) {
+                EditRow(
+                    BarOrder.NAMES[page.id].orEmpty(), BarOrder.where(model.pages, i, model.menuName), "",
+                    wide = page.place == BarOrder.Place.BAR, dim = page.place == BarOrder.Place.OFF,
                     focused = model.area == EditArea.ROWS && model.rowAt == i, moving = model.moving == i,
                 )
             }

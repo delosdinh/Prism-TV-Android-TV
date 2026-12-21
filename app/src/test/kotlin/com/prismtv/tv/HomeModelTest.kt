@@ -113,10 +113,10 @@ class HomeModelTest {
     fun theMenuTabHoldsThePagesKeptInItAndItsHubsShowAsTheirRowsTakeTheFocus() {
         val pages = mutableListOf<String>()
         val m = HomeModel(store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {}, openPage = { id -> (id in setOf("upcoming", "iptv", "music")).also { if (it) pages += id } })
-        // his bar: Watch Now, Movies, TV Shows, Discover, Music, then the menu tab (Upcoming, Servers, IPTV) and Search
+        // his bar: Watch Now, Movies, TV Shows, Discover, Music, then the menu tab (Upcoming, Servers, IPTV, Photos) and Search
         assertEquals(listOf("watch", "movies", "tv", "discover", "music", HomeModel.MORE, HomeModel.SEARCH), m.hubs.map { it.id })
         assertEquals("Prism", m.hubs[5].title)
-        assertEquals(listOf("upcoming", "servers", "iptv"), m.menuHubs.map { it.id })
+        assertEquals(listOf("upcoming", "servers", "iptv", "photos"), m.menuHubs.map { it.id })
         // a page's tab leaves the hub on show; the menu tab shows its drop-down as it takes the focus
         repeat(3) { m.onKey(Nav.RIGHT) }
         assertEquals("discover", m.shownHub)
@@ -161,7 +161,7 @@ class HomeModelTest {
         store["more_name"] = "Extras"
         assertEquals("Extras", m.hubs[m.barAt].title)
         // with nothing kept in it the tab is not there
-        listOf("upcoming", "servers", "iptv").forEach { store["more_$it"] = "false" }
+        listOf("upcoming", "servers", "iptv", "photos").forEach { store["more_$it"] = "false" }
         assertFalse(m.hubs.any { it.id == HomeModel.MORE })
     }
 

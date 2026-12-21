@@ -249,8 +249,8 @@ object BarOrder {
     fun pages(order: List<String>, on: (String) -> Boolean, inMenu: (String) -> Boolean): List<Page> =
         sections(order.map { Page(it, if (!on(it)) Place.OFF else if (inMenu(it)) Place.MENU else Place.BAR) })
 
-    /** His order and places (baredit.defaults): Photos off. */
-    fun defaults(): List<Page> = sections(NAMES.keys.map { Page(it, if (it == "photos") Place.OFF else if (it in MENU_FIRST) Place.MENU else Place.BAR) })
+    /** His order and places (baredit.defaults). Photos sits in the menu tab too (his answer, 21 Dec 2026; it was off). */
+    fun defaults(): List<Page> = sections(NAMES.keys.map { Page(it, if (it in MENU_FIRST) Place.MENU else Place.BAR) })
 
     /** The pages grouped: the bar's, then the menu's, then the ones off, each keeping its order. */
     fun sections(pages: List<Page>): List<Page> = Place.entries.flatMap { want -> pages.filter { it.place == want } }
@@ -302,6 +302,13 @@ object BarOrder {
         if (page.place == Place.OFF) return "Switched off"
         val n = pages.take(at + 1).count { it.place == page.place }
         return if (page.place == Place.BAR) "Tab $n after Watch Now" else "Row $n of the $menu menu"
+    }
+
+    /** Edit the Bar's heading over each place's pages (Trung, 21 Dec 2026: "In the bar … In the menu … Off"). */
+    fun heading(place: Place, menu: String): String = when (place) {
+        Place.BAR -> "In the bar"
+        Place.MENU -> "In the $menu menu"
+        Place.OFF -> "Off"
     }
 
     fun placeWord(place: Place, menu: String): String = when (place) {

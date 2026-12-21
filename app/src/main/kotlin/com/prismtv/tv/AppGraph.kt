@@ -1543,7 +1543,11 @@ class AppGraph(
                 keyboard.open(com.prismtv.tv.keyboard.TextAsk(label, doneLabel = "Save", secret = field != "addon_links") { typed ->
                     val put = com.prismtv.core.settings.FirstRun.store(field, typed) { store[it] }
                     if (put.isNotEmpty()) {
-                        put.forEach { (k, v) -> store[k] = v }
+                        put.forEach { (k, v) ->
+                            val before = store[k]
+                            store[k] = v
+                            accountsData.keySaved(k, before, v)
+                        }
                         settingsChanged()
                     }
                 })

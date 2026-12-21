@@ -155,6 +155,8 @@ class PhoneAppTest {
 
     @Test
     fun theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved() {
+        // no watch history source picked (new installs start on all accounts combined, Trung 21 Dec 2026)
+        store["sync_main"] = "none"
         graph.shown(true)
         waitFor { graph.phoneRunning }
         graph.welcomeAtStart()

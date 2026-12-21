@@ -74,7 +74,9 @@ class PlayerSetupTest {
         assertEquals(5_000, s.buffer.afterStallMs)
         assertEquals(0, s.buffer.behindMs)
         assertTrue(s.passthrough)
-        assertFalse(s.tunnelling)
+        // tunnelled playback is on where the box has it (Trung, 21 Dec 2026); so are true black bars
+        assertTrue(s.tunnelling)
+        assertTrue(s.trueBlack)
         assertEquals(listOf("en"), s.audioLanguages)
         assertEquals(BufferSetup.autoBytes(512), s.buffer.bytes)
         // tunnelled playback is never asked of a box without it

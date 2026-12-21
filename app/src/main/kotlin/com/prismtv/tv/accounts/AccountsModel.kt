@@ -335,7 +335,9 @@ class AccountsModel(
 
     private fun saveKey(s: Service, k: Key, typed: String) {
         val text = typed.trim()
+        val before = store[k.id]
         store[k.id] = text
+        accounts.keySaved(k.id, before, text)
         bump()
         if (text.isEmpty()) return
         when {
