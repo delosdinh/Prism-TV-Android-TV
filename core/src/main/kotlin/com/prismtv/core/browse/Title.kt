@@ -112,6 +112,17 @@ data class Title(
     /** The line under a title: year, two genres, run time, age rating, rating, a show's seasons. */
     val meta: String get() = Titles.metaLine(this)
 
+    /**
+     * The Cast & Crew row: whoever made it comes first (Trung, 21 Dec 2026: "the director/show runner should be the
+     * front of the cast and crew circles"), a film's director or a show's creator or showrunner, then the cast, then
+     * the rest of the crew.
+     */
+    val castAndCrew: List<Credit> get() {
+        val leads = if (kind == Kind.MOVIE) setOf("Director") else setOf("Creator", "Showrunner")
+        val (front, rest) = crew.partition { it.role in leads }
+        return front + cast + rest
+    }
+
     /** A stable key for lists. */
     val key: String get() = server?.let { "server:${it.server}:${it.key}" } ?: "${kind.path}:${if (tmdb != 0) tmdb.toString() else folder?.id ?: title}" +
         (if (kind == Kind.EPISODE) ":$season:$episode" else "")

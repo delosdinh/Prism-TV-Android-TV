@@ -496,7 +496,7 @@ private fun Part(model: TitleModel, t: Title, p: TitlePart) {
     when (p) {
         TitlePart.SEASONS -> Seasons(model, t, lit)
         TitlePart.EPISODES -> Episodes(model, lit)
-        TitlePart.CAST -> People(t.cast + t.crew, model.at(p), model.first(p), lit)
+        TitlePart.CAST -> People(t.castAndCrew, model.at(p), model.first(p), lit)
         TitlePart.MORE -> CardRow("More Like This", t.recommendations, Shape.POSTER, model.at(p), model.first(p), lit)
         TitlePart.FACTS -> Facts(t.facts, lit)
         TitlePart.BUTTONS -> Unit

@@ -511,7 +511,7 @@ class TitleModel(
             TitlePart.BUTTONS -> buttons.size
             TitlePart.SEASONS -> t.seasonList.size
             TitlePart.EPISODES -> episodes.size
-            TitlePart.CAST -> (t.cast + t.crew).size
+            TitlePart.CAST -> t.castAndCrew.size
             TitlePart.MORE -> t.recommendations.size
             TitlePart.FACTS -> 1
         }
@@ -653,7 +653,7 @@ class TitleModel(
                     known = if (episodes.isNotEmpty()) season to episodes else null, pick = ::fromBar,
                 )
             }
-            TitlePart.CAST -> (t.cast + t.crew).getOrNull(at(TitlePart.CAST))?.let { c ->
+            TitlePart.CAST -> t.castAndCrew.getOrNull(at(TitlePart.CAST))?.let { c ->
                 openPerson(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, poster = c.thumb))
             }
             TitlePart.MORE -> t.recommendations.getOrNull(at(TitlePart.MORE))?.let { open(it, over = true) }
