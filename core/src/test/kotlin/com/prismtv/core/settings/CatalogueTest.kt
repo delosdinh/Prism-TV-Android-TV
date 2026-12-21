@@ -102,4 +102,21 @@ class CatalogueTest {
             assertTrue(t.name, AndroidCatalogue.sectionGlyph(t) != Catalogue.defaultGlyph)
         }
     }
+
+    @Test
+    fun homeLayoutAndRowGuideFollowEditHomeRowsSpotlightAndOffByDefault() {
+        val home = AndroidCatalogue.tabs.first { it.name == "Home" }
+        val group = home.groups.first { it.label == "Rows and cards" }
+        val keys = group.rows.map { r -> if (r is Row.Action) r.action else (r as Row.Stored).id }
+        assertEquals(listOf("edit_home", AndroidCatalogue.HOME_LAYOUT, AndroidCatalogue.ROW_GUIDE), keys.take(3))
+        assertEquals(AndroidCatalogue.HOME_SPOTLIGHT, AndroidCatalogue.defaults[AndroidCatalogue.HOME_LAYOUT])
+        assertEquals("false", AndroidCatalogue.defaults[AndroidCatalogue.ROW_GUIDE])
+        assertTrue(AndroidCatalogue.rows[AndroidCatalogue.HOME_LAYOUT] is Row.Pick)
+        assertTrue(AndroidCatalogue.glyph(AndroidCatalogue.HOME_LAYOUT_ROW, group.label) != Catalogue.defaultGlyph)
+        // nothing is stored until it is changed
+        val backend = MemoryBackend()
+        val store = SettingsStore(backend)
+        store[AndroidCatalogue.HOME_LAYOUT] = AndroidCatalogue.HOME_SPOTLIGHT
+        assertTrue(backend.readAll().isEmpty())
+    }
 }

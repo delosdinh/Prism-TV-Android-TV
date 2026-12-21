@@ -111,11 +111,13 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "timer" -> Icons.Rounded.Timer
     "timer_off" -> Icons.Rounded.TimerOff
     "title" -> Icons.Rounded.Title
+    "toc" -> Icons.Rounded.Toc
     "translate" -> Icons.Rounded.Translate
     "tune" -> Icons.Rounded.Tune
     "tv" -> Icons.Rounded.Tv
     "vertical_align_top" -> Icons.Rounded.VerticalAlignTop
     "videocam_off" -> Icons.Rounded.VideocamOff
+    "view_agenda" -> Icons.Rounded.ViewAgenda
     "view_carousel" -> Icons.Rounded.ViewCarousel
     "visibility_off" -> Icons.Rounded.VisibilityOff
     "volume_down" -> Icons.Rounded.VolumeDown

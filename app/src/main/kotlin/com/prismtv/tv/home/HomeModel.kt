@@ -16,6 +16,7 @@ import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Rows
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.TmdbTrouble
+import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
@@ -95,11 +96,28 @@ class HomeModel(
     var navStyle by mutableStateOf("text")
         private set
 
+    /**
+     * Settings › Home › Home layout: More rows (the title's words at the top while the rows have the focus, two or three
+     * rows under them) instead of Spotlight's one row at a time.
+     */
+    var moreRows by mutableStateOf(false)
+        private set
+
+    /** Settings › Home › Row guide: the hub's rows listed at the right edge while the focus moves up and down them. */
+    var rowGuide by mutableStateOf(false)
+        private set
+
+    /** Counts the moves from row to row, and into the rows: the row guide shows for a while after each. */
+    var rowMoves by mutableIntStateOf(0)
+        private set
+
     /** Settings changed: how Home's cards and words show follows (the rows themselves reload by the feed's stamp). */
     fun settingsChanged() {
         cardTitles = store["card_titles"].ifEmpty { "below" }
         hidePlot = store["hide_plot"] == "true"
         navStyle = store["nav_style"].ifEmpty { "text" }
+        moreRows = store[AndroidCatalogue.HOME_LAYOUT] == AndroidCatalogue.HOME_MORE_ROWS
+        rowGuide = store.bool(AndroidCatalogue.ROW_GUIDE)
     }
 
     /**
@@ -535,6 +553,7 @@ class HomeModel(
         onPlot = false
         rowAt = row
         turnWay = 0
+        rowMoves++
         motion.moved(0f, 1f)
     }
 
@@ -684,6 +703,7 @@ class HomeModel(
                 rowAt > 0 -> {
                     rowAt--
                     turnWay = 0
+                    rowMoves++
                     motion.moved(0f, -1f)
                 }
                 spotlight.isNotEmpty() -> {
@@ -697,8 +717,10 @@ class HomeModel(
             Nav.DOWN -> if (rowAt < rows.size - 1) {
                 rowAt++
                 turnWay = 0
+                rowMoves++
                 motion.moved(0f, 1f)
             } else {
+                rowMoves++
                 motion.bumped(0f, 1f)
             }
             Nav.BACK -> toBar()

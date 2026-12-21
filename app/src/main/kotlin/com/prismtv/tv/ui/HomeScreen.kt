@@ -1,6 +1,19 @@
 package com.prismtv.tv.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import com.prismtv.tv.home.RowStack
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.fadeIn
@@ -134,6 +147,28 @@ private val BIG_UP = 240.dp
 private val WIDE_DOWN = 35.5.dp
 private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
+// More rows (Settings › Home › Home layout; his friend's ask, 21 Dec 2026): while the rows have the focus the hub bar
+// steps away and the title's words move up into its place, smaller (the logo 260 x 54, three lines of synopsis), and
+// the focused row stands under them with the rows after it below, so two rows of posters, or two and a half of wide
+// cards, show at once. Each row takes its name, its cards and the room for the names under them (MORE_ROW_GAP).
+private val MORE_ROWS_TOP = 199.dp
+private val MORE_ROW_GAP = 26.dp
+
+/** Where the title's words stand: Spotlight's (and More rows' above the rows), or More rows' while in the rows. */
+private class HeroPlaces(
+    val logoTop: Dp, val logoW: Dp, val logoH: Dp, val nameTop: Dp, val nameSize: TextUnit, val lineTop: Dp,
+    val factsTop: Dp, val plotTop: Dp,
+)
+
+private val SPOT_PLACES = HeroPlaces(LOGO_TOP, 320.dp, 67.dp, NAME_TOP, 48.sp, LINE_TOP, FACTS_TOP, PLOT_TOP)
+private val MORE_PLACES = HeroPlaces(36.dp, 260.dp, 54.dp, 42.dp, 40.sp, 96.dp, 115.dp, 139.dp)
+
+/** How tall a row is in More rows: its name, its cards and the room under them. */
+private fun moreRowHeight(shape: Shape): Dp = 33.dp + cardSize(shape).h + MORE_ROW_GAP
+
+/** How long the row guide stays after the last move from row to row. */
+private const val GUIDE_HOLD_MS = 2_000L
+
 /** How long the focus rests above the rows before the other hubs' Spotlights are got ready. */
 private const val WARM_WAIT_MS = 1_200L
 
@@ -183,6 +218,24 @@ fun HomeScreen(
     // fades away (1.2 s) when it goes full screen
     val pictureShown by animateFloatAsState(if (trailer?.live == true || filmBehind) 0f else 1f, tween(if (filmBehind) 1 else 600), label = "trailerLive")
     val pageShown by animateFloatAsState(if (trailer?.going == true) 0f else 1f, tween(1200), label = "trailerGoing")
+    val inRows = model.area == HomeArea.ROWS
+    val rowShape = model.rows.getOrNull(model.rowAt)?.spec?.shape
+    val bigRow = inRows && rowShape == Shape.BIG
+    val wideRow = inRows && rowShape == Shape.LANDSCAPE
+    val more = model.moreRows
+    // More rows in the rows: the bar steps away, the words go to the top (a row of big posters still sends them away),
+    // and a deeper shade lies over the lower part of the picture, under the rows
+    val compact = more && inRows
+    val deep by animateFloatAsState(if (compact) 1f else 0f, tween(360, easing = Drop), label = "rowsShade")
+    // the row guide: up as the focus moves from row to row (not for the moves before Home was drawn), gone 2 s after
+    var guideUp by remember { mutableStateOf(false) }
+    val movesAtStart = remember { model.rowMoves }
+    LaunchedEffect(model.rowMoves) {
+        if (model.rowMoves == movesAtStart) return@LaunchedEffect
+        guideUp = true
+        delay(GUIDE_HOLD_MS)
+        guideUp = false
+    }
     Box(Modifier.fillMaxSize()) {
         if (trailer?.shown == true) {
             Box(Modifier.fillMaxSize().background(Color.Black)) { env.trailer(Modifier.fillMaxSize()) }
@@ -190,16 +243,17 @@ fun HomeScreen(
         PicturePage(
             backdrop, picture, moving = active && look.backdropMotion && !look.lite, way = model.turnWay,
             pictureAlpha = pictureShown, shadesAlpha = pageShown,
+            shades = {
+                homeShades(it)
+                rowsShade(it, deep)
+            },
         )
         if (pageShown > 0.01f) CompositionLocalProvider(LocalBackdrop provides backdrop) {
             Box(Modifier.fillMaxSize().then(if (pageShown < 1f) Modifier.alpha(pageShown) else Modifier)) {
-                val inRows = model.area == HomeArea.ROWS
-                val rowShape = model.rows.getOrNull(model.rowAt)?.spec?.shape
-                val bigRow = inRows && rowShape == Shape.BIG
-                val wideRow = inRows && rowShape == Shape.LANDSCAPE
                 val drop by animateDpAsState(
                     when {
                         !inRows -> SPOT_DROP
+                        more -> 0.dp
                         wideRow -> WIDE_DOWN
                         else -> 0.dp
                     },
@@ -212,16 +266,18 @@ fun HomeScreen(
                 else if (title != null && words > 0.01f) {
                     Hero(
                         title, Modifier.alpha(words).offset { IntOffset(0, drop.roundToPx()) }, turning = model.turnWay != 0, plot = !model.hidePlot,
-                        plotFocused = model.plotFocused, onCut = if (!inRows) model::cut else null,
+                        plotFocused = model.plotFocused, onCut = if (!inRows) model::cut else null, compact = compact,
                     )
                 } else if (title == null) {
                     model.trouble?.let { Trouble(it) }
                 }
                 if (!inRows && model.spotlight.isNotEmpty()) Spotlight(model)
-                Rows(model, inRows, bigRow, wideRow)
+                if (more) MoreRows(model, inRows, bigRow) else Rows(model, inRows, bigRow, wideRow)
+                RowGuide(model, shown = guideUp && inRows && model.rowGuide && active && !ccOpen)
                 // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
-                // open: its own line (time, date, Settings, profile) takes the capsule's place
-                val shown by animateFloatAsState(if (ccOpen) 0f else 1f, tween(200), label = "barShown")
+                // open: its own line (time, date, Settings, profile) takes the capsule's place. More rows fades it the
+                // same way while the rows have the focus: the title's words take its place
+                val shown by animateFloatAsState(if (ccOpen || compact) 0f else 1f, tween(200), label = "barShown")
                 if (model.side) {
                     SideMenu(model, focused = !ccOpen && model.area == HomeArea.BAR, avatar = avatar, who = who, clock = env.clock)
                 } else if (shown > 0.01f) Box(Modifier.alpha(shown)) {
@@ -238,22 +294,27 @@ fun HomeScreen(
  * three lines of synopsis. A turn takes the words away at once; they come back as the new picture lands.
  */
 @Composable
-internal fun Hero(t: Title, modifier: Modifier, turning: Boolean, plot: Boolean = true, plotFocused: Boolean = false, onCut: ((Boolean) -> Unit)? = null) {
-    val shown = remember(t.key) { Animatable(0f) }
-    LaunchedEffect(t.key) {
+internal fun Hero(
+    t: Title, modifier: Modifier, turning: Boolean, plot: Boolean = true, plotFocused: Boolean = false, onCut: ((Boolean) -> Unit)? = null,
+    /** More rows in the rows: the words higher and smaller ([MORE_PLACES]); they fade in again at their new place. */
+    compact: Boolean = false,
+) {
+    val shown = remember(t.key, compact) { Animatable(0f) }
+    LaunchedEffect(t.key, compact) {
         if (turning) delay(500)
         shown.animateTo(1f, tween(if (turning) 150 else 220))
     }
+    val at = if (compact) MORE_PLACES else SPOT_PLACES
     val logo = rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 640)
     Box(modifier.fillMaxSize().padding(start = HERO_X).alpha(shown.value)) {
         if (logo != null) {
-            Canvas(Modifier.offset(y = LOGO_TOP).size(320.dp, 67.dp)) { drawLogo(logo, size) }
+            Canvas(Modifier.offset(y = at.logoTop).size(at.logoW, at.logoH)) { drawLogo(logo, size) }
         } else {
-            PText(t.title, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = NAME_TOP).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
+            PText(t.title, at.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = at.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
         }
         val line = t.subtitle.ifEmpty { if (t.kind == Kind.EPISODE) t.showTitle else "" }
-        if (line.isNotEmpty()) PText(line, 15.5.sp, FontWeight.Medium, Color.White, Modifier.offset(y = LINE_TOP), shadow = true)
-        Row(Modifier.offset(y = FACTS_TOP).height(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (line.isNotEmpty()) PText(line, 15.5.sp, FontWeight.Medium, Color.White, Modifier.offset(y = at.lineTop), shadow = true)
+        Row(Modifier.offset(y = at.factsTop).height(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xE6DCE3EE), shadow = true)
             t.state?.let { Pill(it.label, Color(it.colour), Color.White) }
             // its tag, or when it is still to come the days left or its day (Titles.shownTag)
@@ -265,7 +326,7 @@ internal fun Hero(t: Title, modifier: Modifier, turning: Boolean, plot: Boolean 
         }
         if (plot && t.plot.isNotEmpty()) {
             if (onCut == null) {
-                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = PLOT_TOP).width(PLOT_W), maxLines = 3, lineHeight = 16.sp, shadow = true)
+                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = at.plotTop).width(PLOT_W), maxLines = 3, lineHeight = 16.sp, shadow = true)
             } else MorePlot(
                 t.plot, PLOT_TOP, PLOT_W, 3, 11.5.sp, 16.sp, Color(0xCCE1E7F0), plotFocused, onCut,
                 plate = DpRect(-8, -5, 16, 57),
@@ -333,6 +394,127 @@ private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean, wideRow: Bo
         HomeRow(row, model.cardAt(r), model.firstAt(r), lit = inRows && r == model.rowAt, titles = model.cardTitles)
     }
 }
+
+/**
+ * More rows (Settings › Home › Home layout; his friend's ask, 21 Dec 2026, "see more than one row at a time", as in
+ * Nuvio, "but still keep enough space for the title art and synopsis"): the focused row stands under the title's words
+ * at the top and the rows after it follow one under another down the screen, their names showing; the row before it
+ * slides up and fades away under the words as the focus moves down. The rows slide together as Spotlight's row does
+ * (360 ms, easing out). A row of big posters rises as in Spotlight and the words step aside. While the bar or the
+ * Spotlight has the focus the first row peeks in at the foot, as in Spotlight. Only the focused row writes the names
+ * under its cards (the rows under it are a look ahead, and the last one's names would be cut by the screen's foot).
+ */
+@Composable
+private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean) {
+    val rows = model.rows
+    if (rows.isEmpty()) return
+    val at = if (inRows) model.rowAt.coerceIn(0, rows.size - 1) else 0
+    val top = when {
+        !inRows -> ROWS_TOP + PEEK
+        bigRow -> ROWS_TOP - BIG_UP
+        else -> MORE_ROWS_TOP
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val places = RowStack.places(rows.map { moreRowHeight(it.spec.shape).value }, at, top.value, maxHeight.value)
+        for ((r, y) in places) key(model.shownHub, r) {
+            val row = rows[r]
+            val lit = inRows && r == model.rowAt
+            val shownY by animateDpAsState(y.dp, tween(360, easing = Drop), label = "moreRowTop")
+            val kept by animateFloatAsState(if (r < at) 0f else 1f, tween(if (r < at) 180 else 240), label = "moreRowSeen")
+            // a row that comes into the stack (at the foot as the rows rise, or a new hub's) fades in where it stands
+            val come = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { come.animateTo(1f, tween(240)) }
+            val seen = kept * come.value
+            if (seen > 0.01f) {
+                HomeRow(
+                    row, model.cardAt(r), model.firstAt(r), lit = lit,
+                    modifier = Modifier.offset { IntOffset(0, shownY.roundToPx()) }.then(if (seen < 1f) Modifier.alpha(seen) else Modifier),
+                    captions = lit, titles = model.cardTitles,
+                )
+            }
+        }
+    }
+}
+
+/** More rows' deeper shade over the lower part of the picture, under the rows ([k]: 0 none, 1 all of it). */
+private fun DrawScope.rowsShade(page: Size, k: Float) {
+    if (k <= 0.01f) return
+    val from = page.height * 0.32f
+    drawRect(
+        Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.3f * k)), startY = from, endY = page.height * 0.62f),
+        topLeft = Offset(0f, from),
+        size = Size(page.width, page.height - from),
+    )
+}
+
+/**
+ * The row guide (Settings › Home › Row guide; his friend's ask, 21 Dec 2026: a floating panel with "the name of each
+ * row in the hub" and which one is in focus, that doesn't "take over the screen"): the hub's name and its rows on a
+ * slim glass plate at the right edge, the focused row lit as the menu tab's rows are (the focused glass's pill, which
+ * glides from name to name in 220 ms). It slides in 10 dp from the right and fades in (200 ms) as the focus moves from
+ * row to row, and fades away (300 ms) two seconds after the last move. At most nine names show; a longer list scrolls
+ * with the focus, a name at a cut end dimmed.
+ */
+@Composable
+private fun RowGuide(model: HomeModel, shown: Boolean) {
+    val rows = model.rows
+    val look = LocalLook.current
+    val f = glassFocus(look.glassLook)
+    val ink = glassText(GlassRole.BAR)
+    val slide = with(LocalDensity.current) { 10.dp.roundToPx() }
+    Box(Modifier.fillMaxSize().padding(end = CAPSULE_RIGHT), contentAlignment = Alignment.CenterEnd) {
+        AnimatedVisibility(
+            visible = shown && rows.size > 1,
+            enter = fadeIn(tween(200)) + slideInHorizontally(tween(260, easing = Drop)) { slide },
+            exit = fadeOut(tween(300)),
+        ) {
+            val n = rows.size
+            val at = model.rowAt.coerceIn(0, n - 1)
+            val count = minOf(n, RowStack.GUIDE_ROWS)
+            val start = RowStack.guideStart(n, at)
+            val scroll by animateDpAsState(GUIDE_ROW_H * start, tween(260, easing = Drop), label = "guideScroll")
+            val lit by animateDpAsState(GUIDE_ROW_H * at, tween(220, easing = Drop), label = "guideLit")
+            val hub = (model.hubs + model.menuHubs).firstOrNull { it.id == model.shownHub }?.title.orEmpty()
+            Column(
+                Modifier
+                    .width(IntrinsicSize.Max)
+                    .glass(RoundedCornerShape(18.dp), role = GlassRole.BAR, shadow = true)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+            ) {
+                if (hub.isNotEmpty()) {
+                    PText(hub.uppercase(), 9.5.sp, FontWeight.SemiBold, ink.copy(alpha = 0.55f), Modifier.padding(start = 10.dp, end = 10.dp, bottom = 4.dp), letterSpacing = 0.6.sp)
+                }
+                Box(Modifier.fillMaxWidth().height(GUIDE_ROW_H * count).clipToBounds()) {
+                    Box(
+                        Modifier
+                            .offset { IntOffset(0, (lit - scroll).roundToPx()) }
+                            .fillMaxWidth()
+                            .height(GUIDE_ROW_H)
+                            .clip(RoundedCornerShape(GUIDE_ROW_H / 2))
+                            .background(Brush.verticalGradient(listOf(f.top, f.bottom))),
+                    )
+                    // the whole list, unbounded by the window it scrolls in (a bounded column squeezes the rows past it to nothing)
+                    Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset { IntOffset(0, -scroll.roundToPx()) }) {
+                        rows.forEachIndexed { i, r ->
+                            val on = i == at
+                            // a name at an end where more are hidden is dimmed: the list goes on that way
+                            val cut = (i == start && start > 0) || (i == start + count - 1 && start + count < n)
+                            Box(Modifier.height(GUIDE_ROW_H).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                                PText(
+                                    r.spec.title, 12.sp, if (on) FontWeight.SemiBold else FontWeight.Medium,
+                                    if (on) f.text else ink.copy(alpha = if (cut) 0.4f else 0.8f), Modifier.widthIn(max = 190.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A row of the row guide. */
+private val GUIDE_ROW_H = 26.dp
 
 @Composable
 private fun HubBar(model: HomeModel, ccOpen: Boolean) {

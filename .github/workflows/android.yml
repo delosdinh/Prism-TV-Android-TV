@@ -278,7 +278,7 @@ jobs:
           PREVIEW_BRANCHES: ${{ vars.PREVIEW_BRANCHES }}
           # test branches go to their own "test" release instead: their builds are installed on a box by hand for
           # measuring, and the preview the boxes update from isn't switched between two branches
-          TEST_BRANCHES: claude/project-thread-fer11r
+          TEST_BRANCHES: claude/project-thread-fer11r claude/project-thread-0ht4s9
         run: |
           go=false
           tag=preview

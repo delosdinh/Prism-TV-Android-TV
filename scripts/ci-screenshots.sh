@@ -957,6 +957,42 @@ shot "search-page"
 again --es prism.keys right,down
 sleep 1.5
 shot "search-page-people"
+# Settings › Home › Home layout: More rows (his friend's ask, 21 Dec 2026): while the rows have the focus the bar steps
+# away, the words go to the top and two or three rows show under them. Watch Now's wide cards, the next row, the Spotlight
+# above them (as in Spotlight), then Discover's Top 10 posters
+fresh --es prism.sample on --es prism.set.home_layout more --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+sleep 1.5
+shot "home-more-rows"
+again --es prism.keys down,right
+sleep 1.5
+shot "home-more-rows-next"
+again --es prism.keys up,up
+sleep 1.5
+shot "home-more-spotlight"
+fresh --es prism.sample on --es prism.set.home_layout more --es prism.action home --es prism.keys right,right,right
+again --es prism.keys down,down
+sleep 1.5
+shot "home-more-rows-posters"
+# Settings › Home › Row guide: up as the focus moves from row to row and gone two seconds after the last move, so its
+# pictures are taken straight after the key (More rows, then Spotlight's layout), and once more after it has gone
+quick() {
+  timeout 30 adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
+  sleep 0.4
+}
+fresh --es prism.sample on --es prism.set.home_layout more --es prism.set.row_guide true --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+quick --es prism.keys down
+shot "home-row-guide-more"
+sleep 3
+shot "home-row-guide-gone"
+fresh --es prism.sample on --es prism.set.row_guide true --es prism.action home
+again --es prism.keys down
+again --es prism.keys down,down
+quick --es prism.keys down
+shot "home-row-guide"
 # Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
 fresh --es prism.action home
 shot "home-nokey"
