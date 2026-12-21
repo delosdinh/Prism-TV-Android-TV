@@ -11,6 +11,8 @@ import com.prismtv.core.music.MusicItem
 import com.prismtv.core.music.MusicKind
 import com.prismtv.core.music.MusicRow
 import com.prismtv.tv.Nav
+import com.prismtv.tv.keyboard.PreviewCard
+import com.prismtv.tv.keyboard.TextAsk
 import kotlinx.coroutines.delay
 
 /**
@@ -34,8 +36,8 @@ class MusicModel(
     private val search: suspend (String) -> Found,
     /** What Listen Now says when it has nothing (no sources, or add-ons that give no rows). */
     private val emptyHome: () -> String,
-    /** The keyboard: its heading, the text it starts with, what to do with what was typed. */
-    private val type: (String, String, (String) -> Unit) -> Unit,
+    /** The keyboard, for Search Music (with its results as typed). */
+    private val type: (TextAsk) -> Unit,
     private val openAlbum: (MusicItem) -> Unit,
     /** Plays songs from one of them and opens Now Playing. */
     private val playSongs: (List<MusicItem>, Int) -> Unit,
@@ -299,9 +301,34 @@ class MusicModel(
         }
     }
 
-    private fun typeSearch() = type("Search Music", if (section == "search") query else "") { text ->
-        if (text.isNotBlank()) load("search", text.trim())
-    }
+    /**
+     * Search Music on the keyboard, its results as typed beside the keys (Trung, 21 Dec 2026: "it's not showing any
+     * results preview"): songs first, then albums, artists and playlists; their names are offered whole in the chips.
+     * OK on one plays the song or opens it, with the results on the page behind; Search shows them all.
+     */
+    private fun typeSearch() = type(
+        TextAsk(
+            "Search Music", if (section == "search") query else "", doneLabel = "Search",
+            preview = { q -> previewOf(search(q)) },
+            pick = { card, text ->
+                load("search", text)
+                (card.item as? MusicItem)?.let { openItem(it, emptyList()) }
+            },
+        ) { text ->
+            if (text.isNotBlank()) load("search", text.trim())
+        },
+    )
+
+    private fun previewOf(f: Found): List<PreviewCard> =
+        (f.tracks.take(4) + f.albums.take(3) + f.artists.take(3) + f.playlists.take(2)).map { m ->
+            val line = when (m.kind) {
+                MusicKind.TRACK -> listOf("Song", m.artist).filter { it.isNotEmpty() }.joinToString(" · ")
+                MusicKind.ALBUM -> listOf("Album", m.artist).filter { it.isNotEmpty() }.joinToString(" · ")
+                MusicKind.ARTIST -> "Artist"
+                else -> m.line.ifEmpty { "Playlist" }
+            }
+            PreviewCard(m.title, line, m.art, round = m.round, item = m)
+        }
 
     private fun rail(k: Nav) {
         when (k) {

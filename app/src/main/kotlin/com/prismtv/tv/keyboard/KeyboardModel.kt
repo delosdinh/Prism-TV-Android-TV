@@ -9,6 +9,19 @@ import com.prismtv.core.keyboard.WordPredictor
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
 
+/**
+ * One of a search's results beside the side keyboard: a square picture (round for a person or an artist; kept whole
+ * for a channel's logo), the name and a line under it. [item] is the page's own thing, given back on OK.
+ */
+data class PreviewCard(
+    val title: String,
+    val line: String = "",
+    val picture: String = "",
+    val round: Boolean = false,
+    val fit: Boolean = false,
+    val item: Any? = null,
+)
+
 /** What a key does. */
 enum class KeyKind { CHAR, SHIFT, DELETE, LAYER, SPACE, CLEAR, DONE }
 
@@ -26,6 +39,13 @@ data class TextAsk(
     val stays: Boolean = false,
     /** A password: shown as dots, and Android's keyboard keeps it out of its suggestions. Never kept or logged. */
     val secret: Boolean = false,
+    /**
+     * A search's results as it is typed, beside the side keyboard (as Search's): what the text finds, the best first.
+     * Their names are offered whole in the chips. Null: none (every ask but a search).
+     */
+    val preview: (suspend (String) -> List<PreviewCard>)? = null,
+    /** OK on one of [preview]'s cards (the keyboard has closed). */
+    val pick: (PreviewCard, String) -> Unit = { _, _ -> },
     val done: (String) -> Unit,
 ) {
     /** What kind of text it wants, for the keyboard's help ([Words]). */
@@ -96,9 +116,93 @@ class KeyboardModel(
         motion, predictor,
         // a password is never said out loud
         dictate = { on -> if (!on || ask?.secret != true) dictate(on) },
-        toResults = { false },
+        toResults = ::toPreview,
         search = { handOver(side.text) },
     )
+
+    /** The search's results as typed ([TextAsk.preview]), for the text [previewFor]. */
+    var previewCards by mutableStateOf<List<PreviewCard>>(emptyList())
+        private set
+    var previewFor by mutableStateOf("")
+        private set
+
+    /** The focus is on the results (Right from the keys' last column), on [previewAt]; [previewFirst] leads the row. */
+    var inPreview by mutableStateOf(false)
+        private set
+    var previewAt by mutableIntStateOf(0)
+        private set
+    var previewFirst by mutableIntStateOf(0)
+        private set
+
+    /** The results of [text] (the page asks a moment after typing rests); a newer text wins. */
+    suspend fun lookAhead(text: String) {
+        val a = ask ?: return
+        val look = a.preview ?: return
+        val t = text.trim()
+        if (t.isEmpty()) {
+            showPreview("", emptyList())
+            return
+        }
+        // off the main thread: a long channel list is matched word by word
+        val got = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { look(t) } }
+            .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else emptyList() }
+        if (ask !== a || current.trim() != t) return
+        showPreview(t, got.take(MAX_PREVIEW))
+        side.heardFound(t, got.map { it.title })
+    }
+
+    private fun showPreview(t: String, cards: List<PreviewCard>) {
+        previewFor = t
+        previewCards = cards
+        previewAt = previewAt.coerceAtMost((cards.size - 1).coerceAtLeast(0))
+        previewFirst = previewFirst.coerceAtMost(previewAt)
+        if (cards.isEmpty()) inPreview = false
+    }
+
+    private fun toPreview(): Boolean {
+        if (previewCards.isEmpty() || previewFor != side.text.trim()) return false
+        inPreview = true
+        previewAt = 0
+        previewFirst = 0
+        motion.moved(1f, 0f)
+        return true
+    }
+
+    /** Keys on the results: along the row (Left from the first back to the keys), OK picks, Back to the keys. */
+    private fun previewKey(k: Nav) {
+        val n = previewCards.size
+        when (k) {
+            Nav.LEFT -> if (previewAt > 0) movePreview(previewAt - 1, -1f) else {
+                inPreview = false
+                motion.moved(-1f, 0f)
+            }
+            Nav.RIGHT -> if (previewAt < n - 1) movePreview(previewAt + 1, 1f) else motion.bumped(1f, 0f)
+            Nav.UP -> motion.bumped(0f, -1f)
+            Nav.DOWN -> motion.bumped(0f, 1f)
+            Nav.OK, Nav.PLAY_PAUSE -> {
+                val a = ask ?: return
+                val card = previewCards.getOrNull(previewAt) ?: return
+                val text = current.trim()
+                close()
+                a.pick(card, text)
+            }
+            Nav.BACK -> {
+                inPreview = false
+                motion.moved(-1f, 0f)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun movePreview(to: Int, dx: Float) {
+        previewAt = to
+        previewFirst = when {
+            to < previewFirst -> to
+            to > previewFirst + PREVIEW_IN_VIEW - 1 -> to - PREVIEW_IN_VIEW + 1
+            else -> previewFirst
+        }
+        motion.moved(dx, 0f)
+    }
 
     /**
      * Settings › Keyboard › Compact keyboard outside Search (kb_card, ABC only): every ask but a search on the
@@ -169,6 +273,11 @@ class KeyboardModel(
         row = START_ROW
         col = START_COL
         aim = middle(row, col)
+        previewCards = emptyList()
+        previewFor = ""
+        inPreview = false
+        previewAt = 0
+        previewFirst = 0
     }
 
     fun close() {
@@ -208,6 +317,10 @@ class KeyboardModel(
 
     fun onKey(k: Nav): Boolean {
         if (sideOn) {
+            if (inPreview) {
+                previewKey(k)
+                return true
+            }
             when (k) {
                 // Back closes a held key's accents first, then leaves without keeping the text
                 Nav.BACK -> if (!side.closeAccents()) close()
@@ -307,6 +420,10 @@ class KeyboardModel(
     companion object {
         const val START_ROW = 2
         const val START_COL = 4
+
+        /** A search's results beside the side keyboard: at most this many, four in view. */
+        const val MAX_PREVIEW = 12
+        const val PREVIEW_IN_VIEW = 4
 
         private fun chars(s: String) = s.map { Key(it.toString()) }
 

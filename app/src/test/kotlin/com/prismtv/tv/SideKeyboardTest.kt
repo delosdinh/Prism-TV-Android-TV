@@ -96,6 +96,51 @@ class SideKeyboardTest {
     }
 
     @Test
+    fun `a search offers whole names first - what it found, then the service's - and one of the keyboard's own words`() {
+        val words = com.prismtv.core.keyboard.WordPredictor.bundled(com.prismtv.core.keyboard.WordPredictor.MemoryStore())
+        val k = KeyboardModel(FocusMotion(), predictor = { words }).apply { sideWanted = { true }; online = { true } }
+        k.open(TextAsk("Search Music") {})
+        k.side.typeKeys("birds of a fea")
+        val own = k.side.chips
+        assertTrue("the keyboard's own words for fea", own.size > 1)
+        k.side.heardOnline("birds of a fea", listOf("birds of a feather", "birds of a feather lyrics"))
+        assertEquals(listOf("birds of a feather", "birds of a feather lyrics", own.first().text), k.side.chips.map { it.text })
+        // the page's own find comes before the service's, written as found
+        k.side.heardFound("birds of a fea", listOf("BIRDS OF A FEATHER", "Feathers"))
+        assertEquals(listOf("BIRDS OF A FEATHER", "birds of a feather lyrics"), k.side.chips.take(2).map { it.text })
+        // OK on a whole name puts it in; on the keyboard's own word, that word
+        k.side.onKey(com.prismtv.tv.Nav.UP)
+        while (k.side.row != -1) k.side.onKey(com.prismtv.tv.Nav.UP)
+        while (k.side.col != 0) k.side.onKey(com.prismtv.tv.Nav.LEFT)
+        k.side.onKey(com.prismtv.tv.Nav.OK)
+        assertEquals("BIRDS OF A FEATHER ", k.side.text)
+    }
+
+    @Test
+    fun `a search's results as typed sit beside the keys - Right from the last column, OK picks with the keyboard closed`() = kotlinx.coroutines.runBlocking {
+        var picked: String? = null
+        val k = KeyboardModel(FocusMotion()).apply { sideWanted = { true } }
+        k.open(TextAsk("Search channels", doneLabel = "Search", preview = { q ->
+            listOf("BBC One", "BBC Two", "CNN").filter { com.prismtv.core.keyboard.Matching.matches(q, it) }.map { com.prismtv.tv.keyboard.PreviewCard(it) }
+        }, pick = { card, text -> picked = "${card.title} for $text" }) {})
+        k.side.typeKeys("bbc")
+        k.lookAhead("bbc")
+        assertEquals(listOf("BBC One", "BBC Two"), k.previewCards.map { it.title })
+        // Right along the keys' row to its end, then over to the results
+        repeat(6) { if (!k.inPreview) k.onKey(com.prismtv.tv.Nav.RIGHT) }
+        assertTrue(k.inPreview)
+        k.onKey(com.prismtv.tv.Nav.RIGHT)
+        assertEquals(1, k.previewAt)
+        k.onKey(com.prismtv.tv.Nav.BACK)
+        assertFalse(k.inPreview)
+        assertTrue(k.isOpen)
+        repeat(6) { if (!k.inPreview) k.onKey(com.prismtv.tv.Nav.RIGHT) }
+        k.onKey(com.prismtv.tv.Nav.OK)
+        assertFalse(k.isOpen)
+        assertEquals("BBC One for bbc", picked)
+    }
+
+    @Test
     fun `Compact keyboard outside Search - every ask but a search on the card, only with ABC`() {
         kb.cardWanted = { true }
         kb.open(TextAsk("Row name") {})
