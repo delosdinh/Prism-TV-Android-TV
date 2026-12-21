@@ -47,6 +47,8 @@ class MusicModel(
     private val background: (suspend () -> Unit) -> Unit,
     /** The music player: Now Playing's side bar shows while it has a song. */
     val player: MusicPlayer? = null,
+    /** This page is the one in front (not under Now Playing, an album or another page). */
+    private val front: () -> Boolean = { true },
 ) {
     enum class Area { RAIL, SEARCH, ROWS, GRID, SIDE }
 
@@ -99,8 +101,25 @@ class MusicModel(
     var sideAt by mutableStateOf(Side.PLAY)
         private set
 
-    /** Now Playing down the right: a song plays or is paused. */
-    val side: Boolean get() = player?.now != null
+    /**
+     * Now Playing down the right: a song plays or is paused. Under another page the side bar stays as it was when that
+     * page opened, so a song pressed here opens Now Playing without the side bar floating in first; it comes once the
+     * page is in front again (music_window: `_side_check` runs after `_over` returns).
+     */
+    val side: Boolean get() = if (front()) player?.now != null else sideUnder ?: (player?.now != null)
+
+    /** The side bar as it was when a song started here and a page opened over this one; null when none did. */
+    private var sideUnder by mutableStateOf<Boolean?>(null)
+
+    /** A song is about to start and Now Playing to open over this page: keep the side bar as it is now under it. */
+    fun cover() {
+        sideUnder = player?.now != null
+    }
+
+    /** The song did not start after all: the side bar follows the player again. */
+    fun uncover() {
+        sideUnder = null
+    }
 
     /** Cards wholly shown in a row, and the grid's columns: four beside the side bar, else five. */
     val cardsShown: Int get() = if (side) CARDS_SHOWN - 1 else CARDS_SHOWN
@@ -203,12 +222,14 @@ class MusicModel(
 
     /** Hold OK: the card's own menu. */
     fun hold() {
+        sideUnder = null
         val (m, songs) = focused() ?: return
         val here = if (section == "recent" || (section == "home" && rows.getOrNull(rowAt)?.title == "Recently Played")) "recent" else ""
         menu(m, songs, here)
     }
 
     fun onKey(k: Nav): Boolean {
+        sideUnder = null
         if (area == Area.SIDE && !side) leaveSide()
         when (area) {
             Area.RAIL -> rail(k)
