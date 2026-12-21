@@ -48,6 +48,30 @@ fun rememberPicture(url: String?, maxWidth: Int): ImageBitmap? {
     return picture
 }
 
+/** A picture asked for by address: [done] false while it is on its way; done with no picture = there is none. */
+class Fetched(val picture: ImageBitmap?, val done: Boolean)
+
+/**
+ * The picture at [url] for words that change with it (a hero's logo): never the address before's while the new one
+ * loads (rememberPicture keeps the old one until then, which stood the title before's logo over a new title's words).
+ */
+@Composable
+fun rememberFetched(url: String?, maxWidth: Int): Fetched {
+    val source = LocalEnv.current.pictures
+    val u = url?.takeIf { it.isNotEmpty() }
+    val inMemory = remember(u, maxWidth, source) { u?.let { source.cached(it, maxWidth) } }
+    // (kept with the address it is for, as in rememberPictureNow)
+    val loaded by produceState<Pair<String?, ImageBitmap?>>(null to null, u, maxWidth, source) {
+        if (u != null && inMemory == null) value = u to source.load(u, maxWidth)
+    }
+    return when {
+        u == null -> Fetched(null, true)
+        inMemory != null -> Fetched(inMemory, true)
+        loaded.first == u -> Fetched(loaded.second, true)
+        else -> Fetched(null, false)
+    }
+}
+
 /**
  * The picture at [url], from memory in the very frame [url] changes when it is there (the card stage's neighbours:
  * the card that slides to the middle shows its picture at once, not the one before for a frame). Until the size

@@ -529,6 +529,10 @@ class MainActivity : ComponentActivity() {
             Log.w("PrismTV", "got over: ${e.javaClass.name}")
         }
 
+        override fun logLine(line: String) {
+            Log.i("PrismTV", line)
+        }
+
         // Android hands an app only its own lines of the log (no permission needed): those still in the box's buffer,
         // this run's and the runs before it
         override fun takeCrash(): String? = (application as PrismTvApp).takeCrash()

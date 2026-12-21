@@ -30,6 +30,8 @@ class MusicHub(
     private val behind: (() -> Unit) -> Unit = { f -> Thread(f).apply { isDaemon = true }.start() },
     /** Sources standing in for the real ones, by kind (tests, the debug build's made-up music). */
     private val standIns: Map<String, MusicSource> = emptyMap(),
+    /** Why Listen Now came back empty, for the box's log (sources by kind, hosts and codes; never a link or a name). */
+    private val log: (String) -> Unit = {},
 ) {
     private var eclipseLinks = ""
     private var eclipseKept: EclipseMusic? = null
@@ -43,7 +45,7 @@ class MusicHub(
         return EclipseMusic(eclipseLinks(links).map { EclipseAddon(it, http) }, clock).also { eclipseKept = it }
     }
 
-    private val catalog by lazy { CatalogMusic(http, cache, ::eclipse, { setting("region").ifEmpty { "AU" } }, clock) }
+    private val catalog by lazy { CatalogMusic(http, cache, ::eclipse, { setting("region").ifEmpty { "AU" } }, clock, log = log) }
 
     private fun on(kind: String) = setting("music_$kind") != "false"
 
@@ -122,7 +124,21 @@ class MusicHub(
         val out = ArrayList<MusicRow>()
         library.recentRow().takeIf { it.isNotEmpty() }?.let { out += MusicRow("Recently Played", it) }
         val srcs = sources()
-        parallel(srcs.map { s -> { rowsOf(keptText("music:rows:${s.kind}", fresh) { rowsText(s.rows()) }) } }).forEach { out += it.orEmpty() }
+        val got = parallel(srcs.map { s ->
+            {
+                try {
+                    rowsOf(keptText("music:rows:${s.kind}", fresh) { rowsText(s.rows()) })
+                } catch (e: Exception) {
+                    log("Listen Now: ${s.kind} failed (${e.javaClass.simpleName})")
+                    throw e
+                }
+            }
+        })
+        got.forEachIndexed { i, rows ->
+            out += rows.orEmpty()
+            if (rows.isNullOrEmpty()) log("Listen Now: ${srcs[i].kind} gave ${if (rows == null) "no answer in time" else "no rows"}")
+        }
+        if (srcs.isEmpty()) log("Listen Now: no music source ready")
         return out
     }
 

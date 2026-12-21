@@ -264,6 +264,13 @@ object Titles {
 
     fun longDate(value: String): String = day(value)?.let { "${it.dayOfMonth} ${MONTHS[it.monthValue - 1]} ${it.year}" } ?: value
 
+    /** The title page's crew line: a film's director, a show's creators (a show's directors are its creators, as Kodi's). */
+    fun crewLine(t: Title): String {
+        if (t.directors.isNotEmpty()) return (if (t.kind == Kind.TV) "Created by " else "Directed by ") + t.directors.take(2).joinToString(", ")
+        val made = t.crew.filter { it.role == "Creator" }.map { it.name }
+        return if (made.isNotEmpty()) "Created by " + made.take(2).joinToString(", ") else ""
+    }
+
     /** '42 min · 30 Sep 1984 · M' under an episode card. */
     fun episodeLine(t: Title): String = listOf(if (t.runtime > 0) "${t.runtime} min" else "", shortDate(t.airDate), t.cert)
         .filter { it.isNotEmpty() }.joinToString(" · ")
