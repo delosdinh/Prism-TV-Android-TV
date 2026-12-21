@@ -137,6 +137,9 @@ class SettingsModel(
     /** A setting's value (stored, or its default), for the pages that draw it. */
     fun storeValue(id: String): String = store[id]
 
+    /** The stored values as they change: the screen watches them, as the store itself is not Compose state. */
+    val stored: kotlinx.coroutines.flow.StateFlow<Map<String, String>> get() = store.values
+
     fun switchTitle(p: Page.Switches): String = AndroidCatalogue.switchMenus[p.menu]?.heading.orEmpty()
 
     fun subTitle(p: Page.Sub): String = AndroidCatalogue.subMenus[p.menu]?.heading.orEmpty()

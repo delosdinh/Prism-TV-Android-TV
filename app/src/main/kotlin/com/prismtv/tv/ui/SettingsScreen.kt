@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -111,7 +112,11 @@ private data class StepsView(override val key: String, override val depth: Int, 
 fun SettingsScreen(model: SettingsModel, home: Backdrop?) {
     val look = LocalLook.current
     val p = LocalPalette.current
-    val view = viewOf(model)
+    // every page reads the store, which is not Compose state: watching its values here builds the page again whenever
+    // one changes, so OK on a switch shows its new state at once (seen on his boxes 21 Dec 2026, once Home's backdrop
+    // stopped recomposing everything every frame)
+    val stored by model.stored.collectAsState()
+    val view = stored.let { viewOf(model) }
     Box(Modifier.fillMaxSize()) {
         SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
         AnimatedContent(

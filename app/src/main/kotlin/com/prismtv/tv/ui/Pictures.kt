@@ -171,12 +171,13 @@ private const val SLOW_TO = 1.0f
 private const val SLOW_MS = 30_000L
 
 /**
- * How often Backdrop motion moves the picture: 10 times a second. It moves about 5 px a second on a 1080p screen,
- * so each step is half a pixel, as smooth as every frame to the eye. Every frame (as before, an infinite transition)
+ * How often Backdrop motion moves the picture: 5 times a second. It moves about 5 px a second on a 1080p screen, so
+ * each step is about a pixel, smoothed by the picture's filtering. Every frame (as before, an infinite transition)
  * kept the whole page and every glass over it redrawing 60 times a second while Home stood still: about 90 % of a
- * core on his AM9 Pro and 68 % on the Shield (21 Dec 2026).
+ * core on his AM9 Pro and 68 % on the Shield (21 Dec 2026). At 10 a second that fell to about 18 % and 10 %, but the
+ * AM9 Pro took 31 ms to draw each of those frames, so the steps are halved again.
  */
-private const val SLOW_STEP_MS = 100L
+private const val SLOW_STEP_MS = 200L
 
 /**
  * The picture's zoom while Backdrop motion is on, stepped every [SLOW_STEP_MS]. Read only when drawing, so a step
