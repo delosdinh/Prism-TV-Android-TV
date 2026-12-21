@@ -228,4 +228,31 @@ class PhoneAppTest {
         graph.keyboard.open(TextAsk("Password", "hunter2", secret = true, done = {}))
         assertEquals("", ask("GET", "api/keyboard")["text"].str)
     }
+
+    @Test
+    fun thePhoneIsTheRemoteAndSaysWhatThePlayerPlays() {
+        graph.openSettings()
+        assertEquals("settings", ask("GET", "api/now")["screen"].str)
+        assertEquals("none", ask("GET", "api/now")["kind"].str)
+        // only the remote's own buttons are taken
+        assertFalse(ask("POST", "api/remote", """{"key":"power"}""")["ok"].bool == true)
+        assertTrue(ask("POST", "api/remote", """{"key":"home"}""")["ok"].bool == true)
+        assertEquals(Screen.HOME, graph.screen)
+        // a box that can't change its volume says so
+        assertFalse(ask("POST", "api/volume", """{"step":1}""")["ok"].bool == true)
+        // a song: the phone's Now Playing, and its buttons
+        graph.openSampleMusic("home")
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.OK)
+        val now = ask("GET", "api/now")
+        assertEquals("music", now["kind"].str)
+        assertEquals(graph.music.player.now!!.title, now["title"].str)
+        val after = ask("POST", "api/control", """{"do":"next"}""")
+        assertEquals(graph.music.player.now!!.title, after["title"].str)
+        assertFalse(now["title"].str == after["title"].str)
+        assertFalse(ask("POST", "api/control", """{"do":"explode"}""")["ok"].bool == true)
+        ask("POST", "api/control", """{"do":"stop"}""")
+        assertEquals("none", ask("GET", "api/now")["kind"].str)
+    }
 }

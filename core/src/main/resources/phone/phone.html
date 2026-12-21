@@ -125,18 +125,160 @@ font:15px -apple-system,system-ui,sans-serif;min-height:132px}
 /* (0.99.67) the TV's Settings: a slider row */
 .tvrange{width:100%;accent-color:var(--blue);margin:6px 0 2px}.tvnum{float:right;color:var(--dim);font-weight:500}
 [data-tvtab]{cursor:pointer}
+/* Prism TV on the phone (Trung, 21 Dec 2026: "a clone of the actual app"): the TV app's own look on the phone, dark
+   glass over the pictures, Apple's blue (0091FF), the hubs in a glass capsule as the TV's bar, Spotlight at the top */
+:root{--bg:#07090e;--card:rgba(255,255,255,.07);--text:#f5f5f7;--dim:rgba(235,235,245,.62);--line:rgba(255,255,255,.12);
+--blue:#0091ff;--red:#ff453a;--green:#30d158;--glass:rgba(22,24,32,.62);--fill:rgba(255,255,255,.12);color-scheme:dark}
+body{background:radial-gradient(120% 60% at 50% 0%,#131826 0%,#07090e 62%) fixed,#07090e}
+header{background:linear-gradient(rgba(7,9,14,.88),rgba(7,9,14,.62))}
+#hubs,#moreSeg{width:max-content;max-width:100%;margin:0 auto;border-radius:999px;padding:4px;background:var(--glass);
+border:1px solid var(--line);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);
+box-shadow:0 6px 24px rgba(0,0,0,.35);scrollbar-width:none}
+#hubs::-webkit-scrollbar,#moreSeg::-webkit-scrollbar{display:none}
+.seg button{border-radius:999px;font-weight:500;padding:7px 14px}
+.seg button.on{background:rgba(255,255,255,.16);color:var(--blue);box-shadow:none}
+#moreSeg{margin-top:4px}
+body.home header{position:fixed;left:0;right:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+body.home #title,body.page header{display:none}
+.tabbar{border-color:var(--line)}
+.tabbar button.on{color:var(--blue);background:rgba(255,255,255,.12)}
+/* Spotlight */
+.spot{position:relative;margin:0 0 22px}
+.spot-slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.spot-slides::-webkit-scrollbar{display:none}
+.slide,.tp-top{flex:0 0 100%;scroll-snap-align:start;position:relative;min-height:min(68vh,580px);display:flex;align-items:flex-end}
+.tp-top{min-height:min(72vh,580px)}
+.pic{position:absolute;inset:0;background:#111 center/cover no-repeat}
+.pic:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,9,14,.45) 0%,rgba(7,9,14,0) 20%,
+rgba(7,9,14,.08) 42%,rgba(7,9,14,.82) 76%,#07090e 100%)}
+.words{position:relative;padding:0 20px 16px;width:100%}
+.logo{display:block;max-width:72%;max-height:96px;object-fit:contain;object-position:left bottom;margin:0 0 12px;
+filter:drop-shadow(0 2px 10px rgba(0,0,0,.5))}
+h2.big{font-size:34px;font-weight:800;line-height:1.05;margin:0 0 10px;letter-spacing:-.5px;text-shadow:0 2px 14px rgba(0,0,0,.5)}
+.meta{font-size:13px;color:rgba(255,255,255,.86);margin:0 0 8px;font-weight:500}
+.tag{display:inline-block;background:var(--blue);color:#fff;font:700 10.5px -apple-system,system-ui,sans-serif;letter-spacing:.04em;
+padding:3px 7px;border-radius:999px;margin-left:4px;text-transform:uppercase;vertical-align:1px}
+.plot{font-size:14px;line-height:1.38;color:rgba(255,255,255,.84);margin:0 0 14px;display:-webkit-box;-webkit-line-clamp:3;
+-webkit-box-orient:vertical;overflow:hidden}
+.plot.all{-webkit-line-clamp:unset;display:block}
+.acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.pill{border:0;border-radius:999px;padding:12px 20px;font:600 16px -apple-system,system-ui,sans-serif;display:inline-flex;
+align-items:center;gap:8px;color:#fff}
+.pill.white{background:rgba(245,245,247,.95);color:#111}
+.pill.glass,.round{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.14);
+-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.round{width:46px;height:46px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.pill svg,.round svg{width:18px;height:18px;fill:currentColor}
+.pill.wide{width:100%;justify-content:center}
+.dots{position:absolute;left:0;right:0;bottom:-10px;display:flex;justify-content:center;gap:6px}
+.dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.35);transition:width .2s}
+.dots i.on{width:18px;background:#fff}
+/* rows: the TV's cards */
+.row h3,h3.sec{font-size:18px;font-weight:700;margin:0 20px 10px}
+h3.sec{margin:26px 20px 10px}
+.tile{width:240px}.tile .img{border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.tile.poster{width:124px}
+/* a title's page */
+.backbtn{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;z-index:8;width:40px;height:40px;border-radius:50%;
+border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#fff;
+display:flex;align-items:center;justify-content:center;padding:0}
+.backbtn svg{width:22px;height:22px;fill:currentColor}
+.made{font-size:13px;color:var(--dim);margin:0 0 14px}
+.resume{height:4px;border-radius:2px;background:rgba(255,255,255,.2);margin:14px 0 0;overflow:hidden;max-width:240px}
+.resume i{display:block;height:100%;background:#fff}
+.pills{display:flex;gap:8px;overflow-x:auto;padding:4px 20px 10px;scrollbar-width:none}
+.pills::-webkit-scrollbar{display:none}
+.pills button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:999px;padding:8px 14px;
+font:600 14px -apple-system,system-ui,sans-serif}
+.pills button.on{background:#f5f5f7;color:#111}
+.ep{display:flex;gap:12px;padding:10px 20px;align-items:flex-start;border:0;background:none;color:inherit;text-align:left;width:100%;
+font:inherit}
+.ep .still{width:128px;border-radius:10px}
+.ep .grow{flex:1;min-width:0}
+.ep b{display:block;font-size:15px;font-weight:600}
+.ep small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.ep p{margin:4px 0 0;font-size:13px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ep .bar{height:3px;border-radius:2px;background:rgba(255,255,255,.2);margin-top:6px;overflow:hidden}.ep .bar i{display:block;height:100%;background:var(--blue)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px;margin:0 20px}
+.facts small{display:block;color:var(--dim);font-size:12px}.facts b{font-weight:500;font-size:14px}
+/* the remote */
+.remote{padding:14px 20px 0;display:flex;flex-direction:column;gap:16px}
+.pad{height:clamp(200px,calc(100svh - 580px),380px);border-radius:30px;background:linear-gradient(160deg,rgba(255,255,255,.11),rgba(255,255,255,.04));
+border:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:flex;
+align-items:center;justify-content:center;text-align:center;color:var(--dim);font-size:14px;line-height:1.5;position:relative;overflow:hidden}
+.pad .touch{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.2);
+pointer-events:none;opacity:0;transition:opacity .25s}
+.pad .touch.on{opacity:1;transition:none}
+.pad.flash{background:linear-gradient(160deg,rgba(255,255,255,.2),rgba(255,255,255,.08))}
+.rkeys{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.rk,.vol button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:18px;padding:12px 0 9px;display:flex;
+flex-direction:column;align-items:center;gap:5px;font:500 11px -apple-system,system-ui,sans-serif}
+.rk svg,.vol svg{width:24px;height:24px;fill:currentColor}
+.rk:active,.vol button:active{background:rgba(255,255,255,.24)}
+.vol{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.vol button{flex-direction:row;justify-content:center;padding:12px 0;font-size:15px}
+/* what the TV plays: the bar over the tabs, and its own page */
+.nowbar{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9;display:none;align-items:center;
+gap:10px;padding:8px 6px 8px 8px;border-radius:18px;background:var(--glass);border:1px solid var(--line);
+-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8);box-shadow:0 8px 30px rgba(0,0,0,.45);overflow:hidden;
+max-width:560px;margin:0 auto}
+.nowbar.show{display:flex}
+body.hasnow{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
+.nb-art{width:68px;aspect-ratio:16/9;border-radius:8px;background:#222 center/cover no-repeat;flex:0 0 auto}
+.nb-art.sq{width:44px;aspect-ratio:1}
+.nb-words{flex:1;min-width:0}.nb-words b,.nb-words small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb-words b{font-size:14px;font-weight:600}.nb-words small{font-size:12px;color:var(--dim);margin-top:1px}
+.nb-btn{border:0;background:none;color:#fff;width:42px;height:42px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0}
+.nb-btn svg{width:26px;height:26px;fill:currentColor}
+.nb-prog{position:absolute;left:0;bottom:0;height:2px;background:rgba(255,255,255,.85)}
+.npage{position:fixed;inset:0;z-index:25;background:#07090e;display:none;flex-direction:column;
+padding:calc(12px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));overflow:auto;isolation:isolate}
+.npage.open{display:flex}
+.npage .blur{position:fixed;inset:-40px;background:#07090e center/cover no-repeat;filter:blur(40px) brightness(.42) saturate(1.3);z-index:-1}
+.np-grab{align-self:center;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.35);margin:0 0 20px;border:0;padding:0}
+.np-art{width:100%;max-width:560px;align-self:center;aspect-ratio:16/9;border-radius:16px;background:#222 center/cover no-repeat;
+box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.np-art.sq{aspect-ratio:1;max-width:340px}
+.np-logo{max-width:70%;max-height:70px;object-fit:contain;object-position:left;margin:22px 0 4px;display:block}
+.npage h2{font-size:24px;margin:22px 0 4px;line-height:1.15}.npage .sub{color:var(--dim);font-size:15px;margin:0}
+.npage input[type=range]{width:100%;margin:24px 0 6px;accent-color:#fff}
+.npage .times{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.npage .ctl{display:flex;justify-content:space-around;align-items:center;margin:18px 0 8px}
+.npage .ctl button{border:0;background:none;color:#fff;width:68px;height:68px;display:flex;align-items:center;justify-content:center;padding:0}
+.npage .ctl button svg{width:34px;height:34px;fill:currentColor}.npage .ctl button.main svg{width:56px;height:56px}
+.npage .ctl button:disabled{opacity:.3}
+.npage .more{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.livepill{display:inline-block;background:var(--red);color:#fff;font:700 11px -apple-system,system-ui,sans-serif;padding:3px 8px;border-radius:999px;margin-top:24px}
+.tabbar{z-index:10}.tabbar button{padding:6px 11px}
+.npage{z-index:18}
+#pages{display:none}body.page #pages{display:block}body.page #main{display:none}
+#pages>div{display:none}#pages>div:last-child{display:block}
+#moreSeg{display:none}
+#hubs button,#moreSeg button{padding:7px 11px}
+header{padding-left:12px;padding-right:12px}header h1{margin-left:8px}
+.slide{cursor:pointer}
+.face{width:92px}.face .img{margin:0 auto}
+.face .s{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.person{padding:calc(70px + env(safe-area-inset-top)) 20px 6px;text-align:center}
+.person .img{width:132px;height:132px;border-radius:50%;margin:0 auto 14px;background:var(--fill) center/cover no-repeat;
+box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.person h2{margin:0 0 4px;font-size:28px}.person p{margin:0;color:var(--dim);font-size:14px}
 </style>
 </head>
 <body>
-<header><h1 id="title">Home</h1><div class="seg" id="hubs"></div></header>
+<header id="head"><h1 id="title">Home</h1><div class="seg" id="moreSeg"></div><div class="seg" id="hubs"></div></header>
 <main id="main"><div class="spin"></div></main>
+<!-- a film's, a show's or a person's page, over the tab -->
+<div id="pages"></div>
+<!-- what the TV plays: the bar over the tabs and its Now Playing page -->
+<div class="nowbar" id="nowbar"></div>
+<div class="npage" id="npage"></div>
 <nav class="tabbar" id="tabbar">
 <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
 <button data-tab="search"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Search</button>
+<button data-tab="remote"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 2h6a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm3 2.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-2 9v2h4v-2zm0 3.5v2h4v-2z"/></svg>Remote</button>
 <button data-tab="live"><svg viewBox="0 0 24 24"><path d="M3 6h18v11H3zM8 20h8v-1.5H8zM7 3l5 3 5-3" style="fill:none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>Live</button>
-<button data-tab="rows"><svg viewBox="0 0 24 24"><path d="M3 5h18v3H3zm0 5.5h18v3H3zM3 16h18v3H3z"/></svg>Rows</button>
-<button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7 7 0 0 0-1.7-1L15 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7 7 0 0 0 1.7 1L11 21h4l.4-2.9a7 7 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Settings</button>
-<button data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10h3v10zm6.5 0V4h3v16zM17 20v-7h3v7z"/></svg>Stats</button>
+<button data-tab="more"><svg viewBox="0 0 24 24"><path d="M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>More</button>
 </nav>
 <div class="sheet" id="sheet"><div class="panel"><div class="bar"><b id="sheetTitle">Add a row</b>
 <button onclick="closeSheet()">Done</button></div><input class="search" id="sheetSearch" placeholder="Search" oninput="filterAdd()">
@@ -234,35 +376,87 @@ function hubBar(show) {
   const list = state.tab === 'home' ? state.hubs.filter(h => h.enabled) : state.hubs;
   if (!list.find(h => h.id === state.hub)) state.hub = list.length ? list[0].id : 'watch';
   bar.innerHTML = list.map(h => `<button class="${h.id === state.hub ? 'on' : ''}" data-hub="${h.id}">${esc(h.name)}</button>`).join('');
+  const on = bar.querySelector('.on'); if (on) bar.scrollLeft = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
 }
 $('#hubs').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.hub = b.dataset.hub; render(); };
-$('#tabbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.tab;
-  if (state.tab === 'settings') state.tvtab = '';      // (0.99.73) the Settings tab starts at its list of tabs
-  document.querySelectorAll('#tabbar button').forEach(x => x.classList.toggle('on', x === b)); render(); };
 async function loadHubs() { state.hubs = (await api('hubs')).hubs; }
 function hub() { return state.hubs.find(h => h.id === state.hub) || {rows: []}; }
 
-async function render() {
-  const names = {home: 'Home', search: 'Search', live: 'Live TV', rows: 'Rows', settings: 'Settings', stats: 'Stats'};
-  $('#title').textContent = names[state.tab];
-  window.scrollTo(0, 0);
-  try {
-    if (state.tab === 'home') await renderHome();
-    else if (state.tab === 'search') renderSearch();
-    else if (state.tab === 'live') await renderLive();
-    else if (state.tab === 'rows') await renderRows();
-    else if (state.tab === 'settings') await renderSettings();
-    else await renderStats();
-  } catch (err) { $('#main').innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
+// ================================================================================================================
+// Prism TV on the phone (Trung, 21 Dec 2026: "It's like a clone of the actual app, can we do that?"): the TV app's own
+// pages on the phone. Home opens on the hub's Spotlight as the TV does, a film or a show opens its page (seasons and
+// episodes, Cast & Crew, More Like This, Information), the Remote tab is the TV's remote, and a bar over the tabs shows
+// what the TV plays, with its own Now Playing page. Rows, Settings and Stats sit under More.
+const ic = (d, even) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path ${even ? 'fill-rule="evenodd" ' : ''}d="${d}"/></svg>`;
+const ten = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/><text x="12" y="16.3" font-size="6.4" font-weight="700" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif">10</text></svg>`;
+const I = {
+  play: 'M8 5.1v13.8c0 .8.9 1.3 1.5.8l10.4-6.9a1 1 0 0 0 0-1.6L9.5 4.3C8.9 3.8 8 4.3 8 5.1z',
+  pause: 'M6.5 5h3.2v14H6.5zm7.8 0h3.2v14h-3.2z',
+  back: 'M15.7 4.3 14.3 2.9 5.2 12l9.1 9.1 1.4-1.4L8 12z',
+  rew: 'M12 5V1.5L7 6l5 4.5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z',
+  fwd: 'M12 5V1.5L17 6l-5 4.5V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z',
+  next: 'M5 6.2v11.6c0 .7.8 1.1 1.4.7L14 13v4.8c0 .7.8 1.1 1.4.7l7.8-5.8a.9.9 0 0 0 0-1.4L15.4 5.5c-.6-.4-1.4 0-1.4.7V11L6.4 5.5C5.8 5.1 5 5.5 5 6.2z',
+  prev: 'M19 6.2v11.6c0 .7-.8 1.1-1.4.7L10 13v4.8c0 .7-.8 1.1-1.4.7L.8 12.7a.9.9 0 0 1 0-1.4l7.8-5.8c.6-.4 1.4 0 1.4.7V11l7.6-5.5c.6-.4 1.4 0 1.4.7z',
+  stop: 'M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1z',
+  home: 'M12 3 2 11h3v9h5v-6h4v6h5v-9h3z',
+  menu: 'M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z',
+  tv: 'M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v9h16V7zm4 13h8v1.6H8z',
+  list: 'M4 5h2.5v2.5H4zm4.5 0H20v2.5H8.5zM4 10.8h2.5v2.5H4zm4.5 0H20v2.5H8.5zM4 16.5h2.5V19H4zm4.5 0H20V19H8.5z',
+  plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
+  minus: 'M5 11h14v2H5z',
+  mute: 'M4 9h3.5L12 5v14l-4.5-4H4zm11.3.3 1.4-1.4 2.3 2.3 2.3-2.3 1.4 1.4-2.3 2.3 2.3 2.3-1.4 1.4-2.3-2.3-2.3 2.3-1.4-1.4 2.3-2.3z',
+  kbd: 'M3 6h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm2 3v2h2V9zm3.5 0v2h2V9zM12 9v2h2V9zm3.5 0v2h2V9zM5 12.5v2h2v-2zm3.5 0v2h7v-2zm8.5 0v2h2v-2z',
+  remote: 'M9 2h6a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm3 2.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm-2 9v2h4v-2zm0 3.5v2h4v-2z',
+  more: 'M5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
+};
+const MORE = ['rows', 'settings', 'stats'];
+const NAMES = {home: 'Home', search: 'Search', remote: 'Remote', live: 'Live TV', rows: 'Rows', settings: 'Settings', stats: 'Stats'};
+function markTab() {
+  const on = MORE.includes(state.tab) ? 'more' : state.tab;
+  document.querySelectorAll('#tabbar button').forEach(x => x.classList.toggle('on', x.dataset.tab === on));
+  const seg = $('#moreSeg');
+  seg.style.display = on === 'more' ? 'flex' : 'none';
+  seg.innerHTML = MORE.map(t => `<button data-more="${t}" class="${t === state.tab ? 'on' : ''}">${NAMES[t]}</button>`).join('');
 }
+$('#tabbar').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const tab = b.dataset.tab === 'more' ? (MORE.includes(state.tab) ? state.tab : state.moreTab || 'rows') : b.dataset.tab;
+  if (tab === state.tab) {      // as on an iPhone: the tab you are on takes you back to its top
+    if (pages.length) closePages(); else window.scrollTo({top: 0, behavior: 'smooth'});
+    return;
+  }
+  goTab(tab);
+};
+$('#moreSeg').onclick = e => { const b = e.target.closest('[data-more]'); if (b && b.dataset.more !== state.tab) goTab(b.dataset.more); };
+function goTab(name) {
+  closePages();
+  state.tab = name;
+  if (MORE.includes(name)) state.moreTab = name;
+  if (name === 'settings') state.tvtab = '';      // (0.99.73) the Settings tab starts at its list of tabs
+  render();
+}
+function playOnTv(url, words) {
+  return api('play', {url}).then(r => { toast(r.ok ? (words || 'Starting on your TV') : 'That can’t open on the TV'); setTimeout(nowPoll, 1500); })
+    .catch(err => toast(err.message));
+}
+// a logo where the TV shows one, else the name in big letters (and the name when the logo does not load)
+function logoOr(t, cls) {
+  return t.logo ? `<img class="${cls || 'logo'}" src="${esc(t.logo)}" alt="${esc(t.title)}" onerror="this.replaceWith(Object.assign(document.createElement('h2'),{className:'big',textContent:this.alt}))">`
+    : `<h2 class="big">${esc(t.title)}</h2>`;
+}
+const metaLine = t => `<p class="meta">${esc(t.meta)}${t.tag ? ` <span class="tag">${esc(t.tag)}</span>` : ''}</p>`;
 
+// -- Home: the hub's Spotlight, then its rows ----------------------------------------------------------------
 async function renderHome() {
+  clearInterval(state.spotTimer);
   hubBar(true); spin(); await loadHubs(); hubBar(true);
-  const rows = hub().rows.filter(r => !r.hidden);
-  if (!rows.length) { $('#main').innerHTML = '<p class="empty">No rows in this hub.</p>'; return; }
-  $('#main').innerHTML = rows.map(r => `<section class="row" id="r${r.index}"><h3>${esc(r.title)}</h3>
-    <div class="strip"><div class="spin" style="margin:20px"></div></div></section>`).join('');
   const myHub = state.hub;
+  const rows = hub().rows.filter(r => !r.hidden);
+  $('#main').innerHTML = '<section class="spot" id="spot"><div class="slide"><div class="pic"></div></div></section>' +
+    (rows.length ? rows.map(r => `<section class="row" id="r${r.index}"><h3>${esc(r.title)}</h3>
+    <div class="strip"><div class="spin" style="margin:20px"></div></div></section>`).join('') : '<p class="empty">No rows in this hub.</p>');
+  api('spotlight?hub=' + myHub).then(s => { if (state.tab === 'home' && state.hub === myHub) drawSpot(s.items); })
+    .catch(() => { if (state.tab === 'home' && state.hub === myHub) drawSpot([]); });
   for (const r of rows) {
     api(`row?hub=${myHub}&index=${r.index}`).then(data => {
       if (state.tab !== 'home' || state.hub !== myHub) return;
@@ -273,6 +467,281 @@ async function renderHome() {
     }).catch(() => {});
   }
 }
+function drawSpot(items) {
+  const el = $('#spot'); if (!el) return;
+  if (!items.length) {      // no Spotlight here: the page's name over the rows instead
+    el.remove(); document.body.classList.remove('home'); $('#title').textContent = 'Home'; return;
+  }
+  state.items.spot = items;
+  el.innerHTML = `<div class="spot-slides" id="spotSlides">${items.map((t, n) => `<div class="slide" data-spotinfo="${n}">
+      <div class="pic" style="background-image:url('${esc(t.art)}')"></div>
+      <div class="words">${logoOr(t)}${metaLine(t)}<p class="plot">${esc(t.plot)}</p>
+        <div class="acts"><button class="pill white" data-spotplay="${n}">${ic(I.play)}Play</button>
+        <button class="pill glass" data-spotinfo="${n}">More Info</button></div></div></div>`).join('')}</div>
+    ${items.length > 1 ? `<div class="dots">${items.map((t, n) => `<i class="${n ? '' : 'on'}"></i>`).join('')}</div>` : ''}`;
+  const strip = $('#spotSlides');
+  const at = () => Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
+  strip.onscroll = () => { const n = at(); el.querySelectorAll('.dots i').forEach((d, i) => d.classList.toggle('on', i === n)); };
+  // the TV moves on to the next title every 8 seconds; here too, until you touch it
+  clearInterval(state.spotTimer);
+  if (items.length > 1) state.spotTimer = setInterval(() => {
+    if (document.hidden || state.tab !== 'home' || pages.length || !strip.isConnected) return;
+    strip.scrollTo({left: ((at() + 1) % items.length) * strip.clientWidth, behavior: 'smooth'});
+  }, 8000);
+  strip.addEventListener('touchstart', () => clearInterval(state.spotTimer), {passive: true});
+}
+
+// -- a film's, a show's or a person's page, over the tab (Back, or the phone's own back swipe, goes to what was there)
+const pages = [];
+const BACK = `<button class="backbtn" onclick="history.back()" aria-label="Back">${ic(I.back)}</button>`;
+function openTitle(it) { openPage({kind: 'title', it}); }
+function openPage(p) {
+  p.below = window.scrollY;
+  p.el = document.createElement('div');
+  p.el.innerHTML = BACK + '<div class="spin" style="margin-top:140px"></div>';
+  $('#pages').appendChild(p.el);
+  pages.push(p);
+  history.pushState({prism: pages.length}, '');
+  document.body.classList.add('page');
+  window.scrollTo(0, 0);
+  (p.kind === 'title' ? drawTitle(p) : drawPerson(p)).catch(err => { p.el.innerHTML = BACK + `<p class="empty" style="margin-top:100px">${esc(err.message)}</p>`; });
+}
+function popPage() {
+  const p = pages.pop(); if (!p) return;
+  p.el.remove();
+  document.body.classList.toggle('page', pages.length > 0);
+  window.scrollTo(0, p.below);
+}
+function closePages() { while (pages.length) popPage(); }
+window.addEventListener('popstate', popPage);
+
+async function drawTitle(p) {
+  const it = p.it;
+  const d = await api(`title?kind=${it.kind === 'movie' ? 'movie' : 'tv'}&tmdb=${it.tmdb}`);
+  if (d.error) throw new Error(d.error);
+  const key = `tp${pages.length}:${d.tmdb}`;
+  p.el.innerHTML = `${BACK}
+    <section class="tp-top"><div class="pic" style="background-image:url('${esc(d.art || it.art)}')"></div>
+      <div class="words">${logoOr(d)}${metaLine(d)}${d.made ? `<p class="made">${esc(d.made)}</p>` : ''}
+        ${d.plot ? `<p class="plot">${esc(d.plot)}</p>` : ''}
+        <div class="acts"><button class="pill white" data-tp="play">${ic(I.play)}${esc(d.play)}</button>
+          <button class="round" data-tp="sources" aria-label="Choose a source">${ic(I.list)}</button>
+          <button class="round" data-tp="open" aria-label="Open on the TV">${ic(I.tv)}</button></div>
+        ${d.percent > 0 ? `<div class="resume"><i style="width:${Math.min(100, d.percent)}%"></i></div>` : ''}
+      </div></section>
+    ${d.seasons.length ? `<h3 class="sec">Episodes</h3><div class="pills">${d.seasons.map(s =>
+      `<button data-season="${s.number}">${esc(s.name)}</button>`).join('')}</div><div data-eps></div>` : ''}
+    ${d.cast.length ? `<h3 class="sec">Cast &amp; Crew</h3><div class="strip">${faces(d.cast)}</div>` : ''}
+    ${d.more.length ? `<h3 class="sec">More Like This</h3><div class="strip">${tiles(key, d.more, true)}</div>` : ''}
+    ${d.facts.length ? `<h3 class="sec">Information</h3><div class="facts">${d.facts.map(([k, v]) =>
+      `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` : ''}<div style="height:24px"></div>`;
+  const first = d.aim ? d.aim.season : ((d.seasons.find(s => s.number > 0 && s.watched < s.episodes) || d.seasons[0] || {}).number);
+  const loadSeason = async n => {
+    p.el.querySelectorAll('[data-season]').forEach(b => { b.classList.toggle('on', +b.dataset.season === n);
+      if (+b.dataset.season === n) b.scrollIntoView({block: 'nearest', inline: 'center'}); });
+    const box = p.el.querySelector('[data-eps]'); box.innerHTML = '<div class="spin"></div>';
+    const s = await api(`season?tmdb=${d.tmdb}&season=${n}`);
+    p.eps = s.episodes;
+    const day = a => a ? new Date(a).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : '';
+    box.innerHTML = s.episodes.map((e, i) => `<button class="ep" data-ep="${i}">
+      <div class="still" style="background-image:url('${esc(e.still || d.art)}')"></div>
+      <div class="grow"><b>${e.episode}. ${esc(e.title)}</b>
+      <small>${[day(e.air), e.runtime ? e.runtime + ' min' : ''].filter(Boolean).join(' · ')}${e.watched ? ' · <span class="tick">✓ Watched</span>' : ''}</small>
+      ${e.plot ? `<p>${esc(e.plot)}</p>` : ''}</div></button>`).join('') || '<p class="note">No episodes listed yet.</p>';
+  };
+  if (first != null) loadSeason(first);
+  p.el.onclick = e => {
+    const b = e.target.closest('[data-tp]');
+    if (b) {
+      if (b.dataset.tp === 'play') playOnTv(d.play_url);
+      else if (b.dataset.tp === 'open') playOnTv(d.open, 'Opening on your TV');
+      else sourcesSheet(d.kind === 'movie' ? {kind: 'movie', tmdb: d.tmdb, resume: d.percent > 0}
+        : {kind: 'episode', tmdb: d.tmdb, season: d.aim ? d.aim.season : first || 1, episode: d.aim ? d.aim.episode : 1, resume: d.percent > 0});
+      return;
+    }
+    const s = e.target.closest('[data-season]'); if (s) { loadSeason(+s.dataset.season); return; }
+    const ep = e.target.closest('[data-ep]');
+    if (ep) {
+      const x = p.eps[+ep.dataset.ep];
+      titleSheet({kind: 'episode', tmdb: d.tmdb, season: x.season, episode: x.episode, title: d.title, episode_title: x.title,
+        art: x.still ? x.still.replace('/w300/', '/w780/') : d.art, url: d.open});
+      return;
+    }
+    const plot = e.target.closest('.plot'); if (plot) { plot.classList.toggle('all'); return; }
+    tapCard(e);
+  };
+}
+async function drawPerson(p) {
+  const data = await api('person?id=' + p.id);
+  const part = (title, k, items) => items.length ? `<h3 class="sec">${title}</h3><div class="strip">${tiles(`pp${pages.length}:${p.id}:${k}`, items, true)}</div>` : '';
+  p.el.innerHTML = `${BACK}<div class="person"><div class="img" style="background-image:url('${esc(p.photo)}')"></div>
+    <h2>${esc(data.name || p.name)}</h2>${data.line ? `<p>${esc(data.line)}</p>` : ''}</div>` +
+    (part('Movies', 'm', data.movies) + part('Shows', 's', data.shows) || '<p class="empty">Nothing found.</p>') + '<div style="height:24px"></div>';
+  p.el.onclick = tapCard;
+}
+
+// -- the remote: swipe on the pad to move, tap to choose, hold for a card's menu, as the TV's own remote ----------
+let keyQ = Promise.resolve(), keyFail = 0;
+function sendKey(key) {
+  keyQ = keyQ.then(() => api('remote', {key})).catch(err => { if (Date.now() > keyFail) { keyFail = Date.now() + 4000; toast(err.message); } });
+}
+function renderRemote() {
+  hubBar(false);
+  $('#main').innerHTML = `<div class="remote">
+    <div class="pad" id="pad"><span>Swipe to move<br>Tap to choose · Hold for a menu</span><i class="touch"></i></div>
+    <div class="rkeys">
+      <button class="rk" data-key="back">${ic(I.back)}Back</button>
+      <button class="rk" data-key="home">${ic(I.home)}Home</button>
+      <button class="rk" data-key="menu">${ic(I.menu)}Menu</button>
+      <button class="rk" data-key="playpause">${ic(I.play)}Play/Pause</button></div>
+    <div class="vol"><button data-vol="-1" aria-label="Volume down">${ic(I.minus)}</button>
+      <button data-vol="0" aria-label="Mute">${ic(I.mute)}</button><button data-vol="1" aria-label="Volume up">${ic(I.plus)}</button></div>
+    <button class="pill glass wide" id="rType">${ic(I.kbd)}Type on the TV</button>
+    <p class="note" style="margin:0 12px;text-align:center">Works while Prism TV is on the TV’s screen.</p></div>`;
+  wirePad($('#pad'));
+  $('#main').querySelectorAll('[data-key]').forEach(b => b.onclick = () => sendKey(b.dataset.key));
+  $('#main').querySelectorAll('[data-vol]').forEach(b => b.onclick = async () => {
+    try { const r = await api('volume', {step: +b.dataset.vol}); if (!r.ok) toast('This box’s volume can’t be changed from here'); }
+    catch (err) { toast(err.message); } });
+  $('#rType').onclick = async () => {
+    let k; try { k = await api('keyboard'); } catch (err) { toast(err.message); return; }
+    if (!k.open) { toast('Open a search or a text box on the TV first'); return; }
+    kb.open = true; kb.quiet = 0; $('#kbText').value = k.text || ''; $('#kbTitle').textContent = k.title || 'Type on the TV';
+    $('#kb').classList.add('open');
+  };
+}
+function wirePad(pad) {
+  const STEP = 40, HOLD = 550, STILL = 14;
+  const dot = pad.querySelector('.touch');
+  let t = null;
+  const show = (x, y, on) => { const r = pad.getBoundingClientRect(); dot.style.left = (x - r.left) + 'px'; dot.style.top = (y - r.top) + 'px'; dot.classList.toggle('on', on); };
+  const flash = () => { pad.classList.add('flash'); setTimeout(() => pad.classList.remove('flash'), 140); };
+  pad.addEventListener('pointerdown', e => {
+    e.preventDefault(); pad.setPointerCapture(e.pointerId);
+    t = {x: e.clientX, y: e.clientY, ax: e.clientX, ay: e.clientY, far: 0, moved: false, held: false};
+    show(e.clientX, e.clientY, true);
+    t.timer = setTimeout(() => { if (t && !t.moved && t.far < STILL) { t.held = true; sendKey('hold'); flash(); } }, HOLD);
+  });
+  pad.addEventListener('pointermove', e => {
+    if (!t) return;
+    show(e.clientX, e.clientY, true);
+    t.far = Math.max(t.far, Math.hypot(e.clientX - t.x, e.clientY - t.y));
+    const dx = e.clientX - t.ax, dy = e.clientY - t.ay;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < STEP) return;
+    t.moved = true; clearTimeout(t.timer);
+    if (Math.abs(dx) > Math.abs(dy)) { sendKey(dx > 0 ? 'right' : 'left'); t.ax += Math.sign(dx) * STEP; t.ay = e.clientY; }
+    else { sendKey(dy > 0 ? 'down' : 'up'); t.ay += Math.sign(dy) * STEP; t.ax = e.clientX; }
+  });
+  const end = e => {
+    if (!t) return;
+    clearTimeout(t.timer);
+    if (e.type === 'pointerup' && !t.moved && !t.held && t.far < STILL) { sendKey('ok'); flash(); }
+    t = null; show(e.clientX, e.clientY, false);
+  };
+  pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
+}
+
+// -- what the TV plays: a bar over the tabs, and its Now Playing page --------------------------------------------
+let now = {kind: 'none'}, nowAt = 0, nowSig = '', nowTimer = 0, dragging = false;
+async function nowPoll() {
+  clearTimeout(nowTimer);
+  if (!document.hidden && SECRET) { try { setNow(await api('now')); } catch (e) {} }
+  nowTimer = setTimeout(nowPoll, now.kind === 'none' ? 5000 : 2000);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) nowPoll(); });
+function nowPos() {
+  const p = now.position + (now.playing && !now.buffering ? Date.now() - nowAt : 0);
+  return now.duration ? Math.min(p, now.duration) : p;
+}
+const clockText = ms => {
+  const s = Math.max(0, Math.floor(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`;
+};
+function setNow(n) {
+  now = n; nowAt = Date.now();
+  const on = n.kind !== 'none', bar = $('#nowbar');
+  bar.classList.toggle('show', on); document.body.classList.toggle('hasnow', on);
+  if (!on) { nowSig = ''; closeNow(); return; }
+  const sig = [n.kind, n.title, n.subtitle, n.art, n.next, n.live].join('|');
+  if (sig !== nowSig) {
+    nowSig = sig;
+    bar.innerHTML = `<div class="nb-art ${n.kind === 'music' ? 'sq' : ''}" style="background-image:url('${esc(n.art)}')"></div>
+      <div class="nb-words"><b>${esc(n.title)}</b><small>${esc(n.subtitle || (n.live ? 'Live' : ''))}</small></div>
+      <button class="nb-btn" data-np="toggle" aria-label="Play or pause"></button>
+      ${n.kind === 'music' || n.next ? `<button class="nb-btn" data-np="next" aria-label="Next">${ic(I.next)}</button>` : ''}
+      <i class="nb-prog"></i>`;
+    if ($('#npage').classList.contains('open')) drawNowPage();
+  }
+  tickNow();
+}
+function tickNow() {
+  if (now.kind === 'none') return;
+  const pos = nowPos(), icon = now.playing ? 'pause' : 'play';
+  document.querySelectorAll('[data-np="toggle"]').forEach(b => { if (b.dataset.icon !== icon) { b.dataset.icon = icon; b.innerHTML = ic(I[icon]); } });
+  const prog = $('#nowbar .nb-prog'); if (prog) prog.style.width = (now.live || !now.duration ? 0 : 100 * pos / now.duration) + '%';
+  const r = $('#npage input[type=range]');
+  if (r && !dragging) { r.max = now.duration; r.value = pos; $('#npage [data-t1]').textContent = clockText(pos);
+    $('#npage [data-t2]').textContent = '−' + clockText(now.duration - pos); }
+}
+setInterval(tickNow, 500);
+async function control(what, seconds) {
+  if (what === 'toggle') { now.position = nowPos(); nowAt = Date.now(); now.playing = !now.playing; tickNow(); }
+  let n = null;
+  try { n = await api('control', {do: what, seconds: seconds || 0}); } catch (err) { toast(err.message); }
+  // the TV takes a moment to start or pause: what it says next is surer than this answer
+  if (what === 'toggle' || !n) setTimeout(nowPoll, 700); else setNow(n);
+}
+function openNow() { $('#npage').classList.add('open'); drawNowPage(); }
+function closeNow() { $('#npage').classList.remove('open'); dragging = false; }
+function drawNowPage() {
+  const n = now, music = n.kind === 'music', seek = !n.live && n.duration > 0;
+  $('#npage').innerHTML = `<div class="blur" style="background-image:url('${esc(n.art)}')"></div>
+    <button class="np-grab" data-np="close" aria-label="Close"></button>
+    <div class="np-art ${music ? 'sq' : ''}" style="background-image:url('${esc(n.art)}')"></div>
+    ${n.logo && !music ? logoOr(n, 'np-logo') : `<h2>${esc(n.title)}</h2>`}<p class="sub">${esc(n.subtitle)}</p>
+    ${n.live ? '<span class="livepill">LIVE</span>' : ''}
+    ${seek ? `<input type="range" min="0" max="${n.duration}" step="1000" value="${nowPos()}">
+      <div class="times"><span data-t1></span><span data-t2></span></div>` : ''}
+    <div class="ctl">${music ? `<button data-np="previous" aria-label="Previous">${ic(I.prev)}</button>`
+        : `<button data-np="back" aria-label="Back 10 seconds" ${seek ? '' : 'disabled'}>${ten(I.rew)}</button>`}
+      <button class="main" data-np="toggle" aria-label="Play or pause"></button>
+      ${music ? `<button data-np="next" aria-label="Next">${ic(I.next)}</button>`
+        : `<button data-np="forward" aria-label="Forward 10 seconds" ${seek ? '' : 'disabled'}>${ten(I.fwd)}</button>`}</div>
+    <div class="more">${!music && n.next ? `<button class="pill glass" data-np="next">${ic(I.next)}Next: ${esc(n.next)}</button>` : ''}
+      <button class="pill glass" data-np="stop">${ic(I.stop)}Stop</button>
+      <button class="pill glass" data-np="remote">${ic(I.remote, true)}Remote</button></div>`;
+  const r = $('#npage input[type=range]');
+  if (r) {
+    r.oninput = () => { dragging = true; $('#npage [data-t1]').textContent = clockText(+r.value); $('#npage [data-t2]').textContent = '−' + clockText(now.duration - r.value); };
+    r.onchange = () => { dragging = false; now.position = +r.value; nowAt = Date.now(); control('seek', +r.value / 1000); };
+  }
+  tickNow();
+}
+$('#nowbar').onclick = e => { const b = e.target.closest('[data-np]'); if (b) control(b.dataset.np); else openNow(); };
+$('#npage').onclick = e => {
+  const b = e.target.closest('[data-np]'); if (!b) return;
+  const w = b.dataset.np;
+  if (w === 'close') closeNow();
+  else if (w === 'remote') { closeNow(); goTab('remote'); }
+  else { control(w); if (w === 'stop') closeNow(); }
+};
+
+async function render() {
+  $('#title').textContent = NAMES[state.tab];
+  document.body.classList.toggle('home', state.tab === 'home');
+  markTab();
+  window.scrollTo(0, 0);
+  try {
+    if (state.tab === 'home') await renderHome();
+    else if (state.tab === 'search') renderSearch();
+    else if (state.tab === 'remote') renderRemote();
+    else if (state.tab === 'live') await renderLive();
+    else if (state.tab === 'rows') await renderRows();
+    else if (state.tab === 'settings') await renderSettings();
+    else await renderStats();
+  } catch (err) { $('#main').innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
+}
+
 function tiles(key, items, poster) {
   state.items[key] = items;
   return items.map((it, n) => `<button class="tile ${poster ? 'poster' : ''}" data-key="${key}" data-n="${n}" data-url="${esc(it.url)}">
@@ -280,20 +749,20 @@ function tiles(key, items, poster) {
     <div class="t">${esc(it.title)}</div><div class="s">${esc(it.subtitle)}</div></button>`).join('');
 }
 function faces(people) {
-  return people.map(p => `<button class="face" data-person="${p.id}" data-name="${esc(p.name)}">
-    <div class="img" style="background-image:url('${esc(p.photo)}')"></div><div class="t">${esc(p.name)}</div></button>`).join('');
+  return people.map(p => `<button class="face" data-person="${p.id}" data-name="${esc(p.name)}" data-photo="${esc(p.photo)}">
+    <div class="img" style="background-image:url('${esc(p.photo)}')"></div><div class="t">${esc(p.name)}</div>${p.role ? `<div class="s">${esc(p.role)}</div>` : ''}</button>`).join('');
 }
 async function tapCard(e) {
-  const p = e.target.closest('[data-person]'); if (p) { personSheet(+p.dataset.person, p.dataset.name); return true; }
+  const sp = e.target.closest('[data-spotplay]');
+  if (sp) { const t = state.items.spot[+sp.dataset.spotplay]; playOnTv(playUrl({kind: t.kind, tmdb: t.tmdb})); return true; }
+  const si = e.target.closest('[data-spotinfo]'); if (si) { openTitle(state.items.spot[+si.dataset.spotinfo]); return true; }
+  const p = e.target.closest('[data-person]');
+  if (p) { closeSheet(); openPage({kind: 'person', id: +p.dataset.person, name: p.dataset.name, photo: p.dataset.photo}); return true; }
   const t = e.target.closest('.tile'); if (!t) return false;
   const it = (state.items[t.dataset.key] || [])[+t.dataset.n];
-  if (it && it.kind === 'tv') { showSheet(it); return true; }
-  if (!it || !['movie', 'episode'].includes(it.kind)) {
-    const res = await api('play', {url: t.dataset.url});
-    toast(res.ok ? 'Opening on your TV' : 'That can’t open on the TV');
-    return true;
-  }
-  titleSheet(it);
+  if (it && (it.kind === 'movie' || it.kind === 'tv') && it.tmdb) { closeSheet(); openTitle(it); return true; }      // its page, as on the TV
+  if (it && it.kind === 'episode') { titleSheet(it); return true; }
+  playOnTv(t.dataset.url, 'Opening on your TV');
   return true;
 }
 $('#main').addEventListener('click', tapCard);
@@ -343,47 +812,6 @@ async function runSearch() {
   const html = part('Movies', data.movies.length && tiles('s:movies', data.movies, true)) +
     part('Shows', data.shows.length && tiles('s:shows', data.shows, true)) + part('People', data.people.length && faces(data.people));
   $('#results').innerHTML = html || '<p class="empty">Nothing found.</p>';
-}
-async function personSheet(id, name) {
-  openSheet(name, '<div class="spin"></div>');
-  const data = await api('person?id=' + id);
-  const part = (title, key, items) => items.length ? `<section class="row"><h3>${title}</h3><div class="strip">${tiles(key, items, true)}</div></section>` : '';
-  $('#sheetBody').innerHTML = (part('Movies', 'p:movies', data.movies) + part('Shows', 'p:shows', data.shows)) || '<p class="empty">Nothing found.</p>';
-  $('#sheetBody').onclick = tapCard;
-}
-
-// -- A show: seasons and episodes ----------------------------------------------
-async function showSheet(it) {
-  openSheet(it.title, '<div class="spin"></div>');
-  let data;
-  try { data = await api('show?tmdb=' + it.tmdb); } catch (err) { $('#sheetBody').innerHTML = `<p class="empty">${esc(err.message)}</p>`; return; }
-  if (!data.seasons.length) { $('#sheetBody').innerHTML = '<p class="empty">No episodes listed yet.</p>'; return; }
-  const first = data.seasons.find(x => x.number > 0 && x.watched < x.episodes) || data.seasons[0];
-  $('#sheetBody').innerHTML = `<div style="margin:0 16px"><div class="hero" style="background-image:url('${esc(data.art || it.art)}')"></div>
-    <p class="note" style="margin:10px 4px 0">${esc(data.year)}${data.plot ? ' · ' + esc(data.plot.slice(0, 180)) + (data.plot.length > 180 ? '…' : '') : ''}</p></div>
-    <button class="btn" id="ssPlay">Play on TV</button><button class="btn grey" id="ssOpen">Open on TV</button>
-    <div class="seg" id="seasons" style="margin:14px 16px 10px">${data.seasons.map(x => `<button data-season="${x.number}" class="${x.number === first.number ? 'on' : ''}">${esc(x.number ? 'Season ' + x.number : x.name)}</button>`).join('')}</div>
-    <div id="eps"><div class="spin"></div></div>`;
-  $('#ssPlay').onclick = async () => { await api('play', {url: data.play}); closeSheet(); toast('Starting on your TV'); };
-  $('#ssOpen').onclick = async () => { await api('play', {url: data.open}); closeSheet(); toast('Opening on your TV'); };
-  const load = async n => {
-    document.querySelectorAll('#seasons button').forEach(b => b.classList.toggle('on', +b.dataset.season === n));
-    $('#eps').innerHTML = '<div class="spin"></div>';
-    const s = await api(`season?tmdb=${it.tmdb}&season=${n}`);
-    state.eps = s.episodes;
-    $('#eps').innerHTML = `<div class="list">${s.episodes.map((e, i) => `<div class="item" data-ep="${i}">
-      <div class="still" style="background-image:url('${esc(e.still || data.art)}')"></div>
-      <div class="grow"><div class="name">${e.episode}. ${esc(e.title)}</div>
-      <div class="sub">${[e.air ? new Date(e.air).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : '', e.runtime ? e.runtime + 'm' : ''].filter(Boolean).join(' · ')}${e.watched ? ' · <span class="tick">✓ Watched</span>' : ''}</div></div></div>`).join('')}</div>`;
-  };
-  $('#seasons').onclick = e => { const b = e.target.closest('button'); if (b) load(+b.dataset.season); };
-  $('#eps').onclick = e => {
-    const row = e.target.closest('[data-ep]'); if (!row) return;
-    const ep = state.eps[+row.dataset.ep];
-    titleSheet({kind: 'episode', tmdb: it.tmdb, season: ep.season, episode: ep.episode, title: data.title,
-      episode_title: ep.title, art: ep.still ? ep.still.replace('/w300/', '/w780/') : data.art, url: data.open});
-  };
-  load(first.number);
 }
 function playUrl(it) {
   const q = new URLSearchParams({kind: it.kind, tmdb: it.tmdb});
@@ -707,10 +1135,6 @@ const SETTINGS_FALLBACK = {id: 'accounts', name: 'Settings', groups: [
   {name: 'Accounts', rows: [{kind: 'tv', act: 'accounts', menu: '', label: 'Accounts and sync…', deps: []}]},
   {name: 'Data', rows: [{kind: 'tv', act: 'settings_menu', menu: 'backup', label: 'Backup and restore…', deps: []},
                         {kind: 'tv', act: 'settings_menu', menu: 'help', label: 'Help and diagnostics…', deps: []}]}]};
-function goTab(name) {
-  state.tab = name;
-  document.querySelectorAll('#tabbar button').forEach(x => x.classList.toggle('on', x.dataset.tab === name)); render();
-}
 async function settingsTab(tab, back) {
   $('#title').textContent = tab.name;
   const wants = new Set();
@@ -990,7 +1414,6 @@ async function renderStats() {
       <div class="grow"><div class="name">${esc(t.title)}</div><div class="sub">${t.episodes} episodes</div></div></div>`).join('')}</div>
     <p class="note">From ${esc(s.source || 'your history')}. Times use when each title was marked watched.</p>`;
 }
-document.querySelectorAll('#tabbar button').forEach(x => x.classList.toggle('on', x.dataset.tab === state.tab));
 // (Android) the TV's Help › Share the log code: the log, masked on the TV, comes sealed and is saved or sent from here
 async function renderLog() {
   $('#title').textContent = 'Your Log'; hubBar(false); $('#tabbar').style.display = 'none'; spin();
@@ -1009,7 +1432,7 @@ async function renderLog() {
     };
   } catch (err) { $('#main').innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
 }
-if (H.has('log')) renderLog(); else render();
+if (H.has('log')) renderLog(); else { render(); nowPoll(); }
 </script>
 </body>
 </html>

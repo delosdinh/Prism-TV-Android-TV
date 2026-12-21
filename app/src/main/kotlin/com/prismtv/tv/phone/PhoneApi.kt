@@ -98,6 +98,29 @@ interface PhoneTv {
     /** Rows from the collections and the person's add-ons, as Edit Home's Add a Row lists them (blocking, network). */
     fun rowChoices(): List<RowChoice> = emptyList()
 
+    // -- Prism TV on the phone (Trung, 21 Dec 2026: "a clone of the actual app")
+
+    /**
+     * A key from the phone's remote, on the main thread: "up", "down", "left", "right", "ok", "back", "menu",
+     * "playpause", "hold" (OK held: a card's menu) and "home" (Prism TV's Home). Only Prism TV's own screens take it.
+     */
+    fun key(name: String) = Unit
+
+    /** The box's volume from the phone: 1 up, -1 down, 0 mute or unmute. False where it can't. */
+    fun volume(step: Int): Boolean = false
+
+    /** What the TV plays now and what is on its screen (main thread). */
+    fun now(): com.prismtv.core.phone.PhoneNow = com.prismtv.core.phone.PhoneNow()
+
+    /**
+     * The phone's Now Playing buttons, on the main thread: "toggle", "back" and "forward" (10 s), "seek" (to [seconds]),
+     * "stop", "next" (the next episode, the next song) and "previous" (a song).
+     */
+    fun control(what: String, seconds: Double) = Unit
+
+    /** Where Play starts for a film or a show (Resume, the episode a show goes on with); blocking, network. */
+    fun target(kind: Kind, tmdb: Int): com.prismtv.core.sync.PlayTarget? = null
+
     /** Make Your Own's questions (genres, services, people, studios, a list's name): as the TV's builder asks them. */
     val rowFinder: com.prismtv.tv.edit.RowFinder get() = object : com.prismtv.tv.edit.RowFinder {}
 
@@ -146,6 +169,9 @@ class PhoneApi(
             "api/show" -> ok(show(r.q("tmdb").toIntOrNull() ?: 0))
             "api/season" -> ok(season(r.q("tmdb").toIntOrNull() ?: 0, r.q("season").toIntOrNull() ?: 1))
             "api/live" -> ok(live(r.q("group")))
+            "api/spotlight" -> ok(spotlight(r.q("hub")))
+            "api/title" -> ok(titlePage(r.q("kind"), r.q("tmdb").toIntOrNull() ?: 0))
+            "api/now" -> ok(onMain { tv.now() }.toJson())
             "api/status" -> ok(obj("services" to emptyList<Any>(), "checked" to ""))
             "api/builder" -> ok(builder(r.q("media")))
             "api/people" -> ok(found(r.q("q"), people = true))
@@ -165,6 +191,9 @@ class PhoneApi(
             "api/play" -> ok(play(b))
             "api/play_source" -> ok(playSource(b))
             "api/channel" -> ok(channel(b))
+            "api/remote" -> ok(remote(b))
+            "api/volume" -> ok(obj("ok" to onMain { tv.volume(b["step"].str.toIntOrNull() ?: 0) }))
+            "api/control" -> ok(control(b))
             "api/tvsetting" -> ok(tvSetting(b))
             "api/account" -> ok(account(b))
             "api/server" -> ok(server(b))
@@ -220,16 +249,65 @@ class PhoneApi(
         return hubs()
     }
 
-    /** Each hub's rows as last asked, for a couple of minutes: the phone asks for its rows one by one. */
-    private val rowsKept = ConcurrentHashMap<String, Pair<Long, List<com.prismtv.core.browse.FilledRow>>>()
+    /** Each hub's Spotlight and rows as last asked, for a couple of minutes: the phone asks for its rows one by one. */
+    private val rowsKept = ConcurrentHashMap<String, Pair<Long, com.prismtv.core.browse.HubFeed>>()
+
+    /** One ask of a hub at a time (Spotlight and the first rows come together as the page opens). */
+    private val hubGate = ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
+
+    private suspend fun hubFeed(hub: String): com.prismtv.core.browse.HubFeed {
+        val gate = hubGate.computeIfAbsent(hub) { kotlinx.coroutines.sync.Mutex() }
+        gate.lock()
+        try {
+            val now = clock()
+            rowsKept[hub]?.takeIf { now - it.first < ROWS_KEPT_MS }?.let { return it.second }
+            val feed = runCatching { tv.feed().hub(hub) }.getOrDefault(com.prismtv.core.browse.HubFeed(emptyList(), emptyList()))
+            rowsKept[hub] = now to feed
+            return feed
+        } finally {
+            gate.unlock()
+        }
+    }
 
     private suspend fun row(hub: String, index: Int): JsonObject {
         val spec = layout()[hub]?.getOrNull(index) ?: return obj("items" to emptyList<Any>())
-        val now = clock()
-        val rows = rowsKept[hub]?.takeIf { now - it.first < ROWS_KEPT_MS }?.second
-            ?: runCatching { tv.feed().hub(hub).rows }.getOrDefault(emptyList()).also { rowsKept[hub] = now to it }
-        val titles = rows.firstOrNull { it.spec.uid == spec.uid }?.titles.orEmpty()
+        val titles = hubFeed(hub).rows.firstOrNull { it.spec.uid == spec.uid }?.titles.orEmpty()
         return obj("title" to spec.title, "items" to titles.take(40).map(PhoneJson::card))
+    }
+
+    /** A hub's Spotlight, as the top of its page on the TV. */
+    private suspend fun spotlight(hub: String): JsonObject {
+        val spots = hubFeed(hub.ifEmpty { "watch" }).spotlight.filter { it.kind == Kind.MOVIE || it.kind == Kind.TV }
+        val withLogos = runCatching { tv.feed().logos(spots.take(8)) }.getOrDefault(spots.take(8))
+        return obj("items" to withLogos.map(com.prismtv.core.phone.PhonePages::spot))
+    }
+
+    /** A film's or a show's page on the phone (as the TV's title page). */
+    private suspend fun titlePage(kind: String, tmdb: Int): JsonObject {
+        val k = if (kind == "tv" || kind == "episode") Kind.TV else Kind.MOVIE
+        val d = details(k, tmdb) ?: return obj("error" to "Couldn’t load this title.")
+        val aim = withContext(Dispatchers.IO) { runCatching { tv.target(k, tmdb) }.getOrNull() }
+        val withLogo = if (d.logo.isEmpty()) runCatching { tv.feed().logos(listOf(d)).firstOrNull() }.getOrNull() ?: d else d
+        return com.prismtv.core.phone.PhonePages.title(withLogo, aim, if (k == Kind.TV) seen(tmdb) else emptySet())
+    }
+
+    // ------------------------------------------------------------------------------------- the remote
+
+    private suspend fun remote(b: JsonObject): JsonObject {
+        val key = b["key"].str
+        if (key !in REMOTE_KEYS) return obj("ok" to false)
+        onMain { tv.key(key) }
+        return obj("ok" to true)
+    }
+
+    private suspend fun control(b: JsonObject): JsonObject {
+        val what = b["do"].str
+        if (what !in CONTROLS) return obj("ok" to false)
+        val seconds = b["seconds"].str.toDoubleOrNull() ?: 0.0
+        return onMain {
+            tv.control(what, seconds)
+            tv.now().toJson()
+        }
     }
 
     // ------------------------------------------------------------------------------------ Make Your Own
@@ -284,8 +362,8 @@ class PhoneApi(
 
     private suspend fun person(id: Int): JsonObject {
         val p = runCatching { tv.feed().person(Title(Kind.PERSON, tmdb = id, title = "")) }.getOrNull()
-            ?: return obj("name" to "", "movies" to emptyList<Any>(), "shows" to emptyList<Any>())
-        return obj("name" to p.name, "movies" to p.movies.map(PhoneJson::card), "shows" to p.shows.map(PhoneJson::card))
+            ?: return obj("name" to "", "line" to "", "movies" to emptyList<Any>(), "shows" to emptyList<Any>())
+        return obj("name" to p.name, "line" to p.line, "movies" to p.movies.map(PhoneJson::card), "shows" to p.shows.map(PhoneJson::card))
     }
 
     private fun seen(tmdb: Int): Set<Pair<Int, Int>> = runCatching {
@@ -679,5 +757,11 @@ class PhoneApi(
     companion object {
         private val SERVERS = setOf("jellyfin", "emby")
         private const val ROWS_KEPT_MS = 2 * 60_000L
+
+        /** The phone remote's buttons ([PhoneTv.key]). */
+        val REMOTE_KEYS = setOf("up", "down", "left", "right", "ok", "back", "menu", "playpause", "hold", "home")
+
+        /** The phone's Now Playing buttons ([PhoneTv.control]). */
+        val CONTROLS = setOf("toggle", "back", "forward", "seek", "stop", "next", "previous")
     }
 }

@@ -195,6 +195,13 @@ interface Platform : ControlCentreModel.Asks {
     /** The box's address on its home network (Wi-Fi or Ethernet), for the phone app; null when it has none. */
     fun homeAddress(): java.net.InetAddress? = null
 
+    /**
+     * The box's volume from the phone's remote (Prism TV on the phone): 1 up, -1 down, 0 mute or unmute, as the remote's
+     * own volume keys (a box that passes its volume to the TV or the amplifier over HDMI-CEC does so here too). False
+     * where it can't.
+     */
+    fun volume(step: Int): Boolean = false
+
     /** Where your own font files are kept (the app's own folder on the box); null where there is none (tests). */
     val fontsDir: java.io.File? get() = null
 
@@ -1399,6 +1406,78 @@ class AppGraph(
         override fun accountsChanged() {
             accounts.refresh()
             this@AppGraph.settingsChanged()
+        }
+
+        override fun key(name: String) {
+            when (name) {
+                // Prism TV's own Home: not while a film fills the screen (Back, then Stop, ends it there)
+                "home" -> if (screen != Screen.PLAYER) {
+                    closeForPhone()
+                    goHome()
+                }
+                "hold" -> if (!(canHold() && onHold())) onKey(Nav.OK)
+                else -> PHONE_KEYS[name]?.let { onKey(it) }
+            }
+        }
+
+        override fun volume(step: Int) = platform.volume(step.coerceIn(-1, 1))
+
+        override fun now(): com.prismtv.core.phone.PhoneNow {
+            val at = screen.name.lowercase()
+            val p = player
+            val v = p.item
+            if (v != null && !v.trailer) {
+                val n = p.nextUp
+                return com.prismtv.core.phone.PhoneNow(
+                    "video", v.heading, v.line.replace("  ·  ", " · "),
+                    art = v.still.ifEmpty { v.title.fanart }.ifEmpty { v.title.landscape }.ifEmpty { v.title.poster },
+                    logo = v.title.logo, positionMs = p.positionMs, durationMs = p.durationMs, playing = p.playing,
+                    buffering = p.buffering || !p.running, live = p.playingLive,
+                    next = n?.let { "S${it.season} E${it.episode}" + if (it.episodeName.isNotEmpty()) " · ${it.episodeName}" else "" }.orEmpty(),
+                    screen = at,
+                )
+            }
+            val m = music.player
+            val song = m.now
+            if (song != null) {
+                return com.prismtv.core.phone.PhoneNow(
+                    "music", song.title, song.artist, art = song.art, positionMs = m.positionMs, durationMs = m.durationMs,
+                    playing = m.playing, buffering = m.loading, next = m.queue.peekNext()?.title.orEmpty(), screen = at,
+                )
+            }
+            return com.prismtv.core.phone.PhoneNow(screen = at)
+        }
+
+        override fun control(what: String, seconds: Double) {
+            val p = player
+            if (p.item != null && p.running) {
+                when (what) {
+                    "toggle" -> p.togglePlay()
+                    "back" -> p.nudge(back = true)
+                    "forward" -> p.nudge(back = false)
+                    "seek" -> p.seekFromPhone(seconds)
+                    "stop" -> p.stopAndClose(keepPlace = true)
+                    "next" -> p.nextFromPhone()
+                }
+                return
+            }
+            val m = music.player
+            if (m.now == null) return
+            when (what) {
+                "toggle" -> m.toggle()
+                "back" -> m.seekBy(-10)
+                "forward" -> m.seekBy(10)
+                "seek" -> m.seekBy((seconds - m.positionMs / 1000.0).toInt())
+                "stop" -> m.stop()
+                "next" -> m.next()
+                "previous" -> m.previous()
+            }
+        }
+
+        override fun target(kind: Kind, tmdb: Int): com.prismtv.core.sync.PlayTarget? {
+            val rows = watchRows ?: return null
+            if (tmdb <= 0) return null
+            return if (kind == Kind.MOVIE) rows.movieTarget(tmdb) else rows.showTarget(tmdb)
         }
     }
 
@@ -3652,6 +3731,12 @@ class AppGraph(
     }
 
     private companion object {
+        /** The phone's remote buttons (Prism TV on the phone), as the remote's own keys. */
+        val PHONE_KEYS = mapOf(
+            "up" to Nav.UP, "down" to Nav.DOWN, "left" to Nav.LEFT, "right" to Nav.RIGHT, "ok" to Nav.OK, "back" to Nav.BACK,
+            "menu" to Nav.MENU, "playpause" to Nav.PLAY_PAUSE,
+        )
+
         /** The browse pages left in Spread out, by name (lower case), one a line. */
         const val SPREAD_PAGES = "browse_spread"
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000

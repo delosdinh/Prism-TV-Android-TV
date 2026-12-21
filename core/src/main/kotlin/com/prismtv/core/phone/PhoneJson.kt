@@ -182,6 +182,92 @@ object PhoneJson {
 }
 
 /**
+ * What the TV plays now, for the phone's Now Playing bar and page (Trung, 21 Dec 2026: Prism TV on the phone): a film,
+ * an episode or a channel ([kind] "video"), a song ("music"), or nothing ("none"). Times in milliseconds; [live] has no
+ * seeking.
+ */
+data class PhoneNow(
+    val kind: String = "none",
+    val title: String = "",
+    val subtitle: String = "",
+    val art: String = "",
+    val logo: String = "",
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val playing: Boolean = false,
+    val buffering: Boolean = false,
+    val live: Boolean = false,
+    /** The next episode's words ("S2 E5 · The Return"), empty when there is none. */
+    val next: String = "",
+    /** What is on the TV's screen ("home", "title", "player", "music"…), for the remote's buttons. */
+    val screen: String = "",
+) {
+    fun toJson(): JsonObject = obj(
+        "kind" to kind, "title" to title, "subtitle" to subtitle, "art" to PhoneJson.small(art, "w780"), "logo" to PhoneJson.small(logo, "w500"),
+        "position" to positionMs, "duration" to durationMs, "playing" to playing, "buffering" to buffering, "live" to live,
+        "next" to next, "screen" to screen,
+    )
+}
+
+/**
+ * The phone app's own pages, as the TV draws them (Trung, 21 Dec 2026: "a clone of the actual app"): a hub's Spotlight
+ * and a title's page.
+ */
+object PhonePages {
+    /** A Spotlight title: its big picture, logo, meta line, tag and plot, and its links. */
+    fun spot(t: Title): JsonObject = obj(
+        "title" to t.title, "kind" to t.kind.path, "tmdb" to t.tmdb,
+        "art" to PhoneJson.small(t.fanart.ifEmpty { t.landscape }.ifEmpty { t.poster }, "w1280"),
+        "poster" to PhoneJson.small(t.poster, "w500"),
+        "logo" to PhoneJson.small(t.logo, "w500"),
+        "meta" to t.meta, "tag" to t.tag, "plot" to t.plot,
+        "url" to PhoneLink.open(t),
+    )
+
+    /**
+     * A film's or a show's page: the picture, logo, meta line, tag, tagline and plot, who made it, Play's words (Resume,
+     * or the episode a show goes on with), its seasons with how many were watched, the cast, More Like This and the
+     * facts. [aim] is where Play starts; [seen] the episodes watched (season to episode).
+     */
+    fun title(d: Title, aim: com.prismtv.core.sync.PlayTarget?, seen: Set<Pair<Int, Int>>): JsonObject {
+        val resume = (aim?.percent ?: 0.0) > 0
+        val tv = d.kind == Kind.TV
+        val first = d.seasonList.firstOrNull { it.number >= 1 }?.number ?: 1
+        val play = when {
+            !tv -> if (resume) "Resume" else "Play"
+            aim?.season != null && aim.episode != null -> (if (resume) "Resume" else "Play") + " S${aim.season} E${aim.episode}"
+            else -> "Play S$first E1"
+        }
+        val playUrl = buildString {
+            append("prism://play?kind=").append(d.kind.path).append("&tmdb=").append(d.tmdb)
+            if (tv && aim?.season != null && aim.episode != null) append("&season=").append(aim.season).append("&episode=").append(aim.episode)
+            if (resume) append("&resume=1")
+        }
+        val made = when {
+            d.directors.isNotEmpty() -> (if (tv) "Created by " else "Directed by ") + d.directors.take(2).joinToString(", ")
+            else -> ""
+        }
+        return obj(
+            "kind" to d.kind.path, "tmdb" to d.tmdb, "title" to d.title,
+            "art" to PhoneJson.small(d.fanart.ifEmpty { d.landscape }.ifEmpty { d.poster }, "w1280"),
+            "poster" to PhoneJson.small(d.poster, "w500"),
+            "logo" to PhoneJson.small(d.logo, "w500"),
+            "meta" to d.meta, "tag" to d.tag, "tagline" to d.tagline, "plot" to d.plot, "made" to made,
+            "play" to play, "play_url" to playUrl, "open" to PhoneLink.open(d),
+            "percent" to (aim?.percent ?: 0.0),
+            "aim" to if (tv && aim?.season != null && aim.episode != null) obj("season" to aim.season, "episode" to aim.episode) else null,
+            "seasons" to d.seasonList.filter { it.episodes > 0 }.sortedWith(compareBy({ it.number == 0 }, { it.number })).map { s ->
+                obj("number" to s.number, "name" to s.name.ifEmpty { if (s.number == 0) "Specials" else "Season ${s.number}" },
+                    "episodes" to s.episodes, "watched" to seen.count { it.first == s.number })
+            },
+            "cast" to d.cast.take(20).map { c -> obj("id" to c.id, "name" to c.name, "role" to c.role, "photo" to PhoneJson.small(c.thumb, "w185")) },
+            "more" to d.recommendations.take(20).map(PhoneJson::card),
+            "facts" to d.facts.map { (k, v) -> listOf(k, v) },
+        )
+    }
+}
+
+/**
  * The links on the phone's cards and sheets: what OK on a card does on the TV ("prism://title?…": the title's page;
  * "prism://play?…": play it; "prism://person?id=…"). Only these are followed.
  */

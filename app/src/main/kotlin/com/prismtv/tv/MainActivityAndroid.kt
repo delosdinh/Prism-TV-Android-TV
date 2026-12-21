@@ -620,6 +620,19 @@ class MainActivity : ComponentActivity() {
          * The box's address on its home network, for the phone app: the Wi-Fi's or the Ethernet's (a VPN's is passed
          * over, as are addresses outside the home ranges).
          */
+        /** The phone's volume buttons: as the remote's own volume keys (the box's suggested stream, its volume panel shown). */
+        override fun volume(step: Int): Boolean {
+            val am = getSystemService(android.media.AudioManager::class.java) ?: return false
+            val direction = when {
+                step > 0 -> android.media.AudioManager.ADJUST_RAISE
+                step < 0 -> android.media.AudioManager.ADJUST_LOWER
+                else -> android.media.AudioManager.ADJUST_TOGGLE_MUTE
+            }
+            return runCatching {
+                am.adjustSuggestedStreamVolume(direction, android.media.AudioManager.USE_DEFAULT_STREAM_TYPE, android.media.AudioManager.FLAG_SHOW_UI)
+            }.isSuccess
+        }
+
         override fun homeAddress(): java.net.InetAddress? {
             val cm = getSystemService(ConnectivityManager::class.java) ?: return null
             @Suppress("DEPRECATION")
