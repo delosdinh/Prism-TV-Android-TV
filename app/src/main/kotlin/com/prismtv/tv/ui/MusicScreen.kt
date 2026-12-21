@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -288,7 +289,14 @@ internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modif
             contentAlignment = Alignment.Center,
         ) {
             if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
-            else PIcon(if (m.kind == MusicKind.ARTIST) Icons.Rounded.Person else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), size / 3)
+            else PIcon(
+                when {
+                    m.src == MusicModel.ACTION -> Icons.Rounded.PlaylistAdd
+                    m.kind == MusicKind.ARTIST -> Icons.Rounded.Person
+                    else -> Icons.Rounded.MusicNote
+                },
+                Color.White.copy(alpha = if (m.src == MusicModel.ACTION) 0.8f else 0.4f), size / 3,
+            )
         }
         val ride = high * (grow - 1f) / 2f
         val sub = cardLine(m)

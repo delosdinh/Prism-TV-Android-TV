@@ -291,6 +291,31 @@ class CatalogMusic(
             .filter { it("record_type").str != "compile" }
             .map { m -> album(m).let { a -> if (a.artist.isEmpty()) a.copy(artist = artistName) else a } to m("release_date").str }
 
+    /**
+     * A Deezer playlist by its number (a link's): its name and its songs, up to [max]; null when Deezer has no such
+     * playlist (or it is private). Deezer gives the first songs with the playlist and the rest 100 at a time.
+     */
+    fun deezerPlaylist(id: String, max: Int = PlaylistImport.MAX): Pair<String, List<MusicItem>>? {
+        val p = dz("/playlist/$id", ttlMs = HOUR) as? JsonObject ?: return null
+        if (p("id").str.isEmpty()) return null
+        val songs = ArrayList(data(p("tracks")).map { track(it) })
+        val total = minOf(p("nb_tracks").int ?: songs.size, max)
+        while (songs.size < total) {
+            val more = data(dz("/playlist/$id/tracks", mapOf("index" to songs.size, "limit" to 100), HOUR)).map { track(it) }
+            if (more.isEmpty()) break
+            songs += more
+        }
+        return clean(p("title").str).first to songs.take(max)
+    }
+
+    /** A song of the catalogue by its ISRC (a playlist file's), or null. */
+    fun byIsrc(isrc: String): MusicItem? {
+        val code = isrc.trim().uppercase().filter(Char::isLetterOrDigit)
+        if (code.length != 12) return null
+        val m = dz("/track/isrc:$code", ttlMs = 30 * DAY) as? JsonObject ?: return null
+        return if (m("id").str.isEmpty() || m("id").str == "0") null else track(m)
+    }
+
     companion object {
         const val DEEZER = "https://api.deezer.com"
         const val APPLE = "https://rss.marketingtools.apple.com/api/v2/%s/music/most-played/%d/%s.json"

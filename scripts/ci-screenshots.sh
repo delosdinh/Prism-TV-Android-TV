@@ -644,6 +644,16 @@ shot "notice-light"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page albums
 sleep 2.5
 shot "music-albums"
+# Playlists start with Import a Playlist (a Spotify, YouTube or Deezer link; Trung's music list, 21 Dec 2026),
+# in focus, then OK: the keyboard asks for the link
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page playlists
+sleep 2.5
+again --es prism.keys right
+sleep 0.8
+shot "music-playlists"
+again --es prism.keys ok
+sleep 1
+shot "music-import-link"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page album
 sleep 2.5
 shot "music-album"

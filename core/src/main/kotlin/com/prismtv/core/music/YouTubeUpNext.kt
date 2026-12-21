@@ -55,6 +55,33 @@ class YouTubeUpNext(
     /** The song's suggestions: [upNext] of [songId]; empty when YouTube found nothing. */
     fun after(artist: String, title: String): List<Suggested> = songId(artist, title)?.let(::upNext).orEmpty()
 
+    /**
+     * A YouTube or YouTube Music playlist (a link's list=…): its name and its songs as YouTube names them, up to [max],
+     * a page of 100 at a time; null when YouTube gave nothing (a private list, or its answer changed shape). A mix
+     * (RD…) is only ever YouTube's Up Next of its first song, so that is what it gives.
+     */
+    fun playlist(listId: String, max: Int = PlaylistImport.MAX): Pair<String, List<Suggested>>? {
+        if (listId.startsWith("RD")) {
+            val body = ask("next", JsonObject(mapOf("playlistId" to JsonPrimitive(listId), "isAudioOnly" to JsonPrimitive(true),
+                "enablePersistentPlaylistPanel" to JsonPrimitive(true)))) ?: return null
+            return queueOf(body).map { it.second }.takeIf { it.isNotEmpty() }?.let { "YouTube Mix" to it.take(max) }
+        }
+        var body = ask("browse", JsonObject(mapOf("browseId" to JsonPrimitive("VL$listId")))) ?: return null
+        val songs = ArrayList(searchResults(body).map { it.second })
+        if (songs.isEmpty()) return null
+        val name = listName(body).ifEmpty { "YouTube playlist" }
+        var token = continuation(body)
+        var pages = 0
+        while (token.isNotEmpty() && songs.size < max && pages++ < max / 100 + 1) {
+            body = ask("browse", JsonObject(mapOf("continuation" to JsonPrimitive(token)))) ?: break
+            val more = searchResults(body)
+            if (more.isEmpty()) break
+            songs += more.map { it.second }
+            token = continuation(body)
+        }
+        return name to songs.take(max)
+    }
+
     private fun ask(what: String, extra: JsonObject): JsonElement? {
         val client = JsonObject(mapOf(
             "clientName" to JsonPrimitive("WEB_REMIX"), "clientVersion" to JsonPrimitive(clientVersion()),
@@ -133,9 +160,23 @@ class YouTubeUpNext(
             // the unfiltered search starts the line with what it is ("Song • Artist • …")
             val line = if (second.firstOrNull()?.trim() in KINDS && second.size > 2) second.drop(2) else second
             val parts = line.joinToString("").split(" • ")
+            // a playlist's songs say their length in a column of its own
+            val fixed = r("fixedColumns").objs.firstNotNullOfOrNull { c ->
+                runs((c("musicResponsiveListItemFixedColumnRenderer") as? JsonObject)("text")).firstOrNull()?.let(::seconds)?.takeIf { it > 0 }
+            }
             if (id.isEmpty() || title.isEmpty()) null
-            else id to Suggested(artistOf(line), title, parts.lastOrNull()?.let(::seconds) ?: 0)
+            else id to Suggested(artistOf(line), title, parts.lastOrNull()?.let(::seconds)?.takeIf { it > 0 } ?: fixed ?: 0)
         }
+
+        /** A playlist page's name (its header's title). */
+        fun listName(body: JsonElement?): String =
+            (under(body, "musicResponsiveHeaderRenderer") + under(body, "musicDetailHeaderRenderer") + under(body, "musicEditablePlaylistDetailHeaderRenderer"))
+                .firstNotNullOfOrNull { h -> runs(h("title")).joinToString("").trim().ifEmpty { null } }.orEmpty()
+
+        /** The token for a playlist's next page of songs; "" on its last page. */
+        fun continuation(body: JsonElement?): String =
+            under(body, "continuationCommand").lastOrNull()?.let { it("token").str }
+                ?: under(body, "nextContinuationData").lastOrNull()?.let { it("continuation").str }.orEmpty()
 
         /** The songs of a "next" answer's queue: (video, the song). */
         fun queueOf(body: JsonElement?): List<Pair<String, Suggested>> = under(body, "playlistPanelVideoRenderer").mapNotNull { r ->

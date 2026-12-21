@@ -156,4 +156,22 @@ class MusicPagesTest {
         assertEquals(before + 1, player.queue.songs.size)
         assertEquals(MusicKind.TRACK, player.queue.upNext.first().kind)
     }
+
+    @Test
+    fun playlistsStartWithImportAPlaylist() {
+        // Trung's music list (21 Dec 2026), the third: bring a playlist in from a Spotify, YouTube or Deezer link
+        graph.openSampleMusic("playlists")
+        val page = graph.music.page
+        assertEquals(MusicModel.IMPORT, page.grid.first())
+        graph.onKey(Nav.RIGHT)
+        assertEquals(MusicModel.Area.GRID, page.area)
+        assertFalse(graph.canHold())                     // nothing to hold on it
+        graph.onKey(Nav.OK)
+        assertEquals("Playlist link", graph.keyboard.ask?.title)
+        assertEquals(Screen.MUSIC, graph.screen)
+        // a link that is none of them: said so, and no playlist made
+        graph.keyboard.ask!!.done("https://example.com/not-a-playlist")
+        assertEquals("", graph.music.importing)
+        assertEquals("That is not a Spotify, YouTube or Deezer playlist link.", graph.music.importNote)
+    }
 }

@@ -16,6 +16,7 @@ import com.prismtv.tv.keyboard.TextAsk
 import com.prismtv.tv.menu.PopMenuModel
 import com.prismtv.tv.menu.PopRow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -90,7 +91,7 @@ class MusicPages(
             refused.forEach { say("$it plays only in Eclipse itself (its owner set it to Eclipse-only).") }
             rows
         },
-        merged = { what, fresh -> io { hub.merged(what, fresh) } },
+        merged = { what, fresh -> io { hub.merged(what, fresh) }.let { if (what == "playlists") listOf(MusicModel.IMPORT) + it else it } },
         history = { io { library.historyRows() } },
         artistPage = { a -> io { hub.artistPage(a) } },
         browse = { m -> io { hub.browse(m) } },
@@ -105,6 +106,7 @@ class MusicPages(
         background = background,
         player = player,
         front = { screenNow() == Screen.MUSIC },
+        action = { if (it.id == MusicModel.IMPORT.id) askImport() },
     )
 
     val album = AlbumModel(
@@ -272,6 +274,7 @@ class MusicPages(
 
     /** An album's, a playlist's or an artist's card (music_window.item_menu). */
     private fun itemMenu(m: MusicItem) {
+        if (m.src == MusicModel.ACTION) return
         if (m.src == "library" && m.kind == MusicKind.PLAYLIST) {
             if (m.id == MusicLibrary.LIKED.id) return
             pop.show(listOf(PopRow.of("Delete Playlist") {
@@ -361,6 +364,83 @@ class MusicPages(
             }
         }
         pop.show(rows, heading = "Add to a Playlist")
+    }
+
+    // -- importing a playlist -------------------------------------------------------------------------------------
+
+    /** The playlist being brought in now ("" when none): one at a time. */
+    @Volatile
+    var importing = ""
+        private set
+
+    /** What the last import did, for the phone page ("" before any). */
+    @Volatile
+    var importNote = ""
+        private set
+
+    /** Import a Playlist (Playlists' first card): a public playlist's link typed or pasted on the keyboard. */
+    fun askImport() {
+        if (importing.isNotEmpty()) {
+            say("Still bringing in “$importing”.")
+            return
+        }
+        type(TextAsk("Playlist link", hint = "A Spotify, YouTube or Deezer playlist's link", doneLabel = "Import") { text ->
+            if (text.isNotBlank()) importLink(text.trim())
+        })
+    }
+
+    /** Brings in the playlist of a link (Spotify, YouTube, Deezer). False when one is already coming in. */
+    fun importLink(link: String): Boolean = runImport { hub.readLink(link) }
+
+    /** Brings in a playlist file (M3U, CSV, lines of "Artist - Title"), sent from the phone. */
+    fun importFile(name: String, text: String): Boolean = runImport { com.prismtv.core.music.PlaylistImport.file(text, name) }
+
+    /**
+     * Reads the list, then finds its songs in the catalogue and makes the person's playlist of them, saying how it
+     * goes (a long list takes a minute or two: every 100 songs are said). Playlists are read again when it ends.
+     */
+    private fun runImport(read: () -> com.prismtv.core.music.ReadList): Boolean {
+        if (importing.isNotEmpty()) {
+            say("Still bringing in “$importing”.")
+            return false
+        }
+        importing = "the playlist"
+        say("Reading the playlist…")
+        background {
+            // what to say as it goes, said here on the main thread (the import itself runs on an IO thread)
+            val news = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+            val result = kotlinx.coroutines.coroutineScope {
+                launch { for (words in news) say(words) }
+                val r = io {
+                    runCatching {
+                        val list = read()
+                        if (list.total == 0) return@runCatching com.prismtv.core.music.Imported(list.name, "", 0, 0, why = list.why.ifEmpty { "No songs could be read from it." })
+                        importing = list.name.ifEmpty { "the playlist" }
+                        if (list.songs.isNotEmpty()) news.trySend("Looking for ${list.total} songs of “$importing”…")
+                        var said = 0
+                        hub.importList(list) { done, all ->
+                            if (done - said >= 100 && done < all) {
+                                said = done
+                                news.trySend("“$importing”: $done of $all songs looked for…")
+                            }
+                        }
+                    }.getOrElse { com.prismtv.core.music.Imported("", "", 0, 0, why = "The playlist could not be read just now.") }
+                }
+                news.close()
+                r
+            }
+            importing = ""
+            val words = when {
+                result.found == 0 -> result.why.ifEmpty { "None of its songs could be found." }
+                else -> "Imported “${result.name}”: ${result.found} of ${result.total} songs found" +
+                    (if (result.cut) " (only its first ${result.total} were read)" else "") + "."
+            }
+            val noAddons = result.found > 0 && !io { runCatching { hub.eclipse().ready() }.getOrDefault(false) }
+            importNote = if (noAddons) "$words Its songs play through Eclipse add-ons: add one in Settings › Media › Eclipse Music add-ons." else words
+            say(importNote)
+            if (result.found > 0 && screenNow() == Screen.MUSIC && page.section == "playlists") page.reload()
+        }
+        return true
     }
 
     /** "Play from…" as the films' source list (the add-on's 0.99.111 page): over the music pages, OK picks, Back none. */
