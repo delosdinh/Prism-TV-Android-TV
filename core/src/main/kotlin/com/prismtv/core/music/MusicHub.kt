@@ -119,12 +119,15 @@ class MusicHub(
 
     // -- the pages ------------------------------------------------------------------------------------------------
 
-    /** Listen Now: Recently Played (the library), then each source's rows, in [KINDS] order. */
+    /**
+     * Listen Now: Recently Played (the library), your own rows (For You, New from Your Artists, Artists Like Yours:
+     * [yourRows]), then each source's rows, in [KINDS] order.
+     */
     fun homeRows(fresh: Boolean = false): List<MusicRow> {
         val out = ArrayList<MusicRow>()
         library.recentRow().takeIf { it.isNotEmpty() }?.let { out += MusicRow("Recently Played", it) }
         val srcs = sources()
-        val got = parallel(srcs.map { s ->
+        val asks: List<() -> List<MusicRow>> = listOf<() -> List<MusicRow>>({ yourRows(fresh) }) + srcs.map { s ->
             {
                 try {
                     rowsOf(keptText("music:rows:${s.kind}", fresh) { rowsText(s.rows()) })
@@ -133,13 +136,48 @@ class MusicHub(
                     throw e
                 }
             }
-        })
-        got.forEachIndexed { i, rows ->
+        }
+        val got = parallel(asks)
+        out += got[0].orEmpty()
+        got.drop(1).forEachIndexed { i, rows ->
             out += rows.orEmpty()
             if (rows.isNullOrEmpty()) log("Listen Now: ${srcs[i].kind} gave ${if (rows == null) "no answer in time" else "no rows"}")
         }
         if (srcs.isEmpty()) log("Listen Now: no music source ready")
         return out
+    }
+
+    /**
+     * Your own rows from what you like ([ForYou]): For You (your artists' radios in turns), New from Your Artists (the
+     * last four months) and Artists Like Yours. They play from the catalogue, so only with it ticked and the Eclipse
+     * add-ons there; none until you like or play something. Kept as the other rows, under your artists' names, so a
+     * newly liked artist asks again.
+     */
+    fun yourRows(fresh: Boolean = false): List<MusicRow> {
+        // the made-up music of tests and the debug build: only a stand-in catalogue is asked, never Deezer itself
+        val cat = if (standIns.isEmpty()) catalog.takeIf { on("catalog") && runCatching { it.ready() }.getOrDefault(false) }
+        else standIns["catalog"] as? CatalogMusic
+        cat ?: return emptyList()
+        val data = library.load()
+        val seeds = ForYou.seeds(data)
+        if (seeds.isEmpty()) return emptyList()
+        val key = "music:yours:" + MusicWords.plain(seeds.joinToString("|") { it.name })
+        return rowsOf(keptText(key, fresh) { rowsText(findYourRows(cat, seeds, data)) })
+    }
+
+    private fun findYourRows(cat: CatalogMusic, seeds: List<ForYou.Seed>, data: MusicLibrary.Data): List<MusicRow> {
+        val ids = parallel(seeds.map { s -> { s.id.ifEmpty { cat.artistIdOf(s.name) } } }, atOnce = 4).map { it.orEmpty() }
+        val known = seeds.zip(ids).filter { it.second.isNotEmpty() }
+        if (known.isEmpty()) return emptyList()
+        val radios = parallel(known.map { (_, id) -> { cat.artistRadio(id, 15) } }, atOnce = 4).map { it.orEmpty() }
+        val related = parallel(known.map { (_, id) -> { cat.related(id) } }, atOnce = 4).map { it.orEmpty() }
+        val releases = parallel(known.map { (s, id) -> { cat.releases(id, s.name) } }, atOnce = 4).flatMap { it.orEmpty() }
+        val today = java.time.Instant.ofEpochMilli(clock()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        return listOf(
+            MusicRow("For You", ForYou.mix(radios, data.songs)),
+            MusicRow("New from Your Artists", ForYou.fresh(releases, today)),
+            MusicRow("Artists Like Yours", ForYou.likeYours(related, seeds)),
+        ).filter { it.items.isNotEmpty() }
     }
 
     /** The library's albums / artists / playlists and every source's, sorted by name (the library's playlists first). */

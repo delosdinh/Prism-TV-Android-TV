@@ -264,16 +264,32 @@ class CatalogMusic(
 
     /** Songs like this one, the free way: Deezer's radio of its artist, the song itself left out. */
     fun radio(track: MusicItem, limit: Int = 25): List<MusicItem> {
-        var artist = track.artistId
-        val name = track.artist.split(',')[0]
-        if (!artist.startsWith("dz:") || artist == "dz:") {
-            artist = data(dz("/search/artist", mapOf("q" to name, "limit" to 3), 7 * DAY)).firstOrNull { same(it("name").str, name) }
-                ?.let { "dz:${it("id").str}" }.orEmpty()
-        }
-        if (!artist.startsWith("dz:") || artist == "dz:") return emptyList()
-        return data(dz("/artist/${artist.substring(3)}/radio", mapOf("limit" to 40), HOUR)).map { track(it) }
-            .filter { !same(it.title, track.title) }.take(limit)
+        val artist = track.artistId.takeIf { it.startsWith("dz:") && it != "dz:" } ?: artistIdOf(track.artist.split(',')[0])
+        if (artist.isEmpty()) return emptyList()
+        return artistRadio(artist, 40, HOUR).filter { !same(it.title, track.title) }.take(limit)
     }
+
+    /** The catalogue's id of an artist by name ("dz:…"), the same name only; "" when there is none. */
+    fun artistIdOf(name: String): String {
+        val n = name.trim()
+        if (n.isEmpty()) return ""
+        return data(dz("/search/artist", mapOf("q" to n, "limit" to 3), 7 * DAY)).firstOrNull { same(it("name").str, n) }
+            ?.let { "dz:${it("id").str}" }.orEmpty()
+    }
+
+    /** An artist's radio: their songs and songs of artists like them, as Deezer mixes it. */
+    fun artistRadio(id: String, limit: Int = 25, ttlMs: Long = 12 * HOUR): List<MusicItem> =
+        data(dz("/artist/${id.removePrefix("dz:")}/radio", mapOf("limit" to limit), ttlMs)).map { track(it) }
+
+    /** Artists like this one (Deezer's related artists). */
+    fun related(id: String, limit: Int = 20): List<MusicItem> =
+        data(dz("/artist/${id.removePrefix("dz:")}/related", mapOf("limit" to limit), DAY)).map(::artist)
+
+    /** An artist's albums, EPs and singles with the day each came out ("2026-11-28"); compilations left out. */
+    fun releases(id: String, artistName: String = ""): List<Pair<MusicItem, String>> =
+        data(dz("/artist/${id.removePrefix("dz:")}/albums", mapOf("limit" to 50), 12 * HOUR))
+            .filter { it("record_type").str != "compile" }
+            .map { m -> album(m).let { a -> if (a.artist.isEmpty()) a.copy(artist = artistName) else a } to m("release_date").str }
 
     companion object {
         const val DEEZER = "https://api.deezer.com"
