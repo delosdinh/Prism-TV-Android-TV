@@ -150,9 +150,11 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 // More rows (Settings › Home › Home layout; his friend's ask, 21 Dec 2026): while the rows have the focus the hub bar
 // steps away and the title's words move up into its place, smaller (the logo 260 x 54, three lines of synopsis), and
 // the focused row stands under them with the rows after it below, so two rows of posters, or two and a half of wide
-// cards, show at once. Each row takes its name, its cards and the room for the names under them (MORE_ROW_GAP).
-private val MORE_ROWS_TOP = 199.dp
-private val MORE_ROW_GAP = 26.dp
+// cards, show at once. Each row takes its name and its cards; the focused one also the room for the names under its
+// cards as the focused card grows (MORE_LIT_GAP), the others a narrow gap (MORE_ROW_GAP: they write no names).
+private val MORE_ROWS_TOP = 193.dp
+private val MORE_LIT_GAP = 36.dp
+private val MORE_ROW_GAP = 14.dp
 
 /** Where the title's words stand: Spotlight's (and More rows' above the rows), or More rows' while in the rows. */
 private class HeroPlaces(
@@ -161,10 +163,10 @@ private class HeroPlaces(
 )
 
 private val SPOT_PLACES = HeroPlaces(LOGO_TOP, 320.dp, 67.dp, NAME_TOP, 48.sp, LINE_TOP, FACTS_TOP, PLOT_TOP)
-private val MORE_PLACES = HeroPlaces(36.dp, 260.dp, 54.dp, 42.dp, 40.sp, 96.dp, 115.dp, 139.dp)
+private val MORE_PLACES = HeroPlaces(30.dp, 260.dp, 54.dp, 36.dp, 40.sp, 90.dp, 109.dp, 133.dp)
 
-/** How tall a row is in More rows: its name, its cards and the room under them. */
-private fun moreRowHeight(shape: Shape): Dp = 33.dp + cardSize(shape).h + MORE_ROW_GAP
+/** How tall a row is in More rows: its name, its cards and the room under them ([lit]: the focused row's). */
+private fun moreRowHeight(shape: Shape, lit: Boolean): Dp = 33.dp + cardSize(shape).h + if (lit) MORE_LIT_GAP else MORE_ROW_GAP
 
 /** How long the row guide stays after the last move from row to row. */
 private const val GUIDE_HOLD_MS = 2_000L
@@ -415,7 +417,8 @@ private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean) {
         else -> MORE_ROWS_TOP
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val places = RowStack.places(rows.map { moreRowHeight(it.spec.shape).value }, at, top.value, maxHeight.value)
+        val heights = rows.mapIndexed { i, row -> moreRowHeight(row.spec.shape, lit = inRows && i == at).value }
+        val places = RowStack.places(heights, at, top.value, maxHeight.value)
         for ((r, y) in places) key(model.shownHub, r) {
             val row = rows[r]
             val lit = inRows && r == model.rowAt

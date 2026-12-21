@@ -976,10 +976,11 @@ again --es prism.keys down,down
 sleep 1.5
 shot "home-more-rows-posters"
 # Settings › Home › Row guide: up as the focus moves from row to row and gone two seconds after the last move, so its
-# pictures are taken straight after the key (More rows, then Spotlight's layout), and once more after it has gone
+# pictures are taken just after the key, once the rows have slid (API 30's emulator draws slowly), and once more after
+# it has gone (More rows, then Spotlight's layout)
 quick() {
   timeout 30 adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
-  sleep 0.4
+  sleep 0.9
 }
 fresh --es prism.sample on --es prism.set.home_layout more --es prism.set.row_guide true --es prism.action home
 again --es prism.keys down
