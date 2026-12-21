@@ -6,8 +6,11 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.zip.GZIPInputStream
 
-/** What a web request answered: its status and its body (empty when it failed before any answer). */
-data class HttpAnswer(val status: Int, val body: String) {
+/**
+ * What a web request answered: its status and its body (empty when it failed before any answer; then [failure] names
+ * the kind of trouble, such as UnknownHostException, for the log: never the link).
+ */
+data class HttpAnswer(val status: Int, val body: String, val failure: String = "") {
     val ok: Boolean get() = status in 200..299
 }
 
@@ -105,7 +108,7 @@ class UrlHttp(private val connectMs: Int = 8_000, private val readMs: Int = 15_0
                 .bufferedReader(Charsets.UTF_8).use { it.readText() }
             HttpAnswer(status, body)
         } catch (e: IOException) {
-            HttpAnswer(0, "")
+            HttpAnswer(0, "", e.javaClass.simpleName)
         } finally {
             c.disconnect()
         }

@@ -111,6 +111,9 @@ interface Platform : ControlCentreModel.Asks {
     /** Something Prism TV got over, written down for Settings › Help › Share the log (the last one kept). */
     fun noteTrouble(e: Throwable) = Unit
 
+    /** A line for the box's log (Share the log carries it): never a link, a key or a name. */
+    fun logLine(line: String) = Unit
+
     /** Diagnostics' smoothness line (frames skipped as the focus moves, the screen's refresh rate); null when unknown. */
     fun smoothness(): String? = null
 
@@ -1748,6 +1751,7 @@ class AppGraph(
     private val musicHub = com.prismtv.core.music.MusicHub(
         web?.http ?: NoWeb, web?.cache ?: com.prismtv.core.net.MemoryCache(), { store[it] }, { accountsData },
         com.prismtv.core.music.MusicLibrary({ store[com.prismtv.core.music.MusicLibrary.ID] }, { store[com.prismtv.core.music.MusicLibrary.ID] = it }),
+        log = { platform.logLine(it) },
     )
 
     private var sampleLibrary = ""

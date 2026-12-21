@@ -434,7 +434,7 @@ private fun TitleWords(t: Title, model: TitleModel) {
                 PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xE6E1E7F0), Modifier.offset(y = PLOT_TOP).width(400.dp), maxLines = 4, lineHeight = 16.5.sp, shadow = true)
             } else MorePlot(t.plot, PLOT_TOP, 400.dp, 4, 11.5.sp, 16.5.sp, Color(0xE6E1E7F0), model.plotFocused, model::cut, plate = DpRect(-9, -6, 18, 90))
         }
-        val crew = crewLine(t)
+        val crew = Titles.crewLine(t)
         if (crew.isNotEmpty()) PText(crew, 12.sp, FontWeight.Normal, Color(0xCCD2D9E6), Modifier.offset(y = CREW_TOP), shadow = true)
         Row(Modifier.offset(y = BUTTONS_TOP), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             // the card shows Play alone (the skin's stage hides the other buttons)
@@ -476,12 +476,6 @@ private fun iconOf(b: TitleButton, on: Boolean) = when (b) {
     TitleButton.PARTY -> Icons.Rounded.Groups
 }
 
-/** The crew line: a film's director, a show's creators. */
-private fun crewLine(t: Title): String {
-    if (t.directors.isNotEmpty()) return "Directed by " + t.directors.take(2).joinToString(", ")
-    val made = t.crew.filter { it.role == "Creator" }.map { it.name }
-    return if (made.isNotEmpty()) "Created by " + made.take(2).joinToString(", ") else ""
-}
 
 @Composable
 private fun TagPill(text: String, bg: Color, ink: Color) {

@@ -29,6 +29,7 @@ import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.Titles
 import com.prismtv.core.browse.TmdbTrouble
+import com.prismtv.tv.pictures.rememberFetched
 import com.prismtv.tv.pictures.rememberPicture
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -307,11 +308,15 @@ internal fun Hero(
         shown.animateTo(1f, tween(if (turning) 150 else 220))
     }
     val at = if (compact) MORE_PLACES else SPOT_PLACES
-    val logo = rememberPicture(t.logo.takeIf { it.isNotEmpty() }, 640)
+    // the logo on its way: neither it nor the name yet (as Kodi's image), then it fades in; no logo: the name
+    val fetched = rememberFetched(t.logo, 640)
+    val logo = fetched.picture
+    val logoIn = remember(t.key) { Animatable(if (logo != null) 1f else 0f) }
+    LaunchedEffect(t.key, logo != null) { if (logo != null) logoIn.animateTo(1f, tween(150)) }
     Box(modifier.fillMaxSize().padding(start = HERO_X).alpha(shown.value)) {
         if (logo != null) {
-            Canvas(Modifier.offset(y = at.logoTop).size(at.logoW, at.logoH)) { drawLogo(logo, size) }
-        } else {
+            Canvas(Modifier.offset(y = at.logoTop).size(at.logoW, at.logoH).alpha(logoIn.value)) { drawLogo(logo, size) }
+        } else if (fetched.done) {
             PText(t.title, at.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = at.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
         }
         val line = t.subtitle.ifEmpty { if (t.kind == Kind.EPISODE) t.showTitle else "" }
