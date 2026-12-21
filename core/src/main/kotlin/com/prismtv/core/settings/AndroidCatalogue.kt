@@ -530,6 +530,35 @@ object AndroidCatalogue {
     )
 
     /**
+     * Home layout (Android only; his friend's ask, 21 Dec 2026: "see more than one row at a time", as in Nuvio, "but
+     * still keep enough space for the title art and synopsis"): Spotlight is Home as it was, one row at a time under
+     * the title's words; More rows moves the words to the top while the rows have the focus and shows two or three rows
+     * under them. The Spotlight's own page (the bar, Play and More Info) is the same in both.
+     */
+    const val HOME_LAYOUT = "home_layout"
+    const val HOME_SPOTLIGHT = "spotlight"
+    const val HOME_MORE_ROWS = "more"
+
+    val HOME_LAYOUT_ROW = Row.Pick(
+        HOME_LAYOUT, "Home layout",
+        "Spotlight: one row at a time, under the title’s logo and synopsis. More rows: the logo and synopsis move to the top of the screen and two or three rows show under them; the hub bar steps away while you are in the rows.",
+        HOME_SPOTLIGHT, listOf(Choice(HOME_SPOTLIGHT, "Spotlight"), Choice(HOME_MORE_ROWS, "More rows")), null, true,
+    )
+
+    /**
+     * Row guide (Android only; the same friend's ask: "a floating panel that shows the name of each row in the hub ...
+     * but don't take over the screen"): the hub's rows listed on a slim glass plate at the right edge, the focused one
+     * lit, while the focus moves up and down the rows; it fades away two seconds after the last move.
+     */
+    const val ROW_GUIDE = "row_guide"
+
+    val ROW_GUIDE_ROW = Row.Toggle(
+        ROW_GUIDE, "Row guide",
+        "While you move up and down a hub’s rows, a slim list of their names shows at the right edge with the row you are on lit. It fades away two seconds after you stop.",
+        false, null, true,
+    )
+
+    /**
      * Lyrics timing (Android only; Trung, 15 Dec 2026: "Lyrics not very in sync"): every line shown earlier or later by
      * the same time, for a sound system that delays the sound (a soundbar or an amplifier decoding Dolby Atmos) or a
      * copy timed a touch off. Milliseconds earlier; also in Now Playing's more menu.
@@ -566,6 +595,7 @@ object AndroidCatalogue {
                 when {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
+                    it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -612,6 +642,8 @@ object AndroidCatalogue {
         put(BACK_BROWSE, BACK_ROW.defaultText)
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
+        put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
+        put(ROW_GUIDE, ROW_GUIDE_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -636,6 +668,8 @@ object AndroidCatalogue {
         put(BACK_BROWSE, BACK_ROW)
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
+        put(HOME_LAYOUT, HOME_LAYOUT_ROW)
+        put(ROW_GUIDE, ROW_GUIDE_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
@@ -649,6 +683,8 @@ object AndroidCatalogue {
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
+        HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
+        ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
