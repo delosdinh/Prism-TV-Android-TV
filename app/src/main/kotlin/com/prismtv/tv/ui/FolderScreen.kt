@@ -69,11 +69,18 @@ import kotlinx.coroutines.delay
 fun FolderScreen(model: FolderModel) {
     val tile = model.tile ?: return
     val look = LocalLook.current
+    val env = LocalEnv.current
     LaunchedEffect(model.wanted) { model.fill() }
     // the logos of the cards round the focus, looked up as it moves (0.99.120)
     LaunchedEffect(model.tabAt, model.at, model.onTabs, model.shown.size) {
         delay(120)
         model.logosNear()
+        // the logos beside the focus fetched too, so a turn's words come with their logo (Home's are warm already)
+        val list = model.shown
+        val pos = if (model.onTabs) 0 else model.at
+        for (i in listOf(pos + 1, pos - 1, pos + 2)) {
+            list.getOrNull(i)?.logo?.takeIf { it.isNotEmpty() }?.let { runCatching { env.pictures.load(it, 640) } }
+        }
     }
     val backdrop = rememberBackdrop(look.blurLevel)
     val wanted = rememberPicture(model.focused?.fanart, 1920)

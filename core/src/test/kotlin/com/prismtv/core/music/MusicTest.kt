@@ -105,6 +105,21 @@ class MusicTest {
     }
 
     @Test
+    fun `an empty Listen Now says in the log which host failed and how`() {
+        val dead = object : Http {
+            override fun get(url: String, headers: Map<String, String>) = HttpAnswer(0, "", "UnknownHostException")
+        }
+        val lines = Collections.synchronizedList(ArrayList<String>())
+        val links = MusicHub.eclipseLinks("https://e.example/manifest.json")
+        val c = CatalogMusic(dead, MemoryCache(), { EclipseMusic(links.map { EclipseAddon(it, dead) }) }, { "AU" }, pause = {}, log = { lines += it })
+        assertTrue(c.rows().isEmpty())
+        assertTrue(lines.toString(), lines.contains("Music catalogue: api.deezer.com answered nothing (UnknownHostException)"))
+        assertTrue(lines.toString(), lines.contains("Music catalogue: rss.marketingtools.apple.com answered nothing (UnknownHostException)"))
+        // never the link itself (its query)
+        assertFalse(lines.any { "?" in it || "/chart" in it })
+    }
+
+    @Test
     fun `the catalogue's charts and Deezer rows`() {
         val web = FakeWeb(
             mapOf(
