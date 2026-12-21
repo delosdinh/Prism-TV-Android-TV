@@ -28,6 +28,8 @@ class CatalogMusic(
     private val region: () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
+    /** A question that got no answer, by host and code (these are public charts: no key or name in them). */
+    private val log: (String) -> Unit = {},
 ) : MusicSource {
     override val kind = "catalog"
 
@@ -42,18 +44,26 @@ class CatalogMusic(
                 var answer: String? = null
                 for (attempt in 0 until 3) {
                     val a = http.get(url)
-                    if (!a.ok) break
+                    if (!a.ok) {
+                        log("Music catalogue: ${hostOf(url)} answered ${if (a.status == 0) "nothing (${a.failure.ifEmpty { "no connection" }})" else a.status.toString()}")
+                        break
+                    }
                     val err = (parseJson(a.body) as? JsonObject)?.get("error")
                     if (err == null) { answer = a.body; break }
                     // Deezer's codes 4 (too many questions) and 700 (busy): asked again a moment later
                     val code = (err as? JsonObject)("code").int
-                    if ((code == 4 || code == 700) && attempt < 2) pause(1500L * (attempt + 1)) else break
+                    if ((code == 4 || code == 700) && attempt < 2) pause(1500L * (attempt + 1)) else {
+                        log("Music catalogue: ${hostOf(url)} said error ${code ?: "?"}")
+                        break
+                    }
                 }
                 answer
             }
-        }.getOrNull()
+        }.onFailure { log("Music catalogue: ${hostOf(url)} failed (${it.javaClass.simpleName})") }.getOrNull()
         return parseJson(text)
     }
+
+    private fun hostOf(url: String) = runCatching { java.net.URI(url).host }.getOrNull() ?: "?"
 
     private fun dz(path: String, params: Map<String, Any?> = emptyMap(), ttlMs: Long = 6 * HOUR) = get(withQuery(DEEZER + path, params), ttlMs)
 

@@ -32,6 +32,17 @@ class TitlesTest {
     }
 
     @Test
+    fun aFilmIsDirectedByAndAShowIsCreatedBy() {
+        val film = Title(kind = Kind.MOVIE, tmdb = 1, title = "Troy", directors = listOf("Wolfgang Petersen"))
+        assertEquals("Directed by Wolfgang Petersen", Titles.crewLine(film))
+        // a show's directors are its creators (TMDb's created_by), as the Kodi add-on's line says
+        val show = Title(kind = Kind.TV, tmdb = 2, title = "House of the Dragon", directors = listOf("George R. R. Martin", "Ryan J. Condal"))
+        assertEquals("Created by George R. R. Martin, Ryan J. Condal", Titles.crewLine(show))
+        val noneListed = Title(kind = Kind.TV, tmdb = 3, title = "Show", crew = listOf(Credit(1, "Vince Gilligan", "Creator", "")))
+        assertEquals("Created by Vince Gilligan", Titles.crewLine(noneListed))
+    }
+
+    @Test
     fun theDirectorOrShowrunnerLeadsTheCastAndCrewRow() {
         val film = Titles.movie(j("""{'id': 1, 'title': 'F', 'credits': {'cast': [{'id': 1, 'name': 'Leo', 'character': 'Cobb'},
             {'id': 3, 'name': 'Ellen', 'character': 'Ariadne'}], 'crew': [{'id': 4, 'name': 'Hans', 'job': 'Original Music Composer'},
