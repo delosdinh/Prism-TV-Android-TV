@@ -84,7 +84,7 @@ class TitleModelTest {
         runBlocking { model.load() }
         assertEquals(listOf(TitlePart.BUTTONS, TitlePart.FACTS, TitlePart.CAST, TitlePart.MORE), model.parts)
         keys(Nav.DOWN, Nav.DOWN, Nav.RIGHT, Nav.RIGHT)
-        val person = model.title!!.cast[2]
+        val person = model.title!!.castAndCrew[2]
         keys(Nav.OK)
         assertEquals(Screen.FOLDER, graph.screen)
         val page = graph.folder

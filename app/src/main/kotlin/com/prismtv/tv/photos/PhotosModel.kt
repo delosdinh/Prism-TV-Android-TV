@@ -60,6 +60,13 @@ class PhotosModel(
     var slideshow by mutableStateOf(false)
         private set
 
+    /**
+     * How the next photo comes in: 1 or -1 after Right or Left, pushed in from that side as Home's pictures turn (Trung,
+     * 21 Dec 2026: "consistency please"); 0 (a cross-fade) for the slideshow and a photo opened.
+     */
+    var viewWay by mutableIntStateOf(0)
+        private set
+
     /** Counts the times its date and place should show again (for three seconds). */
     var infoTick by mutableIntStateOf(0)
         private set
@@ -236,6 +243,7 @@ class PhotosModel(
             return
         }
         viewAt = photos.indexOf(p).coerceAtLeast(0)
+        viewWay = 0
         viewing = true
         slideshow = false
         infoTick++
@@ -247,6 +255,7 @@ class PhotosModel(
             Nav.LEFT, Nav.RIGHT -> if (n > 0) {
                 val way = if (k == Nav.LEFT) -1 else 1
                 viewAt = (viewAt + way + n) % n
+                viewWay = way
                 infoTick++
             }
             Nav.UP, Nav.DOWN -> infoTick++
@@ -271,6 +280,7 @@ class PhotosModel(
         val n = photos.size
         if (!viewing || !slideshow || n == 0) return
         viewAt = (viewAt + 1) % n
+        viewWay = 0
         infoTick++
     }
 

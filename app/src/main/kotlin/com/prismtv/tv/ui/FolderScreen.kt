@@ -80,7 +80,8 @@ fun FolderScreen(model: FolderModel) {
     var picture by remember { mutableStateOf<ImageBitmap?>(null) }
     if (wanted != null) picture = wanted
     Box(Modifier.fillMaxSize().background(Color(0xFF0E1015))) {
-        PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite)
+        // Left and Right from title to title: the new picture sweeps in from that side, as on Home
+        PicturePage(backdrop, picture, moving = look.backdropMotion && !look.lite, way = model.turnWay)
         // Spread out: the page veiled near-black (pageglass.ROWS_VEIL D9050608) under the grid
         val veil by animateFloatAsState(if (model.grid) 1f else 0f, tween(320), label = "spreadVeil")
         if (veil > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = veil }.background(Color(0xD9050608)))
@@ -90,7 +91,7 @@ fun FolderScreen(model: FolderModel) {
             if (model.line.isNotEmpty()) {
                 PText(model.line, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), Modifier.padding(start = 56.dp, top = 60.dp).widthIn(max = 440.dp), shadow = true)
             }
-            if (!model.grid) model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = false) }
+            if (!model.grid) model.focused?.let { Hero(it, Modifier.offset(y = 10.dp), turning = model.turnWay != 0) }
             val words = model.empty.ifEmpty { model.tabEmpty }
             if (words.isNotEmpty()) {
                 PText(words, 15.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), Modifier.padding(start = HERO_X).offset(y = 240.dp), shadow = true)

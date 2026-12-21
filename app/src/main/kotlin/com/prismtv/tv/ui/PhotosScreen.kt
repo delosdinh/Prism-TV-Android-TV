@@ -1,7 +1,7 @@
 package com.prismtv.tv.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -169,6 +171,22 @@ internal fun SamplePicture(link: String, modifier: Modifier, real: @Composable (
     Box(modifier.background(Brush.linearGradient(listOf(a, b))))
 }
 
+/** One photo over black, kept whole (the black hides the photo before it as this one comes in over it). */
+@Composable
+private fun ViewedPhoto(photo: Photo, modifier: Modifier) {
+    Box(modifier.background(Color.Black)) {
+        SamplePicture(photo.full.ifEmpty { photo.thumb }, Modifier.fillMaxSize()) {
+            val picture = rememberPicture(photo.full.ifEmpty { photo.thumb }.ifEmpty { null }, 1920)
+            if (picture != null) Canvas(Modifier.fillMaxSize()) {
+                val k = minOf(size.width / picture.width, size.height / picture.height)
+                val w = picture.width * k
+                val h = picture.height * k
+                drawPicture(picture, Rect(Offset((size.width - w) / 2f, (size.height - h) / 2f), Size(w, h)))
+            }
+        }
+    }
+}
+
 /** A photo on the whole screen, kept whole; its month and place in the list for three seconds after a change. */
 @Composable
 private fun Viewer(model: PhotosModel) {
@@ -183,18 +201,38 @@ private fun Viewer(model: PhotosModel) {
         delay(Photos.SLIDE_MS)
         model.slide()
     }
+    val lite = LocalLook.current.lite
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val p = model.viewed
-        Crossfade(p, animationSpec = tween(400), label = "photoView") { shown ->
-            if (shown != null) SamplePicture(shown.full.ifEmpty { shown.thumb }, Modifier.fillMaxSize()) {
-                val picture = rememberPicture(shown.full.ifEmpty { shown.thumb }.ifEmpty { null }, 1920)
-                if (picture != null) Canvas(Modifier.fillMaxSize()) {
-                    val k = minOf(size.width / picture.width, size.height / picture.height)
-                    val w = picture.width * k
-                    val h = picture.height * k
-                    drawPicture(picture, Rect(Offset((size.width - w) / 2f, (size.height - h) / 2f), Size(w, h)))
-                }
-            }
+        // Left and Right push the next photo in from that side while the one before drifts a little the other way
+        // under it, as Home's pictures turn (SWEEP_MS); the slideshow and a photo opened cross-fade (400 ms)
+        var shown by remember { mutableStateOf(p) }
+        var before by remember { mutableStateOf<Photo?>(null) }
+        var way by remember { mutableIntStateOf(0) }
+        val t = remember { Animatable(1f) }
+        LaunchedEffect(p) {
+            if (p == shown) return@LaunchedEffect
+            before = shown
+            shown = p
+            way = if (before != null && p != null && !lite) model.viewWay else 0
+            t.snapTo(0f)
+            t.animateTo(1f, if (way != 0) tween(SWEEP_MS, easing = EaseOutCubic) else tween(400))
+            before = null
+            way = 0
+        }
+        // the same photo keeps its picture as it goes from new to old (keyed), the new one drawn last, over the old
+        for (ph in listOfNotNull(before, shown).distinct()) key(ph) {
+            val new = ph == shown
+            ViewedPhoto(
+                ph,
+                Modifier.fillMaxSize().graphicsLayer {
+                    when {
+                        way != 0 && new -> translationX = way * size.width * (1f - t.value)
+                        way != 0 -> translationX = -way * size.width * SWEEP_DRIFT * t.value
+                        new && before != null -> alpha = t.value
+                    }
+                },
+            )
         }
         AnimatedVisibility(info && p != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(400))) {
             Box(Modifier.fillMaxSize()) {

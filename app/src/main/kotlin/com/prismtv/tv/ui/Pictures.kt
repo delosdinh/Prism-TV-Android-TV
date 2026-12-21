@@ -34,9 +34,9 @@ import com.prismtv.design.theme.LocalLook
 import kotlinx.coroutines.delay
 
 /** The Spotlight's turn (gen_skin SWEEP_MS) and how far the old picture drifts under the new (200 of 1920 px). */
-private const val SWEEP_MS = 650
-private const val SWEEP_DRIFT = 200f / 1920f
-private val EaseOutCubic = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
+internal const val SWEEP_MS = 650
+internal const val SWEEP_DRIFT = 200f / 1920f
+internal val EaseOutCubic = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 /** Where a picture covering [box] (its 16:9 frame cropped, as Kodi's "scale" does) and zoomed by [scale] is drawn. */
 fun coverRect(picture: IntSize, box: Size, scale: Float = 1f): Rect {

@@ -48,6 +48,22 @@ class FolderTest {
     }
 
     @Test
+    fun leftAndRightSweepThePictureInAsOnHomeOtherMovesCrossFade() {
+        model.open(drama)
+        runBlocking { model.more() }
+        model.onKey(Nav.DOWN)
+        assertEquals(0, model.turnWay)
+        model.onKey(Nav.RIGHT)
+        assertEquals(1, model.turnWay)
+        model.onKey(Nav.LEFT)
+        assertEquals(-1, model.turnWay)
+        model.onKey(Nav.UP)
+        assertEquals(0, model.turnWay)
+        model.onKey(Nav.RIGHT)                                  // another tab: its first title cross-fades in
+        assertEquals(0, model.turnWay)
+    }
+
+    @Test
     fun viewAllOpensTheWholeRowHeadedByItsName() {
         model.open(com.prismtv.core.browse.Rows.viewAll("trending_movies"))
         assertEquals("Trending Movies", model.tile?.title)
