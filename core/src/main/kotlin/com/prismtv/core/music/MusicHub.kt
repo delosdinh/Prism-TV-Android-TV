@@ -276,6 +276,17 @@ class MusicHub(
             .filterNotNull().filter { it.id != track.id }.distinctBy { it.id }.take(limit)
     }
 
+    /**
+     * The song on YouTube (music's last resort when no source has it): YouTube Music's own copy of it, found by its
+     * first artist and title; null when YouTube has none. Network.
+     */
+    fun youtubeVideo(t: MusicItem): String? {
+        val artist = MusicWords.plainTitle(t.artist.split(',')[0]).trim()
+        val title = MusicWords.plainTitle(t.title).trim()
+        if (title.isEmpty()) return null
+        return youtube.songId(artist, title)
+    }
+
     // -- importing a playlist -------------------------------------------------------------------------------------
 
     /**

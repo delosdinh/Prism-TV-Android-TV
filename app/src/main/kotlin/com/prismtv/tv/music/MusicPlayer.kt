@@ -38,6 +38,13 @@ class MusicPlayer(
      * plain one for Dolby Atmos): [MusicStream.NONE] when there is none. Network.
      */
     private val another: suspend (MusicItem, MusicStream) -> MusicStream = { _, _ -> MusicStream.NONE },
+    /**
+     * The last resort for a song no source has (Trung's music list, 21 Dec 2026: YouTube, last): true when it was
+     * handed to YouTube's own player, which says when it is over through [youtubeOver]. Network.
+     */
+    private val lastResort: suspend (MusicItem) -> Boolean = { false },
+    /** Closes YouTube's player when another song starts or the music stops while it plays one ([lastResort]). */
+    private val leaveYoutube: () -> Unit = {},
 ) {
     val queue = MusicQueue()
 
@@ -119,6 +126,7 @@ class MusicPlayer(
 
     private fun begin() {
         val t = queue.now ?: return finish()
+        leftYoutube()
         now = t
         loading = true
         val mine = ++ask
@@ -130,6 +138,15 @@ class MusicPlayer(
             if (mine != ask) return@background
             loading = false
             if (!s.ok) {
+                if (runCatching { lastResort(t) }.getOrDefault(false)) {
+                    if (mine != ask) return@background
+                    onYoutube = t.key
+                    played(t)
+                    getNextReady()
+                    grow()
+                    return@background
+                }
+                if (mine != ask) return@background
                 skipped++
                 if (skipped >= MAX_SKIPS) {
                     say("These songs have no stream at the moment.")
@@ -274,6 +291,29 @@ class MusicPlayer(
         }
     }
 
+    /** The song YouTube's player plays for Prism TV ("" when none). */
+    var onYoutube by mutableStateOf("")
+        private set
+
+    /** Another song starts, or the music stops: YouTube's player closes if it was playing one. */
+    private fun leftYoutube() {
+        if (onYoutube.isEmpty()) return
+        onYoutube = ""
+        leaveYoutube()
+    }
+
+    /**
+     * YouTube's player is over with the song it played for Prism TV: [ended] (it played to the end) or closed (Back, or
+     * YouTube refused it); either way Up Next goes on, as after a song that ends or is skipped.
+     */
+    fun youtubeOver(ended: Boolean) {
+        val t = now ?: return
+        if (onYoutube != t.key) return
+        onYoutube = ""
+        if (ended) skipped = 0
+        if (queue.next(auto = ended) != null) begin() else finish()
+    }
+
     fun toggle() {
         val e = engine() ?: return
         if (now == null || loading) return
@@ -364,6 +404,7 @@ class MusicPlayer(
     private fun finish() {
         ask++
         engine()?.stop()
+        leftYoutube()
         now = null
         playing = false
         loading = false

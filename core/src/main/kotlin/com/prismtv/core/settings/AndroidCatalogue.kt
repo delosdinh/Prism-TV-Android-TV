@@ -552,6 +552,19 @@ object AndroidCatalogue {
      */
     const val ROW_GUIDE = "row_guide"
 
+    /**
+     * YouTube as a last resort (Android only; Trung's music list, 21 Dec 2026, the fourth: songs play from your own
+     * sources and, last, from YouTube): a song none of the music sources has plays in YouTube's own player, full
+     * screen, while the music pages are in front; Up Next goes on when it ends. Off: the song is skipped, as before.
+     */
+    const val MUSIC_YOUTUBE = "music_youtube"
+
+    val MUSIC_YOUTUBE_ROW = Row.Toggle(
+        MUSIC_YOUTUBE, "YouTube as a last resort",
+        "When none of your music sources has a song, it plays from YouTube in YouTube’s own player, full screen, while you are on the Music pages. Up Next goes on when it ends. Off: the song is skipped.",
+        true, Visible.All(listOf(Cond("hub_music", "true", false))), true,
+    )
+
     val ROW_GUIDE_ROW = Row.Toggle(
         ROW_GUIDE, "Row guide",
         "While you move up and down a hub’s rows, a slim list of their names shows at the right edge with the row you are on lit. It fades away two seconds after you stop.",
@@ -595,6 +608,7 @@ object AndroidCatalogue {
                 when {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
+                    it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
                     it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
@@ -644,6 +658,7 @@ object AndroidCatalogue {
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
         put(ROW_GUIDE, ROW_GUIDE_ROW.defaultText)
+        put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -670,6 +685,7 @@ object AndroidCatalogue {
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
         put(ROW_GUIDE, ROW_GUIDE_ROW)
+        put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
@@ -685,6 +701,7 @@ object AndroidCatalogue {
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
+        MUSIC_YOUTUBE to Glyph("smart_display", 0xFF6961, 0xD63A31),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),

@@ -55,9 +55,17 @@ class YoutubeModel(
 
     val baseUrl: String get() = YoutubeEmbed.baseUrl(appId)
 
-    /** Plays [key] (a YouTube id); false when it is not one. */
-    fun open(key: String, name: String): Boolean {
+    /**
+     * Told once when the page closes (a song played for the music: [YoutubeEnd]); a trailer has none. A song never goes
+     * to the box's YouTube app: Up Next goes on instead.
+     */
+    private var over: ((YoutubeEnd) -> Unit)? = null
+
+    /** Plays [key] (a YouTube id); false when it is not one. [over]: a song of the music's, told how it ended. */
+    fun open(key: String, name: String, over: ((YoutubeEnd) -> Unit)? = null): Boolean {
         if (YoutubeEmbed.page(key, appId) == null) return false
+        this.over?.invoke(YoutubeEnd.CLOSED)
+        this.over = over
         this.key = key
         this.name = name
         state = State.UNSTARTED
@@ -97,13 +105,15 @@ class YoutubeModel(
         val s = State.of(code) ?: return
         state = s
         if (s == State.PLAYING) ready = true
-        if (s == State.ENDED) finish()
+        if (s == State.ENDED) finish(YoutubeEnd.ENDED)
     }
 
     fun onError(code: Int) {
         val k = key ?: return
         val f = YoutubeEmbed.failure(code)
-        finish()
+        val song = over != null
+        finish(YoutubeEnd.REFUSED)
+        if (song) return say("YouTube won’t play “$name” here: skipped.")
         if (f.tryApp && openApp(k)) return
         say(f.words)
     }
@@ -117,20 +127,28 @@ class YoutubeModel(
     /** YouTube's player did not answer in [YoutubeEmbed.READY_TIMEOUT_MS] after open number [which]. */
     fun timedOut(which: Int) {
         if (key == null || ready || which != opened) return
-        finish()
+        val song = over != null
+        finish(YoutubeEnd.REFUSED)
+        if (song) return say("YouTube didn’t answer: “$name” skipped.")
         say("YouTube didn’t answer. Check the box’s internet connection, or choose IMDb in Settings › Playback › Trailers from.")
     }
 
-    /** Closes the page (the view lets the WebView go). */
-    fun finish() {
+    /** Closes the page (the view lets the WebView go); a song of the music's is told how it ended. */
+    fun finish(how: YoutubeEnd = YoutubeEnd.CLOSED) {
         if (key == null) return
         key = null
         ready = false
         run = null
+        val told = over
+        over = null
         close()
+        told?.invoke(how)
     }
 
     companion object {
         const val SEEK_S = 10
     }
 }
+
+/** How YouTube's player ended a song it played for the music: to its end, closed with Back, or refused. */
+enum class YoutubeEnd { ENDED, CLOSED, REFUSED }

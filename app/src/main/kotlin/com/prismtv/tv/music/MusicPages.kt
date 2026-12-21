@@ -44,6 +44,12 @@ class MusicPages(
     private val saver: () -> Unit = {},
     /** Something that went wrong playing a song, for the log. */
     trouble: (Throwable?) -> Unit = {},
+    /**
+     * A song in YouTube's own player, full screen (the last resort: no music source has it), told how it ended; false
+     * when it could not open. And a way to close it again.
+     */
+    private val youtube: (String, String, (com.prismtv.tv.trailer.YoutubeEnd) -> Unit) -> Boolean = { _, _, _ -> false },
+    private val closeYoutube: () -> Unit = {},
 ) {
     private suspend fun <T> io(job: () -> T): T = withContext(Dispatchers.IO) { job() }
 
@@ -73,7 +79,26 @@ class MusicPages(
             if (!canPlayFrom(t)) MusicStream.NONE
             else io { MusicStream.insteadOf(failed, runCatching { hub.streamOptions(t) }.getOrDefault(emptyList())) } ?: MusicStream.NONE
         },
+        lastResort = ::onYoutube,
+        leaveYoutube = { closeYoutube() },
     )
+
+    /**
+     * The last resort for a song none of the music sources has (Trung's music list, 21 Dec 2026: YouTube, last): the
+     * song's own upload on YouTube, in YouTube's own player, full screen, while the music pages are in front (it
+     * never takes over Home, a film or the screensaver); Up Next goes on when it ends. Settings › Media › YouTube as a
+     * last resort turns it off.
+     */
+    private suspend fun onYoutube(t: MusicItem): Boolean {
+        if (setting(AndroidCatalogue.MUSIC_YOUTUBE) == "false" || sample()) return false
+        if (screenNow() !in setOf(Screen.MUSIC, Screen.ALBUM, Screen.NOW_PLAYING)) return false
+        val video = io { runCatching { hub.youtubeVideo(t) }.getOrNull() } ?: return false
+        if (player.now?.key != t.key || screenNow() !in setOf(Screen.MUSIC, Screen.ALBUM, Screen.NOW_PLAYING)) return false
+        val name = listOf(t.artist.split(',')[0].trim(), t.title).filter { it.isNotEmpty() }.joinToString(" – ")
+        val opened = youtube(video, name) { how -> player.youtubeOver(how == com.prismtv.tv.trailer.YoutubeEnd.ENDED) }
+        if (opened) say("No music source has “${t.title}”: playing it from YouTube.")
+        return opened
+    }
 
     val page = MusicModel(
         homeRows = { fresh ->

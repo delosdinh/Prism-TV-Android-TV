@@ -1868,6 +1868,8 @@ class AppGraph(
         sample = { sampleMusic },
         saver = { openMusicSaver() },
         trouble = { e -> e?.let(platform::noteTrouble) },
+        youtube = { key, name, over -> playSongOnYoutube(key, name, over) },
+        closeYoutube = { if (youtube.key != null) youtube.finish() },
     )
 
     /** Debug builds: a keyboard over Home asking for a name (the side keyboard, or the compact card with kb_card). */
@@ -2183,6 +2185,18 @@ class AppGraph(
         openApp = { platform.openYoutube(it) },
         close = { if (screen == Screen.YOUTUBE) screen = youtubeFrom },
     )
+
+    /**
+     * A song no music source has, in YouTube's own player (music's last resort): the music stays (its queue goes on
+     * when [over] is told), Back returns to the music page it came from.
+     */
+    private fun playSongOnYoutube(key: String, name: String, over: (com.prismtv.tv.trailer.YoutubeEnd) -> Unit): Boolean {
+        val from = screen
+        if (!youtube.open(key, name, over)) return false
+        if (from != Screen.YOUTUBE) youtubeFrom = from
+        screen = Screen.YOUTUBE
+        return true
+    }
 
     fun playYoutube(key: String, name: String) {
         if (screen != Screen.YOUTUBE) youtubeFrom = screen

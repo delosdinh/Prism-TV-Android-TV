@@ -144,4 +144,38 @@ class MusicPlayerTest {
         assertEquals(emptyList<String>(), p.queue.upNext.map { it.id })
         assertEquals(songs[1].id, p.now?.id)
     }
+    @Test
+    fun aSongNoSourceHasPlaysOnYouTubeAndUpNextGoesOnAfter() {
+        // Trung's music list (21 Dec 2026), the fourth: YouTube, last. The middle song has no stream anywhere
+        val engine = NoAtmos()
+        val handed = ArrayList<String>()
+        var closed = 0
+        val p = MusicPlayer(
+            engine = { engine },
+            stream = { t -> if (t.key == songs[1].key) MusicStream.NONE else MusicStream("https://a.invalid/${t.key}.flac", via = "Nebula") },
+            moreLike = { emptyList() }, played = {}, autoplay = { false }, say = { said += it },
+            background = { f -> runBlocking { f() } },
+            lastResort = { t -> handed += t.key; true },
+            leaveYoutube = { closed++ },
+        )
+        p.play(songs, 1)
+        assertEquals(listOf(songs[1].key), handed)
+        assertEquals(songs[1].key, p.onYoutube)
+        assertEquals(songs[1].key, p.now?.key)
+        assertTrue(said.isEmpty())                        // not skipped
+        // YouTube's player played it to the end: the next song plays here
+        p.youtubeOver(ended = true)
+        assertEquals("", p.onYoutube)
+        assertEquals(songs[2].key, p.now?.key)
+        assertEquals(0, closed)
+        // Previous back to it, then Next while YouTube plays it: YouTube's player is closed and the queue goes on
+        p.previous()
+        assertEquals(songs[1].key, p.onYoutube)
+        p.next()
+        assertEquals(1, closed)
+        assertEquals(songs[2].key, p.now?.key)
+        // a late word from YouTube's player about a song no longer playing changes nothing
+        p.youtubeOver(ended = false)
+        assertEquals(songs[2].key, p.now?.key)
+    }
 }
