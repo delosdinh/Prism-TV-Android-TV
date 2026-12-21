@@ -32,6 +32,32 @@ class MusicPagesTest {
     private val graph = AppGraph(SettingsStore(MemoryBackend()), FakePlatform(), minutesNow = { 12 * 60 }, clockMs = { 1_000_000L })
 
     @Test
+    fun sideBarWaitsForNowPlayingToClose() {
+        // Kodi 0.99.115: a song pressed on the Music page opens Now Playing over it, and the side bar comes only once
+        // the page is in front again; it must not float in while Now Playing opens
+        graph.openSampleMusic("home")
+        val page = graph.music.page
+        assertFalse(page.side)
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.OK)
+        assertEquals(Screen.NOW_PLAYING, graph.screen)
+        assertNotNull(graph.music.player.now)
+        assertFalse(page.side)
+        assertEquals(5, page.cardsShown)
+        graph.onKey(Nav.BACK)
+        assertEquals(Screen.MUSIC, graph.screen)
+        assertTrue(page.side)
+        assertEquals(4, page.cardsShown)
+        // with a song already playing, the side bar stays put under Now Playing when another song is pressed
+        graph.onKey(Nav.OK)
+        assertEquals(Screen.NOW_PLAYING, graph.screen)
+        assertTrue(page.side)
+        graph.onKey(Nav.BACK)
+        assertTrue(page.side)
+    }
+
+    @Test
     fun listenNowAlbumNowPlayingAndBack() {
         graph.openSampleMusic("home")
         assertEquals(Screen.MUSIC, graph.screen)

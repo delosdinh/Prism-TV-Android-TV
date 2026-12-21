@@ -103,6 +103,7 @@ class MusicPages(
         close = ::back,
         background = background,
         player = player,
+        front = { screenNow() == Screen.MUSIC },
     )
 
     val album = AlbumModel(
@@ -190,7 +191,12 @@ class MusicPages(
     }
 
     private fun playSongs(songs: List<MusicItem>, at: Int, shuffle: Boolean) {
-        if (!player.play(songs, at, shuffle)) return
+        val fromPage = screenNow() == Screen.MUSIC
+        if (fromPage) page.cover()
+        if (!player.play(songs, at, shuffle)) {
+            if (fromPage) page.uncover()
+            return
+        }
         nowPlaying.open()
         go(Screen.NOW_PLAYING)
     }
@@ -358,6 +364,7 @@ class MusicPages(
             sources.open(t, rows) { s ->
                 if (rows.any { it.playing && it.stream === s }) return@open
                 val switching = player.now?.key == t.key
+                if (!switching && screenNow() == Screen.MUSIC) page.cover()
                 player.playFrom(t, s, songs)
                 if (!switching && screenNow() != Screen.NOW_PLAYING) {
                     nowPlaying.open()
