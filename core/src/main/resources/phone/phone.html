@@ -361,7 +361,17 @@ padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 .pl-top small{display:block;color:rgba(255,255,255,.6);font-size:13px;margin-top:1px}
 .pl-done{border:0;background:rgba(255,255,255,.16);color:#fff;font:600 15px -apple-system,system-ui,sans-serif;padding:8px 16px;border-radius:999px}
 .player video{flex:1;width:100%;min-height:0;background:#000;object-fit:contain}
-.pl-note{color:rgba(255,255,255,.65);font-size:13px;text-align:center;padding:12px 24px;margin:0;min-height:18px}
+.pl-note{color:rgba(255,255,255,.65);font-size:13px;text-align:center;padding:12px 24px 4px;margin:0;min-height:18px}
+.pl-other{display:block;margin:6px auto 10px;border:0;background:rgba(255,255,255,.16);color:#fff;
+font:600 15px -apple-system,system-ui,sans-serif;padding:10px 18px;border-radius:999px}
+/* Open in Another App: the apps a film can go to (a web page can't see which are on the phone) */
+.apps{display:none;margin:4px 16px 12px;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.1)}
+.apps.open{display:block;animation:fadeUp .3s var(--ease)}
+.apps button{display:flex;width:100%;align-items:center;gap:12px;border:0;background:none;color:#fff;text-align:left;
+font:500 16px -apple-system,system-ui,sans-serif;padding:13px 16px;border-top:1px solid rgba(255,255,255,.1)}
+.apps button:first-child{border-top:0}.apps small{display:block;color:rgba(255,255,255,.55);font-size:12px;margin-top:1px}
+.apps-note{color:rgba(255,255,255,.55);font-size:12px;text-align:center;margin:0 24px 12px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}}
 @keyframes sheetDown{to{transform:translateY(100%)}}
 .npage{overscroll-behavior:contain}
 .npage.open{animation:sheetUp .52s var(--ease)}
@@ -1385,7 +1395,7 @@ function drawSources(it, data, where) {
   $('#sheetBody').innerHTML = `<div class="seg" id="srcWhere" style="margin:0 16px 10px">
       <button data-where="tv" class="${tv ? 'on' : ''}">On the TV</button><button data-where="here" class="${tv ? '' : 'on'}">On This Phone</button></div>
     <p class="note" style="margin:0 32px 10px">${tv ? `${esc(data.subtitle)} · ${data.sources.length} sources · best first`
-      : 'Plays on this phone. The box readies MKV files as you watch; DTS and TrueHD sound can’t play on an iPhone.'}</p>
+      : 'Plays on this phone, or in another app such as Infuse. The box readies MKV files as you watch; DTS and TrueHD sound play only in another app.'}</p>
     <div class="list">${data.sources.map(src => `<div class="item" data-src="${src.id}" style="align-items:flex-start">
       <span class="qual" style="background:${colour[src.quality] || '#8e8e93'}">${esc(src.quality || '?')}</span>
       <div class="grow"><div class="name" style="white-space:normal">${esc(src.size)}${src.status ? ' <span class="sub">· ' + esc(src.status) + '</span>' : ''}</div>
@@ -1413,8 +1423,10 @@ async function watchHere(it, data, id) {
   try { res = await api('watch', {id}); } catch (err) { res = {error: err.message}; }
   if (!res.ok) {
     $('#sheetBody').innerHTML = `<p class="empty">${esc(res.error || 'That source can’t play on the phone.')}</p>
+      ${res.external ? `<button class="btn" id="srcOther">Open in Another App</button>${appsHtml()}` : ''}
       <button class="btn grey" id="srcBack">Choose Another Source</button>`;
     $('#srcBack').onclick = () => drawSources(it, data, 'here');
+    if (res.external) wireApps($('#sheetBody'), $('#srcOther'), res);
     return;
   }
   closeSheet();
@@ -1422,12 +1434,14 @@ async function watchHere(it, data, id) {
 }
 function openPlayer(res, another) {
   const p = $('#player');
-  const left = (res.left || []).length ? `${res.left.join(' and ')} sound left out: an iPhone can’t play it.` : '';
+  const left = (res.left || []).length ? `${res.left.join(' and ')} sound left out here: open it in another app to hear it.` : '';
   p.innerHTML = `<div class="pl-top"><div class="grow"><b>${esc(res.title || '')}</b><small>${esc(res.subtitle || '')}</small></div>
     <button class="pl-done" id="plDone">Done</button></div>
     <video id="plVideo" playsinline controls preload="auto" ${res.poster ? `poster="${esc(res.poster)}"` : ''}></video>
-    <p class="pl-note" id="plNote">${esc(left)}</p>`;
+    <p class="pl-note" id="plNote">${esc(left)}</p>
+    ${res.external ? `<button class="pl-other" id="plApps">Open in Another App</button>${appsHtml()}` : ''}`;
   const v = $('#plVideo');
+  if (res.external) wireApps(p, $('#plApps'), res, () => v.pause());
   v.src = res.url;
   p.classList.add('open');
   v.play().catch(() => {});
@@ -1436,6 +1450,36 @@ function openPlayer(res, another) {
     $('#plOther').onclick = e => { e.preventDefault(); closePlayer(); another(); };
   };
   $('#plDone').onclick = closePlayer;
+}
+// Open in Another App (his ask, 22 Dec 2026: "a button to open to external and they select which app"): the whole
+// file, with every sound, for Infuse or VLC through their x-callback links, or its link to paste into any player
+function appsHtml() {
+  return `<div class="apps"><button data-app="infuse"><div><b>Infuse</b><small>Plays DTS and TrueHD · version 8.4.7 or later</small></div></button>
+    <button data-app="vlc"><div><b>VLC</b><small>Free</small></div></button>
+    <button data-app="copy"><div><b>Copy Link</b><small>To paste into any other player</small></div></button></div>
+    <p class="apps-note" style="display:none">The app must be on this phone.</p>`;
+}
+function wireApps(root, button, res, before) {
+  const list = root.querySelector('.apps'), note = root.querySelector('.apps-note');
+  button.onclick = () => { const on = !list.classList.contains('open'); list.classList.toggle('open', on); note.style.display = on ? '' : 'none'; };
+  list.onclick = e => {
+    const b = e.target.closest('[data-app]'); if (!b) return;
+    const url = res.external.startsWith('/') ? location.origin + res.external : res.external;
+    if (b.dataset.app === 'copy') { copyText(url); toast('Link copied'); return; }
+    if (before) before();
+    const enc = encodeURIComponent;
+    location.href = b.dataset.app === 'infuse'
+      ? `infuse://x-callback-url/play?url=${enc(url)}${res.filename ? '&filename=' + enc(res.filename) : ''}`
+      : `vlc-x-callback://x-callback-url/stream?url=${enc(url)}`;
+  };
+}
+function copyText(text) {
+  // the page is on the home network over http, where the clipboard API isn't offered: the old way still copies
+  const a = document.createElement('textarea'); a.value = text; a.setAttribute('readonly', '');
+  a.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(a);
+  a.select(); a.setSelectionRange(0, text.length);
+  try { document.execCommand('copy'); } catch (err) {}
+  a.remove();
 }
 function closePlayer() {
   const p = $('#player'), v = $('#plVideo');

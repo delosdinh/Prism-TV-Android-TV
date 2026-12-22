@@ -62,6 +62,14 @@ class WatchHereTest {
         return Fragment(tfdt, durations, offsets, keys)
     }
 
+    /** An answer's bytes, written as the server would. */
+    private fun PhoneAnswer.all(): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val s = streamed
+        if (s != null) s.write(out) else out.write(body)
+        return out.toByteArray()
+    }
+
     @Test
     fun anH264FilmIsCutIntoPiecesThatJoinExactly() {
         val f = WatchFilm(Matroska(MemoryRange(film("h264-aac.mkv"))))
@@ -130,6 +138,8 @@ class WatchHereTest {
         val opened = watch.open(mkv.url, emptyMap()) { _, _ -> mkv } as WatchHere.Opened.Repackaged
         assertTrue(opened.path, opened.path.matches(Regex("/watch/[a-z0-9]{32}/main\\.m3u8")))
         assertEquals(1, opened.sounds)
+        // another app (Infuse, VLC) gets the source's own whole file
+        assertEquals(mkv.url, opened.external)
         val base = opened.path.substringBeforeLast('/')
 
         val (main, _) = watch.answer(opened.path)!!
@@ -160,8 +170,11 @@ class WatchHereTest {
         assertTrue(at, at.matches(Regex("/watch/[a-z0-9]{32}/file\\.mp4")))
         val (tail, tailHeaders) = watch.answer(at, "bytes=4000-")!!
         assertEquals(206, tail.status)
-        assertEquals(1000, tail.body.size)
+        assertEquals(1000, tail.all().size)
         assertTrue(tailHeaders.contains("Content-Range" to "bytes 4000-4999/5000"))
+        val (whole, _) = watch.answer(at)!!
+        assertEquals(200, whole.status)
+        assertTrue(whole.all().contentEquals(mp4))
         // two films at most (one played as it is takes no place): the least used is closed when a third opens
         assertTrue(watch.answer(opened.path) != null)
         Thread.sleep(5)
@@ -174,13 +187,39 @@ class WatchHereTest {
         val m3u8 = "#EXTM3U\n#EXT-X-VERSION:3\n".toByteArray()
         assertTrue(watch.open("https://cdn.example/x.m3u8", emptyMap()) { u, _ -> Local(u, m3u8, ranged = false) } is WatchHere.Opened.Direct)
         assertTrue(watch.open("https://cdn.example/y.mkv", emptyMap()) { u, _ -> Local(u, film("h264-aac.mkv"), ranged = false) } is WatchHere.Opened.No)
-        assertTrue(watch.open("https://cdn.example/z.avi", emptyMap()) { u, _ -> Local(u, ByteArray(5000) { 7 }) } is WatchHere.Opened.No)
+        val avi = watch.open("https://cdn.example/z.avi", emptyMap()) { u, _ -> Local(u, ByteArray(5000) { 7 }) }
+        assertTrue(avi is WatchHere.Opened.No)
+        // what the phone can't play itself still goes to another app whole
+        assertEquals("https://cdn.example/z.avi", avi.external)
+    }
+
+    @Test
+    fun aFilmTheIphoneCantPlayGoesToAnotherAppWholeAndASignedOneThroughTheBox() {
+        val watch = WatchHere(null)
+        // a source wanting headers: the phone's own player gets the box's playlist, another app the whole file
+        // through the box (the add-on's headers stay on the box)
+        val bytes = film("hevc-dts-eac3.mkv")
+        val signed = watch.open("https://debrid.example/f/film.mkv", mapOf("Authorization" to "x")) { u, h -> Local(u, bytes, h) }
+        val opened = signed as WatchHere.Opened.Repackaged
+        assertTrue(opened.external, opened.external.matches(Regex("/watch/[a-z0-9]{32}/file\\.mkv")))
+        val (head, headers) = watch.answer(opened.external, "bytes=0-3")!!
+        assertEquals(206, head.status)
+        assertEquals("video/x-matroska", head.type)
+        assertTrue(head.all().contentEquals(bytes.copyOfRange(0, 4)))
+        assertTrue(headers.contains("Content-Range" to "bytes 0-3/${bytes.size}"))
+        // the whole of it streams through, block after block
+        assertTrue(watch.answer(opened.external)!!.first.all().contentEquals(bytes))
+        // a signed file of a kind the phone can't play: refused, but passed on whole for another app
+        val odd = watch.open("https://debrid.example/f/film.avi", mapOf("Authorization" to "x")) { u, h -> Local(u, ByteArray(3000) { 9 }, h) }
+        assertTrue(odd is WatchHere.Opened.No)
+        assertTrue(odd.external, odd.external.matches(Regex("/watch/[a-z0-9]{32}/file\\.bin")))
+        assertEquals(3000, watch.answer(odd.external)!!.first.all().size)
     }
 
     @Test
     fun aFilmWithOnlyDtsOrTrueHdIsRefusedInPlainWords() {
         val why = WatchFilm.noSound(listOf("DTS-HD MA", "Dolby TrueHD", "DTS-HD MA"))
-        assertTrue(why, why.startsWith("Its sound is DTS-HD MA and Dolby TrueHD, which an iPhone can’t play."))
+        assertTrue(why, why.startsWith("Its sound is DTS-HD MA and Dolby TrueHD, which the phone’s own player can’t play. Open it in another app"))
     }
 
     @Test

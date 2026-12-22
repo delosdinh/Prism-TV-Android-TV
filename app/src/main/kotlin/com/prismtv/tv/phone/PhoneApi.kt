@@ -498,17 +498,21 @@ class PhoneApi(
             return obj("ok" to false, "error" to "This source isn’t a web link (a torrent with no debrid service), so the phone can’t play it. Try another.")
         }
         val d = p.item.title
+        val o = withContext(Dispatchers.IO) { w.open(s.url, s.headers) }
+        // the whole file for another app on the phone (Open in Another App: Infuse, VLC), and its name for Infuse
         val head = obj(
             "title" to d.title,
             "subtitle" to if (p.item.season != null) "S${p.item.season} E${p.item.episode} · ${p.item.episodeName}" else (d.year?.toString() ?: ""),
             "poster" to p.item.still.ifEmpty { d.fanart.ifEmpty { d.landscape } },
+            "external" to o.external,
+            "filename" to s.filename.ifEmpty { s.url.substringBefore('?').substringAfterLast('/') }.take(200),
         )
-        return when (val o = withContext(Dispatchers.IO) { w.open(s.url, s.headers) }) {
+        return when (o) {
             is com.prismtv.core.watch.WatchHere.Opened.Direct -> JsonObject(head + obj("ok" to true, "url" to o.url, "boxed" to o.url.startsWith("/")))
             is com.prismtv.core.watch.WatchHere.Opened.Repackaged -> JsonObject(
                 head + obj("ok" to true, "url" to o.path, "boxed" to true, "sounds" to o.sounds, "left" to o.left, "seconds" to o.durationNs / 1_000_000_000L),
             )
-            is com.prismtv.core.watch.WatchHere.Opened.No -> obj("ok" to false, "error" to o.why)
+            is com.prismtv.core.watch.WatchHere.Opened.No -> JsonObject(head + obj("ok" to false, "error" to o.why))
         }
     }
 

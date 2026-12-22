@@ -58,7 +58,8 @@ class WatchFilm(val mkv: Matroska) {
         /** Why a film with none of the sounds an iPhone plays is refused ([left]: the sounds it has). */
         fun noSound(left: List<String>): String =
             if (left.isEmpty()) "This file has no sound."
-            else "Its sound is ${left.distinct().joinToString(" and ")}, which an iPhone can’t play. Choose a source with Dolby Digital, Dolby Digital Plus or AAC sound."
+            else "Its sound is ${left.distinct().joinToString(" and ")}, which the phone’s own player can’t play. Open it in another app " +
+                "such as Infuse, or choose a source with Dolby Digital, Dolby Digital Plus or AAC sound."
     }
 
     init {

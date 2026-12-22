@@ -20,12 +20,16 @@ class WatchHere(
     /** Never the link or the title: kinds, sizes and codes only. */
     private val log: (String) -> Unit = {},
 ) {
-    /** What the phone gets: a link it plays as it is, the box's playlist, or why it can't. */
-    sealed class Opened {
+    /**
+     * What the phone gets: a link it plays as it is, the box's playlist, or why it can't. [external]: the whole file
+     * for another app on the phone (Infuse, VLC: they play DTS and TrueHD), the source's own link or, when the source
+     * wants headers sent, the box's address for it; empty when there is none.
+     */
+    sealed class Opened(val external: String) {
         /** [url]: the source's own link, or the box's address for it when the source wants headers sent. */
-        class Direct(val url: String) : Opened()
-        class Repackaged(val path: String, val sounds: Int, val left: List<String>, val durationNs: Long) : Opened()
-        class No(val why: String) : Opened()
+        class Direct(val url: String, external: String = url) : Opened(external)
+        class Repackaged(val path: String, val sounds: Int, val left: List<String>, val durationNs: Long, external: String) : Opened(external)
+        class No(val why: String, external: String = "") : Opened(external)
     }
 
     /** One film open for the phone: repackaged ([film]) or passed on as it is ([film] null, an MP4 wanting headers). */
@@ -47,8 +51,9 @@ class WatchHere(
         private const val IDLE_MS = 3 * 60 * 60 * 1000L
         private const val MAX_FILMS = 2
         private val FILE = Regex("(main|v|a\\d{1,2})(\\.m3u8|-init\\.mp4|-(\\d{1,6})\\.m4s)")
-        /** The most of a passed-on file sent in one answer (the player asks again from where it ends). */
-        private const val CHUNK = 4 * 1024 * 1024
+        /** A passed-on file is fetched from the source this far ahead of what is sent (one request each). */
+        private const val AHEAD = 32L * Blocks.BLOCK
+        private val PASSED = Regex("file\\.(mkv|mp4|m3u8|bin)")
 
         fun isWatch(path: String) = path.startsWith(PREFIX)
     }
@@ -81,43 +86,55 @@ class WatchHere(
             return Opened.No("The source didn’t answer. Try another.")
         }
         val text = String(head, 0, minOf(head.size, 16), Charsets.ISO_8859_1).removePrefix("\u00EF\u00BB\u00BF").trimStart()
+        val hls = text.startsWith("#EXTM3U")
         val mp4 = head.size > 8 && String(head, 4, 4, Charsets.ISO_8859_1) == "ftyp"
+        val mkv = Matroska.looksLike(head)
+        val kind = when {
+            hls -> "m3u8"
+            mp4 -> "mp4"
+            mkv -> "mkv"
+            else -> "bin"
+        }
+        // the whole file for another app: the source's own link, or the box passing it on when it wants headers
+        // (a playlist's pieces would want them too, so a signed playlist goes to no other app)
+        var passing: Session? = null
+        fun passed(): String {
+            if (headers.isEmpty()) return file.url
+            if (hls || !file.ranged) return ""
+            val s = passing ?: keep(Session(token(), null, blocks, clock())).also { passing = it }
+            return "$PREFIX${s.token}/file.$kind"
+        }
+        fun no(why: String, external: String = passed()): Opened {
+            if (passing == null) blocks.forget()
+            return Opened.No(why, external)
+        }
         return when {
-            !file.ranged && !text.startsWith("#EXTM3U") -> {
-                blocks.forget()
-                Opened.No("This source’s host sends only the whole file, so it can’t be played from the box. Try another.")
-            }
-            text.startsWith("#EXTM3U") && headers.isNotEmpty() -> {
-                blocks.forget()
-                Opened.No("This source needs the box to sign each request, which the phone can’t do. Try another source.")
-            }
-            (text.startsWith("#EXTM3U") || mp4) && headers.isEmpty() -> {
+            !file.ranged && !hls -> no("This source’s host sends only the whole file, so it can’t be played from the box. Try another.")
+            hls && headers.isNotEmpty() -> no("This source needs the box to sign each request, which the phone can’t do. Try another source.")
+            (hls || mp4) && headers.isEmpty() -> {
                 blocks.forget()
                 log("watch here: ${if (mp4) "MP4" else "HLS"} plays as it is")
                 Opened.Direct(file.url)
             }
             mp4 -> {
-                val s = keep(Session(token(), null, blocks, clock()))
+                val at = passed()
                 log("watch here: MP4 passed on by the box, ${file.size / (1 shl 20)} MB")
-                Opened.Direct("$PREFIX${s.token}/file.mp4")
+                Opened.Direct(at, at)
             }
-            Matroska.looksLike(head) -> try {
+            mkv -> try {
                 val film = WatchFilm(Matroska(blocks))
                 val s = keep(Session(token(), film, blocks, clock()))
                 log("watch here: MKV ${film.videoCodec.hls}, ${film.sounds.size} sound(s), ${film.pieces.size} pieces, ${file.size / (1 shl 20)} MB")
-                Opened.Repackaged("$PREFIX${s.token}/main.m3u8", film.sounds.size, film.left, film.durationNs)
+                val external = if (headers.isEmpty()) file.url else "$PREFIX${s.token}/file.mkv"
+                Opened.Repackaged("$PREFIX${s.token}/main.m3u8", film.sounds.size, film.left, film.durationNs, external)
             } catch (e: WatchFilm.NotPlayable) {
-                blocks.forget()
-                Opened.No(e.why)
+                log("watch here: the MKV can't play on the phone itself")
+                no(e.why)
             } catch (e: Exception) {
-                blocks.forget()
                 log("watch here: the MKV could not be read (${e.javaClass.simpleName})")
-                Opened.No("This file couldn’t be read for the phone. Try another source.")
+                no("This file couldn’t be read for the phone. Try another source.")
             }
-            else -> {
-                blocks.forget()
-                Opened.No("This kind of file can’t play on the phone. Try another source.")
-            }
+            else -> no("This kind of file can’t play on the phone. Try another source.")
         }
     }
 
@@ -151,7 +168,8 @@ class WatchHere(
         if (parts.size != 2) return null
         val s = sessions[parts[0]] ?: return null
         s.used = clock()
-        val f = s.film ?: return if (parts[1] == "file.mp4") passOn(s, range) else null
+        PASSED.matchEntire(parts[1])?.let { return passOn(s, range, it.groupValues[1]) }
+        val f = s.film ?: return null
         val m = FILE.matchEntire(parts[1]) ?: return null
         val name = m.groupValues[1]
         val tail = m.groupValues[2]
@@ -186,8 +204,13 @@ class WatchHere(
         runCatching { s.ahead.execute { runCatching { f.frames(i) } } }
     }
 
-    /** A part of a passed-on file, at most [CHUNK] long: the player asks for the rest from where it ends. */
-    private fun passOn(s: Session, range: String?): Pair<PhoneAnswer, List<Pair<String, String>>> {
+    /** The file as it is, the part asked for (all of it without a Range), sent as it comes from the source. */
+    private fun passOn(s: Session, range: String?, kind: String): Pair<PhoneAnswer, List<Pair<String, String>>> {
+        val type = when (kind) {
+            "mkv" -> "video/x-matroska"
+            "mp4" -> "video/mp4"
+            else -> "application/octet-stream"
+        }
         val size = s.blocks.size
         val r = range?.let { Regex("bytes=(\\d*)-(\\d*)").matchEntire(it.trim()) }
         var start = 0L
@@ -199,18 +222,21 @@ class WatchHere(
                 if (b.isNotEmpty()) end = minOf(b.toLong(), size - 1)
             }
         }
-        if (start > end || start >= size) return PhoneAnswer(416, "video/mp4", ByteArray(0)) to listOf("Content-Range" to "bytes */$size")
-        end = minOf(end, start + CHUNK - 1)
-        val body = try {
-            s.blocks.want(start, end + 1)
-            s.blocks.read(start, (end - start + 1).toInt())
-        } catch (e: Exception) {
-            log("watch here: the passed-on file stopped (${e.javaClass.simpleName})")
-            return PhoneAnswer.text(502, "The film's source stopped answering.") to emptyList()
+        if (start > end || start >= size) return PhoneAnswer(416, type, ByteArray(0)) to listOf("Content-Range" to "bytes */$size")
+        val from = start
+        val to = end
+        val body = PhoneAnswer.Streamed(to - from + 1) { out ->
+            var at = from
+            while (at <= to) {
+                s.used = clock()
+                s.blocks.want(at, minOf(to + 1, at + AHEAD))
+                val n = minOf(Blocks.BLOCK - at % Blocks.BLOCK, to + 1 - at).toInt()
+                out.write(s.blocks.read(at, n))
+                at += n
+            }
         }
-        val whole = r == null && body.size.toLong() == size
-        return PhoneAnswer(if (whole) 200 else 206, "video/mp4", body) to
-            (listOf("Accept-Ranges" to "bytes") + if (whole) emptyList() else listOf("Content-Range" to "bytes $start-${start + body.size - 1}/$size"))
+        val headers = listOf("Accept-Ranges" to "bytes") + if (r == null) emptyList() else listOf("Content-Range" to "bytes $from-$to/$size")
+        return PhoneAnswer(if (r == null) 200 else 206, type, ByteArray(0), streamed = body) to headers
     }
 
     private fun ranged(type: String, body: ByteArray, range: String?): Pair<PhoneAnswer, List<Pair<String, String>>> {

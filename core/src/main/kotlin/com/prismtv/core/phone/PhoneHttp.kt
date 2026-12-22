@@ -20,8 +20,14 @@ class PhoneRequest(
     fun q(name: String): String = query[name].orEmpty()
 }
 
-/** An answer: a status, its type and the bytes; [fileName] makes the browser offer to keep it as a file. */
-class PhoneAnswer(val status: Int, val type: String, val body: ByteArray, val fileName: String = "") {
+/**
+ * An answer: a status, its type and the bytes; [fileName] makes the browser offer to keep it as a file. [streamed]
+ * (a film passed on by the box) is written as it comes instead of [body].
+ */
+class PhoneAnswer(val status: Int, val type: String, val body: ByteArray, val fileName: String = "", val streamed: Streamed? = null) {
+    /** [length] bytes written by [write] (the length goes in the header first). */
+    class Streamed(val length: Long, val write: (java.io.OutputStream) -> Unit)
+
     companion object {
         fun json(text: String) = PhoneAnswer(200, "application/json; charset=utf-8", text.toByteArray())
         fun html(text: String) = PhoneAnswer(200, "text/html; charset=utf-8", text.toByteArray())
@@ -118,14 +124,15 @@ object PhoneHttp {
         val sb = StringBuilder()
         sb.append("HTTP/1.1 ").append(a.status).append(' ').append(REASONS[a.status] ?: "Status").append("\r\n")
         sb.append("Content-Type: ").append(a.type).append("\r\n")
-        sb.append("Content-Length: ").append(a.body.size).append("\r\n")
+        sb.append("Content-Length: ").append(a.streamed?.length ?: a.body.size.toLong()).append("\r\n")
         // pictures may be kept a day; nothing else is kept, framed, sniffed or sent on as a referrer
         sb.append("Cache-Control: ").append(if (a.type.startsWith("image/")) "max-age=86400" else "no-store").append("\r\n")
         if (a.fileName.isNotEmpty()) sb.append("Content-Disposition: attachment; filename=\"").append(a.fileName.filter { it.isLetterOrDigit() || it in "-_." }).append("\"\r\n")
         for ((k, v) in COMMON + extra) sb.append(k).append(": ").append(v).append("\r\n")
         sb.append("\r\n")
         out.write(sb.toString().toByteArray(Charsets.ISO_8859_1))
-        out.write(a.body)
+        val streamed = a.streamed
+        if (streamed != null) streamed.write(out) else out.write(a.body)
         out.flush()
     }
 
