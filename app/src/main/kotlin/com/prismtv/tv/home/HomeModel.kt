@@ -214,6 +214,9 @@ class HomeModel(
 
     /** Each hub's titles once loaded; [epoch] changes when they must be loaded again (a new key). */
     private val feeds = mutableStateMapOf<String, HubFeed>()
+
+    /** [hub]'s titles as loaded here, or null (the phone app's Home reads them rather than loading them again). */
+    fun keptFeed(hub: String): HubFeed? = feeds[hub]
     var epoch by mutableIntStateOf(0)
         private set
 

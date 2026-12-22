@@ -5,6 +5,8 @@ import com.prismtv.core.accounts.Sync
 import com.prismtv.core.accounts.body
 import com.prismtv.core.net.Cache
 import com.prismtv.core.net.Kept
+import com.prismtv.core.net.LayeredCache
+import com.prismtv.core.net.MemoryCache
 import com.prismtv.core.net.arr
 import com.prismtv.core.net.invoke
 import com.prismtv.core.net.long
@@ -52,6 +54,14 @@ class WatchData(
 
     private fun k(what: String) = "sync:${source ?: "box"}:$what"
 
+    /**
+     * The history's own copies, ahead of the shared cache. The web's answers (at most 400 kept in memory) pushed them
+     * out within seconds while Home loaded, and every read from disk then made a new copy of several megabytes, each
+     * parsed again (the AM9 Pro's start-up on 22 Dec 2026: the Java heap went from 75 to 384 MB in a second just after
+     * the history came in, with Home, the alerts and the rows all reading it).
+     */
+    private val own: Cache = LayeredCache(MemoryCache(16), cache)
+
     private val lock = Any()
     private val refreshing = AtomicBoolean(false)
 
@@ -59,7 +69,7 @@ class WatchData(
 
     /** Saved places from the main source and this box, one per film or episode, newest first. */
     fun playback(): List<Position> {
-        val kept = cache.read(k("playback"))
+        val kept = own.read(k("playback"))
         val rows = when {
             source == null -> emptyList()
             kept == null -> fetchPlayback() ?: emptyList()
@@ -81,7 +91,7 @@ class WatchData(
     private fun fetchPlayback(): List<Position>? {
         val main = main() ?: return null
         return try {
-            main.playback().also { cache.write(k("playback"), Kept(Position.listToJson(it), clock() + PLAYBACK_TTL)) }
+            main.playback().also { own.write(k("playback"), Kept(Position.listToJson(it), clock() + PLAYBACK_TTL)) }
         } catch (e: Exception) {
             log("${main.name} playback failed: ${e.javaClass.simpleName}")
             null
@@ -91,10 +101,14 @@ class WatchData(
     // ------------------------------------------------------------------------------------------------ history
 
     private var parsed: Pair<Kept, Watched>? = null
+    private val parsing = Any()
 
-    /** The kept history as it is (no asking), parsed once per copy. */
-    private fun keptCopy(): Watched {
-        val kept = cache.read(k("watched")) ?: return Watched()
+    /**
+     * The kept history as it is (no asking), parsed once per copy: one reader parses a new copy while the others wait
+     * for it (they used to parse it each at once).
+     */
+    private fun keptCopy(): Watched = synchronized(parsing) {
+        val kept = own.read(k("watched")) ?: return Watched()
         parsed?.let { (k0, w) -> if (k0 === kept || k0.body == kept.body) return w }
         val w = Watched.fromJson(kept.body) ?: Watched()
         parsed = kept to w
@@ -110,7 +124,7 @@ class WatchData(
     /** The account's watch history as kept here, with what was finished on this box in the last hour. */
     fun watched(): Watched {
         if (source == null) return withJust(Watched())
-        val kept = cache.read(k("watched"))
+        val kept = own.read(k("watched"))
         val state = if (kept == null) {
             fetchWatched() ?: Watched()
         } else {
@@ -126,7 +140,7 @@ class WatchData(
      */
     private fun fetchWatched(): Watched? = synchronized(lock) {
         val key = k("watched")
-        val kept = cache.read(key)
+        val kept = own.read(key)
         if (kept != null && kept.until > clock()) return keptCopy()      // fetched by the caller this one waited for
         val main = main() ?: return null
         val now = clock()
@@ -134,17 +148,17 @@ class WatchData(
             val marks = main.lastActivities()
             if (marks != null) {
                 val marker = listOf("watched_at", "episode_watched_at", "season_watched_at").joinToString("|") { marks(it).str }
-                val old = cache.read(k("activity"))?.body
-                cache.write(k("activity"), Kept(marker, now + MONTH))
+                val old = own.read(k("activity"))?.body
+                own.write(k("activity"), Kept(marker, now + MONTH))
                 if (kept != null && old == marker) {
-                    cache.write(key, Kept(kept.body, now + ACTIVITY_CHECK))
+                    own.write(key, Kept(kept.body, now + ACTIVITY_CHECK))
                     return keptCopy()
                 }
             }
             val state = main.watched()
             val took = clock() - now
             if (took > 20_000) log("watch history from ${main.name} took ${took / 1000} s")
-            cache.write(key, Kept(state.toJson(), clock() + if (marks != null) ACTIVITY_CHECK else WATCHED_TTL))
+            own.write(key, Kept(state.toJson(), clock() + if (marks != null) ACTIVITY_CHECK else WATCHED_TTL))
             parsed = null
             keptCopy()
         } catch (e: Exception) {
@@ -171,16 +185,16 @@ class WatchData(
     private fun refreshNow(force: Boolean): Boolean {
         if (source == null) return false
         var changed = false
-        val p = cache.read(k("playback"))
+        val p = own.read(k("playback"))
         if (force || p == null || p.until <= clock()) {
             val before = p?.body
             fetchPlayback()?.let { changed = changed || Position.listToJson(it) != before }
         }
-        val w = cache.read(k("watched"))
+        val w = own.read(k("watched"))
         if (force || w == null || w.until <= clock()) {
             val before = w?.body
             fetchWatched()
-            changed = changed || cache.read(k("watched"))?.body != before
+            changed = changed || own.read(k("watched"))?.body != before
         }
         return changed
     }
@@ -189,7 +203,7 @@ class WatchData(
 
     private fun just(): List<JsonObject> {
         val now = clock()
-        return (parseJson(cache.read(k("just"))?.body) as? JsonObject)("rows").arr.mapNotNull { it as? JsonObject }
+        return (parseJson(own.read(k("just"))?.body) as? JsonObject)("rows").arr.mapNotNull { it as? JsonObject }
             .filter { now - (it("at").long ?: 0) in 0 until JUST_WATCHED }
     }
 
@@ -213,13 +227,13 @@ class WatchData(
      * past [DONE_PERCENT] counts as watched at once, before the account says so.
      */
     fun stopped(ref: MediaRef?, percent: Double) {
-        cache.read(k("playback"))?.let { cache.write(k("playback"), Kept(it.body, 0)) }
+        own.read(k("playback"))?.let { own.write(k("playback"), Kept(it.body, 0)) }
         if (ref == null || percent < DONE_PERCENT) return
         val rows = just().filter { justRef(it)?.key() != ref.key() }.map { r -> r.mapValues { it.value as Any? } } + mapOf(
             "at" to clock(), "kind" to if (ref.film) "movie" else "episode", "ids" to ref.ids, "show_ids" to ref.showIds,
             "season" to ref.season, "episode" to ref.episode, "when" to isoOfMs(clock()),
         )
-        cache.write(k("just"), Kept(body(mapOf("rows" to rows)), clock() + JUST_WATCHED))
+        own.write(k("just"), Kept(body(mapOf("rows" to rows)), clock() + JUST_WATCHED))
     }
 
     /**
@@ -238,16 +252,16 @@ class WatchData(
                     "season" to ref.season, "episode" to ref.episode, "when" to isoOfMs(now),
                 )
             }
-            cache.write(k("just"), Kept(body(mapOf("rows" to rows)), now + JUST_WATCHED))
+            own.write(k("just"), Kept(body(mapOf("rows" to rows)), now + JUST_WATCHED))
             return
         }
         val keys = refs.map { it.key() }.toSet()
         val left = just().filter { justRef(it)?.key() !in keys }.map { r -> r.mapValues { it.value as Any? } }
-        cache.write(k("just"), Kept(body(mapOf("rows" to left)), clock() + JUST_WATCHED))
-        val kept = cache.read(k("watched")) ?: return
+        own.write(k("just"), Kept(body(mapOf("rows" to left)), clock() + JUST_WATCHED))
+        val kept = own.read(k("watched")) ?: return
         val w = Watched.fromJson(kept.body) ?: return
         refs.forEach(w::remove)
-        cache.write(k("watched"), Kept(w.toJson(), kept.until))
+        own.write(k("watched"), Kept(w.toJson(), kept.until))
     }
 
     companion object {

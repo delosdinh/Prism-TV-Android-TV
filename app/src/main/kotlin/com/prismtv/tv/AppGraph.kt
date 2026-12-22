@@ -1324,6 +1324,8 @@ class AppGraph(
 
         override fun feed(): Feed = this@AppGraph.feed()
 
+        override fun homeFeed(hub: String) = home.keptFeed(hub)
+
         override fun watched() = watchData.watched()
 
         override suspend fun stats() = viewingStats()

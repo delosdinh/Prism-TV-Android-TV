@@ -55,6 +55,9 @@ interface PhoneTv {
 
     fun feed(): Feed
 
+    /** A hub's rows as the TV's Home has them loaded, or null (then the phone loads them itself). */
+    fun homeFeed(hub: String): com.prismtv.core.browse.HubFeed? = null
+
     /** The watch history as kept (no network): the show sheets' ticks. */
     fun watched(): Watched
 
@@ -272,7 +275,10 @@ class PhoneApi(
         try {
             val now = clock()
             rowsKept[hub]?.takeIf { now - it.first < ROWS_KEPT_MS }?.let { return it.second }
-            val feed = runCatching { tv.feed().hub(hub) }.getOrDefault(com.prismtv.core.browse.HubFeed(emptyList(), emptyList()))
+            // the TV's own copy when Home has it: loading a hub again for the phone cost the Shield ~200 MB at once
+            // (22 Dec 2026, "Memory: ... on phone")
+            val feed = tv.homeFeed(hub)
+                ?: com.prismtv.core.diag.Busy.run("phone: load a hub") { runCatching { tv.feed().hub(hub) }.getOrDefault(com.prismtv.core.browse.HubFeed(emptyList(), emptyList())) }
             rowsKept[hub] = now to feed
             return feed
         } finally {
