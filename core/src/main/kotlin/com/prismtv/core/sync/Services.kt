@@ -372,7 +372,15 @@ class StremioSource(
     override val name = "stremio"
     override fun ready() = stremio.ready()
 
-    private fun items(): List<JsonObject> = stremio.library() ?: throw SyncTrouble("Stremio did not answer")
+    /** The last library read, and when: places and history read back to back share one fetch of the whole library. */
+    @Volatile private var lastItems: Pair<Long, List<JsonObject>>? = null
+
+    private fun items(): List<JsonObject> {
+        lastItems?.let { (at, items) -> if (clock() - at in 0 until SHARE_MS) return items }
+        val items = stremio.library() ?: throw SyncTrouble("Stremio did not answer")
+        lastItems = clock() to items
+        return items
+    }
 
     private fun idsOf(imdb: String): Map<String, Any?> = buildMap { put("imdb", imdb); toTmdb(imdb)?.let { put("tmdb", it) } }
 
@@ -418,6 +426,9 @@ class StremioSource(
 
     companion object {
         const val CINEMETA = "https://v3-cinemeta.strem.io"
+
+        /** How long one read of the library serves both the places and the history. */
+        const val SHARE_MS = 60_000L
     }
 }
 

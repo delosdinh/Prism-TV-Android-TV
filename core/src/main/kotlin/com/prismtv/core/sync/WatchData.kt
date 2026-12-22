@@ -1,5 +1,6 @@
 package com.prismtv.core.sync
 
+import com.prismtv.core.diag.Busy
 import com.prismtv.core.accounts.Sync
 import com.prismtv.core.accounts.body
 import com.prismtv.core.net.Cache
@@ -165,7 +166,9 @@ class WatchData(
     }
 
     /** Up to date now (blocking): true when something new came. [force]: asked again even when the kept copy is fresh. */
-    fun refresh(force: Boolean = false): Boolean {
+    fun refresh(force: Boolean = false): Boolean = Busy.run("history: refresh") { refreshNow(force) }
+
+    private fun refreshNow(force: Boolean): Boolean {
         if (source == null) return false
         var changed = false
         val p = cache.read(k("playback"))

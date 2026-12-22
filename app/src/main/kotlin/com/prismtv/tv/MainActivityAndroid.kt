@@ -181,6 +181,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // what was busy when the app's memory jumped (Trung's "a bit laggy", 22 Dec 2026): a line in the log, no names
+        com.prismtv.core.diag.Busy.log = { Log.i("PrismTV", it) }
+        lifecycleScope.launch {
+            val watch = com.prismtv.core.diag.MemoryWatch()
+            val rt = Runtime.getRuntime()
+            while (true) {
+                delay(2_000)
+                watch.sample(rt.totalMemory() - rt.freeMemory(), graph.screen.name.lowercase())?.let { Log.i("PrismTV", it) }
+            }
+        }
         lifecycleScope.launch {
             Updater.events.collect { e ->
                 when (e) {

@@ -123,7 +123,9 @@ class MusicHub(
      * Listen Now: Recently Played (the library), your own rows (For You, New from Your Artists, Artists Like Yours:
      * [yourRows]), then each source's rows, in [KINDS] order.
      */
-    fun homeRows(fresh: Boolean = false): List<MusicRow> {
+    fun homeRows(fresh: Boolean = false): List<MusicRow> = com.prismtv.core.diag.Busy.run("music: listen now") { homeRowsNow(fresh) }
+
+    private fun homeRowsNow(fresh: Boolean): List<MusicRow> {
         val out = ArrayList<MusicRow>()
         library.recentRow().takeIf { it.isNotEmpty() }?.let { out += MusicRow("Recently Played", it) }
         val srcs = sources()

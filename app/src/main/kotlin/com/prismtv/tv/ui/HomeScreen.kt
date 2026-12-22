@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -188,6 +189,7 @@ fun HomeScreen(
     // the hub on show is loaded (again after a new key)
     LaunchedEffect(model.shownHub, model.epoch) {
         if (model.loaded == null) runCatching { model.load(model.shownHub) }
+        else runCatching { model.refreshIfStale(model.shownHub) }
     }
     // the other hubs' Spotlights got ready while the focus is above the rows: their titles, and the picture and logo
     // of the title each would open on, so a change of hub shows its Spotlight at once (the add-on's spotwarm, 0.99.116)
@@ -432,11 +434,15 @@ private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean) {
             // a row that comes into the stack (at the foot as the rows rise, or a new hub's) fades in where it stands
             val come = remember { Animatable(0f) }
             LaunchedEffect(Unit) { come.animateTo(1f, tween(240)) }
-            val seen = kept * come.value
-            if (seen > 0.01f) {
+            // the slide and the fade are read where the row is placed and drawn, never while it is composed: a row in
+            // motion is not built again every frame (his "a bit laggy", 22 Dec 2026), only when it shows or goes
+            val showing by remember { derivedStateOf { kept * come.value > 0.01f } }
+            if (showing) {
                 HomeRow(
                     row, model.cardAt(r), model.firstAt(r), lit = lit,
-                    modifier = Modifier.offset { IntOffset(0, shownY.roundToPx()) }.then(if (seen < 1f) Modifier.alpha(seen) else Modifier),
+                    modifier = Modifier
+                        .offset { IntOffset(0, shownY.roundToPx()) }
+                        .graphicsLayer { alpha = (kept * come.value).coerceIn(0f, 1f) },
                     captions = lit, titles = model.cardTitles,
                 )
             }

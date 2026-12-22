@@ -942,7 +942,7 @@ class AppGraph(
         val b = browse ?: return emptyList()
         if (tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return emptyList()
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.prismtv.core.sync.Upcoming(watchData, b, watchlist = { runCatching { writes.readWatchlist() }.getOrNull() ?: watchlistKeys }).gather()
+            com.prismtv.core.diag.Busy.run("upcoming") { com.prismtv.core.sync.Upcoming(watchData, b, watchlist = { runCatching { writes.readWatchlist() }.getOrNull() ?: watchlistKeys }).gather() }
         }
     }
 
@@ -1225,7 +1225,7 @@ class AppGraph(
     private suspend fun viewingStats(): com.prismtv.core.sync.ViewingStats? {
         if (sampleStats) return com.prismtv.core.sync.SampleStats.stats()
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.prismtv.core.sync.Stats.compute(watchData.watched(), watchData.source.orEmpty(), details = { kind, ids -> statsDetails(kind, ids) })
+            com.prismtv.core.diag.Busy.run("stats") { com.prismtv.core.sync.Stats.compute(watchData.watched(), watchData.source.orEmpty(), details = { kind, ids -> statsDetails(kind, ids) }) }
         }
     }
 
@@ -2997,7 +2997,7 @@ class AppGraph(
         background {
             try {
                 val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { Alerts.pick(rows.nextUp(Alerts.ASK, includeUpcoming = true), java.time.LocalDate.now()) }.getOrNull()
+                    runCatching { com.prismtv.core.diag.Busy.run("alerts") { Alerts.pick(rows.nextUp(Alerts.ASK, includeUpcoming = true), java.time.LocalDate.now()) } }.getOrNull()
                 }
                 if (alertsFor != source) return@background
                 if (found != null) {

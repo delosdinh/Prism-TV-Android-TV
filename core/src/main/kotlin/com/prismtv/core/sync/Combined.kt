@@ -1,5 +1,6 @@
 package com.prismtv.core.sync
 
+import com.prismtv.core.diag.Busy
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -142,7 +143,7 @@ class Combined(sources: List<SyncSource>, private val log: (String) -> Unit = {}
         if (sources.isEmpty()) return emptyList()
         val pool = Executors.newFixedThreadPool(sources.size)
         try {
-            val jobs = sources.map { s -> s to pool.submit<T> { call(s) } }
+            val jobs = sources.map { s -> s to pool.submit<T> { Busy.run("history: ${s.name} $what") { call(s) } } }
             val out = jobs.mapNotNull { (s, job) ->
                 try {
                     job.get(10, TimeUnit.MINUTES)
