@@ -252,7 +252,7 @@ box-shadow:0 20px 50px rgba(0,0,0,.5)}
 .tabbar{z-index:10}.tabbar button{padding:6px 11px}
 .npage{z-index:18}
 #pages{display:none}body.page #pages{display:block}body.page #main{display:none}
-#pages>div{display:none}#pages>div:last-child{display:block}
+/* which of #pages is on show: Motion, below */
 #moreSeg{display:none}
 #hubs button,#moreSeg button{padding:7px 11px}
 header{padding-left:12px;padding-right:12px}header h1{margin-left:8px}
@@ -298,20 +298,69 @@ box-shadow:0 18px 44px rgba(0,0,0,.5)}
 .round.loved{color:#ff375f}
 .uphint{color:var(--dim);font-size:12px;margin:0 0 8px}
 .uplist{margin:0 -10px}
+/* Up Next's swipe (22 Dec 2026, his "the swipe on the Up Next music a bit more polished"): as an iPhone's Mail. The
+   song follows the finger and the colour opens in the gap behind it; past the mark the icon pops and jumps to the
+   song's edge, and further still the song stretches less. Let go past the mark, or flick: Remove sends the song off
+   the side and the list closes up; Love springs it back with a heart. Short of the mark it springs back. */
 .uprow{position:relative;overflow:hidden;border-radius:12px;touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.uprow:before,.uprow:after{position:absolute;top:0;bottom:0;display:flex;align-items:center;font:600 13px -apple-system,system-ui,sans-serif;
-padding:0 18px;opacity:0;transition:opacity .1s}
-.uprow:before{content:"\2665  Love";left:0;right:40%;background:linear-gradient(90deg,#ff375f,rgba(255,55,95,0));color:#fff}
-.uprow:after{content:"Remove";right:0;left:40%;justify-content:flex-end;background:linear-gradient(270deg,#ff453a,rgba(255,69,58,0));color:#fff}
-.uprow.liking:before,.uprow.removing:after{opacity:1}
-.uprow .song{position:relative;z-index:1;background:rgba(7,9,14,.001);transition:transform .2s}
-.uprow.drag .song{transition:none}
-.uprow.gone{max-height:0!important;transition:max-height .25s,opacity .25s;opacity:0}
+.uprow .act{position:absolute;top:0;bottom:0;width:0;display:flex;align-items:center;overflow:hidden;border-radius:12px;
+color:#fff;pointer-events:none}
+.uprow .act.love{left:0;justify-content:flex-start;background:linear-gradient(90deg,#ff2d55,#ff375f)}
+.uprow .act.drop{right:0;justify-content:flex-end;background:linear-gradient(270deg,#ff3b30,#ff453a)}
+.uprow .act .in{flex:0 0 auto;width:76px;display:flex;flex-direction:column;align-items:center;gap:3px;
+font:600 11px -apple-system,system-ui,sans-serif;white-space:nowrap;transform:translateX(var(--follow,0px));transition:transform .3s var(--ease)}
+.uprow .act .ico{width:24px;height:24px;transform:scale(calc(.5 + .5 * var(--k,0)));opacity:calc(var(--k,0) * 1.4 - .2)}
+.uprow .act .ico svg{width:100%;height:100%;fill:currentColor}
+.uprow .act .in small{font:inherit;opacity:calc(var(--k,0) * 2 - 1)}
+.uprow .act.armed .ico{animation:armPop .34s var(--ease)}
+@keyframes armPop{40%{transform:scale(1.3)}}
+.uprow .song{position:relative;z-index:1;background:rgba(7,9,14,.001)}
+.uprow.settle .song{transition:transform .55s cubic-bezier(.34,1.3,.64,1)}
+.uprow.settle .act{transition:width .55s cubic-bezier(.34,1.3,.64,1)}
+.uprow.going .song{transition:transform .22s cubic-bezier(.4,0,1,1)}
+.uprow.going .act{transition:width .22s cubic-bezier(.4,0,1,1)}
+.uprow.gone{height:0!important;opacity:0;transition:height .28s var(--ease),opacity .2s ease-out}
+.song .heart.pop{display:inline-block;animation:heartPop .55s cubic-bezier(.34,1.56,.64,1)}
+.song .heart.unpop{display:inline-block;animation:heartPop .3s ease-in reverse both}
+@keyframes heartPop{from{transform:scale(0);opacity:0}}
 .npage .np-up{margin-top:26px}
 .npage .np-up h3{font-size:18px;margin:0 0 2px}
 .toast{max-width:calc(100% - 40px);width:max-content;text-align:center}
 @media (max-width:380px){#musicSeg button{padding:7px 8px;font-size:13px}.tabbar{gap:2px}.tabbar button{padding:6px 6px}}
 .imp .field input[type=file]{font:15px -apple-system,system-ui,sans-serif;background:none;padding:6px 0}
+/* Motion (22 Dec 2026, his "make the transitions a bit more fluid"): as an iPhone. A page slides in from the right over
+   the one below, which drifts a little left and dims; Back slides it away again. Sheets and Now Playing rise from the
+   bottom and drop back (Now Playing also follows a finger pulling it down); a tab's page fades in. Nothing moves when
+   the phone asks for reduced motion. */
+:root{--ease:cubic-bezier(.32,.72,0,1)}
+body.moving #pages{display:block}
+#pages>div{display:none}#pages>div.cur,#pages>div.entering,#pages>div.leaving{display:block}
+#pages>div.entering,#pages>div.leaving{position:fixed;left:0;right:0;z-index:7;min-height:100vh;will-change:transform;
+background:radial-gradient(120% 60% at 50% 0%,#131826 0%,#07090e 62%),#07090e;box-shadow:-14px 0 40px rgba(0,0,0,.5)}
+#pages>div.entering{top:0;bottom:0;overflow:hidden;animation:pageIn .5s var(--ease)}
+#pages>div.leaving{animation:pageOut .42s var(--ease) forwards}
+@keyframes pageIn{from{transform:translateX(100%)}}
+@keyframes pageOut{to{transform:translateX(100%)}}
+.tabin{animation:tabIn .3s ease-out}
+@keyframes tabIn{from{opacity:0;transform:translateY(8px)}}
+.behind{animation:behind .5s var(--ease) forwards}
+.returning{animation:behind .42s var(--ease) reverse}
+@keyframes behind{to{transform:translateX(-26%);opacity:.5}}
+.sheet.open{animation:dimIn .3s ease-out}
+.sheet.open .panel{animation:sheetUp .46s var(--ease)}
+.sheet.closing{animation:dimIn .26s ease-in reverse forwards;pointer-events:none}
+.sheet.closing .panel{animation:sheetDown .26s cubic-bezier(.4,0,1,1) forwards}
+@keyframes dimIn{from{background-color:rgba(0,0,0,0)}}
+@keyframes sheetUp{from{transform:translateY(100%)}}
+@keyframes sheetDown{to{transform:translateY(100%)}}
+.npage{overscroll-behavior:contain}
+.npage.open{animation:sheetUp .52s var(--ease)}
+.npage.closing{pointer-events:none}
+.tabbar button,.seg button{transition:background-color .25s,color .25s}
+.tabbar button svg{transition:transform .25s var(--ease)}
+.tabbar button:active svg{transform:scale(.86)}
+@media (prefers-reduced-motion:reduce){#pages>div.entering,#pages>div.leaving,.behind,.returning,.tabin,.sheet.open,.sheet.open .panel,
+.sheet.closing,.sheet.closing .panel,.npage.open,.uprow .act .in,.uprow .act .ico,.song .heart{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -475,7 +524,7 @@ $('#tabbar').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const tab = b.dataset.tab === 'more' ? (MORE.includes(state.tab) ? state.tab : state.moreTab || 'rows') : b.dataset.tab;
   if (tab === state.tab) {      // as on an iPhone: the tab you are on takes you back to its top
-    if (pages.length) closePages(); else window.scrollTo({top: 0, behavior: 'smooth'});
+    if (pages.length) closePages(true); else window.scrollTo({top: 0, behavior: 'smooth'});
     return;
   }
   goTab(tab);
@@ -546,27 +595,65 @@ function drawSpot(items) {
 
 // -- a film's, a show's or a person's page, over the tab (Back, or the phone's own back swipe, goes to what was there)
 const pages = [];
-const BACK = `<button class="backbtn" onclick="history.back()" aria-label="Back">${ic(I.back)}</button>`;
+const BACK = `<button class="backbtn" onclick="goBack()" aria-label="Back">${ic(I.back)}</button>`;
+// Motion (22 Dec 2026): a page slides in over the one below (fixed while it moves, so the one below stays where it
+// was), then takes its place in the page's own scroll. Back slides it away. The phone's own back swipe in Safari
+// draws its own slide, so a Back that did not come from our button just takes the page away.
+const STILL = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : {matches: false};
+const ms = n => STILL.matches ? 0 : n;
+const sleep = n => new Promise(r => setTimeout(r, n));
+let moveDone = null, backTap = 0;
+function finishMove() { const f = moveDone; moveDone = null; if (f) f(); }
+function moving(n, fn) {      // fn runs once: after n ms, or at once when the next slide starts
+  let done = false;
+  const run = () => { if (done) return; done = true; if (moveDone === run) moveDone = null; fn(); };
+  moveDone = run;
+  setTimeout(run, ms(n));
+}
+function goBack() { backTap = Date.now(); history.back(); }
 function openTitle(it) { openPage({kind: 'title', it}); }
 function openPage(p) {
+  finishMove();
+  const was = pages[pages.length - 1], under = was ? [was.el] : [$('#main'), $('#head')];
   p.below = window.scrollY;
   p.el = document.createElement('div');
   p.el.innerHTML = BACK + '<div class="spin" style="margin-top:140px"></div>';
+  p.el.className = 'entering';
   $('#pages').appendChild(p.el);
   pages.push(p);
   history.pushState({prism: pages.length}, '');
-  document.body.classList.add('page');
-  window.scrollTo(0, 0);
+  document.body.classList.add('moving');
+  under.forEach(e => e.classList.add('behind'));
+  moving(500, () => {
+    under.forEach(e => e.classList.remove('behind'));
+    if (was) was.el.classList.remove('cur');
+    p.el.classList.remove('entering'); p.el.classList.add('cur');
+    document.body.classList.remove('moving'); document.body.classList.add('page');
+    window.scrollTo(0, 0);
+  });
   (p.draw ? p.draw(p) : p.kind === 'title' ? drawTitle(p) : drawPerson(p)).catch(err => { p.el.innerHTML = BACK + `<p class="empty" style="margin-top:100px">${esc(err.message)}</p>`; });
 }
-function popPage() {
+function popPage(slide) {
+  finishMove();
   const p = pages.pop(); if (!p) return;
-  p.el.remove();
-  document.body.classList.toggle('page', pages.length > 0);
+  const was = pages[pages.length - 1], under = was ? [was.el] : [$('#main'), $('#head')], y = window.scrollY;
+  if (was) was.el.classList.add('cur');
+  p.el.classList.remove('cur');
+  document.body.classList.toggle('page', !!was);
+  if (slide !== true || STILL.matches) { p.el.remove(); window.scrollTo(0, p.below); return; }
+  p.el.style.top = -y + 'px';      // stays just where it was on the screen while it slides away
+  p.el.classList.add('leaving');
+  document.body.classList.add('moving');
   window.scrollTo(0, p.below);
+  under.forEach(e => e.classList.add('returning'));
+  moving(420, () => { p.el.remove(); under.forEach(e => e.classList.remove('returning')); document.body.classList.remove('moving'); });
 }
-function closePages() { while (pages.length) popPage(); }
-window.addEventListener('popstate', popPage);
+// every page at once (a tab pressed): those under the top one go at once, the top one slides away if asked
+function closePages(slide) {
+  if (slide === true && pages.length > 1) { pages[pages.length - 1].below = pages[0].below; pages.splice(0, pages.length - 1).forEach(q => q.el.remove()); }
+  while (pages.length) popPage(slide);
+}
+window.addEventListener('popstate', () => popPage(Date.now() - backTap < 1500));
 
 async function drawTitle(p) {
   const it = p.it;
@@ -744,8 +831,56 @@ async function control(what, seconds) {
   // the TV takes a moment to start or pause: what it says next is surer than this answer
   if (what === 'toggle' || !n) setTimeout(nowPoll, 700); else setNow(n);
 }
-function openNow() { $('#npage').classList.add('open'); drawNowPage(); }
-function closeNow() { $('#npage').classList.remove('open'); dragging = false; clearTimeout(upTimer); }
+// Now Playing rises from the bottom; it drops back from wherever a finger left it (Motion, 22 Dec 2026)
+let npTimer = 0;
+function openNow() {
+  const np = $('#npage'); clearTimeout(npTimer);
+  np.classList.remove('closing'); np.style.transition = np.style.transform = np.style.animation = '';
+  np.classList.add('open'); drawNowPage(); np.scrollTop = 0;
+}
+function closeNow(quick) {
+  const np = $('#npage'); dragging = false; clearTimeout(upTimer);
+  if (!np.classList.contains('open') || np.classList.contains('closing')) return;
+  const n = ms(quick ? 240 : 320);
+  np.classList.add('closing');
+  np.style.animation = 'none';
+  np.style.transition = `transform ${n}ms cubic-bezier(.4,0,1,1)`;
+  np.style.transform = 'translateY(100%)';
+  npTimer = setTimeout(() => { np.classList.remove('open', 'closing'); np.style.transition = np.style.transform = np.style.animation = ''; }, n);
+}
+// pulled down from its top, it follows the finger: let go far enough down, or flick, and it closes
+(() => {
+  const np = $('#npage');
+  let y0 = null, x0 = 0, dy = 0, held = false, lastY = 0, lastT = 0, v = 0;
+  np.addEventListener('touchstart', e => {
+    y0 = null;
+    if (e.touches.length !== 1 || np.scrollTop > 0 || np.classList.contains('closing') || e.target.closest('input,.uprow')) return;
+    const t = e.touches[0]; y0 = lastY = t.clientY; x0 = t.clientX; dy = 0; v = 0; held = false; lastT = e.timeStamp;
+  }, {passive: true});
+  np.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    const t = e.touches[0], my = t.clientY - y0, mx = t.clientX - x0;
+    if (!held) {
+      if (Math.abs(mx) > 10 && Math.abs(mx) > Math.abs(my)) { y0 = null; return; }      // sideways: not a pull
+      if (my < -6) { y0 = null; return; }                                               // up: the page scrolls
+      if (my < 8) return;
+      held = true; np.style.animation = 'none'; np.style.transition = 'none';
+    }
+    e.preventDefault();
+    dy = Math.max(0, my);
+    const dt = Math.max(1, e.timeStamp - lastT);
+    v = .7 * ((t.clientY - lastY) / dt) + .3 * v; lastY = t.clientY; lastT = e.timeStamp;
+    np.style.transform = `translate3d(0,${dy}px,0)`;
+  }, {passive: false});
+  const end = () => {
+    if (y0 == null) return;
+    y0 = null; if (!held) return;
+    if (dy > Math.min(170, innerHeight * .22) || (v > .55 && dy > 30)) closeNow(true);
+    else { np.style.transition = `transform ${ms(420)}ms var(--ease)`; np.style.transform = ''; }
+  };
+  np.addEventListener('touchend', end);
+  np.addEventListener('touchcancel', end);
+})();
 function drawNowPage() {
   const n = now, music = n.kind === 'music', seek = !n.live && n.duration > 0;
   $('#npage').innerHTML = `<div class="blur" style="background-image:url('${esc(n.art)}')"></div>
@@ -796,11 +931,12 @@ const MI = {
   dots: 'M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
   heart: 'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z',
   shuffle: 'M17 4l4 4-4 4V9h-2.3l-7.2 8H3v-2h3.6l7.2-8H17zM3 7h4.5l2.2 2.4-1.4 1.5L6.6 9H3zm11.7 8H17v-3l4 4-4 4v-3h-3.2l-2.4-2.7 1.4-1.5z',
+  bin: 'M9 3h6l1 1.5h4v2H4v-2h4zM6 8h12l-.9 11.2A2 2 0 0 1 15.1 21H8.9a2 2 0 0 1-2-1.8zm3.2 2.5.4 7.5h1.6l-.3-7.5zm4 0-.3 7.5h1.6l.4-7.5z',
 };
 const M = {};      // the music cards on show, by list: what a tap plays or opens
 $('#musicSeg').onclick = e => {
   const b = e.target.closest('[data-mtab]'); if (!b || b.dataset.mtab === state.musicTab) return;
-  state.musicTab = b.dataset.mtab; state.mq = ''; closePages(); markTab(); renderMusic();
+  state.musicTab = b.dataset.mtab; state.mq = ''; closePages(); markTab(); fadeIn($('#main')); renderMusic();
 };
 const mLine = m => m.kind === 'artist' ? 'Artist' : m.kind === 'genre' ? 'Genre' : m.kind === 'mood' ? 'Mood' : (m.line || m.artist || '');
 const mGlyph = m => ic(m.kind === 'artist' ? MI.person : MI.note);
@@ -1003,60 +1139,112 @@ async function loadUp() {
   drawUp(q);
   upTimer = setTimeout(loadUp, 5000);
 }
-function drawUp(q) {
+function drawUp(q, force) {
   const box = $('#npUp'); if (!box) return;
+  // a swipe, or the slide after one, is under way: the next look (5 s) draws what the TV says
+  if (!force && (M.swiping || Date.now() < (M.upHold || 0))) return;
   const love = $('#npage [data-np="love"]'); if (love && q.now) { love.classList.toggle('loved', !!q.now.liked); love.dataset.key = q.now.key; M.npNow = q.now; }
   const sig = JSON.stringify(q.up.map(t => [t.key, !!t.liked]));
   if (sig === upSig && box.childElementCount) return;
   upSig = sig;
   M.up = q.up;
   box.innerHTML = q.up.length ? `<h3>Up Next</h3><p class="uphint">Swipe right to love a song, left to take it out. Tap to play it now.</p>
-    <div class="uplist">${q.up.map((t, n) => `<div class="uprow" data-un="${n}"><div class="song">
+    <div class="uplist">${q.up.map((t, n) => `<div class="uprow" data-un="${n}">
+      <div class="act love"><span class="in"><span class="ico">${t.liked ? UNLOVE : ic(MI.heart)}</span><small>${t.liked ? 'Unlove' : 'Love'}</small></span></div>
+      <div class="act drop"><span class="in"><span class="ico">${ic(MI.bin)}</span><small>Remove</small></span></div>
+      <div class="song">
       <span class="art" style="background-image:url('${esc(t.art)}')"></span>
       <span class="grow"><b>${esc(t.title)}</b><small>${esc(t.artist)}</small></span>
       ${t.liked ? `<span class="heart">${'\u2665'}</span>` : ''}</div></div>`).join('')}</div>${q.more ? `<p class="note">and ${q.more} more</p>` : ''}`
     : '<h3>Up Next</h3><p class="uphint">Nothing next. Songs like this one follow when Autoplay is on.</p>';
   box.querySelectorAll('.uprow').forEach(wireSwipe);
 }
-async function upDo(what, n) {
+const UNLOVE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MI.heart}" opacity=".55"/><path d="M3.4 2 22 20.6 20.6 22 2 3.4z"/></svg>`;
+// hold: how long the slide on the phone takes; the list is drawn again from the TV's answer only after it
+async function upDo(what, n, hold) {
   const t = (M.up || [])[n]; if (!t) return;
-  try { const q = await api('music/queue', {do: what, i: n, key: t.key}); upSig = ''; drawUp(q); } catch (err) { toast(err.message); }
+  hold = hold || 0;
+  M.upHold = Date.now() + hold;
+  try {
+    const [q] = await Promise.all([api('music/queue', {do: what, i: n, key: t.key}), sleep(hold)]);
+    upSig = ''; drawUp(q, true);
+  } catch (err) { toast(err.message); upSig = ''; M.upHold = 0; loadUp(); return; }
   if (what === 'jump') setTimeout(nowPoll, 600);
   if (what === 'like') toast(t.liked ? 'Removed from Loved' : 'Loved');
 }
 function wireSwipe(row) {
-  const song = row.querySelector('.song'), n = +row.dataset.un;
-  let x0 = null, y0 = 0, dx = 0, sliding = false, id = 0;
-  const reset = () => { row.classList.remove('drag', 'liking', 'removing'); song.style.transform = ''; x0 = null; sliding = false; };
-  row.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; dx = 0; sliding = false; id = e.pointerId; });
+  const song = row.querySelector('.song'), love = row.querySelector('.act.love'), drop = row.querySelector('.act.drop'), n = +row.dataset.un;
+  let x0 = null, y0 = 0, dx = 0, sliding = false, id = 0, w = 0, mark = 0, lastX = 0, lastT = 0, v = 0;
+  // the finger's way, stretching less once well past the mark (as a rubber band)
+  const pull = d => { const a = Math.abs(d), far = w * .5; return Math.sign(d) * (a < far ? a : far + (a - far) * .3); };
+  const paint = x => {
+    song.style.transform = `translate3d(${x}px,0,0)`;
+    const act = x >= 0 ? love : drop, other = x >= 0 ? drop : love, gap = Math.abs(x), on = gap >= mark;
+    act.style.width = gap + 'px'; other.style.width = '0px';
+    act.style.setProperty('--k', Math.min(1, gap / mark).toFixed(3));
+    // past the mark the icon jumps from the outer edge to the song's edge, and follows it
+    act.style.setProperty('--follow', (on ? (x >= 0 ? 1 : -1) * Math.max(0, gap - 76) : 0) + 'px');
+    act.classList.toggle('armed', on); other.classList.remove('armed');
+  };
+  const clear = () => { [love, drop].forEach(a => { a.style.width = '0px'; a.classList.remove('armed'); a.style.setProperty('--follow', '0px'); }); };
+  const settle = () => {      // springs back to where it lay
+    row.classList.add('settle'); song.style.transform = ''; clear();
+    setTimeout(() => row.classList.remove('settle'), ms(560));
+  };
+  row.addEventListener('pointerdown', e => {
+    if (M.swiping) return;
+    x0 = lastX = e.clientX; y0 = e.clientY; dx = 0; v = 0; sliding = false; id = e.pointerId; lastT = e.timeStamp;
+  });
   row.addEventListener('pointermove', e => {
     if (x0 == null) return;
     const mx = e.clientX - x0, my = e.clientY - y0;
     if (!sliding) {
-      if (Math.abs(my) > 12 && Math.abs(my) > Math.abs(mx)) { x0 = null; return; }      // a scroll, not a swipe
-      if (Math.abs(mx) < 12) return;
-      sliding = true; row.classList.add('drag'); try { row.setPointerCapture(id); } catch (err) {}
+      if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) { x0 = null; return; }      // a scroll, not a swipe
+      if (Math.abs(mx) < 10) return;
+      sliding = true; M.swiping = true; w = row.offsetWidth; mark = Math.min(110, w * .3);
+      row.classList.remove('settle', 'going'); try { row.setPointerCapture(id); } catch (err) {}
+      x0 += Math.sign(mx) * 10;      // no jump when the swipe takes over
     }
-    dx = mx; song.style.transform = `translateX(${dx}px)`;
-    row.classList.toggle('liking', dx > 30); row.classList.toggle('removing', dx < -30);
+    const dt = Math.max(1, e.timeStamp - lastT);
+    v = .7 * ((e.clientX - lastX) / dt) + .3 * v; lastX = e.clientX; lastT = e.timeStamp;
+    dx = pull(e.clientX - x0); paint(dx);
   });
-  const end = () => {
+  const end = e => {
     if (x0 == null) return;
-    const was = sliding, moved = dx;
-    reset();
-    if (!was) { upDo('jump', n); return; }
-    if (moved > 90) upDo('like', n);
-    else if (moved < -90) { row.style.maxHeight = row.offsetHeight + 'px'; requestAnimationFrame(() => row.classList.add('gone')); setTimeout(() => upDo('remove', n), 220); }
+    const was = sliding, x = dx;
+    x0 = null; sliding = false; M.swiping = false;
+    if (!was) { if (e && e.type === 'pointerup') upDo('jump', n); return; }
+    const flick = Math.abs(v) > .5 && Math.sign(v) === Math.sign(x) && Math.abs(x) > 30;
+    if (x < 0 && (-x >= mark || flick)) {
+      // Remove: off the side, then the list closes up over it
+      row.classList.add('going'); song.style.transform = `translate3d(${-w * 1.08}px,0,0)`;
+      drop.style.width = w + 'px'; drop.style.setProperty('--k', '1');
+      setTimeout(() => { row.style.height = row.offsetHeight + 'px'; void row.offsetHeight; row.classList.add('gone'); }, ms(200));
+      upDo('remove', n, ms(500));
+    } else if (x > 0 && (x >= mark || flick)) {
+      // Love: springs back, and the heart pops in (or out) at its end
+      settle();
+      const t = (M.up || [])[n], had = song.querySelector('.heart');
+      if (t && t.liked && had) { had.classList.add('unpop'); }
+      else if (t && !t.liked && !had) song.insertAdjacentHTML('beforeend', `<span class="heart pop">${'\u2665'}</span>`);
+      upDo('like', n, ms(600));
+    } else settle();
   };
   row.addEventListener('pointerup', end);
-  row.addEventListener('pointercancel', reset);
+  row.addEventListener('pointercancel', end);
 }
 
+// a tab's page fades in; when it waited for the TV, its answer fades in too (Motion, 22 Dec 2026)
+function fadeIn(el) {
+  el.classList.remove('tabin'); void el.offsetWidth; el.classList.add('tabin');
+  clearTimeout(el.fadeTimer); el.fadeTimer = setTimeout(() => el.classList.remove('tabin'), ms(340));      // or it would fade again after a page
+}
 async function render() {
   $('#title').textContent = NAMES[state.tab];
   document.body.classList.toggle('home', state.tab === 'home');
   markTab();
   window.scrollTo(0, 0);
+  const t0 = Date.now(); fadeIn($('#main'));
   try {
     if (state.tab === 'home') await renderHome();
     else if (state.tab === 'search') renderSearch();
@@ -1067,6 +1255,7 @@ async function render() {
     else if (state.tab === 'settings') await renderSettings();
     else await renderStats();
   } catch (err) { $('#main').innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
+  if (Date.now() - t0 > 150) fadeIn($('#main'));
 }
 
 function tiles(key, items, poster) {
@@ -1148,7 +1337,7 @@ function playUrl(it) {
 }
 function openSheet(title, html) {
   $('#sheetTitle').textContent = title; $('#sheetSearch').style.display = 'none';
-  $('#sheetBody').innerHTML = html; $('#sheet').classList.add('open');
+  $('#sheetBody').innerHTML = html; showSheet();
   $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 }
 function titleSheet(it) {
@@ -1255,12 +1444,12 @@ function chooseRowAction(r) {
       <div class="grow name" style="color:${op === 'remove' ? 'var(--red)' : 'var(--blue)'}">${label}</div></div>`).join('') + '</div>';
     $('#sheetBody').onclick = e => { const it = e.target.closest('[data-act]'); if (!it) return; closeSheet(); done(it.dataset.act); };
     $('#sheet').onclick = e => { if (e.target.id === 'sheet') { closeSheet(); done(null); } };
-    $('#sheet').classList.add('open');
+    showSheet();
   });
 }
 async function openAdd() {
   $('#sheetTitle').textContent = 'Add a Row'; $('#sheetSearch').style.display = ''; $('#sheetSearch').value = '';
-  $('#sheetBody').innerHTML = '<div class="spin"></div>'; $('#sheet').classList.add('open');
+  $('#sheetBody').innerHTML = '<div class="spin"></div>'; showSheet();
   $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
   state.addable = (await api('addable?hub=' + state.hub)).choices;
   state.addSource = null;
@@ -1341,7 +1530,14 @@ function copyText(text) {
   if (!ok && navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text); ok = true; }
   return ok;
 }
-function closeSheet() { $('#sheet').classList.remove('open'); }
+// sheets rise from the bottom and drop back (Motion, 22 Dec 2026); a sheet opened while one drops rises again
+let sheetTimer = 0;
+function showSheet() { clearTimeout(sheetTimer); const s = $('#sheet'); s.classList.remove('closing'); s.classList.add('open'); }
+function closeSheet() {
+  const s = $('#sheet'); if (!s.classList.contains('open') || s.classList.contains('closing')) return;
+  s.classList.add('closing');
+  sheetTimer = setTimeout(() => s.classList.remove('open', 'closing'), ms(260));
+}
 
 // -- Make Your Own row -------------------------------------------------------
 async function builderSheet() {
