@@ -208,6 +208,9 @@ interface Platform : ControlCentreModel.Asks {
     /** Where your own font files are kept (the app's own folder on the box); null where there is none (tests). */
     val fontsDir: java.io.File? get() = null
 
+    /** Where Watch here keeps a film's pieces while the phone plays it (the app's cache folder); null keeps them in memory. */
+    val watchDir: java.io.File? get() = null
+
     /**
      * Draw in [drawWith] from now on (OwnFonts.INTER, SYSTEM or OWN: the files in [fontsDir]); [stamp] changes when
      * those files do.
@@ -1326,6 +1329,8 @@ class AppGraph(
 
         override fun homeFeed(hub: String) = home.keptFeed(hub)
 
+        override val watchHere: com.prismtv.core.watch.WatchHere get() = this@AppGraph.watchHere
+
         override fun watched() = watchData.watched()
 
         override suspend fun stats() = viewingStats()
@@ -1490,12 +1495,19 @@ class AppGraph(
         }
     }
 
+    /** Watch here (Prism TV on the phone, stage 3): films from the sources played on the phone. */
+    internal val watchHere: com.prismtv.core.watch.WatchHere by lazy {
+        com.prismtv.core.watch.WatchHere(platform.watchDir, clockMs, log = { platform.logLine(it) })
+    }
+
     internal val phoneApi: com.prismtv.tv.phone.PhoneApi = com.prismtv.tv.phone.PhoneApi(phoneTv, platform.main, clockMs)
 
     private val phoneHost: com.prismtv.tv.phone.PhoneHost = com.prismtv.tv.phone.PhoneHost(
         store,
         homeAddress = { platform.homeAddress() },
         api = phoneApi,
+        watch = { path, range -> watchHere.answer(path, range) },
+        keepRunning = { watchHere.watching },
         changed = {
             background {
                 // the code page first: whoever waits on the switch finds the page with the address on it

@@ -352,6 +352,16 @@ background:radial-gradient(120% 60% at 50% 0%,#131826 0%,#07090e 62%),#07090e;bo
 .sheet.closing .panel{animation:sheetDown .26s cubic-bezier(.4,0,1,1) forwards}
 @keyframes dimIn{from{background-color:rgba(0,0,0,0)}}
 @keyframes sheetUp{from{transform:translateY(100%)}}
+/* Watch here: the film on the phone, over everything but a toast */
+.player{position:fixed;inset:0;z-index:28;background:#000;display:none;flex-direction:column;
+padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.player.open{display:flex;animation:sheetUp .5s var(--ease)}
+.pl-top{display:flex;align-items:center;gap:12px;padding:10px 16px;color:#fff}
+.pl-top .grow{min-width:0;flex:1}.pl-top b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-top small{display:block;color:rgba(255,255,255,.6);font-size:13px;margin-top:1px}
+.pl-done{border:0;background:rgba(255,255,255,.16);color:#fff;font:600 15px -apple-system,system-ui,sans-serif;padding:8px 16px;border-radius:999px}
+.player video{flex:1;width:100%;min-height:0;background:#000;object-fit:contain}
+.pl-note{color:rgba(255,255,255,.65);font-size:13px;text-align:center;padding:12px 24px;margin:0;min-height:18px}
 @keyframes sheetDown{to{transform:translateY(100%)}}
 .npage{overscroll-behavior:contain}
 .npage.open{animation:sheetUp .52s var(--ease)}
@@ -371,6 +381,8 @@ background:radial-gradient(120% 60% at 50% 0%,#131826 0%,#07090e 62%),#07090e;bo
 <!-- what the TV plays: the bar over the tabs and its Now Playing page -->
 <div class="nowbar" id="nowbar"></div>
 <div class="npage" id="npage"></div>
+<!-- Watch here: a film played on this phone -->
+<div class="player" id="player"></div>
 <nav class="tabbar" id="tabbar">
 <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v9h5v-6h4v6h5v-9h3z"/></svg>Home</button>
 <button data-tab="search"><svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.1 5.1-1.4 1.4-5.1-5.1A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></svg>Search</button>
@@ -501,6 +513,7 @@ const I = {
   menu: 'M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z',
   tv: 'M4 5h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v9h16V7zm4 13h8v1.6H8z',
   list: 'M4 5h2.5v2.5H4zm4.5 0H20v2.5H8.5zM4 10.8h2.5v2.5H4zm4.5 0H20v2.5H8.5zM4 16.5h2.5V19H4zm4.5 0H20V19H8.5z',
+  phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2.2v13.6h8V4.2zm3 15h2v1.4h-2z',
   plus: 'M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z',
   minus: 'M5 11h14v2H5z',
   mute: 'M4 9h3.5L12 5v14l-4.5-4H4zm11.3.3 1.4-1.4 2.3 2.3 2.3-2.3 1.4 1.4-2.3 2.3 2.3 2.3-1.4 1.4-2.3-2.3-2.3 2.3-1.4-1.4 2.3-2.3z',
@@ -666,6 +679,7 @@ async function drawTitle(p) {
         ${d.plot ? `<p class="plot">${esc(d.plot)}</p>` : ''}
         <div class="acts"><button class="pill white" data-tp="play">${ic(I.play)}${esc(d.play)}</button>
           <button class="round" data-tp="sources" aria-label="Choose a source">${ic(I.list)}</button>
+          <button class="round" data-tp="here" aria-label="Watch on this phone">${ic(I.phone)}</button>
           <button class="round" data-tp="open" aria-label="Open on the TV">${ic(I.tv)}</button></div>
         ${d.percent > 0 ? `<div class="resume"><i style="width:${Math.min(100, d.percent)}%"></i></div>` : ''}
       </div></section>
@@ -696,7 +710,8 @@ async function drawTitle(p) {
       if (b.dataset.tp === 'play') playOnTv(d.play_url);
       else if (b.dataset.tp === 'open') playOnTv(d.open, 'Opening on your TV');
       else sourcesSheet(d.kind === 'movie' ? {kind: 'movie', tmdb: d.tmdb, resume: d.percent > 0}
-        : {kind: 'episode', tmdb: d.tmdb, season: d.aim ? d.aim.season : first || 1, episode: d.aim ? d.aim.episode : 1, resume: d.percent > 0});
+        : {kind: 'episode', tmdb: d.tmdb, season: d.aim ? d.aim.season : first || 1, episode: d.aim ? d.aim.episode : 1, resume: d.percent > 0},
+        b.dataset.tp === 'here');
       return;
     }
     const s = e.target.closest('[data-season]'); if (s) { loadSeason(+s.dataset.season); return; }
@@ -1346,12 +1361,14 @@ function titleSheet(it) {
     <p class="note" style="margin:10px 4px 0">${sub}</p></div>
     <button class="btn" id="tsPlay">${it.resume ? 'Resume on TV' : 'Play on TV'}</button>
     <button class="btn grey" id="tsChoose">Choose a Source</button>
+    <button class="btn grey" id="tsHere">Watch on This Phone</button>
     <button class="btn grey" id="tsOpen">Open on TV</button>`);
+  $('#tsHere').onclick = () => sourcesSheet(it, true);
   $('#tsPlay').onclick = async () => { await api('play', {url: playUrl(it)}); closeSheet(); toast('Starting on your TV'); };
   $('#tsOpen').onclick = async () => { await api('play', {url: it.url}); closeSheet(); toast('Opening on your TV'); };
   $('#tsChoose').onclick = () => sourcesSheet(it);
 }
-async function sourcesSheet(it) {
+async function sourcesSheet(it, here) {
   openSheet('Sources', '<div class="spin"></div><p class="note" style="text-align:center">Searching your add-ons…</p>');
   const q = new URLSearchParams({kind: it.kind, tmdb: it.tmdb, season: it.season || '', episode: it.episode || ''});
   let data;
@@ -1359,22 +1376,72 @@ async function sourcesSheet(it) {
   if (data.error) { $('#sheetBody').innerHTML = `<p class="empty">${esc(data.error)}</p>`; return; }
   if (!data.sources.length) { $('#sheetBody').innerHTML = '<p class="empty">No sources found.</p>'; return; }
   $('#sheetTitle').textContent = data.title;
+  drawSources(it, data, here ? 'here' : 'tv');
+}
+// the source list: tapped, a source plays on the TV, or on this phone (Watch here)
+function drawSources(it, data, where) {
   const colour = {'4K': '#f5a524', '1080p': '#4b8df2', '720p': '#34c759'};
-  $('#sheetBody').innerHTML = `<p class="note" style="margin:0 32px 10px">${esc(data.subtitle)} · ${data.sources.length} sources · best first</p>
+  const tv = where === 'tv';
+  $('#sheetBody').innerHTML = `<div class="seg" id="srcWhere" style="margin:0 16px 10px">
+      <button data-where="tv" class="${tv ? 'on' : ''}">On the TV</button><button data-where="here" class="${tv ? '' : 'on'}">On This Phone</button></div>
+    <p class="note" style="margin:0 32px 10px">${tv ? `${esc(data.subtitle)} · ${data.sources.length} sources · best first`
+      : 'Plays on this phone. The box readies MKV files as you watch; DTS and TrueHD sound can’t play on an iPhone.'}</p>
     <div class="list">${data.sources.map(src => `<div class="item" data-src="${src.id}" style="align-items:flex-start">
       <span class="qual" style="background:${colour[src.quality] || '#8e8e93'}">${esc(src.quality || '?')}</span>
       <div class="grow"><div class="name" style="white-space:normal">${esc(src.size)}${src.status ? ' <span class="sub">· ' + esc(src.status) + '</span>' : ''}</div>
       <div class="chips">${src.second ? `<span class="chip" style="background:#0a84ff">${esc(data.second.slice(0, 3).toUpperCase())}</span>` : ''}${src.tags.map(t => `<span class="chip ${t.dark ? 'dark' : ''}" style="background:${t.bg}">${esc(t.label)}</span>`).join('')}</div>
       <div class="sub" style="margin-top:4px;word-break:break-all">${esc(src.release)}</div>
-      ${src.second ? `<button class="ic" style="width:auto;padding:0 12px;margin-top:8px;border-radius:999px;color:var(--blue)" data-lang="${src.id}">Play in ${esc(data.second)}</button>` : ''}
+      ${src.second && tv ? `<button class="ic" style="width:auto;padding:0 12px;margin-top:8px;border-radius:999px;color:var(--blue)" data-lang="${src.id}">Play in ${esc(data.second)}</button>` : ''}
       </div></div>`).join('')}</div>`;
   $('#sheetBody').onclick = async e => {
+    const w = e.target.closest('[data-where]');
+    if (w) { if (w.dataset.where !== where) drawSources(it, data, w.dataset.where); return; }
     const lang = e.target.closest('[data-lang]');
     const row = e.target.closest('[data-src]'); if (!row) return;
+    if (!tv) { watchHere(it, data, row.dataset.src); return; }
     const res = await api('play_source', {id: lang ? lang.dataset.lang : row.dataset.src, resume: it.resume,
                                           lang: lang ? data.second_code : ''});
     closeSheet(); toast(res.ok ? 'Starting on your TV' : 'That source has gone; search again');
   };
+}
+
+// -- Watch here -----------------------------------------------------------
+async function watchHere(it, data, id) {
+  $('#sheetBody').onclick = null;
+  $('#sheetBody').innerHTML = '<div class="spin"></div><p class="note" style="text-align:center">Getting it ready on the box…</p>';
+  let res;
+  try { res = await api('watch', {id}); } catch (err) { res = {error: err.message}; }
+  if (!res.ok) {
+    $('#sheetBody').innerHTML = `<p class="empty">${esc(res.error || 'That source can’t play on the phone.')}</p>
+      <button class="btn grey" id="srcBack">Choose Another Source</button>`;
+    $('#srcBack').onclick = () => drawSources(it, data, 'here');
+    return;
+  }
+  closeSheet();
+  openPlayer(res, () => sourcesSheet(it, true));
+}
+function openPlayer(res, another) {
+  const p = $('#player');
+  const left = (res.left || []).length ? `${res.left.join(' and ')} sound left out: an iPhone can’t play it.` : '';
+  p.innerHTML = `<div class="pl-top"><div class="grow"><b>${esc(res.title || '')}</b><small>${esc(res.subtitle || '')}</small></div>
+    <button class="pl-done" id="plDone">Done</button></div>
+    <video id="plVideo" playsinline controls preload="auto" ${res.poster ? `poster="${esc(res.poster)}"` : ''}></video>
+    <p class="pl-note" id="plNote">${esc(left)}</p>`;
+  const v = $('#plVideo');
+  v.src = res.url;
+  p.classList.add('open');
+  v.play().catch(() => {});
+  v.onerror = () => {
+    $('#plNote').innerHTML = 'This source didn’t play on the phone. <a href="#" id="plOther" style="color:var(--blue)">Try another</a>';
+    $('#plOther').onclick = e => { e.preventDefault(); closePlayer(); another(); };
+  };
+  $('#plDone').onclick = closePlayer;
+}
+function closePlayer() {
+  const p = $('#player'), v = $('#plVideo');
+  // stopping the video stops the box fetching the film's pieces
+  if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+  p.classList.remove('open'); p.innerHTML = '';
 }
 
 

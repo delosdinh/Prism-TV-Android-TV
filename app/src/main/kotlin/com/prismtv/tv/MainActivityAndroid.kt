@@ -728,6 +728,7 @@ class MainActivity : ComponentActivity() {
 
         /** Your own font files: the app's own folder, which nothing else reads and no backup copies. */
         override val fontsDir: java.io.File get() = java.io.File(filesDir, "fonts")
+        override val watchDir: java.io.File get() = java.io.File(cacheDir, "watch")
 
         override fun useFont(drawWith: String, stamp: Int) = com.prismtv.tv.looks.AppFont.use(drawWith, fontsDir)
 

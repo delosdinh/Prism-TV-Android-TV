@@ -58,6 +58,9 @@ interface PhoneTv {
     /** A hub's rows as the TV's Home has them loaded, or null (then the phone loads them itself). */
     fun homeFeed(hub: String): com.prismtv.core.browse.HubFeed? = null
 
+    /** Watch here: a source's film opened for the phone's own player; null where there is none (tests). */
+    val watchHere: com.prismtv.core.watch.WatchHere? get() = null
+
     /** The watch history as kept (no network): the show sheets' ticks. */
     fun watched(): Watched
 
@@ -200,6 +203,7 @@ class PhoneApi(
             "api/hub" -> ok(hubOn(b))
             "api/play" -> ok(play(b))
             "api/play_source" -> ok(playSource(b))
+            "api/watch" -> ok(watchHere(b))
             "api/channel" -> ok(channel(b))
             "api/remote" -> ok(remote(b))
             "api/volume" -> ok(obj("ok" to onMain { tv.volume(b["step"].str.toIntOrNull() ?: 0) }))
@@ -478,6 +482,34 @@ class PhoneApi(
         val at = b["id"].str.toIntOrNull()?.takeIf { it in p.list.indices } ?: return obj("ok" to false)
         onMain { tv.playSource(p.item, p.list, at, b["lang"].str) }
         return obj("ok" to true)
+    }
+
+    /**
+     * Watch here: the source opened for the phone (stage 3). A file the phone plays as it is comes back as its own link;
+     * an MKV comes back as the box's playlist, which the box makes from the file as the phone plays it. The link goes to
+     * the phone sealed and is never logged.
+     */
+    private suspend fun watchHere(b: JsonObject): JsonObject {
+        val w = tv.watchHere ?: return obj("ok" to false, "error" to "Watch here isn’t on this box.")
+        val p = picks ?: return obj("ok" to false, "error" to "Open the sources again.")
+        val at = b["id"].str.toIntOrNull()?.takeIf { it in p.list.indices } ?: return obj("ok" to false, "error" to "Open the sources again.")
+        val s = p.list[at].stream
+        if (!s.url.startsWith("http://") && !s.url.startsWith("https://")) {
+            return obj("ok" to false, "error" to "This source isn’t a web link (a torrent with no debrid service), so the phone can’t play it. Try another.")
+        }
+        val d = p.item.title
+        val head = obj(
+            "title" to d.title,
+            "subtitle" to if (p.item.season != null) "S${p.item.season} E${p.item.episode} · ${p.item.episodeName}" else (d.year?.toString() ?: ""),
+            "poster" to p.item.still.ifEmpty { d.fanart.ifEmpty { d.landscape } },
+        )
+        return when (val o = withContext(Dispatchers.IO) { w.open(s.url, s.headers) }) {
+            is com.prismtv.core.watch.WatchHere.Opened.Direct -> JsonObject(head + obj("ok" to true, "url" to o.url, "boxed" to o.url.startsWith("/")))
+            is com.prismtv.core.watch.WatchHere.Opened.Repackaged -> JsonObject(
+                head + obj("ok" to true, "url" to o.path, "boxed" to true, "sounds" to o.sounds, "left" to o.left, "seconds" to o.durationNs / 1_000_000_000L),
+            )
+            is com.prismtv.core.watch.WatchHere.Opened.No -> obj("ok" to false, "error" to o.why)
+        }
     }
 
     // ------------------------------------------------------------------------------------------ live TV
