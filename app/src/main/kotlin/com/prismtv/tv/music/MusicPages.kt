@@ -109,6 +109,7 @@ class MusicPages(
                     r.isNotEmpty() -> ""
                     !h.anySource() -> MusicModel.NO_SOURCES
                     h.sources().all { it.kind == "eclipse" } -> MusicModel.ECLIPSE_ONLY
+                    h.sources().none { it.kind == "catalog" } -> MusicModel.NO_CATALOGUE
                     else -> "Nothing came from your music sources just now. Search above, or try again in a moment."
                 }
                 Triple(r, words, runCatching { h.refused() }.getOrDefault(emptyList()))

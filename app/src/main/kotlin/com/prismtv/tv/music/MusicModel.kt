@@ -475,6 +475,8 @@ class MusicModel(
             "browse" to "Nothing found.",
         )
         const val NO_SOURCES = "Nothing to play yet. Choose where your music comes from in Settings › Media › Music sources (Plex, Jellyfin, Emby, Eclipse add-ons)."
+        /** Own sources with nothing for Listen Now, and the charts hidden: no add-on and YouTube off can play them. */
+        const val NO_CATALOGUE = "Your music sources have nothing for Listen Now. For the charts and new releases, add your Eclipse Music add-ons or turn on YouTube as a last resort (both in Settings › Media)."
         const val ECLIPSE_ONLY = "Your Eclipse add-ons find and play music but give no rows of their own. Search above for a song, an album or an artist."
         /** The source of a card that does something ([action]). */
         const val ACTION = "action"

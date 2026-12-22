@@ -214,4 +214,15 @@ class MusicTest {
         assertEquals(listOf("https://a.example/manifest.json", "https://b.example"),
             MusicHub.eclipseLinks("https://a.example/manifest.json, https://b.example\nhttps://a.example/manifest.json"))
     }
+
+    @Test
+    fun `with no add-on links the charts still show while YouTube can play their songs`() {
+        // the AM9 Pro, 22 Dec 2026: Plex only, no Eclipse links: Listen Now was empty although YouTube was on
+        val plexOnly = mapOf("music_jellyfin" to "false", "music_emby" to "false")
+        fun kinds(settings: Map<String, String>) =
+            MusicHub(FakeWeb(emptyMap()), MemoryCache(), { settings[it].orEmpty() }, { null }, MusicLibrary({ "" }, {})).sources().map { it.kind }
+        assertEquals(listOf("catalog"), kinds(plexOnly))
+        assertEquals(emptyList<String>(), kinds(plexOnly + ("music_youtube" to "false")))
+        assertEquals(listOf("catalog", "eclipse"), kinds(plexOnly + ("music_youtube" to "false") + (MusicHub.ECLIPSE_LINKS to "https://e.example/manifest.json")))
+    }
 }

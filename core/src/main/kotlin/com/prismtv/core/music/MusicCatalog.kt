@@ -30,11 +30,17 @@ class CatalogMusic(
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
     /** A question that got no answer, by host and code (these are public charts: no key or name in them). */
     private val log: (String) -> Unit = {},
+    /** YouTube as the last resort is on (Settings › Music): a song no add-on has plays from there. */
+    private val orYoutube: () -> Boolean = { false },
 ) : MusicSource {
     override val kind = "catalog"
 
-    /** It plays through the Eclipse add-ons: nothing to play without them. */
-    override fun ready() = eclipse().ready()
+    /**
+     * It plays through the Eclipse add-ons, or else from YouTube when that is on: nothing to play with neither. (The AM9
+     * Pro's empty Listen Now, 22 Dec 2026: no add-on links on that box, so the charts were hidden although YouTube could
+     * play them.)
+     */
+    override fun ready() = eclipse().ready() || orYoutube()
 
     fun country(): String = region().trim().lowercase().take(2).takeIf { it.length == 2 && it.all(Char::isLetter) } ?: "au"
 

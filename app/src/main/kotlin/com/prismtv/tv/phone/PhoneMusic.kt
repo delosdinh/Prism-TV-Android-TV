@@ -9,6 +9,7 @@ import com.prismtv.core.net.int
 import com.prismtv.core.net.str
 import com.prismtv.core.phone.PhoneRequest
 import com.prismtv.core.phone.obj
+import com.prismtv.tv.music.MusicModel
 import com.prismtv.tv.music.MusicPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -86,6 +87,7 @@ internal class PhoneMusic(private val tv: PhoneTv, private val main: CoroutineCo
         val empty = when {
             found.isNotEmpty() -> ""
             !runCatching { h.anySource() }.getOrDefault(false) -> "Choose where your music comes from on the TV: Settings › Media › Music sources."
+            runCatching { h.sources().none { it.kind == "catalog" } }.getOrDefault(false) -> MusicModel.NO_CATALOGUE
             else -> "Nothing came from your music sources just now. Try again in a moment."
         }
         obj("rows" to rows(found, liked), "empty" to empty)

@@ -45,7 +45,7 @@ class MusicHub(
         return EclipseMusic(eclipseLinks(links).map { EclipseAddon(it, http) }, clock).also { eclipseKept = it }
     }
 
-    private val catalog by lazy { CatalogMusic(http, cache, ::eclipse, { setting("region").ifEmpty { "AU" } }, clock, log = log) }
+    private val catalog by lazy { CatalogMusic(http, cache, ::eclipse, { setting("region").ifEmpty { "AU" } }, clock, log = log, orYoutube = { on("youtube") }) }
 
     private fun on(kind: String) = setting("music_$kind") != "false"
 
