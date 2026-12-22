@@ -39,7 +39,7 @@ class MusicModel(
     /** The keyboard, for Search Music (with its results as typed). */
     private val type: (TextAsk) -> Unit,
     private val openAlbum: (MusicItem) -> Unit,
-    /** Plays songs from one of them and opens Now Playing. */
+    /** Plays songs from one of them, in the side bar here (the page stays). */
     private val playSongs: (List<MusicItem>, Int) -> Unit,
     /** Now Playing, when music plays; false when none does. */
     private val openNowPlaying: () -> Boolean,
@@ -106,9 +106,10 @@ class MusicModel(
         private set
 
     /**
-     * Now Playing down the right: a song plays or is paused. Under another page the side bar stays as it was when that
-     * page opened, so a song pressed here opens Now Playing without the side bar floating in first; it comes once the
-     * page is in front again (music_window: `_side_check` runs after `_over` returns).
+     * Now Playing down the right: a song plays or is paused. A song pressed here plays in it and the page stays. Under
+     * another page the side bar stays as it was when that page opened, so songs sent from the phone open Now Playing
+     * without the side bar floating in first; it comes once the page is in front again (music_window: `_side_check`
+     * runs after `_over` returns).
      */
     val side: Boolean get() = if (front()) player?.now != null else sideUnder ?: (player?.now != null)
 

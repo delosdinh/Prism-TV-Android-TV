@@ -125,7 +125,7 @@ class MusicPages(
         emptyHome = { homeEmpty },
         type = type,
         openAlbum = ::openAlbum,
-        playSongs = { songs, at -> playSongs(songs, at, false) },
+        playSongs = { songs, at -> playSongs(songs, at, false, stay = true) },
         openNowPlaying = ::openNowPlaying,
         menu = ::cardMenu,
         close = ::back,
@@ -223,8 +223,14 @@ class MusicPages(
         return true
     }
 
-    private fun playSongs(songs: List<MusicItem>, at: Int, shuffle: Boolean): Boolean {
+    /**
+     * Songs start. Pressed on the Music page itself ([stay]) they play in its side bar and the page stays in front
+     * (Trung's pick, 22 Dec 2026: "Stay on the page"; Kodi's music_window opens Now Playing); from an album, the phone
+     * or anywhere else Now Playing opens, the Music page's side bar staying as it was under it.
+     */
+    private fun playSongs(songs: List<MusicItem>, at: Int, shuffle: Boolean, stay: Boolean = false): Boolean {
         val fromPage = screenNow() == Screen.MUSIC
+        if (stay && fromPage) return player.play(songs, at, shuffle)
         if (fromPage) page.cover()
         if (!player.play(songs, at, shuffle)) {
             if (fromPage) page.uncover()
@@ -503,9 +509,9 @@ class MusicPages(
             sources.open(t, rows) { s ->
                 if (rows.any { it.playing && it.stream === s }) return@open
                 val switching = player.now?.key == t.key
-                if (!switching && screenNow() == Screen.MUSIC) page.cover()
                 player.playFrom(t, s, songs)
-                if (!switching && screenNow() != Screen.NOW_PLAYING) {
+                // on the Music page the song plays in its side bar (as a song pressed there)
+                if (!switching && screenNow() != Screen.NOW_PLAYING && screenNow() != Screen.MUSIC) {
                     nowPlaying.open()
                     go(Screen.NOW_PLAYING)
                 }
@@ -516,6 +522,7 @@ class MusicPages(
     /** Start Radio: the song (or the artist), then songs like it, as Up Next's autoplay finds them. */
     private fun startRadio(t: MusicItem) {
         say("Making a station…")
+        val onPage = screenNow() == Screen.MUSIC
         background {
             val more = io { runCatching { hub.moreLike(t) }.getOrDefault(emptyList()) }
             val songs = (if (t.title.isNotEmpty()) listOf(t) else emptyList()) + more.filter { it.id != t.id }
@@ -523,7 +530,7 @@ class MusicPages(
                 say("No station could be made for this.")
                 return@background
             }
-            playSongs(songs, 0, false)
+            playSongs(songs, 0, false, stay = onPage)
         }
     }
 
