@@ -1,6 +1,7 @@
 package com.prismtv.core.watch
 
 import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 
 /** Reads bits, most significant first (the sound formats' headers). */
 class Bits(private val b: ByteArray, private var pos: Int = 0) {
@@ -312,8 +313,20 @@ object Fmp4 {
         Box.u32(((rate.toLong() and 0xFFFF) shl 16)), *children,
     )
 
+    /**
+     * A piece to send as it is written: [length] bytes, the frames' own arrays written one after another (a 4K
+     * piece is over 100 MB at 100 Mbit/s: a second whole copy of it ran the box out of memory, 23 Dec 2026).
+     */
+    class Out(val length: Long, val write: (OutputStream) -> Unit) {
+        fun bytes(): ByteArray = ByteArrayOutputStream(length.toInt()).also(write).toByteArray()
+    }
+
     /** One piece: number [sequence] (from 1), its first sample decoded at [decodeTime] ticks. */
-    fun segment(sequence: Int, decodeTime: Long, samples: List<Sample>, video: Boolean): ByteArray {
+    fun segment(sequence: Int, decodeTime: Long, samples: List<Sample>, video: Boolean): ByteArray =
+        segmentOut(sequence, decodeTime, samples, video).bytes()
+
+    /** [segment], to be written as it goes. */
+    fun segmentOut(sequence: Int, decodeTime: Long, samples: List<Sample>, video: Boolean): Out {
         val flags = 0x1 or 0x100 or 0x200 or (if (video) 0x400 or 0x800 else 0)
         val perSample = if (video) 16 else 8
         val trunLen = 12 + 4 + 4 + samples.size * perSample
@@ -336,12 +349,11 @@ object Fmp4 {
             }
         }
         val moof = Box.box("moof", mfhd, Box.box("traf", tfhd, tfdt, trun.toByteArray()))
-        val mdatLen = 8 + samples.sumOf { it.data.size }
-        val out = ByteArrayOutputStream(moof.size + mdatLen)
-        out.write(moof)
-        out.write(Box.u32(mdatLen.toLong()))
-        out.write("mdat".toByteArray())
-        samples.forEach { out.write(it.data) }
-        return out.toByteArray()
+        val mdatLen = 8 + samples.sumOf { it.data.size.toLong() }
+        val head = moof + Box.u32(mdatLen) + "mdat".toByteArray()
+        return Out(moof.size + mdatLen) { out ->
+            out.write(head)
+            samples.forEach { out.write(it.data) }
+        }
     }
 }

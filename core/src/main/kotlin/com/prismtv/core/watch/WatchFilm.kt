@@ -8,7 +8,11 @@ import java.util.Locale
  * re-encoded: the picture must be H.264 or HEVC and at least one sound AAC, Dolby Digital or Dolby Digital Plus
  * ([Codecs]); otherwise [NotPlayable] says what the file has.
  */
-class WatchFilm(val mkv: Matroska) {
+class WatchFilm(
+    val mkv: Matroska,
+    /** The most bytes of frames kept read for the pieces asked for next (a share of the box's memory). */
+    private val keepBytes: Long = Runtime.getRuntime().maxMemory() / 8,
+) {
     /** Can't play on an iPhone as it is; [why] is said on the phone. */
     class NotPlayable(val why: String) : Exception(why)
 
@@ -131,6 +135,12 @@ class WatchFilm(val mkv: Matroska) {
     val durationNs: Long get() = pieces.last().endNs
 
     /**
+     * The biggest piece's bytes in the file, every track's (those not sent included): what one piece's frames come
+     * near in the box's memory while it is read and sent.
+     */
+    val biggestPiece: Long get() = pieces.maxOf { it.nextCluster - it.cluster }
+
+    /**
      * The picture's range for the playlist's VIDEO-RANGE (Safari wants it for HDR): PQ (HDR10, Dolby Vision 8.1 and
      * 5), HLG or SDR, from the SPS's colour description, else Dolby Vision's configuration, else the file's Colour.
      */
@@ -215,24 +225,38 @@ class WatchFilm(val mkv: Matroska) {
     // -- pieces -------------------------------------------------------------------------------------------------
 
     /** A piece's frames: the picture's in decoding order and each sound's. */
-    class Frames(val video: List<Frame>, val sounds: Map<Int, List<Frame>>)
+    class Frames(val video: List<Frame>, val sounds: Map<Int, List<Frame>>) {
+        val bytes: Long = video.sumOf { it.data.size.toLong() } + sounds.values.sumOf { fs -> fs.sumOf { it.data.size.toLong() } }
+    }
 
     private val carry = HashMap<Int, Map<Int, List<Frame>>>()
+
+    /**
+     * This piece and the next, while they fit in [keepBytes] (the newest is always kept: its picture and its sounds
+     * are asked for apart). The box's memory is kept for the TV: a 4K film at 100 Mbit/s has 100 MB pieces.
+     */
     private val built = object : LinkedHashMap<Int, Frames>(8, 0.75f, true) {
-        // this piece and the next (a 4K film's piece is up to 50 MB: the box's memory is kept for the TV)
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Frames>?) = size > 2
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Frames>?) =
+            size > 2 || (size > 1 && values.sumOf { it.bytes } > keepBytes)
     }
-    private val building = HashMap<Int, Any>()
+
+    /** One piece read at a time: the phone asks for several at once, and each read holds a whole piece. */
+    private val reading = Any()
 
     /** The frames of piece [i], read once for the picture and every sound (they are asked for apart). */
     fun frames(i: Int): Frames {
-        val lock = synchronized(building) { building.getOrPut(i) { Any() } }
-        synchronized(lock) {
+        synchronized(built) { built[i]?.let { return it } }
+        synchronized(reading) {
             synchronized(built) { built[i]?.let { return it } }
             val f = read(i)
             synchronized(built) { built[i] = f }
             return f
         }
+    }
+
+    /** Lets go of the pieces read (the box ran short of memory). */
+    fun forgetFrames() {
+        synchronized(built) { built.clear() }
     }
 
     private fun read(i: Int): Frames {
@@ -285,10 +309,13 @@ class WatchFilm(val mkv: Matroska) {
      * from the keyframe, so pieces join exactly even with open GOPs; otherwise the sorted presentation times are used.
      * Presentation offsets may be negative (trun version 1).
      */
-    fun videoPiece(i: Int): ByteArray {
+    fun videoPiece(i: Int): ByteArray = videoPieceOut(i).bytes()
+
+    /** [videoPiece], to be written as it goes (no whole copy of it in memory). */
+    fun videoPieceOut(i: Int): Fmp4.Out {
         val p = pieces[i]
         val fs = frames(i).video
-        if (fs.isEmpty()) return Fmp4.segment(i + 1, ticks(p.startNs, VIDEO_SCALE), emptyList(), true)
+        if (fs.isEmpty()) return Fmp4.segmentOut(i + 1, ticks(p.startNs, VIDEO_SCALE), emptyList(), true)
         val dts: LongArray
         val end: Long
         if (frameNs > 0) {
@@ -309,7 +336,7 @@ class WatchFilm(val mkv: Matroska) {
             val next = if (j + 1 < fs.size) dts[j + 1] else maxOf(end, dts[j] + 1)
             Fmp4.Sample(f.data, (next - dts[j]).toInt().coerceAtLeast(1), (ticks(f.timeNs + DELAY_NS, VIDEO_SCALE) - dts[j]).toInt(), f.key)
         }
-        return Fmp4.segment(i + 1, dts[0], samples, true)
+        return Fmp4.segmentOut(i + 1, dts[0], samples, true)
     }
 
     /** Piece [i] of sound [n]: its frames one after another on the sound's own sample grid, so pieces join exactly. */

@@ -375,8 +375,8 @@ object AndroidCatalogue {
 
     private val TUNNEL_ROW = Row.Toggle(
         PlayerSetup.TUNNELLING, "Tunnelled playback",
-        "The box’s hardware keeps the picture and the sound in step by itself. It helps a box that drops frames; on some boxes it brings stutters instead: turn it off if a video stutters. HDR to SDR turns it off while it works.",
-        true, shownWhen(BoxCaps.TUNNELLING), true,
+        "The box’s hardware keeps the picture and the sound in step by itself. On by default on the Shield only: on many other boxes (Amlogic ones among them) the picture sticks after a pause or runs on behind it. Turn it off if a video stutters. HDR to SDR turns it off while it works.",
+        false, shownWhen(BoxCaps.TUNNELLING), true,
     )
 
     private val PASSTHROUGH_ROW = Row.Toggle(
@@ -695,6 +695,14 @@ object AndroidCatalogue {
         put(BlurLevel.ID, SettingsBackground.DEFAULT.stored)
         putAll(HIS_DEFAULTS)
     }
+
+    /**
+     * The defaults for a box made by [maker] (Android's Build.MANUFACTURER). Tunnelled playback is on by default only
+     * on NVIDIA's Shield (Trung's pick, 23 Dec 2026): on the AM9 Pro and the Xiaomi TV Box S (both Amlogic) the
+     * firmware takes the player's pause in tunnelled mode but drops the resume, so the picture stuck after a stall.
+     */
+    fun defaultsFor(maker: String): Map<String, String> =
+        if (maker.trim().equals("NVIDIA", ignoreCase = true)) defaults + (PlayerSetup.TUNNELLING to "true") else defaults
 
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {

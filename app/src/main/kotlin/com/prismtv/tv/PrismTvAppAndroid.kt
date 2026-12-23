@@ -10,6 +10,7 @@ import com.prismtv.core.net.MemoryCache
 import com.prismtv.core.net.UrlHttp
 import com.prismtv.core.profiles.ProfileBook
 import com.prismtv.core.profiles.Profiles
+import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsBackend
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.tv.pictures.WebPictures
@@ -124,7 +125,7 @@ class PrismTvApp : Application() {
     }
 
     private fun load(id: String) {
-        store = SettingsStore(PrefsBackend(this, Profiles.settingsFile(id)))
+        store = SettingsStore(PrefsBackend(this, Profiles.settingsFile(id)), AndroidCatalogue.defaultsFor(android.os.Build.MANUFACTURER.orEmpty()))
         val answers = DiskCache(File(cacheDir, Profiles.answersFolder(id)))
         val inMemory = MemoryCache().also { answersInMemory = it }
         web = Web(UrlHttp(), LayeredCache(inMemory, answers))

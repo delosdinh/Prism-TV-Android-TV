@@ -83,6 +83,10 @@ private const val RETRIES = 6
 /** How Prism TV names itself to the servers it reads videos from. */
 private const val AGENT = "PrismTV-Android"
 
+/** How often the tunnelled picture is looked at, and how long it may stand still while playing before it counts as stuck. */
+private const val TUNNEL_CHECK_MS = 1_000L
+private const val TUNNEL_STUCK_MS = 4_000L
+
 /**
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
  * receiver or TV as they are when the HDMI end takes them (ExoPlayer's audio sink asks the box); a video's own frame
@@ -603,6 +607,55 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         })
     }
 
+    /**
+     * Tunnelled playback found stuck in this run of Prism TV: the rest of the run plays without it. In tunnelled mode
+     * the AM9 Pro's firmware (Amlogic) passed the player's pause to the box's clock but dropped the resume (his log, 23
+     * Dec 2026: 400 pauses sent, 399 resumes dropped), so after the first stall or seek the picture stayed on one frame,
+     * the sound ran on, and the buffer filled with video that was never shown.
+     */
+    private var tunnelStuck = false
+
+    /** The frames shown when [watchTunnel] last saw them move, and when (elapsed ms). */
+    private var shownFrames = -1
+    private var shownAt = 0L
+
+    private val tunnelWatch = object : Runnable {
+        override fun run() {
+            watchTunnel()
+            copyHandler.postDelayed(this, TUNNEL_CHECK_MS)
+        }
+    }
+
+    /**
+     * Once a second while a video is open: with tunnelled playback asked for, a picture that hasn't moved for
+     * [TUNNEL_STUCK_MS] while the player is playing (the sound runs) or waiting with loading stopped (the buffer is
+     * full of video that isn't being shown) is stuck: the video goes on without tunnelling from the same place. A
+     * player waiting on the network (still loading) is left alone.
+     */
+    private fun watchTunnel() {
+        val p = player
+        val s = p.playbackState
+        val now = android.os.SystemClock.elapsedRealtime()
+        val counters = p.videoDecoderCounters
+        counters?.ensureUpdated()
+        val frames = counters?.renderedOutputBufferCount ?: -1
+        val watching = current.tunnelling && !tunnelStuck && p.playWhenReady &&
+            p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            (s == Player.STATE_READY || s == Player.STATE_BUFFERING)
+        if (!watching || frames <= 0 || frames != shownFrames) {
+            shownFrames = frames
+            shownAt = now
+            return
+        }
+        if (now - shownAt < TUNNEL_STUCK_MS || (s == Player.STATE_BUFFERING && p.isLoading)) return
+        tunnelStuck = true
+        shownFrames = -1
+        Log.i("PrismTV", "tunnelled playback stuck (the picture stopped after $frames frames while playing): the video goes on without it")
+        val at = p.currentPosition
+        tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(false))
+        p.seekTo(at)
+    }
+
     private fun tell() {
         val s = player.playbackState
         listener?.state(player.isPlaying, s == Player.STATE_BUFFERING, s == Player.STATE_ENDED)
@@ -837,7 +890,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             oldAss.release()
         }
         subtitleView?.let { style(it, s.subtitleStyle) }
-        tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling))
+        tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling && !tunnelStuck))
         player.skipSilenceEnabled = s.skipSilence
         val p = player.trackSelectionParameters.buildUpon()
             .clearOverrides()
@@ -941,6 +994,9 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         player.setMediaItem(item, startMs.coerceAtLeast(0))
         player.prepare()
         player.playWhenReady = true
+        shownFrames = -1
+        copyHandler.removeCallbacks(tunnelWatch)
+        copyHandler.postDelayed(tunnelWatch, TUNNEL_CHECK_MS)
     }
 
     override fun play() {
@@ -954,6 +1010,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
 
     override fun stop() {
         asleep = false
+        copyHandler.removeCallbacks(tunnelWatch)
         player.stop()
         player.clearMediaItems()
     }
@@ -1011,6 +1068,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     }
 
     override fun release() {
+        copyHandler.removeCallbacks(tunnelWatch)
         player.release()
         ass.release()
     }

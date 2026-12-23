@@ -74,8 +74,12 @@ class PlayerSetupTest {
         assertEquals(5_000, s.buffer.afterStallMs)
         assertEquals(0, s.buffer.behindMs)
         assertTrue(s.passthrough)
-        // tunnelled playback is on where the box has it (Trung, 21 Dec 2026); so are true black bars
-        assertTrue(s.tunnelling)
+        // tunnelled playback is on by default on the Shield only (Trung, 23 Dec 2026: Amlogic boxes stuck after a
+        // pause); true black bars are on everywhere
+        assertFalse(s.tunnelling)
+        assertTrue(PlayerSetup.from({ AndroidCatalogue.defaultsFor("NVIDIA")[it].orEmpty() }, shield).tunnelling)
+        assertFalse(PlayerSetup.from({ AndroidCatalogue.defaultsFor("Xiaomi")[it].orEmpty() }, shield).tunnelling)
+        assertFalse(PlayerSetup.from({ AndroidCatalogue.defaultsFor("Amlogic")[it].orEmpty() }, shield).tunnelling)
         assertTrue(s.trueBlack)
         assertEquals(listOf("en"), s.audioLanguages)
         assertEquals(BufferSetup.autoBytes(512), s.buffer.bytes)
