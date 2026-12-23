@@ -54,7 +54,32 @@ internal class PhoneMusic(private val tv: PhoneTv, private val main: CoroutineCo
             "like" -> like(m, b)
             "queue" -> queueDo(m, b)
             "import" -> import(m, b)
+            "here" -> here(m, b)
             else -> null
+        }
+    }
+
+    /**
+     * Music on the phone (Trung, 23 Dec 2026: "Music should also be able to played in the phone app too. Default
+     * should be to the box"): a song's link for the phone's own player, found as the TV finds it. A link that wants the
+     * add-on's headers is passed on by the box, so no key reaches the phone; nothing about it is logged. Dolby Atmos is
+     * said, for Open in Another App (Infuse).
+     */
+    private suspend fun here(m: MusicPages, b: JsonObject): JsonObject {
+        val w = tv.watchHere ?: return obj("ok" to false, "why" to "Music on the phone isn’t on this box.")
+        val item = MusicItem.of(b["item"]) ?: return obj("ok" to false, "why" to "That song couldn’t be found.")
+        val s = io { m.hub.stream(item) }
+        if (!s.ok || !(s.url.startsWith("https://") || s.url.startsWith("http://"))) {
+            return obj("ok" to false, "why" to "None of your music sources has this song for the phone (on the TV it may play from YouTube).")
+        }
+        val atmos = com.prismtv.core.music.MusicWords.DOLBY_ATMOS in s.quality
+        return when (val o = io { w.openSound(s.url, s.headers, s.kind) }) {
+            is com.prismtv.core.watch.WatchHere.Opened.Direct -> obj(
+                "ok" to true, "url" to o.url, "external" to o.external, "atmos" to atmos, "detail" to s.detail,
+                "filename" to "${item.artist} - ${item.title}".take(160),
+            )
+            is com.prismtv.core.watch.WatchHere.Opened.No -> obj("ok" to false, "why" to o.why, "atmos" to atmos)
+            else -> obj("ok" to false, "why" to "This song can’t play on the phone.")
         }
     }
 

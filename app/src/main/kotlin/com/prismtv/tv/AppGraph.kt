@@ -1331,6 +1331,27 @@ class AppGraph(
 
         override val watchHere: com.prismtv.core.watch.WatchHere get() = this@AppGraph.watchHere
 
+        override fun watchPlace(p: com.prismtv.core.play.Playing): Pair<Long, Double> {
+            val ms = progress.resumeAt(p)
+            if (ms > 0) return ms to 0.0
+            val ref = p.ref ?: return 0L to 0.0
+            val pct = runCatching { watchData.playback() }.getOrDefault(emptyList()).firstOrNull { it.ref == ref }?.percent ?: 0.0
+            return 0L to if (pct >= 2 && pct < 92) pct else 0.0
+        }
+
+        override fun watchLanguages(): List<String> =
+            listOf(store["lang_main"].ifEmpty { "en" }, store["lang_second"]).filter { it.isNotEmpty() && it != "none" }
+
+        override suspend fun watchSubtitles(p: PlayItem): List<Triple<String, String, String>> =
+            addonSubtitles(p).mapNotNull { s -> s.text?.let { Triple(s.language, s.label, it) } }
+
+        override fun watchProgress(p: com.prismtv.core.play.Playing, what: String, atMs: Long, ofMs: Long) {
+            if (ofMs <= 0) return
+            // as the TV's player: the place kept on the box (past 92 % it counts as watched), the accounts told
+            progress.keepPlace(p, atMs, ofMs)
+            if (what != "tick") progress.scrobble(p, what, atMs * 100.0 / ofMs, atMs / 1000.0 to ofMs / 1000.0)
+        }
+
         override fun watched() = watchData.watched()
 
         override suspend fun stats() = viewingStats()

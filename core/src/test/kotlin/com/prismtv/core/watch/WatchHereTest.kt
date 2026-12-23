@@ -217,6 +217,119 @@ class WatchHereTest {
     }
 
     @Test
+    fun subtitlesAreKeptForThePhonesPlayerAsWebVtt() {
+        var now = 0L
+        val watch = WatchHere(null, clock = { now })
+        val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n"
+        val tracks = watch.subtitles(listOf(Triple("en", "English · OpenSubtitles", vtt), Triple("fr", "French · OpenSubtitles", vtt.replace("Hi", "Salut"))))
+        assertEquals(listOf("en", "fr"), tracks.map { it.language })
+        assertTrue(tracks[0].path, tracks[0].path.matches(Regex("/watch/[a-z0-9]{32}/0\\.vtt")))
+        val (a, _) = watch.answer(tracks[1].path)!!
+        assertEquals(200, a.status)
+        assertEquals("text/vtt; charset=utf-8", a.type)
+        assertTrue(String(a.body).endsWith("Salut\n"))
+        assertNull(watch.answer(tracks[0].path.replace("0.vtt", "7.vtt")))
+        assertNull(watch.answer(tracks[0].path.replace("0.vtt", "main.m3u8")))
+        assertTrue(watch.subtitles(emptyList()).isEmpty())
+        // two films' at most, and none after three idle hours
+        now = 10
+        val second = watch.subtitles(listOf(Triple("en", "English", vtt)))
+        now = 20
+        val third = watch.subtitles(listOf(Triple("en", "English", vtt)))
+        assertNull(watch.answer(tracks[0].path))
+        assertTrue(watch.answer(second[0].path) != null && watch.answer(third[0].path) != null)
+        now += 4 * 60 * 60 * 1000L
+        watch.tidy()
+        assertNull(watch.answer(third[0].path))
+    }
+
+    @Test
+    fun anHdrFilmSaysSoInItsPlaylistAndTheViewersLanguagePlaysFirst() {
+        val hdr = WatchFilm(Matroska(MemoryRange(film("hdr10-aac-ac3.mkv"))))
+        // the SPS's colour description says PQ (HDR10); the test films without one are SDR
+        assertEquals(16, HevcSps.transfer((hdr.videoCodec as Codec.Hevc).config))
+        assertEquals("PQ", hdr.videoRange)
+        val sdr = WatchFilm(Matroska(MemoryRange(film("hevc-dts-eac3.mkv"))))
+        assertEquals("SDR", sdr.videoRange)
+        assertEquals("SDR", WatchFilm(Matroska(MemoryRange(film("h264-aac.mkv")))).videoRange)
+
+        // the file's default sound (English AAC) leads when nothing is said
+        val plain = hdr.mainPlaylist()
+        assertTrue(plain, plain.contains("VIDEO-RANGE=PQ") && plain.contains("FRAME-RATE=24.000"))
+        val firstVariant = plain.lines().indexOfFirst { it.startsWith("#EXT-X-STREAM-INF") }
+        assertTrue(plain, plain.lines()[firstVariant].contains("mp4a.40.2"))
+        assertTrue(plain, plain.lines().any { it.contains("LANGUAGE=\"en\"") && it.contains("DEFAULT=YES") })
+        // a French viewer: the French sound's group comes first, and it is that group's default
+        val french = hdr.mainPlaylist(listOf("fr", "en"))
+        val lines = french.lines()
+        assertTrue(french, lines[lines.indexOfFirst { it.startsWith("#EXT-X-STREAM-INF") }].contains("ac-3"))
+        val fr = lines.first { it.contains("LANGUAGE=\"fr\"") }
+        assertTrue(fr, fr.contains("GROUP-ID=\"a0\"") && fr.contains("DEFAULT=YES"))
+        // a language the film doesn't have changes nothing
+        assertEquals(plain, hdr.mainPlaylist(listOf("vi")))
+    }
+
+    @Test
+    fun anHlsFilmsSubtitlesAreNamedInItsPlaylistAndTimedToItsPieces() {
+        val watch = WatchHere(null)
+        val mkv = Local("https://debrid.example/f/film.mkv", film("hdr10-aac-ac3.mkv"))
+        val opened = watch.open(mkv.url, emptyMap()) { _, _ -> mkv } as WatchHere.Opened.Repackaged
+        val vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHi\n"
+        val tracks = watch.subtitles(listOf(Triple("en", "English · OpenSubtitles", vtt)), opened.path)
+        val main = String(watch.answer(opened.path)!!.first.body)
+        val media = main.lines().first { it.startsWith("#EXT-X-MEDIA:TYPE=SUBTITLES") }
+        val list = tracks[0].path.replace("0.vtt", "0.m3u8")
+        assertTrue(media, media.contains("LANGUAGE=\"en\"") && media.contains("URI=\"$list\""))
+        assertTrue(main, main.lines().filter { it.startsWith("#EXT-X-STREAM-INF") }.all { it.contains("SUBTITLES=\"s\"") })
+        // its playlist: the whole subtitle as one piece the film's length
+        val sub = String(watch.answer(list)!!.first.body)
+        assertTrue(sub, sub.contains("#EXTINF:4.") && sub.contains("0-hls.vtt") && sub.endsWith("#EXT-X-ENDLIST\n"))
+        // the film's pieces start 0.2 s in: the subtitle says so (90 kHz), the plain one for a <track> doesn't
+        val timed = String(watch.answer(tracks[0].path.replace("0.vtt", "0-hls.vtt"))!!.first.body)
+        assertTrue(timed, timed.startsWith("WEBVTT\nX-TIMESTAMP-MAP=MPEGTS:18000,LOCAL:00:00:00.000\n\n00:00:01.000"))
+        assertEquals(vtt, String(watch.answer(tracks[0].path)!!.first.body))
+        // subtitles kept without a film (one played as it is) have no playlist
+        val loose = watch.subtitles(listOf(Triple("en", "English", vtt)))
+        assertNull(watch.answer(loose[0].path.replace("0.vtt", "0.m3u8")))
+    }
+
+    @Test
+    fun aSongForThePhoneGoesAsItIsOrThroughTheBox() {
+        val watch = WatchHere(null)
+        val opened = watch.openSound("https://music.example/a.flac", emptyMap())
+        assertEquals("https://music.example/a.flac", (opened as WatchHere.Opened.Direct).url)
+        assertTrue(watch.openSound("https://music.example/a.mpd", emptyMap(), "dash") is WatchHere.Opened.No)
+        assertTrue(watch.openSound("https://music.example/a.m3u8", mapOf("Authorization" to "x"), "hls") is WatchHere.Opened.No)
+        // a song wanting the add-on's headers: passed on by the box, sent as what it is
+        val flac = ByteArray(3000).also { "fLaC".toByteArray().copyInto(it) }
+        val signed = watch.openSound("https://music.example/b", mapOf("Authorization" to "x")) { u, h -> Local(u, flac, h) }
+        val at = (signed as WatchHere.Opened.Direct).url
+        assertTrue(at, at.matches(Regex("/watch/[a-z0-9]{32}/file\\.flac")))
+        val (part, headers) = watch.answer(at, "bytes=0-3")!!
+        assertEquals("audio/flac", part.type)
+        assertTrue(part.all().contentEquals("fLaC".toByteArray()))
+        assertTrue(headers.contains("Content-Range" to "bytes 0-3/3000"))
+        val mp3 = ByteArray(2000).also { "ID3".toByteArray().copyInto(it) }
+        val other = watch.openSound("https://music.example/c", mapOf("Authorization" to "x")) { u, h -> Local(u, mp3, h) } as WatchHere.Opened.Direct
+        assertTrue(other.url.endsWith("/file.mp3"))
+        assertTrue(watch.openSound("https://music.example/d", mapOf("Authorization" to "x")) { u, h -> Local(u, mp3, h, ranged = false) } is WatchHere.Opened.No)
+        // songs are kept apart from films: a film open stays open while songs come and go
+        val mkv = Local("https://debrid.example/f/film.mkv", film("h264-aac.mkv"))
+        val filmAt = (watch.open(mkv.url, emptyMap()) { _, _ -> mkv } as WatchHere.Opened.Repackaged).path
+        repeat(5) { n -> watch.openSound("https://music.example/s$n", mapOf("Authorization" to "x")) { u, h -> Local(u, flac, h) } }
+        assertTrue(watch.answer(filmAt) != null)
+        assertNull(watch.answer(at))
+    }
+
+    @Test
+    fun thePhonesPlayerErrorIsLoggedWithoutLinks() {
+        val said = ArrayList<String>()
+        val watch = WatchHere(null, log = { said += it })
+        watch.phoneSaid(4, "Failed to load https://debrid.example/f/x.mkv?token=abc because\nreasons")
+        assertEquals(listOf("watch here: the phone's player stopped, error 4 (Failed to load (link) because reasons)"), said)
+    }
+
+    @Test
     fun aFilmWithOnlyDtsOrTrueHdIsRefusedInPlainWords() {
         val why = WatchFilm.noSound(listOf("DTS-HD MA", "Dolby TrueHD", "DTS-HD MA"))
         assertTrue(why, why.startsWith("Its sound is DTS-HD MA and Dolby TrueHD, which the phone’s own player can’t play. Open it in another app"))

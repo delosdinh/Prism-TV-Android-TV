@@ -110,6 +110,8 @@ data class MkvTrack(
     val zlib: Boolean,
     /** Dolby Vision's configuration (dvcC / dvvC), when the track has one. */
     val dolbyVision: ByteArray?,
+    /** Video's Colour › TransferCharacteristics (16 = PQ, 18 = HLG), 0 when the file doesn't say. */
+    val transfer: Int = 0,
 ) {
     val isVideo: Boolean get() = type == 1
     val isAudio: Boolean get() = type == 2
@@ -247,6 +249,7 @@ class Matroska(val src: RangeSource) {
             var stripped: ByteArray? = null
             var zlib = false
             var dv: ByteArray? = null
+            var transfer = 0
             for (c in ebml.children(t)) when (c.id) {
                 0xD7L -> number = ebml.uint(c).toInt()
                 0x83L -> type = ebml.uint(c).toInt()
@@ -263,6 +266,7 @@ class Matroska(val src: RangeSource) {
                     0xBAL -> h = ebml.uint(v).toInt()
                     0x54B0L -> dw = ebml.uint(v).toInt()
                     0x54BAL -> dh = ebml.uint(v).toInt()
+                    0x55B0L -> for (k in ebml.children(v)) if (k.id == 0x55BAL) transfer = ebml.uint(k).toInt()
                 }
                 0xE1L -> for (a in ebml.children(c)) when (a.id) {
                     0xB5L -> rate = ebml.float(a)
@@ -302,7 +306,7 @@ class Matroska(val src: RangeSource) {
             tracks += MkvTrack(
                 number, type, codec, priv, dur, bcp.ifEmpty { lang }, name, def, forced, w, h,
                 if (dw > 0) dw else w, if (dh > 0) dh else h, rate, ch, depth,
-                stripped, zlib, dv,
+                stripped, zlib, dv, transfer,
             )
         }
     }

@@ -38,6 +38,7 @@ import com.prismtv.tv.sources.PlayItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -60,6 +61,28 @@ interface PhoneTv {
 
     /** Watch here: a source's film opened for the phone's own player; null where there is none (tests). */
     val watchHere: com.prismtv.core.watch.WatchHere? get() = null
+
+    /**
+     * Where Watch here starts [p]: this box's own place in ms, else (0, an account's place in per cent, 2 to 92), else
+     * (0, 0). Blocking.
+     */
+    fun watchPlace(p: com.prismtv.core.play.Playing): Pair<Long, Double> = 0L to 0.0
+
+    /**
+     * Watch here's progress from the phone's player, as the TV's player reports its own: the place kept on the box (Play
+     * on the TV resumes there) and the accounts told on "start", "pause" and "stop" ("tick" keeps the place only).
+     * Blocking, network.
+     */
+    fun watchProgress(p: com.prismtv.core.play.Playing, what: String, atMs: Long, ofMs: Long) = Unit
+
+    /** The viewer's languages (ISO 639-1), best first (Settings › Language): Watch here's first sound. */
+    fun watchLanguages(): List<String> = emptyList()
+
+    /**
+     * Watch here's subtitles for [p]: the ones the TV's player would load from your subtitle add-ons, as (language,
+     * name, text). Empty when subtitles are off. Network.
+     */
+    suspend fun watchSubtitles(p: PlayItem): List<Triple<String, String, String>> = emptyList()
 
     /** The watch history as kept (no network): the show sheets' ticks. */
     fun watched(): Watched
@@ -204,6 +227,8 @@ class PhoneApi(
             "api/play" -> ok(play(b))
             "api/play_source" -> ok(playSource(b))
             "api/watch" -> ok(watchHere(b))
+            "api/watch_progress" -> ok(watchProgress(b))
+            "api/watch_error" -> ok(watchError(b))
             "api/channel" -> ok(channel(b))
             "api/remote" -> ok(remote(b))
             "api/volume" -> ok(obj("ok" to onMain { tv.volume(b["step"].str.toIntOrNull() ?: 0) }))
@@ -498,7 +523,29 @@ class PhoneApi(
             return obj("ok" to false, "error" to "This source isn’t a web link (a torrent with no debrid service), so the phone can’t play it. Try another.")
         }
         val d = p.item.title
-        val o = withContext(Dispatchers.IO) { w.open(s.url, s.headers) }
+        // the subtitles are looked for while the file opens (the add-ons can take seconds; an HLS film's playlist must
+        // name them before the phone reads it)
+        // (for another app only: no subtitles, no place, no progress)
+        val forApp = b["app"].bool == true
+        val subsJob = scope.async {
+            if (forApp) emptyList()
+            else kotlinx.coroutines.withTimeoutOrNull(SUBS_WAIT_MS) { runCatching { tv.watchSubtitles(p.item) }.getOrDefault(emptyList()) }
+        }
+        val o = withContext(Dispatchers.IO) { w.open(s.url, s.headers, runCatching { tv.watchLanguages() }.getOrDefault(emptyList())) }
+        val film = (o as? com.prismtv.core.watch.WatchHere.Opened.Repackaged)?.path ?: ""
+        val subs = if (o is com.prismtv.core.watch.WatchHere.Opened.No) { subsJob.cancel(); emptyList() } else {
+            val found = subsJob.await().orEmpty()
+            withContext(Dispatchers.Default) {
+                w.subtitles(found.mapNotNull { (lang, name, text) ->
+                    com.prismtv.core.watch.Vtt.of(text, com.prismtv.core.play.AddonSubtitles.kind(text))?.let { Triple(lang, name, it) }
+                }, film)
+            }
+        }
+        // where it was stopped (this box's place, else an account's), and a mark the phone's progress comes back with
+        val tracked = !forApp && p.item.tracked && o !is com.prismtv.core.watch.WatchHere.Opened.No
+        val place = if (tracked) withContext(Dispatchers.IO) { runCatching { tv.watchPlace(p.item.playing) }.getOrDefault(0L to 0.0) } else 0L to 0.0
+        val mark = if (tracked) (++watchMarks).toString() else ""
+        if (tracked) watching = Watching(mark, p.item)
         // the whole file for another app on the phone (Open in Another App: Infuse, VLC), and its name for Infuse
         val head = obj(
             "title" to d.title,
@@ -506,6 +553,9 @@ class PhoneApi(
             "poster" to p.item.still.ifEmpty { d.fanart.ifEmpty { d.landscape } },
             "external" to o.external,
             "filename" to s.filename.ifEmpty { s.url.substringBefore('?').substringAfterLast('/') }.take(200),
+            "watch" to mark, "start" to place.first / 1000.0, "percent" to place.second,
+            // a film played as it is shows them as the page's tracks; an HLS film's playlist names them itself
+            "subs" to if (film.isNotEmpty()) emptyList() else subs.map { obj("src" to it.path, "lang" to it.language, "label" to it.label) },
         )
         return when (o) {
             is com.prismtv.core.watch.WatchHere.Opened.Direct -> JsonObject(head + obj("ok" to true, "url" to o.url, "boxed" to o.url.startsWith("/")))
@@ -514,6 +564,36 @@ class PhoneApi(
             )
             is com.prismtv.core.watch.WatchHere.Opened.No -> JsonObject(head + obj("ok" to false, "error" to o.why))
         }
+    }
+
+    /** The film or episode the phone's player has open (Watch here), by the mark its progress comes back with. */
+    private class Watching(val mark: String, val item: PlayItem) {
+        var said = ""
+    }
+
+    @Volatile private var watching: Watching? = null
+    private var watchMarks = 0
+    /** The phone's player gave up: its error goes into the box's log (Help › Send log), with no link in it. */
+    private fun watchError(b: JsonObject): JsonObject {
+        tv.watchHere?.phoneSaid(b["code"].str.toIntOrNull() ?: 0, b["message"].str)
+        return obj("ok" to true)
+    }
+
+    /**
+     * The phone's player says where it is: "start" (playing), "pause", "stop" (Done, or the end), "tick" (every half
+     * minute while it plays). [what] at [at] of [of] seconds; the same start, pause or stop twice in a row counts once.
+     */
+    private suspend fun watchProgress(b: JsonObject): JsonObject {
+        val w = watching?.takeIf { it.mark.isNotEmpty() && it.mark == b["watch"].str } ?: return obj("ok" to false)
+        val what = b["what"].str.takeIf { it in PROGRESS_WORDS } ?: return obj("ok" to false)
+        if (what != "tick") {
+            if (what == w.said) return obj("ok" to true)
+            w.said = what
+        }
+        val at = ((b["at"].str.toDoubleOrNull() ?: 0.0) * 1000).toLong().coerceAtLeast(0L)
+        val of = ((b["of"].str.toDoubleOrNull() ?: 0.0) * 1000).toLong().coerceAtLeast(0L)
+        withContext(Dispatchers.IO) { runCatching { tv.watchProgress(w.item.playing, what, at.coerceAtMost(of), of) } }
+        return obj("ok" to true)
     }
 
     // ------------------------------------------------------------------------------------------ live TV
@@ -818,5 +898,10 @@ class PhoneApi(
 
         /** The phone's Now Playing buttons ([PhoneTv.control]). */
         val CONTROLS = setOf("toggle", "back", "forward", "seek", "stop", "next", "previous")
+
+        /** What Watch here's player reports ([PhoneTv.watchProgress]). */
+        val PROGRESS_WORDS = setOf("start", "pause", "stop", "tick")
+        /** How long Watch here waits for your subtitle add-ons (they are looked for while the file opens). */
+        const val SUBS_WAIT_MS = 9_000L
     }
 }

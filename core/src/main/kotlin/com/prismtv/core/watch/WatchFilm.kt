@@ -33,6 +33,9 @@ class WatchFilm(val mkv: Matroska) {
         }
     }
 
+    /** A subtitle the main playlist names: its [language] (ISO 639-1), the [name] its menu shows, its playlist. */
+    data class Sub(val language: String, val name: String, val uri: String)
+
     /** A piece: from keyframe [startNs] to [endNs]; its cluster starts at [cluster], the next piece's at [nextCluster]. */
     data class Piece(val startNs: Long, val endNs: Long, val cluster: Long, val nextCluster: Long)
 
@@ -127,6 +130,25 @@ class WatchFilm(val mkv: Matroska) {
 
     val durationNs: Long get() = pieces.last().endNs
 
+    /**
+     * The picture's range for the playlist's VIDEO-RANGE (Safari wants it for HDR): PQ (HDR10, Dolby Vision 8.1 and
+     * 5), HLG or SDR, from the SPS's colour description, else Dolby Vision's configuration, else the file's Colour.
+     */
+    val videoRange: String by lazy {
+        val hevc = videoCodec as? Codec.Hevc
+        val transfer = hevc?.let { HevcSps.transfer(it.config) }
+        val compat = hevc?.dolbyVision?.takeIf { it.size >= 5 }?.let { (it[4].toInt() and 0xFF) shr 4 }
+        when {
+            transfer == 16 -> "PQ"
+            transfer == 18 -> "HLG"
+            hevc?.dvProfile == 5 || compat == 1 || compat == 6 -> "PQ"
+            compat == 4 -> "HLG"
+            video.transfer == 16 -> "PQ"
+            video.transfer == 18 -> "HLG"
+            else -> "SDR"
+        }
+    }
+
     // -- playlists ----------------------------------------------------------------------------------------------
 
     private fun secs(ns: Long) = String.format(Locale.ROOT, "%.3f", ns / 1e9)
@@ -146,28 +168,38 @@ class WatchFilm(val mkv: Matroska) {
     fun soundPlaylist(n: Int): String = media("a$n")
 
     /** The main playlist: the picture once for each kind of sound, every sound a choice in Safari's player. */
-    fun mainPlaylist(): String {
+    /**
+     * The main playlist. [prefer]: the viewer's languages (ISO 639-1), best first: the first sound in one of them is
+     * the default of its group, and its group's picture comes first (Safari starts there); else the file's default.
+     */
+    fun mainPlaylist(prefer: List<String> = emptyList(), subs: List<Sub> = emptyList()): String {
         val b = StringBuilder("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n")
-        val kinds = sounds.map { it.codec.hls }.distinct()
+        val chosen = prefer.firstNotNullOfOrNull { want -> sounds.indexOfFirst { com.prismtv.core.sources.Languages.code(it.track.language) == want }.takeIf { it >= 0 } } ?: 0
+        val kinds = (listOf(sounds[chosen].codec.hls) + sounds.map { it.codec.hls }).distinct()
         val bytesPerSec = (mkv.src.size * 1e9 / durationNs.coerceAtLeast(1)).toLong()
         val w = video.displayWidth.takeIf { it > 0 } ?: video.width
         val h = video.displayHeight.takeIf { it > 0 } ?: video.height
         for ((g, kind) in kinds.withIndex()) {
-            var first = true
+            val lead = if (g == 0) chosen else sounds.indexOfFirst { it.codec.hls == kind }
             for ((n, s) in sounds.withIndex()) {
                 if (s.codec.hls != kind) continue
                 val lang = s.track.language.takeIf { it.isNotEmpty() && it != "und" }
                 val name = soundName(s, n)
                 b.append("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a$g\",NAME=\"${name.replace("\"", "'")}\"")
                 if (lang != null) b.append(",LANGUAGE=\"${Languages.tag(lang)}\"")
-                b.append(",DEFAULT=${if (first) "YES" else "NO"},AUTOSELECT=YES,CHANNELS=\"${s.channels}\",URI=\"a$n.m3u8\"\n")
-                first = false
+                b.append(",DEFAULT=${if (n == lead) "YES" else "NO"},AUTOSELECT=YES,CHANNELS=\"${s.channels}\",URI=\"a$n.m3u8\"\n")
             }
         }
+        for (t in subs) {
+            b.append("#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"s\",NAME=\"${t.name.replace("\"", "'")}\"")
+            if (t.language.isNotEmpty()) b.append(",LANGUAGE=\"${Languages.tag(t.language)}\"")
+            b.append(",DEFAULT=NO,AUTOSELECT=YES,FORCED=NO,URI=\"${t.uri}\"\n")
+        }
+        val rate = if (frameNs > 0) ",FRAME-RATE=%.3f".format(java.util.Locale.ROOT, 1e9 / frameNs) else ""
         for ((g, kind) in kinds.withIndex()) {
             b.append("#EXT-X-STREAM-INF:BANDWIDTH=${(bytesPerSec * 8 * 1.3).toLong().coerceAtLeast(64000)},CODECS=\"${videoCodec.hls},$kind\",")
             if (w > 0 && h > 0) b.append("RESOLUTION=${w}x$h,")
-            b.append("AUDIO=\"a$g\"\nv.m3u8\n")
+            b.append("VIDEO-RANGE=$videoRange$rate,AUDIO=\"a$g\"${if (subs.isNotEmpty()) ",SUBTITLES=\"s\"" else ""}\nv.m3u8\n")
         }
         return b.toString()
     }

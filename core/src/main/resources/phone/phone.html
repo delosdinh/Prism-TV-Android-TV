@@ -17,6 +17,11 @@ input,textarea,select{font-size:16px}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f2f2f7;--dim:#98989f;--line:rgba(84,84,88,.6);
 --glass:rgba(30,30,32,.72);--fill:rgba(120,120,128,.24)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* a long press opens a menu (as the TV's hold-OK), never Safari's text selection; typed and copied text still selects */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.tile,.mtile,.song,.ep,.slide{transition:transform .18s ease}
+.pressing{transform:scale(.95)!important;transition:transform .35s ease!important}
 body{margin:0;background:var(--bg);color:var(--text);font:17px -apple-system,system-ui,sans-serif;
 padding:0 0 calc(96px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;padding:calc(12px + env(safe-area-inset-top)) 20px 10px;background:var(--glass);
@@ -717,7 +722,7 @@ async function drawTitle(p) {
   p.el.onclick = e => {
     const b = e.target.closest('[data-tp]');
     if (b) {
-      if (b.dataset.tp === 'play') playOnTv(d.play_url);
+      if (b.dataset.tp === 'play') titleSheet(pageItem(d, first), {label: d.play});
       else if (b.dataset.tp === 'open') playOnTv(d.open, 'Opening on your TV');
       else sourcesSheet(d.kind === 'movie' ? {kind: 'movie', tmdb: d.tmdb, resume: d.percent > 0}
         : {kind: 'episode', tmdb: d.tmdb, season: d.aim ? d.aim.season : first || 1, episode: d.aim ? d.aim.episode : 1, resume: d.percent > 0},
@@ -735,6 +740,13 @@ async function drawTitle(p) {
     const plot = e.target.closest('.plot'); if (plot) { plot.classList.toggle('all'); return; }
     tapCard(e);
   };
+}
+// what the title page's Play (and its menu) plays: the film, or the episode the page aims at
+function pageItem(d, first) {
+  const show = d.kind !== 'movie';
+  return {kind: show ? 'episode' : 'movie', tmdb: d.tmdb, title: d.title, art: d.art, resume: d.percent > 0, url: d.open, play_url: d.play_url,
+    season: show ? (d.aim ? d.aim.season : first || 1) : undefined, episode: show ? (d.aim ? d.aim.episode : 1) : undefined,
+    episode_title: show && d.aim ? d.aim.title : '', subtitle: show ? '' : (d.meta || '')};
 }
 async function drawPerson(p) {
   const data = await api('person?id=' + p.id);
@@ -810,6 +822,7 @@ function wirePad(pad) {
 let now = {kind: 'none'}, nowAt = 0, nowSig = '', nowTimer = 0, dragging = false;
 async function nowPoll() {
   clearTimeout(nowTimer);
+  if (PH.on) { phShow(); nowTimer = setTimeout(nowPoll, 1000); return; }
   if (!document.hidden && SECRET) { try { setNow(await api('now')); } catch (e) {} }
   nowTimer = setTimeout(nowPoll, now.kind === 'none' ? 5000 : 2000);
 }
@@ -827,11 +840,11 @@ function setNow(n) {
   const on = n.kind !== 'none', bar = $('#nowbar');
   bar.classList.toggle('show', on); document.body.classList.toggle('hasnow', on);
   if (!on) { nowSig = ''; closeNow(); return; }
-  const sig = [n.kind, n.title, n.subtitle, n.art, n.next, n.live].join('|');
+  const sig = [n.kind, n.title, n.subtitle, n.art, n.next, n.live, n.phone].join('|');
   if (sig !== nowSig) {
     nowSig = sig;
     bar.innerHTML = `<div class="nb-art ${n.kind === 'music' ? 'sq' : ''}" style="background-image:url('${esc(n.art)}')"></div>
-      <div class="nb-words"><b>${esc(n.title)}</b><small>${esc(n.subtitle || (n.live ? 'Live' : ''))}</small></div>
+      <div class="nb-words"><b>${esc(n.title)}</b><small>${n.phone ? 'On This Phone · ' : ''}${esc(n.subtitle || (n.live ? 'Live' : ''))}</small></div>
       <button class="nb-btn" data-np="toggle" aria-label="Play or pause"></button>
       ${n.kind === 'music' || n.next ? `<button class="nb-btn" data-np="next" aria-label="Next">${ic(I.next)}</button>` : ''}
       <i class="nb-prog"></i>`;
@@ -850,6 +863,7 @@ function tickNow() {
 }
 setInterval(tickNow, 500);
 async function control(what, seconds) {
+  if (PH.on) { phControl(what, seconds); return; }
   if (what === 'toggle') { now.position = nowPos(); nowAt = Date.now(); now.playing = !now.playing; tickNow(); }
   let n = null;
   try { n = await api('control', {do: what, seconds: seconds || 0}); } catch (err) { toast(err.message); }
@@ -923,7 +937,9 @@ function drawNowPage() {
     <div class="more">${!music && n.next ? `<button class="pill glass" data-np="next">${ic(I.next)}Next: ${esc(n.next)}</button>` : ''}
       ${music ? `<button class="round" data-np="love" aria-label="Love">${ic(MI.heart)}</button>` : ''}
       <button class="pill glass" data-np="stop">${ic(I.stop)}Stop</button>
-      <button class="pill glass" data-np="remote">${ic(I.remote, true)}Remote</button></div>
+      ${music ? (n.phone ? `<button class="pill glass" data-np="totv">${ic(I.tv)}Play on the TV</button>`
+        : `<button class="pill glass" data-np="tophone">${ic(I.phone)}Play on This Phone</button>`) : ''}
+      ${n.phone ? '' : `<button class="pill glass" data-np="remote">${ic(I.remote, true)}Remote</button>`}</div>
     ${music ? '<div class="np-up" id="npUp"></div>' : ''}`;
   const r = $('#npage input[type=range]');
   if (r) {
@@ -940,6 +956,8 @@ $('#npage').onclick = e => {
   if (w === 'close') closeNow();
   else if (w === 'love') { if (M.npNow) loveItem(M.npNow, b); }
   else if (w === 'remote') { closeNow(); goTab('remote'); }
+  else if (w === 'tophone') phFromTv();
+  else if (w === 'totv') { closeNow(); phToTv(); }
   else { control(w); if (w === 'stop') closeNow(); }
 };
 
@@ -1037,7 +1055,7 @@ function tapMusic(e) {
   if (row) {
     const list = M[row.dataset.sk] || [], t = list[+row.dataset.sn];
     if (!t) return true;
-    if (dots) songSheet(t); else musicPlay(list, +row.dataset.sn);
+    if (dots) songSheet(t, list, +row.dataset.sn); else musicPlay(list, +row.dataset.sn);
     return true;
   }
   const c = e.target.closest('[data-mk]'); if (!c) return false;
@@ -1057,12 +1075,14 @@ async function drawMusicList(p) {
     <h2>${esc(m.title)}</h2><p>${esc(line)}</p>
     <div class="acts"><button class="pill white" data-mp="play">${ic(I.play)}Play</button>
       <button class="pill glass" data-mp="shuffle">${ic(MI.shuffle)}Shuffle</button>
+      <button class="round" data-mp="phone" aria-label="Play on this phone">${ic(I.phone)}</button>
       ${m.kind === 'album' ? `<button class="round ${m.liked ? 'loved' : ''}" data-mp="love" aria-label="Love">${ic(MI.heart)}</button>` : ''}</div></div>
     ${d.songs.length ? msongs(key, d.songs, m.kind === 'album') : '<p class="empty">No songs here.</p>'}<div style="height:24px"></div>`;
   p.el.onclick = e => {
     const b = e.target.closest('[data-mp]');
     if (b) {
       if (b.dataset.mp === 'love') loveItem(m, b);
+      else if (b.dataset.mp === 'phone') { if (d.songs.length) phonePlay(d.songs, 0); }
       else if (d.songs.length) musicPlay(d.songs, 0, b.dataset.mp === 'shuffle');
       return;
     }
@@ -1076,13 +1096,18 @@ async function drawArtist(p) {
   p.el.innerHTML = `${BACK}<div class="mhead"><div class="cover circle" style="${m.art ? `background-image:url('${esc(m.art)}')` : ''}"></div>
     <h2>${esc(m.title)}</h2>
     <div class="acts"><button class="pill white" data-mp="play">${ic(I.play)}Play</button>
+      <button class="round" data-mp="phone" aria-label="Play on this phone">${ic(I.phone)}</button>
       <button class="round ${m.liked ? 'loved' : ''}" data-mp="love" aria-label="Follow">${ic(MI.heart)}</button></div></div>
     ${d.songs.length ? `<h3 class="sec">Top Songs</h3>${msongs(key + 's', d.songs)}` : ''}
     ${d.albums.length ? `<h3 class="sec">Albums</h3><div class="strip">${mtiles(key + 'a', d.albums)}</div>` : ''}
     ${d.songs.length || d.albums.length ? '' : '<p class="empty">Nothing found for this artist.</p>'}<div style="height:24px"></div>`;
   p.el.onclick = e => {
     const b = e.target.closest('[data-mp]');
-    if (b) { if (b.dataset.mp === 'love') loveItem(m, b); else if (d.songs.length) musicPlay(d.songs, 0); return; }
+    if (b) {
+      if (b.dataset.mp === 'love') loveItem(m, b);
+      else if (d.songs.length) (b.dataset.mp === 'phone' ? phonePlay : musicPlay)(d.songs, 0);
+      return;
+    }
     tapMusic(e);
   };
 }
@@ -1101,23 +1126,177 @@ function loveItem(m, btn) {
     toast(r.liked ? (m.kind === 'artist' ? 'Following' : m.kind === 'album' ? 'Added to your Library' : 'Loved') : 'Removed from your Library');
   }).catch(err => toast(err.message));
 }
-// a song's menu: as the TV's (Play Next, Add to Up Next, Love, Go to the artist or the album)
-function songSheet(t) {
-  const rows = [['next', 'Play Next'], ['end', 'Add to Up Next'], ['love', t.liked ? 'Remove from Loved' : 'Love']];
+// a song's menu: as the TV's (Play Next, Add to Up Next, Love, Go to the artist or the album), with Play on This Phone
+// and Open in Another App (Infuse plays Dolby Atmos). [list], [at]: the songs it was in (the phone plays on from it)
+function songSheet(t, list, at) {
+  list = list && list.length ? list : [t]; at = at >= 0 ? at : 0;
+  const rows = [['tv', 'Play on the TV'], ['phone', PH.on ? 'Play on This Phone Now' : 'Play on This Phone'],
+    ['next', 'Play Next' + (PH.on ? ' on This Phone' : '')], ['end', 'Add to Up Next' + (PH.on ? ' on This Phone' : '')],
+    ['love', t.liked ? 'Remove from Loved' : 'Love'], ['app', 'Open in Another App', 'Infuse plays Dolby Atmos']];
   if (t.artist) rows.push(['artist', 'Go to ' + t.artist.split(',')[0].trim()]);
   if (t.album_id) rows.push(['album', 'Go to the Album']);
-  openSheet(t.title, `<div class="list">${rows.map(([k, w]) => `<button class="item" data-ss="${k}" style="width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left">
-    <span class="grow name">${esc(w)}</span></button>`).join('')}</div>`);
+  openSheet(t.title, `<div class="list">${rows.map(([k, w, sub]) => `<button class="item" data-ss="${k}" style="width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left">
+    <span class="grow"><span class="name">${esc(w)}</span>${sub ? `<br><small class="sub">${esc(sub)}</small>` : ''}</span></button>`).join('')}</div>`);
   $('#sheetBody').onclick = e => {
     const b = e.target.closest('[data-ss]'); if (!b) return;
-    closeSheet();
     const k = b.dataset.ss;
-    if (k === 'next' || k === 'end') api('music/add', {items: [t], where: k}).then(r => toast(r.ok ? (k === 'next' ? 'Plays next' : 'Added to Up Next') : (r.why || 'That couldn’t be added'))).catch(err => toast(err.message));
+    if (k === 'app') { songApps(t); return; }
+    closeSheet();
+    if (k === 'tv') musicPlay(list, at);
+    else if (k === 'phone') phonePlay(list, at);
+    else if ((k === 'next' || k === 'end') && PH.on) { phoneAdd([t], k); toast(k === 'next' ? 'Plays next on this phone' : 'Added to Up Next on this phone'); }
+    else if (k === 'next' || k === 'end') api('music/add', {items: [t], where: k}).then(r => toast(r.ok ? (k === 'next' ? 'Plays next' : 'Added to Up Next') : (r.why || 'That couldn’t be added'))).catch(err => toast(err.message));
     else if (k === 'love') loveItem(t);
     else if (k === 'artist') openMusic({src: t.src, kind: 'artist', id: t.artist_id || t.artist, title: t.artist.split(',')[0].trim()});
     else openMusic({src: t.src, kind: 'album', id: t.album_id, title: t.album, artist: t.artist, art: t.art});
   };
 }
+// an album's, a playlist's or an artist's card held: play it on the TV or here, or open it
+function musicItemSheet(m) {
+  const rows = m.kind === 'genre' || m.kind === 'mood' ? [['open', 'Open']]
+    : [['tv', 'Play on the TV'], ['tvs', 'Shuffle on the TV'], ['phone', 'Play on This Phone'], ['phones', 'Shuffle on This Phone'],
+       ['love', m.liked ? (m.kind === 'artist' ? 'Stop Following' : 'Remove from Library') : (m.kind === 'artist' ? 'Follow' : 'Add to Library')], ['open', 'Open']];
+  openSheet(m.title, `<div class="list">${rows.map(([k, w]) => `<button class="item" data-ms="${k}" style="width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left">
+    <span class="grow name">${esc(w)}</span></button>`).join('')}</div>`);
+  $('#sheetBody').onclick = async e => {
+    const b = e.target.closest('[data-ms]'); if (!b) return;
+    const k = b.dataset.ms;
+    if (k.startsWith('phone')) phUnlock();      // the phone's player may start only from a tap
+    closeSheet();
+    if (k === 'open') { openMusic(m); return; }
+    if (k === 'love') { loveItem(m); return; }
+    let d; try { d = await api('music/open', {item: m}); } catch (err) { toast(err.message); return; }
+    if (!d.songs || !d.songs.length) { toast('No songs here'); return; }
+    if (k.startsWith('tv')) musicPlay(d.songs, 0, k === 'tvs'); else phonePlay(d.songs, 0, k === 'phones');
+  };
+}
+
+// -- music on this phone (Trung, 23 Dec 2026: "Music should also be able to played in the phone app too. Default
+// should be to the box"): a song held, an album's phone button or Now Playing's "On This Phone" plays here, with the
+// phone's lock screen controls. The box finds each song's link as the TV would, passing on any that need its keys.
+const PH = {on: false, list: [], at: 0, links: {}, audio: null, seq: 0, skips: 0};
+function phAudio() {
+  if (PH.audio) return PH.audio;
+  const a = document.createElement('audio');
+  a.preload = 'auto'; a.setAttribute('playsinline', ''); a.style.display = 'none';
+  document.body.appendChild(a);
+  a.addEventListener('ended', () => phGo(PH.at + 1));
+  a.addEventListener('error', () => { if (!PH.on || !a.getAttribute('src')) return; toast('That song didn’t play on this phone; on to the next'); phGo(PH.at + 1, true); });
+  ['play', 'pause', 'playing', 'waiting', 'loadedmetadata', 'seeked'].forEach(ev => a.addEventListener(ev, phShow));
+  if ('mediaSession' in navigator) {
+    const ms = navigator.mediaSession, on = (what, f) => { try { ms.setActionHandler(what, f); } catch (e) {} };
+    on('play', () => a.play().catch(() => {}));
+    on('pause', () => a.pause());
+    on('nexttrack', () => phGo(PH.at + 1));
+    on('previoustrack', () => phControl('previous'));
+    on('seekto', d => { a.currentTime = d.seekTime; phShow(); });
+  }
+  PH.audio = a;
+  return a;
+}
+// Safari lets a page's player start only from a tap: this, called in the tap itself, lets it start later
+function phUnlock() { const a = phAudio(); if (!a.getAttribute('src')) a.play().catch(() => {}); }
+const phKey = t => t.key || [t.src, t.id, t.title, t.artist].join(':');
+async function phLink(t) {
+  const k = phKey(t), c = PH.links[k];
+  if (c && Date.now() - c.at < 15 * 60000) return c.res;
+  const res = await api('music/here', {item: t});
+  if (res.ok) PH.links[k] = {res, at: Date.now()};
+  return res;
+}
+function phonePlay(list, at, shuffle, from) {
+  phUnlock();
+  list = list.slice(0, 500);
+  if (shuffle) { list = list.slice(); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } at = 0; }
+  PH.list = list; PH.on = true; PH.skips = 0;
+  toast('Playing on this phone');
+  phGo(at || 0, false, from);
+}
+function phoneAdd(items, where) {
+  if (where === 'next') PH.list.splice(PH.at + 1, 0, ...items); else PH.list.push(...items);
+  upSig = ''; loadUp();
+}
+async function phGo(n, skipping, from) {
+  const a = phAudio(), t = PH.list[n];
+  if (!t) { phStop(); return; }
+  PH.at = n; const mine = ++PH.seq;
+  a.pause(); PH.loading = true; phShow();
+  let res; try { res = await phLink(t); } catch (err) { res = {ok: false, why: err.message}; }
+  if (mine !== PH.seq || !PH.on) return;
+  PH.loading = false;
+  if (!res.ok) {
+    if (!skipping) toast(res.why || 'That song can’t play on this phone');
+    if (++PH.skips < 6 && n + 1 < PH.list.length) phGo(n + 1, true); else phStop();
+    return;
+  }
+  PH.skips = 0; PH.res = res;
+  a.src = res.url.startsWith('/') ? location.origin + res.url : res.url;
+  if (from > 0) a.addEventListener('loadedmetadata', () => { if (mine === PH.seq && from < a.duration - 5) a.currentTime = from; }, {once: true});
+  a.play().catch(() => toast('Tap play to start'));
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({title: t.title || '', artist: t.artist || '', album: t.album || '',
+      artwork: t.art ? [{src: t.art, sizes: '600x600'}] : []});
+  }
+  upSig = ''; loadUp(); phShow();
+  // the next song's link is found now: the phone may be locked when this one ends
+  const next = PH.list[n + 1]; if (next) phLink(next).catch(() => {});
+}
+function phStop() {
+  PH.on = false; PH.seq++;
+  const a = PH.audio;
+  if (a) { a.pause(); a.removeAttribute('src'); a.load(); }
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+  nowPoll();
+}
+function phNow() {
+  const a = phAudio(), t = PH.list[PH.at] || {};
+  const of = isFinite(a.duration) && a.duration > 0 ? a.duration : (t.duration || 0);
+  return {kind: 'music', phone: true, title: t.title || '', subtitle: t.artist || '', art: t.art || '', duration: Math.round(of * 1000),
+    position: Math.round((a.currentTime || 0) * 1000), playing: !a.paused, buffering: PH.loading || (a.readyState < 3 && !a.paused), next: !!PH.list[PH.at + 1]};
+}
+function phShow() {
+  if (!PH.on) return;
+  setNow(phNow());
+  const a = PH.audio;
+  if (a && 'mediaSession' in navigator) {
+    navigator.mediaSession.playbackState = a.paused ? 'paused' : 'playing';
+    try { if (isFinite(a.duration) && a.duration > 0) navigator.mediaSession.setPositionState({duration: a.duration, position: Math.min(a.currentTime, a.duration), playbackRate: 1}); } catch (e) {}
+  }
+}
+function phControl(what, seconds) {
+  const a = phAudio();
+  if (what === 'toggle') { if (a.paused) a.play().catch(() => {}); else a.pause(); }
+  else if (what === 'next') phGo(PH.at + 1);
+  else if (what === 'previous') { if (a.currentTime > 3 || PH.at === 0) a.currentTime = 0; else phGo(PH.at - 1); }
+  else if (what === 'seek') a.currentTime = seconds;
+  else if (what === 'stop') phStop();
+  phShow();
+}
+// Now Playing's switch: what the TV plays goes on here (from where it was), or what plays here goes to the TV
+async function phFromTv() {
+  phUnlock();
+  let q; try { q = await api('music/queue'); } catch (err) { toast(err.message); return; }
+  if (!q.now) { toast('Nothing is playing on the TV'); return; }
+  const from = nowPos() / 1000;
+  api('control', {do: 'stop', seconds: 0}).catch(() => {});
+  phonePlay([q.now].concat(q.up || []), 0, false, from);
+}
+function phToTv() {
+  const rest = PH.list.slice(PH.at);
+  phStop();
+  if (rest.length) musicPlay(rest, 0);
+}
+// Open in Another App for a song: Infuse (Dolby Atmos), VLC, or its link
+async function songApps(t) {
+  $('#sheetBody').onclick = null;
+  $('#sheetBody').innerHTML = '<div class="spin"></div><p class="note" style="text-align:center">Getting the song’s link from the box…</p>';
+  let res; try { res = await phLink(t); } catch (err) { res = {ok: false, why: err.message}; }
+  if (!res.ok || !res.external) { $('#sheetBody').innerHTML = `<p class="empty">${esc(res.why || 'This song can’t be opened in another app.')}</p>`; return; }
+  $('#sheetBody').innerHTML = `<p class="note" style="margin:0 32px 10px">${res.atmos ? 'This copy is Dolby Atmos: Infuse plays it in Atmos.' : esc(res.detail || '')}</p>${appsHtml()}`;
+  $('#sheetBody .apps').classList.add('open'); $('#sheetBody .apps-note').style.display = '';
+  wireApps($('#sheetBody'), {}, res, () => { if (PH.on && PH.audio) PH.audio.pause(); closeSheet(); });
+}
+
 // Import a Playlist: a public playlist's link, or a file on this phone; the TV finds the songs and says how it went
 function importSheet() {
   openSheet('Import a Playlist', `<div class="imp"><div class="list"><label class="field"><b>A playlist’s link</b>
@@ -1160,6 +1339,11 @@ let upTimer = 0, upSig = '';
 async function loadUp() {
   clearTimeout(upTimer);
   const box = $('#npUp'); if (!box || now.kind !== 'music' || !$('#npage').classList.contains('open')) return;
+  if (PH.on) {
+    const up = PH.list.slice(PH.at + 1, PH.at + 51);
+    drawUp({now: PH.list[PH.at], up, more: Math.max(0, PH.list.length - PH.at - 1 - up.length)}, true);
+    return;
+  }
   let q; try { q = await api('music/queue'); } catch (e) { upTimer = setTimeout(loadUp, 5000); return; }
   drawUp(q);
   upTimer = setTimeout(loadUp, 5000);
@@ -1188,6 +1372,13 @@ const UNLOVE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MI.heart}
 // hold: how long the slide on the phone takes; the list is drawn again from the TV's answer only after it
 async function upDo(what, n, hold) {
   const t = (M.up || [])[n]; if (!t) return;
+  if (PH.on) {
+    const i = PH.at + 1 + n;
+    if (PH.list[i] !== t) return;
+    if (what === 'jump') { phGo(i); return; }
+    if (what === 'remove') { await sleep(hold || 0); PH.list.splice(i, 1); upSig = ''; loadUp(); return; }
+    if (what === 'like') { await sleep(hold || 0); loveItem(t); setTimeout(() => { upSig = ''; loadUp(); }, 600); return; }
+  }
   hold = hold || 0;
   M.upHold = Date.now() + hold;
   try {
@@ -1308,6 +1499,54 @@ async function tapCard(e) {
 }
 $('#main').addEventListener('click', tapCard);
 
+// -- hold (Trung, 23 Dec 2026: "long press doesn't work it just selects"): a card's, an episode's or a song's menu, as
+// the TV's hold-OK. The card shrinks a little while held, as on an iPhone; the tap that would follow is dropped.
+const HOLD_MS = 450;
+let held = null, heldAt = 0;
+function dropHold() { if (!held) return; clearTimeout(held.timer); held.el.classList.remove('pressing'); held = null; }
+document.addEventListener('touchstart', e => {
+  dropHold();
+  if (e.touches.length !== 1 || e.target.closest('input,.uprow,#pad,[data-sm],.pill,.round,.btn')) return;
+  const el = e.target.closest('.tile,.slide,.ep,.song,.mtile'); if (!el) return;
+  const t = e.touches[0];
+  held = {el, x: t.clientX, y: t.clientY, timer: setTimeout(() => {
+    const h = held; held = null; if (!h) return;
+    h.el.classList.remove('pressing');
+    holdMenu(h.el); heldAt = Date.now();      // after: an episode's menu comes from its own tap
+  }, HOLD_MS)};
+  setTimeout(() => { if (held && held.el === el) el.classList.add('pressing'); }, 120);
+}, {passive: true});
+document.addEventListener('touchmove', e => {
+  if (!held) return;
+  const t = e.touches[0];
+  if (Math.abs(t.clientX - held.x) > 10 || Math.abs(t.clientY - held.y) > 10) dropHold();
+}, {passive: true});
+document.addEventListener('touchend', dropHold, {passive: true});
+document.addEventListener('touchcancel', dropHold, {passive: true});
+document.addEventListener('click', e => { if (Date.now() - heldAt < 800) { e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest('.tile,.slide,.ep,.song,.mtile')) e.preventDefault(); });
+function holdMenu(el) {
+  if (el.matches('.song')) {
+    const list = M[el.dataset.sk] || [], t = list[+el.dataset.sn];
+    if (t) songSheet(t, list, +el.dataset.sn);
+    return;
+  }
+  if (el.matches('.mtile')) {
+    const list = M[el.dataset.mk] || [], m = list[+el.dataset.mn];
+    if (!m) return;
+    if (m.kind === 'track') { const songs = list.filter(x => x.kind === 'track'); songSheet(m, songs, songs.indexOf(m)); }
+    else musicItemSheet(m);
+    return;
+  }
+  if (el.matches('.ep')) { el.click(); return; }      // an episode's tap already opens its menu
+  const it = el.matches('.slide') ? (state.items.spot || [])[+el.dataset.spotinfo] : (state.items[el.dataset.key] || [])[+el.dataset.n];
+  if (!it) return;
+  if (it.kind === 'movie' && it.tmdb) titleSheet({...it, resume: false}, {info: () => openTitle(it)});
+  else if (it.kind === 'tv' && it.tmdb) showMenu(it, () => openTitle(it));
+  else if (it.kind === 'episode') titleSheet(it);
+  else if (el.dataset.url) playOnTv(el.dataset.url, 'Opening on your TV');
+}
+
 // -- Live TV ----------------------------------------------------------------
 async function renderLive(group) {
   hubBar(false);
@@ -1365,20 +1604,39 @@ function openSheet(title, html) {
   $('#sheetBody').innerHTML = html; showSheet();
   $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 }
-function titleSheet(it) {
-  const sub = it.kind === 'episode' ? `S${it.season} E${it.episode}${it.episode_title ? ' · ' + esc(it.episode_title) : ''}` : esc(it.subtitle);
+// a film's or an episode's menu (Play on the title page, a tile held, an episode tapped): where to play it.
+// o.label: Play's own words (the title page's "Resume S1 E3"); o.info: a More Info row (the title's page)
+function titleSheet(it, o) {
+  o = o || {};
+  const sub = it.kind === 'episode' ? `S${it.season} E${it.episode}${it.episode_title ? ' · ' + esc(it.episode_title) : ''}` : esc(it.subtitle || '');
+  const label = o.label ? `${esc(o.label)} on the TV` : it.resume ? 'Resume on the TV' : 'Play on the TV';
   openSheet(it.title, `<div style="margin:0 16px"><div class="hero" style="background-image:url('${esc(it.art || it.poster)}')"></div>
-    <p class="note" style="margin:10px 4px 0">${sub}</p></div>
-    <button class="btn" id="tsPlay">${it.resume ? 'Resume on TV' : 'Play on TV'}</button>
-    <button class="btn grey" id="tsChoose">Choose a Source</button>
+    ${sub ? `<p class="note" style="margin:10px 4px 0">${sub}</p>` : ''}</div>
+    <button class="btn" id="tsPlay">${label}</button>
+    <button class="btn grey" id="tsChoose">Choose a Source on the TV</button>
     <button class="btn grey" id="tsHere">Watch on This Phone</button>
-    <button class="btn grey" id="tsOpen">Open on TV</button>`);
-  $('#tsHere').onclick = () => sourcesSheet(it, true);
-  $('#tsPlay').onclick = async () => { await api('play', {url: playUrl(it)}); closeSheet(); toast('Starting on your TV'); };
-  $('#tsOpen').onclick = async () => { await api('play', {url: it.url}); closeSheet(); toast('Opening on your TV'); };
+    <button class="btn grey" id="tsApp">Open in Another App</button>
+    ${it.url ? '<button class="btn grey" id="tsOpen">Open the Page on the TV</button>' : ''}
+    ${o.info ? '<button class="btn grey" id="tsInfo">More Info</button>' : ''}`);
+  $('#tsHere').onclick = () => sourcesSheet(it, 'here');
+  $('#tsApp').onclick = () => sourcesSheet(it, 'app');
+  $('#tsPlay').onclick = async () => { closeSheet(); playOnTv(it.play_url || playUrl(it)); };
+  if (it.url) $('#tsOpen').onclick = async () => { closeSheet(); playOnTv(it.url, 'Opening on your TV'); };
+  if (o.info) $('#tsInfo').onclick = () => { closeSheet(); o.info(); };
   $('#tsChoose').onclick = () => sourcesSheet(it);
 }
-async function sourcesSheet(it, here) {
+// a show's tile held: the show plays its next episode on the TV, or its page opens
+function showMenu(it, info) {
+  openSheet(it.title, `<div style="margin:0 16px"><div class="hero" style="background-image:url('${esc(it.art || it.poster)}')"></div>
+    ${it.subtitle ? `<p class="note" style="margin:10px 4px 0">${esc(it.subtitle)}</p>` : ''}</div>
+    <button class="btn" id="tsPlay">Play on the TV</button>
+    ${it.url ? '<button class="btn grey" id="tsOpen">Open the Page on the TV</button>' : ''}
+    <button class="btn grey" id="tsInfo">Episodes and More Info</button>`);
+  $('#tsPlay').onclick = () => { closeSheet(); playOnTv(playUrl({kind: 'tv', tmdb: it.tmdb})); };
+  if (it.url) $('#tsOpen').onclick = () => { closeSheet(); playOnTv(it.url, 'Opening on your TV'); };
+  $('#tsInfo').onclick = () => { closeSheet(); info(); };
+}
+async function sourcesSheet(it, where) {
   openSheet('Sources', '<div class="spin"></div><p class="note" style="text-align:center">Searching your add-ons…</p>');
   const q = new URLSearchParams({kind: it.kind, tmdb: it.tmdb, season: it.season || '', episode: it.episode || ''});
   let data;
@@ -1386,16 +1644,18 @@ async function sourcesSheet(it, here) {
   if (data.error) { $('#sheetBody').innerHTML = `<p class="empty">${esc(data.error)}</p>`; return; }
   if (!data.sources.length) { $('#sheetBody').innerHTML = '<p class="empty">No sources found.</p>'; return; }
   $('#sheetTitle').textContent = data.title;
-  drawSources(it, data, here ? 'here' : 'tv');
+  drawSources(it, data, where === true ? 'here' : where || 'tv');
 }
 // the source list: tapped, a source plays on the TV, or on this phone (Watch here)
 function drawSources(it, data, where) {
   const colour = {'4K': '#f5a524', '1080p': '#4b8df2', '720p': '#34c759'};
   const tv = where === 'tv';
+  const words = tv ? `${esc(data.subtitle)} · ${data.sources.length} sources · best first`
+    : where === 'app' ? 'Choose a source to open in Infuse or VLC on this phone. Infuse plays every sound, Dolby Atmos, DTS and TrueHD included.'
+    : 'Plays on this phone, or in another app such as Infuse. The box readies MKV files as you watch; DTS and TrueHD sound play only in another app.';
   $('#sheetBody').innerHTML = `<div class="seg" id="srcWhere" style="margin:0 16px 10px">
-      <button data-where="tv" class="${tv ? 'on' : ''}">On the TV</button><button data-where="here" class="${tv ? '' : 'on'}">On This Phone</button></div>
-    <p class="note" style="margin:0 32px 10px">${tv ? `${esc(data.subtitle)} · ${data.sources.length} sources · best first`
-      : 'Plays on this phone, or in another app such as Infuse. The box readies MKV files as you watch; DTS and TrueHD sound play only in another app.'}</p>
+      <button data-where="tv" class="${tv ? 'on' : ''}">On the TV</button><button data-where="here" class="${where === 'here' ? 'on' : ''}">On This Phone</button><button data-where="app" class="${where === 'app' ? 'on' : ''}">Another App</button></div>
+    <p class="note" style="margin:0 32px 10px">${words}</p>
     <div class="list">${data.sources.map(src => `<div class="item" data-src="${src.id}" style="align-items:flex-start">
       <span class="qual" style="background:${colour[src.quality] || '#8e8e93'}">${esc(src.quality || '?')}</span>
       <div class="grow"><div class="name" style="white-space:normal">${esc(src.size)}${src.status ? ' <span class="sub">· ' + esc(src.status) + '</span>' : ''}</div>
@@ -1408,6 +1668,7 @@ function drawSources(it, data, where) {
     if (w) { if (w.dataset.where !== where) drawSources(it, data, w.dataset.where); return; }
     const lang = e.target.closest('[data-lang]');
     const row = e.target.closest('[data-src]'); if (!row) return;
+    if (where === 'app') { otherApp(it, data, row.dataset.src); return; }
     if (!tv) { watchHere(it, data, row.dataset.src); return; }
     const res = await api('play_source', {id: lang ? lang.dataset.lang : row.dataset.src, resume: it.resume,
                                           lang: lang ? data.second_code : ''});
@@ -1432,24 +1693,75 @@ async function watchHere(it, data, id) {
   closeSheet();
   openPlayer(res, () => sourcesSheet(it, true));
 }
+async function otherApp(it, data, id) {
+  $('#sheetBody').onclick = null;
+  $('#sheetBody').innerHTML = '<div class="spin"></div><p class="note" style="text-align:center">Getting the link from the box…</p>';
+  let res;
+  try { res = await api('watch', {id, app: true}); } catch (err) { res = {error: err.message}; }
+  if (!res.external) {
+    $('#sheetBody').innerHTML = `<p class="empty">${esc(res.error || 'This source can’t be opened in another app. Try another.')}</p>
+      <button class="btn grey" id="srcBack">Choose Another Source</button>`;
+    $('#srcBack').onclick = () => drawSources(it, data, 'app');
+    return;
+  }
+  $('#sheetBody').innerHTML = `<p class="note" style="margin:0 32px 10px">${esc(res.title || '')}${res.subtitle ? ' · ' + esc(res.subtitle) : ''}</p>
+    ${appsHtml()}<button class="btn grey" id="srcBack">Choose Another Source</button>`;
+  $('#srcBack').onclick = () => drawSources(it, data, 'app');
+  const list = $('#sheetBody .apps'); list.classList.add('open'); $('#sheetBody .apps-note').style.display = '';
+  wireApps($('#sheetBody'), {}, res, closeSheet);
+}
 function openPlayer(res, another) {
   const p = $('#player');
   const left = (res.left || []).length ? `${res.left.join(' and ')} sound left out here: open it in another app to hear it.` : '';
   p.innerHTML = `<div class="pl-top"><div class="grow"><b>${esc(res.title || '')}</b><small>${esc(res.subtitle || '')}</small></div>
     <button class="pl-done" id="plDone">Done</button></div>
-    <video id="plVideo" playsinline controls preload="auto" ${res.poster ? `poster="${esc(res.poster)}"` : ''}></video>
+    <video id="plVideo" playsinline controls preload="auto" ${res.poster ? `poster="${esc(res.poster)}"` : ''}>${(res.subs || []).map(t =>
+      `<track kind="subtitles" src="${esc(t.src)}" srclang="${esc(t.lang || 'und')}" label="${esc(t.label)}">`).join('')}</video>
+    <p class="pl-note" id="plResume" style="display:none"></p>
     <p class="pl-note" id="plNote">${esc(left)}</p>
     ${res.external ? `<button class="pl-other" id="plApps">Open in Another App</button>${appsHtml()}` : ''}`;
   const v = $('#plVideo');
   if (res.external) wireApps(p, $('#plApps'), res, () => v.pause());
+  watching = {id: res.watch || '', v, timer: null, seconds: res.seconds || 0};
+  // where it was stopped: this box's place, else an account's (per cent of the length, known once it loads)
+  v.addEventListener('loadedmetadata', () => {
+    let start = res.start || 0;
+    if (!start && res.percent && isFinite(v.duration)) start = v.duration * res.percent / 100;
+    if (start < 10 || (isFinite(v.duration) && start > v.duration - 30)) return;
+    v.currentTime = start;
+    const r = $('#plResume');
+    r.innerHTML = `Resumed at ${clockOf(start)}. <a href="#" id="plOver" style="color:var(--blue)">Start Over</a>`;
+    r.style.display = '';
+    $('#plOver').onclick = e => { e.preventDefault(); v.currentTime = 0; v.play().catch(() => {}); r.style.display = 'none'; };
+    setTimeout(() => { r.style.display = 'none'; }, 15000);
+  }, {once: true});
+  v.addEventListener('playing', () => tellWatch('start'));
+  v.addEventListener('pause', () => { if (!v.ended) tellWatch('pause'); });
+  v.addEventListener('ended', () => tellWatch('stop'));
+  watching.timer = setInterval(() => { if (!v.paused) tellWatch('tick'); }, 30000);
   v.src = res.url;
   p.classList.add('open');
   v.play().catch(() => {});
   v.onerror = () => {
+    const er = v.error || {};
+    api('watch_error', {code: er.code || 0, message: er.message || ''}).catch(() => {});
     $('#plNote').innerHTML = 'This source didn’t play on the phone. <a href="#" id="plOther" style="color:var(--blue)">Try another</a>';
     $('#plOther').onclick = e => { e.preventDefault(); closePlayer(); another(); };
   };
   $('#plDone').onclick = closePlayer;
+}
+// Watch here's place goes back to the box as the TV's player reports its own: kept there (Play on the TV goes on from
+// it) and sent to the accounts (Continue Watching, watched past the end)
+let watching = null;
+function tellWatch(what) {
+  const w = watching; if (!w || !w.id) return;
+  const v = w.v, of = isFinite(v.duration) && v.duration > 0 ? v.duration : w.seconds;
+  if (!of) return;
+  api('watch_progress', {watch: w.id, what, at: v.ended ? of : (v.currentTime || 0), of}).catch(() => {});
+}
+function clockOf(s) {
+  s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0');
 }
 // Open in Another App (his ask, 22 Dec 2026: "a button to open to external and they select which app"): the whole
 // file, with every sound, for Infuse or VLC through their x-callback links, or its link to paste into any player
@@ -1483,10 +1795,13 @@ function copyText(text) {
 }
 function closePlayer() {
   const p = $('#player'), v = $('#plVideo');
+  if (watching) { clearInterval(watching.timer); if (v && !v.ended && v.currentTime > 0) tellWatch('stop'); watching = null; }
   // stopping the video stops the box fetching the film's pieces
   if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
   p.classList.remove('open'); p.innerHTML = '';
 }
+// the phone locked or another app in front: the place is kept as it stands
+document.addEventListener('visibilitychange', () => { if (document.hidden && watching) tellWatch('tick'); });
 
 
 async function renderRows() {
