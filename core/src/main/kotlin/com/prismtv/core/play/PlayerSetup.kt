@@ -31,6 +31,12 @@ data class BoxCaps(
     val encoder: Boolean = false,
     /** Prism TV's second player (libmpv) is in the app for this box's processor ([EngineMode]). */
     val mpv: Boolean = false,
+    /**
+     * False when Android's HDMI plug says no TV is showing the box (the TV off, or an HDMI switch on another box). Android
+     * then answers for a stand-in screen (the AM9 Pro, 23 Dec 2026: Dolby Vision, HDR10 and HLG with no TV, HDR10 and
+     * HLG on his TV), so the reader leaves the TV's HDR, modes and rates out.
+     */
+    val tvConnected: Boolean = true,
 ) {
     enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
 
@@ -95,6 +101,7 @@ data class BoxCaps(
     /** One line on what the TV shows and the box decodes, for Settings › Playback. */
     fun summary(): String {
         val tv = when {
+            !tvConnected -> "No TV is showing this box now."
             tvHdr == null -> "The TV doesn’t say which HDR it shows."
             tvHdr.isEmpty() -> "The TV shows no HDR."
             else -> "The TV shows " + Hdr.entries.filter { it in tvHdr }.joinToString(", ") { it.title } + "."
@@ -110,6 +117,7 @@ data class BoxCaps(
 
     /** The short value on the row's right: what the TV shows. */
     fun shortHdr(): String = when {
+        !tvConnected -> "No TV now"
         tvHdr == null -> "Not reported"
         tvHdr.isEmpty() -> "SDR"
         else -> Hdr.entries.filter { it in tvHdr }.joinToString(" · ") { it.title }

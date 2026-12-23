@@ -147,6 +147,9 @@ interface Platform : ControlCentreModel.Asks {
     /** What this box and its TV can do (Settings › Playback adapts to it; the player's Auto choices follow it). */
     val caps: BoxCaps get() = BoxCaps()
 
+    /** [caps] read again now (Check this TV and box: the TV may have come or gone since). */
+    fun capsNow(): BoxCaps = caps
+
     /**
      * Match frame rate and Match resolution: asks the TV for the mode that suits the video ([rate] says when, [size]
      * whether its resolution too); null as a video stops, when the mode goes back if the settings say so. True: the
@@ -3732,8 +3735,9 @@ class AppGraph(
         background {
             val net = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.play.CapsCheck.measure() }.getOrNull() }
             val free = runCatching { platform.freeStorageMb() }.getOrNull()
-            platform.logLine("caps check: ${platform.caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s")
-            showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+            val caps = platform.capsNow()
+            platform.logLine("caps check: ${caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s")
+            showCaps(com.prismtv.core.play.CapsCheck.report(caps, { store[it] }, net, free), net, free)
         }
     }
 
@@ -3753,7 +3757,8 @@ class AppGraph(
             })
             add(PopRow("Keep my settings") {})
         }
-        pop.show(rows, heading = "This TV and box", note = note, wide = true)
+        // The focus starts on Keep my settings (or Close): one stray OK changes nothing.
+        pop.show(rows, heading = "This TV and box", at = rows.lastIndex, note = note, wide = true)
     }
 
     fun diagnostics() {

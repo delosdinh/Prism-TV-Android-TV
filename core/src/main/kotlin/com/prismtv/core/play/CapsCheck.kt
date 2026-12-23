@@ -41,7 +41,7 @@ object CapsCheck {
      */
     fun report(caps: BoxCaps, values: (String) -> String, net: Net?, freeMb: Long?): Report {
         val lines = ArrayList<String>()
-        val noTv = caps.tvHdr == null && caps.modes.isEmpty() && caps.refreshRates.isEmpty()
+        val noTv = !caps.tvConnected || (caps.tvHdr == null && caps.modes.isEmpty() && caps.refreshRates.isEmpty())
 
         lines += "THE BOX"
         lines += if (caps.dvProfiles.isEmpty()) "Dolby Vision decoder: none"
