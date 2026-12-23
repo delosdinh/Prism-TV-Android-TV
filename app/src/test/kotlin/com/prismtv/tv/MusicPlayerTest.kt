@@ -23,6 +23,8 @@ class MusicPlayerTest {
     private fun player(
         engine: MusicEngine,
         another: suspend (com.prismtv.core.music.MusicItem, MusicStream) -> MusicStream = { _, _ -> MusicStream.NONE },
+        later: (Long, () -> Unit) -> Unit = { _, _ -> },
+        streamWaitMs: Long = MusicPlayer.STREAM_WAIT_MS,
         stream: suspend (com.prismtv.core.music.MusicItem) -> MusicStream,
     ) = MusicPlayer(
         engine = { engine },
@@ -34,7 +36,75 @@ class MusicPlayerTest {
         background = { f -> runBlocking { f() } },
         trouble = { kept += it },
         another = another,
+        later = later,
+        streamWaitMs = streamWaitMs,
     )
+
+    /** An engine that answers each link as [answer] says: an event, or nothing (a server that never answers). */
+    private class Answering(val answer: (String, Int) -> MusicEvent?) : MusicEngine {
+        override var listener: ((MusicEvent) -> Unit)? = null
+        val given = ArrayList<String>()
+        override fun play(url: String, headers: Map<String, String>, title: String, artist: String, art: String) {
+            given += url
+            answer(url, given.count { it == url })?.let { listener?.invoke(it) }
+        }
+        override fun pause() = Unit
+        override fun resume() = Unit
+        override fun seekTo(ms: Long) = Unit
+        override fun stop() = Unit
+        override val positionMs = 0L
+        override val durationMs = 0L
+        override val playing = false
+    }
+
+    @Test
+    fun aServersPassingTroubleTriesTheSameLinkOnceMore() {
+        // his Shield, 23 Dec 2026: "Response code: 504" twice and the music stopped
+        val waits = ArrayList<Pair<Long, () -> Unit>>()
+        val engine = Answering { url, times -> if (url.endsWith(songs[0].key) && times == 1) MusicEvent.Failed("its server refused it", again = true) else MusicEvent.Started }
+        val p = player(engine, later = { ms, job -> waits += ms to job }) { t -> MusicStream("https://example.invalid/${t.key}") }
+        p.play(songs)
+        assertTrue(p.loading)
+        val again = waits.first { it.first == MusicPlayer.AGAIN_MS }
+        waits.clear()
+        again.second()
+        assertEquals(listOf("https://example.invalid/${songs[0].key}", "https://example.invalid/${songs[0].key}"), engine.given)
+        assertEquals(songs[0].key, p.now?.key)
+        assertTrue(p.playing)
+        assertTrue(said.isEmpty())
+        // it started: the watch for a song that never starts does nothing
+        waits.filter { it.first == MusicPlayer.START_WAIT_MS }.forEach { it.second() }
+        assertEquals(songs[0].key, p.now?.key)
+    }
+
+    @Test
+    fun aSongThatNeverStartsGivesWayToTheNextOne() {
+        val waits = ArrayList<Pair<Long, () -> Unit>>()
+        val engine = Answering { url, _ -> if (url.endsWith(songs[0].key)) null else MusicEvent.Started }
+        val p = player(engine, later = { ms, job -> waits += ms to job }) { t -> MusicStream("https://example.invalid/${t.key}") }
+        p.play(songs)
+        assertEquals(songs[0].key, p.now?.key)
+        assertFalse(p.playing)
+        waits.single { it.first == MusicPlayer.START_WAIT_MS }.second()
+        assertEquals(songs[1].key, p.now?.key)
+        assertTrue(p.playing)
+        assertTrue(said.single(), said.single().contains("didn’t start"))
+    }
+
+    @Test
+    fun aLookupThatHangsIsASongWithNoStream() {
+        val engine = SilentEngine()
+        val t0 = System.nanoTime()
+        val p = player(engine, streamWaitMs = 200) { t ->
+            if (t.key == songs[0].key) Thread.sleep(3_000)    // a blocking lookup that time can't cut short
+            MusicStream("https://example.invalid/${t.key}")
+        }
+        p.play(songs)
+        assertTrue((System.nanoTime() - t0) / 1_000_000 < 2_000)
+        assertEquals(songs[1].key, p.now?.key)
+        assertTrue(p.playing)
+        assertTrue(said.single().contains("no stream"))
+    }
 
     /** A box that cannot play Dolby Atmos: its player refuses an Atmos copy. */
     private class NoAtmos : MusicEngine {

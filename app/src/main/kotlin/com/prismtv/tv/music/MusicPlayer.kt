@@ -12,6 +12,11 @@ import com.prismtv.core.music.MusicStream
 import com.prismtv.core.music.MusicWords
 import com.prismtv.core.music.UpNextMix
 import com.prismtv.tv.trailer.YoutubeEnd
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The music that plays (music.play and Kodi's music queue in the add-on): the queue, the song's stream asked for as
@@ -46,6 +51,10 @@ class MusicPlayer(
     private val lastResort: suspend (MusicItem) -> Boolean = { false },
     /** Closes YouTube's player when another song starts or the music stops while it plays one ([lastResort]). */
     private val leaveYoutube: () -> Unit = {},
+    /** Runs a job on the main thread after a wait (ms): a song that never starts, a server's passing trouble. */
+    private val later: (Long, () -> Unit) -> Unit = { _, _ -> },
+    /** The longest a song's stream is looked for. */
+    private val streamWaitMs: Long = STREAM_WAIT_MS,
 ) {
     val queue = MusicQueue()
 
@@ -136,7 +145,9 @@ class MusicPlayer(
         engine()?.stop()
         background {
             // (a source that fails in a way of its own is a song with no stream, never the app stopping)
-            val s = ready.remove(t.key) ?: runCatching { stream(t) }.getOrDefault(MusicStream.NONE)
+            // (a lookup that hangs is a song with no stream after [streamWaitMs]: TV music stopped loading for good
+            // on his Shield, 23 Dec 2026)
+            val s = ready.remove(t.key) ?: runCatching { capped(streamWaitMs) { stream(t) } }.getOrNull() ?: MusicStream.NONE
             if (mine != ask) return@background
             loading = false
             if (!s.ok) {
@@ -168,7 +179,7 @@ class MusicPlayer(
             // Sound check: the song's level before it plays (Deezer is waited for 2.5 s at most, as the add-on
             // does); Dolby Atmos goes to the amplifier as it is
             val vol = if ("Dolby Atmos" in withStream.quality) null
-            else levels.remove(t.key) ?: kotlinx.coroutines.withTimeoutOrNull(LEVEL_WAIT_MS) { runCatching { level(withStream) }.getOrNull() }
+            else levels.remove(t.key) ?: runCatching { capped(LEVEL_WAIT_MS) { level(withStream) } }.getOrNull()
             if (mine != ask) return@background
             val started = runCatching {
                 e.volume(vol ?: 1f)
@@ -185,8 +196,21 @@ class MusicPlayer(
             played(withStream)
             getNextReady()
             grow()
+            // a song whose server never answers neither starts nor fails: it fails after START_WAIT_MS
+            later(START_WAIT_MS) { if (ask == mine && startedAsk != mine && now?.key == t.key) onEvent(MusicEvent.Failed("it didn’t start")) }
         }
     }
+
+    /** The [ask] whose song started (the box's player said so). */
+    private var startedAsk = -1
+
+    /** [job]'s answer, or null after [ms]: the job is then left to finish on its own and its answer dropped. */
+    private suspend fun <T> capped(ms: Long, job: suspend () -> T): T? {
+        val answer = lookups.async { job() }
+        return withTimeoutOrNull(ms) { answer.await() } ?: run { answer.cancel(); null }
+    }
+
+    private val lookups = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** The next song's stream, asked for now so Next and the end of this song start at once. */
     private fun getNextReady() {
@@ -250,13 +274,18 @@ class MusicPlayer(
 
     fun onEvent(e: MusicEvent) {
         when (e) {
-            MusicEvent.Started -> { playing = true; skipped = 0 }
+            MusicEvent.Started -> { playing = true; skipped = 0; startedAsk = ask }
             is MusicEvent.Playing -> playing = e.on
             MusicEvent.Ended -> if (queue.next(auto = true) != null) begin() else finish()
             is MusicEvent.Failed -> {
                 val t = now
                 ready.remove(t?.key)
                 val failed = given
+                // the server's passing trouble: the same link once more after a moment, from where it stopped
+                if (t != null && failed != null && e.again && againFor != t.key) {
+                    againFor = t.key
+                    return tryAgain(t, failed)
+                }
                 // Kodi's player plays nearly anything; Android's may not take a copy (Dolby Atmos the box or its
                 // sound system does not have, a kind of link it cannot open): another add-on's copy before the song
                 // is skipped, once a song
@@ -275,6 +304,24 @@ class MusicPlayer(
         if (skipped < MAX_SKIPS && queue.next(auto = false) != null) begin() else finish()
     }
 
+    /** The song whose same link was tried once more (once a song). */
+    private var againFor = ""
+
+    private fun tryAgain(t: MusicItem, failed: MusicStream) {
+        val at = positionMs.takeIf { it > RESTART_MS } ?: 0L
+        val mine = ++ask
+        given = null
+        loading = true
+        playing = false
+        engine()?.stop()
+        later(AGAIN_MS) {
+            if (mine != ask) return@later
+            ready[t.key] = failed
+            startAt = at
+            begin()
+        }
+    }
+
     private fun tryAnother(t: MusicItem, failed: MusicStream, why: String) {
         val at = positionMs.takeIf { it > RESTART_MS } ?: 0L
         val mine = ++ask
@@ -283,7 +330,7 @@ class MusicPlayer(
         playing = false
         engine()?.stop()
         background {
-            val s = runCatching { another(t, failed) }.getOrDefault(MusicStream.NONE)
+            val s = runCatching { capped(streamWaitMs) { another(t, failed) } }.getOrNull() ?: MusicStream.NONE
             if (mine != ask) return@background
             if (!s.ok) {
                 loading = false
@@ -448,6 +495,13 @@ class MusicPlayer(
         /** The longest a song waits for its loudness from Deezer before it plays at its own level. */
         const val LEVEL_WAIT_MS = 2_500L
         const val RESTART_MS = 3_000L
+
+        /** The longest a song's stream is looked for, and the longest it may take to start once given to the player. */
+        const val STREAM_WAIT_MS = 30_000L
+        const val START_WAIT_MS = 30_000L
+
+        /** The wait before the same link is tried again after its server's passing trouble. */
+        const val AGAIN_MS = 2_000L
 
         /** Autoplay fills Up Next when this many songs or fewer are to come… */
         const val REFILL_AT = 15

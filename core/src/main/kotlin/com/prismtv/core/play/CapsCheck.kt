@@ -26,7 +26,25 @@ object CapsCheck {
         val why: String,
     )
 
-    class Report(val lines: List<String>, val suggestions: List<Suggestion>)
+    /**
+     * [lines] the whole report, its parts (THE BOX…) separated by blank lines; [summary] a few lines that fit over the
+     * pop-up's buttons (the whole report didn't: his photo, 23 Dec 2026, cut off with "…").
+     */
+    class Report(val lines: List<String>, val suggestions: List<Suggestion>, val summary: List<String> = emptyList()) {
+        /** The report's parts, each its heading and its lines, for a page each. */
+        val sections: List<Pair<String, List<String>>>
+            get() {
+                val out = ArrayList<Pair<String, List<String>>>()
+                var block = ArrayList<String>()
+                fun flush() {
+                    if (block.isNotEmpty()) out += (TITLES[block.first()] ?: block.first()) to block.drop(1)
+                    block = ArrayList()
+                }
+                for (l in lines) if (l.isEmpty()) flush() else block += l
+                flush()
+                return out
+            }
+    }
 
     /** A speed this low (Mbit/s) wants more loaded ahead: a 4K remux runs at 40 to 80. */
     const val SLOW_MBPS = 40.0
@@ -87,7 +105,18 @@ object CapsCheck {
                 }
         }
 
-        return Report(lines, suggestions(caps, values, net, freeMb, noTv))
+        val summary = ArrayList<String>()
+        summary += "Box: " + (if (caps.dvProfiles.isEmpty()) "no Dolby Vision decoder" else "Dolby Vision " + caps.dvProfiles.sorted().joinToString(", ")) +
+            " · ${caps.heapMb} MB for Prism TV" + (freeMb?.let { " · ${gb(it)} free" } ?: "")
+        summary += "TV: " + when {
+            noTv -> "none is showing this box now"
+            caps.tvHdr == null -> "HDR not reported"
+            caps.tvHdr.isEmpty() -> "no HDR (SDR only)"
+            else -> BoxCaps.Hdr.entries.filter { it in caps.tvHdr }.joinToString(", ") { it.title }
+        } + (caps.modes.maxByOrNull { it.width.toLong() * it.height }?.takeIf { !noTv }?.let { " · ${it.width} × ${it.height}" } ?: "")
+        summary += "Network: " + (net?.mbps?.let { "${it.roundToInt()} Mbit/s down" } ?: "not measured (the speed test didn’t answer)")
+        if (!noTv && caps.dvProfiles.isNotEmpty() && caps.tvDolby == false) summary += "Dolby Vision films play in HDR10: the TV doesn’t say it takes Dolby Vision."
+        return Report(lines, suggestions(caps, values, net, freeMb, noTv), summary)
     }
 
     private fun suggestions(caps: BoxCaps, values: (String) -> String, net: Net?, freeMb: Long?, noTv: Boolean): List<Suggestion> {
@@ -154,6 +183,9 @@ object CapsCheck {
         return out
     }
 
+    /** The report's headings as its pages' names. */
+    private val TITLES = mapOf("THE BOX" to "The box", "THE TV, AS THE BOX SEES IT" to "The TV, as the box sees it", "THE NETWORK" to "The network")
+
     private val CONNECTION_WORDS = mapOf("1" to "One", "2" to "Two", "3" to "Three", "4" to "Four")
 
     private fun hz(rate: Float): String {
@@ -167,38 +199,67 @@ object CapsCheck {
     private const val SPEED = "https://speed.cloudflare.com/__down?bytes="
 
     /**
-     * Measures the network: a small answer's time, then how fast a download of up to [bytes] comes in, given up after
-     * [maxMs] (the speed is what came in by then). Null fields where nothing answered. Blocking.
+     * Measures the network: a small answer's time (the best of three), then how fast downloads come in over [streams]
+     * connections at once for [maxMs], counted from each one's first byte (a single download, timed from before its
+     * connection, read 10 Mbit/s on his SHIELD where 270 was right, 23 Dec 2026). Null fields where nothing answered.
+     * Blocking.
      */
-    fun measure(bytes: Long = 25_000_000L, maxMs: Long = 8_000L): Net {
+    fun measure(streams: Int = 4, maxMs: Long = 6_000L): Net {
         fun open(n: Long): HttpURLConnection = (URL(SPEED + n).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5_000
-            readTimeout = 5_000
+            connectTimeout = 8_000
+            readTimeout = 8_000
             setRequestProperty("User-Agent", "PrismTV")
         }
-        val ping = runCatching {
-            val c = open(0)
-            val t0 = System.nanoTime()
-            c.inputStream.use { it.readBytes() }
-            ((System.nanoTime() - t0) / 1_000_000).also { c.disconnect() }
-        }.getOrNull()
-        val mbps = runCatching {
-            val c = open(bytes)
-            var got = 0L
-            val t0 = System.nanoTime()
-            val stop = t0 + maxMs * 1_000_000
-            c.inputStream.use { input ->
+        val ping = (1..3).mapNotNull {
+            runCatching {
+                val c = open(0)
+                c.connect()
+                val t0 = System.nanoTime()
+                c.inputStream.use { it.readBytes() }
+                ((System.nanoTime() - t0) / 1_000_000).also { c.disconnect() }
+            }.getOrNull()
+        }.minOrNull()
+        val got = java.util.concurrent.atomic.AtomicLong()
+        val firstByte = java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE)
+        val stop = System.nanoTime() + (maxMs + 4_000) * 1_000_000
+        val workers = (1..streams).map {
+            Thread {
                 val buf = ByteArray(64 * 1024)
                 while (System.nanoTime() < stop) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    got += n
+                    val ok = runCatching {
+                        val c = open(CHUNK)
+                        try {
+                            c.inputStream.use { input ->
+                                while (System.nanoTime() < stop) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    firstByte.accumulateAndGet(System.nanoTime()) { a, b -> minOf(a, b) }
+                                    got.addAndGet(n.toLong())
+                                }
+                            }
+                        } finally {
+                            c.disconnect()
+                        }
+                    }.isSuccess
+                    if (!ok) break
                 }
-            }
-            c.disconnect()
-            val secs = (System.nanoTime() - t0) / 1e9
-            if (got < 256 * 1024 || secs <= 0) null else got * 8 / secs / 1e6
-        }.getOrNull()
+            }.apply { isDaemon = true; start() }
+        }
+        // counted for maxMs from the first byte (connections take their time to open first)
+        while (System.nanoTime() < stop) {
+            val first = firstByte.get()
+            if (first != Long.MAX_VALUE && System.nanoTime() - first >= maxMs * 1_000_000) break
+            if (workers.none { it.isAlive }) break
+            Thread.sleep(50)
+        }
+        val bytes = got.get()
+        val first = firstByte.get()
+        val secs = if (first == Long.MAX_VALUE) 0.0 else (System.nanoTime() - first) / 1e9
+        val mbps = if (bytes < MIN_BYTES || secs <= 0.5) null else bytes * 8 / secs / 1e6
         return Net(mbps, ping)
     }
+
+    /** One download's size (the test asks again while there's time) and the least that counts as a measure. */
+    private const val CHUNK = 25_000_000L
+    private const val MIN_BYTES = 2_000_000L
 }

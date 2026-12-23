@@ -191,6 +191,10 @@ interface MusicEngine {
 sealed interface MusicEvent {
     data object Started : MusicEvent
     data object Ended : MusicEvent
-    data class Failed(val why: String) : MusicEvent
+    /**
+     * The song stopped: [why] in plain words; [again] when it was its server's passing trouble (an answer from 500 to
+     * 599, as the 504s his Shield had on 23 Dec 2026, or a connection that timed out): the same link is worth one more try.
+     */
+    data class Failed(val why: String, val again: Boolean = false) : MusicEvent
     data class Playing(val on: Boolean) : MusicEvent
 }

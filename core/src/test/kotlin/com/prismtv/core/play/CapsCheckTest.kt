@@ -80,4 +80,21 @@ class CapsCheckTest {
         assertEquals("No TV now", standIn.shortHdr())
         assertTrue(standIn.summary().startsWith("No TV is showing this box now."))
     }
+
+    @Test
+    fun theSummaryFitsOverTheButtonsAndTheReportComesInPages() {
+        // his friend's photo, 23 Dec 2026: the whole report on one page was cut off ("THE NETWORK…")
+        val r = CapsCheck.report(shield, values(), CapsCheck.Net(312.4, 14), 9_000)
+        assertEquals(
+            listOf("Box: Dolby Vision 4, 5, 8 · 512 MB for Prism TV · 9 GB free", "TV: Dolby Vision, HDR10 · 3840 × 2160", "Network: 312 Mbit/s down"),
+            r.summary,
+        )
+        assertEquals(listOf("The box", "The TV, as the box sees it", "The network"), r.sections.map { it.first })
+        assertTrue(r.sections.all { it.second.isNotEmpty() && it.second.size <= 12 && it.second.none(String::isEmpty) })
+        assertEquals(r.lines.count { it.isNotEmpty() }, r.sections.sumOf { it.second.size + 1 })
+        // no TV: said in one line, and no picture size from a stand-in screen
+        val standIn = shield.copy(tvConnected = false)
+        assertEquals("TV: none is showing this box now", CapsCheck.report(standIn, values(), null, null).summary[1])
+        assertEquals("Network: not measured (the speed test didn’t answer)", CapsCheck.report(standIn, values(), null, null).summary[2])
+    }
 }

@@ -3741,20 +3741,41 @@ class AppGraph(
         }
     }
 
+    /**
+     * The report: a few lines and the suggestions to take one by one (each named, even a single one: "Use the
+     * suggestion" said nothing of what it changes, 23 Dec 2026), the reasons and the whole report on pages of their
+     * own (all of it on one page was cut off: his friend's photo, 23 Dec 2026).
+     */
     private fun showCaps(r: com.prismtv.core.play.CapsCheck.Report, net: com.prismtv.core.play.CapsCheck.Net?, free: Long?) {
         val s = r.suggestions
-        val note = (r.lines + if (s.isEmpty()) listOf("", "Your Playback settings already fit this TV, box and network.")
-            else listOf("", "SUGGESTED") + s.map { "${it.label}: ${it.nowTitle} → ${it.suggestedTitle}. ${it.why}" }).joinToString("\n")
+        val note = (r.summary + "" + when (s.size) {
+            0 -> "Your Playback settings already fit this TV, box and network."
+            1 -> "One setting would fit better:"
+            else -> "${s.size} settings would fit better:"
+        }).joinToString("\n")
         fun use(list: List<com.prismtv.core.play.CapsCheck.Suggestion>) {
             for (x in list) store[x.id] = x.suggested
             settingsChanged()
         }
-        val rows = if (s.isEmpty()) listOf(PopRow("Close") {}) else buildList {
-            add(PopRow(if (s.size == 1) "Use the suggestion" else "Use all ${s.size} suggestions") { use(s); show("Playback settings changed") })
-            if (s.size > 1) for (x in s) add(PopRow("Use: ${x.label}", note = x.suggestedTitle) {
-                use(listOf(x))
-                showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+        fun again() = showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+        fun page(i: Int) {
+            val (title, lines) = r.sections[i]
+            val rows = buildList {
+                if (i + 1 < r.sections.size) add(PopRow("Next: " + r.sections[i + 1].first) { page(i + 1) })
+                add(PopRow("Back to the summary") { showCaps(r, net, free) })
+            }
+            pop.show(rows, heading = title, note = lines.joinToString("\n"), wide = true)
+        }
+        val rows = buildList {
+            if (s.size > 1) add(PopRow("Use all ${s.size} suggestions") { use(s); show("Playback settings changed") })
+            for (x in s) add(PopRow("Use: ${x.label}", note = x.suggestedTitle) { use(listOf(x)); again() })
+            if (s.isNotEmpty()) add(PopRow("Why these suggestions") {
+                pop.show(
+                    listOf(PopRow("Back to the summary") { showCaps(r, net, free) }), heading = "Why these suggestions",
+                    note = s.joinToString("\n") { "${it.label}: ${it.nowTitle} → ${it.suggestedTitle}. ${it.why}" }, wide = true,
+                )
             })
+            if (r.sections.isNotEmpty()) add(PopRow("The full report") { page(0) })
             add(PopRow("Close") {})
         }
         // The focus starts on Close (his ask, 23 Dec 2026: "no option to just close"): one stray OK changes nothing.
