@@ -679,8 +679,12 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private var shownFrames = -1
     private var shownAt = 0L
 
-    /** The position when [watchSound] last saw it move, and when (elapsed ms). */
+    /**
+     * The position when [watchSound] last looked, how long it has stood still while playing (ms), and when it last
+     * looked (elapsed ms).
+     */
     private var heardPosition = -1L
+    private var silentFor = 0L
     private var heardAt = 0L
 
     private val tunnelWatch = object : Runnable {
@@ -698,26 +702,37 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     }
 
     /**
-     * Once a second while a video is open: sound sent as it is whose clock hasn't moved for [SOUND_STUCK_MS] while the
-     * player is playing didn't start. Its format is decoded by the box for the rest of the run, and the video starts
-     * again from the same place, before the box's own sound output (which took the AM9 Pro down) gets to it.
+     * Once a second while a video is open: sound sent as it is whose clock hasn't moved for [SOUND_STUCK_MS] of
+     * playing didn't start. Its format is decoded by the box for the rest of the run, and the video starts again from
+     * the same place, before the box's own sound output (which took the AM9 Pro down) gets to it. Time spent waiting
+     * on the network (buffering while loading) doesn't count, and doesn't start the count again either: the box's
+     * output restarting over and over, or the player going between ready and buffering, can't hide a clock that
+     * stands still.
      */
     private fun watchSound() {
         val p = player
         val s = p.playbackState
         val now = android.os.SystemClock.elapsedRealtime()
+        val since = (now - heardAt).coerceIn(0L, 2 * TUNNEL_CHECK_MS)
+        heardAt = now
         val mime = soundAsIs(p)
-        val playing = p.playWhenReady && p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
-            (s == Player.STATE_READY || (s == Player.STATE_BUFFERING && !p.isLoading))
         val at = p.currentPosition
-        if (mime == null || mime in soundStuck || !playing || at != heardPosition) {
-            heardPosition = at
-            heardAt = now
+        val wanted = p.playWhenReady && p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            (s == Player.STATE_READY || s == Player.STATE_BUFFERING)
+        // moved: a quarter of the time gone by at least (a clock that creeps a few ms, as the AM9 Pro's did, stands
+        // still), or a seek
+        val last = heardPosition
+        heardPosition = at
+        val moved = last < 0 || at < last || at - last >= since / 4
+        if (mime == null || mime in soundStuck || !wanted || moved) {
+            silentFor = 0L
             return
         }
-        if (now - heardAt < SOUND_STUCK_MS) return
+        if (s == Player.STATE_READY || !p.isLoading) silentFor += since
+        if (silentFor < SOUND_STUCK_MS) return
+        Log.i("PrismTV", "sound sent as it is did not start ($mime, still at ${at / 1000} s for ${silentFor / 1000} s of playing): the box decodes it instead")
         heardPosition = -1L
-        Log.i("PrismTV", "sound sent as it is did not start ($mime, still at ${at / 1000} s for ${(now - heardAt) / 1000} s): the box decodes it instead")
+        silentFor = 0L
         soundStuck = soundStuck + mime
         playAgain()
     }
@@ -1115,6 +1130,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         player.playWhenReady = true
         shownFrames = -1
         heardPosition = -1L
+        silentFor = 0L
         copyHandler.removeCallbacks(tunnelWatch)
         copyHandler.postDelayed(tunnelWatch, TUNNEL_CHECK_MS)
     }
