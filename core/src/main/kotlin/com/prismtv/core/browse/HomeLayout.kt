@@ -30,6 +30,17 @@ object HomeLayout {
         "new_releases", "coming_soon", "on_the_air", "new_shows", "coming_soon_tv", "recommended", "recommended_movies", "recommended_shows",
     )
 
+    /**
+     * Where a row comes from, under its name in Edit Home and on the phone's Rows tab: Built in, Collections, the
+     * add-on's name, or what a row of your own is made from (his friend's box, 23 Dec 2026: every row said Built in).
+     */
+    fun source(r: RowSpec): String = when {
+        r.id == RowSpec.CUSTOM -> CustomRows.sourceLabel(r.q)
+        r.id != RowSpec.ADDON -> "Built in"
+        r.collection -> "Collections"
+        else -> r.srcName.ifEmpty { "An add-on" }
+    }
+
     /** A row's own card style before any edit (the first hub whose defaults have it, else wide cards). */
     fun defaultShape(id: String): Shape =
         Rows.DEFAULTS.values.asSequence().flatten().firstOrNull { it.id == id && !it.top10 }?.shape ?: Shape.LANDSCAPE

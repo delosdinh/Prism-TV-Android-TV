@@ -134,7 +134,7 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
             rows.drop(first).take(ROWS_SHOWN).forEachIndexed { n, r ->
                 val i = first + n
                 EditRow(
-                    r.title + if (r.top10) " · Top 10" else "", if (r.hidden) "Hidden  ·  Built in" else "Built in",
+                    r.title + if (r.top10) " · Top 10" else "", HomeLayout.source(r).let { if (r.hidden) "Hidden  ·  $it" else it },
                     HomeLayout.SHAPE_NAMES[r.shape].orEmpty(), wide = r.shape == Shape.LANDSCAPE, dim = r.hidden,
                     focused = model.area == EditArea.ROWS && model.rowAt == i, moving = model.moving == i,
                 )

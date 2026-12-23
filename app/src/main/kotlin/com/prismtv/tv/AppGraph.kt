@@ -3755,9 +3755,9 @@ class AppGraph(
                 use(listOf(x))
                 showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
             })
-            add(PopRow("Keep my settings") {})
+            add(PopRow("Close") {})
         }
-        // The focus starts on Keep my settings (or Close): one stray OK changes nothing.
+        // The focus starts on Close (his ask, 23 Dec 2026: "no option to just close"): one stray OK changes nothing.
         pop.show(rows, heading = "This TV and box", at = rows.lastIndex, note = note, wide = true)
     }
 

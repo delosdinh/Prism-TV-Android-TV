@@ -534,8 +534,13 @@ object AndroidCatalogue {
      * still keep enough space for the title art and synopsis"): Spotlight is Home as it was, one row at a time under
      * the title's words; More rows moves the words to the top while the rows have the focus and shows two or three rows
      * under them. The Spotlight's own page (the bar, Play and More Info) is the same in both.
+     *
+     * Kept as "home_view": up to 305 it was kept as "home_layout", the key Edit Home keeps the rows in
+     * ([com.prismtv.core.browse.HomeLayout.ID]), so each overwrote the other (his friend's box, 23 Dec 2026: the rows'
+     * JSON shown as the layout, Spotlight again after Edit Home, added rows gone after More rows).
+     * [SettingsStore.tidy] moves a value left there.
      */
-    const val HOME_LAYOUT = "home_layout"
+    const val HOME_LAYOUT = "home_view"
     const val HOME_SPOTLIGHT = "spotlight"
     const val HOME_MORE_ROWS = "more"
 

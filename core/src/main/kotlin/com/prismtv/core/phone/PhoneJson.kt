@@ -111,13 +111,8 @@ object PhoneJson {
         }
     }
 
-    /** Where a row comes from, under its name on the Rows tab: Built in, Collections, or the add-on's name. */
-    private fun rowSource(r: RowSpec): String = when {
-        r.id == RowSpec.CUSTOM -> com.prismtv.core.browse.CustomRows.sourceLabel(r.q)
-        r.id != RowSpec.ADDON -> "Built in"
-        r.collection -> "Collections"
-        else -> r.srcName.ifEmpty { "An add-on" }
-    }
+    /** Where a row comes from, under its name on the Rows tab (as in Edit Home). */
+    private fun rowSource(r: RowSpec): String = com.prismtv.core.browse.HomeLayout.source(r)
 
     /**
      * The rows a hub can add (phone._addable): Prism TV's own rows, then the collections' and the add-ons' ([extra],

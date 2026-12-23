@@ -891,6 +891,8 @@ class PhoneApi(
                 accept = { id, v -> if (id in keys) v.trim().takeIf { it.isNotEmpty() } else PhoneSettings.accept(id, v, spec) },
                 write = { id, v -> tv.store[id] = v ?: tv.store.default(id) },
             ).also {
+                // a backup from 305 or before may hold Home layout's choice under the rows' key
+                tv.store.tidy()
                 rowsKept.clear()
                 tv.accountsChanged()
             }
