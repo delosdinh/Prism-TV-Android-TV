@@ -113,12 +113,35 @@ class SourceRows(
         return cat["extra"].objs.none { it["isRequired"].bool == true }
     }
 
-    /** The add-on's live catalogues as its manifest lists them now ([live] "random": its random lists). */
+    /**
+     * The add-on's live catalogues as its manifest lists them now ([live] "random": its random lists; "all", "all:movie",
+     * "all:series": every list of it, [allCats]).
+     */
     private fun mergedCats(link: String, live: String): List<List<String>> {
+        if (live in ALL_LIVE) return addon(link)?.manifest?.let { allCats(it, live.substringAfter(':', "").ifEmpty { null }) }.orEmpty()
         val cats = addon(link)?.manifest?.get("catalogs").objs.filter(::usable)
             .filter { liveKind(it["name"].str.ifEmpty { it["id"].str }, it["id"].str) == live }
         return cats.groupBy { it["type"].str }.toSortedMap().values.flatten().map { listOf(it["type"].str, it["id"].str) }
     }
+
+    /**
+     * Every list of an add-on in one row, as Kodi's has it (his friend's Bingecat makes a list for each theme it picks,
+     * 23 Dec 2026: "In Kodi, there’s a row that condenses everything (combined, movies or tv show)"): its catalogues
+     * shown on Home, Because You Watched ones left out (they have their row), up to [ALL_MAX]; [only] "movie" or
+     * "series": that kind's lists, and a mixed list's titles of that kind.
+     */
+    private fun allCats(manifest: JsonObject, only: String?): List<List<String>> = manifest["catalogs"].objs
+        .filter { usable(it) && it["showInHome"].bool != false && liveKind(it["name"].str.ifEmpty { it["id"].str }, it["id"].str) != "true" }
+        .mapNotNull { c ->
+            val kind = c["type"].str
+            val id = c["id"].str
+            when {
+                only == null || kind == only -> listOf(kind, id)
+                kind == "movie" || kind == "series" -> null
+                else -> listOf("$kind>$only", id)
+            }
+        }
+        .distinct().take(ALL_MAX)
 
     /**
      * Add a Row's add-on rows (addon_rows.catalog_choices): every catalogue of a film or show type that shows without
@@ -165,6 +188,17 @@ class SourceRows(
                         mine += RowChoice("$title (${TYPE_LABEL[only]} only)", name, source,
                             RowSpec.addon(link, listOf(listOf("$kind>$only", id)), title, srcName = name))
                     }
+                }
+            }
+            // an add-on of many lists: all of them in one row, films and shows, films only, shows only
+            if (byName.size >= ALL_FROM) {
+                val short = name.substringBefore(" - ").trim().ifEmpty { name }
+                listOf("all" to null, "all:movie" to "movie", "all:series" to "series").reversed().forEach { (live, only) ->
+                    val cats = allCats(a.manifest, only)
+                    val label = TYPE_LABEL[only ?: "all"]
+                    if (cats.isNotEmpty()) mine.add(0, RowChoice("All Its Lists ($label)", name, source,
+                        // its key by the add-on and the kind, not by the lists, which change with what you watch
+                        RowSpec.addon(link, cats, "$short ($label)", live = live, srcName = name).copy(k = RowSpec.keyOf(link, listOf(listOf("lists", live))))))
                 }
             }
             for ((live, kinds) in merged) {
@@ -733,6 +767,10 @@ class SourceRows(
 
         /** Catalogue types that aren't films or shows (live TV, music...): not offered as Home rows. */
         private val NOT_VIDEO = setOf("tv", "channel", "channels", "events", "music", "radio", "podcast", "game", "book", "adult")
+        /** An add-on with this many lists (by name) is also offered as one row of all of them ([allCats]), of at most [ALL_MAX]. */
+        const val ALL_FROM = 4
+        const val ALL_MAX = 16
+        val ALL_LIVE = setOf("all", "all:movie", "all:series")
         private val TYPE_LABEL = mapOf("movie" to "Movies", "series" to "Shows", "all" to "Movies & Shows", "anime" to "Anime")
         private val BOTH = setOf("all", "both", "any", "movie_tv", "mixed")
         private val FIELDS = mapOf("NETWORK" to "with_networks", "COMPANY" to "with_companies", "KEYWORD" to "with_keywords", "PERSON" to "with_people")
