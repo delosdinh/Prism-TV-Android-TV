@@ -38,6 +38,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
+import android.os.Build
 import android.os.Handler
 import android.util.Log
 import androidx.media3.exoplayer.ExoPlayer
@@ -129,6 +130,18 @@ private val AS_IS_SOUND = setOf(
 )
 
 /**
+ * An Amlogic box (the AM9 Pro, Xiaomi's TV Box S): Android 12 on names the chip's maker, older ones the board. On the
+ * AM9 Pro, Dolby and DTS sound sent as they are without tunnelling took the whole box down three times (23-24 Dec
+ * 2026: DTS-HD twice as a film started, Dolby Digital Plus as one was resumed after a pause); Nuvio, sending the same
+ * sound the same way, didn't. Until the cause is found and tried on the box, sound on these boxes is decoded by the box
+ * whenever a video isn't tunnelled ([ExoEngine.asIsHeld]), and always in mpv (MpvPlayer's asIs).
+ */
+internal val AMLOGIC: Boolean = runCatching {
+    val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER else ""
+    listOf(soc, Build.HARDWARE, Build.BOARD).any { it.contains("amlogic", ignoreCase = true) }
+}.getOrDefault(false)
+
+/**
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
  * receiver or TV as they are when the HDMI end takes them (ExoPlayer's audio sink asks the box); a video's own frame
  * rate is asked of the TV when the switch is seamless. The stream's headers (an add-on's) go with every request.
@@ -195,7 +208,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
 
     /** The Playback settings in use, and the ones Media3's player was made with. */
     @Volatile private var current = PlayerSetup()
-    private var madeWith: List<Any> = current.buildKey()
+    private var madeWith: List<Any> = keyOf(current)
 
     /**
      * Sound formats whose sending as they are didn't start in this run of Prism TV: from then on the box decodes them
@@ -283,6 +296,16 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     /** Subtitles › Auto: whether this video's audio language has been looked at yet. */
     private var subtitlesChecked = false
 
+    /**
+     * On an Amlogic box ([AMLOGIC]), a video that isn't tunnelled has its Dolby and DTS sound decoded by the box, and
+     * Surround AAC for soundbars sends no Dolby either: the box's sound output is never switched to sound sent as it
+     * is. Settings keep what they say.
+     */
+    private fun asIsHeld(s: PlayerSetup): Boolean = AMLOGIC && !(s.tunnelling && !tunnelStuck)
+
+    /** What the player is made with: the settings fixed when it's made, and whether [asIsHeld] holds. */
+    private fun keyOf(s: PlayerSetup): List<Any> = s.buildKey() + asIsHeld(s)
+
     private fun make(s: PlayerSetup): ExoPlayer {
         // the disk cache's size is fixed when Media3's cache is made: made again with the player (the old one is
         // released by then, so nothing reads from it)
@@ -294,9 +317,12 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             .setBackBuffer(b.behindMs, true)
             .setTargetBufferBytes(if (b.bytes > 0) b.bytes else C.LENGTH_UNSET)
             .build()
+        val held = asIsHeld(s)
+        if (held) Log.i("PrismTV", "Amlogic box without tunnelled playback: Dolby and DTS sound decoded by the box (sent as they are, they restarted the AM9 Pro)")
         val renderers = Renderers(
             context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, now = { current }, converted = { converted = it },
-            soundTold = { soundConverted = it }, toneMapping = { toneMapped = it }, dolbyOnly = { dolbyOnly }, notAsIs = soundStuck,
+            soundTold = { soundConverted = it }, toneMapping = { toneMapped = it }, dolbyOnly = { dolbyOnly },
+            notAsIs = if (held) soundStuck + AS_IS_SOUND else soundStuck, dolbyOut = !held,
         )
             .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
@@ -371,6 +397,8 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         private val dolbyOnly: () -> Boolean,
         /** Sound formats whose sending as they are didn't start in this run ([soundStuck]): decoded by the box. */
         private val notAsIs: Set<String> = emptySet(),
+        /** Surround AAC for soundbars may send its Dolby out ([asIsHeld]: not on an Amlogic box without tunnelling). */
+        private val dolbyOut: Boolean = true,
     ) : DefaultRenderersFactory(context) {
         /**
          * Media3's video renderer, as Prism TV's ([DoviVideoRenderer]): its own order of decoders for Dolby Vision, and
@@ -434,7 +462,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             }
             val built = b.build()
             // Surround AAC for soundbars: plain surround sound made Dolby on its way out (ConvertSink)
-            val sink = if (s.convert != AudioConvert.OFF && !s.downmix && Ac3Native.ready) ConvertSink(built, s.convert, soundTold) else built
+            val sink = if (dolbyOut && s.convert != AudioConvert.OFF && !s.downmix && Ac3Native.ready) ConvertSink(built, s.convert, soundTold) else built
             val allowed = if (s.passthrough) s.surround.flatMap(::mimesOf).toSet() - notAsIs else emptySet()
             return if (s.passthrough && s.surround.size == Surround.entries.size && notAsIs.isEmpty()) sink else SomeAsIs(sink, allowed)
         }
@@ -662,6 +690,10 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
                 audioDecoder = decoderName
             }
 
+            override fun onAudioInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                soundIn = format.sampleMimeType
+            }
+
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
                 dropped += droppedFrames
             }
@@ -691,6 +723,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
                 frame?.setAspectRatio(aspect)
             }
             override fun onPlayerError(error: PlaybackException) {
+                if (soundOutFailed(error)) return
                 val unreachable = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 listener?.failed(words(error), unreachable)
@@ -724,6 +757,25 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             watchTunnel()
             copyHandler.postDelayed(this, TUNNEL_CHECK_MS)
         }
+    }
+
+    /** The sound format of the video playing (Media3's name), as it reached the sound renderer; null before. */
+    private var soundIn: String? = null
+
+    /**
+     * Sound sent as it is whose output the box wouldn't open: the box decodes it and the video starts again from the
+     * same place, instead of failing over to the second player. On the AM9 Pro (24 Dec 2026) Nuvio, stopped with a
+     * media key, kept the box's DTS-HD output; Prism TV's Dolby Digital Plus output was refused five times, mpv's sound
+     * failed too, and the loading page said "Starting…" for ever.
+     */
+    private fun soundOutFailed(error: PlaybackException): Boolean {
+        if (error.errorCode != PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED) return false
+        val mime = soundIn ?: return false
+        if (audioDecoder.isNotEmpty() || mime !in AS_IS_SOUND || mime in soundStuck) return false
+        Log.i("PrismTV", "the box's sound output didn't open for $mime sent as it is (another app may be holding it): the box decodes it instead")
+        soundStuck = soundStuck + mime
+        playAgain()
+        return true
     }
 
     /** The sound now going out as it is (Dolby or DTS sent to the TV or amplifier), or null. */
@@ -807,11 +859,12 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         tunnelStuck = true
         shownFrames = -1
         val mime = soundAsIs(p)
-        if (mime != null && mime !in soundStuck) {
+        if ((mime != null && mime !in soundStuck) || AMLOGIC) {
             // the same video without tunnelling but with its sound still sent as it is took the AM9 Pro down whole
-            // (23 Dec 2026): its sound is decoded by the box from here
-            Log.i("PrismTV", "tunnelled playback stuck (the picture stopped after $frames frames while playing): the video goes on without it, its sound ($mime) decoded by the box")
-            soundStuck = soundStuck + mime
+            // (23 Dec 2026): its sound is decoded by the box from here (on an Amlogic box, Dolby made from surround
+            // sound too: the player is made again without tunnelling, asIsHeld)
+            Log.i("PrismTV", "tunnelled playback stuck (the picture stopped after $frames frames while playing): the video goes on without it, its sound (${mime ?: "decoded"}) decoded by the box")
+            if (mime != null) soundStuck = soundStuck + mime
             playAgain()
             return
         }
@@ -1044,12 +1097,12 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     override fun setup(s: PlayerSetup) {
         current = s
         fullIn?.setBackgroundColor(if (s.trueBlack) Color.TRANSPARENT else Color.BLACK)
-        if (s.buildKey() != madeWith) {
+        if (keyOf(s) != madeWith) {
             // the sound and buffer settings are fixed when the player is made: made again, on the same surface
             val oldAss = ass
             player.release()
             player = make(s)
-            madeWith = s.buildKey()
+            madeWith = keyOf(s)
             surface?.let { player.setVideoSurfaceView(it) }
             fullBox?.let(::putAss)
             oldAss.release()
@@ -1135,6 +1188,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         toneMapped = false
         subtitlesChecked = false
         audioDecoder = ""
+        soundIn = null
         dropped = 0
         shapeTold = false
         aspect = 0f
