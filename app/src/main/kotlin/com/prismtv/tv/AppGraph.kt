@@ -232,6 +232,9 @@ interface Platform : ControlCentreModel.Asks {
     /** Storage free where the disk cache lives (MB), null when unknown. */
     fun freeStorageMb(): Long? = null
 
+    /** The box's connection to the router (wired, or Wi-Fi with its band, link speed and signal), null when unknown. */
+    fun link(): com.prismtv.core.play.CapsCheck.Link? = null
+
     /**
      * Draw in [drawWith] from now on (OwnFonts.INTER, SYSTEM or OWN: the files in [fontsDir]); [stamp] changes when
      * those files do.
@@ -2509,12 +2512,14 @@ class AppGraph(
 
     /**
      * The add-ons' answers, without what Settings › Sources leaves out: cinema recordings (Hide cinema recordings),
-     * Dolby Vision (Hide Dolby Vision sources: a TV that can't show it) and sources under the Minimum quality.
+     * Dolby Vision (Hide Dolby Vision sources: all, or those with no HDR10 underneath, for a TV that can't show it),
+     * sources under the Minimum quality and over the Highest quality.
      */
     private fun findSources(links: List<String>, p: PlayItem): List<Sources.Found> {
         val found = Sources.find(http, links, p.type, p.title.imdb, p.season, p.episode, manifests)
         val noCam = store.bool("hide_cam")
-        val noDv = store.bool("hide_dv")
+        val hideDv = store[com.prismtv.core.sources.SourceFilters.HIDE_DV]
+        val most = com.prismtv.core.sources.SourceFilters.most(store[com.prismtv.core.sources.SourceFilters.MAX_QUALITY])
         val least = when (store["min_quality"]) {
             "720p" -> 720
             "1080p" -> 1080
@@ -2522,7 +2527,11 @@ class AppGraph(
             else -> 0
         }
         return found.map { f ->
-            f.copy(sources = f.sources.filter { s -> !(noCam && s.cam) && !(noDv && s.dv) && (least == 0 || s.resolution >= least) })
+            f.copy(
+                sources = f.sources.filter { s ->
+                    !(noCam && s.cam) && (least == 0 || s.resolution >= least) && com.prismtv.core.sources.SourceFilters.keeps(s, hideDv, most)
+                },
+            )
         }
     }
 
@@ -3750,10 +3759,12 @@ class AppGraph(
     fun capsCheck() {
         show("Checking this TV, the box and the network…")
         background {
-            val net = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.play.CapsCheck.measure() }.getOrNull() }
+            val measured = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.play.CapsCheck.measure() }.getOrNull() }
+            val link = runCatching { platform.link() }.getOrNull()
+            val net = measured?.copy(link = link) ?: link?.let { com.prismtv.core.play.CapsCheck.Net(null, null, it) }
             val free = runCatching { platform.freeStorageMb() }.getOrNull()
             val caps = platform.capsNow()
-            platform.logLine("caps check: ${caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s")
+            platform.logLine("caps check: ${caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s, ${link?.words ?: "connection not known"}")
             // kept for Settings › Sources › Fit sources to my connection (As measured)
             net?.mbps?.let { store[com.prismtv.core.sources.SourceFit.SPEED] = it.toInt().toString() }
             showCaps(com.prismtv.core.play.CapsCheck.report(caps, { store[it] }, net, free), net, free)

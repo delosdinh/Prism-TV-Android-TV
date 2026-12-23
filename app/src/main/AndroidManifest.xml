@@ -6,6 +6,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Check this TV and box: the Wi-Fi band and the speed agreed with the router -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Music plays on while Prism TV is in the background (its media session's service) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

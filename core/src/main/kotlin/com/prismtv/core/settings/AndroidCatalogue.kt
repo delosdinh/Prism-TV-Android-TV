@@ -16,6 +16,7 @@ import com.prismtv.core.play.DiskCache
 import com.prismtv.core.play.DvPlan
 import com.prismtv.core.play.NetworkSetup
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.sources.SourceFilters
 import com.prismtv.core.sources.SourceFit
 import com.prismtv.core.play.ToneMap
 import com.prismtv.core.play.TvDolby
@@ -117,6 +118,14 @@ object AndroidCatalogue {
      * YouTube app; there is no Kodi YouTube add-on to sign in to.
      */
     private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
+        // all Dolby Vision, or only what has no HDR10 underneath (24 Dec 2026: a TV without Dolby Vision still plays
+        // the rest in HDR10)
+        Row.Pick(
+            SourceFilters.HIDE_DV, "Hide Dolby Vision sources",
+            "For a TV that can’t show Dolby Vision. Without HDR10: only the sources with no HDR10 picture underneath (most often profile 5, from streaming services), whose colours such a TV may show wrong; Dolby Vision with HDR10 still plays, in HDR10. All: every Dolby Vision source.",
+            "false", listOf(Choice("false", "Off"), Choice(SourceFilters.DV_ALONE, "Without HDR10"), Choice("true", "All")),
+            null, true,
+        ),
         // your own font set comes from the phone app (Kodi's came in a font add-on); the box's own font, not Arial
         Row.Pick(
             OwnFonts.ID, "Font",
@@ -515,6 +524,13 @@ object AndroidCatalogue {
         SourceFit.MEASURED, SourceFit.CHOICES.map { Choice(it.first, it.second) }, null, true,
     )
 
+    /** Settings › Sources › Quality, after Minimum quality (24 Dec 2026). */
+    val MAX_QUALITY_ROW = Row.Pick(
+        SourceFilters.MAX_QUALITY, "Highest quality",
+        "Sources above this resolution are left out of the list: for a 1080p TV, where 4K brings four times the data for no more detail, or a connection too slow for 4K. Sources whose resolution isn’t named stay.",
+        "any", SourceFilters.MOST.map { Choice(it.first, it.second) }, null, true,
+    )
+
     /** The launcher-or-skin samples (build step 1, until Trung has chosen). */
     const val DESIGN_SAMPLES = "design_samples"
 
@@ -658,6 +674,7 @@ object AndroidCatalogue {
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
                     it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
                     it is Row.Stored && it.id == "source_sort" -> listOf(it, SOURCE_FIT_ROW)
+                    it is Row.Stored && it.id == "min_quality" -> listOf(it, MAX_QUALITY_ROW)
                     it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
@@ -711,6 +728,7 @@ object AndroidCatalogue {
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW.defaultText)
         put(SourceFit.ID, SOURCE_FIT_ROW.defaultText)
         put(SourceFit.SPEED, "")
+        put(SourceFilters.MAX_QUALITY, MAX_QUALITY_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -746,12 +764,14 @@ object AndroidCatalogue {
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
         put(SourceFit.ID, SOURCE_FIT_ROW)
+        put(SourceFilters.MAX_QUALITY, MAX_QUALITY_ROW)
         put(ROW_GUIDE, ROW_GUIDE_ROW)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
     private val ANDROID_GLYPHS = mapOf(
+        SourceFilters.MAX_QUALITY to Glyph("high_quality", 0x64D2FF, 0x0A84FF),
         "action:android_settings" to Glyph("settings", 0x9C9CA3, 0x5E5E64),
         "action:$WEATHER_PLACE" to Glyph("wb_sunny", 0x5AB8FF, 0x2B7BE4),
         WeatherWords.UNIT to Glyph("thermostat", 0x5AB8FF, 0x2B7BE4),

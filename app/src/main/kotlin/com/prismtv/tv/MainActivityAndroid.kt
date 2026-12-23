@@ -752,6 +752,24 @@ class MainActivity : ComponentActivity() {
 
         override fun freeStorageMb(): Long? = runCatching { android.os.StatFs(cacheDir.path).availableBytes / (1024L * 1024) }.getOrNull()
 
+        override fun link(): com.prismtv.core.play.CapsCheck.Link? {
+            val cm = getSystemService(ConnectivityManager::class.java) ?: return null
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return null
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return com.prismtv.core.play.CapsCheck.Link(wired = true)
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
+            // the band and the speed agreed with the router from Wi-Fi's own report (ACCESS_WIFI_STATE); the signal
+            // from either
+            @Suppress("DEPRECATION")
+            val info = runCatching { applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo }.getOrNull()
+            val rssi = caps.signalStrength.takeIf { it != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED } ?: info?.rssi?.takeIf { it in -126..-1 }
+            return com.prismtv.core.play.CapsCheck.Link(
+                wired = false,
+                signalDbm = rssi,
+                linkMbps = info?.linkSpeed?.takeIf { it > 0 },
+                mhz = info?.frequency?.takeIf { it > 0 },
+            )
+        }
+
         override val launcherLink: Boolean
             get() = LAUNCHERS.any { pkg ->
                 runCatching { packageManager.queryBroadcastReceivers(Intent(ACTION_SHOW_PRISM_TV).setPackage(pkg), 0).isNotEmpty() }.getOrDefault(false)

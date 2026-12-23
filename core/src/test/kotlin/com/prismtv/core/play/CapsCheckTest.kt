@@ -2,6 +2,7 @@ package com.prismtv.core.play
 
 import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.key
+import com.prismtv.core.sources.SourceFilters
 import com.prismtv.core.sources.SourceFit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,7 +48,8 @@ class CapsCheckTest {
         val r = CapsCheck.report(am9, values(DvMode.ID to "native"), CapsCheck.Net(90.0, 20), 2_000)
         val text = r.lines.joinToString("\n")
         assertTrue(text, text.contains("doesn’t say it takes it, so Dolby Vision films play in HDR10"))
-        assertEquals(listOf(DvMode.ID), r.suggestions.map { it.id })
+        // and Dolby Vision with no HDR10 underneath hidden (24 Dec 2026)
+        assertEquals(listOf(DvMode.ID, SourceFilters.HIDE_DV), r.suggestions.map { it.id })
         // an HDR10+ TV with no Dolby Vision: Dolby Vision as HDR10+
         val plus = CapsCheck.report(am9.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HDR10_PLUS)), values(), null, null)
         assertTrue(plus.suggestions.any { it.id == DvPlan.DV_TO_HDR10P && it.suggested == "true" })
@@ -64,7 +66,7 @@ class CapsCheckTest {
         assertTrue(text, text.contains("No TV is showing this box now"))
         assertTrue(text, text.contains("Enough for 1080p"))
         // no TV: Dolby Vision left as it is; the buffer fits the box's memory and the slow network
-        assertEquals(listOf(PlayerSetup.BUF_MEMORY, PlayerSetup.BUF_AHEAD, PlayerSetup.BUF_START, PlayerSetup.BUF_STALL), r.suggestions.map { it.id })
+        assertEquals(listOf(PlayerSetup.BUF_MEMORY, PlayerSetup.BUF_AHEAD, PlayerSetup.BUF_START, PlayerSetup.BUF_STALL, SourceFilters.MAX_QUALITY), r.suggestions.map { it.id })
         assertEquals("384 MB", r.suggestions[0].nowTitle)
         assertEquals("120 s", r.suggestions[1].suggestedTitle)
         // the speed test that didn't answer
@@ -144,5 +146,44 @@ class CapsCheckTest {
         // a slow-connection suggestion: the source order fitted to the speed when it was off
         val r = CapsCheck.report(shield, values(SourceFit.ID to SourceFit.OFF), CapsCheck.Net(30.0, 20), null)
         assertTrue(r.suggestions.any { it.id == SourceFit.ID && it.suggested == SourceFit.MEASURED })
+    }
+
+    @Test
+    fun theConnectionIsNamedAndWeakWiFiIsWarnedOf() {
+        val wifi = CapsCheck.Link(wired = false, signalDbm = -74, linkMbps = 144, mhz = 2437)
+        val r = CapsCheck.report(shield, values(), CapsCheck.Net(80.0, 20, wifi), 2_000)
+        val text = r.lines.joinToString("\n")
+        assertTrue(text, text.contains("Connection: Wi-Fi 2.4 GHz, link 144 Mbit/s, signal -74 dBm (weak). Wi-Fi like this often can’t hold a 4K remux"))
+        assertTrue(r.summary.joinToString("\n"), r.summary.any { it.startsWith("Network: 80 Mbit/s down · Wi-Fi 2.4 GHz (weak for 4K)") })
+        val good = CapsCheck.Link(wired = false, signalDbm = -52, linkMbps = 866, mhz = 5180)
+        val fine = CapsCheck.report(shield, values(), CapsCheck.Net(300.0, 10, good), 2_000)
+        assertTrue(fine.lines.any { it == "Connection: Wi-Fi 5 GHz, link 866 Mbit/s, signal -52 dBm (good)." })
+        val wired = CapsCheck.report(shield, values(), CapsCheck.Net(300.0, 10, CapsCheck.Link(wired = true)), 2_000)
+        assertTrue(wired.lines.any { it == "Connection: wired (Ethernet)." })
+        assertTrue(wired.summary.any { it.startsWith("Network: 300 Mbit/s down · wired") })
+    }
+
+    @Test
+    fun aTvWithoutDolbyVisionA1080pTvASlowLinkAndPlainSurroundGetTheirSuggestions() {
+        // no Dolby Vision on the TV: only Dolby Vision with no HDR10 underneath is hidden
+        val am9 = shield.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG), dvProfiles = setOf(5, 8))
+        val dv = CapsCheck.report(am9, values(), null, null).suggestions.single { it.id == SourceFilters.HIDE_DV }
+        assertEquals(SourceFilters.DV_ALONE, dv.suggested)
+        assertEquals("Without HDR10", dv.suggestedTitle)
+        assertEquals("Off", dv.nowTitle)
+        // already hiding all of it: left alone
+        assertFalse(CapsCheck.report(am9, values(SourceFilters.HIDE_DV to "true"), null, null).suggestions.any { it.id == SourceFilters.HIDE_DV })
+        // a 1080p TV: no 4K sources
+        val hd = shield.copy(modes = listOf(ScreenMode(2, 1920, 1080, 60f)))
+        assertTrue(CapsCheck.report(hd, values(), null, null).suggestions.any { it.id == SourceFilters.MAX_QUALITY && it.suggested == "1080p" })
+        assertFalse(CapsCheck.report(shield, values(), CapsCheck.Net(300.0, 10), null).suggestions.any { it.id == SourceFilters.MAX_QUALITY })
+        // a slow link: the same
+        assertTrue(CapsCheck.report(shield, values(), CapsCheck.Net(18.0, 30), null).suggestions.any { it.id == SourceFilters.MAX_QUALITY && it.suggestedTitle == "1080p" })
+        // Surround AAC for soundbars turned off on a box that can do it: back on, as Dolby Digital Plus
+        val encoder = shield.copy(encoder = true)
+        val sound = CapsCheck.report(encoder, values(AudioConvert.ID to "off"), null, null).suggestions.single { it.id == AudioConvert.ID }
+        assertEquals(AudioConvert.EAC3.stored, sound.suggested)
+        assertFalse(CapsCheck.report(encoder, values(AudioConvert.ID to "eac3"), null, null).suggestions.any { it.id == AudioConvert.ID })
+        assertTrue(SourceFilters.HIDE_DV in CapsCheck.IDS && SourceFilters.MAX_QUALITY in CapsCheck.IDS && AudioConvert.ID in CapsCheck.IDS)
     }
 }

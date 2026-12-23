@@ -1,5 +1,6 @@
 package com.prismtv.core.play
 
+import com.prismtv.core.sources.SourceFilters
 import com.prismtv.core.sources.SourceFit
 import java.net.HttpURLConnection
 import java.net.URL
@@ -13,8 +14,37 @@ import kotlin.math.roundToInt
  * showing on, the network's speed as measured, and the Playback settings that fit them, each to take or leave.
  */
 object CapsCheck {
-    /** The network as measured: [mbps] one download's speed, [pingMs] a small answer's time (null: not measured). */
-    data class Net(val mbps: Double?, val pingMs: Long?)
+    /**
+     * The network as measured: [mbps] the downloads' speed, [pingMs] a small answer's time (null: not measured), and
+     * the box's own [link] to the router (null: not known).
+     */
+    data class Net(val mbps: Double?, val pingMs: Long?, val link: Link? = null)
+
+    /**
+     * The box's connection as Android tells it: [wired] (Ethernet) or Wi-Fi, with its signal ([signalDbm]), the speed
+     * Wi-Fi agreed with the router ([linkMbps]) and its frequency ([mhz]) where Android says them.
+     */
+    data class Link(val wired: Boolean, val signalDbm: Int? = null, val linkMbps: Int? = null, val mhz: Int? = null) {
+        val band: String? get() = when {
+            mhz == null -> null
+            mhz >= 5_925 -> "6 GHz"
+            mhz >= 4_900 -> "5 GHz"
+            else -> "2.4 GHz"
+        }
+
+        /** Wi-Fi that often can't hold a 4K remux (60 to 110 Mbit/s) steady: 2.4 GHz, a slow link or a weak signal. */
+        val weak: Boolean get() = !wired && ((mhz != null && mhz < 4_900) || (linkMbps != null && linkMbps < WEAK_LINK_MBPS) || (signalDbm != null && signalDbm < WEAK_DBM))
+
+        val words: String get() = if (wired) "wired (Ethernet)" else listOfNotNull(
+            "Wi-Fi" + (band?.let { " $it" } ?: ""),
+            linkMbps?.let { "link $it Mbit/s" },
+            signalDbm?.let { "signal $it dBm (" + (if (it >= -60) "good" else if (it >= WEAK_DBM) "fair" else "weak") + ")" },
+        ).joinToString(", ")
+    }
+
+    /** Wi-Fi agreed below this speed (Mbit/s), or a signal below this (dBm), is too little for a 4K remux. */
+    const val WEAK_LINK_MBPS = 300
+    const val WEAK_DBM = -70
 
     /** A setting worth changing: its [label], what it is [now] and what is [suggested] (stored values, with titles), and why. */
     data class Suggestion(
@@ -49,6 +79,8 @@ object CapsCheck {
 
     /** A speed this low (Mbit/s) wants more loaded ahead: a 4K remux runs at 40 to 80. */
     const val SLOW_MBPS = 40.0
+    /** Below this speed (Mbit/s) most 4K sources stop to load: Highest quality 1080p is suggested. */
+    const val SLOW_4K_MBPS = 25.0
     /** A link this fast has room for a second connection to a debrid server that caps each one. */
     const val FAST_MBPS = 150.0
     /** Free storage (MB) from which the disk cache's Auto (a tenth of it) is worth having. */
@@ -113,6 +145,10 @@ object CapsCheck {
                     else -> ". Enough for 4K remuxes."
                 }
         }
+        net?.link?.let { link ->
+            lines += "Connection: " + link.words +
+                if (link.weak) ". Wi-Fi like this often can’t hold a 4K remux (60 to 110 Mbit/s) steady: a network cable, 5 GHz, or the box nearer the router helps." else "."
+        }
         fitLine(values, net)?.let { lines += it }
 
         val summary = ArrayList<String>()
@@ -126,6 +162,7 @@ object CapsCheck {
                 (if (!noTv && told == TvDolby.YES && seen.tvDolby != true) " (Dolby Vision as you said)" else "")
         } + (caps.modes.maxByOrNull { it.width.toLong() * it.height }?.takeIf { !noTv }?.let { " · ${it.width} × ${it.height}" } ?: "")
         summary += "Network: " + (net?.mbps?.let { "${it.roundToInt()} Mbit/s down" } ?: "not measured (the speed test didn’t answer)") +
+            (net?.link?.let { " · " + if (it.wired) "wired" else "Wi-Fi" + (it.band?.let { b -> " $b" } ?: "") + if (it.weak) " (weak for 4K)" else "" } ?: "") +
             (fitLimit(values, net)?.let { " · sources up to ${it.roundToInt()} Mbit/s first" } ?: "")
         if (!noTv && caps.dvProfiles.isNotEmpty() && caps.tvDolby == false) summary += "Dolby Vision films play in HDR10: the TV doesn’t say it takes Dolby Vision."
         return Report(lines, suggestions(caps, values, net, freeMb, noTv), summary)
@@ -172,10 +209,25 @@ object CapsCheck {
                 suggest(ToneMap.ID, "HDR to SDR", ToneMap.AUTO.stored, { s -> ToneMap.entries.firstOrNull { it.stored == s }?.title ?: s },
                     "The TV shows no HDR: HDR films are turned into SDR on the box, so their colours aren’t washed out.")
             }
+            if (caps.dvProfiles.isNotEmpty() && caps.tvDolby == false && values(SourceFilters.HIDE_DV).let { it == "false" || it.isEmpty() }) {
+                suggest(SourceFilters.HIDE_DV, "Hide Dolby Vision sources", SourceFilters.DV_ALONE, ::hideDvTitle,
+                    "The TV doesn’t say it takes Dolby Vision. Sources with Dolby Vision alone (most often profile 5) have no HDR10 picture underneath, so their colours may show wrong; those with HDR10 still play, in HDR10.")
+            }
+            val biggest = caps.modes.maxByOrNull { it.width.toLong() * it.height }
+            if (biggest != null && biggest.height in 1..1080 && SourceFilters.most(values(SourceFilters.MAX_QUALITY)) == 0) {
+                suggest(SourceFilters.MAX_QUALITY, "Highest quality", "1080p", ::mostTitle,
+                    "The TV shows at most ${biggest.width} × ${biggest.height}: a 4K source brings four times the data for no more detail on it.")
+            }
             if (caps.rateSwitching && values(RateMatch.ID) == RateMatch.OFF.stored) {
                 suggest(RateMatch.ID, "Match frame rate", RateMatch.START_STOP.stored, { s -> RateMatch.entries.firstOrNull { it.stored == s }?.title ?: s },
                     "The TV offers " + caps.refreshRates.map { hz(it) }.distinct().joinToString(", ") + " Hz: films play at their own rate, without judder.")
             }
+        }
+
+        // the sound: plain surround made Dolby for a soundbar, where the box can (his default, turned off)
+        if (caps.answer(BoxCaps.CONVERT) == "true" && values(PlayerSetup.DOWNMIX) != "true" && values(AudioConvert.ID) == AudioConvert.OFF.stored) {
+            suggest(AudioConvert.ID, "Surround AAC for soundbars", AudioConvert.EAC3.stored, { s -> AudioConvert.entries.firstOrNull { it.stored == s }?.title ?: s },
+                "Most streams’ surround sound is AAC, which a soundbar on the TV’s ARC plays only as stereo; made Dolby Digital Plus on the way out, it plays in full.")
         }
 
         // the buffer: within the memory Android gives Prism TV, and more ahead on a slow network
@@ -202,6 +254,10 @@ object CapsCheck {
             suggest(NetworkSetup.CACHE_ID, "Disk cache", DiskCache.AUTO.stored, { s -> DiskCache.entries.firstOrNull { it.stored == s }?.title ?: s },
                 "The box has ${gb(freeMb)} free: going back plays from the box instead of loading again.")
         }
+        if (mbps != null && mbps < SLOW_4K_MBPS && SourceFilters.most(values(SourceFilters.MAX_QUALITY)).let { it == 0 || it > 1080 }) {
+            suggest(SourceFilters.MAX_QUALITY, "Highest quality", "1080p", ::mostTitle,
+                "At ${mbps.roundToInt()} Mbit/s most 4K sources stop to load; 1080p ones play straight through.")
+        }
         if (mbps != null && values(SourceFit.ID) == SourceFit.OFF) {
             suggest(SourceFit.ID, "Fit sources to my connection", SourceFit.MEASURED, { s -> SourceFit.CHOICES.firstOrNull { it.first == s }?.second ?: s },
                 "Sources too big for ${mbps.roundToInt()} Mbit/s go after those that fit, so a film doesn’t stop to load.")
@@ -221,7 +277,16 @@ object CapsCheck {
     val IDS = listOf(
         DvMode.ID, DvPlan.CONVERT_7, DvPlan.HDR10P_TO_DV, DvPlan.DV_TO_HDR10P, ToneMap.ID, RateMatch.ID, PlayerSetup.BUF_MEMORY,
         PlayerSetup.BUF_AHEAD, PlayerSetup.BUF_START, PlayerSetup.BUF_STALL, NetworkSetup.CACHE_ID, NetworkSetup.CONNECTIONS_ID, SourceFit.ID,
+        SourceFilters.HIDE_DV, SourceFilters.MAX_QUALITY, AudioConvert.ID,
     )
+
+    private fun hideDvTitle(s: String): String = when (s) {
+        "true" -> "All"
+        SourceFilters.DV_ALONE -> "Without HDR10"
+        else -> "Off"
+    }
+
+    private fun mostTitle(s: String): String = SourceFilters.MOST.firstOrNull { it.first == s }?.second ?: "Any"
 
     /** Where the settings as they were before the check last changed them are kept, for "Put back what I changed". */
     const val UNDO = "caps_undo"

@@ -108,6 +108,12 @@ data class Source(
             return Chip.ORDER.filter { on[it] == true }.mapNotNull { Chip.STYLE[it] }
         }
 
+    /**
+     * Dolby Vision with no HDR10 picture underneath, by its name: Dolby Vision named without HDR, not profile 7, not a
+     * hybrid, not a disc's remux (those carry HDR10). Most often profile 5, from streaming services.
+     */
+    val dvAlone: Boolean get() = dv && !hdr && !dv7 && !hybrid && source != "remux"
+
     /** The suggested order, most important first (sources.score, his list of 16 Nov 2026). */
     val score: List<Double>
         get() {
