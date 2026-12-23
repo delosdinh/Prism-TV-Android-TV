@@ -201,10 +201,12 @@ class NuvioSource(private val http: Http, private val nuvio: Nuvio, private val 
     override fun playback(): List<Position> {
         val rows = rpc("sync_pull_watch_progress", mapOf("p_profile_id" to profileOf()))
         warm(rows.map { it("content_id").str }, toTmdb)
+        val idsFor = HashMap<String, Map<String, Any?>>()
         return rows.mapNotNull { row ->
             val duration = row("duration").double ?: 0.0
             if (duration <= 0) return@mapNotNull null
-            val ids = idsOf(row("content_id").str).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val cid = row("content_id").str
+            val ids = idsFor.getOrPut(cid) { idsOf(cid) }.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val percent = 100.0 * (row("position").double ?: 0.0) / duration
             val se = seasonEpisode(row)
             val ref = when {
@@ -227,12 +229,16 @@ class NuvioSource(private val http: Http, private val nuvio: Nuvio, private val 
         }
         warm(all.map { it("content_id").str }, toTmdb)
         val state = Watched()
+        // A show's episodes are rows of their own (21,000 on his account): its numbers are looked up, and its key
+        // made, once per show, not once per episode (each lookup reads and parses a kept TMDb answer).
+        val idsFor = HashMap<String, Map<String, Any?>>()
+        val showFor = HashMap<String, Watched.Show?>()
         for (row in all) {
-            val ids = idsOf(row("content_id").str)
+            val cid = row("content_id").str
             val whenText = isoOfMs(row("watched_at").long)
             val se = seasonEpisode(row)
-            if (se != null) state.addEpisode(ids, se.first, se.second, whenText)
-            else if (row("content_type").str.ifEmpty { "movie" } == "movie") state.addMovie(ids, whenText, row("title").str)
+            if (se != null) showFor.getOrPut(cid) { state.show(idsFor.getOrPut(cid) { idsOf(cid) }) }?.add(se.first, se.second, whenText)
+            else if (row("content_type").str.ifEmpty { "movie" } == "movie") state.addMovie(idsFor.getOrPut(cid) { idsOf(cid) }, whenText, row("title").str)
         }
         return state
     }
