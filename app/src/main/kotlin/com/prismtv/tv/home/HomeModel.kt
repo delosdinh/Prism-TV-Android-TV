@@ -293,6 +293,21 @@ class HomeModel(
     val focused: Title?
         get() = if (area == HomeArea.ROWS || rowsOnly) rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt)) else spotTitle
 
+    /** Rows only: lengths looked up for focused cards whose row brought none (TMDb's lists don't), by kind and id. */
+    private val lengths = mutableStateMapOf<String, Int>()
+
+    private fun lengthKey(t: Title) = "${t.kind}/${t.tmdb}"
+
+    /** [t] with its length where one has been looked up. */
+    fun withLength(t: Title): Title = if (t.runtime > 0) t else lengths[lengthKey(t)]?.let { t.copy(runtime = it) } ?: t
+
+    /** Looks up [t]'s length once (Rows only's heading line) when its card has none: a film's or a show's episodes'. */
+    suspend fun lookUpLength(t: Title) {
+        if (t.runtime > 0 || t.tmdb <= 0 || t.kind == Kind.EPISODE || lengthKey(t) in lengths) return
+        val found = runCatching { feed().details(t)?.runtime }.getOrNull() ?: return
+        lengths[lengthKey(t)] = found
+    }
+
     /** The cards beside the focused one in its row (a title's card stage shows their pictures at its sides). */
     fun focusedSides(): Pair<Title?, Title?> {
         if (area != HomeArea.ROWS) return null to null

@@ -390,4 +390,28 @@ class HomeModelTest {
         assertEquals(model.rows.size - 1, model.rowAt)
         assertEquals(3 + model.rows.size, model.rowMoves)   // a bump at the last row shows the guide too
     }
+
+    @Test
+    fun rowsOnlyLooksUpALengthOnceForACardWhoseRowBroughtNone() {
+        var asked = 0
+        val m = HomeModel(
+            store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {},
+            feed = {
+                object : Feed {
+                    override suspend fun hub(id: String) = HubFeed(emptyList(), emptyList())
+                    override suspend fun details(t: com.prismtv.core.browse.Title) = t.copy(runtime = 155).also { asked++ }
+                }
+            },
+        )
+        val film = com.prismtv.core.browse.Title(Kind.MOVIE, 438631, "Dune", year = 2021)
+        assertEquals(0, m.withLength(film).runtime)
+        runBlocking { m.lookUpLength(film) }
+        runBlocking { m.lookUpLength(film) }
+        assertEquals(155, m.withLength(film).runtime)
+        assertEquals(1, asked)
+        assertEquals("Dune  ·  2021  ·  2h 35m", com.prismtv.tv.home.RowStack.facts(m.withLength(film)))
+        // a card that came with its length: nothing asked
+        runBlocking { m.lookUpLength(film.copy(tmdb = 1, runtime = 90)) }
+        assertEquals(1, asked)
+    }
 }

@@ -472,6 +472,14 @@ private fun RowsOnly(model: HomeModel, inRows: Boolean) {
     val rows = model.rows
     if (rows.isEmpty()) return
     val at = model.rowAt.coerceIn(0, rows.size - 1)
+    // a card whose row brought no length (TMDb's lists don't): looked up once the focus rests on it
+    val focused = model.focused?.takeUnless { Rows.isViewAll(it) }
+    LaunchedEffect(focused?.kind, focused?.tmdb) {
+        if (focused != null) {
+            delay(LENGTH_AFTER_MS)
+            model.lookUpLength(focused)
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val heights = rows.mapIndexed { i, row -> moreRowHeight(row.spec.shape, lit = inRows && i == at).value }
         val places = RowStack.places(heights, at, ROWS_ONLY_TOP.value, maxHeight.value)
@@ -490,12 +498,15 @@ private fun RowsOnly(model: HomeModel, inRows: Boolean) {
                         .offset { IntOffset(0, shownY.roundToPx()) }
                         .graphicsLayer { alpha = (kept * come.value).coerceIn(0f, 1f) },
                     captions = lit, titles = model.cardTitles,
-                    facts = if (lit) model.focused?.takeUnless { Rows.isViewAll(it) }?.let(RowStack::facts).orEmpty() else "",
+                    facts = if (lit) focused?.let { RowStack.facts(model.withLength(it)) }.orEmpty() else "",
                 )
             }
         }
     }
 }
+
+/** How long the focus rests on a card before Rows only looks up its length (a quick move along the row asks nothing). */
+private const val LENGTH_AFTER_MS = 400L
 
 /** Rows only's shade: the blurred picture darkened all over, a little more at the foot. */
 private fun DrawScope.rowsOnlyShade(page: Size) {
