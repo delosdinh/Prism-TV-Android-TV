@@ -12,20 +12,23 @@ if [ "${RELEASE_TAG:-preview}" = "stable" ] && [ -s WHATS-NEW.txt ]; then
 fi
 # Changes that only touch how Prism TV is built or checked aren't news on a TV (his AM9 Pro's pop-up showed
 # "Ignore the Kotlin compiler's .kotlin/ caches", 21 Dec 2026).
-skip='^(CI|Docs|Merge|Ignore|Lint|Checks?|Tests?|Build|Revert)\b'
+# Nor review rounds and PR bookkeeping; CI's own markers are cut from the words that stay (the launcher's card
+# showed "Review fixes for PRs 41 and 42 [skip ci]", 23 Dec 2026).
+skip='^(CI|Docs|Merge|Ignore|Lint|Checks|Tests?|Build|Revert)\b|^Check:|[Rr]eview fixes|\bPRs? #?[0-9]|WHATS-NEW'
+tidy() { sed -E -e 's/ *\[(skip ci|ci skip|no ci|skip actions|actions skip)\]//g' -e 's/[[:space:]]+$//'; }
 PREV="$(gh release download "${RELEASE_TAG:-preview}" -p update.json -O - 2>/dev/null |
   python3 -c 'import json, sys; print(json.load(sys.stdin).get("commit", ""))' 2>/dev/null)"
 SINCE=0
 if [ -n "$PREV" ]; then
   SINCE="$(gh api "repos/$GH_REPO/compare/$PREV...$GITHUB_SHA" --jq '.commits[].commit.message | split("\n")[0]' 2>/dev/null |
-    grep -v -E "$skip" | wc -l | tr -d ' ')"
+    tidy | grep -v -E "$skip" | wc -l | tr -d ' ')"
 fi
 WANT=$(( SINCE > 4 ? SINCE : 4 ))
 WANT=$(( WANT > 6 ? 6 : WANT ))
 NOTES="$(gh api "repos/$GH_REPO/commits?sha=$GITHUB_SHA&per_page=40" --jq '.[].commit.message | split("\n")[0]' 2>/dev/null |
-  grep -v -E "$skip" | head -n "$WANT" | paste -sd '\n' | sed -e 's/$/;/' -e '$ s/;$//' | paste -sd ' ')"
+  tidy | grep -v -E "$skip" | head -n "$WANT" | paste -sd '\n' | sed -e 's/$/;/' -e '$ s/;$//' | paste -sd ' ')"
 if [ -z "$NOTES" ]; then
-  NOTES="$(git log -1 --format=%s)"
+  NOTES="$(git log -1 --format=%s | tidy)"
   echo "$NOTES" | grep -q -E "$skip" && NOTES="Behind-the-scenes fixes."
 fi
 printf '%s' "$NOTES"
