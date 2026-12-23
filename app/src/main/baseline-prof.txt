@@ -1,0 +1,5 @@
+# Baseline profile: all of Prism TV's own code (app, core, design, party, player, probe) is compiled ahead of time
+# once installed, as the launcher's is (Compose, Media3 and the other libraries bring their own profiles). This
+# takes the just-in-time warm-up out of the first focus moves, pages and menus after an install or update.
+HSPLcom/prismtv/**;->**(**)**
+Lcom/prismtv/**;

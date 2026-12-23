@@ -1,0 +1,83 @@
+package com.prismtv.core.play
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** This TV and box (Trung, 23 Dec 2026): the report and the settings it suggests. */
+class CapsCheckTest {
+    private val defaults = mapOf(
+        DvMode.ID to "auto", DvPlan.CONVERT_7 to "true", DvPlan.HDR10P_TO_DV to "false", DvPlan.DV_TO_HDR10P to "false",
+        ToneMap.ID to "off", RateMatch.ID to "start_stop", PlayerSetup.BUF_MEMORY to "auto", PlayerSetup.BUF_AHEAD to "50",
+        PlayerSetup.BUF_START to "2.5", PlayerSetup.BUF_STALL to "5", NetworkSetup.CACHE_ID to "off", NetworkSetup.CONNECTIONS_ID to "1",
+    )
+
+    private fun values(vararg changed: Pair<String, String>): (String) -> String = (defaults + changed).let { m -> { m[it] ?: "" } }
+
+    /** The Shield on 23 Dec: Dolby Vision decoder, the TV says Dolby Vision and HDR10. */
+    private val shield = BoxCaps(
+        dvProfiles = setOf(4, 5, 8), tvHdr = setOf(BoxCaps.Hdr.DOLBY_VISION, BoxCaps.Hdr.HDR10), refreshRates = listOf(23.976f, 24f, 50f, 59.94f, 60f),
+        tunnelling = true, passthrough = listOf("Dolby Digital", "Dolby Digital Plus"), heapMb = 512,
+        modes = listOf(ScreenMode(1, 3840, 2160, 60f), ScreenMode(2, 1920, 1080, 60f)), dovi = true,
+    )
+
+    @Test
+    fun theReportSaysWhatTheBoxAndTvCanDoAndTheNetworksSpeed() {
+        val r = CapsCheck.report(shield, values(), CapsCheck.Net(312.4, 14), 9_000)
+        val text = r.lines.joinToString("\n")
+        assertTrue(text, text.contains("Dolby Vision decoder: profiles 4, 5, 8"))
+        assertTrue(text, text.contains("HDR: Dolby Vision, HDR10"))
+        assertTrue(text, text.contains("Picture: 3840 × 2160 · Refresh rates: 23.976, 24, 50, 59.94, 60 Hz"))
+        assertTrue(text, text.contains("Speed: 312 Mbit/s down, 14 ms to answer. Enough for 4K remuxes."))
+        // a Dolby Vision TV without HDR10+: HDR10+ as Dolby Vision; fast and roomy: the disk cache and a second connection
+        assertEquals(listOf(DvPlan.HDR10P_TO_DV, NetworkSetup.CACHE_ID, NetworkSetup.CONNECTIONS_ID), r.suggestions.map { it.id })
+        assertEquals("Off", r.suggestions[1].nowTitle)
+        assertEquals("Auto", r.suggestions[1].suggestedTitle)
+        assertEquals("Two", r.suggestions[2].suggestedTitle)
+    }
+
+    @Test
+    fun aTvThatHidesDolbyVisionIsExplainedAndHdrSettingsFollowWhatItTakes() {
+        // the AM9 Pro on 23 Dec: Dolby Vision decoder, but the TV (through his HDMI switch) said HDR10 and HLG only
+        val am9 = shield.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG), dvProfiles = setOf(5, 8))
+        val r = CapsCheck.report(am9, values(DvMode.ID to "native"), CapsCheck.Net(90.0, 20), 2_000)
+        val text = r.lines.joinToString("\n")
+        assertTrue(text, text.contains("doesn’t say it takes it, so Dolby Vision films play in HDR10"))
+        assertEquals(listOf(DvMode.ID), r.suggestions.map { it.id })
+        // an HDR10+ TV with no Dolby Vision: Dolby Vision as HDR10+
+        val plus = CapsCheck.report(am9.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HDR10_PLUS)), values(), null, null)
+        assertTrue(plus.suggestions.any { it.id == DvPlan.DV_TO_HDR10P && it.suggested == "true" })
+        // an SDR TV: HDR to SDR
+        val sdr = CapsCheck.report(am9.copy(tvHdr = emptySet()), values(), null, null)
+        assertTrue(sdr.suggestions.any { it.id == ToneMap.ID && it.suggested == ToneMap.AUTO.stored })
+    }
+
+    @Test
+    fun withNoTvOnlyTheBoxAndNetworkAreSuggestedFor() {
+        val noTv = shield.copy(tvHdr = null, modes = emptyList(), refreshRates = emptyList())
+        val r = CapsCheck.report(noTv, values(DvMode.ID to "native", PlayerSetup.BUF_MEMORY to "384"), CapsCheck.Net(22.0, 40), null)
+        val text = r.lines.joinToString("\n")
+        assertTrue(text, text.contains("No TV is showing this box now"))
+        assertTrue(text, text.contains("Enough for 1080p"))
+        // no TV: Dolby Vision left as it is; the buffer fits the box's memory and the slow network
+        assertEquals(listOf(PlayerSetup.BUF_MEMORY, PlayerSetup.BUF_AHEAD, PlayerSetup.BUF_START, PlayerSetup.BUF_STALL), r.suggestions.map { it.id })
+        assertEquals("384 MB", r.suggestions[0].nowTitle)
+        assertEquals("120 s", r.suggestions[1].suggestedTitle)
+        // the speed test that didn't answer
+        assertTrue(CapsCheck.report(noTv, values(), CapsCheck.Net(null, null), null).lines.any { it.startsWith("Speed: couldn’t be measured") })
+    }
+
+    @Test
+    fun androidsStandInScreenWithNoTvIsNotTakenForTheTv() {
+        // the AM9 Pro on 23 Dec with the HDMI switch on the Shield: Android answered Dolby Vision, HDR10 and HLG for a stand-in
+        // screen (his TV takes HDR10 and HLG); the HDMI plug said no TV
+        val standIn = shield.copy(tvHdr = setOf(BoxCaps.Hdr.DOLBY_VISION, BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG), dvProfiles = setOf(5, 8), tvConnected = false)
+        val r = CapsCheck.report(standIn, values(DvMode.ID to "native"), CapsCheck.Net(272.0, 10), 9_000)
+        val text = r.lines.joinToString("\n")
+        assertTrue(text, text.contains("No TV is showing this box now"))
+        assertTrue(text, !text.contains("HDR: Dolby Vision"))
+        assertEquals(listOf(NetworkSetup.CACHE_ID, NetworkSetup.CONNECTIONS_ID), r.suggestions.map { it.id })
+        assertEquals("No TV now", standIn.shortHdr())
+        assertTrue(standIn.summary().startsWith("No TV is showing this box now."))
+    }
+}

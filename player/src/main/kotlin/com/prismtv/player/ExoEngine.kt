@@ -1,0 +1,1177 @@
+package com.prismtv.player
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.view.Gravity
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.video.VideoRendererEventListener
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.FormatHolder
+import androidx.media3.exoplayer.Renderer
+import android.os.Handler
+import android.util.Log
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.SubtitleView
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.mkv.MatroskaExtractor
+import androidx.media3.extractor.metadata.Chapter
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.text.SubtitleParser
+import io.github.peerless2012.ass.media.AssHandler
+import io.github.peerless2012.ass.media.AssHandlerConfig
+import io.github.peerless2012.ass.media.extractor.AssMatroskaExtractor
+import io.github.peerless2012.ass.media.kt.withAssSupport
+import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
+import io.github.peerless2012.ass.media.type.AssRenderType
+import com.prismtv.core.play.AudioConvert
+import com.prismtv.core.play.Downmix
+import com.prismtv.core.play.DvDecoders
+import com.prismtv.core.play.DvRoute
+import com.prismtv.core.play.Engine
+import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.Surround
+import com.prismtv.core.play.SubtitleStyle
+import java.util.Locale
+
+/** How many times a failed read of the film is tried again from where it stopped (Media3's own: 3). */
+private const val RETRIES = 6
+
+/** How Prism TV names itself to the servers it reads videos from. */
+private const val AGENT = "PrismTV-Android"
+
+/**
+ * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
+ * receiver or TV as they are when the HDMI end takes them (ExoPlayer's audio sink asks the box); a video's own frame
+ * rate is asked of the TV when the switch is seamless. The stream's headers (an add-on's) go with every request.
+ *
+ * Dolby Vision: the box's Dolby Vision decoder plays it when it has one for the video's profile, unless Settings ›
+ * Playback › Dolby Vision (Auto with a TV that Android says can't show it, or HDR10 picture) wants the picture
+ * underneath. Prism TV orders the decoders itself ([DvDecoders]): Media3 alone drops the Dolby Vision decoder whenever
+ * Android doesn't list Dolby Vision for the TV. Where the box has no decoder for the profile, profiles 7 (UHD Blu-ray
+ * remuxes) and 8 play their HDR10 base layer on the box's HEVC decoder, as Kodi does on the Shield, and AV1's profile
+ * 10 its picture on the AV1 decoder. Profile 5 has no HDR10 picture inside: it always goes to a Dolby Vision decoder; on a box with none
+ * the colours would be wrong (green and purple), so it is refused in plain words.
+ *
+ * Settings › Playback ([PlayerSetup], read again for every video): Dolby Vision's way (the HDR10 picture first when the
+ * TV says it can't show Dolby Vision, or when chosen), tunnelled playback, surround sound as it is or decoded on the
+ * box, stereo sound, skip silence, the buffer, and the audio and subtitle languages. The sound and buffer settings
+ * are fixed when Media3's player is made, so a change to them makes it again before the next video.
+ */
+@OptIn(markerClass = [UnstableApi::class])
+class ExoEngine(private val context: Context) : Engine, VideoEngine {
+    private val web = DefaultHttpDataSource.Factory()
+        .setUserAgent(AGENT)
+        .setConnectTimeoutMs(15_000)
+        .setReadTimeoutMs(30_000)
+        .setAllowCrossProtocolRedirects(true)
+
+    /** The stream's headers (an add-on's), sent with every request but a subtitle add-on's (its server isn't theirs). */
+    @Volatile private var streamHeaders: Map<String, String> = emptyMap()
+    @Volatile private var subtitleLinks: Set<String> = emptySet()
+
+    /** A film's or an episode's bytes over several connections (Settings › Playback › Network; one for live TV). */
+    private val parallel = ParallelDataSource.Factory(web, AGENT) { current.network.connectionsNow }
+
+    /** The disk cache over them, when Settings › Playback › Network › Disk cache has one (made with the player). */
+    @Volatile private var cached: DataSource.Factory? = null
+
+    private val network = DataSource.Factory {
+        val c = cached
+        if (c != null && current.network.cacheNow) c.createDataSource() else parallel.createDataSource()
+    }
+
+    private val sources = DefaultDataSource.Factory(context, ResolvingDataSource.Factory(network) { spec ->
+        val h = streamHeaders
+        if (h.isNotEmpty() && spec.uri.toString() !in subtitleLinks) spec.withAdditionalHeaders(h) else spec
+    })
+
+    /** Add-on subtitles for the next video opened. */
+    private var outside: List<Engine.OutsideSubtitle> = emptyList()
+
+    /**
+     * Profile 5 found on the plain HEVC decoder of a box that has a Dolby Vision one: played again with the Dolby
+     * Vision decoders only. (Media3 ranks decoders by the levels they list, and counts any Dolby Vision as HEVC Main 10
+     * on an HEVC decoder, so a Dolby decoder that lists fewer levels can come second.)
+     */
+    @Volatile private var dolbyOnly = false
+
+    /** The video playing is profile 7 going to the decoder as 8.1, or HDR10+ as Dolby Vision 8.1 (Stream info says so). */
+    @Volatile private var converted = Converted.NONE
+
+    /** HDR to SDR has the video playing: Prism TV makes its picture SDR on the graphics chip. */
+    @Volatile private var toneMapped = false
+
+    /** Surround AAC for soundbars at work: "5.1 converted to Dolby Digital Plus (E-AC-3) at 640 kb/s", else "". */
+    @Volatile private var soundConverted = ""
+
+    /** The Playback settings in use, and the ones Media3's player was made with. */
+    @Volatile private var current = PlayerSetup()
+    private var madeWith: List<Any> = current.buildKey()
+
+    /**
+     * The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8); the HEVC
+     * ones first when the HDR10 picture is wanted (Settings › Playback › Dolby Vision, or Auto with a TV that says it
+     * can't show Dolby Vision). Profile 5 then lands on HEVC and is moved to the Dolby Vision decoder (checkDolbyVision).
+     * This list only says whether a video can play at all; the decoders it is tried on come from the video renderer
+     * ([DoviVideoRenderer.getDecoderInfos]), which knows the video's own codec.
+     */
+    private val selector = MediaCodecSelector { mime, secure, tunnel ->
+        val own = MediaCodecUtil.getDecoderInfos(mime, secure, tunnel)
+        if (mime != MimeTypes.VIDEO_DOLBY_VISION || (dolbyOnly && own.isNotEmpty())) {
+            own
+        } else {
+            val names = own.map { it.name }.toSet()
+            val hevc = MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_H265, secure, tunnel).filter { it.name !in names }
+            if (current.dv == DvRoute.HDR10_FIRST) hevc + own else own + hevc
+        }
+    }
+
+    /** Media3's track chooser (one per player: made again with it). */
+    private lateinit var tracks: DefaultTrackSelector
+
+    /** libass for this player's ASS/SSA subtitles (one per player: made again with it). */
+    private lateinit var ass: AssHandler
+
+    init {
+        // libass finds the box's fonts with fontconfig, which keeps what it found in the app's cache (not each time)
+        runCatching { android.system.Os.setenv("XDG_CACHE_HOME", context.cacheDir.path, true) }
+    }
+
+    private var player: ExoPlayer = make(current)
+
+    /** The surface the video is drawn on, kept to give to a player made again. */
+    private var surface: SurfaceView? = null
+
+    /** The frame that keeps the picture to the film's shape, and the subtitles drawn over it. */
+    private var frame: AspectRatioFrameLayout? = null
+    private var subtitleView: SubtitleView? = null
+
+    /** The picture's width over its height (0: not known yet). */
+    private var aspect = 0f
+
+    /** The video's rate and size have been told (once a video: Match frame rate and resolution). */
+    private var shapeTold = false
+
+    /** Subtitles › Auto: whether this video's audio language has been looked at yet. */
+    private var subtitlesChecked = false
+
+    private fun make(s: PlayerSetup): ExoPlayer {
+        // the disk cache's size is fixed when Media3's cache is made: made again with the player (the old one is
+        // released by then, so nothing reads from it)
+        cached = VideoCache.use(context, s.network.cache)?.let { VideoCache.factory(it, parallel) }
+        val b = s.buffer
+        val ahead = b.minAheadMs.coerceAtLeast(15_000)
+        val load = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(ahead, b.maxAheadMs.coerceAtLeast(ahead), b.startMs.coerceIn(500, ahead), b.afterStallMs.coerceIn(500, ahead))
+            .setBackBuffer(b.behindMs, true)
+            .setTargetBufferBytes(if (b.bytes > 0) b.bytes else C.LENGTH_UNSET)
+            .build()
+        val renderers = Renderers(
+            context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, now = { current }, converted = { converted = it },
+            soundTold = { soundConverted = it }, toneMapping = { toneMapped = it }, dolbyOnly = { dolbyOnly },
+        )
+            .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
+        tracks = DefaultTrackSelector(context)
+        // ASS/SSA subtitles drawn by libass, as Kodi draws them (laid over the picture: AssOverlay), when Subtitle
+        // style › The subtitles' own style is on; else Media3 reads them as plain lines in your style
+        val libass = AssHandler(AssRenderType.OVERLAY_CANVAS, AssHandlerConfig(maxRenderPixels = 1920 * 1080))
+        ass = libass
+        val readers = SubtitleReaders(AssSubtitleParserFactory(libass)) { current.subtitleStyle.ownStyles }
+        val media = DefaultMediaSourceFactory(sources, Extractors(libass, readers))
+            .setSubtitleParserFactory(readers)
+            // a dropped connection is tried again from where it stopped a few more times than Media3's three (Kodi's
+            // reader reconnects too): a debrid server closing a long read stopped the film (Trung, 13 Dec 2026)
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(RETRIES))
+        return ExoPlayer.Builder(context, renderers.withAssSupport(libass))
+            .setTrackSelector(tracks)
+            .setLoadControl(load)
+            .setMediaSourceFactory(media)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+            .also {
+                listen(it)
+                libass.init(it)
+            }
+    }
+
+    /**
+     * Media3's file readers, with Matroska's read by ass-media's (MIT): it hands an ASS track's lines and the file's
+     * own fonts to libass as they are read.
+     */
+    private class Extractors(private val ass: AssHandler, private val readers: SubtitleParser.Factory) : ExtractorsFactory {
+        private val base = DefaultExtractorsFactory()
+
+        private fun withAss(list: Array<Extractor>): Array<Extractor> =
+            list.map { if (it is MatroskaExtractor) AssMatroskaExtractor(readers, ass) else it }.toTypedArray()
+
+        override fun createExtractors(): Array<Extractor> = withAss(base.createExtractors())
+
+        override fun createExtractors(uri: Uri, responseHeaders: Map<String, List<String>>): Array<Extractor> =
+            withAss(base.createExtractors(uri, responseHeaders))
+    }
+
+    /** Subtitle readers: ASS/SSA to libass when [ownStyles] says so (read as each video opens), the rest Media3's. */
+    private class SubtitleReaders(private val libass: SubtitleParser.Factory, private val ownStyles: () -> Boolean) : SubtitleParser.Factory {
+        private val plain = DefaultSubtitleParserFactory()
+
+        override fun supportsFormat(format: Format): Boolean = plain.supportsFormat(format)
+
+        override fun getCueReplacementBehavior(format: Format): Int = plain.getCueReplacementBehavior(format)
+
+        override fun create(format: Format): SubtitleParser =
+            if (format.sampleMimeType == MimeTypes.TEXT_SSA && ownStyles()) libass.create(format) else plain.create(format)
+    }
+
+    /**
+     * Media3's renderers, with the sound settings: stereo sound mixes every channel count down to two; with surround
+     * sound off (or stereo on), Dolby and DTS are never sent as they are, so the box's own decoders take them.
+     */
+    private class Renderers(
+        context: Context,
+        private val s: PlayerSetup,
+        private val convert7: () -> Boolean,
+        private val hdr10pToDv: () -> Boolean,
+        /** The Playback settings in use (Keep the mapping curves, Profile 5 as 8.1, Strip HDR10+). */
+        private val now: () -> PlayerSetup,
+        private val converted: (Converted) -> Unit,
+        /** What Surround AAC for soundbars does with the sound now ("" for nothing). */
+        private val soundTold: (String) -> Unit,
+        /** HDR to SDR has the video (true) or not. */
+        private val toneMapping: (Boolean) -> Unit,
+        /** Profile 5 is being played again on the Dolby Vision decoders alone ([checkDolbyVision]). */
+        private val dolbyOnly: () -> Boolean,
+    ) : DefaultRenderersFactory(context) {
+        /**
+         * Media3's video renderer, as Prism TV's ([DoviVideoRenderer]): its own order of decoders for Dolby Vision, and
+         * profile 7 as 8.1 and the other conversions where the box has the library.
+         */
+        override fun buildVideoRenderers(
+            context: Context,
+            extensionRendererMode: Int,
+            mediaCodecSelector: MediaCodecSelector,
+            enableDecoderFallback: Boolean,
+            eventHandler: Handler,
+            eventListener: VideoRendererEventListener,
+            allowedVideoJoiningTimeMs: Long,
+            out: ArrayList<Renderer>,
+        ) {
+            super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+            // HDR to SDR first: it takes HDR10 and HLG where the graphics chip can; the rest goes on to the usual renderer
+            if (s.toneMap) {
+                out.add(
+                    0,
+                    ToneMapRenderer(
+                        context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
+                        eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, toneMapping,
+                    ),
+                )
+            }
+            val at = out.indexOfFirst { it.javaClass == MediaCodecVideoRenderer::class.java }
+            if (at < 0) return
+            out[at] = DoviVideoRenderer(
+                context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs, enableDecoderFallback,
+                eventHandler, eventListener, DefaultRenderersFactory.MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY, convert7, hdr10pToDv, now, converted,
+                dolbyOnly,
+            )
+        }
+
+        /** Media3's audio renderer, then Prism TV's own decoders for what the box can neither decode nor send as it is ([FfAudioRenderer]). */
+        override fun buildAudioRenderers(
+            context: Context,
+            extensionRendererMode: Int,
+            mediaCodecSelector: MediaCodecSelector,
+            enableDecoderFallback: Boolean,
+            audioSink: AudioSink,
+            eventHandler: Handler,
+            eventListener: AudioRendererEventListener,
+            out: ArrayList<Renderer>,
+        ) {
+            super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+            addSoundDecoders(out, eventHandler, eventListener, audioSink)
+        }
+
+        override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
+            val b = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            if (s.downmix) {
+                val mix = ChannelMixingAudioProcessor()
+                Downmix.counts.forEach { n -> mix.putChannelMixingMatrix(ChannelMixingMatrix(n, 2, Downmix.toStereo(n))) }
+                b.setAudioProcessors(arrayOf(mix))
+            }
+            val built = b.build()
+            // Surround AAC for soundbars: plain surround sound made Dolby on its way out (ConvertSink)
+            val sink = if (s.convert != AudioConvert.OFF && !s.downmix && Ac3Native.ready) ConvertSink(built, s.convert, soundTold) else built
+            val allowed = if (s.passthrough) s.surround.flatMap(::mimesOf).toSet() else emptySet()
+            return if (s.passthrough && s.surround.size == Surround.entries.size) sink else SomeAsIs(sink, allowed)
+        }
+
+        /** The sound formats (Media3's names) that one of Settings' switches stands for. */
+        private fun mimesOf(f: Surround): List<String> = when (f) {
+            Surround.DOLBY_DIGITAL -> listOf(MimeTypes.AUDIO_AC3)
+            Surround.DOLBY_DIGITAL_PLUS -> listOf(MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC)
+            Surround.TRUEHD -> listOf(MimeTypes.AUDIO_TRUEHD)
+            Surround.DTS -> listOf(MimeTypes.AUDIO_DTS)
+            Surround.DTS_HD -> listOf(MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_X)
+        }
+    }
+
+    /**
+     * Media3's video renderer that plays Dolby Vision profile 7 as 8.1 when [convert7] says so (Settings › Playback ›
+     * Profile 7 as 8.1, on a box whose Dolby Vision decoder takes 8 but not 7): the video is told to the decoders as
+     * profile 8, and every access unit's RPU is rewritten as 8.1 with the enhancement layer left out on its way in
+     * (libdovi, [Dovi]). Anything that can't be converted goes in as it was.
+     */
+    private class DoviVideoRenderer(
+        private val ctx: Context,
+        adapters: MediaCodecAdapter.Factory,
+        selector: MediaCodecSelector,
+        joiningMs: Long,
+        fallback: Boolean,
+        handler: Handler?,
+        listener: VideoRendererEventListener?,
+        maxDropped: Int,
+        private val convert7: () -> Boolean,
+        /** HDR10+ (or HDR10 a source names HDR10+) goes to the decoder as Dolby Vision 8.1 ([PlayerSetup.hdr10pToDv]). */
+        private val hdr10pToDv: () -> Boolean,
+        private val now: () -> PlayerSetup,
+        private val converted: (Converted) -> Unit,
+        private val dolbyOnly: () -> Boolean,
+    ) : MediaCodecVideoRenderer(ctx, adapters, selector, joiningMs, fallback, handler, listener, maxDropped) {
+        private var rewriting = Converted.NONE
+
+        /** HDR10+ is taken out of each access unit, after any conversion (Settings › Playback › Strip HDR10+). */
+        private var strip = false
+
+        /** Profile 7 as 8.1 keeps a full enhancement layer's mapping curves (Settings › Playback). */
+        private var keepMapping = false
+
+        /** The HDR10 picture's own light levels, for the RPUs made from HDR10+. */
+        private var light = IntArray(4)
+
+        /** The next access unit starts the HDR10+ conversion again (a new video, or a seek). */
+        private var fresh = true
+
+        /**
+         * [f] told as Dolby Vision profile 8.1 when it is HEVC with the HDR10 (PQ) picture and the conversion is on,
+         * else null: the level by its size and frame rate (24 frames a second when the file doesn't say).
+         */
+        private fun asDv(f: Format): Format? {
+            if (!hdr10pToDv() || f.sampleMimeType != MimeTypes.VIDEO_H265) return null
+            if (f.colorInfo?.colorTransfer != C.COLOR_TRANSFER_ST2084) return null
+            val level = DvLevel.of(f.width, f.height, if (f.frameRate > 0f) f.frameRate else 24f)
+            return f.buildUpon().setSampleMimeType(MimeTypes.VIDEO_DOLBY_VISION).setCodecs("dvhe.08.%02d".format(level)).build()
+        }
+
+        /**
+         * True when [f] is Dolby Vision profile 8 or 7 with an HDR10 (PQ) picture and Dolby Vision as HDR10+ is on: it
+         * goes to the HEVC decoder (the route is HDR10 first then) with an HDR10+ SEI made from each RPU.
+         */
+        private fun dvAsHdr10p(f: Format): Boolean {
+            if (!now().dvToHdr10p || f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION) return false
+            val profile = f.codecs?.split('.')?.getOrNull(1)?.toIntOrNull() ?: return false
+            if (profile != 7 && profile != 8) return false
+            // profile 8.4 is HLG: not HDR10's picture
+            val transfer = f.colorInfo?.colorTransfer
+            return transfer == null || transfer == Format.NO_VALUE || transfer == C.COLOR_TRANSFER_ST2084
+        }
+
+        /** [f] told as profile 8 when it is profile 7 and the conversion is on, else null. */
+        private fun as81(f: Format): Format? {
+            if (f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION || !convert7()) return null
+            val parts = f.codecs?.split('.') ?: return null
+            if (parts.size < 3 || parts[1].toIntOrNull() != 7) return null
+            return f.buildUpon().setCodecs(parts[0] + ".08." + parts[2]).build()
+        }
+
+        /**
+         * [f] told as profile 8 when it is profile 5 and Profile 5 as 8.1 is on (a box whose Dolby Vision decoder takes 8
+         * but not 5), else null: its RPU goes in as it is, the decoder reshaping the picture as the RPU says.
+         */
+        private fun as85(f: Format): Format? {
+            if (f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION || !now().convert5) return null
+            val parts = f.codecs?.split('.') ?: return null
+            if (parts.size < 3 || parts[1].toIntOrNull() != 5) return null
+            return f.buildUpon().setCodecs(parts[0] + ".08." + parts[2]).build()
+        }
+
+        override fun supportsFormat(mediaCodecSelector: MediaCodecSelector, format: Format): Int =
+            super.supportsFormat(mediaCodecSelector, as81(format) ?: as85(format) ?: format)
+
+        /**
+         * The decoders a video is tried on. Dolby Vision in Prism TV's own order ([DvDecoders.order]): Media3's leaves
+         * the Dolby Vision decoder out whenever Android doesn't list Dolby Vision for the TV (some boxes list nothing),
+         * whatever Settings › Playback › Dolby Vision says, and the picture underneath goes to its own codec's
+         * decoders (AV1's for profile 10, not HEVC's).
+         */
+        override fun getDecoderInfos(mediaCodecSelector: MediaCodecSelector, format: Format, requiresSecureDecoder: Boolean): List<MediaCodecInfo> {
+            val media3 = super.getDecoderInfos(mediaCodecSelector, format, requiresSecureDecoder)
+            if (format.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION) return media3
+            val baseMime = DvDecoders.baseMime(format.codecs) ?: return media3
+            return runCatching {
+                val tunnel = runCatching { getConfiguration().tunneling }.getOrDefault(false)
+                val dolby = MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, requiresSecureDecoder, tunnel)
+                val (taking, other) = dolby.partition { it.isFormatFunctionallySupported(ctx, format) }
+                val base = MediaCodecUtil.getDecoderInfosSortedByFormatSupport(
+                    ctx, MediaCodecUtil.getDecoderInfos(baseMime, requiresSecureDecoder, tunnel), format,
+                )
+                val colour = format.colorInfo
+                val pqFull = colour != null && colour.colorTransfer == C.COLOR_TRANSFER_ST2084 && colour.colorRange == C.COLOR_RANGE_FULL
+                DvDecoders.order(now().dv, DvDecoders.hasOwnPicture(format.codecs, pqFull), dolbyOnly(), taking, base, other)
+                    .distinctBy { it.name }
+                    .ifEmpty { media3 }
+            }.getOrDefault(media3)
+        }
+
+        override fun onInputFormatChanged(formatHolder: FormatHolder): DecoderReuseEvaluation? {
+            val f = formatHolder.format
+            val p7 = f?.let(::as81)
+            val p5 = if (p7 == null) f?.let(::as85) else null
+            val hdr10p = if (p7 == null && p5 == null) f?.let(::asDv) else null
+            val toHdr10p = p7 == null && p5 == null && hdr10p == null && f != null && dvAsHdr10p(f)
+            rewriting = when {
+                p7 != null -> Converted.PROFILE_7
+                hdr10p != null -> Converted.HDR10_PLUS
+                toHdr10p -> Converted.DV_AS_HDR10_PLUS
+                else -> Converted.NONE
+            }
+            val setup = now()
+            keepMapping = setup.keepMapping
+            strip = setup.stripHdr10p && (f?.sampleMimeType == MimeTypes.VIDEO_H265 || f?.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION)
+            if (hdr10p != null || toHdr10p) {
+                light = DvLevel.light(f?.colorInfo?.hdrStaticInfo)
+                fresh = true
+            }
+            converted(if (p5 != null) Converted.PROFILE_5 else rewriting)
+            (p7 ?: p5 ?: hdr10p)?.let { formatHolder.format = it }
+            return super.onInputFormatChanged(formatHolder)
+        }
+
+        // (Media3 1.11 adds whether the stream starts again at a key frame)
+        override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
+            super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
+            fresh = true
+        }
+
+        override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
+            super.onQueueInputBuffer(buffer)
+            if (!Dovi.ready || (rewriting == Converted.NONE && !strip) || buffer.isEncrypted) return
+            val data = buffer.data ?: return
+            if (!data.isDirect || !data.hasRemaining()) return
+            val at = data.position()
+            val n = when (rewriting) {
+                Converted.PROFILE_7 -> Dovi.rewrite(data, at, data.remaining(), true, keepMapping)
+                Converted.HDR10_PLUS -> Dovi.hdr10Plus(data, at, data.remaining(), light[0], light[1], light[2], light[3], fresh).also { fresh = false }
+                Converted.DV_AS_HDR10_PLUS -> Dovi.toHdr10Plus(data, at, data.remaining(), light[0], light[1], light[2], light[3], fresh).also { fresh = false }
+                else -> -1
+            }
+            if (n >= 0) data.limit(at + n)
+            // Strip HDR10+ after the conversion, so HDR10+ as Dolby Vision has read it first
+            if (strip && data.hasRemaining()) {
+                val m = Dovi.stripHdr10Plus(data, at, data.remaining())
+                if (m >= 0) data.limit(at + m)
+            }
+        }
+    }
+
+    /** What the video renderer does to the video on its way to the decoder (Stream info says so). */
+    enum class Converted { NONE, PROFILE_7, HDR10_PLUS, PROFILE_5, DV_AS_HDR10_PLUS }
+
+    /**
+     * A sound output that sends only [asIs] as they are (with none: decoded sound only, no Dolby or DTS sent as it is);
+     * any other surround format is decoded by the box's own decoders, or another sound track is chosen.
+     */
+    private class SomeAsIs(sink: AudioSink, private val asIs: Set<String>) : ForwardingAudioSink(sink) {
+        private fun allowed(format: Format) = format.sampleMimeType == MimeTypes.AUDIO_RAW || format.sampleMimeType in asIs
+
+        override fun supportsFormat(format: Format): Boolean = allowed(format) && super.supportsFormat(format)
+
+        override fun getFormatSupport(format: Format): Int =
+            if (allowed(format)) super.getFormatSupport(format) else AudioSink.SINK_FORMAT_UNSUPPORTED
+    }
+
+    override var listener: Engine.Listener? = null
+
+    /** The video's format and the decoder chosen for it (Stream Info, and the Dolby Vision check). */
+    private var videoFormat: Format? = null
+    private var decoder: String = ""
+
+    /** The sound's decoder ("" while the sound goes out as it is), and frames dropped (Stream info). */
+    private var audioDecoder: String = ""
+    private var dropped = 0
+
+    /** The names of the box's Dolby Vision decoders. */
+    private val dolbyDecoders: Set<String> by lazy {
+        runCatching { MediaCodecUtil.getDecoderInfos(MimeTypes.VIDEO_DOLBY_VISION, false, false).map { it.name }.toSet() }.getOrDefault(emptySet())
+    }
+
+    private fun listen(p: ExoPlayer) {
+        p.addAnalyticsListener(object : AnalyticsListener {
+            override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                videoFormat = format
+                tellShape(format)
+                // HDR to SDR's path reports no video size: the film's shape from its format until a size comes
+                if (aspect == 0f && format.width > 0 && format.height > 0) {
+                    aspect = format.width * format.pixelWidthHeightRatio / format.height
+                    frame?.setAspectRatio(aspect)
+                }
+                checkDolbyVision()
+            }
+
+            override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                decoder = decoderName
+                tellDolbyVision()
+                checkDolbyVision()
+            }
+
+            override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                audioDecoder = decoderName
+            }
+
+            override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
+                dropped += droppedFrames
+            }
+        })
+        p.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
+            override fun onPlaybackStateChanged(playbackState: Int) = tell()
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = awake()
+            override fun onTracksChanged(tracks: Tracks) {
+                pickWanted(tracks)
+                subtitlesForAudio(tracks)
+                val read = chaptersOf(tracks)
+                chapterTitles = read.map { it.second }
+                chapterStarts = read.map { it.first }
+            }
+            override fun onCues(cueGroup: CueGroup) {
+                subtitleView?.setCues(cueGroup.cues)
+            }
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                aspect = if (videoSize.width > 0 && videoSize.height > 0) videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height else 0f
+                frame?.setAspectRatio(aspect)
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                val unreachable = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                listener?.failed(words(error), unreachable)
+            }
+        })
+    }
+
+    private fun tell() {
+        val s = player.playbackState
+        listener?.state(player.isPlaying, s == Player.STATE_BUFFERING, s == Player.STATE_ENDED)
+        awake()
+    }
+
+    /**
+     * While a film plays (or is buffering to play) the screen stays on: no screensaver and no sleep over it (Trung,
+     * 13 Dec 2026: it went to the screensaver a few minutes into a film). Paused or ended, the box's own timers run
+     * again, as Kodi's screensaver does over a paused film. The same rule as Media3's PlayerView.
+     */
+    private fun awake() {
+        val s = player.playbackState
+        surface?.keepScreenOn = player.playWhenReady && s != Player.STATE_IDLE && s != Player.STATE_ENDED
+    }
+
+    /** The surface the video is drawn on (a SurfaceView: HDR and Dolby Vision need one), or none. */
+    fun attach(view: SurfaceView?) {
+        surface?.keepScreenOn = false
+        surface = view
+        if (view == null) player.clearVideoSurface() else player.setVideoSurfaceView(view)
+        awake()
+    }
+
+    /**
+     * The video as the player screen shows it: black all round, the picture in the middle at the film's own shape (a
+     * scope film keeps its bars; nothing is stretched), the subtitles at the foot of the picture, as Kodi's "bottom of
+     * the video".
+     */
+    override fun videoView(context: Context, behind: Boolean): View {
+        // True black bars (Settings › Playback): the bars left undrawn while full screen, so the screen's own black shows
+        val outer = FrameLayout(context).apply { setBackgroundColor(if (!behind && current.trueBlack) Color.TRANSPARENT else Color.BLACK) }
+        if (!behind) fullIn = outer
+        // [behind]: behind the pages while browsing, grown to fill the screen with no bars and no subtitles (the skin's
+        // videowindow on Home)
+        val box = AspectRatioFrameLayout(context).apply {
+            setResizeMode(if (behind) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT)
+        }
+        val view = SurfaceView(context)
+        val subs = SubtitleView(context).apply { if (behind) visibility = View.GONE }
+        val fill = ViewGroup.LayoutParams.MATCH_PARENT
+        box.addView(view, FrameLayout.LayoutParams(fill, fill))
+        box.addView(subs, FrameLayout.LayoutParams(fill, fill))
+        if (!behind) {
+            fullBox = box
+            putAss(box)
+        }
+        outer.addView(box, FrameLayout.LayoutParams(fill, fill, Gravity.CENTER))
+        frame = box
+        subtitleView = subs
+        shownIn = outer
+        if (aspect > 0f) box.setAspectRatio(aspect)
+        style(subs, current.subtitleStyle)
+        attach(view)
+        return outer
+    }
+
+    /** The two pictures [copyPicture] writes into in turn (one may still be on the screen while the other is written). */
+    private val copies = arrayOfNulls<android.graphics.Bitmap>(2)
+    private var copyNext = 0
+    private val copyHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    /**
+     * A small copy of the picture on the screen now, [width] px wide at the surface's shape, and where the surface
+     * stands in the window (px), for the glass of the player's panels (his ask, 16 Dec 2026: the long-press menu's
+     * glass over the video too). Android copies the surface's last picture on its graphics chip
+     * ([android.view.PixelCopy]); null where it gives none: tunnelled playback and some hardware video paths hand the
+     * picture to the screen without the app ever seeing it, a protected film, no picture yet.
+     */
+    override fun copyPicture(width: Int, done: (android.graphics.Bitmap?, android.graphics.Rect?) -> Unit) {
+        val view = surface
+        if (view == null || !view.holder.surface.isValid || view.width <= 0 || view.height <= 0 || width <= 0) {
+            done(null, null)
+            return
+        }
+        val height = (width.toLong() * view.height / view.width).toInt().coerceIn(1, width * 4)
+        val k = copyNext
+        copyNext = 1 - k
+        val bitmap = copies[k]?.takeIf { it.width == width && it.height == height && !it.isRecycled }
+            ?: android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888).also { copies[k] = it }
+        val loc = IntArray(2)
+        view.getLocationInWindow(loc)
+        val at = android.graphics.Rect(loc[0], loc[1], loc[0] + view.width, loc[1] + view.height)
+        try {
+            android.view.PixelCopy.request(view, bitmap, { result ->
+                done(if (result == android.view.PixelCopy.SUCCESS) bitmap else null, at)
+            }, copyHandler)
+        } catch (e: Exception) {
+            done(null, null)
+        }
+    }
+
+    /** The full-screen view [videoView] made last, whose bars True black bars leaves undrawn. */
+    private var fullIn: View? = null
+
+    /** The full-screen view's picture frame, where libass's subtitles are laid over the video. */
+    private var fullBox: FrameLayout? = null
+
+    /** libass's subtitles over [box] for the player now (one made with a player made again replaces the last). */
+    private fun putAss(box: FrameLayout) {
+        (0 until box.childCount).map { box.getChildAt(it) }.filterIsInstance<AssOverlay>().forEach { box.removeView(it) }
+        val fill = ViewGroup.LayoutParams.MATCH_PARENT
+        box.addView(AssOverlay(box.context, ass), FrameLayout.LayoutParams(fill, fill))
+    }
+
+    /** The view [videoView] made last: the one the video is drawn in now. */
+    private var shownIn: View? = null
+
+    /**
+     * [view] (one [videoView] made) went: the surface and the subtitles let go, unless the video has moved on to a newer
+     * view already (full screen and behind the pages swap views; the new one is made before the old one goes).
+     */
+    override fun detachVideo(view: View?) {
+        if (view != null && view !== shownIn) return
+        attach(null)
+        subtitleView = null
+        frame = null
+        shownIn = null
+    }
+
+    /** Settings › Playback › Subtitle style on the subtitles drawn. */
+    private fun style(v: SubtitleView, st: SubtitleStyle) {
+        val edge = when (st.edge) {
+            SubtitleStyle.Edge.OUTLINE -> CaptionStyleCompat.EDGE_TYPE_OUTLINE
+            SubtitleStyle.Edge.SHADOW -> CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+            SubtitleStyle.Edge.RAISED -> CaptionStyleCompat.EDGE_TYPE_RAISED
+            SubtitleStyle.Edge.SUNKEN -> CaptionStyleCompat.EDGE_TYPE_DEPRESSED
+            SubtitleStyle.Edge.NONE -> CaptionStyleCompat.EDGE_TYPE_NONE
+        }
+        val face = Typeface.create(Typeface.SANS_SERIF, if (st.bold) Typeface.BOLD else Typeface.NORMAL)
+        v.setStyle(CaptionStyleCompat(st.colour, st.background.argb, Color.TRANSPARENT, edge, Color.BLACK, face))
+        v.setFractionalTextSize(st.size)
+        v.setBottomPaddingFraction(st.bottom)
+        v.setApplyEmbeddedStyles(st.ownStyles)
+        v.setApplyEmbeddedFontSizes(st.ownStyles)
+    }
+
+    /** The video's rate and its largest size (an adaptive stream starts small), told once a video. */
+    private fun tellShape(format: Format) {
+        if (shapeTold) return
+        shapeTold = true
+        val sizes = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+            .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) } } + format
+        val big = sizes.maxByOrNull { it.width.coerceAtLeast(0).toLong() * it.height.coerceAtLeast(0) } ?: format
+        listener?.videoShape(
+            Engine.Shape(format.frameRate.takeIf { it > 0f }, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0)),
+        )
+    }
+
+    /** The label of the subtitle just added from an add-on: chosen once the player lists it. */
+    private var wanted: String? = null
+
+    override fun addSubtitleNow(sub: Engine.OutsideSubtitle): Boolean {
+        val item = player.currentMediaItem ?: return false
+        val had = item.localConfiguration?.subtitleConfigurations.orEmpty()
+        val uri = if (sub.text != null) saved(100 + had.size, sub) ?: return false else Uri.parse(sub.url)
+        val config = MediaItem.SubtitleConfiguration.Builder(uri)
+            .setMimeType(if (sub.text != null) mimeOfKind(sub.kind) else subtitleMime(sub.url))
+            .setLanguage(sub.language.ifEmpty { null })
+            .setLabel(sub.label)
+            .build()
+        subtitleLinks = subtitleLinks + sub.url
+        wanted = sub.label
+        // the video opens again where it was (Media3 takes subtitles from outside as the item is prepared)
+        val at = player.currentPosition
+        val going = player.playWhenReady
+        player.setMediaItem(item.buildUpon().setSubtitleConfigurations(had + config).build(), at)
+        player.prepare()
+        player.playWhenReady = going
+        return true
+    }
+
+    /** The subtitle just added, chosen as soon as the player lists it (its label is its add-on's name). */
+    private fun pickWanted(tracks: Tracks) {
+        val label = wanted ?: return
+        for (g in tracks.groups) {
+            if (g.type != C.TRACK_TYPE_TEXT) continue
+            for (i in 0 until g.length) {
+                if (g.getTrackFormat(i).label != label || !g.isTrackSupported(i)) continue
+                wanted = null
+                subtitlesChecked = true
+                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+                    .build()
+                return
+            }
+        }
+    }
+
+    override fun addSubtitles(list: List<Engine.OutsideSubtitle>) {
+        outside = list
+    }
+
+    private fun mimeOfKind(kind: String) = when (kind) {
+        "vtt" -> MimeTypes.TEXT_VTT
+        "ass" -> MimeTypes.TEXT_SSA
+        else -> MimeTypes.APPLICATION_SUBRIP
+    }
+
+    /** A downloaded subtitle in the app's cache (the last video's go first), as a file address. */
+    private fun saved(i: Int, o: Engine.OutsideSubtitle): Uri? = runCatching {
+        val dir = java.io.File(context.cacheDir, "subtitles").apply { mkdirs() }
+        if (i == 0) dir.listFiles()?.forEach { it.delete() }
+        val f = java.io.File(dir, "add-on-$i.${o.kind}")
+        f.writeText(o.text.orEmpty(), Charsets.UTF_8)
+        Uri.fromFile(f)
+    }.getOrNull()
+
+    /** An add-on subtitle's kind, by its address (most are SRT, and their addresses often name none). */
+    private fun subtitleMime(url: String): String {
+        val path = Uri.parse(url).path.orEmpty().lowercase()
+        return when {
+            path.endsWith(".vtt") -> MimeTypes.TEXT_VTT
+            path.endsWith(".ass") || path.endsWith(".ssa") -> MimeTypes.TEXT_SSA
+            path.endsWith(".ttml") || path.endsWith(".dfxp") -> MimeTypes.APPLICATION_TTML
+            else -> MimeTypes.APPLICATION_SUBRIP
+        }
+    }
+
+    override fun setup(s: PlayerSetup) {
+        current = s
+        fullIn?.setBackgroundColor(if (s.trueBlack) Color.TRANSPARENT else Color.BLACK)
+        if (s.buildKey() != madeWith) {
+            // the sound and buffer settings are fixed when the player is made: made again, on the same surface
+            val oldAss = ass
+            player.release()
+            player = make(s)
+            madeWith = s.buildKey()
+            surface?.let { player.setVideoSurfaceView(it) }
+            fullBox?.let(::putAss)
+            oldAss.release()
+        }
+        subtitleView?.let { style(it, s.subtitleStyle) }
+        tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling))
+        player.skipSilenceEnabled = s.skipSilence
+        val p = player.trackSelectionParameters.buildUpon()
+            .clearOverrides()
+            .setPreferredAudioLanguages(*s.audioLanguages.toTypedArray())
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, s.subtitles == "off")
+        if (s.subtitles == "always") {
+            // subtitles in your languages; a track marked as the film's default counts too
+            p.setPreferredTextLanguages(*s.myLanguages.toTypedArray()).setIgnoredTextSelectionFlags(0)
+        } else {
+            // forced subtitles only (the parts spoken in another language); Auto adds yours once the audio is known
+            p.setPreferredTextLanguages().setIgnoredTextSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+        }
+        player.trackSelectionParameters = p.build()
+    }
+
+    /**
+     * Subtitles › Auto: when the audio playing isn't in one of your languages, subtitles in your language come on
+     * (looked at once a video, when its tracks are first known).
+     */
+    private fun subtitlesForAudio(t: Tracks) {
+        if (current.subtitles != "auto" || subtitlesChecked) return
+        val audio = t.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected } ?: return
+        subtitlesChecked = true
+        val lang = (0 until audio.length).firstOrNull { audio.isTrackSelected(it) }?.let { audio.getTrackFormat(it).language }
+            ?.substringBefore('-')?.lowercase()
+        if (lang.isNullOrEmpty() || lang == "und" || lang in current.myLanguages) return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguages(*current.myLanguages.toTypedArray())
+            .build()
+    }
+
+    /** Dolby Vision's profile (5, 7, 8...), or null when the video is not Dolby Vision. */
+    private fun dvProfile(f: Format?): Int? {
+        if (f?.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION) return null
+        return f.codecs?.split('.')?.getOrNull(1)?.toIntOrNull()
+    }
+
+    /** Dolby Vision decoded as Dolby Vision (true), as its HDR10 base layer (false), or not known yet (null). */
+    private fun dvDecoded(): Boolean? = if (decoder.isEmpty()) null else decoder in dolbyDecoders
+
+    /**
+     * One line in the log for a Dolby Vision video: what it is, what Android says of the TV and the box, the decoder it
+     * went to and, when that is the picture underneath, why (his masked log answers "why did it play as HDR10?").
+     */
+    private fun tellDolbyVision() {
+        val f = videoFormat ?: return
+        if (f.sampleMimeType != MimeTypes.VIDEO_DOLBY_VISION || decoder.isEmpty()) return
+        val line = DvDecoders.logLine(f.codecs, current.dvMode, current.dvCaps, decoder, dvDecoded() == true, dvProfile(f))
+        Log.i("PrismTV", if (converted == Converted.NONE) line else "$line · converted: ${converted.name.lowercase()}")
+    }
+
+    /**
+     * Profile 5 on a decoder that is not Dolby Vision's: played again on the box's Dolby Vision decoder when it has
+     * one, else stopped before its wrong colours show.
+     */
+    private fun checkDolbyVision() {
+        if ((dvProfile(videoFormat) != 5 && converted != Converted.PROFILE_5) || dvDecoded() != false) return
+        val item = player.currentMediaItem
+        if (dolbyDecoders.isNotEmpty() && !dolbyOnly && item != null) {
+            dolbyOnly = true
+            val at = player.currentPosition
+            decoder = ""
+            player.setMediaItem(item, at)
+            player.prepare()
+            return
+        }
+        player.stop()
+        listener?.failed("This box has no Dolby Vision decoder for profile 5, so its colours would be wrong. Choose another source (HDR10, or Dolby Vision from a Blu-ray).")
+    }
+
+    override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+        asleep = false
+        videoFormat = null
+        decoder = ""
+        dolbyOnly = false
+        converted = Converted.NONE
+        toneMapped = false
+        subtitlesChecked = false
+        audioDecoder = ""
+        dropped = 0
+        shapeTold = false
+        aspect = 0f
+        chapterStarts = emptyList()
+        chapterTitles = emptyList()
+        subtitleView?.setCues(emptyList())
+        wanted = null
+        streamHeaders = headers
+        subtitleLinks = outside.map { it.url }.toSet()
+        val subs = outside.mapIndexedNotNull { i, o ->
+            // downloaded already (an add-on's, checked to be a subtitle): read from a file, so a slow or broken
+            // subtitle server can't hold up or stop the video
+            val uri = if (o.text != null) saved(i, o) ?: return@mapIndexedNotNull null else Uri.parse(o.url)
+            MediaItem.SubtitleConfiguration.Builder(uri)
+                .setMimeType(if (o.text != null) mimeOfKind(o.kind) else subtitleMime(o.url))
+                .setLanguage(o.language.ifEmpty { null })
+                .setLabel(o.label)
+                .build()
+        }
+        outside = emptyList()
+        val item = MediaItem.Builder().setUri(url).setSubtitleConfigurations(subs).build()
+        player.setMediaItem(item, startMs.coerceAtLeast(0))
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    override fun play() {
+        if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+        player.play()
+    }
+
+    override fun pause() = player.pause()
+
+    override fun seekTo(ms: Long) = player.seekTo(ms.coerceAtLeast(0))
+
+    override fun stop() {
+        asleep = false
+        player.stop()
+        player.clearMediaItems()
+    }
+
+    /** Asleep ([sleep]): stopped, with the video, its place and its tracks kept for [wake]. */
+    private var asleep = false
+
+    override fun sleep(): Boolean {
+        val s = player.playbackState
+        if (player.currentMediaItem == null || s == Player.STATE_IDLE || s == Player.STATE_ENDED) return false
+        player.playWhenReady = false
+        // Media3: stop() lets go of the decoders and the buffer, and keeps the playlist, the place and the track choices
+        player.stop()
+        asleep = true
+        return true
+    }
+
+    override fun wake() {
+        if (!asleep) return
+        asleep = false
+        player.prepare()
+    }
+
+    override val positionMs: Long get() = player.currentPosition
+    override val durationMs: Long get() = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
+    override val bufferedMs: Long get() = player.bufferedPosition
+
+    override val about: String
+        get() = listOfNotNull(video(player.videoFormat), audio(player.audioFormat)).joinToString(" · ")
+
+    /** The chapters' starts (Media3 1.11 puts Matroska's and MP4's in each track's metadata), read as tracks change. */
+    @Volatile private var chapterStarts: List<Long> = emptyList()
+    @Volatile private var chapterTitles: List<String> = emptyList()
+
+    override val chapters: List<Long> get() = chapterStarts
+    override val chapterNames: List<String> get() = chapterTitles
+
+    /**
+     * Every track's chapters, once each, in order, with their names (the first track's that has one; "" for none);
+     * hidden ones left out (not for a list of chapters, says Media3).
+     */
+    private fun chaptersOf(tracks: Tracks): List<Pair<Long, String>> {
+        val found = sortedMapOf<Long, String>()
+        for (g in tracks.groups) for (i in 0 until g.length) {
+            val m = g.getTrackFormat(i).metadata ?: continue
+            for (k in 0 until m.length()) {
+                val e = m.get(k)
+                if (e is Chapter && !e.isHidden && e.startTimeMs != C.TIME_UNSET && e.startTimeMs >= 0) {
+                    val name = e.title?.value.orEmpty().trim()
+                    if (found[e.startTimeMs].isNullOrEmpty()) found[e.startTimeMs] = name
+                }
+            }
+        }
+        return found.map { it.key to it.value }
+    }
+
+    override fun release() {
+        player.release()
+        ass.release()
+    }
+
+    /** The video's tracks of one kind that the box can play, each with an id ("group:track") for choosing it. */
+    private fun refs(type: Int): List<Triple<String, Tracks.Group, Int>> =
+        player.currentTracks.groups.withIndex().filter { it.value.type == type }.flatMap { (gi, g) ->
+            (0 until g.length).filter { g.isTrackSupported(it) }.map { Triple("$gi:$it", g, it) }
+        }
+
+    override val audioTracks: List<Engine.Track>
+        get() = refs(C.TRACK_TYPE_AUDIO).map { (id, g, i) -> Engine.Track(id, trackName(g.getTrackFormat(i), sound = true), g.isTrackSelected(i)) }
+
+    override val subtitleTracks: List<Engine.Track>
+        get() = refs(C.TRACK_TYPE_TEXT).map { (id, g, i) -> Engine.Track(id, trackName(g.getTrackFormat(i), sound = false), g.isTrackSelected(i)) }
+
+    override fun chooseAudio(id: String) {
+        val (_, g, i) = refs(C.TRACK_TYPE_AUDIO).firstOrNull { it.first == id } ?: return
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+            .build()
+    }
+
+    override fun chooseSubtitles(id: String?) {
+        val b = player.trackSelectionParameters.buildUpon()
+        if (id == null) {
+            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        } else {
+            val (_, g, i) = refs(C.TRACK_TYPE_TEXT).firstOrNull { it.first == id } ?: return
+            b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+        }
+        // a choice made here stays: Subtitles › Auto leaves it alone
+        subtitlesChecked = true
+        player.trackSelectionParameters = b.build()
+    }
+
+    /** "English · DD+ Atmos 5.1", "French · Forced", "English · SDH". */
+    private fun trackName(f: Format, sound: Boolean): String {
+        val code = f.language?.takeIf { it.isNotEmpty() && it != "und" }
+        val lang = code?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.UK).ifEmpty { it } }
+        val parts = mutableListOf(lang ?: "Unknown language")
+        f.label?.trim()?.takeIf { it.isNotEmpty() && !it.equals(lang, ignoreCase = true) }?.let { parts += it }
+        if (sound) {
+            audio(f)?.let { parts += it }
+        } else {
+            if (f.selectionFlags and C.SELECTION_FLAG_FORCED != 0) parts += "Forced"
+            if (f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0) parts += "SDH"
+        }
+        return parts.joinToString(" · ")
+    }
+
+    override val details: List<Pair<String, String>>
+        get() {
+            val out = mutableListOf<Pair<String, String>>()
+            val v = player.videoFormat
+            video(v)?.let { out += "Video" to it }
+            v?.frameRate?.takeIf { it > 0 }?.let { out += "Frame rate" to String.format(Locale.ROOT, "%.3f", it).trimEnd('0').trimEnd('.') + " fps" }
+            v?.let { listOf(it.bitrate, it.peakBitrate, it.averageBitrate).firstOrNull { b -> b > 0 } }?.let { out += "Bit rate" to "${(it + 500_000) / 1_000_000} Mb/s" }
+            if (decoder.isNotEmpty()) out += "Video decoder" to decoder
+            player.audioFormat?.let { f ->
+                val how = when {
+                    f.sampleMimeType == MimeTypes.AUDIO_RAW -> ""
+                    audioDecoder.isEmpty() -> " · sent as it is"
+                    audioDecoder.startsWith(FfAudioDecoder.NAME) -> " · decoded by Prism TV"
+                    else -> " · decoded on the box"
+                }
+                audio(f)?.let { out += "Audio" to it + how }
+                if (soundConverted.isNotEmpty()) out += "Sound out" to soundConverted
+            }
+            subtitleKind()?.let { out += "Subtitles" to it }
+            out += "Loaded ahead" to "${(player.bufferedPosition - player.currentPosition).coerceAtLeast(0) / 1000} s"
+            // Settings › Playback › Network: how the film is loading
+            val ways = ParallelDataSource.lastWay
+            if (ways > 0) {
+                out += "Loading" to listOfNotNull(
+                    if (ways > 1) "$ways connections" else "One connection",
+                    if (cached != null && current.network.cacheNow) "kept in the disk cache" else null,
+                ).joinToString(" · ")
+            }
+            out += "Dropped frames" to dropped.toString()
+            return out
+        }
+
+    /** The subtitles shown, when they are ASS/SSA: drawn by libass, or read as plain lines in your style. */
+    private fun subtitleKind(): String? {
+        val g = player.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected } ?: return null
+        val f = (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) } ?: return null
+        if (f.sampleMimeType != MimeTypes.TEXT_SSA && f.codecs != MimeTypes.TEXT_SSA) return null
+        return if (ass.track != null) "ASS, drawn as the file makes them (libass)" else "ASS, in your subtitle style"
+    }
+
+    private fun video(f: Format?): String? {
+        f ?: return null
+        val dv = dvProfile(f)
+        val codec = when {
+            f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> {
+                val name = "Dolby Vision" + when {
+                    converted == Converted.PROFILE_7 -> " profile 7, played as 8.1"
+                    converted == Converted.HDR10_PLUS -> " 8.1, made from HDR10+"
+                    converted == Converted.PROFILE_5 -> " profile 5, played as 8.1"
+                    dv != null -> " profile $dv"
+                    else -> ""
+                }
+                when {
+                    converted == Converted.DV_AS_HDR10_PLUS -> "$name, played as HDR10+ made from it"
+                    dvDecoded() == false -> {
+                        val picture = if (f.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG) "HLG" else "HDR10"
+                        "$name, played as $picture (" + DvDecoders.whyHdr10(dv, current.dvMode, current.dvCaps) + ")"
+                    }
+                    else -> name
+                }
+            }
+            f.sampleMimeType == "video/hevc" -> "HEVC"
+            f.sampleMimeType == "video/avc" -> "AVC"
+            f.sampleMimeType == "video/av01" -> "AV1"
+            f.sampleMimeType == "video/x-vnd.on2.vp9" -> "VP9"
+            else -> f.sampleMimeType?.substringAfter('/')?.uppercase()
+        }
+        val hdr = when (f.colorInfo?.colorTransfer) {
+            C.COLOR_TRANSFER_ST2084 -> "HDR10"
+            C.COLOR_TRANSFER_HLG -> "HLG"
+            else -> null
+        }?.let { if (toneMapped) "$it, made SDR by Prism TV" else it }
+        val size = if (f.width > 0 && f.height > 0) "${f.width}×${f.height}" else null
+        return listOfNotNull(size, codec, hdr.takeIf { codec?.startsWith("Dolby Vision") != true }).joinToString(" · ").ifEmpty { null }
+    }
+
+    private fun audio(f: Format?): String? {
+        f ?: return null
+        val codec = when (f.sampleMimeType) {
+            "audio/eac3-joc" -> "DD+ Atmos"
+            "audio/eac3" -> "DD+"
+            "audio/ac3" -> "DD"
+            "audio/true-hd" -> "TrueHD"
+            "audio/vnd.dts" -> "DTS"
+            "audio/vnd.dts.hd" -> "DTS-HD"
+            "audio/mp4a-latm" -> "AAC"
+            "audio/opus" -> "Opus"
+            "audio/flac" -> "FLAC"
+            else -> f.sampleMimeType?.substringAfter('/')?.uppercase()
+        }
+        val ch = when (f.channelCount) {
+            8 -> "7.1"
+            6 -> "5.1"
+            2 -> "2.0"
+            1 -> "1.0"
+            else -> null
+        }
+        return listOfNotNull(codec, ch).joinToString(" ").ifEmpty { null }
+    }
+
+    /** A failure in plain words (never the link). */
+    private fun words(e: PlaybackException): String = when (e.errorCode) {
+        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "The source refused to play (it may have expired). Try another source."
+        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
+            "Couldn’t reach the source. Check the box’s network, or try another source."
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES ->
+            "This box can’t play this source’s video or sound. Try another source."
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ->
+            "This source’s file can’t be read. Try another source."
+        else -> "This source didn’t play (${e.errorCodeName}). Try another source."
+    }
+}

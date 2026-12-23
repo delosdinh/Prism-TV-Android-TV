@@ -1,0 +1,22 @@
+[Script Info]
+; Prism TV's ASS subtitle test (CI plays it on the emulators): made for this repository, no other source.
+Title: Prism TV ASS test
+ScriptType: v4.00+
+PlayResX: 1920
+PlayResY: 1080
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,sans-serif,72,&H00FFFFFF,&H000000FF,&H00A05000,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,60,60,70,1
+Style: Sign,serif,64,&H0000D7FF,&H000000FF,&H00000000,&H00000000,0,-1,0,0,100,100,2,0,1,3,0,7,80,80,80,1
+Style: Karaoke,sans-serif,80,&H0000FFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,4,3,8,60,60,180,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.50,0:00:20.00,Default,,0,0,0,,Prism TV · libass draws these subtitles\Nas the file makes them
+Dialogue: 0,0:00:00.50,0:00:20.00,Sign,,0,0,0,,{\pos(80,80)}Top left · gold · italic serif
+Dialogue: 0,0:00:01.00,0:00:20.00,Karaoke,,0,0,0,,{\k60}Ka{\k60}ra{\k60}o{\k60}ke {\k80}fills {\k80}as {\k80}it {\k120}plays
+Dialogue: 0,0:00:00.50,0:00:20.00,Default,,0,0,0,,{\an9\pos(1860,80)\c&H0050FF50&\frz-8\fs56}Turned, green, top right
+Dialogue: 0,0:00:00.50,0:00:20.00,Default,,0,0,0,,{\move(200,620,1720,620)\c&H00FF88FF&\fs52\bord3}Moving across

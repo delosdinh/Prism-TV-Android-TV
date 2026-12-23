@@ -1,0 +1,220 @@
+package com.prismtv.tv.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.prismtv.core.looks.GlassLook
+import com.prismtv.core.looks.glassLook
+import com.prismtv.design.components.PText
+import com.prismtv.design.components.SettingsBackdrop
+import com.prismtv.design.glass.Backdrop
+import com.prismtv.design.theme.Inter
+import com.prismtv.design.theme.LocalLook
+import com.prismtv.design.theme.LocalPalette
+import com.prismtv.design.theme.Palettes
+import com.prismtv.design.motion.growSpec
+import com.prismtv.design.motion.rememberWobble
+import com.prismtv.design.motion.wobble
+import com.prismtv.tv.keyboard.KeyboardModel
+import com.prismtv.tv.keyboard.PreviewCard
+import com.prismtv.tv.pictures.rememberPicture
+import kotlinx.coroutines.delay
+
+// The Kodi skin's keyboard with ABC (tools/sidekb.py kodi_side, the include PTKbSide; 1080p px / 2 = dp), its keys
+// where the app's Search has them: what the text is for over the keys (the skin's heading, 65 high, wrapping, in its
+// medium type), the keys down the left, and the right half of the screen for the text itself, large and wrapping onto
+// as many lines as it needs (x 400, 508 wide, from y 71), with the blue caret where it ends, and the word chips under
+// it level with the keys' last row. The Settings background behind it all, as Search's.
+private val HEAD_Y = 27.dp
+private val HEAD_H = 65.dp
+private val TEXT_X = 400.dp
+private val TEXT_Y = 71.dp
+private val TEXT_W = 508.dp
+
+// A search's results beside the keys (Music's, Live TV's): a row of square cards 100 wide, 127 apart (four in the
+// text's width), from y 166 under "Top Results" at 142; the text keeps to two lines over them.
+private val PREVIEW_HEAD_Y = 142.dp
+private val PREVIEW_Y = 166.dp
+private val PREVIEW_SIZE = 100.dp
+private val PREVIEW_STEP = 127.dp
+private const val PREVIEW_ZOOM = 1.12f
+private const val PREVIEW_REST_MS = 450L
+private const val TWO_LINES = 48
+
+/**
+ * Every ask for text on the side keyboard (Settings › Keyboard: ABC; Trung, 15 Dec 2026: "I also prefer the side
+ * keyboard for music search ... Also sever and other pages"). A password shows as dots.
+ */
+@Composable
+fun SideKeyboardScreen(kb: KeyboardModel, home: Backdrop?) {
+    val ask = kb.ask ?: return
+    val side = kb.side
+    val look = LocalLook.current
+    val p = look.keyboard?.let { Palettes.of(it) } ?: LocalPalette.current
+    val c = keyColours(look.keyboard?.let { look.keyboardGlass } ?: if (look.glassLook == GlassLook.CLEAR) look.appearance.glassLook() else look.glassLook)
+    val m = SideMeasures
+    val slide = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { slide.animateTo(1f, tween(250, easing = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f))) }
+    // a search's results as typed (as Search's), asked a moment after the typing rests
+    val previewing = ask.preview != null
+    if (previewing) LaunchedEffect(ask, side.text) {
+        delay(PREVIEW_REST_MS)
+        kb.lookAhead(side.text)
+    }
+    val cards = kb.previewCards.takeIf { previewing && side.text.isNotBlank() && kb.previewFor.isNotEmpty() }.orEmpty()
+    Box(Modifier.fillMaxSize()) {
+        SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - slide.value) * (-40).dp.toPx() }) {
+            Box(Modifier.offset(m.x0 + 2.dp, HEAD_Y).size(m.gridW, HEAD_H), contentAlignment = Alignment.CenterStart) {
+                PText(ask.title, 15.5.sp, FontWeight.SemiBold, p.text, maxLines = 3)
+            }
+            val typed = if (ask.secret) "•".repeat(side.text.length) else side.text
+            // with results to show, the text keeps to two lines over them (its end in view)
+            TypedText(if (cards.isNotEmpty() && typed.length > TWO_LINES) "…" + typed.takeLast(TWO_LINES) else typed, ask.hint, p.text)
+            if (cards.isNotEmpty()) Preview(kb, cards, p.text, p.textSecondary)
+            else if (previewing && kb.previewFor.isNotEmpty() && kb.previewFor == side.text.trim()) {
+                PText("No results", 15.sp, FontWeight.Medium, p.text.copy(alpha = 0.8f), Modifier.offset(TEXT_X + 12.dp, PREVIEW_Y))
+            }
+            val lastRow = m.keysY + m.pitchY * 5
+            Chips(side, c, lit = !kb.inPreview, x = TEXT_X, y = lastRow + (m.keyH - m.chipH) / 2, width = TEXT_W)
+            Keys(side, c, lit = !kb.inPreview, done = if (ask.words == com.prismtv.tv.keyboard.Words.SEARCH) Icons.Rounded.Search else Icons.Rounded.Check)
+        }
+    }
+}
+
+/** A search's results beside the keys: "Top Results" and a row of square cards, four in view, sliding with the focus. */
+@Composable
+private fun Preview(kb: KeyboardModel, cards: List<PreviewCard>, ink: Color, soft: Color) {
+    PText("Top Results", 13.5.sp, FontWeight.Medium, soft, Modifier.offset(TEXT_X + 2.dp, PREVIEW_HEAD_Y).width(TEXT_W))
+    val slide by animateDpAsState(-(PREVIEW_STEP * kb.previewFirst), tween(220, easing = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "previewSlide")
+    Box(Modifier.offset { IntOffset((TEXT_X + slide).roundToPx(), PREVIEW_Y.roundToPx()) }) {
+        val from = (kb.previewFirst - 1).coerceAtLeast(0)
+        val to = minOf(cards.size - 1, kb.previewFirst + KeyboardModel.PREVIEW_IN_VIEW)
+        for (i in from..to) key(i, cards[i].title) {
+            PreviewTile(cards[i], kb.inPreview && i == kb.previewAt, ink, Modifier.offset(PREVIEW_STEP * i, 0.dp))
+        }
+    }
+}
+
+/** A result: its square picture (round for a person, a channel's logo kept whole), the name and a line under it; focused, it grows with Home's shadow, sheen and white ring. */
+@Composable
+private fun PreviewTile(card: PreviewCard, focused: Boolean, ink: Color, modifier: Modifier) {
+    val look = LocalLook.current
+    val sway = look.focusSway && !look.lite
+    val grow by animateFloatAsState(if (focused) PREVIEW_ZOOM else 1f, growSpec(focused, sway), label = "previewGrow")
+    val lift = ((grow - 1f) / (PREVIEW_ZOOM - 1f)).coerceIn(0f, 1f)
+    val w = rememberWobble(focused, sway)
+    val size = PREVIEW_SIZE
+    val shape: Shape = if (card.round) CircleShape else RoundedCornerShape(size * 0.045f)
+    val picture = rememberPicture(card.picture.takeIf { it.isNotEmpty() }, 300)
+    Box(modifier.width(size).then(spotOf(focused, size))) {
+        Box(
+            Modifier
+                .size(size)
+                .wobble(w)
+                .graphicsLayer {
+                    scaleX = grow
+                    scaleY = grow
+                    shadowElevation = (2f + 20f * lift).dp.toPx()
+                    this.shape = shape
+                    clip = false
+                }
+                .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), shape) else Modifier)
+                .clip(shape)
+                .background(Color(0xFF262A35))
+                .drawWithContent {
+                    drawContent()
+                    if (lift > 0.01f && !look.lite) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (picture != null) Canvas(Modifier.fillMaxSize()) {
+                if (card.fit) {
+                    // a logo whole, in the middle, with a little room round it
+                    val room = this.size.width * 0.12f
+                    val k = minOf((this.size.width - 2 * room) / picture.width, (this.size.height - 2 * room) / picture.height)
+                    val pw = picture.width * k
+                    val ph = picture.height * k
+                    drawPicture(picture, Rect(Offset((this.size.width - pw) / 2f, (this.size.height - ph) / 2f), Size(pw, ph)))
+                } else {
+                    drawCover(picture, this.size)
+                }
+            } else {
+                PText(card.title.take(2).uppercase(), 22.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.5f))
+            }
+        }
+        val ride = size * (grow - 1f) / 2f
+        PText(card.title, 11.5.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.9f), Modifier.offset(y = size + 8.dp + ride).width(size))
+        if (card.line.isNotEmpty()) {
+            PText(card.line, 11.sp, FontWeight.Normal, ink.copy(alpha = if (focused) 0.7f else 0.55f), Modifier.offset(y = size + 26.dp + ride).width(size))
+        }
+    }
+}
+
+/** The text, large, wrapping, ending in the blue caret (blinking, as the skin's); "Type here" (or the ask's hint) when empty. */
+@Composable
+private fun TypedText(text: String, hint: String, ink: Color) {
+    val caret = rememberInfiniteTransition(label = "caret")
+    val blink by caret.animateFloat(1f, 0f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "blink")
+    val k = LocalLook.current.textSize.scale
+    val blue = SideMeasures.blue
+    val bottom = SideMeasures.keysY + SideMeasures.pitchY * 5 - 8.dp
+    Box(Modifier.offset(TEXT_X, TEXT_Y).width(TEXT_W).height(bottom - TEXT_Y)) {
+        if (text.isEmpty()) {
+            Box(Modifier.offset(x = 12.dp).height(34.dp), contentAlignment = Alignment.CenterStart) {
+                PText(hint.ifBlank { "Type here" }, 21.sp, FontWeight.Normal, ink.copy(alpha = 0.4f), maxLines = 2)
+            }
+        }
+        BasicText(
+            buildAnnotatedString {
+                append(text)
+                withStyle(SpanStyle(color = blue.copy(alpha = if (blink > 0.5f) 1f else 0f), fontWeight = FontWeight.Normal)) { append("|") }
+            },
+            style = TextStyle(fontFamily = Inter, fontSize = 26.sp * k, fontWeight = FontWeight.SemiBold, color = ink, lineHeight = 34.sp * k),
+        )
+    }
+}

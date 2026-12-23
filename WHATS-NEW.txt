@@ -1,0 +1,8 @@
+# What's new in the next stable version, as Software update shows it on the TV: one short plain line per change,
+# for friends, not for developers. Lines starting with # are left out. Rewrite it for each version (docs/releasing.md).
+The first finished version of Prism TV for Android TV
+Films and shows from your add-ons and accounts, with Continue Watching, Up Next and trailers
+Music: Listen Now, For You, playlists you can import, lyrics and Now Playing
+Prism TV on your phone: a remote, browsing, music and films on the phone (same Wi-Fi)
+Dolby Vision and HDR options, with Check this TV and box to suggest settings
+Profiles, Watch Party, Live TV and your own Plex, Jellyfin or Emby servers

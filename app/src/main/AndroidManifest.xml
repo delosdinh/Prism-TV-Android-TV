@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Music plays on while Prism TV is in the background (its media session's service) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The phone app keeps answering while Prism TV is behind the screensaver or another app (phone.PhoneService) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- the side keyboard's microphone in Search (Android's speech recogniser, through the remote's microphone); asked
+         for at its first press. A box with no microphone still installs Prism TV. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- What only Prism TV Launcher can do (its power menu, the TV to sleep), asked by broadcast: the receiver is
+         open only to apps signed with Prism TV's key. Both apps declare the permission, so the order they are
+         installed in doesn't matter. -->
+    <permission
+        android:name="com.prismtv.permission.ACTIONS"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.prismtv.permission.ACTIONS" />
+
+    <!-- The launcher (its screensaver, power menu and sleep) and the box's own settings. -->
+    <queries>
+        <package android:name="com.prismtv.launcher" />
+        <package android:name="com.prismtv.launcher.play" />
+        <!-- Android's speech recogniser and voice screen, for the side keyboard's microphone (Android 11's visibility) -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".PrismTvApp"
+        android:allowBackup="false"
+        android:banner="@drawable/banner"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:largeHeap="true"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PrismTv"
+        android:usesCleartextTraffic="true">
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:windowSoftInputMode="adjustNothing">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- Prism TV's own links (prismtv://play/..., prismtv://title/...), which its cards in the launcher's
+                 widgets and Spotlight open (Android TV's Watch Next and Prism TV's channel). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="prismtv" />
+            </intent-filter>
+        </activity>
+        <!-- The music's media session: the music plays on in the background; the box's media keys reach it. -->
+        <service
+            android:name=".music.MusicService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+            </intent-filter>
+        </service>
+        <!-- Keeps Prism TV running for the phone app behind other apps and the screensaver; it does nothing itself. -->
+        <service
+            android:name=".phone.PhoneService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the app's phone remote answering on the home network while the app is behind the screensaver" />
+        </service>
+    </application>
+</manifest>

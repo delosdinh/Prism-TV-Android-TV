@@ -1,0 +1,454 @@
+package com.prismtv.tv.keyboard
+
+import com.prismtv.core.sound.Cue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.keyboard.WordPredictor
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+
+/**
+ * One of a search's results beside the side keyboard: a square picture (round for a person or an artist; kept whole
+ * for a channel's logo), the name and a line under it. [item] is the page's own thing, given back on OK.
+ */
+data class PreviewCard(
+    val title: String,
+    val line: String = "",
+    val picture: String = "",
+    val round: Boolean = false,
+    val fit: Boolean = false,
+    val item: Any? = null,
+)
+
+/** What a key does. */
+enum class KeyKind { CHAR, SHIFT, DELETE, LAYER, SPACE, CLEAR, DONE }
+
+/** One key: what it types or does, and how wide it is in key widths (a row is ten). */
+data class Key(val label: String, val kind: KeyKind = KeyKind.CHAR, val units: Float = 1f, val inset: Float = 0f)
+
+/** A request for text: the field's title, what is in it to start, and what to do with the text on Done. */
+data class TextAsk(
+    val title: String,
+    val text: String = "",
+    val hint: String = "",
+    /** The blue key's word (Search on the search page). */
+    val doneLabel: String = "Done",
+    /** The keyboard stays after the blue key (the search page's own keyboard). */
+    val stays: Boolean = false,
+    /** A password: shown as dots, and Android's keyboard keeps it out of its suggestions. Never kept or logged. */
+    val secret: Boolean = false,
+    /**
+     * A search's results as it is typed, beside the side keyboard (as Search's): what the text finds, the best first.
+     * Their names are offered whole in the chips. Null: none (every ask but a search).
+     */
+    val preview: (suspend (String) -> List<PreviewCard>)? = null,
+    /** OK on one of [preview]'s cards (the keyboard has closed). */
+    val pick: (PreviewCard, String) -> Unit = { _, _ -> },
+    val done: (String) -> Unit,
+) {
+    /** What kind of text it wants, for the keyboard's help ([Words]). */
+    val words: Words
+        get() = when {
+            secret -> Words.SECRET
+            doneLabel == "Search" || title.startsWith("Search") -> Words.SEARCH
+            PLAIN_WORDS.containsMatchIn("$title $hint") -> Words.PLAIN
+            else -> Words.TEXT
+        }
+
+    private companion object {
+        val PLAIN_WORDS = Regex("\\b(link|links|address|url|code|key|id|token|pin|digits|minutes|user name|https?)\\b|://|\\.json", RegexOption.IGNORE_CASE)
+    }
+}
+
+/**
+ * What kind of text an ask wants. A search is corrected and completed; a name gets word suggestions but is never
+ * corrected; a link, an address, a code or a key is taken letter for letter (no suggestions, no capitals); a password
+ * is never suggested, remembered or dictated.
+ */
+enum class Words { SEARCH, TEXT, PLAIN, SECRET }
+
+/**
+ * Prism TV's keyboard (the Kodi skin's, gen_keyboard.py, which follows the launcher's bottom keyboard): a row of
+ * digits over the letters as on an iPhone (Q to P, A to L set in by half a key, shift and delete either side of Z to
+ * M), then 123, space, Clear and Done. Up and Down go to the key nearest above or below. Back leaves without
+ * keeping the text. It opens on G, as the skin's does.
+ *
+ * With [system] (Trung's pick, 9 Dec 2026) Android's keyboard types instead, as in every other app, so the Google
+ * Home app's remote, a phone and voice can type too: Prism TV keeps the title and the text field, and its keys are
+ * not drawn. Back still leaves; OK asks for Android's keyboard again if it was put away.
+ */
+class KeyboardModel(
+    private val motion: FocusMotion,
+    /** The side keyboard's word lists, once read. */
+    predictor: () -> WordPredictor? = { null },
+    /** Voice typing on or off for the side keyboard; what is heard comes back through [side]'s heard. */
+    private val dictate: (Boolean) -> Unit = {},
+) {
+    /** Android's keyboard types (shown by MainActivity's text box); Prism TV's own keys are not drawn. */
+    var system by mutableStateOf(false)
+
+    /** Where a key's own sound goes (typing, delete, clear, shift and 123: the launcher's keyboard sounds). */
+    var sound: (Cue) -> Unit = {}
+        set(value) {
+            field = value
+            side.sound = value
+        }
+
+    /**
+     * Settings › Keyboard: ABC puts every ask on the side keyboard, as the Kodi skin's keyboard is with ABC (Trung,
+     * 15 Dec 2026: "I also prefer the side keyboard for music search ... Also server and other pages"): the keys down
+     * the left, what it is for over them, the text large on the right, the word chips under it. Asked as each ask
+     * opens; false: Android's keyboard (or the bottom keys) as before.
+     */
+    var sideWanted: () -> Boolean = { false }
+
+    /** Settings › Keyboard › Auto-correction and Predictive text, for a search on the side keyboard. */
+    var corrections: () -> Boolean = { true }
+    var predictions: () -> Boolean = { true }
+
+    /** Settings › Keyboard › Keyboard suggestions: Google's completions in the chips, for a search or a name. */
+    var online: () -> Boolean = { false }
+
+    /** The side keyboard: Search's keys, its blue key the ask's (a tick, or the magnifier for a search). */
+    val side: SideKeyboardModel = SideKeyboardModel(
+        motion, predictor,
+        // a password is never said out loud
+        dictate = { on -> if (!on || ask?.secret != true) dictate(on) },
+        toResults = ::toPreview,
+        search = { handOver(side.text) },
+    )
+
+    /** The search's results as typed ([TextAsk.preview]), for the text [previewFor]. */
+    var previewCards by mutableStateOf<List<PreviewCard>>(emptyList())
+        private set
+    var previewFor by mutableStateOf("")
+        private set
+
+    /** The focus is on the results (Right from the keys' last column), on [previewAt]; [previewFirst] leads the row. */
+    var inPreview by mutableStateOf(false)
+        private set
+    var previewAt by mutableIntStateOf(0)
+        private set
+    var previewFirst by mutableIntStateOf(0)
+        private set
+
+    /** The results of [text] (the page asks a moment after typing rests); a newer text wins. */
+    suspend fun lookAhead(text: String) {
+        val a = ask ?: return
+        val look = a.preview ?: return
+        val t = text.trim()
+        if (t.isEmpty()) {
+            showPreview("", emptyList())
+            return
+        }
+        // off the main thread: a long channel list is matched word by word
+        val got = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { look(t) } }
+            .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else emptyList() }
+        if (ask !== a || current.trim() != t) return
+        showPreview(t, got.take(MAX_PREVIEW))
+        side.heardFound(t, got.map { it.title })
+    }
+
+    private fun showPreview(t: String, cards: List<PreviewCard>) {
+        previewFor = t
+        previewCards = cards
+        previewAt = previewAt.coerceAtMost((cards.size - 1).coerceAtLeast(0))
+        previewFirst = previewFirst.coerceAtMost(previewAt)
+        if (cards.isEmpty()) inPreview = false
+    }
+
+    private fun toPreview(): Boolean {
+        if (previewCards.isEmpty() || previewFor != side.text.trim()) return false
+        inPreview = true
+        previewAt = 0
+        previewFirst = 0
+        motion.moved(1f, 0f)
+        return true
+    }
+
+    /** Keys on the results: along the row (Left from the first back to the keys), OK picks, Back to the keys. */
+    private fun previewKey(k: Nav) {
+        val n = previewCards.size
+        when (k) {
+            Nav.LEFT -> if (previewAt > 0) movePreview(previewAt - 1, -1f) else {
+                inPreview = false
+                motion.moved(-1f, 0f)
+            }
+            Nav.RIGHT -> if (previewAt < n - 1) movePreview(previewAt + 1, 1f) else motion.bumped(1f, 0f)
+            Nav.UP -> motion.bumped(0f, -1f)
+            Nav.DOWN -> motion.bumped(0f, 1f)
+            Nav.OK, Nav.PLAY_PAUSE -> {
+                val a = ask ?: return
+                val card = previewCards.getOrNull(previewAt) ?: return
+                val text = current.trim()
+                close()
+                a.pick(card, text)
+            }
+            Nav.BACK -> {
+                inPreview = false
+                motion.moved(-1f, 0f)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun movePreview(to: Int, dx: Float) {
+        previewAt = to
+        previewFirst = when {
+            to < previewFirst -> to
+            to > previewFirst + PREVIEW_IN_VIEW - 1 -> to - PREVIEW_IN_VIEW + 1
+            else -> previewFirst
+        }
+        motion.moved(dx, 0f)
+    }
+
+    /**
+     * Settings › Keyboard › Compact keyboard outside Search (kb_card, ABC only): every ask but a search on the
+     * launcher's compact ABC card at the bottom centre instead of down the side (the Kodi skin's PTKbCard).
+     */
+    var cardWanted: () -> Boolean = { false }
+
+    /** This ask is on the side keyboard. */
+    var sideOn by mutableStateOf(false)
+        private set
+
+    /** This ask's side keyboard is drawn as the compact card ([cardWanted]): the same keys, chips and text. */
+    var card by mutableStateOf(false)
+        private set
+
+    val isSide: Boolean get() = ask != null && sideOn
+
+    /** The text as it stands, whichever keys type it. */
+    val current: String get() = if (sideOn) side.text else text
+
+    /** Counts the asks to show Android's keyboard again (OK on the field once it was put away). */
+    var showAgain by mutableIntStateOf(0)
+        private set
+
+    var ask by mutableStateOf<TextAsk?>(null)
+        private set
+
+    var text by mutableStateOf("")
+        private set
+
+    var symbols by mutableStateOf(false)
+        private set
+
+    /** Shift for the next letter; [capsLock] after shift twice. */
+    var shift by mutableStateOf(false)
+        private set
+    var capsLock by mutableStateOf(false)
+        private set
+
+    var row by mutableIntStateOf(START_ROW)
+        private set
+    var col by mutableIntStateOf(START_COL)
+        private set
+
+    val isOpen: Boolean get() = ask != null
+
+    /** Where Up and Down aim along the rows: the key last moved to sideways, so a column is kept through the rows. */
+    private var aim = 0f
+
+    fun open(a: TextAsk) {
+        if (sideOn && side.listening) dictate(false)
+        ask = a
+        sideOn = sideWanted()
+        card = sideOn && a.words != Words.SEARCH && cardWanted()
+        if (sideOn) {
+            val w = a.words
+            side.open(
+                a.text,
+                autoCorrect = w == Words.SEARCH && corrections(),
+                predictive = (w == Words.SEARCH || w == Words.TEXT) && predictions(),
+                online = (w == Words.SEARCH || w == Words.TEXT) && online(),
+            )
+        }
+        text = a.text
+        symbols = false
+        shift = false
+        capsLock = false
+        row = START_ROW
+        col = START_COL
+        aim = middle(row, col)
+        previewCards = emptyList()
+        previewFor = ""
+        inPreview = false
+        previewAt = 0
+        previewFirst = 0
+    }
+
+    fun close() {
+        if (sideOn && side.listening) dictate(false)
+        ask = null
+    }
+
+    /** Text typed some other way (debug builds' `prism.type`, for CI's pictures). */
+    fun type(more: String) {
+        if (sideOn) side.typeKeys(more) else text += more
+    }
+
+    /** The text put in whole (Search's suggestion chosen, the phone). */
+    fun replace(with: String) {
+        if (sideOn) side.replaceText(with) else text = with
+    }
+
+    /** OK held on the side keyboard: a letter's accents, Delete a word, abc caps lock. */
+    fun hold(): Boolean = isSide && side.hold()
+
+    val rows: List<List<Key>>
+        get() = if (symbols) SYMBOLS else LETTERS
+
+    val focused: Key get() = rows[row][col]
+
+    /** A letter as it types now (capitals with shift or caps lock). */
+    fun shown(k: Key): String = if (k.kind == KeyKind.CHAR && (shift || capsLock)) k.label.uppercase() else k.label
+
+    /** Where a key's middle is along its row, in key widths. */
+    private fun middle(r: Int, c: Int): Float {
+        var x = 0f
+        for (i in 0 until c) x += rows[r][i].inset + rows[r][i].units
+        return x + rows[r][c].inset + rows[r][c].units / 2f
+    }
+
+    private fun nearest(r: Int, x: Float): Int = rows[r].indices.minBy { kotlin.math.abs(middle(r, it) - x) }
+
+    fun onKey(k: Nav): Boolean {
+        if (sideOn) {
+            if (inPreview) {
+                previewKey(k)
+                return true
+            }
+            when (k) {
+                // Back closes a held key's accents first, then leaves without keeping the text
+                Nav.BACK -> if (!side.closeAccents()) close()
+                Nav.MENU -> Unit
+                else -> side.onKey(k)
+            }
+            return true
+        }
+        if (system) {
+            // Android's keyboard has the arrows and OK; one that reaches here was not for it
+            when (k) {
+                Nav.OK -> showAgain++
+                Nav.PLAY_PAUSE -> text = text.dropLast(1)
+                Nav.BACK -> close()
+                else -> Unit
+            }
+            return true
+        }
+        val keys = rows[row]
+        when (k) {
+            // each row of keys goes round (Trung, 13 Dec 2026: "Most menus should be a rail")
+            Nav.LEFT, Nav.RIGHT -> {
+                val way = if (k == Nav.LEFT) -1 else 1
+                if (keys.size > 1) {
+                    col = (col + way + keys.size) % keys.size
+                    aim = middle(row, col)
+                    motion.moved(way.toFloat(), 0f)
+                } else {
+                    motion.bumped(way.toFloat(), 0f)
+                }
+            }
+            Nav.UP, Nav.DOWN -> {
+                val to = row + if (k == Nav.UP) -1 else 1
+                if (to in rows.indices) {
+                    row = to
+                    col = nearest(to, aim)
+                    motion.moved(0f, if (k == Nav.UP) -1f else 1f)
+                } else {
+                    motion.bumped(0f, if (k == Nav.UP) -1f else 1f)
+                }
+            }
+            Nav.OK -> press(focused)
+            // Play/Pause rubs out a letter wherever the focus is (the skin's remote has no delete key either)
+            Nav.PLAY_PAUSE -> text = text.dropLast(1)
+            Nav.BACK -> close()
+            else -> Unit
+        }
+        return true
+    }
+
+    private fun press(k: Key) {
+        sound(
+            when (k.kind) {
+                KeyKind.CHAR, KeyKind.SPACE -> Cue.Key
+                KeyKind.DELETE -> Cue.Delete
+                KeyKind.CLEAR -> Cue.Clear
+                KeyKind.SHIFT, KeyKind.LAYER -> Cue.Toggle
+                KeyKind.DONE -> Cue.Click
+            },
+        )
+        when (k.kind) {
+            KeyKind.CHAR -> {
+                text += shown(k)
+                if (shift && !capsLock) shift = false
+            }
+            KeyKind.SPACE -> text += " "
+            KeyKind.DELETE -> text = text.dropLast(1)
+            KeyKind.CLEAR -> text = ""
+            KeyKind.SHIFT -> when {
+                capsLock -> {
+                    capsLock = false
+                    shift = false
+                }
+                shift -> capsLock = true
+                else -> shift = true
+            }
+            KeyKind.LAYER -> {
+                symbols = !symbols
+                row = row.coerceAtMost(rows.size - 1)
+                col = col.coerceAtMost(rows[row].size - 1)
+            }
+            KeyKind.DONE -> submit()
+        }
+    }
+
+    /** The blue key: the text is handed over (also Enter or Done typed from a phone). */
+    fun submit() {
+        if (sideOn) side.pressSearch() else handOver(text)
+    }
+
+    private fun handOver(typed: String) {
+        val a = ask ?: return
+        if (!a.stays) close()
+        a.done(typed.trim())
+    }
+
+    companion object {
+        const val START_ROW = 2
+        const val START_COL = 4
+
+        /** A search's results beside the side keyboard: at most this many, four in view. */
+        const val MAX_PREVIEW = 12
+        const val PREVIEW_IN_VIEW = 4
+
+        private fun chars(s: String) = s.map { Key(it.toString()) }
+
+        private val BOTTOM_LETTERS = listOf(
+            Key("123", KeyKind.LAYER, 1.5f), Key("space", KeyKind.SPACE, 5f), Key("Clear", KeyKind.CLEAR, 1.5f), Key("Done", KeyKind.DONE, 2f),
+        )
+        private val BOTTOM_SYMBOLS = listOf(
+            Key("ABC", KeyKind.LAYER, 1.5f), Key("space", KeyKind.SPACE, 5f), Key("Clear", KeyKind.CLEAR, 1.5f), Key("Done", KeyKind.DONE, 2f),
+        )
+        /** Twelve narrower keys across the same width (the skin's row of digits). */
+        private val DIGITS = (chars("1234567890") + listOf(Key("-"), Key("."))).map { it.copy(units = 10f / 12f) }
+
+        val LETTERS: List<List<Key>> = listOf(
+            DIGITS,
+            chars("qwertyuiop"),
+            chars("asdfghjkl").mapIndexed { i, k -> if (i == 0) k.copy(inset = 0.5f) else k },
+            listOf(Key("shift", KeyKind.SHIFT, 1.5f)) + chars("zxcvbnm") + Key("delete", KeyKind.DELETE, 1.5f),
+            BOTTOM_LETTERS,
+        )
+        val SYMBOLS: List<List<Key>> = listOf(
+            DIGITS,
+            chars("-/:;()$&@\""),
+            chars(".,?!'#%*+").mapIndexed { i, k -> if (i == 0) k.copy(inset = 0.5f) else k },
+            listOf(Key("=", KeyKind.CHAR, 1.5f)) + chars("_\\|~<>^") + Key("delete", KeyKind.DELETE, 1.5f),
+            BOTTOM_SYMBOLS,
+        )
+    }
+}
