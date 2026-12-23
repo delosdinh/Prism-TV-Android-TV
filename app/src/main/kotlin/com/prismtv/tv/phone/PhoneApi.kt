@@ -20,6 +20,7 @@ import com.prismtv.core.net.bool
 import com.prismtv.core.net.int
 import com.prismtv.core.net.parseJson
 import com.prismtv.core.net.str
+import com.prismtv.core.phone.LinkLists
 import com.prismtv.core.phone.PhoneAnswer
 import com.prismtv.core.phone.PhoneJson
 import com.prismtv.core.phone.PhoneLink
@@ -127,6 +128,9 @@ interface PhoneTv {
     /** A key, a sign-in or a sync choice changed: the Accounts page and Home follow. */
     fun accountsChanged()
 
+    /** A list of links changed on the phone ([LinkLists]): what reads it reads it again. */
+    fun linksChanged(id: String) = Unit
+
     /** The version installed (written into a backup). */
     val versionName: String
 
@@ -221,6 +225,7 @@ class PhoneApi(
             "api/people" -> ok(found(r.q("q"), people = true))
             "api/studios" -> ok(found(r.q("q"), people = false))
             "api/fonts" -> ok(fonts())
+            "api/links" -> ok(linkLists())
             else -> if (r.route.startsWith("api/music/")) music.get(r.route.removePrefix("api/music/"), r)?.let(::ok) ?: PhoneAnswer.NOT_FOUND
                 else PhoneAnswer.NOT_FOUND
         }
@@ -254,6 +259,7 @@ class PhoneApi(
             "api/check" -> ok(obj())
             "api/restore" -> ok(restore(b))
             "api/fonts_clear" -> ok(fontsClear())
+            "api/links" -> ok(linkChange(b))
             else -> if (r.route.startsWith("api/music/")) music.post(r.route.removePrefix("api/music/"), b)?.let(::ok) ?: PhoneAnswer.NOT_FOUND
                 else PhoneAnswer.NOT_FOUND
         }
@@ -795,6 +801,28 @@ class PhoneApi(
             if (saved.isNotEmpty()) tv.accountsChanged()
         }
         return obj("saved" to saved)
+    }
+
+    /** The lists of links the phone can change ([LinkLists]), each link by its host. */
+    private fun linkLists(): JsonObject = obj(
+        "lists" to LinkLists.LISTS.map { s ->
+            obj("id" to s.id, "title" to s.title, "note" to s.note, "items" to LinkLists.links(tv.store[s.id]).map { obj("host" to LinkLists.host(it)) })
+        },
+    )
+
+    /** Links pasted or read from a file on the phone are added ({id, add}); one is taken away ({id, remove: place}). */
+    private suspend fun linkChange(b: JsonObject): JsonObject {
+        val s = LinkLists.spec(b["id"].str) ?: return obj("ok" to false, "error" to "Not a list of links")
+        val remove = b["remove"].str.toIntOrNull()
+        val new = if (remove == null) LinkLists.find(b["add"].str, s.manifests) else emptyList()
+        if (remove == null && new.isEmpty()) return obj("ok" to false, "error" to "No links in that: a link starts with https://")
+        val before = onMain { tv.store[s.id] }
+        val added = new.count { it !in LinkLists.links(before) }
+        onMain {
+            tv.store[s.id] = if (remove != null) LinkLists.remove(tv.store[s.id], remove) else LinkLists.add(tv.store[s.id], new)
+            tv.linksChanged(s.id)
+        }
+        return obj("ok" to true, "added" to added, "lists" to linkLists()["lists"])
     }
 
     /** Jellyfin or Emby with a user name and password typed on the phone (the password is handed on, never kept). */

@@ -1484,6 +1484,20 @@ class AppGraph(
             this@AppGraph.settingsChanged()
         }
 
+        override fun linksChanged(id: String) {
+            when (id) {
+                com.prismtv.core.music.MusicHub.ECLIPSE_LINKS -> runCatching { musicHub.forget() }
+                "addon_links" -> {
+                    addonLinks.forget()
+                    accountsChanged()
+                }
+                com.prismtv.core.live.LiveTv.M3U_LINKS, com.prismtv.core.live.LiveTv.GUIDE_LINKS -> {
+                    liveTv.forget()
+                    liveChanged()
+                }
+            }
+        }
+
         override fun key(name: String) {
             when (name) {
                 // Prism TV's own Home: not while a film fills the screen (Back, then Stop, ends it there)

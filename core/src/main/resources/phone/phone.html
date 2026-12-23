@@ -2120,6 +2120,7 @@ async function settingsTab(tab, back) {
       x.oninput = () => { document.getElementById('n_' + x.dataset.tvint).textContent = x.value; };
       x.onchange = () => send(x.dataset.tvint, +x.value); });
     main.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => goTab(b.dataset.goto));
+    main.querySelectorAll('[data-links]').forEach(b => b.onclick = () => linksSheet(b.dataset.links.split(' '), b.querySelector('.name').textContent));
     main.querySelectorAll('[data-card]').forEach(b => b.onclick = () => accountSheet(b.dataset.card));
     main.querySelectorAll('[data-sync]').forEach(b => b.onclick = async () => {
       if (b.dataset.sync === 'combined' && !b.classList.contains('on') &&
@@ -2229,9 +2230,14 @@ function fontsBlock() {
 }
 const TV_GOTO = {edit_home: ['rows', 'In Rows on this phone'], edit_bar: ['rows', 'In Rows on this phone: Show on the TV'],
                  stats: ['stats', 'In Stats on this phone']};
+// rows whose lists of links the phone changes itself (his ask, 23 Dec 2026: add the music add-ons and the other
+// sources from the phone): links pasted, or every link in a file (a JSON export, a text list)
+const TV_LINKS = {eclipse_links: ['eclipse_links'], addon_links_menu: ['addon_links'], iptv_sources: ['m3u_url', 'xmltv_url']};
 function tvRow(r) {
   if (!tvShown(r)) return '';
   if (r.kind === 'tv') {
+    if (TV_LINKS[r.act]) return `<div class="item" data-links="${esc(TV_LINKS[r.act].join(' '))}"><div class="grow"><div class="name">${esc(r.label.replace(/…$/, ''))}</div>
+      <div class="sub">${{iptv_sources: 'M3U and guide links on this phone; Xtream on the TV', addon_links_menu: 'Add-on links on this phone; the collections link in Accounts › Add-ons'}[r.act] || 'Add or remove links on this phone'}</div></div><span style="color:var(--dim);font-size:22px">›</span></div>`;
     const to = TV_GOTO[r.act];
     if (to) return `<div class="item" data-goto="${to[0]}"><div class="grow"><div class="name">${esc(r.label.replace(/…$/, ''))}</div>
       <div class="sub">${to[1]}</div></div><span style="color:var(--dim);font-size:22px">›</span></div>`;
@@ -2246,6 +2252,57 @@ function tvRow(r) {
     <input type="range" class="tvrange" min="${r.min}" max="${r.max}" step="${r.step}" value="${esc(tv.values[r.id])}" data-tvint="${esc(r.id)}"></div>`;
   if (r.kind === 'menu') return `<div class="field"><b>${esc(r.label)}</b>${small}</div>` + r.switches.map(tvRow).join('');
   return '';
+}
+// lists of links kept on the TV (api/links): each link named by its host (a link's path can hold a private key),
+// with Remove; links are added by pasting them or from a file, every link in it found on the box
+async function linksSheet(ids, title) {
+  let all;
+  try { all = (await api('links')).lists; } catch (e) { toast('The TV did not answer'); return; }
+  const paint = lists => {
+    const shown = lists.filter(l => ids.includes(l.id));
+    openSheet(title, shown.map(l => `<p class="note" style="margin:12px 20px 6px"><b>${esc(l.title)}.</b> ${esc(l.note)}</p>
+      <div class="list">${l.items.length ? l.items.map((x, i) => `<div class="item"><div class="grow"><div class="name">${i + 1}. ${esc(x.host)}</div></div>
+        <button class="ic" style="width:auto;padding:0 12px;border-radius:999px;color:var(--red)" data-rm="${esc(l.id)}" data-at="${i}">Remove</button></div>`).join('')
+        : '<div class="item off"><div class="grow"><div class="name">None yet</div></div></div>'}
+      <label class="field"><b>Add links</b><small>Paste one or more links, or a JSON file’s text: every link in it is added.</small>
+        <textarea rows="3" data-add="${esc(l.id)}" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…"></textarea></label></div>
+      <button class="btn" data-addgo="${esc(l.id)}">Add to Prism TV</button>
+      <button class="btn grey" data-file="${esc(l.id)}">Add from a File…</button>`).join('') +
+      '<input type="file" id="lkFile" accept=".json,.txt,.m3u,.m3u8,application/json,text/plain" hidden>');
+    const body = $('#sheetBody');
+    const change = async (req, done) => {
+      let res;
+      try { res = await api('links', req); } catch (e) { toast('The TV did not take it'); return; }
+      if (!res.ok) { toast(res.error || 'The TV did not take it'); return; }
+      if (done) toast(done(res));
+      paint(res.lists);
+    };
+    const add = (id, text) => change({id, add: text}, r => r.added ? `${r.added} link${r.added === 1 ? '' : 's'} added` : 'Those links were there already');
+    body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => change({id: b.dataset.rm, remove: b.dataset.at}, () => 'Removed'));
+    body.querySelectorAll('[data-addgo]').forEach(b => b.onclick = () => {
+      const text = body.querySelector(`[data-add="${b.dataset.addgo}"]`).value.trim();
+      if (!text) { toast('Paste a link first'); return; }
+      add(b.dataset.addgo, text);
+    });
+    let fileFor = '';
+    const input = $('#lkFile');
+    body.querySelectorAll('[data-file]').forEach(b => b.onclick = () => { fileFor = b.dataset.file; input.value = ''; input.click(); });
+    input.onchange = () => {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      if (f.size > 3 * 1024 * 1024) { toast('That file is too big (3 MB at most)'); return; }
+      const read = new FileReader();
+      // the file's links are found here and only they are sent (a big JSON export stays on the phone)
+      read.onload = () => {
+        const found = [...new Set(String(read.result || '').replace(/\\\//g, '/').match(/https?:\/\/[^\s"'<>,]+/g) || [])];
+        if (!found.length) { toast('No links in that file'); return; }
+        add(fileFor, found.join('\n'));
+      };
+      read.onerror = () => toast('The file could not be read');
+      read.readAsText(f);
+    };
+  };
+  paint(all);
 }
 function cardHtml(c) {
   const mark = c.logo ? `<img src="${base}logo/${c.id}.png" alt="">` : `<span class="mark">${esc(c.name[0])}</span>`;
