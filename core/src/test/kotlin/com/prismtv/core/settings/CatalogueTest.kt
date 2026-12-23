@@ -108,8 +108,13 @@ class CatalogueTest {
         val home = AndroidCatalogue.tabs.first { it.name == "Home" }
         val group = home.groups.first { it.label == "Rows and cards" }
         val keys = group.rows.map { r -> if (r is Row.Action) r.action else (r as Row.Stored).id }
-        assertEquals(listOf("edit_home", AndroidCatalogue.HOME_LAYOUT, AndroidCatalogue.ROW_GUIDE), keys.take(3))
+        assertEquals(listOf("edit_home", AndroidCatalogue.HOME_LAYOUT, AndroidCatalogue.ROWS_BACKGROUND, AndroidCatalogue.ROW_GUIDE), keys.take(4))
         assertEquals(AndroidCatalogue.HOME_SPOTLIGHT, AndroidCatalogue.defaults[AndroidCatalogue.HOME_LAYOUT])
+        // Rows only (23 Dec 2026): its background row shows only with it, blurred by default
+        assertEquals(listOf("spotlight", "more", "rows"), AndroidCatalogue.HOME_LAYOUT_ROW.choices.map { it.value })
+        assertEquals(AndroidCatalogue.ROWS_BG_BLURRED, AndroidCatalogue.defaults[AndroidCatalogue.ROWS_BACKGROUND])
+        assertTrue(AndroidCatalogue.ROWS_BACKGROUND_ROW.visible?.let { v -> (v as Visible.All).conds.single().holds { AndroidCatalogue.HOME_ROWS_ONLY } } == true)
+        assertTrue(AndroidCatalogue.glyph(AndroidCatalogue.ROWS_BACKGROUND_ROW, group.label) != Catalogue.defaultGlyph)
         assertEquals("false", AndroidCatalogue.defaults[AndroidCatalogue.ROW_GUIDE])
         assertTrue(AndroidCatalogue.rows[AndroidCatalogue.HOME_LAYOUT] is Row.Pick)
         assertTrue(AndroidCatalogue.glyph(AndroidCatalogue.HOME_LAYOUT_ROW, group.label) != Catalogue.defaultGlyph)

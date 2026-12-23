@@ -36,7 +36,7 @@ enum class StepsKind(val title: String, val blurb: String, val first: String, va
     BACKDROP("Settings background", "What Settings and the pages like it stand on.", "Plain", "See-through"),
     MENUCOLOUR("Menu colour", "The colour of the menu a long press opens.", "System", "Clear"),
     TEXTSIZE("Text size", "Prism TV will adjust its text to the size you choose below.", "A", "A"),
-    HOMEVIEW("Home layout", "Spotlight: one row at a time under the title. More rows: the title moves up and two or three rows show under it.", "Spotlight", "More rows");
+    HOMEVIEW("Home layout", "Spotlight: one row at a time under the title. More rows: the title moves up and two or three rows show under it. Rows only: rows fill the screen under the bar.", "Spotlight", "Rows only");
 
     val items: List<StepItem>
         get() = when (this) {

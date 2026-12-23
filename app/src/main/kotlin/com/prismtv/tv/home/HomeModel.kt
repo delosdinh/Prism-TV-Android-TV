@@ -104,6 +104,15 @@ class HomeModel(
     var moreRows by mutableStateOf(false)
         private set
 
+    /**
+     * Settings › Home › Home layout: Rows only (the hub bar stays, the rows fill the screen under it, no Spotlight and
+     * no title's words; the focused title's name and facts by its row's name). [rowsDark]: plain dark behind them.
+     */
+    var rowsOnly by mutableStateOf(false)
+        private set
+    var rowsDark by mutableStateOf(false)
+        private set
+
     /** Settings › Home › Row guide: the hub's rows listed at the right edge while the focus moves up and down them. */
     var rowGuide by mutableStateOf(false)
         private set
@@ -118,6 +127,8 @@ class HomeModel(
         hidePlot = store["hide_plot"] == "true"
         navStyle = store["nav_style"].ifEmpty { "text" }
         moreRows = store[AndroidCatalogue.HOME_LAYOUT] == AndroidCatalogue.HOME_MORE_ROWS
+        rowsOnly = store[AndroidCatalogue.HOME_LAYOUT] == AndroidCatalogue.HOME_ROWS_ONLY
+        rowsDark = store[AndroidCatalogue.ROWS_BACKGROUND] == AndroidCatalogue.ROWS_BG_DARK
         rowGuide = store.bool(AndroidCatalogue.ROW_GUIDE)
     }
 
@@ -266,9 +277,9 @@ class HomeModel(
 
     val rows: List<FilledRow> get() = loaded?.rows.orEmpty()
 
-    /** The Spotlight's titles; the made-up three over the app's own pictures while there is no TMDb key. */
+    /** The Spotlight's titles; the made-up three over the app's own pictures while there is no TMDb key; none in Rows only. */
     val spotlight: List<Title>
-        get() = loaded?.spotlight.orEmpty().ifEmpty { if (trouble == TmdbTrouble.NO_KEY) SampleFeed.spotlight else emptyList() }
+        get() = if (rowsOnly) emptyList() else loaded?.spotlight.orEmpty().ifEmpty { if (trouble == TmdbTrouble.NO_KEY) SampleFeed.spotlight else emptyList() }
 
     val spotTitle: Title? get() = spotlight.getOrNull(spotAt.coerceAtMost(spotlight.size - 1))
 
@@ -278,9 +289,9 @@ class HomeModel(
 
     private fun rowKey(row: Int) = "$shownHub/${rows.getOrNull(row)?.spec?.uid}"
 
-    /** The title the page is about: the focused card in the rows, else the Spotlight's. */
+    /** The title the page is about: the focused card in the rows, else the Spotlight's (Rows only: the row's card). */
     val focused: Title?
-        get() = if (area == HomeArea.ROWS) rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt)) else spotTitle
+        get() = if (area == HomeArea.ROWS || rowsOnly) rows.getOrNull(rowAt)?.titles?.getOrNull(cardAt(rowAt)) else spotTitle
 
     /** The cards beside the focused one in its row (a title's card stage shows their pictures at its sides). */
     fun focusedSides(): Pair<Title?, Title?> {

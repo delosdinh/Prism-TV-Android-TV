@@ -344,6 +344,38 @@ class HomeModelTest {
     }
 
     @Test
+    fun rowsOnlyHasNoSpotlightDownGoesStraightToTheRowsAndThePictureIsTheRowsCard() {
+        store[com.prismtv.core.settings.AndroidCatalogue.HOME_LAYOUT] = com.prismtv.core.settings.AndroidCatalogue.HOME_ROWS_ONLY
+        model.settingsChanged()
+        load()
+        assertTrue(model.rowsOnly)
+        assertFalse(model.moreRows)
+        assertFalse(model.rowsDark)
+        assertTrue(model.spotlight.isEmpty())
+        // on the bar, the page is about the first row's card (its picture, blurred, behind the rows)
+        assertEquals(model.rows[0].titles[0], model.focused)
+        keys(Nav.DOWN)
+        assertEquals(HomeArea.ROWS, model.area)
+        keys(Nav.RIGHT)
+        assertEquals(model.rows[0].titles[1], model.focused)
+        assertEquals(model.rows[0].titles[1].fanart, model.backdrop)
+        // Up from the first row: the bar (no Spotlight on the way)
+        keys(Nav.UP)
+        assertEquals(HomeArea.BAR, model.area)
+        store[com.prismtv.core.settings.AndroidCatalogue.ROWS_BACKGROUND] = com.prismtv.core.settings.AndroidCatalogue.ROWS_BG_DARK
+        model.settingsChanged()
+        assertTrue(model.rowsDark)
+    }
+
+    @Test
+    fun rowsOnlysHeadingWordsAreTheCardsNameYearLengthAndRating() {
+        val t = com.prismtv.core.browse.Title(Kind.MOVIE, 438631, "Dune", year = 2021, runtime = 155, rating = 7.83)
+        assertEquals("Dune  ·  2021  ·  2h 35m  ·  ★ 7.8", com.prismtv.tv.home.RowStack.facts(t))
+        assertEquals("Short  ·  45m", com.prismtv.tv.home.RowStack.facts(t.copy(title = "Short", year = null, runtime = 45, rating = 0.0)))
+        assertEquals("Two  ·  2h", com.prismtv.tv.home.RowStack.facts(t.copy(title = "Two", year = null, runtime = 120, rating = 0.0)))
+    }
+
+    @Test
     fun theRowGuideCountsMovesFromRowToRowAndIntoTheRowsOnly() {
         load()
         keys(Nav.DOWN)

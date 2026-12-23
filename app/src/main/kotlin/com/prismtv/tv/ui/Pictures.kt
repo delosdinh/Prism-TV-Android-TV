@@ -253,3 +253,21 @@ private inline fun DrawScope.faded(a: Float, block: DrawScope.() -> Unit) {
         c.restore()
     }
 }
+
+/**
+ * [picture] made small ([width] pixels across) by halving it step by step, each step averaging four pixels: drawn
+ * back over a page with its filtering, it is the picture heavily blurred (Rows only's background), on every Android
+ * version (Compose's blur needs Android 12; his Shield has 11) and for the cost of one small picture.
+ */
+fun blurredSmall(picture: ImageBitmap, width: Int = 48): ImageBitmap {
+    var now = picture
+    val paint = androidx.compose.ui.graphics.Paint().apply { filterQuality = FilterQuality.Low }
+    while (now.width > width * 2 - 1) {
+        val w = maxOf(width, now.width / 2)
+        val h = maxOf(1, now.height * w / now.width)
+        val next = ImageBitmap(w, h)
+        androidx.compose.ui.graphics.Canvas(next).drawImageRect(now, IntOffset.Zero, IntSize(now.width, now.height), IntOffset.Zero, IntSize(w, h), paint)
+        now = next
+    }
+    return now
+}

@@ -544,10 +544,29 @@ object AndroidCatalogue {
     const val HOME_SPOTLIGHT = "spotlight"
     const val HOME_MORE_ROWS = "more"
 
+    /**
+     * Rows only (Trung's yes, 23 Dec 2026, to a third layout): the hub bar stays at the top and the rows fill the
+     * screen under it, no big picture, logo or synopsis; the focused card's title, year, length and rating on its
+     * row's heading line; behind, that title's picture blurred and darkened, or plain dark ([ROWS_BACKGROUND]).
+     */
+    const val HOME_ROWS_ONLY = "rows"
+
     val HOME_LAYOUT_ROW = Row.Pick(
         HOME_LAYOUT, "Home layout",
-        "Spotlight: one row at a time, under the title’s logo and synopsis. More rows: the logo and synopsis move to the top of the screen and two or three rows show under them; the hub bar steps away while you are in the rows.",
-        HOME_SPOTLIGHT, listOf(Choice(HOME_SPOTLIGHT, "Spotlight"), Choice(HOME_MORE_ROWS, "More rows")), null, true,
+        "Spotlight: one row at a time, under the title’s logo and synopsis. More rows: the logo and synopsis move to the top of the screen and two or three rows show under them; the hub bar steps away while you are in the rows. Rows only: the rows fill the screen under the hub bar, the focused title’s name and facts by its row’s name.",
+        HOME_SPOTLIGHT, listOf(Choice(HOME_SPOTLIGHT, "Spotlight"), Choice(HOME_MORE_ROWS, "More rows"), Choice(HOME_ROWS_ONLY, "Rows only")), null, true,
+    )
+
+    /** Rows only's background: the focused title's picture blurred and darkened, or plain dark. */
+    const val ROWS_BACKGROUND = "rows_bg"
+    const val ROWS_BG_BLURRED = "blurred"
+    const val ROWS_BG_DARK = "dark"
+
+    val ROWS_BACKGROUND_ROW = Row.Pick(
+        ROWS_BACKGROUND, "Rows only background",
+        "Behind the rows: the focused title’s picture, blurred and darkened so the cards stand out, or plain dark.",
+        ROWS_BG_BLURRED, listOf(Choice(ROWS_BG_BLURRED, "Blurred picture"), Choice(ROWS_BG_DARK, "Plain dark")),
+        Visible.All(listOf(Cond(HOME_LAYOUT, HOME_ROWS_ONLY, false))), true,
     )
 
     /**
@@ -614,7 +633,7 @@ object AndroidCatalogue {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
                     it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
-                    it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROW_GUIDE_ROW)
+                    it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -662,6 +681,7 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
+        put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW.defaultText)
         put(ROW_GUIDE, ROW_GUIDE_ROW.defaultText)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
@@ -689,6 +709,7 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
+        put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
         put(ROW_GUIDE, ROW_GUIDE_ROW)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW)
     }
@@ -705,6 +726,7 @@ object AndroidCatalogue {
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
+        ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
         MUSIC_YOUTUBE to Glyph("smart_display", 0xFF6961, 0xD63A31),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),

@@ -31,4 +31,16 @@ object RowStack {
     /** The first of the [size] names the row guide shows of [count], the focused one ([at]) in the middle where it can be. */
     fun guideStart(count: Int, at: Int, size: Int = GUIDE_ROWS): Int =
         if (count <= size) 0 else (at - size / 2).coerceIn(0, count - size)
+
+    /** Rows only: the focused card's words on its row's heading line, its name, year, length and rating ("Dune  ·  2021  ·  2h 35m  ·  ★ 7.8"). */
+    fun facts(t: com.prismtv.core.browse.Title): String {
+        val length = when {
+            t.runtime >= 60 -> "${t.runtime / 60}h" + if (t.runtime % 60 > 0) " ${t.runtime % 60}m" else ""
+            t.runtime > 0 -> "${t.runtime}m"
+            else -> ""
+        }
+        val name = if (t.kind == com.prismtv.core.browse.Kind.EPISODE && t.showTitle.isNotEmpty()) t.showTitle else t.title
+        val rating = if (t.rating > 0) "★ " + String.format(java.util.Locale.ROOT, "%.1f", t.rating) else ""
+        return listOf(name, t.year?.toString().orEmpty(), length, rating).filter { it.isNotEmpty() }.joinToString("  ·  ")
+    }
 }

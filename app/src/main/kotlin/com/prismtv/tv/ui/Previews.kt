@@ -256,24 +256,35 @@ fun MenuPreview(picture: Int = PREVIEW_PICTURE) {
 /**
  * Home layout's preview (Trung, 23 Dec 2026: "make the setting like a preview similar to the appearance sub menus"):
  * Spotlight, the hub bar, the title with Play and More Info, one row peeking at the foot; More rows, the bar stepped
- * away, the title at the top and rows of cards under it, the first card lit. Made-up cards over the test picture.
+ * away, the title at the top and rows of cards under it, the first card lit; Rows only, the bar kept and three rows
+ * under it over the picture blurred and darkened, the lit card's name and facts by its row's name. Made-up cards
+ * over the test picture.
  */
 @Composable
-fun HomeLayoutPreview(more: Boolean, picture: Int = PREVIEW_PICTURE) {
+fun HomeLayoutPreview(layout: String, picture: Int = PREVIEW_PICTURE) {
     val env = LocalEnv.current
     val look = LocalLook.current
     val b = rememberBackdrop(look.blurLevel)
+    val more = layout == com.prismtv.core.settings.AndroidCatalogue.HOME_MORE_ROWS
+    val only = layout == com.prismtv.core.settings.AndroidCatalogue.HOME_ROWS_ONLY
+    val shown = env.backdrops.getOrNull(picture)
+    val blurred = androidx.compose.runtime.remember(shown, only) { if (only) shown?.let { blurredSmall(it) } else null }
     Box(Modifier.fillMaxSize()) {
-        PicturePage(b, env.backdrops.getOrNull(picture), moving = false, over = null)
+        PicturePage(b, if (only) blurred else shown, moving = false, shades = null, over = null)
         CompositionLocalProvider(LocalBackdrop provides b) {
             Canvas(Modifier.fillMaxSize()) {
-                // the foot's shade, as Home's under its rows
+                // the foot's shade, as Home's under its rows; Rows only darkens it all
+                if (only) drawRect(Color.Black.copy(alpha = 0.5f))
                 drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = if (more) 0.6f else 0.45f)), startY = size.height * 0.25f))
                 val w = 96.dp.toPx()
                 val h = 54.dp.toPx()
                 val gap = 10.dp.toPx()
-                val tops = if (more) listOf(96.dp.toPx(), 176.dp.toPx()) else listOf(196.dp.toPx())
-                tops.forEachIndexed { r, top -> miniCards(top, w, h, gap, lit = more && r == 0, shift = r * 3) }
+                val tops = when {
+                    only -> listOf(70.dp.toPx(), 144.dp.toPx(), 218.dp.toPx())
+                    more -> listOf(96.dp.toPx(), 176.dp.toPx())
+                    else -> listOf(196.dp.toPx())
+                }
+                tops.forEachIndexed { r, top -> miniCards(top, w, h, gap, lit = (more || only) && r == 0, shift = r * 3) }
             }
             if (!more) {
                 Row(
@@ -285,7 +296,7 @@ fun HomeLayoutPreview(more: Boolean, picture: Int = PREVIEW_PICTURE) {
                     listOf("Watch Now", "Movies", "TV Shows", "Discover", "Music").forEachIndexed { i, t -> MiniTab(t, focused = i == 0) }
                 }
             }
-            Column(Modifier.align(Alignment.TopStart).padding(start = 26.dp, top = if (more) 14.dp else 72.dp)) {
+            if (!only) Column(Modifier.align(Alignment.TopStart).padding(start = 26.dp, top = if (more) 14.dp else 72.dp)) {
                 PText("Northern Lights", if (more) 20.sp else 24.sp, FontWeight.Bold, Color.White, shadow = true)
                 Spacer(Modifier.height(3.dp))
                 PText("Documentary  ·  2026  ·  52 min", 10.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), shadow = true)
@@ -300,9 +311,19 @@ fun HomeLayoutPreview(more: Boolean, picture: Int = PREVIEW_PICTURE) {
                     }
                 }
             }
-            val heads = if (more) listOf("Up Next" to 80.dp, "Trending" to 160.dp) else listOf("Up Next" to 180.dp)
+            val heads = when {
+                only -> listOf("Up Next" to 54.dp, "Trending" to 128.dp, "New Releases" to 202.dp)
+                more -> listOf("Up Next" to 80.dp, "Trending" to 160.dp)
+                else -> listOf("Up Next" to 180.dp)
+            }
             for ((name, y) in heads) {
                 PText(name, 10.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f), Modifier.padding(start = 26.dp, top = y), shadow = true)
+            }
+            if (only) {
+                PText(
+                    "Northern Lights  ·  2026  ·  52m  ·  ★ 8.1", 9.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f),
+                    Modifier.align(Alignment.TopEnd).padding(end = 26.dp, top = 55.dp), shadow = true,
+                )
             }
         }
     }
