@@ -120,6 +120,9 @@ private const val DTS_HD_MOST = 256 * 1024
 /** The file that says what is playing while it plays (kinds and decoders only). */
 private const val PLAYING_NOW = "playing-now.txt"
 
+/** The last steps of [PlaybackTrail] said in the log after a restart mid-video. */
+private const val TRAIL_SAID = 30
+
 /** Sound sent as it is whose clock stands this long while the player is ready didn't start ([ExoEngine.watchSound]). */
 private const val SOUND_STUCK_MS = 5_000L
 
@@ -247,8 +250,15 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     init {
         // libass finds the box's fonts with fontconfig, which keeps what it found in the app's cache (not each time)
         runCatching { android.system.Os.setenv("XDG_CACHE_HOME", context.cacheDir.path, true) }
+        PlaybackTrail.use(context)
         sayLastStart()
     }
+
+    /** A playback step in [PlaybackTrail] (formats, states and times only). */
+    private fun trail(text: String) = PlaybackTrail.note(text)
+
+    /** When [trail] last noted the sound running dry (elapsed ms): once a second at most. */
+    private var dryNotedAt = 0L
 
     /**
      * What the video playing was, kept on the box while it plays ([PLAYING_NOW]): the AM9 Pro restarted whole while a
@@ -277,6 +287,8 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         val bootAt = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
         val restarted = kotlin.math.abs(bootAt - then) > 60_000L
         Log.i("PrismTV", (if (restarted) "the box restarted while a video played: " else "Prism TV stopped while a video played: ") + kept.getOrNull(1).orEmpty())
+        PlaybackTrail.sayLast(TRAIL_SAID)
+        trail(if (restarted) "Prism TV started after the box restarted mid-video" else "Prism TV started after it stopped mid-video")
     }
 
     private var player: ExoPlayer = make(current)
@@ -320,6 +332,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             .build()
         val held = asIsHeld(s)
         if (held) Log.i("PrismTV", "Amlogic box without tunnelled playback: Dolby and DTS sound decoded by the box (sent as they are, they restarted the AM9 Pro)")
+        trail("player made: sound guard ${if (held) "holding (Dolby and DTS decoded)" else "off"}, as is ${if (s.passthrough) s.surround.joinToString("+") { it.name } else "none"}, decoded after trouble ${soundStuck.ifEmpty { setOf("none") }.joinToString("+")}, Dolby from surround ${if (held) "off" else s.convert.name}, Amlogic $AMLOGIC")
         val renderers = Renderers(
             context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, now = { current }, converted = { converted = it },
             soundTold = { soundConverted = it }, toneMapping = { toneMapped = it }, dolbyOnly = { dolbyOnly },
@@ -670,6 +683,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private fun listen(p: ExoPlayer) {
         p.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                trail("video in: ${format.sampleMimeType} ${format.codecs ?: ""} ${format.width}x${format.height} ${format.frameRate} fps, transfer ${format.colorInfo?.colorTransfer ?: "?"}")
                 videoFormat = format
                 tellShape(format)
                 // HDR to SDR's path reports no video size: the film's shape from its format until a size comes
@@ -681,6 +695,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             }
 
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                trail("video decoder: $decoderName ($initializationDurationMs ms)")
                 decoder = decoderName
                 tellDolbyVision()
                 checkDolbyVision()
@@ -688,11 +703,37 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             }
 
             override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                trail("sound decoder: $decoderName")
                 audioDecoder = decoderName
             }
 
             override fun onAudioInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                trail("sound in: ${format.sampleMimeType} ${format.channelCount} ch ${format.sampleRate} Hz")
                 soundIn = format.sampleMimeType
+            }
+
+            override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                val c = audioTrackConfig
+                trail("sound output opened: encoding ${c.encoding}, ${c.sampleRate} Hz, channel mask ${c.channelConfig}, ${c.bufferSize} bytes, tunnelled ${c.tunneling}")
+            }
+
+            override fun onAudioTrackReleased(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                trail("sound output closed: encoding ${audioTrackConfig.encoding}")
+            }
+
+            override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - dryNotedAt < 1_000L) return
+                dryNotedAt = now
+                trail("sound ran dry: buffer $bufferSizeMs ms, last fed $elapsedSinceLastFeedMs ms ago")
+            }
+
+            override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
+                trail("sound output error: ${audioSinkError.javaClass.simpleName}")
+            }
+
+            override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                trail("first frame shown")
             }
 
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
@@ -701,10 +742,17 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         })
         p.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                trail(if (isPlaying) "playing" else "not playing (asked to play ${player.playWhenReady}, held back ${player.playbackSuppressionReason})")
                 if (isPlaying) keepPlayingNow()
                 tell()
             }
             override fun onPlaybackStateChanged(playbackState: Int) {
+                trail("state " + when (playbackState) {
+                    Player.STATE_IDLE -> "idle"
+                    Player.STATE_BUFFERING -> "buffering"
+                    Player.STATE_READY -> "ready"
+                    else -> "ended"
+                })
                 if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) forgetPlayingNow()
                 tell()
             }
@@ -724,6 +772,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
                 frame?.setAspectRatio(aspect)
             }
             override fun onPlayerError(error: PlaybackException) {
+                trail("error: ${error.errorCodeName}")
                 if (soundOutFailed(error)) return
                 val unreachable = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
@@ -831,6 +880,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private fun playAgain() {
         val item = player.currentMediaItem ?: return
         val at = player.currentPosition
+        trail("player made again at ${at / 1000} s")
         madeWith = emptyList()
         setup(current)
         decoder = ""
@@ -1187,6 +1237,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     }
 
     override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+        trail("open at ${startMs / 1000} s (tunnelled asked ${current.tunnelling && !tunnelStuck}, sound guard ${current.soundGuard})")
         asleep = false
         videoFormat = null
         decoder = ""
@@ -1228,12 +1279,14 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     }
 
     override fun play() {
+        trail("play asked")
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
         freshSoundAfterPause()
         player.play()
     }
 
     override fun pause() {
+        trail("pause asked")
         pausedAt = android.os.SystemClock.elapsedRealtime()
         player.pause()
     }
@@ -1257,12 +1310,17 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         val mime = soundAsIs(player) ?: soundConverted.takeIf { it.isNotEmpty() }?.let { "Dolby made from surround sound" } ?: return
         if (current.tunnelling && !tunnelStuck) return
         Log.i("PrismTV", "going on after a pause with $mime sent as it is on an Amlogic box: a new sound output, not the paused one resumed")
+        trail("new sound output after the pause ($mime)")
         player.seekTo(player.currentPosition)
     }
 
-    override fun seekTo(ms: Long) = player.seekTo(ms.coerceAtLeast(0))
+    override fun seekTo(ms: Long) {
+        trail("seek asked to ${ms.coerceAtLeast(0) / 1000} s")
+        player.seekTo(ms.coerceAtLeast(0))
+    }
 
     override fun stop() {
+        trail("stop")
         asleep = false
         copyHandler.removeCallbacks(tunnelWatch)
         forgetPlayingNow()
@@ -1323,6 +1381,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     }
 
     override fun release() {
+        trail("player released")
         copyHandler.removeCallbacks(tunnelWatch)
         forgetPlayingNow()
         player.release()

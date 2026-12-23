@@ -601,13 +601,17 @@ class MainActivity : ComponentActivity() {
          */
         override fun screenFor(shape: Engine.Shape?, rate: RateMatch, size: Boolean): Boolean {
             if (shape == null) {
-                if (modeChanged && rate != RateMatch.START) preferMode(0)
+                if (modeChanged && rate != RateMatch.START) {
+                    com.prismtv.player.PlaybackTrail.note("TV mode asked: back to its own")
+                    preferMode(0)
+                }
                 modeChanged = modeChanged && rate == RateMatch.START
                 return false
             }
             if (rate == RateMatch.OFF && !size) return false
             val d = runCatching { display }.getOrNull() ?: return false
             val m = BoxCapsReader.modeFor(d, shape, rate != RateMatch.OFF, size) ?: return false
+            com.prismtv.player.PlaybackTrail.note("TV mode asked: ${m.physicalWidth}x${m.physicalHeight} ${m.refreshRate} Hz (from ${d.mode.physicalWidth}x${d.mode.physicalHeight} ${d.mode.refreshRate} Hz)")
             preferMode(m.modeId)
             modeChanged = true
             return true
