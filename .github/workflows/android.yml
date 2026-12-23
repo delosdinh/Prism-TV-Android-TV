@@ -18,8 +18,9 @@ jobs:
   build:
     name: Build APKs and Play bundle
     runs-on: ubuntu-latest
-    # the second player's libraries take about 12 minutes to build when they aren't in the cache
-    timeout-minutes: 75
+    # the second player's libraries take about 12 minutes to build when they aren't in the cache; main's first build
+    # in a while has none of the branches' caches (GitHub keeps them apart) and ran past 75 minutes (1.0.0, 23 Dec 2026)
+    timeout-minutes: 120
     permissions:
       contents: write   # only to save the build log to the ci-results branch when a build fails
     outputs:
