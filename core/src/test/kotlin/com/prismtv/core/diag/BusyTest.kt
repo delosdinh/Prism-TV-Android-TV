@@ -29,6 +29,28 @@ class BusyTest {
     }
 
     @Test
+    fun aJobThatMadeALotSaysSoSlowOrNot() {
+        val mb = 1024L * 1024
+        assertNull(Busy.line("home: load a hub", 900, 10 * mb))
+        assertNull(Busy.line("home: load a hub", 900, -1))
+        assertEquals("Busy: history: refresh took 0.9 s, 120 MB made meanwhile", Busy.line("history: refresh", 900, 120 * mb))
+        assertEquals("Busy: history: refresh took 4.7 s", Busy.line("history: refresh", 4_700, -1))
+        assertEquals("Busy: history: refresh took 4.7 s, 260 MB made meanwhile", Busy.line("history: refresh", 4_700, 260 * mb))
+        var made = 0L
+        val lines = ArrayList<String>()
+        Busy.allocated = { made }
+        Busy.log = { lines += it }
+        try {
+            Busy.run("history: nuvio playback") { made += 200 * mb }
+            assertEquals(1, lines.size)
+            assertTrue(lines[0], lines[0].startsWith("Busy: history: nuvio playback took 0.") && lines[0].endsWith(" s, 200 MB made meanwhile"))
+        } finally {
+            Busy.allocated = { -1L }
+            Busy.log = {}
+        }
+    }
+
+    @Test
     fun memoryWatchSpeaksOnAJumpOrAHighHeapOnlyNowAndThen() {
         var now = 0L
         val w = MemoryWatch { now }

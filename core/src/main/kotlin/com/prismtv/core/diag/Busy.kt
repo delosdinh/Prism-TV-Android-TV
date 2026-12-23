@@ -13,15 +13,23 @@ object Busy {
     /** Where the lines go (the app sets the box's log; nowhere in tests). */
     @Volatile var log: (String) -> Unit = {}
 
+    /**
+     * Bytes the whole app has made so far (Android: ART's "art.gc.bytes-allocated"), or -1 where unknown. A job that
+     * made [BIG_BYTES] or more while it ran says so, slow or not (the start-up jump of 23 Dec 2026, 95 to 371 MB on
+     * the AM9 Pro, had three jobs running and no way to tell which made it). Jobs running alongside count too.
+     */
+    @Volatile var allocated: () -> Long = { -1L }
+
     private val running = ConcurrentHashMap<String, AtomicInteger>()
 
     /** Runs [job] under [label]. */
     inline fun <T> run(label: String, job: () -> T): T {
         val started = enter(label)
+        val made = allocated()
         try {
             return job()
         } finally {
-            leave(label, started)
+            leave(label, started, made)
         }
     }
 
@@ -31,11 +39,19 @@ object Busy {
         return System.nanoTime()
     }
 
-    /** (for [run]) */
-    fun leave(label: String, started: Long) {
+    /** (for [run]) [made]: [allocated] when it started. */
+    fun leave(label: String, started: Long, made: Long = -1L) {
         running[label]?.let { if (it.decrementAndGet() <= 0) running.remove(label, it) }
         val ms = (System.nanoTime() - started) / 1_000_000
-        if (ms >= SLOW_MS) log("Busy: $label took ${"%.1f".format(ms / 1000.0)} s")
+        line(label, ms, if (made < 0) -1L else allocated().let { if (it < 0) -1L else it - made })?.let(log)
+    }
+
+    /** The line for a job that took [ms] and made [bytes] (-1: unknown), or null when it was neither slow nor big. */
+    fun line(label: String, ms: Long, bytes: Long): String? {
+        val big = bytes >= BIG_BYTES
+        if (ms < SLOW_MS && !big) return null
+        val made = if (big) ", ${bytes / (1024 * 1024)} MB made meanwhile" else ""
+        return "Busy: $label took ${"%.1f".format(ms / 1000.0)} s$made"
     }
 
     /** What runs now, "x2" where more than one of a kind; "nothing" when idle. */
@@ -43,6 +59,7 @@ object Busy {
         .sorted().joinToString(", ").ifEmpty { "nothing" }
 
     const val SLOW_MS = 1_500L
+    const val BIG_BYTES = 48L * 1024 * 1024
 }
 
 /**

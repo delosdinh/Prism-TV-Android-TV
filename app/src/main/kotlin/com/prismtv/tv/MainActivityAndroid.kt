@@ -183,6 +183,10 @@ class MainActivity : ComponentActivity() {
         }
         // what was busy when the app's memory jumped (Trung's "a bit laggy", 22 Dec 2026): a line in the log, no names
         com.prismtv.core.diag.Busy.log = { Log.i("PrismTV", it) }
+        // and how much each heavy job made while it ran (ART's running total, Android 6 and later)
+        com.prismtv.core.diag.Busy.allocated = {
+            runCatching { android.os.Debug.getRuntimeStat("art.gc.bytes-allocated")?.toLongOrNull() }.getOrNull() ?: -1L
+        }
         lifecycleScope.launch {
             val watch = com.prismtv.core.diag.MemoryWatch()
             val rt = Runtime.getRuntime()
