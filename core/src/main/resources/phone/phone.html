@@ -925,7 +925,7 @@ function drawNowPage() {
   $('#npage').innerHTML = `<div class="blur" style="background-image:url('${esc(n.art)}')"></div>
     <button class="np-grab" data-np="close" aria-label="Close"></button>
     <div class="np-art ${music ? 'sq' : ''}" style="background-image:url('${esc(n.art)}')"></div>
-    ${n.logo && !music ? logoOr(n, 'np-logo') : `<h2>${esc(n.title)}</h2>`}<p class="sub">${esc(n.subtitle)}</p>
+    ${n.logo && !music ? logoOr(n, 'np-logo') : `<h2>${esc(n.title)}</h2>`}<p class="sub">${n.phone ? 'On This Phone · ' : ''}${esc(n.subtitle)}</p>
     ${n.live ? '<span class="livepill">LIVE</span>' : ''}
     ${seek ? `<input type="range" min="0" max="${n.duration}" step="1000" value="${nowPos()}">
       <div class="times"><span data-t1></span><span data-t2></span></div>` : ''}
@@ -1174,14 +1174,20 @@ function musicItemSheet(m) {
 // -- music on this phone (Trung, 23 Dec 2026: "Music should also be able to played in the phone app too. Default
 // should be to the box"): a song held, an album's phone button or Now Playing's "On This Phone" plays here, with the
 // phone's lock screen controls. The box finds each song's link as the TV would, passing on any that need its keys.
-const PH = {on: false, list: [], at: 0, links: {}, audio: null, seq: 0, skips: 0};
+const PH = {on: false, list: [], at: 0, links: {}, audio: null, seq: 0, skips: 0, fails: 0};
 function phAudio() {
   if (PH.audio) return PH.audio;
   const a = document.createElement('audio');
   a.preload = 'auto'; a.setAttribute('playsinline', ''); a.style.display = 'none';
   document.body.appendChild(a);
   a.addEventListener('ended', () => phGo(PH.at + 1));
-  a.addEventListener('error', () => { if (!PH.on || !a.getAttribute('src')) return; toast('That song didn’t play on this phone; on to the next'); phGo(PH.at + 1, true); });
+  a.addEventListener('error', () => {
+    if (!PH.on || !a.getAttribute('src')) return;
+    // three in a row that won't play here: stop, rather than run down the whole list
+    if (++PH.fails >= 3) { phStop(); toast('These songs don’t play on this phone. Try Open in Another App from a song’s menu.'); return; }
+    toast('That song didn’t play on this phone; on to the next'); phGo(PH.at + 1, true);
+  });
+  a.addEventListener('playing', () => { PH.fails = 0; });
   ['play', 'pause', 'playing', 'waiting', 'loadedmetadata', 'seeked'].forEach(ev => a.addEventListener(ev, phShow));
   if ('mediaSession' in navigator) {
     const ms = navigator.mediaSession, on = (what, f) => { try { ms.setActionHandler(what, f); } catch (e) {} };
@@ -1208,7 +1214,7 @@ function phonePlay(list, at, shuffle, from) {
   phUnlock();
   list = list.slice(0, 500);
   if (shuffle) { list = list.slice(); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } at = 0; }
-  PH.list = list; PH.on = true; PH.skips = 0;
+  PH.list = list; PH.on = true; PH.skips = 0; PH.fails = 0;
   toast('Playing on this phone');
   phGo(at || 0, false, from);
 }
