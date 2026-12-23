@@ -87,11 +87,40 @@ private const val AGENT = "PrismTV-Android"
 private const val TUNNEL_CHECK_MS = 1_000L
 private const val TUNNEL_STUCK_MS = 4_000L
 
+/**
+ * Media3's sound buffer sizes, with DTS-HD sent as it is held to [DTS_HD_MOST]. Media3 sizes it for DTS-HD's highest
+ * rate whenever a file doesn't say its own (Matroska never does): 250 ms x 4 x 18 Mbit/s = 2,250,000 bytes, and
+ * Android starts a sound output only once its buffer is full. On the AM9 Pro (23 Dec 2026, his logs) that was 7 to 8 s
+ * of a film's DTS-HD, about 100 MB of a 109 Mbit/s file read first, with the picture held until the sound began:
+ * 2.4 s in Nuvio, 8.6 s in Prism TV, after which the box restarted.
+ */
+@OptIn(markerClass = [UnstableApi::class])
+private object SoundBuffers : DefaultAudioSink.AudioTrackBufferSizeProvider {
+    override fun getBufferSizeInBytes(
+        minBufferSizeInBytes: Int,
+        encoding: Int,
+        outputMode: Int,
+        pcmFrameSize: Int,
+        sampleRate: Int,
+        bitrate: Int,
+        maxAudioTrackPlaybackSpeed: Double,
+    ): Int {
+        val size = DefaultAudioSink.AudioTrackBufferSizeProvider.DEFAULT.getBufferSizeInBytes(
+            minBufferSizeInBytes, encoding, outputMode, pcmFrameSize, sampleRate, bitrate, maxAudioTrackPlaybackSpeed,
+        )
+        if (outputMode != DefaultAudioSink.OUTPUT_MODE_PASSTHROUGH || (encoding != C.ENCODING_DTS_HD && encoding != C.ENCODING_DTS_UHD_P2)) return size
+        return size.coerceAtMost(DTS_HD_MOST).coerceAtLeast(minBufferSizeInBytes)
+    }
+}
+
+/** DTS-HD's most sent ahead (bytes): about 0.9 s of a film's DTS-HD Master Audio 5.1, 0.2 s at its highest rate. */
+private const val DTS_HD_MOST = 256 * 1024
+
 /** The file that says what is playing while it plays (kinds and decoders only). */
 private const val PLAYING_NOW = "playing-now.txt"
 
-/** Sound sent as it is whose clock stands this long while playing didn't start ([ExoEngine.watchSound]). */
-private const val SOUND_STUCK_MS = 3_000L
+/** Sound sent as it is whose clock stands this long while the player is ready didn't start ([ExoEngine.watchSound]). */
+private const val SOUND_STUCK_MS = 5_000L
 
 /** The sound formats that can go out as they are (Dolby and DTS). */
 private val AS_IS_SOUND = setOf(
@@ -392,10 +421,12 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             addSoundDecoders(out, eventHandler, eventListener, audioSink)
         }
 
+        @Suppress("DEPRECATION") // the buffer sizes: Media3's sound output made with them, as before 1.11
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
             val b = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioTrackBufferSizeProvider(SoundBuffers)
             if (s.downmix) {
                 val mix = ChannelMixingAudioProcessor()
                 Downmix.counts.forEach { n -> mix.putChannelMixingMatrix(ChannelMixingMatrix(n, 2, Downmix.toStereo(n))) }
@@ -703,11 +734,11 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
 
     /**
      * Once a second while a video is open: sound sent as it is whose clock hasn't moved for [SOUND_STUCK_MS] of
-     * playing didn't start. Its format is decoded by the box for the rest of the run, and the video starts again from
-     * the same place, before the box's own sound output (which took the AM9 Pro down) gets to it. Time spent waiting
-     * on the network (buffering while loading) doesn't count, and doesn't start the count again either: the box's
-     * output restarting over and over, or the player going between ready and buffering, can't hide a clock that
-     * stands still.
+     * playing (the player ready, its buffer full enough) didn't start. A safety net: with [SoundBuffers] the sound
+     * starts within a second of the player being ready. Its format is decoded by the box for the rest of the run, and
+     * the video starts again from the same place. Time spent buffering doesn't count, and doesn't start the count
+     * again either: the box's output restarting over and over, or the player going between ready and buffering,
+     * can't hide a clock that stands still.
      */
     private fun watchSound() {
         val p = player
@@ -728,7 +759,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             silentFor = 0L
             return
         }
-        if (s == Player.STATE_READY || !p.isLoading) silentFor += since
+        if (s == Player.STATE_READY) silentFor += since
         if (silentFor < SOUND_STUCK_MS) return
         Log.i("PrismTV", "sound sent as it is did not start ($mime, still at ${at / 1000} s for ${silentFor / 1000} s of playing): the box decodes it instead")
         heardPosition = -1L
