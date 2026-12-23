@@ -310,8 +310,9 @@ object DvPlan {
 
     /**
      * Settings › Playback › Keep the mapping curves (Nuvio's "Preserve DV mapping"): profile 7 as 8.1 with the
-     * reshaping curves kept as made also for a full enhancement layer (libdovi's mode 5); off, as Kodi and dovi_tool's
-     * mode 2, a full enhancement layer's curves are set to do nothing. Minimal enhancement layers are the same either way.
+     * reshaping curves kept as made also for a full enhancement layer (libdovi's mode 5; on by default, Trung 21 Dec
+     * 2026); off, as Kodi and dovi_tool's mode 2, a full enhancement layer's curves are set to do nothing. Minimal
+     * enhancement layers are the same either way.
      */
     const val KEEP_MAPPING = "dv_keep_mapping"
 
@@ -339,7 +340,7 @@ object DvPlan {
     fun hdr10pToDv(mode: DvMode, caps: BoxCaps, allowed: Boolean): Boolean =
         allowed && mode == DvMode.AUTO && caps.hdr10pAsDv && route(mode, caps) == DvRoute.DOLBY_FIRST
 
-    /** Settings › Playback › Dolby Vision as HDR10+ (on by default; shown only on a TV with HDR10+ and no Dolby Vision). */
+    /** Settings › Playback › Dolby Vision as HDR10+ (off until tried on a box; shown only on a TV with HDR10+ and no Dolby Vision). */
     const val DV_TO_HDR10P = "dv_to_hdr10p"
 
     /**
@@ -559,10 +560,10 @@ data class PlayerSetup(
                 dvMode = DvMode.of(values(DvMode.ID)),
                 dvCaps = BoxCaps(dvProfiles = caps.dvProfiles, tvHdr = caps.tvHdr),
                 convert7 = DvPlan.convert7(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_7) != "false"),
-                hdr10pToDv = DvPlan.hdr10pToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10P_TO_DV) != "false"),
+                hdr10pToDv = DvPlan.hdr10pToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10P_TO_DV) == "true"),
                 keepMapping = values(DvPlan.KEEP_MAPPING) == "true",
                 convert5 = DvPlan.convert5(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_5) == "true"),
-                dvToHdr10p = DvPlan.dvToHdr10p(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.DV_TO_HDR10P) != "false"),
+                dvToHdr10p = DvPlan.dvToHdr10p(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.DV_TO_HDR10P) == "true"),
                 stripHdr10p = caps.dovi && values(DvPlan.STRIP_HDR10P) == "true",
                 trueBlack = values(TRUE_BLACK) == "true",
                 toneMap = ToneMap.of(values(ToneMap.ID)).wanted(caps),

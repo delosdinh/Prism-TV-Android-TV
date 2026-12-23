@@ -198,8 +198,36 @@ interface Platform : ControlCentreModel.Asks {
     /** The box's address on its home network (Wi-Fi or Ethernet), for the phone app; null when it has none. */
     fun homeAddress(): java.net.InetAddress? = null
 
+    /**
+     * The box's volume from the phone's remote (Prism TV on the phone): 1 up, -1 down, 0 mute or unmute, as the remote's
+     * own volume keys (a box that passes its volume to the TV or the amplifier over HDMI-CEC does so here too). False
+     * where it can't.
+     */
+    fun volume(step: Int): Boolean = false
+
     /** Where your own font files are kept (the app's own folder on the box); null where there is none (tests). */
     val fontsDir: java.io.File? get() = null
+
+    /** Where Watch here keeps a film's pieces while the phone plays it (the app's cache folder); null keeps them in memory. */
+    val watchDir: java.io.File? get() = null
+
+    /**
+     * Keeps Prism TV running behind other apps and the screensaver while the phone app is on (a foreground service, so
+     * Android doesn't close it to free memory and the phone's link keeps answering). Started while Prism TV is shown.
+     */
+    fun phoneBehind(on: Boolean) = Unit
+
+    /**
+     * Brings Prism TV forward for the phone (its screensaver ended): through Prism TV Launcher where it can (Android
+     * lets an app behind others open a screen only that way), else by asking Android. False when neither could.
+     */
+    fun comeForward(): Boolean = false
+
+    /** Prism TV Launcher is installed with the link that brings Prism TV forward. */
+    val launcherLink: Boolean get() = false
+
+    /** Storage free where the disk cache lives (MB), null when unknown. */
+    fun freeStorageMb(): Long? = null
 
     /**
      * Draw in [drawWith] from now on (OwnFonts.INTER, SYSTEM or OWN: the files in [fontsDir]); [stamp] changes when
@@ -935,7 +963,7 @@ class AppGraph(
         val b = browse ?: return emptyList()
         if (tmdbKey().let { it.apiKey.isEmpty() && it.token.isEmpty() }) return emptyList()
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.prismtv.core.sync.Upcoming(watchData, b, watchlist = { runCatching { writes.readWatchlist() }.getOrNull() ?: watchlistKeys }).gather()
+            com.prismtv.core.diag.Busy.run("upcoming") { com.prismtv.core.sync.Upcoming(watchData, b, watchlist = { runCatching { writes.readWatchlist() }.getOrNull() ?: watchlistKeys }).gather() }
         }
     }
 
@@ -1218,7 +1246,7 @@ class AppGraph(
     private suspend fun viewingStats(): com.prismtv.core.sync.ViewingStats? {
         if (sampleStats) return com.prismtv.core.sync.SampleStats.stats()
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.prismtv.core.sync.Stats.compute(watchData.watched(), watchData.source.orEmpty(), details = { kind, ids -> statsDetails(kind, ids) })
+            com.prismtv.core.diag.Busy.run("stats") { com.prismtv.core.sync.Stats.compute(watchData.watched(), watchData.source.orEmpty(), details = { kind, ids -> statsDetails(kind, ids) }) }
         }
     }
 
@@ -1301,10 +1329,20 @@ class AppGraph(
     var shown = false
         private set
 
+    /** Prism TV has been on the screen in this run (the phone app stays on behind it only after that). */
+    private var everShown = false
+
     fun shown(on: Boolean) {
         shown = on
+        if (on) everShown = true
         phoneHost.follow(on, recheck = true)
+        // (the service can start only while Prism TV is on the screen; it stops when the phone app or the setting is off)
+        if (on || !phoneBehindWanted) platform.phoneBehind(phoneBehindWanted)
     }
+
+    /** Settings › Accounts › Phone app with "Keep it on behind other apps" (on by default; his 23 Dec 2026 ask). */
+    private val phoneBehindWanted: Boolean
+        get() = store.bool(com.prismtv.tv.phone.PhoneHost.SETTING) && store.bool(com.prismtv.tv.phone.PhoneHost.BEHIND)
 
     /** A language chosen on the phone for one play (the title it was chosen for, its code). */
     private var audioOnce: Pair<PlayItem, String>? = null
@@ -1316,6 +1354,45 @@ class AppGraph(
         override val accountsData get() = this@AppGraph.accountsData
 
         override fun feed(): Feed = this@AppGraph.feed()
+
+        override fun homeFeed(hub: String) = home.keptFeed(hub)
+
+        override val watchHere: com.prismtv.core.watch.WatchHere get() = this@AppGraph.watchHere
+
+        // (before Prism TV has been on the screen there is nothing to bring forward)
+        override val shown: Boolean get() = this@AppGraph.shown || !everShown
+
+        override suspend fun toFront(): Boolean {
+            if (shown) return true
+            if (!kotlinx.coroutines.withContext(platform.main) { platform.comeForward() }) return false
+            // Prism TV's onStart says it is on the screen
+            repeat(60) {
+                kotlinx.coroutines.delay(100)
+                if (shown) return true
+            }
+            return shown
+        }
+
+        override fun watchPlace(p: com.prismtv.core.play.Playing): Pair<Long, Double> {
+            val ms = progress.resumeAt(p)
+            if (ms > 0) return ms to 0.0
+            val ref = p.ref ?: return 0L to 0.0
+            val pct = runCatching { watchData.playback() }.getOrDefault(emptyList()).firstOrNull { it.ref == ref }?.percent ?: 0.0
+            return 0L to if (pct >= 2 && pct < 92) pct else 0.0
+        }
+
+        override fun watchLanguages(): List<String> =
+            listOf(store["lang_main"].ifEmpty { "en" }, store["lang_second"]).filter { it.isNotEmpty() && it != "none" }
+
+        override suspend fun watchSubtitles(p: PlayItem): List<Triple<String, String, String>> =
+            addonSubtitles(p).mapNotNull { s -> s.text?.let { Triple(s.language, s.label, it) } }
+
+        override fun watchProgress(p: com.prismtv.core.play.Playing, what: String, atMs: Long, ofMs: Long) {
+            if (ofMs <= 0) return
+            // as the TV's player: the place kept on the box (past 92 % it counts as watched), the accounts told
+            progress.keepPlace(p, atMs, ofMs)
+            if (what != "tick") progress.scrobble(p, what, atMs * 100.0 / ofMs, atMs / 1000.0 to ofMs / 1000.0)
+        }
 
         override fun watched() = watchData.watched()
 
@@ -1403,6 +1480,87 @@ class AppGraph(
             accounts.refresh()
             this@AppGraph.settingsChanged()
         }
+
+        override fun key(name: String) {
+            when (name) {
+                // Prism TV's own Home: not while a film fills the screen (Back, then Stop, ends it there)
+                "home" -> if (screen != Screen.PLAYER) {
+                    closeForPhone()
+                    goHome()
+                }
+                "hold" -> if (!(canHold() && onHold())) onKey(Nav.OK)
+                else -> PHONE_KEYS[name]?.let { onKey(it) }
+            }
+        }
+
+        override fun volume(step: Int) = platform.volume(step.coerceIn(-1, 1))
+
+        override fun now(): com.prismtv.core.phone.PhoneNow {
+            val at = screen.name.lowercase()
+            val p = player
+            val v = p.item
+            if (v != null && !v.trailer) {
+                val n = p.nextUp
+                return com.prismtv.core.phone.PhoneNow(
+                    "video", v.heading, v.line.replace("  ·  ", " · "),
+                    art = v.still.ifEmpty { v.title.fanart }.ifEmpty { v.title.landscape }.ifEmpty { v.title.poster },
+                    logo = v.title.logo, positionMs = p.positionMs, durationMs = p.durationMs, playing = p.playing,
+                    buffering = p.buffering || !p.running, live = p.playingLive,
+                    next = n?.let { "S${it.season} E${it.episode}" + if (it.episodeName.isNotEmpty()) " · ${it.episodeName}" else "" }.orEmpty(),
+                    screen = at,
+                )
+            }
+            val m = music.player
+            val song = m.now
+            if (song != null) {
+                return com.prismtv.core.phone.PhoneNow(
+                    "music", song.title, song.artist, art = song.art, positionMs = m.positionMs, durationMs = m.durationMs,
+                    playing = m.playing, buffering = m.loading, next = m.queue.peekNext()?.title.orEmpty(), screen = at,
+                )
+            }
+            return com.prismtv.core.phone.PhoneNow(screen = at)
+        }
+
+        override fun control(what: String, seconds: Double) {
+            val p = player
+            if (p.item != null && p.running) {
+                when (what) {
+                    "toggle" -> p.togglePlay()
+                    "back" -> p.nudge(back = true)
+                    "forward" -> p.nudge(back = false)
+                    "seek" -> p.seekFromPhone(seconds)
+                    "stop" -> p.stopAndClose(keepPlace = true)
+                    "next" -> p.nextFromPhone()
+                }
+                return
+            }
+            val m = music.player
+            if (m.now == null) return
+            when (what) {
+                "toggle" -> m.toggle()
+                "back" -> m.seekBy(-10)
+                "forward" -> m.seekBy(10)
+                "seek" -> m.seekBy((seconds - m.positionMs / 1000.0).toInt())
+                "stop" -> m.stop()
+                "next" -> m.next()
+                "previous" -> m.previous()
+            }
+        }
+
+        override val music: com.prismtv.tv.music.MusicPages get() = this@AppGraph.music
+
+        override fun videoPlaying(): Boolean = player.item != null && player.running
+
+        override fun target(kind: Kind, tmdb: Int): com.prismtv.core.sync.PlayTarget? {
+            val rows = watchRows ?: return null
+            if (tmdb <= 0) return null
+            return if (kind == Kind.MOVIE) rows.movieTarget(tmdb) else rows.showTarget(tmdb)
+        }
+    }
+
+    /** Watch here (Prism TV on the phone, stage 3): films from the sources played on the phone. */
+    internal val watchHere: com.prismtv.core.watch.WatchHere by lazy {
+        com.prismtv.core.watch.WatchHere(platform.watchDir, clockMs, log = { platform.logLine(it) })
     }
 
     internal val phoneApi: com.prismtv.tv.phone.PhoneApi = com.prismtv.tv.phone.PhoneApi(phoneTv, platform.main, clockMs)
@@ -1411,6 +1569,8 @@ class AppGraph(
         store,
         homeAddress = { platform.homeAddress() },
         api = phoneApi,
+        watch = { path, range -> watchHere.answer(path, range) },
+        keepRunning = { watchHere.watching || (everShown && phoneBehindWanted) },
         changed = {
             background {
                 // the code page first: whoever waits on the switch finds the page with the address on it
@@ -1464,7 +1624,11 @@ class AppGraph(
                 keyboard.open(com.prismtv.tv.keyboard.TextAsk(label, doneLabel = "Save", secret = field != "addon_links") { typed ->
                     val put = com.prismtv.core.settings.FirstRun.store(field, typed) { store[it] }
                     if (put.isNotEmpty()) {
-                        put.forEach { (k, v) -> store[k] = v }
+                        put.forEach { (k, v) ->
+                            val before = store[k]
+                            store[k] = v
+                            accountsData.keySaved(k, before, v)
+                        }
                         settingsChanged()
                     }
                 })
@@ -1781,6 +1945,8 @@ class AppGraph(
         sample = { sampleMusic },
         saver = { openMusicSaver() },
         trouble = { e -> e?.let(platform::noteTrouble) },
+        youtube = { key, name, over -> playSongOnYoutube(key, name, over) },
+        closeYoutube = { if (youtube.key != null) youtube.finish() },
     )
 
     /** Debug builds: a keyboard over Home asking for a name (the side keyboard, or the compact card with kb_card). */
@@ -1906,7 +2072,7 @@ class AppGraph(
 
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
     fun canHold(): Boolean = !startingUp && offer == null && !pop.isOpen && (keyboard.isSide ||
-        !keyboard.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) ||
+        !keyboard.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) || (screen == Screen.NOW_PLAYING && music.nowPlaying.canHold) ||
             (screen == Screen.SEARCH && search.sideMode && !search.inResults)))
 
     /**
@@ -1926,6 +2092,10 @@ class AppGraph(
         }
         if (screen == Screen.ALBUM && music.album.canHold) {
             music.album.hold()
+            return true
+        }
+        if (screen == Screen.NOW_PLAYING && music.nowPlaying.canHold) {
+            music.nowPlaying.hold()
             return true
         }
         if (screen == Screen.SEARCH && search.hold()) return true
@@ -2092,6 +2262,18 @@ class AppGraph(
         openApp = { platform.openYoutube(it) },
         close = { if (screen == Screen.YOUTUBE) screen = youtubeFrom },
     )
+
+    /**
+     * A song no music source has, in YouTube's own player (music's last resort): the music stays (its queue goes on
+     * when [over] is told), Back returns to the music page it came from.
+     */
+    private fun playSongOnYoutube(key: String, name: String, over: (com.prismtv.tv.trailer.YoutubeEnd) -> Unit): Boolean {
+        val from = screen
+        if (!youtube.open(key, name, over)) return false
+        if (from != Screen.YOUTUBE) youtubeFrom = from
+        screen = Screen.YOUTUBE
+        return true
+    }
 
     fun playYoutube(key: String, name: String) {
         if (screen != Screen.YOUTUBE) youtubeFrom = screen
@@ -2892,7 +3074,7 @@ class AppGraph(
         background {
             try {
                 val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    runCatching { Alerts.pick(rows.nextUp(Alerts.ASK, includeUpcoming = true), java.time.LocalDate.now()) }.getOrNull()
+                    runCatching { com.prismtv.core.diag.Busy.run("alerts") { Alerts.pick(rows.nextUp(Alerts.ASK, includeUpcoming = true), java.time.LocalDate.now()) } }.getOrNull()
                 }
                 if (alertsFor != source) return@background
                 if (found != null) {
@@ -3411,6 +3593,7 @@ class AppGraph(
         // Image quality: High asks TMDb for full-size backdrops (the add-on's big_images)
         tmdb?.bigImages = store["image_quality"] == "high"
         phoneHost.follow(shown)
+        if (shown || !phoneBehindWanted) platform.phoneBehind(phoneBehindWanted)
         val stamp = feedStamp()
         if (stamp != lastFeedStamp) {
             lastFeedStamp = stamp
@@ -3492,7 +3675,7 @@ class AppGraph(
             true
         }
         AndroidCatalogue.DISPLAY_CAPS -> {
-            show(platform.caps.summary())
+            capsCheck()
             true
         }
         "eclipse_links" -> {
@@ -3540,6 +3723,39 @@ class AppGraph(
      * Diagnostics (the add-on's): TMDb, each account that keeps what you watch, and the add-on links typed in (named
      * when they answer, by host when not), in a wide pop.
      */
+    /**
+     * This TV and box (Trung, 23 Dec 2026): what the box and TV can do, the network's speed, and the Playback
+     * settings that fit them: all taken at once, one at a time, or none.
+     */
+    fun capsCheck() {
+        show("Checking this TV, the box and the network…")
+        background {
+            val net = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.play.CapsCheck.measure() }.getOrNull() }
+            val free = runCatching { platform.freeStorageMb() }.getOrNull()
+            platform.logLine("caps check: ${platform.caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s")
+            showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+        }
+    }
+
+    private fun showCaps(r: com.prismtv.core.play.CapsCheck.Report, net: com.prismtv.core.play.CapsCheck.Net?, free: Long?) {
+        val s = r.suggestions
+        val note = (r.lines + if (s.isEmpty()) listOf("", "Your Playback settings already fit this TV, box and network.")
+            else listOf("", "SUGGESTED") + s.map { "${it.label}: ${it.nowTitle} → ${it.suggestedTitle}. ${it.why}" }).joinToString("\n")
+        fun use(list: List<com.prismtv.core.play.CapsCheck.Suggestion>) {
+            for (x in list) store[x.id] = x.suggested
+            settingsChanged()
+        }
+        val rows = if (s.isEmpty()) listOf(PopRow("Close") {}) else buildList {
+            add(PopRow(if (s.size == 1) "Use the suggestion" else "Use all ${s.size} suggestions") { use(s); show("Playback settings changed") })
+            if (s.size > 1) for (x in s) add(PopRow("Use: ${x.label}", note = x.suggestedTitle) {
+                use(listOf(x))
+                showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+            })
+            add(PopRow("Keep my settings") {})
+        }
+        pop.show(rows, heading = "This TV and box", note = note, wide = true)
+    }
+
     fun diagnostics() {
         show("Checking…")
         background {
@@ -3652,6 +3868,12 @@ class AppGraph(
     }
 
     private companion object {
+        /** The phone's remote buttons (Prism TV on the phone), as the remote's own keys. */
+        val PHONE_KEYS = mapOf(
+            "up" to Nav.UP, "down" to Nav.DOWN, "left" to Nav.LEFT, "right" to Nav.RIGHT, "ok" to Nav.OK, "back" to Nav.BACK,
+            "menu" to Nav.MENU, "playpause" to Nav.PLAY_PAUSE,
+        )
+
         /** The browse pages left in Spread out, by name (lower case), one a line. */
         const val SPREAD_PAGES = "browse_spread"
         const val AUTO_CHECK_MS = 6L * 60 * 60 * 1000

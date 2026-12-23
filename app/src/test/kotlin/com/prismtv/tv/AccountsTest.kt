@@ -113,6 +113,8 @@ class AccountsTest {
 
     @Test
     fun traktAsksForTheirOwnAppIdThenSignsInWithACodeAndBecomesTheMainSource() {
+        // a box whose main source was set to None (new installs read every account, combined)
+        store["sync_main"] = "none"
         model.open()
         keys(Nav.RIGHT, Nav.RIGHT)
         val trakt = AccountsModel.SERVICES[model.at]

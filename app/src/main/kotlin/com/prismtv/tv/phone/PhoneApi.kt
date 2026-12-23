@@ -38,6 +38,7 @@ import com.prismtv.tv.sources.PlayItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -54,6 +55,43 @@ interface PhoneTv {
     val accountsData: Accounts
 
     fun feed(): Feed
+
+    /** A hub's rows as the TV's Home has them loaded, or null (then the phone loads them itself). */
+    fun homeFeed(hub: String): com.prismtv.core.browse.HubFeed? = null
+
+    /** Prism TV is on the TV's screen (not behind another app or the screensaver). */
+    val shown: Boolean get() = true
+
+    /**
+     * Brings Prism TV forward (the screensaver ended) for something the phone does on the screen, and waits until it
+     * shows: false when it couldn't come forward.
+     */
+    suspend fun toFront(): Boolean = shown
+
+    /** Watch here: a source's film opened for the phone's own player; null where there is none (tests). */
+    val watchHere: com.prismtv.core.watch.WatchHere? get() = null
+
+    /**
+     * Where Watch here starts [p]: this box's own place in ms, else (0, an account's place in per cent, 2 to 92), else
+     * (0, 0). Blocking.
+     */
+    fun watchPlace(p: com.prismtv.core.play.Playing): Pair<Long, Double> = 0L to 0.0
+
+    /**
+     * Watch here's progress from the phone's player, as the TV's player reports its own: the place kept on the box (Play
+     * on the TV resumes there) and the accounts told on "start", "pause" and "stop" ("tick" keeps the place only).
+     * Blocking, network.
+     */
+    fun watchProgress(p: com.prismtv.core.play.Playing, what: String, atMs: Long, ofMs: Long) = Unit
+
+    /** The viewer's languages (ISO 639-1), best first (Settings › Language): Watch here's first sound. */
+    fun watchLanguages(): List<String> = emptyList()
+
+    /**
+     * Watch here's subtitles for [p]: the ones the TV's player would load from your subtitle add-ons, as (language,
+     * name, text). Empty when subtitles are off. Network.
+     */
+    suspend fun watchSubtitles(p: PlayItem): List<Triple<String, String, String>> = emptyList()
 
     /** The watch history as kept (no network): the show sheets' ticks. */
     fun watched(): Watched
@@ -98,11 +136,40 @@ interface PhoneTv {
     /** Rows from the collections and the person's add-ons, as Edit Home's Add a Row lists them (blocking, network). */
     fun rowChoices(): List<RowChoice> = emptyList()
 
+    // -- Prism TV on the phone (Trung, 21 Dec 2026: "a clone of the actual app")
+
+    /**
+     * A key from the phone's remote, on the main thread: "up", "down", "left", "right", "ok", "back", "menu",
+     * "playpause", "hold" (OK held: a card's menu) and "home" (Prism TV's Home). Only Prism TV's own screens take it.
+     */
+    fun key(name: String) = Unit
+
+    /** The box's volume from the phone: 1 up, -1 down, 0 mute or unmute. False where it can't. */
+    fun volume(step: Int): Boolean = false
+
+    /** What the TV plays now and what is on its screen (main thread). */
+    fun now(): com.prismtv.core.phone.PhoneNow = com.prismtv.core.phone.PhoneNow()
+
+    /**
+     * The phone's Now Playing buttons, on the main thread: "toggle", "back" and "forward" (10 s), "seek" (to [seconds]),
+     * "stop", "next" (the next episode, the next song) and "previous" (a song).
+     */
+    fun control(what: String, seconds: Double) = Unit
+
+    /** Where Play starts for a film or a show (Resume, the episode a show goes on with); blocking, network. */
+    fun target(kind: Kind, tmdb: Int): com.prismtv.core.sync.PlayTarget? = null
+
     /** Make Your Own's questions (genres, services, people, studios, a list's name): as the TV's builder asks them. */
     val rowFinder: com.prismtv.tv.edit.RowFinder get() = object : com.prismtv.tv.edit.RowFinder {}
 
     /** A made row's first titles, for the phone's preview (network; throws with words when a list needs a key). */
     suspend fun madeRow(q: com.prismtv.core.browse.RowQuery): List<Title> = emptyList()
+
+    /** The Music hub (its sources, library, player and pages), for the phone's Music tab; null where there is none. */
+    val music: com.prismtv.tv.music.MusicPages? get() = null
+
+    /** A film, an episode or a channel plays on the TV now (songs from the phone wait for it to end). */
+    fun videoPlaying(): Boolean = false
 }
 
 /**
@@ -146,16 +213,24 @@ class PhoneApi(
             "api/show" -> ok(show(r.q("tmdb").toIntOrNull() ?: 0))
             "api/season" -> ok(season(r.q("tmdb").toIntOrNull() ?: 0, r.q("season").toIntOrNull() ?: 1))
             "api/live" -> ok(live(r.q("group")))
+            "api/spotlight" -> ok(spotlight(r.q("hub")))
+            "api/title" -> ok(titlePage(r.q("kind"), r.q("tmdb").toIntOrNull() ?: 0))
+            "api/now" -> ok(onMain { tv.now() }.toJson())
             "api/status" -> ok(obj("services" to emptyList<Any>(), "checked" to ""))
             "api/builder" -> ok(builder(r.q("media")))
             "api/people" -> ok(found(r.q("q"), people = true))
             "api/studios" -> ok(found(r.q("q"), people = false))
             "api/fonts" -> ok(fonts())
-            else -> PhoneAnswer.NOT_FOUND
+            else -> if (r.route.startsWith("api/music/")) music.get(r.route.removePrefix("api/music/"), r)?.let(::ok) ?: PhoneAnswer.NOT_FOUND
+                else PhoneAnswer.NOT_FOUND
         }
         // a font file comes as it is, not as JSON
         if (r.route == "api/font") return ok(font(r.q("name"), r.body))
         val b = body(r)
+        // what changes the TV's screen brings Prism TV forward first (the phone app runs on behind the screensaver)
+        if ((r.route in SCREEN_ROUTES || (r.route == "api/control" && onMain { tv.now() }.kind.let { it != "music" && it != "none" })) && !tv.toFront()) {
+            return ok(obj("ok" to false, "error" to NOT_FORWARD, "why" to NOT_FORWARD))
+        }
         return when (r.route) {
             "api/type" -> ok(type(b))
             "api/rows" -> ok(edit(PhoneJson.rowsOp(layout(), b)))
@@ -164,7 +239,13 @@ class PhoneApi(
             "api/hub" -> ok(hubOn(b))
             "api/play" -> ok(play(b))
             "api/play_source" -> ok(playSource(b))
+            "api/watch" -> ok(watchHere(b))
+            "api/watch_progress" -> ok(watchProgress(b))
+            "api/watch_error" -> ok(watchError(b))
             "api/channel" -> ok(channel(b))
+            "api/remote" -> ok(remote(b))
+            "api/volume" -> ok(obj("ok" to onMain { tv.volume(b["step"].str.toIntOrNull() ?: 0) }))
+            "api/control" -> ok(control(b))
             "api/tvsetting" -> ok(tvSetting(b))
             "api/account" -> ok(account(b))
             "api/server" -> ok(server(b))
@@ -173,9 +254,13 @@ class PhoneApi(
             "api/check" -> ok(obj())
             "api/restore" -> ok(restore(b))
             "api/fonts_clear" -> ok(fontsClear())
-            else -> PhoneAnswer.NOT_FOUND
+            else -> if (r.route.startsWith("api/music/")) music.post(r.route.removePrefix("api/music/"), b)?.let(::ok) ?: PhoneAnswer.NOT_FOUND
+                else PhoneAnswer.NOT_FOUND
         }
     }
+
+    /** The Music tab's answers ([PhoneMusic]). */
+    private val music = PhoneMusic(tv, main)
 
     private fun page(): String = PhoneApi::class.java.getResourceAsStream("/phone/phone.html")?.use { it.readBytes().toString(Charsets.UTF_8) }
         ?: "<p>The phone app’s page is missing.</p>"
@@ -220,16 +305,68 @@ class PhoneApi(
         return hubs()
     }
 
-    /** Each hub's rows as last asked, for a couple of minutes: the phone asks for its rows one by one. */
-    private val rowsKept = ConcurrentHashMap<String, Pair<Long, List<com.prismtv.core.browse.FilledRow>>>()
+    /** Each hub's Spotlight and rows as last asked, for a couple of minutes: the phone asks for its rows one by one. */
+    private val rowsKept = ConcurrentHashMap<String, Pair<Long, com.prismtv.core.browse.HubFeed>>()
+
+    /** One ask of a hub at a time (Spotlight and the first rows come together as the page opens). */
+    private val hubGate = ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
+
+    private suspend fun hubFeed(hub: String): com.prismtv.core.browse.HubFeed {
+        val gate = hubGate.computeIfAbsent(hub) { kotlinx.coroutines.sync.Mutex() }
+        gate.lock()
+        try {
+            val now = clock()
+            rowsKept[hub]?.takeIf { now - it.first < ROWS_KEPT_MS }?.let { return it.second }
+            // the TV's own copy when Home has it: loading a hub again for the phone cost the Shield ~200 MB at once
+            // (22 Dec 2026, "Memory: ... on phone")
+            val feed = tv.homeFeed(hub)
+                ?: com.prismtv.core.diag.Busy.run("phone: load a hub") { runCatching { tv.feed().hub(hub) }.getOrDefault(com.prismtv.core.browse.HubFeed(emptyList(), emptyList())) }
+            rowsKept[hub] = now to feed
+            return feed
+        } finally {
+            gate.unlock()
+        }
+    }
 
     private suspend fun row(hub: String, index: Int): JsonObject {
         val spec = layout()[hub]?.getOrNull(index) ?: return obj("items" to emptyList<Any>())
-        val now = clock()
-        val rows = rowsKept[hub]?.takeIf { now - it.first < ROWS_KEPT_MS }?.second
-            ?: runCatching { tv.feed().hub(hub).rows }.getOrDefault(emptyList()).also { rowsKept[hub] = now to it }
-        val titles = rows.firstOrNull { it.spec.uid == spec.uid }?.titles.orEmpty()
+        val titles = hubFeed(hub).rows.firstOrNull { it.spec.uid == spec.uid }?.titles.orEmpty()
         return obj("title" to spec.title, "items" to titles.take(40).map(PhoneJson::card))
+    }
+
+    /** A hub's Spotlight, as the top of its page on the TV. */
+    private suspend fun spotlight(hub: String): JsonObject {
+        val spots = hubFeed(hub.ifEmpty { "watch" }).spotlight.filter { it.kind == Kind.MOVIE || it.kind == Kind.TV }
+        val withLogos = runCatching { tv.feed().logos(spots.take(8)) }.getOrDefault(spots.take(8))
+        return obj("items" to withLogos.map(com.prismtv.core.phone.PhonePages::spot))
+    }
+
+    /** A film's or a show's page on the phone (as the TV's title page). */
+    private suspend fun titlePage(kind: String, tmdb: Int): JsonObject {
+        val k = if (kind == "tv" || kind == "episode") Kind.TV else Kind.MOVIE
+        val d = details(k, tmdb) ?: return obj("error" to "Couldn’t load this title.")
+        val aim = withContext(Dispatchers.IO) { runCatching { tv.target(k, tmdb) }.getOrNull() }
+        val withLogo = if (d.logo.isEmpty()) runCatching { tv.feed().logos(listOf(d)).firstOrNull() }.getOrNull() ?: d else d
+        return com.prismtv.core.phone.PhonePages.title(withLogo, aim, if (k == Kind.TV) seen(tmdb) else emptySet())
+    }
+
+    // ------------------------------------------------------------------------------------- the remote
+
+    private suspend fun remote(b: JsonObject): JsonObject {
+        val key = b["key"].str
+        if (key !in REMOTE_KEYS) return obj("ok" to false)
+        onMain { tv.key(key) }
+        return obj("ok" to true)
+    }
+
+    private suspend fun control(b: JsonObject): JsonObject {
+        val what = b["do"].str
+        if (what !in CONTROLS) return obj("ok" to false)
+        val seconds = b["seconds"].str.toDoubleOrNull() ?: 0.0
+        return onMain {
+            tv.control(what, seconds)
+            tv.now().toJson()
+        }
     }
 
     // ------------------------------------------------------------------------------------ Make Your Own
@@ -284,8 +421,8 @@ class PhoneApi(
 
     private suspend fun person(id: Int): JsonObject {
         val p = runCatching { tv.feed().person(Title(Kind.PERSON, tmdb = id, title = "")) }.getOrNull()
-            ?: return obj("name" to "", "movies" to emptyList<Any>(), "shows" to emptyList<Any>())
-        return obj("name" to p.name, "movies" to p.movies.map(PhoneJson::card), "shows" to p.shows.map(PhoneJson::card))
+            ?: return obj("name" to "", "line" to "", "movies" to emptyList<Any>(), "shows" to emptyList<Any>())
+        return obj("name" to p.name, "line" to p.line, "movies" to p.movies.map(PhoneJson::card), "shows" to p.shows.map(PhoneJson::card))
     }
 
     private fun seen(tmdb: Int): Set<Pair<Int, Int>> = runCatching {
@@ -382,6 +519,93 @@ class PhoneApi(
         val p = picks ?: return obj("ok" to false)
         val at = b["id"].str.toIntOrNull()?.takeIf { it in p.list.indices } ?: return obj("ok" to false)
         onMain { tv.playSource(p.item, p.list, at, b["lang"].str) }
+        return obj("ok" to true)
+    }
+
+    /**
+     * Watch here: the source opened for the phone (stage 3). A file the phone plays as it is comes back as its own link;
+     * an MKV comes back as the box's playlist, which the box makes from the file as the phone plays it. The link goes to
+     * the phone sealed and is never logged.
+     */
+    private suspend fun watchHere(b: JsonObject): JsonObject {
+        val w = tv.watchHere ?: return obj("ok" to false, "error" to "Watch here isn’t on this box.")
+        val p = picks ?: return obj("ok" to false, "error" to "Open the sources again.")
+        val at = b["id"].str.toIntOrNull()?.takeIf { it in p.list.indices } ?: return obj("ok" to false, "error" to "Open the sources again.")
+        val s = p.list[at].stream
+        if (!s.url.startsWith("http://") && !s.url.startsWith("https://")) {
+            return obj("ok" to false, "error" to "This source isn’t a web link (a torrent with no debrid service), so the phone can’t play it. Try another.")
+        }
+        val d = p.item.title
+        // the subtitles are looked for while the file opens (the add-ons can take seconds; an HLS film's playlist must
+        // name them before the phone reads it)
+        // (for another app only: no subtitles, no place, no progress)
+        val forApp = b["app"].bool == true
+        val subsJob = scope.async {
+            if (forApp) emptyList()
+            else kotlinx.coroutines.withTimeoutOrNull(SUBS_WAIT_MS) { runCatching { tv.watchSubtitles(p.item) }.getOrDefault(emptyList()) }
+        }
+        val o = withContext(Dispatchers.IO) { w.open(s.url, s.headers, runCatching { tv.watchLanguages() }.getOrDefault(emptyList())) }
+        val film = (o as? com.prismtv.core.watch.WatchHere.Opened.Repackaged)?.path ?: ""
+        val subs = if (o is com.prismtv.core.watch.WatchHere.Opened.No) { subsJob.cancel(); emptyList() } else {
+            val found = subsJob.await().orEmpty()
+            withContext(Dispatchers.Default) {
+                w.subtitles(found.mapNotNull { (lang, name, text) ->
+                    com.prismtv.core.watch.Vtt.of(text, com.prismtv.core.play.AddonSubtitles.kind(text))?.let { Triple(lang, name, it) }
+                }, film)
+            }
+        }
+        // where it was stopped (this box's place, else an account's), and a mark the phone's progress comes back with
+        val tracked = !forApp && p.item.tracked && o !is com.prismtv.core.watch.WatchHere.Opened.No
+        val place = if (tracked) withContext(Dispatchers.IO) { runCatching { tv.watchPlace(p.item.playing) }.getOrDefault(0L to 0.0) } else 0L to 0.0
+        val mark = if (tracked) (++watchMarks).toString() else ""
+        if (tracked) watching = Watching(mark, p.item)
+        // the whole file for another app on the phone (Open in Another App: Infuse, VLC), and its name for Infuse
+        val head = obj(
+            "title" to d.title,
+            "subtitle" to if (p.item.season != null) "S${p.item.season} E${p.item.episode} · ${p.item.episodeName}" else (d.year?.toString() ?: ""),
+            "poster" to p.item.still.ifEmpty { d.fanart.ifEmpty { d.landscape } },
+            "external" to o.external,
+            "filename" to s.filename.ifEmpty { s.url.substringBefore('?').substringAfterLast('/') }.take(200),
+            "watch" to mark, "start" to place.first / 1000.0, "percent" to place.second,
+            // a film played as it is shows them as the page's tracks; an HLS film's playlist names them itself
+            "subs" to if (film.isNotEmpty()) emptyList() else subs.map { obj("src" to it.path, "lang" to it.language, "label" to it.label) },
+        )
+        return when (o) {
+            is com.prismtv.core.watch.WatchHere.Opened.Direct -> JsonObject(head + obj("ok" to true, "url" to o.url, "boxed" to o.url.startsWith("/")))
+            is com.prismtv.core.watch.WatchHere.Opened.Repackaged -> JsonObject(
+                head + obj("ok" to true, "url" to o.path, "boxed" to true, "sounds" to o.sounds, "left" to o.left, "seconds" to o.durationNs / 1_000_000_000L),
+            )
+            is com.prismtv.core.watch.WatchHere.Opened.No -> JsonObject(head + obj("ok" to false, "error" to o.why))
+        }
+    }
+
+    /** The film or episode the phone's player has open (Watch here), by the mark its progress comes back with. */
+    private class Watching(val mark: String, val item: PlayItem) {
+        var said = ""
+    }
+
+    @Volatile private var watching: Watching? = null
+    private var watchMarks = 0
+    /** The phone's player gave up: its error goes into the box's log (Help › Send log), with no link in it. */
+    private fun watchError(b: JsonObject): JsonObject {
+        tv.watchHere?.phoneSaid(b["code"].str.toIntOrNull() ?: 0, b["message"].str)
+        return obj("ok" to true)
+    }
+
+    /**
+     * The phone's player says where it is: "start" (playing), "pause", "stop" (Done, or the end), "tick" (every half
+     * minute while it plays). [what] at [at] of [of] seconds; the same start, pause or stop twice in a row counts once.
+     */
+    private suspend fun watchProgress(b: JsonObject): JsonObject {
+        val w = watching?.takeIf { it.mark.isNotEmpty() && it.mark == b["watch"].str } ?: return obj("ok" to false)
+        val what = b["what"].str.takeIf { it in PROGRESS_WORDS } ?: return obj("ok" to false)
+        if (what != "tick") {
+            if (what == w.said) return obj("ok" to true)
+            w.said = what
+        }
+        val at = ((b["at"].str.toDoubleOrNull() ?: 0.0) * 1000).toLong().coerceAtLeast(0L)
+        val of = ((b["of"].str.toDoubleOrNull() ?: 0.0) * 1000).toLong().coerceAtLeast(0L)
+        withContext(Dispatchers.IO) { runCatching { tv.watchProgress(w.item.playing, what, at.coerceAtMost(of), of) } }
         return obj("ok" to true)
     }
 
@@ -563,7 +787,9 @@ class PhoneApi(
                 val f = fields[k] ?: continue
                 val text = v.str.trim()
                 if (text.isEmpty()) continue
+                val before = tv.store[k]
                 tv.store[k] = text
+                tv.accountsData.keySaved(k, before, text)
                 saved += f.heading
             }
             if (saved.isNotEmpty()) tv.accountsChanged()
@@ -679,5 +905,19 @@ class PhoneApi(
     companion object {
         private val SERVERS = setOf("jellyfin", "emby")
         private const val ROWS_KEPT_MS = 2 * 60_000L
+
+        /** The phone remote's buttons ([PhoneTv.key]). */
+        val REMOTE_KEYS = setOf("up", "down", "left", "right", "ok", "back", "menu", "playpause", "hold", "home")
+
+        /** The phone's Now Playing buttons ([PhoneTv.control]). */
+        val CONTROLS = setOf("toggle", "back", "forward", "seek", "stop", "next", "previous")
+
+        /** What Watch here's player reports ([PhoneTv.watchProgress]). */
+        val PROGRESS_WORDS = setOf("start", "pause", "stop", "tick")
+        /** What the phone does on the TV's screen: Prism TV comes forward first. */
+        val SCREEN_ROUTES = setOf("api/play", "api/play_source", "api/channel", "api/remote", "api/type", "api/preview", "api/music/play")
+        const val NOT_FORWARD = "Prism TV couldn’t come forward on the TV. Open it with the remote, or install Prism TV Launcher."
+        /** How long Watch here waits for your subtitle add-ons (they are looked for while the file opens). */
+        const val SUBS_WAIT_MS = 9_000L
     }
 }

@@ -76,6 +76,24 @@ class Accounts(val http: Http, val keep: Keep, nuvioKey: String = "", version: S
     }.let { c -> c.copy(text = c.text + if (c.ok && id in Sync.TRACKERS && sync.mainId == id) " · main source" else "") }
 
     val sync = Sync(keep, ::signedIn)
+
+    /**
+     * A key typed or pasted (on the box, on the phone or in the welcome). MDBList's key is its sign-in: sync starts with
+     * it as with the others' sign-ins (Trung, 21 Dec 2026: "default off but turns on once an account is linked or api
+     * key entered"), and stops when the key is taken away.
+     */
+    fun keySaved(field: String, before: String, after: String) {
+        val id = KEY_SIGN_INS[field] ?: return
+        when {
+            before.isBlank() && after.isNotBlank() -> sync.signedIn(id)
+            before.isNotBlank() && after.isBlank() -> sync.signedOut(id)
+        }
+    }
+
+    companion object {
+        /** The keys that stand for a sign-in: the setting, then its service. */
+        val KEY_SIGN_INS = mapOf(KeyCheck.MDBLIST to "mdblist")
+    }
 }
 
 /**

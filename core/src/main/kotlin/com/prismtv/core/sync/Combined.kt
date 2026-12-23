@@ -1,5 +1,6 @@
 package com.prismtv.core.sync
 
+import com.prismtv.core.diag.Busy
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
@@ -126,7 +127,11 @@ object Merge {
             val kept = latestEp[key]
             if (kept == null || e.third > kept) latestEp[key] = e.third
         }
-        for ((k, w) in latestEp) out.addEpisode(k.first.ids, k.second, k.third, w)
+        val showOf = HashMap<Rec, Watched.Show?>()
+        for ((k, w) in latestEp) {
+            val show = if (k.first in showOf) showOf[k.first] else out.show(k.first.ids).also { showOf[k.first] = it }
+            show?.add(k.second, k.third, w)
+        }
         return out
     }
 }
@@ -142,7 +147,7 @@ class Combined(sources: List<SyncSource>, private val log: (String) -> Unit = {}
         if (sources.isEmpty()) return emptyList()
         val pool = Executors.newFixedThreadPool(sources.size)
         try {
-            val jobs = sources.map { s -> s to pool.submit<T> { call(s) } }
+            val jobs = sources.map { s -> s to pool.submit<T> { Busy.run("history: ${s.name} $what") { call(s) } } }
             val out = jobs.mapNotNull { (s, job) ->
                 try {
                     job.get(10, TimeUnit.MINUTES)

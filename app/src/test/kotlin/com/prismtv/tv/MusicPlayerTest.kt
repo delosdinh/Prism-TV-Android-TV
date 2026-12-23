@@ -6,6 +6,7 @@ import com.prismtv.core.music.MusicStream
 import com.prismtv.core.music.SampleMusic
 import com.prismtv.core.music.SilentEngine
 import com.prismtv.tv.music.MusicPlayer
+import com.prismtv.tv.trailer.YoutubeEnd
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -103,5 +104,92 @@ class MusicPlayerTest {
         assertNull(p.now)
         assertEquals(3, kept.size)
         assertTrue(said.first().contains("stopped"))
+    }
+
+    @Test
+    fun upNextKeepsItselfFilledWithYourSongsMixedInAndAutoplayOffTakesThemOut() {
+        var auto = true
+        val radio = (0 until 40).map { com.prismtv.core.music.MusicItem("catalog", com.prismtv.core.music.MusicKind.TRACK, "r$it", title = "Radio $it", artist = songs[0].artist) }
+        val liked = listOf(com.prismtv.core.music.MusicItem("library", com.prismtv.core.music.MusicKind.TRACK, "mine", title = "Mine", artist = songs[0].artist))
+        val asked = ArrayList<String>()
+        val engine = SilentEngine()
+        val p = MusicPlayer(
+            engine = { engine },
+            stream = { t -> MusicStream("https://example.invalid/${t.key}") },
+            moreLike = { t -> asked += t.id; if (t.id == songs[0].id) radio.take(25) else radio.drop(25) },
+            yours = { liked },
+            played = {},
+            autoplay = { auto },
+            say = { said += it },
+            background = { f -> runBlocking { f() } },
+        )
+        p.play(songs, 0)
+        // 2 songs to come, so autoplay filled Up Next: the radio of the song, then of the last song it found
+        assertEquals(listOf(songs[0].id, "r24"), asked)
+        val next = p.queue.upNext
+        assertEquals(listOf(songs[1].id, songs[2].id), next.take(2).map { it.id })
+        assertEquals(2 + 25 + 15 + 1, next.size)
+        assertEquals("mine", next[2 + 3].id)
+        // more than 15 to come: the next song adds nothing
+        p.next()
+        assertEquals(2, asked.size)
+        // the Up Next menu: Move Down, Remove (it never comes back), Play Now
+        assertEquals(1, p.move(0, 1))
+        assertEquals(songs[2].id, p.queue.upNext[1].id)
+        val gone = p.remove(1)
+        assertEquals(songs[2].id, gone?.id)
+        assertTrue(p.queue.upNext.none { it.id == songs[2].id })
+        // Autoplay off: autoplay's songs leave Up Next, the person's own queue stays
+        auto = false
+        p.autoplayChanged(false)
+        assertEquals(emptyList<String>(), p.queue.upNext.map { it.id })
+        assertEquals(songs[1].id, p.now?.id)
+    }
+    @Test
+    fun aSongNoSourceHasPlaysOnYouTubeAndUpNextGoesOnAfter() {
+        // Trung's music list (21 Dec 2026), the fourth: YouTube, last. The middle song has no stream anywhere
+        val engine = NoAtmos()
+        val handed = ArrayList<String>()
+        var closed = 0
+        val p = MusicPlayer(
+            engine = { engine },
+            stream = { t -> if (t.key == songs[1].key || t.id == "again") MusicStream.NONE else MusicStream("https://a.invalid/${t.key}.flac", via = "Nebula") },
+            moreLike = { emptyList() }, played = {}, autoplay = { false }, say = { said += it },
+            background = { f -> runBlocking { f() } },
+            lastResort = { t -> handed += t.key; true },
+            leaveYoutube = { closed++ },
+        )
+        p.play(songs, 1)
+        assertEquals(listOf(songs[1].key), handed)
+        assertEquals(songs[1].key, p.onYoutube)
+        assertEquals(songs[1].key, p.now?.key)
+        assertTrue(said.isEmpty())                        // not skipped
+        // YouTube's player played it to the end: the next song plays here
+        p.youtubeOver(YoutubeEnd.ENDED)
+        assertEquals("", p.onYoutube)
+        assertEquals(songs[2].key, p.now?.key)
+        assertEquals(0, closed)
+        // Previous back to it, then Next while YouTube plays it: YouTube's player is closed and the queue goes on
+        p.previous()
+        assertEquals(songs[1].key, p.onYoutube)
+        p.next()
+        assertEquals(1, closed)
+        assertEquals(songs[2].key, p.now?.key)
+        // a late word from YouTube's player about a song no longer playing changes nothing
+        p.youtubeOver(YoutubeEnd.CLOSED)
+        assertEquals(songs[2].key, p.now?.key)
+        // Back closes YouTube's player: Up Next goes on, and a song needing YouTube that comes up by itself is
+        // skipped rather than opening it again straight away
+        p.play(listOf(songs[1], songs[1].copy(id = "again", title = "Again"), songs[2]), 0)
+        assertEquals(songs[1].key, p.onYoutube)
+        val before = handed.size
+        p.youtubeOver(YoutubeEnd.CLOSED)
+        assertEquals(before, handed.size)
+        assertEquals(songs[2].key, p.now?.key)
+        assertTrue(said.last().contains("“Again”") && said.last().contains("skipped"))
+        // a song started by hand may use YouTube again
+        p.previous()
+        assertEquals(before + 1, handed.size)
+        assertTrue(p.onYoutube.endsWith("|again"))
     }
 }

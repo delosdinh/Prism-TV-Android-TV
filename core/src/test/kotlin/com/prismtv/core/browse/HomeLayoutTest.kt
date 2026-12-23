@@ -34,8 +34,17 @@ class HomeLayoutTest {
     }
 
     @Test
-    fun theBarsPagesMoveAlongTheBarIntoTheMenuTabAndToOff() {
+    fun newInstallsHaveFourPagesInTheBarAndFourInTheMenu() {
         val start = BarOrder.defaults()
+        assertEquals(listOf("movies", "tv", "discover", "music", "upcoming", "servers", "iptv", "photos"), start.map { it.id })
+        assertEquals("4 in the bar  ·  4 in the Prism menu  ·  0 off", BarOrder.summary(start, "Prism"))
+        assertEquals(listOf("In the bar", "In the Prism menu", "Off"), BarOrder.Place.entries.map { BarOrder.heading(it, "Prism") })
+    }
+
+    @Test
+    fun theBarsPagesMoveAlongTheBarIntoTheMenuTabAndToOff() {
+        // Photos switched off, as new installs had it before 21 Dec 2026
+        val start = BarOrder.defaults().map { if (it.id == "photos") it.copy(place = BarOrder.Place.OFF) else it }
         assertEquals(listOf("movies", "tv", "discover", "music", "upcoming", "servers", "iptv", "photos"), start.map { it.id })
         assertEquals(listOf(BarOrder.Place.BAR, BarOrder.Place.BAR, BarOrder.Place.BAR, BarOrder.Place.BAR, BarOrder.Place.MENU,
             BarOrder.Place.MENU, BarOrder.Place.MENU, BarOrder.Place.OFF), start.map { it.place })

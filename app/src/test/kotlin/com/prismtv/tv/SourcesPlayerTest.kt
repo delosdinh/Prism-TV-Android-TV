@@ -6,6 +6,7 @@ import com.prismtv.core.settings.MemoryBackend
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.tv.cc.NetState
 import com.prismtv.tv.player.PlayerButton
+import com.prismtv.tv.player.PlayerModel
 import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import com.prismtv.tv.sources.SourcesModel
@@ -180,6 +181,8 @@ class SourcesPlayerTest {
 
     @Test
     fun theButtonRowOpensWithUpAndItsButtonsWork() {
+        // the floating buttons (new installs start on the glass panel, Trung 21 Dec 2026)
+        graph.store[PlayerModel.LAYOUT] = "floating"
         graph.openSampleSources()
         keys(Nav.DOWN, Nav.OK)
         val p = graph.player
@@ -248,6 +251,8 @@ class SourcesPlayerTest {
     }
     @Test
     fun aSwitchedSourceThatDoesNotPlayBringsTheOneBeforeBackAtTheSameSecond() {
+        // the floating buttons (new installs start on the glass panel, Trung 21 Dec 2026)
+        graph.store[PlayerModel.LAYOUT] = "floating"
         graph.openSampleSources()
         keys(Nav.DOWN, Nav.OK)
         val p = graph.player

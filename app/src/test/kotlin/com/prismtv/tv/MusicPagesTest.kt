@@ -32,29 +32,43 @@ class MusicPagesTest {
     private val graph = AppGraph(SettingsStore(MemoryBackend()), FakePlatform(), minutesNow = { 12 * 60 }, clockMs = { 1_000_000L })
 
     @Test
-    fun sideBarWaitsForNowPlayingToClose() {
-        // Kodi 0.99.115: a song pressed on the Music page opens Now Playing over it, and the side bar comes only once
-        // the page is in front again; it must not float in while Now Playing opens
+    fun aSongPressedOnTheMusicPagePlaysInItsSideBar() {
+        // Trung's pick, 22 Dec 2026 ("Stay on the page"): a song pressed on the Music page plays in Now Playing's side
+        // bar and the page stays, its focus where it was (Kodi opens Now Playing full screen)
         graph.openSampleMusic("home")
         val page = graph.music.page
         assertFalse(page.side)
         graph.onKey(Nav.RIGHT)
         graph.onKey(Nav.RIGHT)
         graph.onKey(Nav.OK)
+        assertEquals(Screen.MUSIC, graph.screen)
+        assertEquals("ss1", graph.music.player.now!!.id)
+        assertTrue(page.side)
+        assertEquals(4, page.cardsShown)
+        assertEquals(MusicModel.Area.ROWS, page.area)
+        assertEquals(1, page.cardAt[0])
+        // another song there changes the song and stays too
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.OK)
+        assertEquals(Screen.MUSIC, graph.screen)
+        assertEquals("ss2", graph.music.player.now!!.id)
+    }
+
+    @Test
+    fun songsFromThePhoneOpenNowPlayingWithoutTheSideBarFlashing() {
+        // Now Playing opens over the Music page; the side bar comes only once the page is in front again (music_window:
+        // _side_check after _over), so it does not float in while Now Playing opens
+        graph.openSampleMusic("home")
+        val page = graph.music.page
+        val songs = page.rows.first().items.filter { it.isTrack }
+        assertTrue(graph.music.playFromPhone(songs, 0, false))
         assertEquals(Screen.NOW_PLAYING, graph.screen)
-        assertNotNull(graph.music.player.now)
         assertFalse(page.side)
         assertEquals(5, page.cardsShown)
         graph.onKey(Nav.BACK)
         assertEquals(Screen.MUSIC, graph.screen)
         assertTrue(page.side)
         assertEquals(4, page.cardsShown)
-        // with a song already playing, the side bar stays put under Now Playing when another song is pressed
-        graph.onKey(Nav.OK)
-        assertEquals(Screen.NOW_PLAYING, graph.screen)
-        assertTrue(page.side)
-        graph.onKey(Nav.BACK)
-        assertTrue(page.side)
     }
 
     @Test
@@ -65,13 +79,22 @@ class MusicPagesTest {
         assertEquals("Top Songs in Australia", page.rows.first().title)
         graph.onKey(Nav.RIGHT)
         assertEquals(MusicModel.Area.ROWS, page.area)
-        // a song plays from its row and Now Playing opens
+        // a song plays from its row in the side bar; its cover opens Now Playing
         graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.OK)
+        assertEquals(Screen.MUSIC, graph.screen)
+        graph.onKey(Nav.UP)
+        assertEquals(MusicModel.Area.SEARCH, page.area)
+        graph.onKey(Nav.RIGHT)
+        assertEquals(MusicModel.Area.SIDE, page.area)
+        assertEquals(MusicModel.Side.COVER, page.sideAt)
         graph.onKey(Nav.OK)
         assertEquals(Screen.NOW_PLAYING, graph.screen)
         val player = graph.music.player
         assertEquals("ss1", player.now!!.id)
-        assertEquals(10, player.queue.upNext.size)
+        // the row's other ten songs come next, then autoplay's songs like it (Up Next keeps itself filled)
+        assertEquals((2 until 12).map { "ss$it" }, player.queue.upNext.take(10).map { it.id })
+        assertTrue(player.queue.upNext.size > 10)
         // Up Next from the bottom row, then a song of it
         val np = graph.music.nowPlaying
         graph.onKey(Nav.DOWN)
@@ -100,7 +123,9 @@ class MusicPagesTest {
         assertEquals("", np.mode)
         graph.onKey(Nav.BACK)
         assertEquals(Screen.MUSIC, graph.screen)
-        // an album from the next row
+        // Left from the side bar's cover is the cards again; an album from the next row
+        graph.onKey(Nav.LEFT)
+        assertEquals(MusicModel.Area.ROWS, page.area)
         graph.onKey(Nav.DOWN)
         graph.onKey(Nav.OK)
         assertEquals(Screen.ALBUM, graph.screen)
@@ -153,5 +178,23 @@ class MusicPagesTest {
         graph.onKey(Nav.OK)
         assertEquals(before + 1, player.queue.songs.size)
         assertEquals(MusicKind.TRACK, player.queue.upNext.first().kind)
+    }
+
+    @Test
+    fun playlistsStartWithImportAPlaylist() {
+        // Trung's music list (21 Dec 2026), the third: bring a playlist in from a Spotify, YouTube or Deezer link
+        graph.openSampleMusic("playlists")
+        val page = graph.music.page
+        assertEquals(MusicModel.IMPORT, page.grid.first())
+        graph.onKey(Nav.RIGHT)
+        assertEquals(MusicModel.Area.GRID, page.area)
+        assertFalse(graph.canHold())                     // nothing to hold on it
+        graph.onKey(Nav.OK)
+        assertEquals("Playlist link", graph.keyboard.ask?.title)
+        assertEquals(Screen.MUSIC, graph.screen)
+        // a link that is none of them: said so, and no playlist made
+        graph.keyboard.ask!!.done("https://example.com/not-a-playlist")
+        assertEquals("", graph.music.importing)
+        assertEquals("That is not a Spotify, YouTube or Deezer playlist link.", graph.music.importNote)
     }
 }

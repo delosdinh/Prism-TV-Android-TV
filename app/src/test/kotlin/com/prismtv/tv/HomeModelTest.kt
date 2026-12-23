@@ -113,10 +113,10 @@ class HomeModelTest {
     fun theMenuTabHoldsThePagesKeptInItAndItsHubsShowAsTheirRowsTakeTheFocus() {
         val pages = mutableListOf<String>()
         val m = HomeModel(store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {}, openPage = { id -> (id in setOf("upcoming", "iptv", "music")).also { if (it) pages += id } })
-        // his bar: Watch Now, Movies, TV Shows, Discover, Music, then the menu tab (Upcoming, Servers, IPTV) and Search
+        // his bar: Watch Now, Movies, TV Shows, Discover, Music, then the menu tab (Upcoming, Servers, IPTV, Photos) and Search
         assertEquals(listOf("watch", "movies", "tv", "discover", "music", HomeModel.MORE, HomeModel.SEARCH), m.hubs.map { it.id })
         assertEquals("Prism", m.hubs[5].title)
-        assertEquals(listOf("upcoming", "servers", "iptv"), m.menuHubs.map { it.id })
+        assertEquals(listOf("upcoming", "servers", "iptv", "photos"), m.menuHubs.map { it.id })
         // a page's tab leaves the hub on show; the menu tab shows its drop-down as it takes the focus
         repeat(3) { m.onKey(Nav.RIGHT) }
         assertEquals("discover", m.shownHub)
@@ -161,7 +161,7 @@ class HomeModelTest {
         store["more_name"] = "Extras"
         assertEquals("Extras", m.hubs[m.barAt].title)
         // with nothing kept in it the tab is not there
-        listOf("upcoming", "servers", "iptv").forEach { store["more_$it"] = "false" }
+        listOf("upcoming", "servers", "iptv", "photos").forEach { store["more_$it"] = "false" }
         assertFalse(m.hubs.any { it.id == HomeModel.MORE })
     }
 
@@ -329,5 +329,33 @@ class HomeModelTest {
         m.onKey(Nav.UP)
         assertEquals(HomeArea.BAR, m.area)
         assertFalse(m.plotFocused)
+    }
+
+    @Test
+    fun homeLayoutAndRowGuideFollowTheirSettings() {
+        model.settingsChanged()
+        assertFalse(model.moreRows)
+        assertFalse(model.rowGuide)
+        store[com.prismtv.core.settings.AndroidCatalogue.HOME_LAYOUT] = com.prismtv.core.settings.AndroidCatalogue.HOME_MORE_ROWS
+        store[com.prismtv.core.settings.AndroidCatalogue.ROW_GUIDE] = "true"
+        model.settingsChanged()
+        assertTrue(model.moreRows)
+        assertTrue(model.rowGuide)
+    }
+
+    @Test
+    fun theRowGuideCountsMovesFromRowToRowAndIntoTheRowsOnly() {
+        load()
+        keys(Nav.DOWN)
+        assertEquals(0, model.rowMoves)          // the Spotlight is not a row
+        keys(Nav.DOWN)
+        assertEquals(1, model.rowMoves)          // into the rows
+        keys(Nav.RIGHT, Nav.LEFT)
+        assertEquals(1, model.rowMoves)          // along a row
+        keys(Nav.DOWN, Nav.UP)
+        assertEquals(3, model.rowMoves)
+        repeat(model.rows.size) { keys(Nav.DOWN) }
+        assertEquals(model.rows.size - 1, model.rowAt)
+        assertEquals(3 + model.rows.size, model.rowMoves)   // a bump at the last row shows the guide too
     }
 }

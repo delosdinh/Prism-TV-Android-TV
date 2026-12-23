@@ -39,7 +39,7 @@ class MusicModel(
     /** The keyboard, for Search Music (with its results as typed). */
     private val type: (TextAsk) -> Unit,
     private val openAlbum: (MusicItem) -> Unit,
-    /** Plays songs from one of them and opens Now Playing. */
+    /** Plays songs from one of them, in the side bar here (the page stays). */
     private val playSongs: (List<MusicItem>, Int) -> Unit,
     /** Now Playing, when music plays; false when none does. */
     private val openNowPlaying: () -> Boolean,
@@ -51,6 +51,8 @@ class MusicModel(
     val player: MusicPlayer? = null,
     /** This page is the one in front (not under Now Playing, an album or another page). */
     private val front: () -> Boolean = { true },
+    /** A card that does something rather than open (Import a Playlist at the start of Playlists). */
+    private val action: (MusicItem) -> Unit = {},
 ) {
     enum class Area { RAIL, SEARCH, ROWS, GRID, SIDE }
 
@@ -104,9 +106,10 @@ class MusicModel(
         private set
 
     /**
-     * Now Playing down the right: a song plays or is paused. Under another page the side bar stays as it was when that
-     * page opened, so a song pressed here opens Now Playing without the side bar floating in first; it comes once the
-     * page is in front again (music_window: `_side_check` runs after `_over` returns).
+     * Now Playing down the right: a song plays or is paused. A song pressed here plays in it and the page stays. Under
+     * another page the side bar stays as it was when that page opened, so songs sent from the phone open Now Playing
+     * without the side bar floating in first; it comes once the page is in front again (music_window: `_side_check`
+     * runs after `_over` returns).
      */
     val side: Boolean get() = if (front()) player?.now != null else sideUnder ?: (player?.now != null)
 
@@ -220,12 +223,13 @@ class MusicModel(
         else -> null
     }
 
-    val canHold: Boolean get() = focused() != null
+    val canHold: Boolean get() = focused()?.first?.src.let { it != null && it != ACTION }
 
     /** Hold OK: the card's own menu. */
     fun hold() {
         sideUnder = null
         val (m, songs) = focused() ?: return
+        if (m.src == ACTION) return
         val here = if (section == "recent" || (section == "home" && rows.getOrNull(rowAt)?.title == "Recently Played")) "recent" else ""
         menu(m, songs, here)
     }
@@ -432,6 +436,7 @@ class MusicModel(
     }
 
     private fun openItem(m: MusicItem, row: List<MusicItem>) {
+        if (m.src == ACTION) return action(m)
         when (m.kind) {
             MusicKind.ARTIST -> load("artist", about = m)
             MusicKind.GENRE, MusicKind.MOOD -> load("browse", about = m)
@@ -470,7 +475,14 @@ class MusicModel(
             "browse" to "Nothing found.",
         )
         const val NO_SOURCES = "Nothing to play yet. Choose where your music comes from in Settings › Media › Music sources (Plex, Jellyfin, Emby, Eclipse add-ons)."
+        /** Own sources with nothing for Listen Now, and the charts hidden: no add-on and YouTube off can play them. */
+        const val NO_CATALOGUE = "Your music sources have nothing for Listen Now. For the charts and new releases, add your Eclipse Music add-ons or turn on YouTube as a last resort (both in Settings › Media)."
         const val ECLIPSE_ONLY = "Your Eclipse add-ons find and play music but give no rows of their own. Search above for a song, an album or an artist."
+        /** The source of a card that does something ([action]). */
+        const val ACTION = "action"
+
+        /** Playlists' first card: bring a playlist in from Spotify, YouTube or Deezer. */
+        val IMPORT = MusicItem(ACTION, MusicKind.PLAYLIST, "import", title = "Import a Playlist", creator = "Spotify, YouTube, Deezer")
         const val MAX_ROWS = 10
         const val CARDS_SHOWN = 5
         const val ROWS_SHOWN = 2

@@ -27,6 +27,12 @@ class PhoneServer(
     /** Tests only: also answer 127.0.0.1. */
     private val allowLoopback: Boolean = false,
     private val log: (String) -> Unit = {},
+    /**
+     * Watch here's films (GET /watch/<token>/<file>, [com.prismtv.core.watch.WatchHere.answer]): fetched by the phone's
+     * own video player, which can't seal its requests, so the long random token in the path is the key. The path and
+     * the Range header in; the answer and its extra headers out, or null when there is no such film.
+     */
+    private val media: ((path: String, range: String?) -> Pair<PhoneAnswer, List<Pair<String, String>>>?)? = null,
 ) {
     companion object {
         val PORTS = 47140..47149
@@ -40,9 +46,15 @@ class PhoneServer(
         private const val MAX_CONNECTIONS = 12
         private const val READ_TIMEOUT_MS = 15_000
 
-        /** The page's rules for the browser: its own inline script and styles, pictures from anywhere (TMDb's), its own API. */
+        /**
+         * The page's rules for the browser: its own inline script and styles, pictures from anywhere (TMDb's), its own
+         * API, and films from the box (Watch here) or straight from a source that the phone plays as it is.
+         */
         const val PAGE_POLICY = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; " +
-            "img-src 'self' https: data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            "img-src 'self' https: data: blob:; media-src 'self' https: http: blob:; connect-src 'self'; base-uri 'none'; " +
+            "form-action 'none'; frame-ancestors 'none'"
+        /** Where Watch here's films are served. */
+        const val MEDIA_PREFIX = "/watch/"
 
         /** A new secret: [KEY_LENGTH] letters and digits (the add-on's 12 were in the path, and readable on the Wi-Fi). */
         fun newKey(): String {
@@ -147,6 +159,11 @@ class PhoneServer(
                 if (host != hostPort && !(allowLoopback && (host == "localhost:$port" || host == "127.0.0.1:$port"))) throw PhoneHttpError(421, "host")
                 // browsers send Origin on a POST: it must be this page
                 if (req.method == "POST") req.header("origin")?.let { if (it != "http://$host") throw PhoneHttpError(403, "origin") }
+                if (req.method == "GET" && req.path.startsWith(MEDIA_PREFIX)) {
+                    val (answer, extra) = media?.invoke(req.path, req.header("range")) ?: throw PhoneHttpError(404, "Not found")
+                    PhoneHttp.write(sock.getOutputStream(), answer, extra)
+                    return
+                }
                 val answer = when {
                     req.method == "GET" && isPage(req.path) -> asked(PhoneRequest("GET", "", emptyMap(), req.headers, ByteArray(0)))
                     req.method == "POST" && req.path.trim('/') == "api" -> sealed(req)

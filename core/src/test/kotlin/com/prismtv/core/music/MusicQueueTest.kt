@@ -59,4 +59,27 @@ class MusicQueueTest {
         q.addToEnd(songs(2))
         assertEquals("0", q.now!!.id)
     }
+
+    @Test
+    fun `move up and down within Up Next, remove, and autoplay's songs taken out`() {
+        val q = MusicQueue()
+        q.set(songs(6), 1)
+        // Up Next is 2 3 4 5: the second (3) down one, then up two (never before the song that plays)
+        assertEquals(2, q.move(1, 1))
+        assertEquals(listOf("0", "1", "2", "4", "3", "5"), ids(q))
+        assertEquals(0, q.move(2, -2))
+        assertEquals(listOf("0", "1", "3", "2", "4", "5"), ids(q))
+        assertEquals(-1, q.move(0, -1))
+        assertEquals(-1, q.move(3, 1))
+        assertEquals("2", q.remove(1)!!.id)
+        assertEquals(listOf("3", "4", "5"), q.upNext.map { it.id })
+        assertNull(q.remove(3))
+        // a move made without shuffle is the order Shuffle goes back to; a removed song does not come back
+        q.shuffle(true)
+        q.shuffle(false)
+        assertEquals(listOf("0", "1", "3", "4", "5"), ids(q))
+        assertEquals(2, q.removeUpcoming(setOf("4", "5", "0").map { "x|track|$it" }.toSet()))
+        assertEquals(listOf("0", "1", "3"), ids(q))
+        assertEquals("1", q.now!!.id)
+    }
 }

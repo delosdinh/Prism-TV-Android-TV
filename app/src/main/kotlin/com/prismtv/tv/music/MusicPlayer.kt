@@ -10,17 +10,22 @@ import com.prismtv.core.music.MusicItem
 import com.prismtv.core.music.MusicQueue
 import com.prismtv.core.music.MusicStream
 import com.prismtv.core.music.MusicWords
+import com.prismtv.core.music.UpNextMix
+import com.prismtv.tv.trailer.YoutubeEnd
 
 /**
  * The music that plays (music.play and Kodi's music queue in the add-on): the queue, the song's stream asked for as
  * it starts (the next one's got ready while this one plays, so Next is quick), the box's audio player, Recently
- * Played, and Up Next's autoplay (more songs like the last one before the queue runs out).
+ * Played, and Up Next's autoplay, which keeps Up Next filled (Trung, 21 Dec 2026): with [REFILL_AT] songs or fewer to
+ * come, songs like the one playing are added, the person's own mixed in ([UpNextMix]), up to about [FILL_TO].
  */
 class MusicPlayer(
     private val engine: () -> MusicEngine?,
     /** The song's stream (blocking; called on a worker thread by [background]'s caller). */
     private val stream: suspend (MusicItem) -> MusicStream,
     private val moreLike: suspend (MusicItem) -> List<MusicItem>,
+    /** The person's own songs (Liked Songs, their playlists) for autoplay to mix in. */
+    private val yours: suspend () -> List<MusicItem> = { emptyList() },
     private val played: (MusicItem) -> Unit,
     private val autoplay: () -> Boolean,
     private val say: (String) -> Unit,
@@ -34,6 +39,13 @@ class MusicPlayer(
      * plain one for Dolby Atmos): [MusicStream.NONE] when there is none. Network.
      */
     private val another: suspend (MusicItem, MusicStream) -> MusicStream = { _, _ -> MusicStream.NONE },
+    /**
+     * The last resort for a song no source has (Trung's music list, 21 Dec 2026: YouTube, last): true when it was
+     * handed to YouTube's own player, which says when it is over through [youtubeOver]. Network.
+     */
+    private val lastResort: suspend (MusicItem) -> Boolean = { false },
+    /** Closes YouTube's player when another song starts or the music stops while it plays one ([lastResort]). */
+    private val leaveYoutube: () -> Unit = {},
 ) {
     val queue = MusicQueue()
 
@@ -65,6 +77,12 @@ class MusicPlayer(
     private var startAt = 0L
     private var grownFor = ""
 
+    /** The songs autoplay added (taken out of Up Next again when Autoplay is switched off). */
+    private val autoKeys = HashSet<String>()
+
+    /** Songs taken out of Up Next by hand: autoplay never brings them back while this music plays. */
+    private val dropped = ArrayList<MusicItem>()
+
     /** The stream the box's player was given for the song that plays. */
     private var given: MusicStream? = null
 
@@ -82,6 +100,7 @@ class MusicPlayer(
         val first = tracks.getOrNull(start)?.let { t -> songs.indexOfFirst { it.key == t.key } }?.coerceAtLeast(0) ?: 0
         queue.set(songs, first, shuffle)
         skipped = 0
+        youtubeShut = false
         changed()
         begin()
         return true
@@ -109,6 +128,7 @@ class MusicPlayer(
 
     private fun begin() {
         val t = queue.now ?: return finish()
+        leftYoutube()
         now = t
         loading = true
         val mine = ++ask
@@ -120,6 +140,18 @@ class MusicPlayer(
             if (mine != ask) return@background
             loading = false
             if (!s.ok) {
+                if (!youtubeShut && runCatching { lastResort(t) }.getOrDefault(false)) {
+                    if (mine != ask) {
+                        if (onYoutube.isEmpty()) leaveYoutube()           // another song started meanwhile
+                        return@background
+                    }
+                    onYoutube = t.key
+                    played(t)
+                    getNextReady()
+                    grow()
+                    return@background
+                }
+                if (mine != ask) return@background
                 skipped++
                 if (skipped >= MAX_SKIPS) {
                     say("These songs have no stream at the moment.")
@@ -173,19 +205,47 @@ class MusicPlayer(
         }
     }
 
-    /** Autoplay: the last song of the queue started, so songs like it are added (once per song). */
+    /**
+     * Autoplay keeps Up Next filled: when a song starts with [REFILL_AT] songs or fewer to come, songs like it are added
+     * (the person's own mixed in), up to about [FILL_TO]; once a song. A second ask, from the last song found, when the
+     * first did not fill it. A queue on repeat goes round instead.
+     */
     private fun grow() {
         val t = now ?: return
-        if (!queue.isLast || !autoplay() || grownFor == t.key) return
+        if (!autoplay() || queue.repeat != MusicQueue.Repeat.OFF || grownFor == t.key) return
+        if (queue.upNext.size > REFILL_AT) return
         grownFor = t.key
         background {
-            val more = moreLike(t).filter { m -> queue.songs.none { it.key == m.key } }
-            if (more.isNotEmpty() && now?.key == t.key) {
+            val room = FILL_TO - queue.upNext.size
+            val mine = runCatching { yours() }.getOrDefault(emptyList())
+            val have = queue.songs + dropped
+            var more = UpNextMix.pick(runCatching { moreLike(t) }.getOrDefault(emptyList()), mine, t, have, room)
+            val last = more.lastOrNull()
+            if (last != null && more.size < room && now?.key == t.key) {
+                more = more + UpNextMix.pick(runCatching { moreLike(last) }.getOrDefault(emptyList()), mine, last, have + more, room - more.size)
+            }
+            if (more.isNotEmpty() && now?.key == t.key && autoplay()) {
                 queue.addToEnd(more)
+                autoKeys += more.map { it.key }
                 changed()
                 getNextReady()
             }
         }
+    }
+
+    /** Now Playing's Autoplay switch: off takes autoplay's songs out of Up Next; on fills it again at once. */
+    fun autoplayChanged(on: Boolean) {
+        if (now == null) return
+        if (on) {
+            grownFor = ""
+            grow()
+            return
+        }
+        if (queue.removeUpcoming(autoKeys) > 0) {
+            changed()
+            getNextReady()
+        }
+        autoKeys.clear()
     }
 
     fun onEvent(e: MusicEvent) {
@@ -236,6 +296,37 @@ class MusicPlayer(
         }
     }
 
+    /** The song YouTube's player plays for Prism TV ("" when none). */
+    var onYoutube by mutableStateOf("")
+        private set
+
+    /**
+     * Back closed YouTube's player: songs that would need it are skipped from then on, so the next one doesn't open it
+     * again straight away, until a song is started by hand (play, Next, Previous, a tap on Up Next).
+     */
+    private var youtubeShut = false
+
+    /** Another song starts, or the music stops: YouTube's player closes if it was playing one. */
+    private fun leftYoutube() {
+        if (onYoutube.isEmpty()) return
+        onYoutube = ""
+        leaveYoutube()
+    }
+
+    /**
+     * YouTube's player is over with the song it played for Prism TV: it played to the end, YouTube refused it, or Back
+     * closed it ([youtubeShut]); either way Up Next goes on, as after a song that ends or is skipped.
+     */
+    fun youtubeOver(how: YoutubeEnd) {
+        val t = now ?: return
+        if (onYoutube != t.key) return
+        onYoutube = ""
+        val ended = how == YoutubeEnd.ENDED
+        if (ended) skipped = 0
+        if (how == YoutubeEnd.CLOSED) youtubeShut = true
+        if (queue.next(auto = ended) != null) begin() else finish()
+    }
+
     fun toggle() {
         val e = engine() ?: return
         if (now == null || loading) return
@@ -245,6 +336,7 @@ class MusicPlayer(
 
     fun next() {
         if (now == null) return
+        youtubeShut = false
         if (queue.next(auto = false) != null) { skipped = 0; begin() } else finish()
     }
 
@@ -256,6 +348,7 @@ class MusicPlayer(
             return
         }
         queue.previous(restart = false)
+        youtubeShut = false
         begin()
     }
 
@@ -267,7 +360,28 @@ class MusicPlayer(
 
     /** A song of Up Next plays now. */
     fun jump(upNextIndex: Int) {
-        if (queue.jump(upNextIndex) != null) { changed(); begin() }
+        if (queue.jump(upNextIndex) != null) { youtubeShut = false; changed(); begin() }
+    }
+
+    /** A song of Up Next moved up (-1) or down (1). Its new place in Up Next, or -1. */
+    fun move(upNextIndex: Int, by: Int): Int {
+        val to = queue.move(upNextIndex, by)
+        if (to >= 0) {
+            changed()
+            getNextReady()
+        }
+        return to
+    }
+
+    /** A song taken out of Up Next. */
+    fun remove(upNextIndex: Int): MusicItem? {
+        val gone = queue.remove(upNextIndex) ?: return null
+        autoKeys -= gone.key
+        dropped += gone
+        ready.remove(gone.key)
+        changed()
+        getNextReady()
+        return gone
     }
 
     fun playNext(tracks: List<MusicItem>) {
@@ -305,11 +419,15 @@ class MusicPlayer(
     private fun finish() {
         ask++
         engine()?.stop()
+        leftYoutube()
         now = null
         playing = false
         loading = false
         queue.clear()
         ready.clear()
+        autoKeys.clear()
+        dropped.clear()
+        grownFor = ""
         changed()
     }
 
@@ -330,5 +448,11 @@ class MusicPlayer(
         /** The longest a song waits for its loudness from Deezer before it plays at its own level. */
         const val LEVEL_WAIT_MS = 2_500L
         const val RESTART_MS = 3_000L
+
+        /** Autoplay fills Up Next when this many songs or fewer are to come… */
+        const val REFILL_AT = 15
+
+        /** …up to about this many. */
+        const val FILL_TO = 50
     }
 }

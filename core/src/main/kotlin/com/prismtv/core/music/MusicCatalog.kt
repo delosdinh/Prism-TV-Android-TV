@@ -30,11 +30,17 @@ class CatalogMusic(
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
     /** A question that got no answer, by host and code (these are public charts: no key or name in them). */
     private val log: (String) -> Unit = {},
+    /** YouTube as the last resort is on (Settings › Music): a song no add-on has plays from there. */
+    private val orYoutube: () -> Boolean = { false },
 ) : MusicSource {
     override val kind = "catalog"
 
-    /** It plays through the Eclipse add-ons: nothing to play without them. */
-    override fun ready() = eclipse().ready()
+    /**
+     * It plays through the Eclipse add-ons, or else from YouTube when that is on: nothing to play with neither. (The AM9
+     * Pro's empty Listen Now, 22 Dec 2026: no add-on links on that box, so the charts were hidden although YouTube could
+     * play them.)
+     */
+    override fun ready() = eclipse().ready() || orYoutube()
 
     fun country(): String = region().trim().lowercase().take(2).takeIf { it.length == 2 && it.all(Char::isLetter) } ?: "au"
 
@@ -264,15 +270,56 @@ class CatalogMusic(
 
     /** Songs like this one, the free way: Deezer's radio of its artist, the song itself left out. */
     fun radio(track: MusicItem, limit: Int = 25): List<MusicItem> {
-        var artist = track.artistId
-        val name = track.artist.split(',')[0]
-        if (!artist.startsWith("dz:") || artist == "dz:") {
-            artist = data(dz("/search/artist", mapOf("q" to name, "limit" to 3), 7 * DAY)).firstOrNull { same(it("name").str, name) }
-                ?.let { "dz:${it("id").str}" }.orEmpty()
+        val artist = track.artistId.takeIf { it.startsWith("dz:") && it != "dz:" } ?: artistIdOf(track.artist.split(',')[0])
+        if (artist.isEmpty()) return emptyList()
+        return artistRadio(artist, 40, HOUR).filter { !same(it.title, track.title) }.take(limit)
+    }
+
+    /** The catalogue's id of an artist by name ("dz:…"), the same name only; "" when there is none. */
+    fun artistIdOf(name: String): String {
+        val n = name.trim()
+        if (n.isEmpty()) return ""
+        return data(dz("/search/artist", mapOf("q" to n, "limit" to 3), 7 * DAY)).firstOrNull { same(it("name").str, n) }
+            ?.let { "dz:${it("id").str}" }.orEmpty()
+    }
+
+    /** An artist's radio: their songs and songs of artists like them, as Deezer mixes it. */
+    fun artistRadio(id: String, limit: Int = 25, ttlMs: Long = 12 * HOUR): List<MusicItem> =
+        data(dz("/artist/${id.removePrefix("dz:")}/radio", mapOf("limit" to limit), ttlMs)).map { track(it) }
+
+    /** Artists like this one (Deezer's related artists). */
+    fun related(id: String, limit: Int = 20): List<MusicItem> =
+        data(dz("/artist/${id.removePrefix("dz:")}/related", mapOf("limit" to limit), DAY)).map(::artist)
+
+    /** An artist's albums, EPs and singles with the day each came out ("2026-11-28"); compilations left out. */
+    fun releases(id: String, artistName: String = ""): List<Pair<MusicItem, String>> =
+        data(dz("/artist/${id.removePrefix("dz:")}/albums", mapOf("limit" to 50), 12 * HOUR))
+            .filter { it("record_type").str != "compile" }
+            .map { m -> album(m).let { a -> if (a.artist.isEmpty()) a.copy(artist = artistName) else a } to m("release_date").str }
+
+    /**
+     * A Deezer playlist by its number (a link's): its name and its songs, up to [max]; null when Deezer has no such
+     * playlist (or it is private). Deezer gives the first songs with the playlist and the rest 100 at a time.
+     */
+    fun deezerPlaylist(id: String, max: Int = PlaylistImport.MAX): Pair<String, List<MusicItem>>? {
+        val p = dz("/playlist/$id", ttlMs = HOUR) as? JsonObject ?: return null
+        if (p("id").str.isEmpty()) return null
+        val songs = ArrayList(data(p("tracks")).map { track(it) })
+        val total = minOf(p("nb_tracks").int ?: songs.size, max)
+        while (songs.size < total) {
+            val more = data(dz("/playlist/$id/tracks", mapOf("index" to songs.size, "limit" to 100), HOUR)).map { track(it) }
+            if (more.isEmpty()) break
+            songs += more
         }
-        if (!artist.startsWith("dz:") || artist == "dz:") return emptyList()
-        return data(dz("/artist/${artist.substring(3)}/radio", mapOf("limit" to 40), HOUR)).map { track(it) }
-            .filter { !same(it.title, track.title) }.take(limit)
+        return clean(p("title").str).first to songs.take(max)
+    }
+
+    /** A song of the catalogue by its ISRC (a playlist file's), or null. */
+    fun byIsrc(isrc: String): MusicItem? {
+        val code = isrc.trim().uppercase().filter(Char::isLetterOrDigit)
+        if (code.length != 12) return null
+        val m = dz("/track/isrc:$code", ttlMs = 30 * DAY) as? JsonObject ?: return null
+        return if (m("id").str.isEmpty() || m("id").str == "0") null else track(m)
     }
 
     companion object {

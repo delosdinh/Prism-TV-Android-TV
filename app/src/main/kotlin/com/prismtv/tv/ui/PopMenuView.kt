@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DashboardCustomize
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.MenuOpen
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Search
@@ -277,6 +279,8 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "dashboard_customize" -> Icons.Rounded.DashboardCustomize
     "grid_view" -> Icons.Rounded.GridView
     "arrow_forward" -> Icons.Rounded.ArrowForward
+    "arrow_upward" -> Icons.Rounded.ArrowUpward
+    "arrow_downward" -> Icons.Rounded.ArrowDownward
     "menu_open" -> Icons.Rounded.MenuOpen
     "place" -> Icons.Rounded.Place
     "search" -> Icons.Rounded.Search

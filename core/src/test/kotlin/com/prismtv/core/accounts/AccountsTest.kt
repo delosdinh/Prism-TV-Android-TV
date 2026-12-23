@@ -197,6 +197,34 @@ class AccountsTest {
     }
 
     @Test
+    fun sendingStartsOffAndTurnsOnWithASignInOrTheMdblistKey() {
+        // new installs read every account, combined, and send nowhere until an account is linked (Trung, 21 Dec 2026)
+        val d = com.prismtv.core.settings.AndroidCatalogue.defaults
+        assertEquals("combined", d[Sync.MAIN])
+        Sync.TRACKERS.forEach { assertEquals("false", d["send_$it"]) }
+        val stored = mutableMapOf<String, String>()
+        val accounts = Accounts(Web { _, _, _ -> HttpAnswer(404, "") }, Keep({ stored[it] ?: d[it].orEmpty() }, { k, v -> stored[k] = v }))
+        assertEquals("Nothing is synced yet", accounts.sync.line())
+        // the MDBList key typed: MDBList is read and sent to; the main source stays all accounts, combined
+        stored[KeyCheck.MDBLIST] = "key"
+        accounts.keySaved(KeyCheck.MDBLIST, "", "key")
+        assertEquals("true", stored["send_mdblist"])
+        assertEquals("combined", accounts.sync.mainId)
+        assertEquals("Read and sent", accounts.sync.part("mdblist"))
+        // a new key in place of the old one changes nothing; switched off by hand, it stays off
+        accounts.sync.setSend("mdblist", false)
+        accounts.keySaved(KeyCheck.MDBLIST, "key", "key2")
+        assertEquals("false", stored["send_mdblist"])
+        // the key taken away: nothing is sent there; other keys are not sign-ins
+        accounts.sync.setSend("mdblist", true)
+        stored[KeyCheck.MDBLIST] = ""
+        accounts.keySaved(KeyCheck.MDBLIST, "key2", "")
+        assertEquals("false", stored["send_mdblist"])
+        accounts.keySaved(KeyCheck.OMDB, "", "o")
+        assertEquals(null, stored["send_omdb"])
+    }
+
+    @Test
     fun aQrCodeHoldsTheLink() {
         val q = QrCode.of("https://trakt.tv/activate")
         assertEquals(25, q.size)

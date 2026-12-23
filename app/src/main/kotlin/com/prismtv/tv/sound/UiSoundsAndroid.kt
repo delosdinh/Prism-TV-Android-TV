@@ -11,7 +11,9 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Prism TV's interface sounds on the box (the launcher's sound/UiSounds.kt): SoundPool for low latency, with
  * sonification attributes, so they follow the box's volume and duck like other interface sounds. Loaded once for
- * the app's life; a cue not loaded yet is skipped. The start-up piece is too long for SoundPool: a MediaPlayer.
+ * the app's life, [LOAD_AFTER_MS] after the first use: loading all 16 at once made 16 decoders in the app's first
+ * two seconds, right as the AM9 Pro's first frames stuttered (23 Dec 2026). A cue not loaded yet is skipped. The
+ * start-up piece is too long for SoundPool: a MediaPlayer.
  */
 class UiSounds(private val context: Context) {
     private val attributes = AudioAttributes.Builder()
@@ -20,11 +22,13 @@ class UiSounds(private val context: Context) {
         .build()
     private val pool: SoundPool = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(attributes).build()
     private val ready = ConcurrentHashMap.newKeySet<Int>()
-    private val ids: Map<Cue, Int>
+    @Volatile private var ids: Map<Cue, Int> = emptyMap()
 
     init {
         pool.setOnLoadCompleteListener { _, id, status -> if (status == 0) ready += id }
-        ids = Cue.entries.associateWith { pool.load(context, raw(it), 1) }
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            ids = Cue.entries.associateWith { pool.load(context, raw(it), 1) }
+        }, LOAD_AFTER_MS)
     }
 
     fun play(cue: Cue, volume: Float) {
@@ -65,6 +69,9 @@ class UiSounds(private val context: Context) {
     private companion object {
         /** The start-up piece has played in this run of the app. */
         var started = false
+
+        /** After the first screen has settled. */
+        const val LOAD_AFTER_MS = 4_000L
 
         /** Named here (not looked up by name) so the build's resource shrinking keeps every file. */
         fun raw(cue: Cue): Int = when (cue) {

@@ -60,6 +60,33 @@ object AndroidCatalogue {
     private val LATER_SETTINGS = emptySet<String>()
 
     /**
+     * Kodi-list settings that start otherwise on Android: Trung's answers on the default settings page (21 Dec 2026).
+     * The Android-only rows below carry his answers in their own definitions. Only changed values are stored, so a new
+     * default also reaches every box where nobody changed that setting.
+     */
+    private val HIS_DEFAULTS: Map<String, String> = mapOf(
+        "hide_cam" to "false",              // cinema recordings listed
+        "osd_layout" to "panel",            // the player's glass panel
+        "sync_main" to "combined",          // every signed-in account read, combined (Sync.COMBINED)
+        "hub_photos" to "true",             // Photos in the menu tab (more_photos is on already)
+        "rating_letterboxd" to "true",      // every rating shown
+        "rating_popcorn" to "true",
+        "rating_tmdb" to "true",
+        "rating_trakt" to "true",
+    )
+
+    /** [row] with its default as Trung set it, where he changed it. */
+    private fun hisDefault(row: Row.Stored): Row.Stored {
+        val v = HIS_DEFAULTS[row.id] ?: return row
+        return when (row) {
+            is Row.Toggle -> row.copy(default = v == "true")
+            is Row.Pick -> row.copy(default = v)
+            is Row.Number -> row.copy(default = v.toInt())
+            is Row.Text -> row.copy(default = v)
+        }
+    }
+
+    /**
      * The TMDb key, as the add-on keeps it (the token or the short key). Each person adds their own (Trung, 9 Dec
      * 2026); with profiles (build step 7) each profile keeps its own, as every account's keys and sign-ins.
      */
@@ -99,7 +126,7 @@ object AndroidCatalogue {
         Row.Pick(
             "sound_check", "Sound check",
             "Even between songs: each song’s loudness (from Deezer) sets its level before it plays, loud masters a little quieter. Match Dolby Atmos: stereo and hi-res songs are brought all the way down to the loudness Dolby Atmos music is made at, so the two play alike (turn the volume up once). Dolby Atmos itself goes to your amplifier untouched.",
-            "off", listOf(Choice("off", "Off"), Choice("even", "Even between songs"), Choice("atmos", "Match Dolby Atmos")),
+            "atmos", listOf(Choice("off", "Off"), Choice("even", "Even between songs"), Choice("atmos", "Match Dolby Atmos")),
             Visible.All(listOf(Cond("hub_music", "true", false))), true,
         ),
         // Prism TV's own profiles (Kodi's are Kodi's)
@@ -117,7 +144,7 @@ object AndroidCatalogue {
         Row.Pick(
             "trailer_from", "Trailers from",
             "IMDb: direct links in Prism TV’s player, the quickest to start; a lower quality starts faster on a slow connection. YouTube: in YouTube’s own player inside Prism TV, which picks the quality itself. YouTube app: in the box’s YouTube app, at its quality (up to 4K there); Back comes back to Prism TV.",
-            "imdb1080",
+            Trailers.YOUTUBE_HERE,
             listOf(
                 Choice("imdb1080", "IMDb, 1080p"), Choice("imdb720", "IMDb, 720p"), Choice("imdb480", "IMDb, 480p"),
                 Choice(Trailers.YOUTUBE_HERE, "YouTube"), Choice(Trailers.YOUTUBE_APP, "YouTube app"),
@@ -182,7 +209,7 @@ object AndroidCatalogue {
             row.action in ANDROID_HELP -> row.copy(help = ANDROID_HELP.getValue(row.action))
             else -> row
         }
-        is Row.Stored -> if (row.id in LATER_SETTINGS) null else ANDROID_ROWS[row.id] ?: row
+        is Row.Stored -> if (row.id in LATER_SETTINGS) null else ANDROID_ROWS[row.id] ?: hisDefault(row)
         // Kodi's picture folders are Kodi's own
         is Row.SwitchMenu -> if (row.menu == "photo_sources") row.copy(help = PHOTO_SOURCES_HELP) else row
         // a backup is kept on the phone and chosen there: the box has nowhere handy for a file
@@ -269,12 +296,12 @@ object AndroidCatalogue {
     /**
      * Nuvio's "Preserve DV mapping (DV7 to DV8.1)" (Trung's photos of Nuvio's Dolby Vision settings, 14 Dec 2026): the
      * reshaping curves of a disc with a full enhancement layer kept as made (libdovi's mode 5) rather than set to do
-     * nothing (mode 2, Kodi's way, the default). Under Profile 7 as 8.1, while it is on.
+     * nothing (mode 2, Kodi's way). On by default (Trung, 21 Dec 2026). Under Profile 7 as 8.1, while it is on.
      */
     private val KEEP_MAPPING_ROW = Row.Toggle(
         DvPlan.KEEP_MAPPING, "Keep the mapping curves",
         "For the few UHD Blu-ray remuxes with a full enhancement layer, played as 8.1. On: their mapping curves (how the base picture is reshaped) stay as the studio made them, as Nuvio’s Preserve DV mapping does. Off: the curves are set to do nothing and the base picture plays as it is, as Kodi and dovi_tool do. Discs with a minimal enhancement layer, most of them, look the same either way. No extra work for the box.",
-        false, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), Cond(DvPlan.CONVERT_7, "false", negate = true))), true,
+        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), Cond(DvPlan.CONVERT_7, "false", negate = true))), true,
     )
 
     /** Nuvio's "Convert DV5 to DV8.1": only on a box whose Dolby Vision decoder takes 8 but not 5. Off until tried. */
@@ -298,40 +325,41 @@ object AndroidCatalogue {
         ToneMap.OFF.stored, ToneMap.entries.map { Choice(it.stored, it.title) }, null, true,
     )
 
-    /** Nuvio's "True black bars": the bars round the picture left undrawn while a film plays full screen. */
+    /** Nuvio's "True black bars": the bars round the picture left undrawn while a film plays full screen. On (Trung, 21 Dec 2026). */
     private val TRUE_BLACK_ROW = Row.Toggle(
         PlayerSetup.TRUE_BLACK, "True black bars",
         "On: Prism TV draws nothing in the bars round the picture (a scope film’s top and bottom), so the screen’s own black shows there and HDR keeps a true black on an OLED. Turn it off if a thin bright line shows at the edge of the picture. Off: the bars are painted black. New: not yet tried on a box.",
-        false, null, true,
+        true, null, true,
     )
 
     /**
-     * HDR10+ as Dolby Vision 8.1 (libdovi and hdr10plus; Trung, 9 Dec 2026). On by default (his word, 14 Dec 2026: "on
-     * by default if the display cannot do HDR+ but can for Dolby Vision"): the row shows only on such a TV.
+     * HDR10+ as Dolby Vision 8.1 (libdovi and hdr10plus; Trung, 9 Dec 2026). The row shows only on a TV with Dolby Vision
+     * and no HDR10+. Off by default until it has played right on such a TV (his answer on the default settings page,
+     * 21 Dec 2026; on 14 Dec he had asked for it on).
      */
     private val HDR10P_ROW = Row.Toggle(
         DvPlan.HDR10P_TO_DV, "HDR10+ as Dolby Vision",
         "This TV shows Dolby Vision but not HDR10+. On: a source named HDR10+ plays in Dolby Vision (profile 8.1), its scene-by-scene HDR10+ data turned into Dolby Vision's, so the TV adjusts the picture scene by scene, as dovi_tool does to a file. Off: its HDR10 picture with the TV's own fixed adjustment. New: not yet tried on a box; turn it off if such a source plays wrongly. Only with Dolby Vision on Auto.",
-        true, Visible.All(listOf(Cond(BoxCaps.HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+        false, Visible.All(listOf(Cond(BoxCaps.HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
     )
 
-    /** Dolby Vision as HDR10+ (Trung, 14 Dec 2026: "the reverse for TVs that can only HDR10+"); on, as its twin. */
+    /** Dolby Vision as HDR10+ (Trung, 14 Dec 2026: "the reverse for TVs that can only HDR10+"); off until tried (21 Dec 2026). */
     private val DV_HDR10P_ROW = Row.Toggle(
         DvPlan.DV_TO_HDR10P, "Dolby Vision as HDR10+",
         "This TV shows HDR10+ but not Dolby Vision. On: a Dolby Vision video (profile 8.1 or 7) plays as HDR10+, its scene-by-scene Dolby Vision data turned into HDR10+'s, so the TV adjusts the picture scene by scene. Off: its HDR10 picture with the TV's own fixed adjustment. New: not yet tried on a box; turn it off if such a video plays wrongly. Only with Dolby Vision on Auto.",
-        true, Visible.All(listOf(Cond(BoxCaps.DV_HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+        false, Visible.All(listOf(Cond(BoxCaps.DV_HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
     )
 
     private val RATE_ROW = Row.Pick(
         RateMatch.ID, "Match frame rate",
         "The TV switches to the video’s own frame rate (24 frames a second for most films), so motion is smooth, as Match Frame Rate on Apple TV. The screen goes black for a moment while it switches. When a video starts: the TV stays on that rate after. When it starts and stops: it goes back as the video ends.",
-        RateMatch.OFF.stored, RateMatch.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.RATE_SWITCHING), true,
+        RateMatch.START_STOP.stored, RateMatch.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.RATE_SWITCHING), true,
     )
 
     private val RESOLUTION_ROW = Row.Toggle(
         ResolutionMatch.ID, "Match resolution",
         "Recommended for high-end TVs. The TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay.",
-        false, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
+        true, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
     )
 
     /**
@@ -347,8 +375,8 @@ object AndroidCatalogue {
 
     private val TUNNEL_ROW = Row.Toggle(
         PlayerSetup.TUNNELLING, "Tunnelled playback",
-        "The box’s hardware keeps the picture and the sound in step by itself. It can help a box that drops frames; on others it brings stutters. Leave it off unless a video stutters.",
-        false, shownWhen(BoxCaps.TUNNELLING), true,
+        "The box’s hardware keeps the picture and the sound in step by itself. It helps a box that drops frames; on some boxes it brings stutters instead: turn it off if a video stutters. HDR to SDR turns it off while it works.",
+        true, shownWhen(BoxCaps.TUNNELLING), true,
     )
 
     private val PASSTHROUGH_ROW = Row.Toggle(
@@ -378,7 +406,7 @@ object AndroidCatalogue {
     private val CONVERT_ROW = Row.Pick(
         AudioConvert.ID, "Surround AAC for soundbars",
         "Surround sound that isn’t Dolby or DTS (AAC 5.1 and 7.1, found on most streams) reaches the TV as plain sound, which a soundbar on the TV’s ARC can only play as stereo. This makes it Dolby on its way out, which every soundbar plays in full. 7.1 becomes 5.1. When the TV or amplifier doesn’t take Dolby Digital Plus, Dolby Digital is used.",
-        AudioConvert.OFF.stored, AudioConvert.entries.map { Choice(it.stored, it.title) },
+        AudioConvert.EAC3.stored, AudioConvert.entries.map { Choice(it.stored, it.title) },
         Visible.All(listOf(Cond(BoxCaps.CONVERT, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))), true,
     )
 
@@ -429,7 +457,7 @@ object AndroidCatalogue {
         Group("Subtitle style", SUBTITLE_STYLE_ROWS),
         Group(
             "Dolby Vision and HDR", listOf(
-                Row.Action(DISPLAY_CAPS, "This TV and box", "What the TV shows and what the box decodes, as Android reports them. The rows here show only what can be used with them.", null),
+                Row.Action(DISPLAY_CAPS, "Check this TV and box", "What the box decodes and the TV shows, as Android reports them, the network’s speed, and the Playback settings that fit them, to use or leave. The rows here show only what can be used with them.", null),
                 DV_ROW,
                 DV_CONVERT_ROW,
                 KEEP_MAPPING_ROW,
@@ -502,6 +530,48 @@ object AndroidCatalogue {
     )
 
     /**
+     * Home layout (Android only; his friend's ask, 21 Dec 2026: "see more than one row at a time", as in Nuvio, "but
+     * still keep enough space for the title art and synopsis"): Spotlight is Home as it was, one row at a time under
+     * the title's words; More rows moves the words to the top while the rows have the focus and shows two or three rows
+     * under them. The Spotlight's own page (the bar, Play and More Info) is the same in both.
+     */
+    const val HOME_LAYOUT = "home_layout"
+    const val HOME_SPOTLIGHT = "spotlight"
+    const val HOME_MORE_ROWS = "more"
+
+    val HOME_LAYOUT_ROW = Row.Pick(
+        HOME_LAYOUT, "Home layout",
+        "Spotlight: one row at a time, under the title’s logo and synopsis. More rows: the logo and synopsis move to the top of the screen and two or three rows show under them; the hub bar steps away while you are in the rows.",
+        HOME_SPOTLIGHT, listOf(Choice(HOME_SPOTLIGHT, "Spotlight"), Choice(HOME_MORE_ROWS, "More rows")), null, true,
+    )
+
+    /**
+     * Row guide (Android only; the same friend's ask: "a floating panel that shows the name of each row in the hub ...
+     * but don't take over the screen"): the hub's rows listed on a slim glass plate at the right edge, the focused one
+     * lit, while the focus moves up and down the rows; it fades away two seconds after the last move.
+     */
+    const val ROW_GUIDE = "row_guide"
+
+    /**
+     * YouTube as a last resort (Android only; Trung's music list, 21 Dec 2026, the fourth: songs play from your own
+     * sources and, last, from YouTube): a song none of the music sources has plays in YouTube's own player, full
+     * screen, while the music pages are in front; Up Next goes on when it ends. Off: the song is skipped, as before.
+     */
+    const val MUSIC_YOUTUBE = "music_youtube"
+
+    val MUSIC_YOUTUBE_ROW = Row.Toggle(
+        MUSIC_YOUTUBE, "YouTube as a last resort",
+        "When none of your music sources has a song, it plays from YouTube in YouTube’s own player, full screen, while you are on the Music pages. Up Next goes on when it ends. Off: the song is skipped.",
+        true, Visible.All(listOf(Cond("hub_music", "true", false))), true,
+    )
+
+    val ROW_GUIDE_ROW = Row.Toggle(
+        ROW_GUIDE, "Row guide",
+        "While you move up and down a hub’s rows, a slim list of their names shows at the right edge with the row you are on lit. It fades away two seconds after you stop.",
+        false, null, true,
+    )
+
+    /**
      * Lyrics timing (Android only; Trung, 15 Dec 2026: "Lyrics not very in sync"): every line shown earlier or later by
      * the same time, for a sound system that delays the sound (a soundbar or an amplifier decoding Dolby Atmos) or a
      * copy timed a touch off. Milliseconds earlier; also in Now Playing's more menu.
@@ -538,6 +608,8 @@ object AndroidCatalogue {
                 when {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
+                    it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
+                    it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -555,7 +627,7 @@ object AndroidCatalogue {
 
     /** The menus of switches (the hubs' menu without the hubs left out). */
     val switchMenus: Map<String, SwitchMenu> = Catalogue.switchMenus.mapValues { (_, m) ->
-        m.copy(switches = m.switches.filter { it.id !in LEFT_OUT_SWITCHES })
+        m.copy(switches = m.switches.filter { it.id !in LEFT_OUT_SWITCHES }.map { sw -> HIS_DEFAULTS[sw.id]?.let { sw.copy(default = it == "true") } ?: sw })
     } + (Surround.MENU to SURROUND_MENU)
 
     /** The menus of rows. */
@@ -584,6 +656,9 @@ object AndroidCatalogue {
         put(BACK_BROWSE, BACK_ROW.defaultText)
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
+        put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
+        put(ROW_GUIDE, ROW_GUIDE_ROW.defaultText)
+        put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -593,11 +668,12 @@ object AndroidCatalogue {
         put(SettingsBackground.ID, SettingsBackground.DEFAULT.stored)
         put("glass_blur", "true")
         put(BlurLevel.ID, SettingsBackground.DEFAULT.stored)
+        putAll(HIS_DEFAULTS)
     }
 
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {
-        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it) } } }
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, hisDefault(it)) } } }
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
@@ -607,6 +683,9 @@ object AndroidCatalogue {
         put(BACK_BROWSE, BACK_ROW)
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
+        put(HOME_LAYOUT, HOME_LAYOUT_ROW)
+        put(ROW_GUIDE, ROW_GUIDE_ROW)
+        put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
@@ -620,6 +699,9 @@ object AndroidCatalogue {
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
+        HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
+        ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
+        MUSIC_YOUTUBE to Glyph("smart_display", 0xFF6961, 0xD63A31),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),

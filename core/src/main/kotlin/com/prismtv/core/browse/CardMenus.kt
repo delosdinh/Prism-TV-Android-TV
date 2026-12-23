@@ -136,7 +136,7 @@ object MenuWords {
         Triple("Add to a Playlist", "playlist_add", false), Triple("Add to Library", "add_circle", false),
         Triple("Remove from Library", MINUS, true), Triple("Delete", BIN, true),
         Triple("Go to the Album", "music_video", false), Triple("Go to show", "tv", false), Triple("Go to ", "mic_external_on", false),
-        Triple("Start Radio", "sensors", false),
+        Triple("Start Radio", "sensors", false), Triple("Move Up", "arrow_upward", false), Triple("Move Down", "arrow_downward", false),
         Triple("Add to Favourites", "star", false), Triple("What’s On", "live_tv", false),
         Triple("Remove from ", MINUS, true), Triple("Clear ", BIN, true),
     )

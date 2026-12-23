@@ -21,7 +21,7 @@ import kotlinx.serialization.json.JsonPrimitive
  * phone: text and keys (the Accounts cards have those) and the phone app's own switch.
  */
 object PhoneSettings {
-    private val NOT_ON_PHONE = setOf("phone_app")
+    private val NOT_ON_PHONE = setOf("phone_app", "phone_behind")
 
     /** Rows that open something the phone app cannot: left out rather than listed as "On the TV". */
     private val LEFT_OUT_ACTIONS = setOf("phone")

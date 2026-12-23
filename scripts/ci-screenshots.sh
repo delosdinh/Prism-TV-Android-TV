@@ -420,10 +420,14 @@ shot "edit-home-moving"
 again --es prism.keys ok,hold
 sleep 0.6
 shot "edit-home-menu"
-# Edit the Bar: the pages in order, Photos off
+# Edit the Bar: the pages under "In the bar", "In the Prism menu" and "Off"; then the list's end (Off has none; the
+# list goes round, so five more from Discover is the last of the eight)
 fresh --es prism.set.appearance dark --es prism.action edit_bar --es prism.keys down,down
 sleep 1
 shot "edit-bar-dark"
+again --es prism.keys down,down,down,down,down
+sleep 1
+shot "edit-bar-end"
 # Add a Row (made-up add-ons and collection): the page on Built In with a row's preview, Your Add-ons' sources, one
 # source's rows
 fresh --es prism.sample on --es prism.action edit_home --es prism.tab watch --es prism.keys down,left,left,left,ok
@@ -640,6 +644,16 @@ shot "notice-light"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page albums
 sleep 2.5
 shot "music-albums"
+# Playlists start with Import a Playlist (a Spotify, YouTube or Deezer link; Trung's music list, 21 Dec 2026),
+# in focus, then OK: the keyboard asks for the link
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page playlists
+sleep 2.5
+again --es prism.keys right
+sleep 0.8
+shot "music-playlists"
+again --es prism.keys ok
+sleep 1
+shot "music-import-link"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page album
 sleep 2.5
 shot "music-album"
@@ -658,6 +672,14 @@ for page in nowplaying lyrics queue; do
   sleep 6
   shot "music-$page"
 done
+# Up Next's own menu on a song (hold OK; Trung, 21 Dec 2026), then Move Down: the song and the focus go down one;
+# autoplay has filled the list (the made-up artist's songs) past the 8 songs the queue started with
+again --es prism.keys down,hold
+sleep 0.8
+shot "music-queue-menu"
+again --es prism.keys down,ok
+sleep 0.8
+shot "music-queue-moved"
 # the music plays on: the Control Centre's Now Playing card (a button in focus, then the cover)
 again --es prism.action cc
 again --es prism.keys down,down,down
@@ -957,6 +979,43 @@ shot "search-page"
 again --es prism.keys right,down
 sleep 1.5
 shot "search-page-people"
+# Settings › Home › Home layout: More rows (his friend's ask, 21 Dec 2026): while the rows have the focus the bar steps
+# away, the words go to the top and two or three rows show under them. Watch Now's wide cards, the next row, the Spotlight
+# above them (as in Spotlight), then Discover's Top 10 posters
+fresh --es prism.sample on --es prism.set.home_layout more --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+sleep 1.5
+shot "home-more-rows"
+again --es prism.keys down,right
+sleep 1.5
+shot "home-more-rows-next"
+again --es prism.keys up,up
+sleep 1.5
+shot "home-more-spotlight"
+fresh --es prism.sample on --es prism.set.home_layout more --es prism.action home --es prism.keys right,right,right
+again --es prism.keys down,down
+sleep 1.5
+shot "home-more-rows-posters"
+# Settings › Home › Row guide: up as the focus moves from row to row and gone two seconds after the last move, so its
+# pictures are taken just after the key, once the rows have slid (API 30's emulator draws slowly), and once more after
+# it has gone (More rows, then Spotlight's layout)
+quick() {
+  timeout 30 adb shell am start -W -n "$ACT" "$@" >/dev/null 2>&1
+  sleep 0.9
+}
+fresh --es prism.sample on --es prism.set.home_layout more --es prism.set.row_guide true --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+quick --es prism.keys down
+shot "home-row-guide-more"
+sleep 3
+shot "home-row-guide-gone"
+fresh --es prism.sample on --es prism.set.row_guide true --es prism.action home
+again --es prism.keys down
+again --es prism.keys down,down
+quick --es prism.keys down
+shot "home-row-guide"
 # Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
 fresh --es prism.action home
 shot "home-nokey"

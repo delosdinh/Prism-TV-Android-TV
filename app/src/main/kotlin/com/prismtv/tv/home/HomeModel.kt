@@ -16,11 +16,13 @@ import com.prismtv.core.browse.Shape
 import com.prismtv.core.browse.Rows
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.TmdbTrouble
+import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.prismtv.core.diag.Busy
 
 /** A page on the hub bar. */
 data class Hub(val id: String, val title: String)
@@ -95,11 +97,28 @@ class HomeModel(
     var navStyle by mutableStateOf("text")
         private set
 
+    /**
+     * Settings › Home › Home layout: More rows (the title's words at the top while the rows have the focus, two or three
+     * rows under them) instead of Spotlight's one row at a time.
+     */
+    var moreRows by mutableStateOf(false)
+        private set
+
+    /** Settings › Home › Row guide: the hub's rows listed at the right edge while the focus moves up and down them. */
+    var rowGuide by mutableStateOf(false)
+        private set
+
+    /** Counts the moves from row to row, and into the rows: the row guide shows for a while after each. */
+    var rowMoves by mutableIntStateOf(0)
+        private set
+
     /** Settings changed: how Home's cards and words show follows (the rows themselves reload by the feed's stamp). */
     fun settingsChanged() {
         cardTitles = store["card_titles"].ifEmpty { "below" }
         hidePlot = store["hide_plot"] == "true"
         navStyle = store["nav_style"].ifEmpty { "text" }
+        moreRows = store[AndroidCatalogue.HOME_LAYOUT] == AndroidCatalogue.HOME_MORE_ROWS
+        rowGuide = store.bool(AndroidCatalogue.ROW_GUIDE)
     }
 
     /**
@@ -195,6 +214,9 @@ class HomeModel(
 
     /** Each hub's titles once loaded; [epoch] changes when they must be loaded again (a new key). */
     private val feeds = mutableStateMapOf<String, HubFeed>()
+
+    /** [hub]'s titles as loaded here, or null (the phone app's Home reads them rather than loading them again). */
+    fun keptFeed(hub: String): HubFeed? = feeds[hub]
     var epoch by mutableIntStateOf(0)
         private set
 
@@ -310,7 +332,8 @@ class HomeModel(
     suspend fun load(hub: String) {
         val source = feed()
         // off the main thread: TMDb's genres and logos are looked up as the titles are made
-        val got = styled(withContext(Dispatchers.IO) { source.hub(hub) })
+        val got = withContext(Dispatchers.IO) { Busy.run("home: load a hub") { styled(source.hub(hub)) } }
+        stale -= hub
         feeds[hub] = got
         trouble = source.trouble
         if (hub == shownHub) {
@@ -324,40 +347,74 @@ class HomeModel(
         }
     }
 
+    /** Hubs loaded before the last [refresh] and not again since: brought up to date when next shown ([refreshIfStale]). */
+    private val stale = HashSet<String>()
+
+    private var refreshing = false
+    private var refreshAgain = false
+
     /**
-     * The hubs already loaded, loaded again in place (what you watch changed: something was played, or an account
-     * brought news): no empty moment, and the focus stays on the same row and card where they still are.
+     * What you watch changed (something was played, or an account brought news): the hub on show is loaded again in
+     * place (no empty moment, the focus on the same row and card where they still are), the others when next shown.
+     * Until 22 Dec 2026 every hub loaded so far was loaded again at once, each a burst of work and memory (the
+     * Shield froze for a second at a time, Trung's "a bit laggy"). A refresh asked for while one runs runs once
+     * after it, not alongside.
      */
     suspend fun refresh() {
+        if (refreshing) {
+            refreshAgain = true
+            return
+        }
+        refreshing = true
+        try {
+            do {
+                refreshAgain = false
+                stale += feeds.keys.filter { it != shownHub }
+                refreshHub(shownHub)
+            } while (refreshAgain)
+        } finally {
+            refreshing = false
+        }
+    }
+
+    /** [hub] is on show: loaded again in place if a [refresh] passed it by. */
+    suspend fun refreshIfStale(hub: String) {
+        if (hub in stale && hub in feeds && !refreshing) {
+            stale -= hub
+            refreshHub(hub)
+        }
+    }
+
+    private suspend fun refreshHub(hub: String) {
+        if (hub !in feeds) return
         val source = feed()
-        for (hub in feeds.keys.toList()) {
-            val keepRow = if (hub == shownHub && area == HomeArea.ROWS) rows.getOrNull(rowAt)?.spec?.uid else null
-            val got = try {
-                styled(withContext(Dispatchers.IO) { source.hub(hub) })
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                continue
-            }
-            if (hub !in feeds) continue         // reloaded meanwhile (the key changed)
-            feeds[hub] = got
-            for (r in got.rows) {
-                val key = "$hub/${r.spec.uid}"
-                cardAts[key]?.let { if (it >= r.titles.size) cardAts[key] = (r.titles.size - 1).coerceAtLeast(0) }
-                firsts[key]?.let { if (it >= r.titles.size) firsts[key] = 0 }
-            }
-            if (hub == shownHub) {
-                keepRow?.let { id -> rows.indexOfFirst { it.spec.uid == id }.takeIf { it >= 0 }?.let { rowAt = it } }
-                if (spotAt >= spotlight.size) spotAt = 0
-                if (rowAt >= rows.size) rowAt = (rows.size - 1).coerceAtLeast(0)
-                if (area == HomeArea.ROWS && rows.isEmpty()) area = HomeArea.BAR
-            }
+        val keepRow = if (hub == shownHub && area == HomeArea.ROWS) rows.getOrNull(rowAt)?.spec?.uid else null
+        val got = try {
+            withContext(Dispatchers.IO) { Busy.run("home: refresh a hub") { styled(source.hub(hub)) } }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return
+        }
+        if (hub !in feeds) return           // reloaded meanwhile (the key changed)
+        feeds[hub] = got
+        for (r in got.rows) {
+            val key = "$hub/${r.spec.uid}"
+            cardAts[key]?.let { if (it >= r.titles.size) cardAts[key] = (r.titles.size - 1).coerceAtLeast(0) }
+            firsts[key]?.let { if (it >= r.titles.size) firsts[key] = 0 }
+        }
+        if (hub == shownHub) {
+            keepRow?.let { id -> rows.indexOfFirst { it.spec.uid == id }.takeIf { it >= 0 }?.let { rowAt = it } }
+            if (spotAt >= spotlight.size) spotAt = 0
+            if (rowAt >= rows.size) rowAt = (rows.size - 1).coerceAtLeast(0)
+            if (area == HomeArea.ROWS && rows.isEmpty()) area = HomeArea.BAR
         }
     }
 
     /** The key changed (or the source did): everything is loaded again. */
     fun reload() {
         feeds.clear()
+        stale.clear()
         epoch++
     }
 
@@ -535,6 +592,7 @@ class HomeModel(
         onPlot = false
         rowAt = row
         turnWay = 0
+        rowMoves++
         motion.moved(0f, 1f)
     }
 
@@ -684,6 +742,7 @@ class HomeModel(
                 rowAt > 0 -> {
                     rowAt--
                     turnWay = 0
+                    rowMoves++
                     motion.moved(0f, -1f)
                 }
                 spotlight.isNotEmpty() -> {
@@ -697,8 +756,10 @@ class HomeModel(
             Nav.DOWN -> if (rowAt < rows.size - 1) {
                 rowAt++
                 turnWay = 0
+                rowMoves++
                 motion.moved(0f, 1f)
             } else {
+                rowMoves++
                 motion.bumped(0f, 1f)
             }
             Nav.BACK -> toBar()

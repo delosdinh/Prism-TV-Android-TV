@@ -45,7 +45,7 @@ class MusicHub(
         return EclipseMusic(eclipseLinks(links).map { EclipseAddon(it, http) }, clock).also { eclipseKept = it }
     }
 
-    private val catalog by lazy { CatalogMusic(http, cache, ::eclipse, { setting("region").ifEmpty { "AU" } }, clock, log = log) }
+    private val catalog by lazy { CatalogMusic(http, cache, ::eclipse, { setting("region").ifEmpty { "AU" } }, clock, log = log, orYoutube = { on("youtube") }) }
 
     private fun on(kind: String) = setting("music_$kind") != "false"
 
@@ -119,12 +119,17 @@ class MusicHub(
 
     // -- the pages ------------------------------------------------------------------------------------------------
 
-    /** Listen Now: Recently Played (the library), then each source's rows, in [KINDS] order. */
-    fun homeRows(fresh: Boolean = false): List<MusicRow> {
+    /**
+     * Listen Now: Recently Played (the library), your own rows (For You, New from Your Artists, Artists Like Yours:
+     * [yourRows]), then each source's rows, in [KINDS] order.
+     */
+    fun homeRows(fresh: Boolean = false): List<MusicRow> = com.prismtv.core.diag.Busy.run("music: listen now") { homeRowsNow(fresh) }
+
+    private fun homeRowsNow(fresh: Boolean): List<MusicRow> {
         val out = ArrayList<MusicRow>()
         library.recentRow().takeIf { it.isNotEmpty() }?.let { out += MusicRow("Recently Played", it) }
         val srcs = sources()
-        val got = parallel(srcs.map { s ->
+        val asks: List<() -> List<MusicRow>> = listOf<() -> List<MusicRow>>({ yourRows(fresh) }) + srcs.map { s ->
             {
                 try {
                     rowsOf(keptText("music:rows:${s.kind}", fresh) { rowsText(s.rows()) })
@@ -133,13 +138,48 @@ class MusicHub(
                     throw e
                 }
             }
-        })
-        got.forEachIndexed { i, rows ->
+        }
+        val got = parallel(asks)
+        out += got[0].orEmpty()
+        got.drop(1).forEachIndexed { i, rows ->
             out += rows.orEmpty()
             if (rows.isNullOrEmpty()) log("Listen Now: ${srcs[i].kind} gave ${if (rows == null) "no answer in time" else "no rows"}")
         }
         if (srcs.isEmpty()) log("Listen Now: no music source ready")
         return out
+    }
+
+    /**
+     * Your own rows from what you like ([ForYou]): For You (your artists' radios in turns), New from Your Artists (the
+     * last four months) and Artists Like Yours. They play from the catalogue, so only with it ticked and the Eclipse
+     * add-ons there; none until you like or play something. Kept as the other rows, under your artists' names, so a
+     * newly liked artist asks again.
+     */
+    fun yourRows(fresh: Boolean = false): List<MusicRow> {
+        // the made-up music of tests and the debug build: only a stand-in catalogue is asked, never Deezer itself
+        val cat = if (standIns.isEmpty()) catalog.takeIf { on("catalog") && runCatching { it.ready() }.getOrDefault(false) }
+        else standIns["catalog"] as? CatalogMusic
+        cat ?: return emptyList()
+        val data = library.load()
+        val seeds = ForYou.seeds(data)
+        if (seeds.isEmpty()) return emptyList()
+        val key = "music:yours:" + MusicWords.plain(seeds.joinToString("|") { it.name })
+        return rowsOf(keptText(key, fresh) { rowsText(findYourRows(cat, seeds, data)) })
+    }
+
+    private fun findYourRows(cat: CatalogMusic, seeds: List<ForYou.Seed>, data: MusicLibrary.Data): List<MusicRow> {
+        val ids = parallel(seeds.map { s -> { s.id.ifEmpty { cat.artistIdOf(s.name) } } }, atOnce = 4).map { it.orEmpty() }
+        val known = seeds.zip(ids).filter { it.second.isNotEmpty() }
+        if (known.isEmpty()) return emptyList()
+        val radios = parallel(known.map { (_, id) -> { cat.artistRadio(id, 15) } }, atOnce = 4).map { it.orEmpty() }
+        val related = parallel(known.map { (_, id) -> { cat.related(id) } }, atOnce = 4).map { it.orEmpty() }
+        val releases = parallel(known.map { (s, id) -> { cat.releases(id, s.name) } }, atOnce = 4).flatMap { it.orEmpty() }
+        val today = java.time.Instant.ofEpochMilli(clock()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        return listOf(
+            MusicRow("For You", ForYou.mix(radios, data.songs)),
+            MusicRow("New from Your Artists", ForYou.fresh(releases, today)),
+            MusicRow("Artists Like Yours", ForYou.likeYours(related, seeds)),
+        ).filter { it.items.isNotEmpty() }
     }
 
     /** The library's albums / artists / playlists and every source's, sorted by name (the library's playlists first). */
@@ -238,6 +278,83 @@ class MusicHub(
             .filterNotNull().filter { it.id != track.id }.distinctBy { it.id }.take(limit)
     }
 
+    /**
+     * The song on YouTube (music's last resort when no source has it): YouTube Music's own copy of it, found by its
+     * first artist and title; null when YouTube has none. Network.
+     */
+    fun youtubeVideo(t: MusicItem): String? {
+        val artist = MusicWords.plainTitle(t.artist.split(',')[0]).trim()
+        val title = MusicWords.plainTitle(t.title).trim()
+        if (title.isEmpty()) return null
+        return youtube.songId(artist, title)
+    }
+
+    // -- importing a playlist -------------------------------------------------------------------------------------
+
+    /**
+     * A playlist link read ([PlaylistImport]): Deezer's songs as they are, YouTube's and Spotify's as songs to look
+     * for. A short link (deezer.page.link, spotify.link) is opened first to find the playlist it leads to. Network.
+     */
+    fun readLink(text: String): ReadList {
+        var link = PlaylistImport.linkOf(text)
+        if (link == null && PlaylistImport.isShort(text)) {
+            val a = http.get(PlaylistImport.firstLink(text), BROWSER)
+            link = if (a.ok) PlaylistImport.linkOf(a.body) else null
+        }
+        val (kind, id) = link ?: return ReadList(why = "That is not a Spotify, YouTube or Deezer playlist link.")
+        return when (kind) {
+            "deezer" -> catalog.deezerPlaylist(id)?.let { (name, songs) ->
+                ReadList(name, found = songs, why = if (songs.isEmpty()) "Deezer showed no songs in this playlist." else "", cut = songs.size >= PlaylistImport.MAX)
+            } ?: ReadList(why = "Deezer did not show this playlist (is it public?).")
+            "spotify" -> {
+                val a = http.get("https://open.spotify.com/embed/playlist/$id", BROWSER)
+                if (a.ok) PlaylistImport.spotifyEmbed(a.body) else ReadList(why = "Spotify did not answer (is the playlist public?).")
+            }
+            else -> youtube.playlist(id)?.let { (name, songs) -> PlaylistImport.fromYouTube(name, songs).let { if (songs.size >= PlaylistImport.MAX) it.copy(cut = true) else it } }
+                ?: ReadList(why = "YouTube did not show this playlist (is it public or unlisted?).")
+        }
+    }
+
+    /** A song a list names, found in the catalogue: by its ISRC, else each artist and title to try, else null. */
+    fun findWanted(w: Wanted): MusicItem? {
+        if (w.isrc.isNotEmpty()) catalog.byIsrc(w.isrc)?.let { return it }
+        for (artist in PlaylistImport.artistsToTry(w.artist)) for (title in PlaylistImport.titlesToTry(w.title)) {
+            catalog.findSong(artist, title)?.let { return it }
+        }
+        return null
+    }
+
+    /**
+     * Makes the person's playlist from a list read ([readLink], [PlaylistImport.file]): its songs looked for in the
+     * catalogue, five at a time (Deezer's limit), a playlist of the person's own made with the first found and filled
+     * as more are. [progress] hears (songs done, songs in all) after each batch. Network; minutes for a long list.
+     */
+    fun importList(list: ReadList, progress: (Int, Int) -> Unit = { _, _ -> }): Imported {
+        if (list.why.isNotEmpty() && list.total == 0) return Imported(list.name, "", 0, 0, why = list.why)
+        val name = list.name.ifEmpty { "Imported playlist" }
+        var id = ""
+        var found = 0
+        val missed = ArrayList<Wanted>()
+        fun keep(songs: List<MusicItem>) {
+            if (songs.isEmpty()) return
+            if (id.isEmpty()) id = library.newPlaylist(name).orEmpty()
+            if (id.isNotEmpty()) library.addToPlaylist(id, songs)
+            found += songs.size
+        }
+        keep(list.found)
+        val total = list.total
+        var done = list.found.size
+        progress(done, total)
+        for (batch in list.songs.chunked(IMPORT_BATCH)) {
+            val got = parallel(batch.map { w -> { runCatching { findWanted(w) }.getOrNull() } }, atOnce = 5, waitS = 90)
+            batch.forEachIndexed { i, w -> if (got.getOrNull(i) == null) missed += w }
+            keep(got.filterNotNull())
+            done += batch.size
+            progress(done, total)
+        }
+        return Imported(name, id, total, found, missed, if (found == 0) "None of its songs could be found in the catalogue." else "", list.cut)
+    }
+
     /** The artist's other songs from the song's own source: their top songs, then four albums (the add-on's last way). */
     private fun artistsSongs(track: MusicItem): List<MusicItem> {
         val src = (if (track.src == "library") null else source(track.src)) ?: return emptyList()
@@ -275,6 +392,10 @@ class MusicHub(
         /** Settings › Music › YouTube suggestions: off, originals, covers (the default, as the add-on). */
         const val YT_SUGGEST = "yt_suggest"
         const val KEEP_MS = 30 * 60_000L
+        /** Songs looked for together while importing a playlist (progress is said after each batch). */
+        const val IMPORT_BATCH = 25
+        /** What a browser sends: Spotify's and the short links' pages are for browsers. */
+        private val BROWSER = mapOf("User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0", "Accept-Language" to "en")
         const val STALE_MS = 3 * 24 * 3_600_000L
 
         /** The links in the setting: one or more, spaces, commas or new lines between. */

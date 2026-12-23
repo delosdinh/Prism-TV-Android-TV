@@ -1,5 +1,6 @@
 package com.prismtv.tv
 
+import com.prismtv.core.net.arr
 import com.prismtv.core.net.bool
 import com.prismtv.core.net.parseJson
 import com.prismtv.core.net.str
@@ -34,6 +35,8 @@ class PhoneAppTest {
 
         // the tests' own machine stands in for the box's home network
         override fun homeAddress(): InetAddress = InetAddress.getLoopbackAddress()
+        var forward: () -> Boolean = { false }
+        override fun comeForward(): Boolean = forward()
 
         override fun appLog(): String = "12-13 10:00 I Prism: asked https://addon.example/abc/manifest.json with my-own-key-123\n"
 
@@ -108,9 +111,36 @@ class PhoneAppTest {
         assertEquals("Phone app home", graph.phone.page!!.buttons.last().label)
         graph.onKey(Nav.BACK)
         assertEquals(Screen.SETTINGS, graph.screen)
+        // behind other apps and the screensaver it stays on (Keep it on behind other apps, on by default)...
+        graph.shown(false)
+        Thread.sleep(300)
+        assertTrue(graph.phoneRunning)
+        // ...and with that off, it stops when Prism TV leaves the screen
+        store["phone_behind"] = "false"
+        graph.shown(true)
         graph.shown(false)
         waitFor { !graph.phoneRunning }
         assertFalse(graph.phoneRunning)
+    }
+
+    @Test
+    fun behindTheScreensaverWhatChangesTheScreenBringsPrismTvForwardFirst() {
+        var asked = 0
+        platform.forward = { asked++; graph.shown(true); true }
+        graph.shown(true)
+        graph.shown(false)
+        // looking needs no screen; the remote does: Prism TV is brought forward, then the key goes to it
+        assertEquals(0, asked.also { ask("GET", "api/now") })
+        assertTrue(ask("POST", "api/remote", """{"key":"home"}""")["ok"].bool == true)
+        assertEquals(1, asked)
+        assertEquals(Screen.HOME, graph.screen)
+        // when it can't come forward, the phone is told why
+        graph.shown(false)
+        platform.forward = { false }
+        val no = ask("POST", "api/remote", """{"key":"home"}""")
+        assertFalse(no["ok"].bool == true)
+        assertTrue(no["error"].str, no["error"].str.startsWith("Prism TV couldn’t come forward"))
+        graph.shown(true)
     }
 
     @Test
@@ -155,6 +185,8 @@ class PhoneAppTest {
 
     @Test
     fun theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved() {
+        // no watch history source picked (new installs start on all accounts combined, Trung 21 Dec 2026)
+        store["sync_main"] = "none"
         graph.shown(true)
         waitFor { graph.phoneRunning }
         graph.welcomeAtStart()
@@ -227,5 +259,71 @@ class PhoneAppTest {
 
         graph.keyboard.open(TextAsk("Password", "hunter2", secret = true, done = {}))
         assertEquals("", ask("GET", "api/keyboard")["text"].str)
+    }
+
+    @Test
+    fun thePhoneIsTheRemoteAndSaysWhatThePlayerPlays() {
+        graph.openSettings()
+        assertEquals("settings", ask("GET", "api/now")["screen"].str)
+        assertEquals("none", ask("GET", "api/now")["kind"].str)
+        // only the remote's own buttons are taken
+        assertFalse(ask("POST", "api/remote", """{"key":"power"}""")["ok"].bool == true)
+        assertTrue(ask("POST", "api/remote", """{"key":"home"}""")["ok"].bool == true)
+        assertEquals(Screen.HOME, graph.screen)
+        // a box that can't change its volume says so
+        assertFalse(ask("POST", "api/volume", """{"step":1}""")["ok"].bool == true)
+        // a song: the phone's Now Playing, and its buttons
+        graph.openSampleMusic("home")
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.OK)
+        val now = ask("GET", "api/now")
+        assertEquals("music", now["kind"].str)
+        assertEquals(graph.music.player.now!!.title, now["title"].str)
+        val after = ask("POST", "api/control", """{"do":"next"}""")
+        assertEquals(graph.music.player.now!!.title, after["title"].str)
+        assertFalse(now["title"].str == after["title"].str)
+        assertFalse(ask("POST", "api/control", """{"do":"explode"}""")["ok"].bool == true)
+        ask("POST", "api/control", """{"do":"stop"}""")
+        assertEquals("none", ask("GET", "api/now")["kind"].str)
+    }
+
+    @Test
+    fun thePhonesMusicTabPlaysOnTheTvAndChangesUpNext() {
+        graph.openSampleMusic("home")
+        // Listen Now as the TV's, its songs with what plays them (never the stream they played from)
+        val home = ask("GET", "api/music/home")
+        val rows = home["rows"].arr.map { it as JsonObject }
+        assertEquals(graph.music.page.rows.first().title, rows.first()["title"].str)
+        val albums = rows.first { r -> r["items"].arr.any { (it as JsonObject)["kind"].str == "album" } }["items"].arr
+        val album = albums.first() as JsonObject
+        val opened = ask("POST", "api/music/open", """{"item":$album}""")
+        val songs = opened["songs"].arr
+        assertTrue(songs.size > 3)
+        assertTrue(songs.none { (it as JsonObject).containsKey("stream_url") })
+        // a song tapped plays on the TV from there, and Now Playing opens on it
+        val played = ask("POST", "api/music/play", """{"items":$songs,"at":1}""")
+        assertTrue(played["ok"].bool == true)
+        assertEquals((songs[1] as JsonObject)["id"].str, graph.music.player.now!!.id)
+        assertEquals(Screen.NOW_PLAYING, graph.screen)
+        // Up Next from the phone: swipe left takes a song out, swipe right likes it
+        val q = ask("GET", "api/music/queue")
+        val up = q["up"].arr.map { it as JsonObject }
+        val first = up[0]
+        val after = ask("POST", "api/music/queue", """{"do":"remove","i":0,"key":${first["key"]}}""")
+        assertFalse(after["up"].arr.any { (it as JsonObject)["key"] == first["key"] })
+        val second = after["up"].arr[0] as JsonObject
+        val liked = ask("POST", "api/music/queue", """{"do":"like","i":0,"key":${second["key"]}}""")
+        assertTrue((liked["up"].arr[0] as JsonObject)["liked"].bool == true)
+        assertTrue(graph.music.library.load().songs.any { it.key == second["key"].str })
+        // a place that changed meanwhile: the song is found by its key
+        val third = liked["up"].arr[2] as JsonObject
+        ask("POST", "api/music/queue", """{"do":"jump","i":0,"key":${third["key"]}}""")
+        assertEquals(third["id"].str, graph.music.player.now!!.id)
+        // a link that is no playlist: the TV says so
+        assertTrue(ask("POST", "api/music/import", """{"link":"https://example.com/nothing"}""")["ok"].bool == true)
+        assertEquals("That is not a Spotify, YouTube or Deezer playlist link.", ask("GET", "api/music/import")["note"].str)
+        // the library's playlists
+        assertTrue(send("GET", "api/music/shelf", mapOf("what" to "playlists"), ByteArray(0)).containsKey("items"))
     }
 }

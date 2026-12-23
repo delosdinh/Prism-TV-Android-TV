@@ -172,7 +172,7 @@ object Catalogue {
                 Row.Toggle("music_suggest_youtube", "YouTube suggestions", "When the queue runs out (Up Next’s autoplay), more songs from YouTube’s own suggestions for the song, asked through Kodi’s YouTube add-on and played from your Eclipse add-ons. Off: songs of the artist and artists like them (Deezer).", true, null, false),
                 Row.Toggle("music_covers", "Include covers", "Other artists’ versions of a song (covers, tributes) among YouTube’s suggestions. Karaoke, instrumental, sped-up and slowed versions are always left out.", true, null, false),
                 Row.Text("eclipse_links", "Eclipse Music add-on links", "The Eclipse Music add-on links typed in the row above.", "", false, null, false),
-                Row.Toggle("music_autoplay", "Autoplay", "When Up Next runs out, more songs of the artist are added (Now Playing’s Up Next switch).", true, null, false),
+                Row.Toggle("music_autoplay", "Autoplay", "Keeps Up Next filled with about 50 songs like the one playing, some of your Liked Songs among them. Off takes them out again (Now Playing’s Up Next switch).", true, null, false),
             )),
             Group("Photos", listOf(
                 Row.SwitchMenu("photo_sources", "Photo sources…", "Where the Photos page’s pictures come from: Kodi’s picture folders, Plex, Jellyfin and Emby. Switch Photos on in Home › Hubs and pages.", Visible.All(listOf(Cond("hub_photos", "true", false)))),
@@ -195,6 +195,7 @@ object Catalogue {
             )),
             Group("Phone app", listOf(
                 Row.Toggle("phone_app", "Phone app", "Arrange rows, add collections, paste keys, browse and play on the TV, and see your viewing stats from your phone (on the same Wi-Fi).", true, null, true),
+                Row.Toggle("phone_behind", "Keep it on behind other apps", "Your phone keeps working while the screensaver or another app is on the TV. Prism TV stays running for it, and Prism TV Launcher brings it back and ends the screensaver when your phone needs the TV.", true, Visible.All(listOf(Cond("phone_app", "true", false))), true),
                 Row.Action("phone", "Open the phone app…", "Scan the code with your phone's camera. The phone app works on the same Wi-Fi as this box: arrange rows, browse and play on the TV, pick sources, sign in, and see your stats.", Visible.All(listOf(Cond("phone_app", "true", false)))),
             )),
             Group("Your viewing", listOf(
@@ -433,6 +434,7 @@ object Catalogue {
         "party_open" to Glyph("groups", 0xFF6482, 0xE0264A),
         "party_relay" to Glyph("vpn_key", 0x9C9CA3, 0x5E5E64),
         "phone_app" to Glyph("phone_iphone", 0xB66CFF, 0x7B2FD6),
+        "phone_behind" to Glyph("sync", 0xB66CFF, 0x7B2FD6),
         "photos_emby" to Glyph("tune", 0x9C9CA3, 0x5E5E64),
         "photos_jellyfin" to Glyph("tune", 0x9C9CA3, 0x5E5E64),
         "photos_kodi" to Glyph("tune", 0x9C9CA3, 0x5E5E64),

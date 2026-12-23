@@ -104,6 +104,43 @@ class MusicQueue(private val random: java.util.Random = java.util.Random()) {
         plain = plain + tracks
     }
 
+    /**
+     * A song of Up Next ([upNextIndex], its place in [upNext]) moved [by] places (-1 up, 1 down), never before the
+     * song that plays nor past the end. Its new place in [upNext], or -1 when it did not move.
+     */
+    fun move(upNextIndex: Int, by: Int): Int {
+        val from = at + 1 + upNextIndex
+        val to = from + by
+        if (at < 0 || from !in songs.indices || to !in (at + 1) until songs.size || by == 0) return -1
+        val list = songs.toMutableList()
+        list.add(to, list.removeAt(from))
+        songs = list
+        // the order to go back to after Shuffle follows a move made in it
+        if (!shuffled) plain = songs
+        return to - at - 1
+    }
+
+    /** A song of Up Next taken out ([upNextIndex], its place in [upNext]). The song taken out, or null. */
+    fun remove(upNextIndex: Int): MusicItem? {
+        val i = at + 1 + upNextIndex
+        if (at < 0 || i !in songs.indices) return null
+        val gone = songs[i]
+        songs = songs.filterIndexed { n, _ -> n != i }
+        plain = plain.filter { it.key != gone.key }
+        return gone
+    }
+
+    /** The songs of Up Next whose keys are in [keys] taken out (autoplay's, when it is switched off). How many. */
+    fun removeUpcoming(keys: Set<String>): Int {
+        if (at < 0 || keys.isEmpty()) return 0
+        val before = songs.size
+        val gone = songs.drop(at + 1).filter { it.key in keys }.map { it.key }.toSet()
+        if (gone.isEmpty()) return 0
+        songs = songs.take(at + 1) + songs.drop(at + 1).filter { it.key !in gone }
+        plain = plain.filter { it.key !in gone }
+        return before - songs.size
+    }
+
     /** The song after the one that plays, for getting its stream ready ([repeat] counted). */
     fun peekNext(): MusicItem? = when {
         songs.isEmpty() -> null

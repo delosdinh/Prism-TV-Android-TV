@@ -1205,6 +1205,28 @@ class PlayerModel(
     /** Back or Forward 10 seconds from the Control Centre's Now Playing card while the film plays behind the pages. */
     fun nudge(back: Boolean) = seekBy(engine(), if (back) -SEEK_MS else SEEK_MS)
 
+    /** The phone's Now Playing bar (Prism TV on the phone): a place on the bar, in seconds. */
+    fun seekFromPhone(seconds: Double) {
+        if (!running || isLive) return
+        seekTo(engine(), (seconds * 1000).toLong())
+        show()
+    }
+
+    /** The phone's Next: the next episode, else the next chapter (as the Skip button). False when there is neither. */
+    fun nextFromPhone(): Boolean {
+        val n = nextUp
+        if (n != null) {
+            goNext(n)
+            return true
+        }
+        val at = Chapters.next(chapters, engine()?.positionMs ?: positionMs) ?: return false
+        seekTo(engine(), at)
+        return true
+    }
+
+    /** A live channel is playing (the phone's Now Playing has no bar to seek on). */
+    val playingLive: Boolean get() = isLive
+
     /** Back to full screen from the pages: the controls show for a moment. */
     fun backInFront() {
         closeButtons()

@@ -16,6 +16,7 @@ import com.prismtv.tv.keyboard.TextAsk
 import com.prismtv.tv.menu.PopMenuModel
 import com.prismtv.tv.menu.PopRow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -43,11 +44,18 @@ class MusicPages(
     private val saver: () -> Unit = {},
     /** Something that went wrong playing a song, for the log. */
     trouble: (Throwable?) -> Unit = {},
+    /**
+     * A song in YouTube's own player, full screen (the last resort: no music source has it), told how it ended; false
+     * when it could not open. And a way to close it again.
+     */
+    private val youtube: (String, String, (com.prismtv.tv.trailer.YoutubeEnd) -> Unit) -> Boolean = { _, _, _ -> false },
+    private val closeYoutube: () -> Unit = {},
 ) {
     private suspend fun <T> io(job: () -> T): T = withContext(Dispatchers.IO) { job() }
 
-    private val hub: MusicHub get() = hubOf()
-    private val library: MusicLibrary get() = hub.library
+    /** Every music source together (the phone's Music tab reads it too). */
+    val hub: MusicHub get() = hubOf()
+    val library: MusicLibrary get() = hub.library
 
     /** What Listen Now says when it has no rows (worked out with them, off the main thread). */
     private var homeEmpty = MusicModel.NO_SOURCES
@@ -56,6 +64,7 @@ class MusicPages(
         engine,
         stream = { t -> io { hub.stream(t) } },
         moreLike = { t -> io { hub.moreLike(t) } },
+        yours = { io { library.load().let { d -> d.songs + d.playlists.flatMap { it.tracks } } } },
         played = { t -> runCatching { library.played(t) } },
         autoplay = ::autoplayOn,
         say = say,
@@ -70,7 +79,26 @@ class MusicPages(
             if (!canPlayFrom(t)) MusicStream.NONE
             else io { MusicStream.insteadOf(failed, runCatching { hub.streamOptions(t) }.getOrDefault(emptyList())) } ?: MusicStream.NONE
         },
+        lastResort = ::onYoutube,
+        leaveYoutube = { closeYoutube() },
     )
+
+    /**
+     * The last resort for a song none of the music sources has (Trung's music list, 21 Dec 2026: YouTube, last): the
+     * song's own upload on YouTube, in YouTube's own player, full screen, while the music pages are in front (it
+     * never takes over Home, a film or the screensaver); Up Next goes on when it ends. Settings › Media › YouTube as a
+     * last resort turns it off.
+     */
+    private suspend fun onYoutube(t: MusicItem): Boolean {
+        if (setting(AndroidCatalogue.MUSIC_YOUTUBE) == "false" || sample()) return false
+        if (screenNow() !in setOf(Screen.MUSIC, Screen.ALBUM, Screen.NOW_PLAYING)) return false
+        val video = io { runCatching { hub.youtubeVideo(t) }.getOrNull() } ?: return false
+        if (player.now?.key != t.key || screenNow() !in setOf(Screen.MUSIC, Screen.ALBUM, Screen.NOW_PLAYING)) return false
+        val name = listOf(t.artist.split(',')[0].trim(), t.title).filter { it.isNotEmpty() }.joinToString(" – ")
+        val opened = youtube(video, name) { how -> player.youtubeOver(how) }
+        if (opened) say("No music source has “${t.title}”: playing it from YouTube.")
+        return opened
+    }
 
     val page = MusicModel(
         homeRows = { fresh ->
@@ -81,6 +109,7 @@ class MusicPages(
                     r.isNotEmpty() -> ""
                     !h.anySource() -> MusicModel.NO_SOURCES
                     h.sources().all { it.kind == "eclipse" } -> MusicModel.ECLIPSE_ONLY
+                    h.sources().none { it.kind == "catalog" } -> MusicModel.NO_CATALOGUE
                     else -> "Nothing came from your music sources just now. Search above, or try again in a moment."
                 }
                 Triple(r, words, runCatching { h.refused() }.getOrDefault(emptyList()))
@@ -89,7 +118,7 @@ class MusicPages(
             refused.forEach { say("$it plays only in Eclipse itself (its owner set it to Eclipse-only).") }
             rows
         },
-        merged = { what, fresh -> io { hub.merged(what, fresh) } },
+        merged = { what, fresh -> io { hub.merged(what, fresh) }.let { if (what == "playlists") listOf(MusicModel.IMPORT) + it else it } },
         history = { io { library.historyRows() } },
         artistPage = { a -> io { hub.artistPage(a) } },
         browse = { m -> io { hub.browse(m) } },
@@ -97,13 +126,14 @@ class MusicPages(
         emptyHome = { homeEmpty },
         type = type,
         openAlbum = ::openAlbum,
-        playSongs = { songs, at -> playSongs(songs, at, false) },
+        playSongs = { songs, at -> playSongs(songs, at, false, stay = true) },
         openNowPlaying = ::openNowPlaying,
         menu = ::cardMenu,
         close = ::back,
         background = background,
         player = player,
         front = { screenNow() == Screen.MUSIC },
+        action = { if (it.id == MusicModel.IMPORT.id) askImport() },
     )
 
     val album = AlbumModel(
@@ -119,8 +149,12 @@ class MusicPages(
         player,
         lyricsOf = ::lyricsOf,
         autoplay = ::autoplayOn,
-        setAutoplay = { setSetting("music_autoplay", if (it) "true" else "false") },
+        setAutoplay = {
+            setSetting("music_autoplay", if (it) "true" else "false")
+            player.autoplayChanged(it)
+        },
         more = ::nowPlayingMenu,
+        queueMenu = ::upNextMenu,
         close = ::back,
         background = background,
         saver = { saver() },
@@ -190,16 +224,26 @@ class MusicPages(
         return true
     }
 
-    private fun playSongs(songs: List<MusicItem>, at: Int, shuffle: Boolean) {
+    /**
+     * Songs start. Pressed on the Music page itself ([stay]) they play in its side bar and the page stays in front
+     * (Trung's pick, 22 Dec 2026: "Stay on the page"; Kodi's music_window opens Now Playing); from an album, the phone
+     * or anywhere else Now Playing opens, the Music page's side bar staying as it was under it.
+     */
+    private fun playSongs(songs: List<MusicItem>, at: Int, shuffle: Boolean, stay: Boolean = false): Boolean {
         val fromPage = screenNow() == Screen.MUSIC
+        if (stay && fromPage) return player.play(songs, at, shuffle)
         if (fromPage) page.cover()
         if (!player.play(songs, at, shuffle)) {
             if (fromPage) page.uncover()
-            return
+            return false
         }
         nowPlaying.open()
         go(Screen.NOW_PLAYING)
+        return true
     }
+
+    /** Songs chosen on the phone play on the TV, its Now Playing open as when they are chosen here. */
+    fun playFromPhone(songs: List<MusicItem>, at: Int, shuffle: Boolean): Boolean = playSongs(songs, at, shuffle)
 
     /** An artist's page on the Music page (Go to …): back along the pages to the Music page, or it opens over them. */
     private fun toArtist(a: MusicItem) {
@@ -267,6 +311,7 @@ class MusicPages(
 
     /** An album's, a playlist's or an artist's card (music_window.item_menu). */
     private fun itemMenu(m: MusicItem) {
+        if (m.src == MusicModel.ACTION) return
         if (m.src == "library" && m.kind == MusicKind.PLAYLIST) {
             if (m.id == MusicLibrary.LIKED.id) return
             pop.show(listOf(PopRow.of("Delete Playlist") {
@@ -315,6 +360,30 @@ class MusicPages(
         pop.show(rows, heading = t.title)
     }
 
+    /**
+     * A song of Now Playing's Up Next (hold OK or Menu; Trung, 21 Dec 2026): play it now, move it up or down, take it
+     * out, like it (the Library's Liked Songs), add it to a playlist, go to its artist.
+     */
+    private fun upNextMenu(i: Int, t: MusicItem) {
+        val last = player.queue.upNext.size - 1
+        val rows = arrayListOf(PopRow.of("Play Now") {
+            player.jump(i)
+            nowPlaying.moved(0)
+        })
+        if (i > 0) rows += PopRow.of("Move Up") { nowPlaying.moved(player.move(i, -1)) }
+        if (i < last) rows += PopRow.of("Move Down") { nowPlaying.moved(player.move(i, 1)) }
+        rows += PopRow.of("Remove from Up Next") {
+            player.remove(i)
+            nowPlaying.moved(minOf(i, player.queue.upNext.size - 1))
+        }
+        if (t.src.isNotEmpty()) {
+            rows += libraryRow(t)
+            rows += PopRow.of("Add to a Playlist…") { choosePlaylist(listOf(t)) }
+        }
+        if (t.artist.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Go to ${t.artist.split(',')[0].trim()}") { toArtist(artistOf(t)) }
+        pop.show(rows, heading = t.title)
+    }
+
     /** Add to a Playlist…: one of the person's own, or a new one named on the keyboard. */
     private fun choosePlaylist(songs: List<MusicItem>) {
         val mine = library.load().playlists
@@ -332,6 +401,83 @@ class MusicPages(
             }
         }
         pop.show(rows, heading = "Add to a Playlist")
+    }
+
+    // -- importing a playlist -------------------------------------------------------------------------------------
+
+    /** The playlist being brought in now ("" when none): one at a time. */
+    @Volatile
+    var importing = ""
+        private set
+
+    /** What the last import did, for the phone page ("" before any). */
+    @Volatile
+    var importNote = ""
+        private set
+
+    /** Import a Playlist (Playlists' first card): a public playlist's link typed or pasted on the keyboard. */
+    fun askImport() {
+        if (importing.isNotEmpty()) {
+            say("Still bringing in “$importing”.")
+            return
+        }
+        type(TextAsk("Playlist link", hint = "A Spotify, YouTube or Deezer playlist's link", doneLabel = "Import") { text ->
+            if (text.isNotBlank()) importLink(text.trim())
+        })
+    }
+
+    /** Brings in the playlist of a link (Spotify, YouTube, Deezer). False when one is already coming in. */
+    fun importLink(link: String): Boolean = runImport { hub.readLink(link) }
+
+    /** Brings in a playlist file (M3U, CSV, lines of "Artist - Title"), sent from the phone. */
+    fun importFile(name: String, text: String): Boolean = runImport { com.prismtv.core.music.PlaylistImport.file(text, name) }
+
+    /**
+     * Reads the list, then finds its songs in the catalogue and makes the person's playlist of them, saying how it
+     * goes (a long list takes a minute or two: every 100 songs are said). Playlists are read again when it ends.
+     */
+    private fun runImport(read: () -> com.prismtv.core.music.ReadList): Boolean {
+        if (importing.isNotEmpty()) {
+            say("Still bringing in “$importing”.")
+            return false
+        }
+        importing = "the playlist"
+        say("Reading the playlist…")
+        background {
+            // what to say as it goes, said here on the main thread (the import itself runs on an IO thread)
+            val news = kotlinx.coroutines.channels.Channel<String>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+            val result = kotlinx.coroutines.coroutineScope {
+                launch { for (words in news) say(words) }
+                val r = io {
+                    runCatching {
+                        val list = read()
+                        if (list.total == 0) return@runCatching com.prismtv.core.music.Imported(list.name, "", 0, 0, why = list.why.ifEmpty { "No songs could be read from it." })
+                        importing = list.name.ifEmpty { "the playlist" }
+                        if (list.songs.isNotEmpty()) news.trySend("Looking for ${list.total} songs of “$importing”…")
+                        var said = 0
+                        hub.importList(list) { done, all ->
+                            if (done - said >= 100 && done < all) {
+                                said = done
+                                news.trySend("“$importing”: $done of $all songs looked for…")
+                            }
+                        }
+                    }.getOrElse { com.prismtv.core.music.Imported("", "", 0, 0, why = "The playlist could not be read just now.") }
+                }
+                news.close()
+                r
+            }
+            importing = ""
+            val words = when {
+                result.found == 0 -> result.why.ifEmpty { "None of its songs could be found." }
+                else -> "Imported “${result.name}”: ${result.found} of ${result.total} songs found" +
+                    (if (result.cut) " (only its first ${result.total} were read)" else "") + "."
+            }
+            val noAddons = result.found > 0 && !io { runCatching { hub.eclipse().ready() }.getOrDefault(false) }
+            importNote = if (noAddons) "$words Its songs play through Eclipse add-ons: add one in Settings › Media › Eclipse Music add-ons." else words
+            say(importNote)
+            if (result.found > 0 && screenNow() == Screen.MUSIC && page.section == "playlists") page.reload()
+        }
+        return true
     }
 
     /** "Play from…" as the films' source list (the add-on's 0.99.111 page): over the music pages, OK picks, Back none. */
@@ -364,9 +510,9 @@ class MusicPages(
             sources.open(t, rows) { s ->
                 if (rows.any { it.playing && it.stream === s }) return@open
                 val switching = player.now?.key == t.key
-                if (!switching && screenNow() == Screen.MUSIC) page.cover()
                 player.playFrom(t, s, songs)
-                if (!switching && screenNow() != Screen.NOW_PLAYING) {
+                // on the Music page the song plays in its side bar (as a song pressed there)
+                if (!switching && screenNow() != Screen.NOW_PLAYING && screenNow() != Screen.MUSIC) {
                     nowPlaying.open()
                     go(Screen.NOW_PLAYING)
                 }
@@ -377,6 +523,7 @@ class MusicPages(
     /** Start Radio: the song (or the artist), then songs like it, as Up Next's autoplay finds them. */
     private fun startRadio(t: MusicItem) {
         say("Making a station…")
+        val onPage = screenNow() == Screen.MUSIC
         background {
             val more = io { runCatching { hub.moreLike(t) }.getOrDefault(emptyList()) }
             val songs = (if (t.title.isNotEmpty()) listOf(t) else emptyList()) + more.filter { it.id != t.id }
@@ -384,7 +531,7 @@ class MusicPages(
                 say("No station could be made for this.")
                 return@background
             }
-            playSongs(songs, 0, false)
+            playSongs(songs, 0, false, stay = onPage)
         }
     }
 

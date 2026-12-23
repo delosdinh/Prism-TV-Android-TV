@@ -113,6 +113,16 @@ class PrismTvApp : Application() {
         }
     }
 
+    /**
+     * Prism TV went behind another app or the screensaver while it stays running for the phone app: Android no longer
+     * asks for memory back from a running service, so the pictures and answers in memory go now (both are on disk).
+     */
+    fun letGoBehind() {
+        if (!::pictures.isInitialized) return
+        pictures.shrink(0f)
+        answersInMemory?.clear()
+    }
+
     private fun load(id: String) {
         store = SettingsStore(PrefsBackend(this, Profiles.settingsFile(id)))
         val answers = DiskCache(File(cacheDir, Profiles.answersFolder(id)))
