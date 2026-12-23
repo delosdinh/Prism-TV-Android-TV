@@ -9,6 +9,8 @@
     <!-- Music plays on while Prism TV is in the background (its media session's service) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- The phone app keeps answering while Prism TV is behind the screensaver or another app (phone.PhoneService) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- the side keyboard's microphone in Search (Android's speech recogniser, through the remote's microphone); asked
          for at its first press. A box with no microphone still installs Prism TV. -->
@@ -74,6 +76,15 @@
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
+        </service>
+        <!-- Keeps Prism TV running for the phone app behind other apps and the screensaver; it does nothing itself. -->
+        <service
+            android:name=".phone.PhoneService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the app's phone remote answering on the home network while the app is behind the screensaver" />
         </service>
     </application>
 </manifest>

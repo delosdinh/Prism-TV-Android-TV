@@ -260,6 +260,8 @@ class MainActivity : ComponentActivity() {
         previewVideo.stop()
         // and the launcher's cards are brought up to date for when it shows
         graph.publishCards()
+        // running on behind for the phone app: the memory a screen needs is let go (the Shield closed Prism TV for it)
+        if (graph.store.bool(com.prismtv.tv.phone.PhoneHost.SETTING) && graph.store.bool(com.prismtv.tv.phone.PhoneHost.BEHIND)) (application as PrismTvApp).letGoBehind()
     }
 
     override fun onDestroy() {
@@ -271,6 +273,8 @@ class MainActivity : ComponentActivity() {
         com.prismtv.tv.music.MusicPlayback.letGo()
         dictation.release()
         graph.stopSounds()
+        // nothing answers the phone once this page is gone (the next start runs it again)
+        com.prismtv.tv.phone.PhoneService.keep(applicationContext, false)
         runCatching { window.removeOnFrameMetricsAvailableListener(frameWatch) }
         frameThread?.quitSafely()
         pair?.release()
@@ -719,6 +723,29 @@ class MainActivity : ComponentActivity() {
          * A broadcast to the launcher's receiver for [action], only to the Prism TV apps (signature permission
          * [PERMISSION], declared by both); false when no installed launcher has that receiver yet.
          */
+        override fun phoneBehind(on: Boolean) = com.prismtv.tv.phone.PhoneService.keep(applicationContext, on)
+
+        override fun freeStorageMb(): Long? = runCatching { android.os.StatFs(cacheDir.path).availableBytes / (1024L * 1024) }.getOrNull()
+
+        override val launcherLink: Boolean
+            get() = LAUNCHERS.any { pkg ->
+                runCatching { packageManager.queryBroadcastReceivers(Intent(ACTION_SHOW_PRISM_TV).setPackage(pkg), 0).isNotEmpty() }.getOrDefault(false)
+            }
+
+        // Prism TV Launcher ends its screensaver and opens Prism TV (an app behind others may not open its own screen
+        // since Android 10); without it, Android is asked, which it may refuse
+        override fun comeForward(): Boolean {
+            if (askLauncher(ACTION_SHOW_PRISM_TV)) {
+                Log.i("PrismTV", "phone app: asked the launcher to bring Prism TV forward")
+                return true
+            }
+            val i = Intent(this@MainActivity, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            val ok = start(i)
+            Log.i("PrismTV", "phone app: no launcher link; Android ${if (ok) "was asked" else "refused"} to bring Prism TV forward")
+            return ok
+        }
+
         private fun askLauncher(action: String): Boolean = LAUNCHERS.any { pkg ->
             val i = Intent(action).setPackage(pkg)
             val there = runCatching { packageManager.queryBroadcastReceivers(i, 0).isNotEmpty() }.getOrDefault(false)
@@ -799,6 +826,8 @@ class MainActivity : ComponentActivity() {
         const val PERMISSION = "com.prismtv.permission.ACTIONS"
         const val ACTION_POWER_MENU = "com.prismtv.launcher.action.POWER_MENU"
         const val ACTION_SLEEP = "com.prismtv.launcher.action.SLEEP"
+        /** The launcher ends its screensaver and opens Prism TV (the phone app needs the TV's screen). */
+        const val ACTION_SHOW_PRISM_TV = "com.prismtv.launcher.action.SHOW_PRISM_TV"
 
         /** The start-up screen has shown in this run of the app (the activity can be made again, the app not). */
         var startedOnce = false

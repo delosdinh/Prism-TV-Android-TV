@@ -212,6 +212,24 @@ interface Platform : ControlCentreModel.Asks {
     val watchDir: java.io.File? get() = null
 
     /**
+     * Keeps Prism TV running behind other apps and the screensaver while the phone app is on (a foreground service, so
+     * Android doesn't close it to free memory and the phone's link keeps answering). Started while Prism TV is shown.
+     */
+    fun phoneBehind(on: Boolean) = Unit
+
+    /**
+     * Brings Prism TV forward for the phone (its screensaver ended): through Prism TV Launcher where it can (Android
+     * lets an app behind others open a screen only that way), else by asking Android. False when neither could.
+     */
+    fun comeForward(): Boolean = false
+
+    /** Prism TV Launcher is installed with the link that brings Prism TV forward. */
+    val launcherLink: Boolean get() = false
+
+    /** Storage free where the disk cache lives (MB), null when unknown. */
+    fun freeStorageMb(): Long? = null
+
+    /**
      * Draw in [drawWith] from now on (OwnFonts.INTER, SYSTEM or OWN: the files in [fontsDir]); [stamp] changes when
      * those files do.
      */
@@ -1311,10 +1329,20 @@ class AppGraph(
     var shown = false
         private set
 
+    /** Prism TV has been on the screen in this run (the phone app stays on behind it only after that). */
+    private var everShown = false
+
     fun shown(on: Boolean) {
         shown = on
+        if (on) everShown = true
         phoneHost.follow(on, recheck = true)
+        // (the service can start only while Prism TV is on the screen; it stops when the phone app or the setting is off)
+        if (on || !phoneBehindWanted) platform.phoneBehind(phoneBehindWanted)
     }
+
+    /** Settings › Accounts › Phone app with "Keep it on behind other apps" (on by default; his 23 Dec 2026 ask). */
+    private val phoneBehindWanted: Boolean
+        get() = store.bool(com.prismtv.tv.phone.PhoneHost.SETTING) && store.bool(com.prismtv.tv.phone.PhoneHost.BEHIND)
 
     /** A language chosen on the phone for one play (the title it was chosen for, its code). */
     private var audioOnce: Pair<PlayItem, String>? = null
@@ -1330,6 +1358,20 @@ class AppGraph(
         override fun homeFeed(hub: String) = home.keptFeed(hub)
 
         override val watchHere: com.prismtv.core.watch.WatchHere get() = this@AppGraph.watchHere
+
+        // (before Prism TV has been on the screen there is nothing to bring forward)
+        override val shown: Boolean get() = this@AppGraph.shown || !everShown
+
+        override suspend fun toFront(): Boolean {
+            if (shown) return true
+            if (!kotlinx.coroutines.withContext(platform.main) { platform.comeForward() }) return false
+            // Prism TV's onStart says it is on the screen
+            repeat(60) {
+                kotlinx.coroutines.delay(100)
+                if (shown) return true
+            }
+            return shown
+        }
 
         override fun watchPlace(p: com.prismtv.core.play.Playing): Pair<Long, Double> {
             val ms = progress.resumeAt(p)
@@ -1528,7 +1570,7 @@ class AppGraph(
         homeAddress = { platform.homeAddress() },
         api = phoneApi,
         watch = { path, range -> watchHere.answer(path, range) },
-        keepRunning = { watchHere.watching },
+        keepRunning = { watchHere.watching || (everShown && phoneBehindWanted) },
         changed = {
             background {
                 // the code page first: whoever waits on the switch finds the page with the address on it
@@ -3551,6 +3593,7 @@ class AppGraph(
         // Image quality: High asks TMDb for full-size backdrops (the add-on's big_images)
         tmdb?.bigImages = store["image_quality"] == "high"
         phoneHost.follow(shown)
+        if (shown || !phoneBehindWanted) platform.phoneBehind(phoneBehindWanted)
         val stamp = feedStamp()
         if (stamp != lastFeedStamp) {
             lastFeedStamp = stamp
@@ -3632,7 +3675,7 @@ class AppGraph(
             true
         }
         AndroidCatalogue.DISPLAY_CAPS -> {
-            show(platform.caps.summary())
+            capsCheck()
             true
         }
         "eclipse_links" -> {
@@ -3680,6 +3723,39 @@ class AppGraph(
      * Diagnostics (the add-on's): TMDb, each account that keeps what you watch, and the add-on links typed in (named
      * when they answer, by host when not), in a wide pop.
      */
+    /**
+     * This TV and box (Trung, 23 Dec 2026): what the box and TV can do, the network's speed, and the Playback
+     * settings that fit them: all taken at once, one at a time, or none.
+     */
+    fun capsCheck() {
+        show("Checking this TV, the box and the network…")
+        background {
+            val net = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.play.CapsCheck.measure() }.getOrNull() }
+            val free = runCatching { platform.freeStorageMb() }.getOrNull()
+            platform.logLine("caps check: ${platform.caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s")
+            showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+        }
+    }
+
+    private fun showCaps(r: com.prismtv.core.play.CapsCheck.Report, net: com.prismtv.core.play.CapsCheck.Net?, free: Long?) {
+        val s = r.suggestions
+        val note = (r.lines + if (s.isEmpty()) listOf("", "Your Playback settings already fit this TV, box and network.")
+            else listOf("", "SUGGESTED") + s.map { "${it.label}: ${it.nowTitle} → ${it.suggestedTitle}. ${it.why}" }).joinToString("\n")
+        fun use(list: List<com.prismtv.core.play.CapsCheck.Suggestion>) {
+            for (x in list) store[x.id] = x.suggested
+            settingsChanged()
+        }
+        val rows = if (s.isEmpty()) listOf(PopRow("Close") {}) else buildList {
+            add(PopRow(if (s.size == 1) "Use the suggestion" else "Use all ${s.size} suggestions") { use(s); show("Playback settings changed") })
+            if (s.size > 1) for (x in s) add(PopRow("Use: ${x.label}", note = x.suggestedTitle) {
+                use(listOf(x))
+                showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+            })
+            add(PopRow("Keep my settings") {})
+        }
+        pop.show(rows, heading = "This TV and box", note = note, wide = true)
+    }
+
     fun diagnostics() {
         show("Checking…")
         background {

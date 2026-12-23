@@ -59,6 +59,15 @@ interface PhoneTv {
     /** A hub's rows as the TV's Home has them loaded, or null (then the phone loads them itself). */
     fun homeFeed(hub: String): com.prismtv.core.browse.HubFeed? = null
 
+    /** Prism TV is on the TV's screen (not behind another app or the screensaver). */
+    val shown: Boolean get() = true
+
+    /**
+     * Brings Prism TV forward (the screensaver ended) for something the phone does on the screen, and waits until it
+     * shows: false when it couldn't come forward.
+     */
+    suspend fun toFront(): Boolean = shown
+
     /** Watch here: a source's film opened for the phone's own player; null where there is none (tests). */
     val watchHere: com.prismtv.core.watch.WatchHere? get() = null
 
@@ -218,6 +227,10 @@ class PhoneApi(
         // a font file comes as it is, not as JSON
         if (r.route == "api/font") return ok(font(r.q("name"), r.body))
         val b = body(r)
+        // what changes the TV's screen brings Prism TV forward first (the phone app runs on behind the screensaver)
+        if ((r.route in SCREEN_ROUTES || (r.route == "api/control" && onMain { tv.now() }.kind.let { it != "music" && it != "none" })) && !tv.toFront()) {
+            return ok(obj("ok" to false, "error" to NOT_FORWARD, "why" to NOT_FORWARD))
+        }
         return when (r.route) {
             "api/type" -> ok(type(b))
             "api/rows" -> ok(edit(PhoneJson.rowsOp(layout(), b)))
@@ -901,6 +914,9 @@ class PhoneApi(
 
         /** What Watch here's player reports ([PhoneTv.watchProgress]). */
         val PROGRESS_WORDS = setOf("start", "pause", "stop", "tick")
+        /** What the phone does on the TV's screen: Prism TV comes forward first. */
+        val SCREEN_ROUTES = setOf("api/play", "api/play_source", "api/channel", "api/remote", "api/type", "api/preview", "api/music/play")
+        const val NOT_FORWARD = "Prism TV couldn’t come forward on the TV. Open it with the remote, or install Prism TV Launcher."
         /** How long Watch here waits for your subtitle add-ons (they are looked for while the file opens). */
         const val SUBS_WAIT_MS = 9_000L
     }

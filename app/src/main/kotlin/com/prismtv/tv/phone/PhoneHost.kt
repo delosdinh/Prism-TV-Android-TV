@@ -63,6 +63,8 @@ class PhoneHost(
 
     companion object {
         const val SETTING = "phone_app"
+        /** Keeps the phone app on behind other apps and the screensaver (Prism TV stays running for it). */
+        const val BEHIND = "phone_behind"
         /** The address's key (never shown in Settings, never logged). */
         const val KEY = "phone_key"
     }

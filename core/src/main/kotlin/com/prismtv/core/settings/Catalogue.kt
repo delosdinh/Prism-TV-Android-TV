@@ -195,6 +195,7 @@ object Catalogue {
             )),
             Group("Phone app", listOf(
                 Row.Toggle("phone_app", "Phone app", "Arrange rows, add collections, paste keys, browse and play on the TV, and see your viewing stats from your phone (on the same Wi-Fi).", true, null, true),
+                Row.Toggle("phone_behind", "Keep it on behind other apps", "Your phone keeps working while the screensaver or another app is on the TV. Prism TV stays running for it, and Prism TV Launcher brings it back and ends the screensaver when your phone needs the TV.", true, Visible.All(listOf(Cond("phone_app", "true", false))), true),
                 Row.Action("phone", "Open the phone app…", "Scan the code with your phone's camera. The phone app works on the same Wi-Fi as this box: arrange rows, browse and play on the TV, pick sources, sign in, and see your stats.", Visible.All(listOf(Cond("phone_app", "true", false)))),
             )),
             Group("Your viewing", listOf(
@@ -433,6 +434,7 @@ object Catalogue {
         "party_open" to Glyph("groups", 0xFF6482, 0xE0264A),
         "party_relay" to Glyph("vpn_key", 0x9C9CA3, 0x5E5E64),
         "phone_app" to Glyph("phone_iphone", 0xB66CFF, 0x7B2FD6),
+        "phone_behind" to Glyph("sync", 0xB66CFF, 0x7B2FD6),
         "photos_emby" to Glyph("tune", 0x9C9CA3, 0x5E5E64),
         "photos_jellyfin" to Glyph("tune", 0x9C9CA3, 0x5E5E64),
         "photos_kodi" to Glyph("tune", 0x9C9CA3, 0x5E5E64),

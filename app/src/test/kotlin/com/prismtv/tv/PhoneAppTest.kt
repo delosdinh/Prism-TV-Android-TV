@@ -35,6 +35,8 @@ class PhoneAppTest {
 
         // the tests' own machine stands in for the box's home network
         override fun homeAddress(): InetAddress = InetAddress.getLoopbackAddress()
+        var forward: () -> Boolean = { false }
+        override fun comeForward(): Boolean = forward()
 
         override fun appLog(): String = "12-13 10:00 I Prism: asked https://addon.example/abc/manifest.json with my-own-key-123\n"
 
@@ -109,9 +111,36 @@ class PhoneAppTest {
         assertEquals("Phone app home", graph.phone.page!!.buttons.last().label)
         graph.onKey(Nav.BACK)
         assertEquals(Screen.SETTINGS, graph.screen)
+        // behind other apps and the screensaver it stays on (Keep it on behind other apps, on by default)...
+        graph.shown(false)
+        Thread.sleep(300)
+        assertTrue(graph.phoneRunning)
+        // ...and with that off, it stops when Prism TV leaves the screen
+        store["phone_behind"] = "false"
+        graph.shown(true)
         graph.shown(false)
         waitFor { !graph.phoneRunning }
         assertFalse(graph.phoneRunning)
+    }
+
+    @Test
+    fun behindTheScreensaverWhatChangesTheScreenBringsPrismTvForwardFirst() {
+        var asked = 0
+        platform.forward = { asked++; graph.shown(true); true }
+        graph.shown(true)
+        graph.shown(false)
+        // looking needs no screen; the remote does: Prism TV is brought forward, then the key goes to it
+        assertEquals(0, asked.also { ask("GET", "api/now") })
+        assertTrue(ask("POST", "api/remote", """{"key":"home"}""")["ok"].bool == true)
+        assertEquals(1, asked)
+        assertEquals(Screen.HOME, graph.screen)
+        // when it can't come forward, the phone is told why
+        graph.shown(false)
+        platform.forward = { false }
+        val no = ask("POST", "api/remote", """{"key":"home"}""")
+        assertFalse(no["ok"].bool == true)
+        assertTrue(no["error"].str, no["error"].str.startsWith("Prism TV couldn’t come forward"))
+        graph.shown(true)
     }
 
     @Test

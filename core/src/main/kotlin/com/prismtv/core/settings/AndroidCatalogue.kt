@@ -457,7 +457,7 @@ object AndroidCatalogue {
         Group("Subtitle style", SUBTITLE_STYLE_ROWS),
         Group(
             "Dolby Vision and HDR", listOf(
-                Row.Action(DISPLAY_CAPS, "This TV and box", "What the TV shows and what the box decodes, as Android reports them. The rows here show only what can be used with them.", null),
+                Row.Action(DISPLAY_CAPS, "Check this TV and box", "What the box decodes and the TV shows, as Android reports them, the network’s speed, and the Playback settings that fit them, to use or leave. The rows here show only what can be used with them.", null),
                 DV_ROW,
                 DV_CONVERT_ROW,
                 KEEP_MAPPING_ROW,
