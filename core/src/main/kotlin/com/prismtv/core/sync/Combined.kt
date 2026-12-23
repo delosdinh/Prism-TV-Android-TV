@@ -127,7 +127,11 @@ object Merge {
             val kept = latestEp[key]
             if (kept == null || e.third > kept) latestEp[key] = e.third
         }
-        for ((k, w) in latestEp) out.addEpisode(k.first.ids, k.second, k.third, w)
+        val showOf = HashMap<Rec, Watched.Show?>()
+        for ((k, w) in latestEp) {
+            val show = if (k.first in showOf) showOf[k.first] else out.show(k.first.ids).also { showOf[k.first] = it }
+            show?.add(k.second, k.third, w)
+        }
         return out
     }
 }

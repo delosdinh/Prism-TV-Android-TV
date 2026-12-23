@@ -121,6 +121,25 @@ class Watched {
         episodes.getOrPut(key) { LinkedHashMap() }[season!! to number!!] = whenText.orEmpty()
     }
 
+    /**
+     * Many episodes of one show: its numbers cleaned and its key made once. Building every episode's own reference
+     * made reading a kept history of ~20,000 episodes allocate ~43 MB (AM9 Pro start-up, 23 Dec 2026: the Java heap
+     * still jumped from 95 to 371 MB while the history was read).
+     */
+    inner class Show internal constructor(private val key: String, private val ids: Map<String, String>) {
+        fun add(season: Int?, number: Int?, whenText: String? = "") {
+            if (season == null || number == null) return
+            showIds.getOrPut(key) { ids }
+            episodes.getOrPut(key) { LinkedHashMap() }[season to number] = whenText.orEmpty()
+        }
+    }
+
+    /** One show's episodes to add, as [addEpisode] would; null when its numbers are no use. */
+    fun show(ids: Map<String, Any?>?): Show? {
+        val ref = MediaRef.ep(ids, 0, 0) ?: return null
+        return Show(ref.showKey() ?: return null, ref.showIds)
+    }
+
     /** Takes a film or an episode out (Mark as unwatched, before the account says so). */
     fun remove(ref: MediaRef) {
         if (ref.film) {
@@ -162,9 +181,10 @@ class Watched {
             }
             val shows = o("show_ids").obj
             for ((key, rows) in o("episodes").obj.orEmpty()) {
+                val show = state.show(shows(key).obj) ?: continue
                 for (row in rows.arr) {
                     val p = row.arr
-                    state.addEpisode(shows(key).obj, p.getOrNull(0).int, p.getOrNull(1).int, p.getOrNull(2).str)
+                    show.add(p.getOrNull(0).int, p.getOrNull(1).int, p.getOrNull(2).str)
                 }
             }
             return state

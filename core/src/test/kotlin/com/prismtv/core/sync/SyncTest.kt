@@ -77,6 +77,27 @@ class SyncTest {
         assertEquals(both.episodes, again.episodes)
     }
 
+    @Test
+    fun aKeptHistoryReadsPerShowAsEveryEpisodeAddedOneByOne() {
+        val text = """{"movies":[[{"tmdb":603},"2026-01-01"]],
+            "episodes":{"show:tmdb:1396":[[1,1,"a"],[1,2,"b"],[null,3,"c"]],"show:imdb:tt1":[[2,5,"d"]],
+                        "show:bad":[[1,1,"e"]],"show:empty":[[null,1,"f"]]},
+            "show_ids":{"show:tmdb:1396":{"tmdb":1396,"imdb":"tt0903747"},"show:imdb:tt1":{"imdb":"tt1"},
+                        "show:bad":{"tmdb":0},"show:empty":{"tvdb":7}}}"""
+        val read = Watched.fromJson(text)!!
+        val byHand = Watched()
+        byHand.addMovie(mapOf("tmdb" to 603), "2026-01-01")
+        byHand.addEpisode(mapOf("tmdb" to 1396, "imdb" to "tt0903747"), 1, 1, "a")
+        byHand.addEpisode(mapOf("tmdb" to 1396, "imdb" to "tt0903747"), 1, 2, "b")
+        byHand.addEpisode(mapOf("tmdb" to 1396, "imdb" to "tt0903747"), null, 3, "c")
+        byHand.addEpisode(mapOf("imdb" to "tt1"), 2, 5, "d")
+        byHand.addEpisode(mapOf("tmdb" to 0), 1, 1, "e")
+        byHand.addEpisode(mapOf("tvdb" to 7), null, 1, "f")
+        assertEquals(byHand.toJson(), read.toJson())
+        assertEquals(listOf("show:tmdb:1396", "show:imdb:tt1"), read.episodes.keys.toList())
+        assertEquals(byHand.showIds, read.showIds)
+    }
+
     // -- Stremio's watched marks: its own examples (the add-on's test_v075) -----------------------------------------
     @Test
     fun watchedFieldReadsStremiosOwnExamples() {
