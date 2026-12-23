@@ -44,6 +44,7 @@ object BoxCapsReader {
             dovi = Dovi.ready,
             encoder = Ac3Native.ready,
             mpv = MpvNative.ready,
+            amlogic = AMLOGIC,
         )
     }
 

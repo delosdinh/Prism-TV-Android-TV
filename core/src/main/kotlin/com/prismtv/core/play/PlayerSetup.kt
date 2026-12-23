@@ -37,6 +37,11 @@ data class BoxCaps(
      * HLG on his TV), so the reader leaves the TV's HDR, modes and rates out.
      */
     val tvConnected: Boolean = true,
+    /**
+     * An Amlogic box (the AM9 Pro, Xiaomi's TV Box S): Dolby and DTS sound sent as they are without tunnelling took the
+     * AM9 Pro down whole three times (23-24 Dec 2026), so Settings › Playback › Amlogic sound guard shows.
+     */
+    val amlogic: Boolean = false,
 ) {
     enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
 
@@ -107,6 +112,7 @@ data class BoxCaps(
         RESOLUTION_SWITCHING -> resolutionSwitching.toString()
         SWITCHING -> (rateSwitching || resolutionSwitching).toString()
         MPV -> mpv.toString()
+        AMLOGIC -> amlogic.toString()
         else -> null
     }
 
@@ -153,6 +159,8 @@ data class BoxCaps(
         const val RESOLUTION_SWITCHING = "cap.resolution_switching"
         /** The second player (libmpv) is in the app for this box: Settings › Playback › Video player shows. */
         const val MPV = "cap.mpv"
+        /** An Amlogic box ([amlogic]): Settings › Playback › Amlogic sound guard shows. */
+        const val AMLOGIC = "cap.amlogic"
 
         /** The TV offers more than one rate or more than one resolution. */
         const val SWITCHING = "cap.mode_switching"
@@ -534,6 +542,12 @@ data class PlayerSetup(
     val toneMap: Boolean = false,
     val tunnelling: Boolean = false,
     val passthrough: Boolean = true,
+    /**
+     * Settings › Playback › Amlogic sound guard, on an Amlogic box: Dolby and DTS sound is decoded by the box unless the
+     * video plays tunnelled, and Surround AAC for soundbars sends no Dolby (the box's sound output never switches to
+     * sound sent as it is). Off only to try a fix.
+     */
+    val soundGuard: Boolean = false,
     /** With [passthrough]: the formats that go out as they are (Settings › Formats sent as they are); the rest are decoded. */
     val surround: Set<Surround> = Surround.entries.toSet(),
     val downmix: Boolean = false,
@@ -562,6 +576,8 @@ data class PlayerSetup(
         /** Settings › Playback › True black bars (Nuvio's). */
         const val TRUE_BLACK = "true_black"
         const val PASSTHROUGH = "passthrough"
+        /** Settings › Playback › Amlogic sound guard ([soundGuard]). */
+        const val SOUND_GUARD = "sound_guard"
         const val DOWNMIX = "downmix"
         const val SKIP_SILENCE = "skip_silence"
         const val BUF_AHEAD = "buf_ahead"
@@ -605,6 +621,7 @@ data class PlayerSetup(
                 tunnelling = caps.tunnelling && values(TUNNELLING) == "true" && !ToneMap.of(values(ToneMap.ID)).wanted(caps),
                 passthrough = values(PASSTHROUGH) != "false" && values(DOWNMIX) != "true",
                 surround = Surround.entries.filter { values(it.id) != "false" }.toSet(),
+                soundGuard = caps.amlogic && values(SOUND_GUARD) != "false",
                 downmix = values(DOWNMIX) == "true",
                 convert = if (values(DOWNMIX) == "true" || caps.answer(BoxCaps.CONVERT) != "true") AudioConvert.OFF else AudioConvert.of(values(AudioConvert.ID)),
                 skipSilence = values(SKIP_SILENCE) == "true",

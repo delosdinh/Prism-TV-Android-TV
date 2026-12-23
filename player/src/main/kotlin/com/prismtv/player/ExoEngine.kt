@@ -133,8 +133,9 @@ private val AS_IS_SOUND = setOf(
  * An Amlogic box (the AM9 Pro, Xiaomi's TV Box S): Android 12 on names the chip's maker, older ones the board. On the
  * AM9 Pro, Dolby and DTS sound sent as they are without tunnelling took the whole box down three times (23-24 Dec
  * 2026: DTS-HD twice as a film started, Dolby Digital Plus as one was resumed after a pause); Nuvio, sending the same
- * sound the same way, didn't. Until the cause is found and tried on the box, sound on these boxes is decoded by the box
- * whenever a video isn't tunnelled ([ExoEngine.asIsHeld]), and always in mpv (MpvPlayer's asIs).
+ * sound the same way, wasn't seen to. Until the cause is found and tried on the box, Settings › Playback › Amlogic
+ * sound guard (on) has the box decode that sound whenever a video isn't tunnelled ([ExoEngine.asIsHeld]), and always
+ * in mpv. Read into BoxCaps.amlogic.
  */
 internal val AMLOGIC: Boolean = runCatching {
     val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER else ""
@@ -297,11 +298,11 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private var subtitlesChecked = false
 
     /**
-     * On an Amlogic box ([AMLOGIC]), a video that isn't tunnelled has its Dolby and DTS sound decoded by the box, and
-     * Surround AAC for soundbars sends no Dolby either: the box's sound output is never switched to sound sent as it
-     * is. Settings keep what they say.
+     * The Amlogic sound guard ([PlayerSetup.soundGuard]): a video that isn't tunnelled has its Dolby and DTS sound
+     * decoded by the box, and Surround AAC for soundbars sends no Dolby either, so the box's sound output never switches
+     * to sound sent as it is. The other sound settings keep what they say.
      */
-    private fun asIsHeld(s: PlayerSetup): Boolean = AMLOGIC && !(s.tunnelling && !tunnelStuck)
+    private fun asIsHeld(s: PlayerSetup): Boolean = s.soundGuard && !(s.tunnelling && !tunnelStuck)
 
     /** What the player is made with: the settings fixed when it's made, and whether [asIsHeld] holds. */
     private fun keyOf(s: PlayerSetup): List<Any> = s.buildKey() + asIsHeld(s)
@@ -763,16 +764,22 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private var soundIn: String? = null
 
     /**
-     * Sound sent as it is whose output the box wouldn't open: the box decodes it and the video starts again from the
-     * same place, instead of failing over to the second player. On the AM9 Pro (24 Dec 2026) Nuvio, stopped with a
-     * media key, kept the box's DTS-HD output; Prism TV's Dolby Digital Plus output was refused five times, mpv's sound
-     * failed too, and the loading page said "Starting…" for ever.
+     * Sound sent as it is whose output the box wouldn't open, or that died while playing (a write refused, Android's
+     * "dead object" after the output was taken away): the box decodes it and the video starts again from the same
+     * place, instead of failing over to the second player. On the AM9 Pro (24 Dec 2026) Nuvio, stopped with a media
+     * key, kept the box's DTS-HD output; Prism TV's Dolby Digital Plus output was refused five times, mpv's sound failed
+     * too, and the loading page said "Starting…" for ever.
      */
     private fun soundOutFailed(error: PlaybackException): Boolean {
-        if (error.errorCode != PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED) return false
+        if (error.errorCode != PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED &&
+            error.errorCode != PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+        ) {
+            return false
+        }
         val mime = soundIn ?: return false
         if (audioDecoder.isNotEmpty() || mime !in AS_IS_SOUND || mime in soundStuck) return false
-        Log.i("PrismTV", "the box's sound output didn't open for $mime sent as it is (another app may be holding it): the box decodes it instead")
+        val how = if (error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED) "stopped taking" else "didn't open for"
+        Log.i("PrismTV", "the box's sound output $how $mime sent as it is (another app may be holding it): the box decodes it instead")
         soundStuck = soundStuck + mime
         playAgain()
         return true
@@ -859,10 +866,10 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         tunnelStuck = true
         shownFrames = -1
         val mime = soundAsIs(p)
-        if ((mime != null && mime !in soundStuck) || AMLOGIC) {
+        if ((mime != null && mime !in soundStuck) || current.soundGuard) {
             // the same video without tunnelling but with its sound still sent as it is took the AM9 Pro down whole
-            // (23 Dec 2026): its sound is decoded by the box from here (on an Amlogic box, Dolby made from surround
-            // sound too: the player is made again without tunnelling, asIsHeld)
+            // (23 Dec 2026): its sound is decoded by the box from here (with the Amlogic sound guard, Dolby made from
+            // surround sound too: the player is made again without tunnelling, asIsHeld)
             Log.i("PrismTV", "tunnelled playback stuck (the picture stopped after $frames frames while playing): the video goes on without it, its sound (${mime ?: "decoded"}) decoded by the box")
             if (mime != null) soundStuck = soundStuck + mime
             playAgain()
@@ -1222,10 +1229,36 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
 
     override fun play() {
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+        freshSoundAfterPause()
         player.play()
     }
 
-    override fun pause() = player.pause()
+    override fun pause() {
+        pausedAt = android.os.SystemClock.elapsedRealtime()
+        player.pause()
+    }
+
+    /** When the video was last paused (elapsed ms); 0 while it plays. */
+    private var pausedAt = 0L
+
+    /**
+     * On an Amlogic box with the sound guard off (a try): sound sent as it is gets a new output when the video goes on
+     * after a pause, instead of the paused one being resumed. On the AM9 Pro (24 Dec 2026) the box's sound driver resumed
+     * a paused Dolby Digital Plus output by itself 3 ms after the pause, as data reached it, then refused Android's
+     * resume ("isn't in standby or paused state"); the whole box went down half a second later. A seek to where the
+     * video is lets Media3 close the paused output and open another (the picture waits for a moment), so nothing asks
+     * the driver to resume.
+     */
+    private fun freshSoundAfterPause() {
+        val since = pausedAt
+        pausedAt = 0L
+        if (since == 0L || !AMLOGIC || current.soundGuard || player.playWhenReady) return
+        // Surround AAC for soundbars' Dolby goes out the same way as sound sent as it is
+        val mime = soundAsIs(player) ?: soundConverted.takeIf { it.isNotEmpty() }?.let { "Dolby made from surround sound" } ?: return
+        if (current.tunnelling && !tunnelStuck) return
+        Log.i("PrismTV", "going on after a pause with $mime sent as it is on an Amlogic box: a new sound output, not the paused one resumed")
+        player.seekTo(player.currentPosition)
+    }
 
     override fun seekTo(ms: Long) = player.seekTo(ms.coerceAtLeast(0))
 

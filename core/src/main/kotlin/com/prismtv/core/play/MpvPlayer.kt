@@ -39,11 +39,6 @@ class MpvPlayer(
     private val log: (String) -> Unit = {},
     /** Debug builds: mpv's decoder and picture lines at its "v" level too ([TRACED]), so CI shows why hwdec failed. */
     private val trace: Boolean = false,
-    /**
-     * Dolby and DTS may go out as they are (Settings › Playback). Not on an Amlogic box, whose sound output sent them
-     * that way took the AM9 Pro down whole (23-24 Dec 2026): there mpv decodes them.
-     */
-    private val asIs: Boolean = true,
 ) : Engine {
     private var h = 0L
     private var events: Thread? = null
@@ -127,7 +122,7 @@ class MpvPlayer(
 
     /** Settings › Playback on mpv's options, for the video about to open. */
     private fun apply(s: PlayerSetup) {
-        val o = optionsFor(s, asIs)
+        val o = optionsFor(s)
         for ((k, v) in o) link.setProperty(h, k, v)
     }
 
@@ -563,10 +558,11 @@ class MpvPlayer(
          * Settings › Playback as mpv's options: sound out (passthrough, stereo), languages, which subtitles, how they
          * look, the buffer.
          */
-        fun optionsFor(s: PlayerSetup, asIs: Boolean = true): List<Pair<String, String>> {
+        fun optionsFor(s: PlayerSetup): List<Pair<String, String>> {
             val out = mutableListOf<Pair<String, String>>()
-            // sound: formats sent as they are go out as passthrough (mpv's spdif), the rest decoded; stereo mixes down
-            val spdif = if (asIs && s.passthrough && !s.downmix) {
+            // sound: formats sent as they are go out as passthrough (mpv's spdif), the rest decoded; stereo mixes down.
+            // mpv never plays tunnelled, so the Amlogic sound guard has it decode everything
+            val spdif = if (s.passthrough && !s.downmix && !s.soundGuard) {
                 s.surround.flatMap {
                     when (it) {
                         Surround.DOLBY_DIGITAL -> listOf("ac3")

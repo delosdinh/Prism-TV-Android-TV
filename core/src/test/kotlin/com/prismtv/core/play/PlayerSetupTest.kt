@@ -89,6 +89,22 @@ class PlayerSetupTest {
     }
 
     @Test
+    fun theAmlogicSoundGuardIsOnByDefaultOnAmlogicBoxesOnly() {
+        val am9 = shield.copy(amlogic = true, tunnelling = true)
+        val defaults = { id: String -> AndroidCatalogue.defaults[id].orEmpty() }
+        // Trung, 24 Dec 2026 ("Keep it until fixed"): on by default, and only an Amlogic box has it
+        assertTrue(PlayerSetup.from(defaults, am9).soundGuard)
+        assertFalse(PlayerSetup.from(defaults, shield).soundGuard)
+        assertFalse(PlayerSetup.from({ if (it == PlayerSetup.SOUND_GUARD) "false" else defaults(it) }, am9).soundGuard)
+        // its row shows only where the box is Amlogic and its HDMI takes sound as it is
+        assertEquals("true", am9.answer(BoxCaps.AMLOGIC))
+        assertEquals("false", shield.answer(BoxCaps.AMLOGIC))
+        assertEquals("true", AndroidCatalogue.rows.getValue(PlayerSetup.SOUND_GUARD).defaultText)
+        // the rest of the sound settings say what they say
+        assertTrue(PlayerSetup.from(defaults, am9).passthrough)
+    }
+
+    @Test
     fun stereoMixesEveryLayoutWithoutClipping() {
         assertArrayEquals(floatArrayOf(1f, 0f, 0f, 1f), Downmix.toStereo(2), 0f)
         Downmix.counts.forEach { n ->

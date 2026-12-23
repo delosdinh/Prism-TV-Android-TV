@@ -205,7 +205,6 @@ class MpvEngine private constructor(private val mpv: MpvPlayer) : Engine by mpv,
                 // mpv's own error lines, every link already taken out (MpvPlayer.maskLinks)
                 log = { line -> Log.w(TAG, line) },
                 trace = trace,
-                asIs = !AMLOGIC,
             )
             return MpvEngine(player)
         }

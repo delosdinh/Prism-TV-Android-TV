@@ -411,6 +411,16 @@ object AndroidCatalogue {
     )
 
     /**
+     * On an Amlogic box only: the box decodes Dolby and DTS unless a video plays tunnelled (Trung's pick, 24 Dec 2026,
+     * "Keep it until fixed"), after the AM9 Pro restarted whole three times with that sound sent as it is.
+     */
+    private val SOUND_GUARD_ROW = Row.Toggle(
+        PlayerSetup.SOUND_GUARD, "Amlogic sound guard",
+        "On this box, Dolby and DTS sound is decoded by the box unless the video plays tunnelled, and Surround AAC for soundbars sends no Dolby. Sent as it is, that sound restarted an Amlogic box mid-film more than once. Turn it off only to try sending it as it is again.",
+        true, Visible.All(listOf(Cond(BoxCaps.AMLOGIC, "true"), Cond(BoxCaps.PASSTHROUGH, "true"))), true,
+    )
+
+    /**
      * Which surround formats go out as they are (Kodi's passthrough switches; Trung, 13 Dec 2026: "work on the playback
      * things like pass through"): only the formats the box's HDMI takes are listed.
      */
@@ -496,7 +506,7 @@ object AndroidCatalogue {
             ),
         ),
         Group("Video", listOf(ENGINE_ROW, RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
-        Group("Audio", listOf(PASSTHROUGH_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
+        Group("Audio", listOf(PASSTHROUGH_ROW, SOUND_GUARD_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
         Group("Buffer", BUFFER_ROWS),
         Group("Network", NETWORK_ROWS),
     )
@@ -815,6 +825,7 @@ object AndroidCatalogue {
         PlayerSetup.TUNNELLING to Glyph("settings_input_hdmi", 0x9C9CA3, 0x5E5E64),
         PlayerSetup.PASSTHROUGH to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         PlayerSetup.DOWNMIX to Glyph("speaker", 0xFF9F0A, 0xE06A00),
+        PlayerSetup.SOUND_GUARD to Glyph("settings_input_hdmi", 0xFF9F0A, 0xE06A00),
         AudioConvert.ID to Glyph("speaker_group", 0xFF9F0A, 0xE06A00),
         PlayerSetup.SKIP_SILENCE to Glyph("fast_forward", 0x4CD964, 0x239B3E),
         PlayerSetup.BUF_AHEAD to Glyph("cloud_download", 0x3D9BFF, 0x0A5FE0),
