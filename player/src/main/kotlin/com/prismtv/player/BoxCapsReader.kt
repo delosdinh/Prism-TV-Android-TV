@@ -1,6 +1,8 @@
 package com.prismtv.player
 
 import android.content.Context
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.view.Display
@@ -22,11 +24,15 @@ object BoxCapsReader {
     fun read(context: Context, display: Display?): BoxCaps {
         val decoders = runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder } }
             .getOrDefault(emptyList())
+        // With no TV the display is a stand-in whose HDR, modes and rates say nothing about the TV (BoxCaps.tvConnected).
+        val tv = tvConnected(context)
+        val screen = display?.takeIf { tv }
         return BoxCaps(
             dvProfiles = dolbyProfiles(decoders),
-            tvHdr = display?.let(::tvHdr),
-            refreshRates = display?.let(::rates).orEmpty(),
-            modes = display?.let { d -> runCatching { d.supportedModes.map(::screenMode) }.getOrDefault(emptyList()) }.orEmpty(),
+            tvHdr = screen?.let(::tvHdr),
+            refreshRates = screen?.let(::rates).orEmpty(),
+            modes = screen?.let { d -> runCatching { d.supportedModes.map(::screenMode) }.getOrDefault(emptyList()) }.orEmpty(),
+            tvConnected = tv,
             tunnelling = decoders.any { info ->
                 listOf("video/hevc", "video/avc").any { mime ->
                     mime in info.supportedTypes.map { it.lowercase() } &&
@@ -40,6 +46,14 @@ object BoxCapsReader {
             mpv = MpvNative.ready,
         )
     }
+
+    /**
+     * A TV is showing the box, as Android's last HDMI plug broadcast says ([AudioManager.ACTION_HDMI_AUDIO_PLUG], sticky; a
+     * system broadcast, so no receiver flag is needed to read it). A box that never sends it counts as connected.
+     */
+    fun tvConnected(context: Context): Boolean = runCatching {
+        context.applicationContext.registerReceiver(null, IntentFilter(AudioManager.ACTION_HDMI_AUDIO_PLUG))
+    }.getOrNull()?.getIntExtra(AudioManager.EXTRA_AUDIO_PLUG_STATE, 1) != 0
 
     /** Dolby Vision profiles the box's Dolby Vision decoders list (Android's profile flags are 1 shl profile). */
     private fun dolbyProfiles(decoders: List<MediaCodecInfo>): Set<Int> = decoders.flatMap { info ->

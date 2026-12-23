@@ -184,6 +184,23 @@ class SyncTest {
     }
 
     @Test
+    fun aNuvioShowsNumbersAreLookedUpOnceNotOncePerEpisode() {
+        val claims = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"sub":"u1","exp":9999999999}""".toByteArray())
+        kept[Nuvio.TOKEN] = """{"access_token":"h.$claims.s","refresh_token":"r"}"""
+        val rows = (1..5).flatMap { s -> (1..10).map { e -> """{"content_id":"tt0903747","content_type":"series","season":$s,"episode":$e,"watched_at":1764000000000}""" } } +
+            """{"content_id":"tt0816692","content_type":"movie","watched_at":1764000000000}"""
+        val web = Web { _, url, _ ->
+            if (url.endsWith("/rpc/sync_pull_watched_items")) HttpAnswer(200, rows.joinToString(",", "[", "]")) else HttpAnswer(404, "")
+        }
+        val asked = HashMap<String, Int>()
+        val seen = NuvioSource(web, Nuvio(web, keep, "pk"), { asked.merge(it, 1, Int::plus); if (it == "tt0903747") 1396 else null }).watched()
+        assertEquals(50, seen.episodes.getValue("show:tmdb:1396").size)
+        assertEquals(setOf("movie:imdb:tt0816692"), seen.movies.keys)
+        // warm() asks each title once ahead; building the list asks each once more at most
+        assertTrue(asked.toString(), asked.values.all { it <= 2 })
+    }
+
+    @Test
     fun theNuvioProfileChosenIsTheOneAskedFor() {
         val claims = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("""{"sub":"u1","exp":9999999999}""".toByteArray())
         kept[Nuvio.TOKEN] = """{"access_token":"h.$claims.s","refresh_token":"r"}"""

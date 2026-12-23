@@ -295,7 +295,31 @@ class MainActivity : ComponentActivity() {
         hideSystemBars()
         // what the box and TV can do, read again (another TV, another mode), off the main thread
         lifecycleScope.launch(Dispatchers.Default) { boxCaps = readCaps() }
+        // and again when a TV comes or goes while Prism TV is in front (an HDMI switch: his AM9 Pro, 23 Dec 2026);
+        // the screen's modes and HDR settle a moment after the plug broadcast
+        if (tvWatch == null) tvWatch = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context?, i: Intent?) {
+                if (isInitialStickyBroadcast) return
+                lifecycleScope.launch(Dispatchers.Default) {
+                    delay(TV_SETTLE_MS)
+                    boxCaps = readCaps()
+                }
+            }
+        }.also {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this, it, android.content.IntentFilter(android.media.AudioManager.ACTION_HDMI_AUDIO_PLUG),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }
     }
+
+    override fun onPause() {
+        tvWatch?.let { runCatching { unregisterReceiver(it) } }
+        tvWatch = null
+        super.onPause()
+    }
+
+    private var tvWatch: android.content.BroadcastReceiver? = null
 
     /** What this box and its TV can do (Settings › Playback, the player's Auto); read on resume. */
     @Volatile private var boxCaps: BoxCaps? = null
@@ -568,6 +592,7 @@ class MainActivity : ComponentActivity() {
         private val cards by lazy { com.prismtv.tv.launcher.TvCards(applicationContext) }
 
         override val caps: BoxCaps get() = boxCaps ?: readCaps().also { boxCaps = it }
+        override fun capsNow(): BoxCaps = readCaps().also { boxCaps = it }
 
         /**
          * Match frame rate and Match resolution: Prism TV's window asks the TV for the mode that suits the video. As it
@@ -820,6 +845,8 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** The launcher's long press (MainActivity.handleSelect). */
         const val LONG_PRESS_MS = 550L
+        /** After an HDMI plug change, how long until the screen's modes and HDR are read again. */
+        const val TV_SETTLE_MS = 2_500L
         const val SET = "prism.set."
         val ARROWS = setOf(Nav.UP, Nav.DOWN, Nav.LEFT, Nav.RIGHT)
         val LAUNCHERS = listOf("com.prismtv.launcher", "com.prismtv.launcher.play")

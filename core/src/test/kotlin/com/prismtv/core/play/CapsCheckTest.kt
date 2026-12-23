@@ -66,4 +66,18 @@ class CapsCheckTest {
         // the speed test that didn't answer
         assertTrue(CapsCheck.report(noTv, values(), CapsCheck.Net(null, null), null).lines.any { it.startsWith("Speed: couldn’t be measured") })
     }
+
+    @Test
+    fun androidsStandInScreenWithNoTvIsNotTakenForTheTv() {
+        // the AM9 Pro on 23 Dec with the HDMI switch on the Shield: Android answered Dolby Vision, HDR10 and HLG for a stand-in
+        // screen (his TV takes HDR10 and HLG); the HDMI plug said no TV
+        val standIn = shield.copy(tvHdr = setOf(BoxCaps.Hdr.DOLBY_VISION, BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG), dvProfiles = setOf(5, 8), tvConnected = false)
+        val r = CapsCheck.report(standIn, values(DvMode.ID to "native"), CapsCheck.Net(272.0, 10), 9_000)
+        val text = r.lines.joinToString("\n")
+        assertTrue(text, text.contains("No TV is showing this box now"))
+        assertTrue(text, !text.contains("HDR: Dolby Vision"))
+        assertEquals(listOf(NetworkSetup.CACHE_ID, NetworkSetup.CONNECTIONS_ID), r.suggestions.map { it.id })
+        assertEquals("No TV now", standIn.shortHdr())
+        assertTrue(standIn.summary().startsWith("No TV is showing this box now."))
+    }
 }

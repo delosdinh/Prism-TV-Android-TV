@@ -1,5 +1,6 @@
 package com.prismtv.core.settings
 
+import com.prismtv.core.browse.HomeLayout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,24 @@ class SettingsStore(
     private val defaults: Map<String, String> = AndroidCatalogue.defaults,
 ) {
     private val state = MutableStateFlow(backend.readAll())
+
+    init {
+        tidy()
+    }
+
+    /**
+     * Mends what older versions stored wrongly; run when a store opens (each profile's) and after a backup is put
+     * back. Up to 305 Home layout's choice was kept under Edit Home's rows key ([HomeLayout.ID]): a choice found
+     * there (not the rows' JSON) moves to [AndroidCatalogue.HOME_LAYOUT], and the rows key goes back to the defaults
+     * (the rows it held were overwritten then).
+     */
+    fun tidy() {
+        val old = state.value[HomeLayout.ID] ?: return
+        if (old.trimStart().startsWith("{")) return
+        if (old == AndroidCatalogue.HOME_MORE_ROWS && AndroidCatalogue.HOME_LAYOUT !in state.value) set(AndroidCatalogue.HOME_LAYOUT, old)
+        backend.write(HomeLayout.ID, null)
+        state.update { it - HomeLayout.ID }
+    }
 
     /** The stored values (not the defaults). */
     val values: StateFlow<Map<String, String>> = state.asStateFlow()
