@@ -365,7 +365,7 @@ class AppGraph(
                 else -> null
             }
         },
-        caps = { platform.caps.answer(it) },
+        caps = { platform.caps.withTvDolby(store[com.prismtv.core.play.TvDolby.ID]).answer(it) },
         type = { keyboard.open(it) },
     )
 
@@ -2558,7 +2558,10 @@ class AppGraph(
         silentHosts.values.removeAll { it < now }
         notReady.values.removeAll { it < now }
         val marked = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
-        return Sources.arrange(Sources.preferRemembered(marked, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
+        // Fit sources to my connection: too big for the speed measured (or chosen) after those that fit
+        val limit = com.prismtv.core.sources.SourceFit.limitMbit(store[com.prismtv.core.sources.SourceFit.ID], store[com.prismtv.core.sources.SourceFit.SPEED])
+        val sized = Sources.markHeavy(marked, com.prismtv.core.sources.SourceFit.runtime(p.title.runtime, p.isEpisode), limit)
+        return Sources.arrange(Sources.preferRemembered(sized, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
     }
 
     /** A source whose server didn't answer: last in the list for 15 minutes. */
@@ -2646,7 +2649,7 @@ class AppGraph(
             val read = store.reader()
             // a language chosen on the phone for this one play (the add-on's pt.audio.once)
             val once = audioOnce?.takeIf { it.first == p }?.second
-            PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps, p.title.language, live = p.live)
+            PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps.withTvDolby(store[com.prismtv.core.play.TvDolby.ID]), p.title.language, live = p.live)
         },
         screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         streams = { p, list, s ->
@@ -3751,6 +3754,8 @@ class AppGraph(
             val free = runCatching { platform.freeStorageMb() }.getOrNull()
             val caps = platform.capsNow()
             platform.logLine("caps check: ${caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s")
+            // kept for Settings › Sources › Fit sources to my connection (As measured)
+            net?.mbps?.let { store[com.prismtv.core.sources.SourceFit.SPEED] = it.toInt().toString() }
             showCaps(com.prismtv.core.play.CapsCheck.report(caps, { store[it] }, net, free), net, free)
         }
     }
@@ -3767,10 +3772,19 @@ class AppGraph(
             1 -> "One setting would fit better:"
             else -> "${s.size} settings would fit better:"
         }).joinToString("\n")
+        val check = com.prismtv.core.play.CapsCheck
+        // the settings as they were before the check first changed them: what "Put back" restores
+        fun keep(ids: List<String>) {
+            val kept = check.undoOf(store[check.UNDO])
+            store[check.UNDO] = check.undoText(kept + ids.filter { it !in kept }.associateWith { store[it] })
+        }
         fun use(list: List<com.prismtv.core.play.CapsCheck.Suggestion>) {
+            keep(list.map { it.id })
             for (x in list) store[x.id] = x.suggested
             settingsChanged()
         }
+        val undo = check.undoOf(store[check.UNDO]).filter { (id, v) -> store[id] != v }
+        val changedFromDefault = check.IDS.filter { store[it] != store.default(it) }
         fun again() = showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
         fun page(i: Int) {
             val (title, lines) = r.sections[i]
@@ -3778,7 +3792,7 @@ class AppGraph(
                 if (i + 1 < r.sections.size) add(PopRow("Next: " + r.sections[i + 1].first) { page(i + 1) })
                 add(PopRow("Back to the summary") { showCaps(r, net, free) })
             }
-            pop.show(rows, heading = title, note = lines.joinToString("\n"), wide = true)
+            pop.show(rows, heading = title, note = lines.joinToString("\n"), wide = true, back = { showCaps(r, net, free) })
         }
         val rows = buildList {
             if (s.size > 1) add(PopRow("Use all ${s.size} suggestions") { use(s); show("Playback settings changed") })
@@ -3787,9 +3801,23 @@ class AppGraph(
                 pop.show(
                     listOf(PopRow("Back to the summary") { showCaps(r, net, free) }), heading = "Why these suggestions",
                     note = s.joinToString("\n") { "${it.label}: ${it.nowTitle} → ${it.suggestedTitle}. ${it.why}" }, wide = true,
+                    back = { showCaps(r, net, free) },
                 )
             })
             if (r.sections.isNotEmpty()) add(PopRow("The full report") { page(0) })
+            // the ways back (his ask, 23 Dec 2026): the settings as they were before, or Prism TV's own
+            if (undo.isNotEmpty()) add(PopRow("Put back what I changed", note = if (undo.size == 1) "1 setting" else "${undo.size} settings") {
+                for ((id, v) in undo) store[id] = v
+                store[check.UNDO] = ""
+                settingsChanged()
+                again()
+            })
+            if (changedFromDefault.isNotEmpty()) add(PopRow("Back to Prism TV’s defaults", note = if (changedFromDefault.size == 1) "1 setting" else "${changedFromDefault.size} settings") {
+                keep(changedFromDefault)
+                for (id in changedFromDefault) store.reset(id)
+                settingsChanged()
+                again()
+            })
             add(PopRow("Close") {})
         }
         // The focus starts on Close (his ask, 23 Dec 2026: "no option to just close"): one stray OK changes nothing.

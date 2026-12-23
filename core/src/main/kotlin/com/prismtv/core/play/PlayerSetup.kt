@@ -42,6 +42,17 @@ data class BoxCaps(
 
     val dolbyDecoder: Boolean get() = dvProfiles.isNotEmpty()
 
+    /**
+     * The caps with Settings › Playback › The TV takes Dolby Vision ([TvDolby]) applied: Yes adds Dolby Vision to what
+     * Android says the TV shows, No takes it out; As Android says (or no TV showing the box) leaves them as read.
+     */
+    fun withTvDolby(choice: String): BoxCaps = when {
+        !tvConnected -> this
+        choice == TvDolby.YES -> copy(tvHdr = tvHdr.orEmpty() + Hdr.DOLBY_VISION)
+        choice == TvDolby.NO && tvHdr != null -> copy(tvHdr = tvHdr - Hdr.DOLBY_VISION)
+        else -> this
+    }
+
     /** Profile 7 can be played as 8.1: the Dolby Vision decoder takes 8 but not 7, and the library is in. */
     val dv7As81: Boolean get() = dovi && 8 in dvProfiles && 7 !in dvProfiles
 
@@ -90,6 +101,7 @@ data class BoxCaps(
         DOVI -> dovi.toString()
         RATE_SWITCHING -> rateSwitching.toString()
         TUNNELLING -> tunnelling.toString()
+        TV_DOLBY -> tvDolby?.toString() ?: "unknown"
         PASSTHROUGH -> passthrough.isNotEmpty().toString()
         CONVERT -> (encoder && passthrough.any { it == "Dolby Digital" || it == "Dolby Digital Plus" }).toString()
         RESOLUTION_SWITCHING -> resolutionSwitching.toString()
@@ -133,6 +145,8 @@ data class BoxCaps(
         const val DOVI = "cap.dovi"
         const val RATE_SWITCHING = "cap.rate_switching"
         const val TUNNELLING = "cap.tunnelling"
+        /** The TV shows Dolby Vision: "true", "false", or "unknown" when Android doesn't say. */
+        const val TV_DOLBY = "cap.tv_dolby"
         const val PASSTHROUGH = "cap.passthrough"
         /** The HDMI takes Dolby Digital or Dolby Digital Plus: other surround sound can be converted to it. */
         const val CONVERT = "cap.convert"
@@ -186,6 +200,18 @@ data class BoxCaps(
 
 /** A mode the TV offers: its resolution and refresh rate (Android's Display.Mode, without Android). */
 data class ScreenMode(val id: Int, val width: Int, val height: Int, val rate: Float)
+
+/**
+ * Settings › Playback › The TV takes Dolby Vision (Trung, 23 Dec 2026: Dolby Vision rows showed on a TV that Android
+ * says doesn't take it, and he couldn't tell whether it does). Android reads it from the TV over HDMI, and an HDMI
+ * switch, a soundbar or an amplifier in between can hide it; this says otherwise.
+ */
+object TvDolby {
+    const val ID = "tv_dolby"
+    const val AUTO = "auto"
+    const val YES = "yes"
+    const val NO = "no"
+}
 
 /** Match resolution (Settings › Playback › Video): the TV switches to the video's own resolution. */
 object ResolutionMatch {

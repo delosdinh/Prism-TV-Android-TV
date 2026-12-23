@@ -16,7 +16,9 @@ import com.prismtv.core.play.DiskCache
 import com.prismtv.core.play.DvPlan
 import com.prismtv.core.play.NetworkSetup
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.sources.SourceFit
 import com.prismtv.core.play.ToneMap
+import com.prismtv.core.play.TvDolby
 import com.prismtv.core.play.RateMatch
 import com.prismtv.core.play.ResolutionMatch
 import com.prismtv.core.play.SubtitleStyle
@@ -286,11 +288,25 @@ object AndroidCatalogue {
         DvMode.AUTO.stored, DvMode.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.DOLBY_DECODER), true,
     )
 
+    /**
+     * What the TV takes, said by hand (Trung, 23 Dec 2026): shown with a Dolby Vision decoder. The rows only a Dolby
+     * Vision TV can use (Profile 7 as 8.1, Keep the mapping curves) hide while the TV is taken not to show it.
+     */
+    private val TV_DOLBY_ROW = Row.Pick(
+        TvDolby.ID, "The TV takes Dolby Vision",
+        "As Android says: what the TV tells the box over HDMI (Check this TV and box shows it). An HDMI switch, a soundbar or an amplifier in between, or the TV’s HDMI input setting (often Enhanced or Deep Colour), can hide Dolby Vision from the box. Yes: Prism TV sends Dolby Vision even so; if the picture turns purple and green, the TV doesn’t take it: set this back. No: Dolby Vision films always play in HDR10.",
+        TvDolby.AUTO, listOf(Choice(TvDolby.AUTO, "As Android says"), Choice(TvDolby.YES, "Yes"), Choice(TvDolby.NO, "No")),
+        shownWhen(BoxCaps.DOLBY_DECODER), true,
+    )
+
+    /** Shown unless the TV is taken not to show Dolby Vision (Android's word, or The TV takes Dolby Vision › No). */
+    private val TV_MAY_DOLBY = Cond(BoxCaps.TV_DOLBY, "false", negate = true)
+
     /** Profile 7 as 8.1 (libdovi; Trung, 13 Dec 2026: "work on the playback things like ... Dolby vision"). */
     private val DV_CONVERT_ROW = Row.Toggle(
         DvPlan.CONVERT_7, "Profile 7 as 8.1",
         "This box’s Dolby Vision decoder takes profile 8 but not profile 7, the profile of UHD Blu-ray remuxes. On: they play in Dolby Vision as profile 8.1, its scene-by-scene picture data kept and the enhancement layer left out (the few discs with a full enhancement layer lose its extra detail), as Kodi does. Off: their HDR10 picture. Only with Dolby Vision on Auto.",
-        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), TV_MAY_DOLBY)), true,
     )
 
     /**
@@ -301,7 +317,7 @@ object AndroidCatalogue {
     private val KEEP_MAPPING_ROW = Row.Toggle(
         DvPlan.KEEP_MAPPING, "Keep the mapping curves",
         "For the few UHD Blu-ray remuxes with a full enhancement layer, played as 8.1. On: their mapping curves (how the base picture is reshaped) stay as the studio made them, as Nuvio’s Preserve DV mapping does. Off: the curves are set to do nothing and the base picture plays as it is, as Kodi and dovi_tool do. Discs with a minimal enhancement layer, most of them, look the same either way. No extra work for the box.",
-        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), Cond(DvPlan.CONVERT_7, "false", negate = true))), true,
+        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), Cond(DvPlan.CONVERT_7, "false", negate = true), TV_MAY_DOLBY)), true,
     )
 
     /** Nuvio's "Convert DV5 to DV8.1": only on a box whose Dolby Vision decoder takes 8 but not 5. Off until tried. */
@@ -358,8 +374,8 @@ object AndroidCatalogue {
 
     private val RESOLUTION_ROW = Row.Toggle(
         ResolutionMatch.ID, "Match resolution",
-        "Recommended for high-end TVs. The TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay.",
-        true, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
+        "For high-end TVs. The TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay. Off by default.",
+        false, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
     )
 
     /**
@@ -459,6 +475,7 @@ object AndroidCatalogue {
             "Dolby Vision and HDR", listOf(
                 Row.Action(DISPLAY_CAPS, "Check this TV and box", "What the box decodes and the TV shows, as Android reports them, the network’s speed, and the Playback settings that fit them, to use or leave. The rows here show only what can be used with them.", null),
                 DV_ROW,
+                TV_DOLBY_ROW,
                 DV_CONVERT_ROW,
                 KEEP_MAPPING_ROW,
                 DV5_ROW,
@@ -490,6 +507,13 @@ object AndroidCatalogue {
 
     /** The player's own rows, after "Languages and subtitles" on the Playback page. */
     private val PLAYER_ROWS: List<Row.Stored> = PLAYER_GROUPS.flatMap { g -> g.rows.filterIsInstance<Row.Stored>() }
+
+    /** Settings › Sources › Quality, after Sort sources by (Trung, 23 Dec 2026). */
+    val SOURCE_FIT_ROW = Row.Pick(
+        SourceFit.ID, "Fit sources to my connection",
+        "Recommended order: sources too big for your connection go after those that fit, tagged TOO BIG, so a film doesn’t stop to load. As measured: the speed Check this TV and box found last (Settings › Playback), on a speed test server rather than a source, so one slow source doesn’t lower it. A source may use up to 60 % of the speed, as films run above their average in busy scenes. Or choose a speed. Off: no limit.",
+        SourceFit.MEASURED, SourceFit.CHOICES.map { Choice(it.first, it.second) }, null, true,
+    )
 
     /** The launcher-or-skin samples (build step 1, until Trung has chosen). */
     const val DESIGN_SAMPLES = "design_samples"
@@ -633,6 +657,7 @@ object AndroidCatalogue {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
                     it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
+                    it is Row.Stored && it.id == "source_sort" -> listOf(it, SOURCE_FIT_ROW)
                     it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
@@ -684,6 +709,8 @@ object AndroidCatalogue {
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW.defaultText)
         put(ROW_GUIDE, ROW_GUIDE_ROW.defaultText)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW.defaultText)
+        put(SourceFit.ID, SOURCE_FIT_ROW.defaultText)
+        put(SourceFit.SPEED, "")
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -718,6 +745,7 @@ object AndroidCatalogue {
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
+        put(SourceFit.ID, SOURCE_FIT_ROW)
         put(ROW_GUIDE, ROW_GUIDE_ROW)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW)
     }
@@ -736,6 +764,7 @@ object AndroidCatalogue {
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
         ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
+        SourceFit.ID to Glyph("speed", 0x9C9CA3, 0x5E5E64),
         MUSIC_YOUTUBE to Glyph("smart_display", 0xFF6961, 0xD63A31),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
@@ -745,6 +774,7 @@ object AndroidCatalogue {
         "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),
         "menu:${Surround.MENU}" to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
+        TvDolby.ID to Glyph("tv", 0xBF5AF2, 0x8E2DC4),
         DvPlan.CONVERT_7 to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         DvPlan.HDR10P_TO_DV to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
         DvPlan.DV_TO_HDR10P to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),

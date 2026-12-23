@@ -1,6 +1,10 @@
 package com.prismtv.core.play
 
+import com.prismtv.core.settings.AndroidCatalogue
+import com.prismtv.core.settings.key
+import com.prismtv.core.sources.SourceFit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -86,7 +90,10 @@ class CapsCheckTest {
         // his friend's photo, 23 Dec 2026: the whole report on one page was cut off ("THE NETWORK…")
         val r = CapsCheck.report(shield, values(), CapsCheck.Net(312.4, 14), 9_000)
         assertEquals(
-            listOf("Box: Dolby Vision 4, 5, 8 · 512 MB for Prism TV · 9 GB free", "TV: Dolby Vision, HDR10 · 3840 × 2160", "Network: 312 Mbit/s down"),
+            listOf(
+                "Box: Dolby Vision 4, 5, 8 · 512 MB for Prism TV · 9 GB free", "TV: Dolby Vision, HDR10 · 3840 × 2160",
+                "Network: 312 Mbit/s down · sources up to 187 Mbit/s first",
+            ),
             r.summary,
         )
         assertEquals(listOf("The box", "The TV, as the box sees it", "The network"), r.sections.map { it.first })
@@ -96,5 +103,46 @@ class CapsCheckTest {
         val standIn = shield.copy(tvConnected = false)
         assertEquals("TV: none is showing this box now", CapsCheck.report(standIn, values(), null, null).summary[1])
         assertEquals("Network: not measured (the speed test didn’t answer)", CapsCheck.report(standIn, values(), null, null).summary[2])
+    }
+
+    @Test
+    fun theTvsDolbyVisionCanBeSaidByHandAndTheRowsForADolbyVisionTvHideWithout() {
+        // his friend's TV (23 Dec 2026): HDR10 and HLG as Android reads it, through a soundbar
+        val friend = shield.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG), dovi = true, dvProfiles = setOf(4, 5, 8))
+        assertEquals("false", friend.answer(BoxCaps.TV_DOLBY))
+        assertEquals("true", friend.withTvDolby(TvDolby.YES).answer(BoxCaps.TV_DOLBY))
+        assertEquals("false", shield.withTvDolby(TvDolby.NO).answer(BoxCaps.TV_DOLBY))
+        assertEquals(friend, friend.withTvDolby(TvDolby.AUTO))
+        // no TV showing the box: nothing said by hand counts
+        assertEquals("unknown", shield.copy(tvConnected = false, tvHdr = null).withTvDolby(TvDolby.YES).answer(BoxCaps.TV_DOLBY))
+        // Profile 7 as 8.1 shows only while the TV may take Dolby Vision
+        fun shown(caps: BoxCaps, told: String): Boolean {
+            val v = values(TvDolby.ID to told)
+            val c = caps.withTvDolby(told)
+            val read: (String) -> String = { id -> c.answer(id) ?: v(id) }
+            return AndroidCatalogue.tabs.first { it.name == "Playback" }.let { t ->
+                AndroidCatalogue.shown(t, read).flatMap { it.second }.any { it.key == DvPlan.CONVERT_7 }
+            }
+        }
+        val p7 = friend.copy(dvProfiles = setOf(4, 5, 8))
+        assertFalse(shown(p7, TvDolby.AUTO))
+        assertTrue(shown(p7, TvDolby.YES))
+        // the report says what Android says and what Prism TV goes by
+        val said = CapsCheck.report(friend, values(TvDolby.ID to TvDolby.YES), null, null)
+        assertTrue(said.lines.any { it == "HDR: HDR10, HLG" })
+        assertTrue(said.lines.any { it.startsWith("Dolby Vision: you’ve said the TV takes it") })
+        assertTrue(said.summary[1], said.summary[1].contains("HLG (Dolby Vision as you said)"))
+        assertTrue(CapsCheck.report(friend, values(), null, null).lines.any { it.contains("set The TV takes Dolby Vision to Yes") })
+    }
+
+    @Test
+    fun whatTheCheckChangedIsKeptToPutBack() {
+        val before = mapOf(NetworkSetup.CONNECTIONS_ID to "1", SourceFit.ID to "off")
+        assertEquals(before, CapsCheck.undoOf(CapsCheck.undoText(before)))
+        assertEquals(emptyMap<String, String>(), CapsCheck.undoOf(""))
+        assertTrue(SourceFit.ID in CapsCheck.IDS && NetworkSetup.CONNECTIONS_ID in CapsCheck.IDS)
+        // a slow-connection suggestion: the source order fitted to the speed when it was off
+        val r = CapsCheck.report(shield, values(SourceFit.ID to SourceFit.OFF), CapsCheck.Net(30.0, 20), null)
+        assertTrue(r.suggestions.any { it.id == SourceFit.ID && it.suggested == SourceFit.MEASURED })
     }
 }

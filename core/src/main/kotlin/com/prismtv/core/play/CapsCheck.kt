@@ -1,5 +1,6 @@
 package com.prismtv.core.play
 
+import com.prismtv.core.sources.SourceFit
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -57,9 +58,12 @@ object CapsCheck {
      * The report: [caps] as read now, [values] the settings (id -> stored), [net] the network measured (null: not),
      * [freeMb] the storage free where the disk cache lives (null: unknown).
      */
-    fun report(caps: BoxCaps, values: (String) -> String, net: Net?, freeMb: Long?): Report {
+    fun report(seen: BoxCaps, values: (String) -> String, net: Net?, freeMb: Long?): Report {
         val lines = ArrayList<String>()
-        val noTv = !caps.tvConnected || (caps.tvHdr == null && caps.modes.isEmpty() && caps.refreshRates.isEmpty())
+        // what Android says of the TV, and what Prism TV goes by (The TV takes Dolby Vision said by hand)
+        val told = values(TvDolby.ID)
+        val caps = seen.withTvDolby(told)
+        val noTv = !seen.tvConnected || (seen.tvHdr == null && seen.modes.isEmpty() && seen.refreshRates.isEmpty())
 
         lines += "THE BOX"
         lines += if (caps.dvProfiles.isEmpty()) "Dolby Vision decoder: none"
@@ -77,9 +81,13 @@ object CapsCheck {
                 "showing this box: the HDR suggestions need it."
         } else {
             lines += "HDR: " + when {
-                caps.tvHdr == null -> "not reported"
-                caps.tvHdr.isEmpty() -> "none (SDR only)"
-                else -> BoxCaps.Hdr.entries.filter { it in caps.tvHdr }.joinToString(", ") { it.title }
+                seen.tvHdr == null -> "not reported"
+                seen.tvHdr.isEmpty() -> "none (SDR only)"
+                else -> BoxCaps.Hdr.entries.filter { it in seen.tvHdr }.joinToString(", ") { it.title }
+            }
+            if (told == TvDolby.YES || told == TvDolby.NO) {
+                lines += "Dolby Vision: you’ve said the TV " + (if (told == TvDolby.YES) "takes" else "doesn’t take") +
+                    " it (Settings › Playback › The TV takes Dolby Vision), so Prism TV goes by that."
             }
             val biggest = caps.modes.maxByOrNull { it.width.toLong() * it.height }
             val rates = caps.refreshRates.map { hz(it) }.distinct()
@@ -89,7 +97,8 @@ object CapsCheck {
             }
             if (caps.dvProfiles.isNotEmpty() && caps.tvDolby == false) {
                 lines += "The box decodes Dolby Vision but the TV doesn’t say it takes it, so Dolby Vision films play in HDR10. An HDMI " +
-                    "switch, or the TV’s HDMI input setting (often called Enhanced or Deep Colour), can hide it."
+                    "switch, a soundbar or an amplifier in between, or the TV’s HDMI input setting (often called Enhanced or Deep Colour), " +
+                    "can hide it. If the TV does take it, set The TV takes Dolby Vision to Yes (Settings › Playback)."
             }
         }
 
@@ -104,6 +113,7 @@ object CapsCheck {
                     else -> ". Enough for 4K remuxes."
                 }
         }
+        fitLine(values, net)?.let { lines += it }
 
         val summary = ArrayList<String>()
         summary += "Box: " + (if (caps.dvProfiles.isEmpty()) "no Dolby Vision decoder" else "Dolby Vision " + caps.dvProfiles.sorted().joinToString(", ")) +
@@ -112,11 +122,27 @@ object CapsCheck {
             noTv -> "none is showing this box now"
             caps.tvHdr == null -> "HDR not reported"
             caps.tvHdr.isEmpty() -> "no HDR (SDR only)"
-            else -> BoxCaps.Hdr.entries.filter { it in caps.tvHdr }.joinToString(", ") { it.title }
+            else -> BoxCaps.Hdr.entries.filter { it in caps.tvHdr }.joinToString(", ") { it.title } +
+                (if (!noTv && told == TvDolby.YES && seen.tvDolby != true) " (Dolby Vision as you said)" else "")
         } + (caps.modes.maxByOrNull { it.width.toLong() * it.height }?.takeIf { !noTv }?.let { " · ${it.width} × ${it.height}" } ?: "")
-        summary += "Network: " + (net?.mbps?.let { "${it.roundToInt()} Mbit/s down" } ?: "not measured (the speed test didn’t answer)")
+        summary += "Network: " + (net?.mbps?.let { "${it.roundToInt()} Mbit/s down" } ?: "not measured (the speed test didn’t answer)") +
+            (fitLimit(values, net)?.let { " · sources up to ${it.roundToInt()} Mbit/s first" } ?: "")
         if (!noTv && caps.dvProfiles.isNotEmpty() && caps.tvDolby == false) summary += "Dolby Vision films play in HDR10: the TV doesn’t say it takes Dolby Vision."
         return Report(lines, suggestions(caps, values, net, freeMb, noTv), summary)
+    }
+
+    /** The most a source's average may be with this check's speed (Fit sources to my connection), or null. */
+    private fun fitLimit(values: (String) -> String, net: Net?): Double? {
+        val choice = values(SourceFit.ID)
+        val speed = if (choice == SourceFit.MEASURED || choice.isEmpty()) net?.mbps?.roundToInt()?.toString().orEmpty() else values(SourceFit.SPEED)
+        return SourceFit.limitMbit(choice, speed)
+    }
+
+    private fun fitLine(values: (String) -> String, net: Net?): String? {
+        val limit = fitLimit(values, net) ?: return null
+        val chosen = values(SourceFit.ID).toIntOrNull()
+        return "Sources: those over ${limit.roundToInt()} Mbit/s on average go after the ones that fit, tagged TOO BIG (" +
+            (if (chosen != null) "the $chosen Mbit/s chosen" else "60 % of this speed") + "; Settings › Sources › Fit sources to my connection)."
     }
 
     private fun suggestions(caps: BoxCaps, values: (String) -> String, net: Net?, freeMb: Long?, noTv: Boolean): List<Suggestion> {
@@ -176,12 +202,41 @@ object CapsCheck {
             suggest(NetworkSetup.CACHE_ID, "Disk cache", DiskCache.AUTO.stored, { s -> DiskCache.entries.firstOrNull { it.stored == s }?.title ?: s },
                 "The box has ${gb(freeMb)} free: going back plays from the box instead of loading again.")
         }
+        if (mbps != null && values(SourceFit.ID) == SourceFit.OFF) {
+            suggest(SourceFit.ID, "Fit sources to my connection", SourceFit.MEASURED, { s -> SourceFit.CHOICES.firstOrNull { it.first == s }?.second ?: s },
+                "Sources too big for ${mbps.roundToInt()} Mbit/s go after those that fit, so a film doesn’t stop to load.")
+        }
         if (mbps != null && mbps >= FAST_MBPS && values(NetworkSetup.CONNECTIONS_ID) == "1") {
             suggest(NetworkSetup.CONNECTIONS_ID, "Connections per video", "2", { CONNECTION_WORDS[it] ?: it },
                 "Your link has room for two: a debrid server that caps each connection gives more over two.")
         }
         return out
     }
+
+    /**
+     * The settings the check can change (its suggestions'): "Back to Prism TV's defaults" puts only these back, so
+     * accounts, rows and looks stay as they are (Trung, 23 Dec 2026: "an option to revert to the default settings / or
+     * previous settings. Especially for the recommend sorting for the sources").
+     */
+    val IDS = listOf(
+        DvMode.ID, DvPlan.CONVERT_7, DvPlan.HDR10P_TO_DV, DvPlan.DV_TO_HDR10P, ToneMap.ID, RateMatch.ID, PlayerSetup.BUF_MEMORY,
+        PlayerSetup.BUF_AHEAD, PlayerSetup.BUF_START, PlayerSetup.BUF_STALL, NetworkSetup.CACHE_ID, NetworkSetup.CONNECTIONS_ID, SourceFit.ID,
+    )
+
+    /** Where the settings as they were before the check last changed them are kept, for "Put back what I changed". */
+    const val UNDO = "caps_undo"
+
+    /** [before] (id -> the value it had) as one stored text. */
+    fun undoText(before: Map<String, String>): String = before.entries.joinToString(RS) { it.key + US + it.value }
+
+    /** The kept settings, read back; an empty or broken text: none. */
+    fun undoOf(text: String): Map<String, String> = text.split(RS).mapNotNull { e ->
+        val i = e.indexOf(US)
+        if (i <= 0) null else e.substring(0, i) to e.substring(i + 1)
+    }.toMap()
+
+    private const val RS = "\u001E"
+    private const val US = "\u001F"
 
     /** The report's headings as its pages' names. */
     private val TITLES = mapOf("THE BOX" to "The box", "THE TV, AS THE BOX SEES IT" to "The TV, as the box sees it", "THE NETWORK" to "The network")
