@@ -87,6 +87,18 @@ private const val AGENT = "PrismTV-Android"
 private const val TUNNEL_CHECK_MS = 1_000L
 private const val TUNNEL_STUCK_MS = 4_000L
 
+/** The file that says what is playing while it plays (kinds and decoders only). */
+private const val PLAYING_NOW = "playing-now.txt"
+
+/** Sound sent as it is whose clock stands this long while playing didn't start ([ExoEngine.watchSound]). */
+private const val SOUND_STUCK_MS = 3_000L
+
+/** The sound formats that can go out as they are (Dolby and DTS). */
+private val AS_IS_SOUND = setOf(
+    MimeTypes.AUDIO_AC3, MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC, MimeTypes.AUDIO_TRUEHD,
+    MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_X,
+)
+
 /**
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
  * receiver or TV as they are when the HDMI end takes them (ExoPlayer's audio sink asks the box); a video's own frame
@@ -157,6 +169,15 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private var madeWith: List<Any> = current.buildKey()
 
     /**
+     * Sound formats whose sending as they are didn't start in this run of Prism TV: from then on the box decodes them
+     * (or another of the video's sound tracks plays). The AM9 Pro (Amlogic, 23 Dec 2026, his log) took DTS-HD sent as
+     * it is without tunnelling but never played it: the sound's clock stood still and the picture with it, the output
+     * was restarted eight times, and 1.4 s after it finally opened the whole box restarted.
+     */
+    // before the player: the first one is made with it
+    private var soundStuck: Set<String> = emptySet()
+
+    /**
      * The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8); the HEVC
      * ones first when the HDR10 picture is wanted (Settings › Playback › Dolby Vision, or Auto with a TV that says it
      * can't show Dolby Vision). Profile 5 then lands on HEVC and is moved to the Dolby Vision decoder (checkDolbyVision).
@@ -183,6 +204,36 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     init {
         // libass finds the box's fonts with fontconfig, which keeps what it found in the app's cache (not each time)
         runCatching { android.system.Os.setenv("XDG_CACHE_HOME", context.cacheDir.path, true) }
+        sayLastStart()
+    }
+
+    /**
+     * What the video playing was, kept on the box while it plays ([PLAYING_NOW]): the AM9 Pro restarted whole while a
+     * 4K H.264 video started (23 Dec 2026) and kept no record of why, so the next start says what was playing. Kinds,
+     * sizes and decoders only, never a link or a title.
+     */
+    private fun playingNow() = java.io.File(context.filesDir, PLAYING_NOW)
+
+    private fun keepPlayingNow() {
+        val f = videoFormat ?: return
+        val bootAt = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        val line = "${f.sampleMimeType} ${f.codecs ?: ""} ${f.width}x${f.height} ${f.frameRate.takeIf { it > 0 }?.let { "%.3f fps".format(java.util.Locale.ROOT, it) } ?: ""}" +
+            " on $decoder, tunnelled ${current.tunnelling && !tunnelStuck}, sound ${player.audioFormat?.sampleMimeType ?: "?"} on ${audioDecoder.ifEmpty { "passthrough" }}"
+        runCatching { playingNow().writeText("$bootAt\n${line.replace(Regex("\\s+"), " ").trim()}\n") }
+    }
+
+    private fun forgetPlayingNow() {
+        runCatching { playingNow().let { if (it.exists()) it.delete() } }
+    }
+
+    /** A video was still playing when Prism TV or the box last stopped: said once in the log, then forgotten. */
+    private fun sayLastStart() {
+        val kept = runCatching { playingNow().let { if (it.exists()) it.readLines() else null } }.getOrNull() ?: return
+        forgetPlayingNow()
+        val then = kept.getOrNull(0)?.toLongOrNull() ?: return
+        val bootAt = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        val restarted = kotlin.math.abs(bootAt - then) > 60_000L
+        Log.i("PrismTV", (if (restarted) "the box restarted while a video played: " else "Prism TV stopped while a video played: ") + kept.getOrNull(1).orEmpty())
     }
 
     private var player: ExoPlayer = make(current)
@@ -216,7 +267,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             .build()
         val renderers = Renderers(
             context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, now = { current }, converted = { converted = it },
-            soundTold = { soundConverted = it }, toneMapping = { toneMapped = it }, dolbyOnly = { dolbyOnly },
+            soundTold = { soundConverted = it }, toneMapping = { toneMapped = it }, dolbyOnly = { dolbyOnly }, notAsIs = soundStuck,
         )
             .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
@@ -289,6 +340,8 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         private val toneMapping: (Boolean) -> Unit,
         /** Profile 5 is being played again on the Dolby Vision decoders alone ([checkDolbyVision]). */
         private val dolbyOnly: () -> Boolean,
+        /** Sound formats whose sending as they are didn't start in this run ([soundStuck]): decoded by the box. */
+        private val notAsIs: Set<String> = emptySet(),
     ) : DefaultRenderersFactory(context) {
         /**
          * Media3's video renderer, as Prism TV's ([DoviVideoRenderer]): its own order of decoders for Dolby Vision, and
@@ -351,8 +404,8 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             val built = b.build()
             // Surround AAC for soundbars: plain surround sound made Dolby on its way out (ConvertSink)
             val sink = if (s.convert != AudioConvert.OFF && !s.downmix && Ac3Native.ready) ConvertSink(built, s.convert, soundTold) else built
-            val allowed = if (s.passthrough) s.surround.flatMap(::mimesOf).toSet() else emptySet()
-            return if (s.passthrough && s.surround.size == Surround.entries.size) sink else SomeAsIs(sink, allowed)
+            val allowed = if (s.passthrough) s.surround.flatMap(::mimesOf).toSet() - notAsIs else emptySet()
+            return if (s.passthrough && s.surround.size == Surround.entries.size && notAsIs.isEmpty()) sink else SomeAsIs(sink, allowed)
         }
 
         /** The sound formats (Media3's names) that one of Settings' switches stands for. */
@@ -571,6 +624,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
                 decoder = decoderName
                 tellDolbyVision()
                 checkDolbyVision()
+                keepPlayingNow()
             }
 
             override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
@@ -582,8 +636,14 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             }
         })
         p.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
-            override fun onPlaybackStateChanged(playbackState: Int) = tell()
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) keepPlayingNow()
+                tell()
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) forgetPlayingNow()
+                tell()
+            }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = awake()
             override fun onTracksChanged(tracks: Tracks) {
                 pickWanted(tracks)
@@ -619,11 +679,61 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private var shownFrames = -1
     private var shownAt = 0L
 
+    /** The position when [watchSound] last saw it move, and when (elapsed ms). */
+    private var heardPosition = -1L
+    private var heardAt = 0L
+
     private val tunnelWatch = object : Runnable {
         override fun run() {
+            watchSound()
             watchTunnel()
             copyHandler.postDelayed(this, TUNNEL_CHECK_MS)
         }
+    }
+
+    /** The sound now going out as it is (Dolby or DTS sent to the TV or amplifier), or null. */
+    private fun soundAsIs(p: ExoPlayer): String? {
+        val mime = p.audioFormat?.sampleMimeType ?: return null
+        return mime.takeIf { audioDecoder.isEmpty() && it in AS_IS_SOUND }
+    }
+
+    /**
+     * Once a second while a video is open: sound sent as it is whose clock hasn't moved for [SOUND_STUCK_MS] while the
+     * player is playing didn't start. Its format is decoded by the box for the rest of the run, and the video starts
+     * again from the same place, before the box's own sound output (which took the AM9 Pro down) gets to it.
+     */
+    private fun watchSound() {
+        val p = player
+        val s = p.playbackState
+        val now = android.os.SystemClock.elapsedRealtime()
+        val mime = soundAsIs(p)
+        val playing = p.playWhenReady && p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            (s == Player.STATE_READY || (s == Player.STATE_BUFFERING && !p.isLoading))
+        val at = p.currentPosition
+        if (mime == null || mime in soundStuck || !playing || at != heardPosition) {
+            heardPosition = at
+            heardAt = now
+            return
+        }
+        if (now - heardAt < SOUND_STUCK_MS) return
+        heardPosition = -1L
+        Log.i("PrismTV", "sound sent as it is did not start ($mime, still at ${at / 1000} s for ${(now - heardAt) / 1000} s): the box decodes it instead")
+        soundStuck = soundStuck + mime
+        playAgain()
+    }
+
+    /** The video made again from where it is (a player made with the sound formats of [soundStuck] decoded). */
+    private fun playAgain() {
+        val item = player.currentMediaItem ?: return
+        val at = player.currentPosition
+        madeWith = emptyList()
+        setup(current)
+        decoder = ""
+        audioDecoder = ""
+        shownFrames = -1
+        player.setMediaItem(item, at)
+        player.prepare()
+        player.playWhenReady = true
     }
 
     /**
@@ -650,6 +760,15 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         if (now - shownAt < TUNNEL_STUCK_MS || (s == Player.STATE_BUFFERING && p.isLoading)) return
         tunnelStuck = true
         shownFrames = -1
+        val mime = soundAsIs(p)
+        if (mime != null && mime !in soundStuck) {
+            // the same video without tunnelling but with its sound still sent as it is took the AM9 Pro down whole
+            // (23 Dec 2026): its sound is decoded by the box from here
+            Log.i("PrismTV", "tunnelled playback stuck (the picture stopped after $frames frames while playing): the video goes on without it, its sound ($mime) decoded by the box")
+            soundStuck = soundStuck + mime
+            playAgain()
+            return
+        }
         Log.i("PrismTV", "tunnelled playback stuck (the picture stopped after $frames frames while playing): the video goes on without it")
         val at = p.currentPosition
         tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(false))
@@ -995,6 +1114,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         player.prepare()
         player.playWhenReady = true
         shownFrames = -1
+        heardPosition = -1L
         copyHandler.removeCallbacks(tunnelWatch)
         copyHandler.postDelayed(tunnelWatch, TUNNEL_CHECK_MS)
     }
@@ -1011,6 +1131,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     override fun stop() {
         asleep = false
         copyHandler.removeCallbacks(tunnelWatch)
+        forgetPlayingNow()
         player.stop()
         player.clearMediaItems()
     }
@@ -1069,6 +1190,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
 
     override fun release() {
         copyHandler.removeCallbacks(tunnelWatch)
+        forgetPlayingNow()
         player.release()
         ass.release()
     }

@@ -31,8 +31,12 @@ class SourceFitTest {
         val heavy = source("Breaking.Bad.S01E07.2160p.WEB-DL.H264.mkv", 38.8, 0)
         val light = source("Breaking.Bad.S01E07.2160p.WEB-DL.H265.mkv", 8.0, 1)
         assertEquals(110.0, Sources.mbit(heavy, 47)!!, 1.0)
-        // unlimited: the bigger file first, as before
-        assertEquals(listOf(0, 1), Sources.arrange(listOf(heavy, light)).map { it.order })
+        assertEquals("AVC", heavy.codec)
+        // unlimited: 4K in HEVC before 4K in H.264, though the H.264 file is bigger
+        assertEquals(listOf(1, 0), Sources.arrange(listOf(heavy, light)).map { it.order })
+        // two H.264 files: the bigger first, as before
+        val avcSmall = source("Breaking.Bad.S01E07.2160p.WEB-DL.H264.mkv", 20.0, 2)
+        assertEquals(listOf(0, 2), Sources.arrange(listOf(avcSmall, heavy)).map { it.order })
         // 100 Mbit/s measured: 60 Mbit/s for a source, so the big one goes second and is tagged
         val marked = Sources.markHeavy(listOf(heavy, light), 47, SourceFit.limitMbit(SourceFit.MEASURED, "100"))
         val arranged = Sources.arrange(marked)
@@ -42,6 +46,8 @@ class SourceFitTest {
         // a fitting source that would have to download first still comes after one that plays now
         val notCached = light.copy(cached = false)
         assertEquals(listOf(0, 1), Sources.arrange(Sources.markHeavy(listOf(heavy, notCached), 47, 60.0)).map { it.order })
+        // two H.264 files, the bigger too big: the smaller first
+        assertEquals(listOf(2, 0), Sources.arrange(Sources.markHeavy(listOf(heavy, avcSmall), 47, 60.0)).map { it.order })
         // no limit, or no running time and no size: none marked
         assertTrue(Sources.markHeavy(listOf(heavy, light), 47, null).none { it.heavy })
         assertTrue(Sources.markHeavy(listOf(heavy.copy(bytes = 0)), 47, 60.0).none { it.heavy })

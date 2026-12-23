@@ -127,7 +127,10 @@ data class Source(
             val gb = bytes / GB_SHOWN.toDouble()
             // size counts in steps of a quarter (a clearly larger file wins), then exactly as the last word
             val step = if (gb >= 1) (ln(gb) / ln(1.25)).toInt().toDouble() else -1.0
-            return listOf(playable, RES_RANK[resolution] ?: 0.0, src, step, if (imax) 1.0 else 0.0, picture, ch, sound, Math.round(gb * 100) / 100.0)
+            // 4K in H.264 after 4K in HEVC or AV1 (23 Dec 2026): H.264 needs a much bigger file for the same picture,
+            // and the AM9 Pro stuck on one (109 Mbit/s, DTS-HD sound) and then restarted whole
+            val codecFits = if (resolution >= 2160 && codec == "AVC") 0.0 else 1.0
+            return listOf(playable, RES_RANK[resolution] ?: 0.0, codecFits, src, step, if (imax) 1.0 else 0.0, picture, ch, sound, Math.round(gb * 100) / 100.0)
         }
 
     companion object {
