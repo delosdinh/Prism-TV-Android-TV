@@ -53,6 +53,7 @@ fun StepsPage(kind: StepsKind, step: Int, home: Backdrop?) {
                 StepsKind.BACKDROP -> BackdropPreview()
                 StepsKind.MENUCOLOUR -> MenuPreview()
                 StepsKind.TEXTSIZE -> TextSizePreview(TextSize.entries[at.coerceIn(0, TextSize.entries.size - 1)])
+                StepsKind.HOMEVIEW -> HomeLayoutPreview(more = items[at].stored == com.prismtv.core.settings.AndroidCatalogue.HOME_MORE_ROWS)
             }
         }
         Spacer(Modifier.height(14.dp))

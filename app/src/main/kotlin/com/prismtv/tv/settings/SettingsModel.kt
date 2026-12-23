@@ -35,7 +35,8 @@ enum class StepsKind(val title: String, val blurb: String, val first: String, va
     MATCOLOUR("Material colour", "The colour of the bar, the buttons and the pills.", "System", "Clear"),
     BACKDROP("Settings background", "What Settings and the pages like it stand on.", "Plain", "See-through"),
     MENUCOLOUR("Menu colour", "The colour of the menu a long press opens.", "System", "Clear"),
-    TEXTSIZE("Text size", "Prism TV will adjust its text to the size you choose below.", "A", "A");
+    TEXTSIZE("Text size", "Prism TV will adjust its text to the size you choose below.", "A", "A"),
+    HOMEVIEW("Home layout", "Spotlight: one row at a time under the title. More rows: the title moves up and two or three rows show under it.", "Spotlight", "More rows");
 
     val items: List<StepItem>
         get() = when (this) {
@@ -45,6 +46,7 @@ enum class StepsKind(val title: String, val blurb: String, val first: String, va
             BACKDROP -> SettingsBackground.entries.map { StepItem(it.stored, it.title, it.note) }
             MENUCOLOUR -> MenuColour.STEPS.map { StepItem(it.stored, it.title, it.note) }
             TEXTSIZE -> TextSize.entries.map { StepItem(it.stored, it.title, "") }
+            HOMEVIEW -> AndroidCatalogue.HOME_LAYOUT_ROW.choices.map { StepItem(it.value, it.name, "") }
         }
 
     companion object {
@@ -56,6 +58,7 @@ enum class StepsKind(val title: String, val blurb: String, val first: String, va
             "backdrop_page" -> BACKDROP
             "menucolour_page" -> MENUCOLOUR
             "textsize" -> TEXTSIZE
+            "home_view_page" -> HOMEVIEW
             else -> null
         }
     }
@@ -254,7 +257,9 @@ class SettingsModel(
     private fun activate(row: Row) {
         when (row) {
             is Row.Toggle -> store.set(row.id, value(row.id) != "true")
-            is Row.Pick -> push(Page.Choices(row.id, row.label, row.choices), row.choices.indexOfFirst { it.value == value(row.id) }.coerceAtLeast(0))
+            // Home layout: a page with a preview, as Appearance's (his ask, 23 Dec 2026)
+            is Row.Pick -> if (row.id == AndroidCatalogue.HOME_LAYOUT) openSteps(StepsKind.HOMEVIEW)
+            else push(Page.Choices(row.id, row.label, row.choices), row.choices.indexOfFirst { it.value == value(row.id) }.coerceAtLeast(0))
             is Row.Number -> show("Left and Right move the slider.")
             // the keyboard (Android's own where the box has one, so a phone or the remote's voice can type); a
             // secret is never shown again, and an empty answer for it keeps what was there
@@ -289,6 +294,7 @@ class SettingsModel(
             StepsKind.BACKDROP -> value(SettingsBackground.ID)
             StepsKind.MENUCOLOUR -> MenuColour.stepFor(MenuColour.of(value(MenuColour.ID)), MaterialColour.of(value(MaterialColour.ID))).stored
             StepsKind.TEXTSIZE -> value(TextSize.ID)
+            StepsKind.HOMEVIEW -> value(AndroidCatalogue.HOME_LAYOUT)
         }
         stepAt = kind.items.indexOfFirst { it.stored == stored }.coerceAtLeast(0)
     }
@@ -301,6 +307,7 @@ class SettingsModel(
             StepsKind.BACKDROP -> store.setSettingsBackground(item.stored)
             StepsKind.MENUCOLOUR -> store[MenuColour.ID] = item.stored
             StepsKind.TEXTSIZE -> store[TextSize.ID] = item.stored
+            StepsKind.HOMEVIEW -> store[AndroidCatalogue.HOME_LAYOUT] = item.stored
         }
     }
 

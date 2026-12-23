@@ -103,10 +103,13 @@ for look in light:light middle:balanced dark:dark; do
   shot "settings-sections-$name"
   again --es prism.action settings --es prism.tab Appearance --es prism.keys down
   shot "settings-rows-$name"
-  for kind in colour material matcolour backdrop menucolour textsize; do
+  for kind in colour material matcolour backdrop menucolour textsize homeview; do
     again --es prism.action settings --es prism.tab Appearance --es prism.steps "$kind"
     shot "steps-$kind-$name"
   done
+  # Home layout's page on More rows (Right moves the knob; the next step starts afresh)
+  again --es prism.action settings --es prism.tab Appearance --es prism.steps homeview --es prism.keys right
+  shot "steps-homeview-more-$name"
   fresh --es prism.set.appearance "$val" --es prism.set.settings_bg medium --es prism.action settings --es prism.tab Appearance
   shot "settings-blurred-$name"
   again --es prism.action settings --es prism.tab System
