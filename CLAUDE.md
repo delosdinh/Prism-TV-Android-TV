@@ -42,7 +42,9 @@ what could not be checked. Plain words, sentence case, British spelling.
 
 ## Licences
 Media3 (Apache 2.0), libdovi (MIT), libass (ISC) are fine; FFmpeg / libmpv in LGPL builds only. GPL players and
-tools: ideas only, never their code.
+tools (Nuvio, Kodi): what their playback code shows may be used freely (settings, sizes, thresholds, the order of
+steps, which Android and Media3 calls they make, workarounds; a standard API call may come out the same), his word of
+24 Dec 2026; never lift their own distinctive code (whole classes or files): if a fix needs that, ask him first.
 
 ## His boxes
 NVIDIA Shield (Android 11) and the Ugoos AM9 Pro's Android side. Install, reboot or send keys only with his OK
