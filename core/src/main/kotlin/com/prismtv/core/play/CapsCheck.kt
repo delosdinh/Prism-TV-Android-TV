@@ -132,6 +132,12 @@ object CapsCheck {
                     "switch, a soundbar or an amplifier in between, or the TV’s HDMI input setting (often called Enhanced or Deep Colour), " +
                     "can hide it. If the TV does take it, set The TV takes Dolby Vision to Yes (Settings › Playback)."
             }
+            if (caps.amlogic && caps.dvProfiles.isNotEmpty() && caps.tvDolby == true) {
+                // the AM9 Pro, 24 Dec 2026: Android said the TV takes Dolby Vision and Prism TV used the Dolby Vision
+                // decoder, but the box's own Dolby Vision mode had neither choice ticked, so the TV got HDR10
+                lines += "On this Amlogic box, Dolby Vision also needs the box’s own Dolby Vision output: if Dolby Vision films " +
+                    "show as HDR10 on the TV, pick Standard under Dolby Vision mode in the box’s Display settings."
+            }
         }
 
         lines += ""

@@ -46,6 +46,16 @@ class CapsCheckTest {
     }
 
     @Test
+    fun anAmlogicBoxIsToldToCheckItsOwnDolbyVisionOutput() {
+        // the AM9 Pro, 24 Dec 2026: the TV said Dolby Vision, the box's own Dolby Vision mode was unset, the TV got HDR10
+        val am9 = shield.copy(amlogic = true, dvProfiles = setOf(5, 8))
+        val tip = "pick Standard under Dolby Vision mode"
+        assertTrue(CapsCheck.report(am9, values(), null, null).lines.any { tip in it })
+        assertFalse(CapsCheck.report(shield, values(), null, null).lines.any { tip in it })
+        assertFalse(CapsCheck.report(am9.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10)), values(), null, null).lines.any { tip in it })
+    }
+
+    @Test
     fun aTvThatHidesDolbyVisionIsExplainedAndHdrSettingsFollowWhatItTakes() {
         // the AM9 Pro on 23 Dec: Dolby Vision decoder, but the TV (through his HDMI switch) said HDR10 and HLG only
         val am9 = shield.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG), dvProfiles = setOf(5, 8))
