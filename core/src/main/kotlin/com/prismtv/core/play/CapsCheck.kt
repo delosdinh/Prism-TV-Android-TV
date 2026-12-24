@@ -143,7 +143,7 @@ object CapsCheck {
                 // the AM9 Pro, 24 Dec 2026: with both switching a film ended up at the wrong rate, and after Prism TV's own
                 // switch Dolby Vision went out in the wrong colour format (a black picture)
                 lines += "This box switches the TV’s frame rate itself (Automatic frame rate in its Display settings), so Prism TV " +
-                    "leaves that to the box. Keep Prism TV switched on in the box’s Automatic frame rate list of apps."
+                    "gives it a moment first and switches only if the box hasn’t (Dolby Vision films are left to the box)."
             }
         }
 

@@ -97,6 +97,11 @@ class PlayerModel(
     private val screenWould: (Engine.Shape) -> Boolean = { false },
     /** Waits, at most the ms given, until the TV is on the mode [screen] asked for; true when it is (false: no word). */
     private val screenShown: suspend (Long) -> Boolean = { false },
+    /**
+     * The box switches the TV's mode itself (Amlogic's Automatic frame rate): it is given [BOX_FIRST_MS] first, and
+     * [screen] asks only if the TV is still on another mode.
+     */
+    private val boxSwitches: () -> Boolean = { false },
     /** The Streams button: the source list, on the source playing (its place is kept first). */
     private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
     /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
@@ -410,7 +415,18 @@ class PlayerModel(
                 didNotPlay(why)
             }
             override fun videoShape(shape: Engine.Shape) {
-                if (screenWould(shape)) settle(e, shape)
+                if (!boxSwitches()) {
+                    if (screenWould(shape)) settle(e, shape)
+                    return
+                }
+                // the box's own switching, given a moment first: on the AM9 Pro (24 Dec 2026) it switched for a film
+                // once and then not again (never while Dolby or DTS went out as it is), so a film stayed at 60 Hz
+                val was = item
+                worker.launch {
+                    pause(BOX_FIRST_MS)
+                    if (item !== was || item == null) return@launch
+                    if (screenWould(shape)) settle(e, shape)
+                }
             }
         }
         val p = item
@@ -1337,6 +1353,9 @@ class PlayerModel(
 
         /** The decoders and the sound output let go of ([Engine.sleep]) before the TV is asked for its new mode. */
         const val LET_GO_MS = 300L
+
+        /** Where the box switches the TV itself: how long it is given before Prism TV asks (it took 0.2 s when it did). */
+        const val BOX_FIRST_MS = 2_000L
         const val SEEK_MS = 10_000L
         const val CONTROLS_MS = 4_000L
 

@@ -2670,10 +2670,11 @@ class AppGraph(
             PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps.withTvDolby(store[com.prismtv.core.play.TvDolby.ID]), p.title.language, live = p.live)
         },
         screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
-        // a box that switches the TV itself (Amlogic's Automatic frame rate) is left to it: two switchers fought on the
-        // AM9 Pro (24 Dec 2026), and its own switch keeps Dolby Vision's colour right where Prism TV's didn't
-        screenWould = { shape -> sampleEngine == null && !platform.caps.boxSwitches && platform.screenWould(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
+        screenWould = { shape -> sampleEngine == null && platform.screenWould(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         screenShown = { ms -> platform.screenShown(ms) },
+        // a box that switches the TV itself (Amlogic's Automatic frame rate) gets a moment first: two switchers fought
+        // on the AM9 Pro (24 Dec 2026), but its own switching didn't always come (Dolby Vision is left to it always)
+        boxSwitches = { platform.caps.boxSwitches },
         streams = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
             sources.reopenAt(s)

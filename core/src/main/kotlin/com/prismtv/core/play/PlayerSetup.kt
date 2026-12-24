@@ -46,8 +46,8 @@ data class BoxCaps(
      * The box switches the TV's frame rate itself (Amlogic's Automatic frame rate in its Display settings, read from
      * persist.sys.afr_enable; the AM9 Pro: 2 while on). Two switchers can fight: on 24 Dec 2026 the AM9 Pro put a
      * 23.976 fps film on at 60 Hz with both on, and after Prism TV's own switch it sent Dolby Vision in the wrong colour
-     * format (black). Prism TV then leaves the TV's mode to the box. Whether the box's list of apps takes in Prism TV
-     * can't be read.
+     * format (black). Prism TV then gives the box a moment first (Dolby Vision always left to it). Whether the box's
+     * list of apps takes in Prism TV can't be read.
      */
     val boxSwitches: Boolean = false,
 ) {

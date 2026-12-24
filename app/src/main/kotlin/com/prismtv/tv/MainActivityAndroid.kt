@@ -623,7 +623,9 @@ class MainActivity : ComponentActivity() {
         override fun screenWould(shape: Engine.Shape, rate: RateMatch, size: Boolean): Boolean {
             if (rate == RateMatch.OFF && !size) return false
             val d = runCatching { display }.getOrNull() ?: return false
-            return runCatching { BoxCapsReader.modeFor(d, shape, rate != RateMatch.OFF, size) != null }.getOrDefault(false)
+            val would = runCatching { BoxCapsReader.modeFor(d, shape, rate != RateMatch.OFF, size) != null }.getOrDefault(false)
+            if (!would) com.prismtv.player.PlaybackTrail.note("TV mode: nothing to ask for ${shape.fps ?: "an unknown"} fps (on ${d.mode.physicalWidth}x${d.mode.physicalHeight} ${d.mode.refreshRate} Hz)")
+            return would
         }
 
         /**

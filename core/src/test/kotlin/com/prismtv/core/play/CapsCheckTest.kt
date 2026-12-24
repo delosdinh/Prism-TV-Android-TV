@@ -59,7 +59,7 @@ class CapsCheckTest {
     fun aBoxThatSwitchesTheTvItselfIsLeftToIt() {
         // the AM9 Pro, 24 Dec 2026: the box's own Automatic frame rate and Match frame rate both on, a 24 fps film at 60 Hz
         val am9 = shield.copy(amlogic = true, boxSwitches = true)
-        val tip = "so Prism TV leaves that to the box"
+        val tip = "gives it a moment first"
         assertTrue(CapsCheck.report(am9, values(), null, null).lines.any { tip in it })
         assertFalse(CapsCheck.report(shield, values(), null, null).lines.any { tip in it })
         // and Match frame rate isn't suggested back on where the box switches
