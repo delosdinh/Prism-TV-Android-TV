@@ -17,8 +17,11 @@ object RangeRequest {
     const val CONNECT_MS = 15_000
     const val READ_MS = 30_000
 
-    /** The first bytes of a file ([bytes] of it at most) and the address its link led to after any redirects. */
-    class Head(val bytes: ByteArray, val length: Int, val landed: String)
+    /**
+     * The first bytes of a file ([bytes] of it at most), the address its link led to after any redirects, and the
+     * file's whole size ([total], from the answer's Content-Range; -1 when it didn't say).
+     */
+    class Head(val bytes: ByteArray, val length: Int, val landed: String, val total: Long = -1)
 
     /**
      * Up to [size] bytes from the start of [url] (a range request: a server that answers with anything else gives
@@ -26,7 +29,8 @@ object RangeRequest {
      */
     fun head(url: String, headers: Map<String, String>, size: Int, agent: String, connectMs: Int, readMs: Int): Head {
         var landed = url
-        val stream = open(url, headers, 0, size - 1L, agent, connectMs, readMs) { landed = it }
+        var total = -1L
+        val stream = open(url, headers, 0, size - 1L, agent, connectMs, readMs, landed = { landed = it }, sized = { total = it })
         stream.use { s ->
             val out = ByteArray(size)
             var n = 0
@@ -35,13 +39,13 @@ object RangeRequest {
                 if (got < 0) break
                 n += got
             }
-            return Head(out, n, landed)
+            return Head(out, n, landed, total)
         }
     }
 
     fun open(
         url: String, headers: Map<String, String>, from: Long, to: Long, agent: String,
-        connectMs: Int = CONNECT_MS, readMs: Int = READ_MS, landed: (String) -> Unit = {},
+        connectMs: Int = CONNECT_MS, readMs: Int = READ_MS, landed: (String) -> Unit = {}, sized: (Long) -> Unit = {},
     ): InputStream {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = connectMs
@@ -65,6 +69,7 @@ object RangeRequest {
             throw IOException(if (code == HttpURLConnection.HTTP_PARTIAL) "the server sent another range" else "the server answered $code to a range")
         }
         landed(c.url.toString())
+        Regex("""/(\d+)\s*$""").find(range)?.groupValues?.get(1)?.toLongOrNull()?.let(sized)
         val length = to - from + 1
         return object : FilterInputStream(c.inputStream) {
             private var got = 0L

@@ -44,6 +44,7 @@ class RangeRequestHeadTest {
             assertEquals(65_536, h.length)
             assertArrayEquals(file.copyOfRange(0, 65_536), h.bytes.copyOfRange(0, h.length))
             assertTrue(h.landed, h.landed.endsWith("/film.mkv?k=1"))
+            assertEquals(file.size.toLong(), h.total)
         } finally {
             server.stop(0)
         }

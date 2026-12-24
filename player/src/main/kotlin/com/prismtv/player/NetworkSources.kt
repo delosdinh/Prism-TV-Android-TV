@@ -16,6 +16,7 @@ import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import com.prismtv.core.net.KeptBytes
 import com.prismtv.core.net.ParallelReader
 import com.prismtv.core.net.RangeRequest
 import com.prismtv.core.play.DiskCache
@@ -63,8 +64,51 @@ internal class ParallelDataSource(
     private var readBytes = 0L
     private var firstByteMs = -1L
 
+    /** A small read (Matroska's index, a subtitle), timed for the playback record too: what it read. */
+    private var shortRead = false
+    private var shortBytes = 0L
+
+    /** The open's own request, and how many of its bytes have been handed over (from memory or from the server). */
+    private var spec: DataSpec? = null
+    private var served = 0L
+
+    /** A part of the film read before the player opened it ([kept]), handed over from [partAt] before the server is asked. */
+    private var part: KeptBytes.Part? = null
+    private var partAt = 0
+
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
+        spec = dataSpec
+        served = 0
+        val asked = dataSpec.uri.toString()
+        // the film's header and index read before the player (probe): from memory, not another wait for the server
+        val held = try {
+            kept.find(asked, dataSpec.position, INDEX_WAIT_MS)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw java.io.InterruptedIOException("the read was given up")
+        }
+        val bounded = dataSpec.length != C.LENGTH_UNSET.toLong()
+        if (held != null && (!bounded || dataSpec.position + dataSpec.length <= held.total)) {
+            part = held
+            partAt = (dataSpec.position - held.from).toInt()
+            uri = pins[asked]?.let(Uri::parse) ?: dataSpec.uri
+            headers = emptyMap()
+            host = dataSpec.uri.host.orEmpty()
+            timed = false
+            PlaybackTrail.note("video read at ${dataSpec.position / MB} MB: from the ${held.length / 1024} KB read before the player")
+            opened = true
+            transferStarted(dataSpec)
+            return if (bounded) dataSpec.length else held.total - dataSpec.position
+        }
+        val length = openServer(dataSpec)
+        opened = true
+        transferStarted(dataSpec)
+        return length
+    }
+
+    /** Asks the server for [dataSpec] (straight to where the link led once known), over [connections] where it pays. */
+    private fun openServer(dataSpec: DataSpec): Long {
         val started = android.os.SystemClock.elapsedRealtime()
         readBytes = 0
         firstByteMs = -1
@@ -88,6 +132,7 @@ internal class ParallelDataSource(
                 up.open(dataSpec)
             }
         }
+        val answered = android.os.SystemClock.elapsedRealtime() - started
         uri = up.uri ?: dataSpec.uri
         // where the link led (the add-on's and the debrid service's redirects): the next opens of this video (Media3
         // opens a Matroska file 3 or 4 times as it starts, for its index at the end) go straight there, as Nuvio's do
@@ -96,6 +141,16 @@ internal class ParallelDataSource(
         headers = up.responseHeaders
         host = dataSpec.uri.host.orEmpty()
         val n = connections()
+        // a film's own read (not a small piece such as a subtitle or Matroska's index)
+        val film = length == C.LENGTH_UNSET.toLong() || length >= ParallelReader.WORTH
+        // a server slow to answer each request (0.6 to 1.3 s on the AM9 Pro, 25 Dec 2026): every further connection's
+        // chunk waits as long again, and two connections loaded slower than one (18 s to play against 12.7 s)
+        val direct = pin != null || landed == asked
+        if (film && n > 1 && direct && answered > SLOW_ANSWER_MS && host.isNotEmpty() && host !in single) {
+            single += host
+            slow += host
+            PlaybackTrail.note("the server took $answered ms to answer: one connection for it from now on (each further one would wait as long)")
+        }
         if (n > 1 && length != C.LENGTH_UNSET.toLong() && length >= ParallelReader.WORTH && host !in single && takesRanges(up)) {
             val at = dataSpec.position
             val where = uri ?: dataSpec.uri
@@ -106,23 +161,26 @@ internal class ParallelDataSource(
             }
             first = null
         }
-        // a film's own read (not a small piece such as a subtitle) says how it is loading, for Stream info
-        timed = length == C.LENGTH_UNSET.toLong() || length >= ParallelReader.WORTH
+        timed = film
         // a film's first bytes: its frame rate from its own header, as they go by (Matroska's: MatroskaRate)
-        head = if (timed && dataSpec.position == 0L && headRates[asked] == null) ByteArray(HEAD) else null
+        head = if (film && dataSpec.position == 0L && headRates[asked] == null) ByteArray(HEAD) else null
         headLength = 0
         headKey = asked
-        if (timed) {
+        openedAt = android.os.SystemClock.elapsedRealtime()
+        // only a film whose header was read before it played (not live TV's or a trailer's many small pieces)
+        shortRead = !film && kept.knows(asked)
+        if (film) {
             lastWay = if (reader != null) n else 1
-            openedAt = android.os.SystemClock.elapsedRealtime()
+            lastSlow = host in slow
             // where in the file and how long the server took to answer (no address: it can hold a key)
             PlaybackTrail.note(
-                "video read opened at ${dataSpec.position / MB} MB: answered in ${openedAt - started} ms" +
+                "video read opened at ${dataSpec.position / MB} MB: answered in $answered ms" +
                     (if (pin != null) ", straight to where the link led" else "") + ", ${if (reader != null) "$n connections" else "one connection"}",
             )
+        } else if (shortRead) {
+            // Matroska's index, a subtitle: when and how long, to see where a start's time goes
+            PlaybackTrail.note("short read opened at ${dataSpec.position / MB} MB: answered in $answered ms")
         }
-        opened = true
-        transferStarted(dataSpec)
         return length
     }
 
@@ -134,6 +192,23 @@ internal class ParallelDataSource(
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
+        part?.let { p ->
+            val s = spec ?: throw IOException("not open")
+            val bounded = s.length != C.LENGTH_UNSET.toLong()
+            val left = minOf((p.length - partAt).toLong(), if (bounded) s.length - served else Long.MAX_VALUE)
+            if (left > 0) {
+                val n = minOf(length.toLong(), left).toInt()
+                System.arraycopy(p.bytes, partAt, buffer, offset, n)
+                partAt += n
+                served += n
+                bytesTransferred(n)
+                return n
+            }
+            // the kept bytes are used up: the rest from the server, from where they end
+            part = null
+            if ((bounded && served >= s.length) || s.position + served >= p.total) return C.RESULT_END_OF_INPUT
+            openServer(s.subrange(served))
+        }
         val r = reader
         val n = if (r != null) {
             try {
@@ -150,6 +225,8 @@ internal class ParallelDataSource(
             first?.read(buffer, offset, length) ?: throw IOException("not open")
         }
         if (n < 0 || n == C.RESULT_END_OF_INPUT) return C.RESULT_END_OF_INPUT
+        served += n
+        if (shortRead) shortBytes += n
         if (timed) {
             if (firstByteMs < 0) firstByteMs = android.os.SystemClock.elapsedRealtime() - openedAt
             readBytes += n
@@ -207,11 +284,18 @@ internal class ParallelDataSource(
             head?.let { if (headLength > 0) readHead(it) }
             head = null
             sayClosed()
+            if (shortRead) {
+                shortRead = false
+                PlaybackTrail.note("short read closed after ${shortBytes / 1024} KB in ${android.os.SystemClock.elapsedRealtime() - openedAt} ms")
+            }
+            shortBytes = 0
             reader?.close()
             first?.close()
         } finally {
             reader = null
             first = null
+            part = null
+            spec = null
             if (opened) {
                 opened = false
                 transferEnded()
@@ -237,6 +321,21 @@ internal class ParallelDataSource(
     companion object {
         /** Servers that turned the extra connections away: one connection for them (this run of Prism TV). */
         private val single: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** Of those, the ones put on one connection for answering slowly ([SLOW_ANSWER_MS]). */
+        private val slow: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** Longer than this to answer a request (straight to where the link led): one connection reads faster. */
+        private const val SLOW_ANSWER_MS = 500L
+
+        /** Films' headers and indexes read before the player opens them ([probe]), by link (never logged). */
+        private val kept = KeptBytes()
+
+        /** How long the player's open waits for a film's index still being read ahead, before asking the server itself. */
+        private const val INDEX_WAIT_MS = 10_000L
+
+        /** The wait for the index's bytes once its read is answered. */
+        private const val INDEX_READ_MS = 6_000
 
         /**
          * Where a video's link led after its redirects, by the link (this run of Prism TV; never logged: both can hold
@@ -281,6 +380,15 @@ internal class ParallelDataSource(
          * say (not Matroska, no frame length) or the server doesn't answer a range in time.
          */
         fun probe(link: String, headers: Map<String, String>, agent: String): com.prismtv.core.play.MatroskaRate.Read.Rate? {
+            // the same film again (played again, or made again): its header is still kept
+            kept.find(link, 0)?.let { k ->
+                val again = com.prismtv.core.play.MatroskaRate.read(k.bytes, k.length) as? com.prismtv.core.play.MatroskaRate.Read.Rate
+                if (again != null) {
+                    headRates[link] = again.fps
+                    readIndexAhead(link, k.bytes, k.length, k.total, headers, agent)
+                    return again
+                }
+            }
             val pin = pins[link]
             val head = try {
                 com.prismtv.core.net.RangeRequest.head(pin ?: link, headers, PROBE, agent, PROBE_CONNECT_MS, PROBE_READ_MS)
@@ -290,9 +398,38 @@ internal class ParallelDataSource(
             }
             val landed = head.landed
             if (pin == null && landed != link && landed.startsWith("http")) pinFor(link, landed)
+            // the player's own opens of the film's start are answered from these bytes
+            if (head.total > 0 && head.length > 0) kept.keep(link, KeptBytes.Part(0, head.bytes, head.length, head.total))
             val rate = com.prismtv.core.play.MatroskaRate.read(head.bytes, head.length) as? com.prismtv.core.play.MatroskaRate.Read.Rate
             if (rate != null) headRates[link] = rate.fps
+            readIndexAhead(link, head.bytes, head.length, head.total, headers, agent)
             return rate
+        }
+
+        /**
+         * Reads the film's index (Matroska's Cues, where its seek head in [bytes] says) on a thread of its own, while
+         * the TV takes the film's mode; the player's open there waits for it ([INDEX_WAIT_MS]) and is answered from
+         * memory. Nothing when the index is in the header already, isn't known, or is being read.
+         */
+        private fun readIndexAhead(link: String, bytes: ByteArray, length: Int, total: Long, headers: Map<String, String>, agent: String) {
+            if (total <= 0) return
+            val at = com.prismtv.core.play.MatroskaRate.cuesAt(bytes, length)
+            if (at < length || at >= total) return
+            if (!kept.coming(link, at)) return
+            val where = pins[link] ?: link
+            Thread({
+                val started = android.os.SystemClock.elapsedRealtime()
+                try {
+                    val part = com.prismtv.core.play.MatroskaIndex.read(where, headers, at, total, agent, PROBE_CONNECT_MS, INDEX_READ_MS)
+                    if (part != null) kept.keep(link, part)
+                    val took = android.os.SystemClock.elapsedRealtime() - started
+                    PlaybackTrail.note(if (part != null) "film's index read before the player: ${part.length / 1024} KB in $took ms" else "film's index not read ahead (after $took ms)")
+                } catch (e: Exception) {
+                    PlaybackTrail.note("film's index not read ahead: ${e.javaClass.simpleName} after ${android.os.SystemClock.elapsedRealtime() - started} ms")
+                } finally {
+                    kept.came(link, at)
+                }
+            }, "PrismTV index read").apply { isDaemon = true }.start()
         }
 
         private fun pinFor(link: String, landed: String) {
@@ -301,6 +438,9 @@ internal class ParallelDataSource(
 
         /** Connections the last film read opened with (Stream info's Loading line); 0 before any. */
         @Volatile var lastWay = 0
+
+        /** The last film read was on one connection because its server answers slowly ([slow]). */
+        @Volatile var lastSlow = false
     }
 }
 

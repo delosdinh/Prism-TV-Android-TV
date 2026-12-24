@@ -21,6 +21,13 @@ object MatroskaRate {
     private const val PIXEL_WIDTH = 0xB0L
     private const val PIXEL_HEIGHT = 0xBAL
     private const val VIDEO = 1L
+    private const val SEEK_HEAD = 0x114D9B74L
+    private const val SEEK = 0x4DBBL
+    private const val SEEK_ID = 0x53ABL
+    private const val SEEK_POSITION = 0x53ACL
+
+    /** Matroska's index (Cues): where each part of the film starts. */
+    const val CUES = 0x1C53BB6BL
 
     /** The file starts as a Matroska (or WebM) file does. */
     fun isMatroska(head: ByteArray, length: Int = head.size): Boolean =
@@ -53,6 +60,71 @@ object MatroskaRate {
             }
         }
         return Read.None
+    }
+
+    /**
+     * Where in the file the index ([CUES]) starts, from the seek head in [head] (the file's first [length] bytes); -1
+     * when the head doesn't say. Media3 goes there before the first frame (the index lies at the end of most films), so
+     * it can be read while the TV takes the film's mode.
+     */
+    fun cuesAt(head: ByteArray, length: Int = head.size): Long {
+        if (!isMatroska(head, length)) return -1
+        val p = Parser(head, length)
+        val ebml = p.element() ?: return -1
+        if (ebml.id != EBML || ebml.size < 0) return -1
+        p.at = ebml.body + ebml.size
+        val segment = p.element() ?: return -1
+        if (segment.id != SEGMENT) return -1
+        // a seek head's positions count from the start of the segment's body
+        val base = segment.body
+        val segmentEnd = if (segment.size < 0) Long.MAX_VALUE else segment.body + segment.size
+        while (p.at < segmentEnd) {
+            val e = p.element() ?: return -1
+            if (e.size < 0) return -1
+            when (e.id) {
+                SEEK_HEAD -> seekTo(p, e.body, e.body + e.size, CUES)?.let { return base + it }
+                CLUSTER -> return -1
+            }
+            p.at = e.body + e.size
+        }
+        return -1
+    }
+
+    /** The position a seek head (its body from [from] to [to]) gives for [target], or null. */
+    private fun seekTo(p: Parser, from: Long, to: Long, target: Long): Long? {
+        p.at = from
+        while (p.at < to) {
+            val seek = p.element() ?: return null
+            if (seek.size < 0) return null
+            if (seek.id == SEEK) {
+                var id = 0L
+                var position = -1L
+                p.at = seek.body
+                while (p.at < seek.body + seek.size) {
+                    val e = p.element() ?: return null
+                    if (e.size < 0 || e.body + e.size > p.length) return null
+                    when (e.id) {
+                        SEEK_ID -> id = p.uint(e.body, e.size)
+                        SEEK_POSITION -> position = p.uint(e.body, e.size)
+                    }
+                    p.at = e.body + e.size
+                }
+                if (id == target && position >= 0) return position
+            }
+            p.at = seek.body + seek.size
+        }
+        return null
+    }
+
+    /**
+     * The whole length (its id, size and body) of the element that starts [bytes] when it is [id]; -1 when it is
+     * another element, its size is unknown, or the first [length] bytes don't hold its id and size.
+     */
+    fun wholeLength(bytes: ByteArray, length: Int, id: Long): Long {
+        val p = Parser(bytes, length)
+        val e = p.element() ?: return -1
+        if (e.id != id || e.size < 0) return -1
+        return e.body + e.size
     }
 
     private fun tracks(p: Parser, from: Long, to: Long): Read {

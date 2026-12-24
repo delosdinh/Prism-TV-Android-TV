@@ -68,4 +68,39 @@ class MatroskaRateTest {
         assertEquals(MatroskaRate.Read.None, MatroskaRate.read(film(33_000_000)))
         assertEquals(MatroskaRate.Read.None, MatroskaRate.read("ftypisom and more".toByteArray()))
     }
+
+    /** A film whose seek head says where its info and its index (Cues) lie, [cues] counted from the segment's body. */
+    private fun seekingFilm(cues: Long?): Pair<ByteArray, Int> {
+        val info = el(0x4DBB, el(0x53AB, id(0x1549A966)) + uint(0x53AC, 300))
+        val index = cues?.let { el(0x4DBB, el(0x53AB, id(0x1C53BB6B)) + uint(0x53AC, it)) } ?: ByteArray(0)
+        val seekHead = el(0x114D9B74, info + index)
+        val tracks = el(0x1654AE6B, el(0xAE, uint(0xD7, 1) + uint(0x83, 1) + uint(0x23E383, 41_708_333)))
+        val ebml = el(0x1A45DFA3, uint(0x4286, 1) + el(0x4282, "matroska".toByteArray()))
+        val segmentBody = ebml.size + 4 + 8
+        val out = ByteArrayOutputStream()
+        out.write(ebml)
+        out.write(el(0x18538067, seekHead + tracks + el(0x1F43B675, ByteArray(100)), unknown = true))
+        return out.toByteArray() to segmentBody
+    }
+
+    @Test
+    fun theSeekHeadSaysWhereTheIndexIs() {
+        val (f, body) = seekingFilm(3_000_000_000)
+        assertEquals(body + 3_000_000_000L, MatroskaRate.cuesAt(f))
+        // the frame rate still comes from the tracks after the seek head
+        assertEquals(MatroskaRate.Read.Rate(23.976f), MatroskaRate.read(f))
+        // no index in the seek head, a head cut short, or not Matroska: not known
+        assertEquals(-1L, MatroskaRate.cuesAt(seekingFilm(null).first))
+        assertEquals(-1L, MatroskaRate.cuesAt(f, 40))
+        assertEquals(-1L, MatroskaRate.cuesAt("ftypisom and more".toByteArray()))
+    }
+
+    @Test
+    fun theIndexsWholeLengthFromItsStart() {
+        val cues = el(0x1C53BB6B, ByteArray(5000))
+        assertEquals(cues.size.toLong(), MatroskaRate.wholeLength(cues, 12, MatroskaRate.CUES))
+        // another element, or too few bytes for its size
+        assertEquals(-1L, MatroskaRate.wholeLength(el(0x1F43B675, ByteArray(10)), 12, MatroskaRate.CUES))
+        assertEquals(-1L, MatroskaRate.wholeLength(cues, 6, MatroskaRate.CUES))
+    }
 }

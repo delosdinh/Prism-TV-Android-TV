@@ -1568,7 +1568,7 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
             val ways = ParallelDataSource.lastWay
             if (ways > 0) {
                 out += "Loading" to listOfNotNull(
-                    if (ways > 1) "$ways connections" else "One connection",
+                    if (ways > 1) "$ways connections" else if (ParallelDataSource.lastSlow) "One connection (the server is slow to answer)" else "One connection",
                     if (cached != null && current.network.cacheNow) "kept in the disk cache" else null,
                 ).joinToString(" · ")
             }
