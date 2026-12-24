@@ -153,6 +153,26 @@ class SourcesPlayerTest {
     }
 
     @Test
+    fun theRemotesMediaKeysSkipAndStopInAFilm() {
+        // nothing playing: Stop is not Prism TV's (it used to be Back, which on Home opened the Control Centre)
+        assertFalse(graph.onMediaKey(MediaKey.STOP))
+        assertFalse(graph.onMediaKey(MediaKey.FORWARD))
+        graph.openSampleSources()
+        keys(Nav.DOWN, Nav.OK)
+        assertEquals(Screen.PLAYER, graph.screen)
+        engine.positionMs = 1_200_000
+        assertTrue(graph.onMediaKey(MediaKey.FORWARD))
+        assertEquals(1_210_000L, engine.positionMs)
+        assertTrue(graph.onMediaKey(MediaKey.REWIND))
+        assertTrue(graph.onMediaKey(MediaKey.REWIND))
+        assertEquals(1_190_000L, engine.positionMs)
+        // Stop stops the film and goes back to the list
+        assertTrue(graph.onMediaKey(MediaKey.STOP))
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertNull(graph.player.item)
+    }
+
+    @Test
     fun aSourceThatDoesNotPlayGoesBackToTheListOnTheNextOne() {
         graph.openSampleSources()
         engine.refuse = true
