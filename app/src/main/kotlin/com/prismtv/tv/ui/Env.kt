@@ -30,9 +30,10 @@ class Env(
      */
     val videoCopy: suspend (Int) -> VideoCopy? = { null },
     /**
-     * One [videoCopy] each time a panel opens instead of ten a second: on Amlogic boxes each copy has the box convert a
-     * whole decoded 4K picture for the graphics chip (its kernel's video memory), work no other player does, and the
-     * AM9 Pro restarted three times with it running (24 Dec 2026, not proven the cause).
+     * One [videoCopy] while the film is paused instead of ten a second, and the panels filled flat while it moves: on
+     * Amlogic boxes each copy has the box convert a whole decoded 4K picture for the graphics chip (its kernel's video
+     * memory), work no other player does. On the AM9 Pro the picture stuttered while the copies ran (Trung, 24 Dec
+     * 2026), and the box restarted three times with them running (not proven the cause).
      */
     val videoCopyOnce: Boolean = false,
     /** The same film's surface behind the pages while browsing, grown to fill the screen; nothing in tests. */
