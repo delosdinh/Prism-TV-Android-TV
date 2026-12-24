@@ -416,7 +416,7 @@ object AndroidCatalogue {
      */
     private val SOUND_GUARD_ROW = Row.Toggle(
         PlayerSetup.SOUND_GUARD, "Amlogic sound guard",
-        "On this box, Dolby and DTS sound is decoded by the box unless the video plays tunnelled, and Surround AAC for soundbars sends no Dolby. Sent as it is, that sound restarted an Amlogic box mid-film more than once. Turn it off only to try sending it as it is again.",
+        "On this box, Dolby and DTS sound is decoded by the box unless the video plays tunnelled, and Surround AAC for soundbars sends no Dolby. Sent as it is, that sound restarted an Amlogic box mid-film more than once. Decoded, it may reach a soundbar or amplifier only as stereo (the AM9 Pro's HDMI takes no surround PCM). Turn it off only to try sending it as it is again.",
         true, Visible.All(listOf(Cond(BoxCaps.AMLOGIC, "true"), Cond(BoxCaps.PASSTHROUGH, "true"))), true,
     )
 
