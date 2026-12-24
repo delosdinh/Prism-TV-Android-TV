@@ -102,6 +102,7 @@ object CapsCheck {
         else "Dolby Vision decoder: profile" + (if (caps.dvProfiles.size > 1) "s " else " ") + caps.dvProfiles.sorted().joinToString(", ")
         if (caps.dovi) lines += "Prism TV’s Dolby Vision tools: in the app for this box (profile 7 and HDR10+ conversions)"
         lines += "Tunnelled playback: " + if (caps.tunnelling) "yes" else "no"
+        if (caps.boxSwitches) lines += "The box’s own Automatic frame rate: on"
         lines += "Sound sent as it is: " + caps.passthrough.ifEmpty { listOf("nothing reported (stereo and multichannel PCM)") }.joinToString(", ")
         lines += "Memory Android gives Prism TV: ${caps.heapMb} MB"
         if (freeMb != null) lines += "Free storage: " + gb(freeMb)
@@ -137,6 +138,12 @@ object CapsCheck {
                 // decoder, but the box's own Dolby Vision mode had neither choice ticked, so the TV got HDR10
                 lines += "On this Amlogic box, Dolby Vision also needs the box’s own Dolby Vision output: if Dolby Vision films " +
                     "show as HDR10 on the TV, pick Standard under Dolby Vision mode in the box’s Display settings."
+            }
+            if (caps.boxSwitches && values(RateMatch.ID) != RateMatch.OFF.stored) {
+                // the AM9 Pro, 24 Dec 2026: with both switching, a 23.976 fps film played at 60 Hz
+                lines += "This box also switches the TV’s frame rate itself (Automatic frame rate in its Display settings), and " +
+                    "two switchers can fight: a film may end up at the wrong rate. Use one: turn Match frame rate off here, " +
+                    "or turn Prism TV off in the box’s Automatic frame rate list of apps."
             }
         }
 
@@ -224,7 +231,8 @@ object CapsCheck {
                 suggest(SourceFilters.MAX_QUALITY, "Highest quality", "1080p", ::mostTitle,
                     "The TV shows at most ${biggest.width} × ${biggest.height}: a 4K source brings four times the data for no more detail on it.")
             }
-            if (caps.rateSwitching && values(RateMatch.ID) == RateMatch.OFF.stored) {
+            // not where the box switches the TV itself: two switchers can fight
+            if (caps.rateSwitching && !caps.boxSwitches && values(RateMatch.ID) == RateMatch.OFF.stored) {
                 suggest(RateMatch.ID, "Match frame rate", RateMatch.START_STOP.stored, { s -> RateMatch.entries.firstOrNull { it.stored == s }?.title ?: s },
                     "The TV offers " + caps.refreshRates.map { hz(it) }.distinct().joinToString(", ") + " Hz: films play at their own rate, without judder.")
             }

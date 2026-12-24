@@ -56,6 +56,19 @@ class CapsCheckTest {
     }
 
     @Test
+    fun aBoxThatSwitchesTheTvItselfIsToldToUseOneSwitcher() {
+        // the AM9 Pro, 24 Dec 2026: the box's own Automatic frame rate and Match frame rate both on, a 24 fps film at 60 Hz
+        val am9 = shield.copy(amlogic = true, boxSwitches = true)
+        val tip = "Use one: turn Match frame rate off here"
+        assertTrue(CapsCheck.report(am9, values(), null, null).lines.any { tip in it })
+        assertFalse(CapsCheck.report(am9, values(RateMatch.ID to RateMatch.OFF.stored), null, null).lines.any { tip in it })
+        assertFalse(CapsCheck.report(shield, values(), null, null).lines.any { tip in it })
+        // and Match frame rate isn't suggested back on where the box switches
+        val off = CapsCheck.report(am9, values(RateMatch.ID to RateMatch.OFF.stored), null, null)
+        assertFalse(off.suggestions.any { it.id == RateMatch.ID })
+    }
+
+    @Test
     fun aTvThatHidesDolbyVisionIsExplainedAndHdrSettingsFollowWhatItTakes() {
         // the AM9 Pro on 23 Dec: Dolby Vision decoder, but the TV (through his HDMI switch) said HDR10 and HLG only
         val am9 = shield.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG), dvProfiles = setOf(5, 8))

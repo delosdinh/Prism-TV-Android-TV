@@ -45,8 +45,18 @@ object BoxCapsReader {
             encoder = Ac3Native.ready,
             mpv = MpvNative.ready,
             amlogic = AMLOGIC,
+            boxSwitches = AMLOGIC && boxSwitches(),
         )
     }
+
+    /**
+     * Amlogic's own Automatic frame rate is on: persist.sys.afr_enable set and not 0 (2 on the AM9 Pro with it on, 24
+     * Dec 2026). Empty, so false, where Android doesn't let an app read it.
+     */
+    private fun boxSwitches(): Boolean = runCatching {
+        val props = Class.forName("android.os.SystemProperties")
+        (props.getMethod("get", String::class.java).invoke(null, "persist.sys.afr_enable") as? String).orEmpty().trim()
+    }.getOrDefault("").let { it.isNotEmpty() && it != "0" }
 
     /**
      * A TV is showing the box, as Android's last HDMI plug broadcast says ([AudioManager.ACTION_HDMI_AUDIO_PLUG], sticky; a
