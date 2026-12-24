@@ -214,7 +214,10 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     @Volatile private var soundConverted = ""
 
     /** The Playback settings in use, and the ones Media3's player was made with. */
-    @Volatile private var current = PlayerSetup()
+    // on an Amlogic box the first player is made with the sound guard as it starts out (on), as the film's setup will
+    // most often have it: made with it off, the film's setup made it again, 1.6 s more before the film opened (the AM9
+    // Pro, preview 326, 24 Dec 2026)
+    @Volatile private var current = PlayerSetup(soundGuard = AMLOGIC)
     private var madeWith: List<Any> = keyOf(current)
 
     /**

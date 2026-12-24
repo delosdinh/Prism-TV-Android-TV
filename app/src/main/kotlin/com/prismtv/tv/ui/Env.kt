@@ -30,12 +30,13 @@ class Env(
      */
     val videoCopy: suspend (Int) -> VideoCopy? = { null },
     /**
-     * One [videoCopy] while the film is paused instead of ten a second, and the panels filled flat while it moves: on
-     * Amlogic boxes each copy has the box convert a whole decoded 4K picture for the graphics chip (its kernel's video
-     * memory), work no other player does. On the AM9 Pro the picture stuttered while the copies ran (Trung, 24 Dec
-     * 2026), and the box restarted three times with them running (not proven the cause).
+     * No [videoCopy] at all: the panels over a film are filled flat, as Kodi's are. On Amlogic boxes the film is shown
+     * on the box's own video layer and the copy comes back without it (the AM9 Pro, 24 Dec 2026: the panels the same
+     * flat grey paused or playing, with copies made), yet each copy has the box hand over a decoded 4K picture: ten a
+     * second made the picture stutter, one at a pause took 0.65 s and held the screen, and the box went down 0.45 s
+     * into one with Dolby sent as it is (preview 325; not proven the cause).
      */
-    val videoCopyOnce: Boolean = false,
+    val noVideoCopy: Boolean = false,
     /** The same film's surface behind the pages while browsing, grown to fill the screen; nothing in tests. */
     val videoBehind: @Composable (Modifier) -> Unit = {},
     /** YouTube's own player for a trailer (the box's WebView); nothing in tests and on the desktop. */

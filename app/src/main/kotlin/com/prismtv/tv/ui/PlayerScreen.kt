@@ -148,7 +148,7 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
         // the panels' glass over the video: small copies of the picture while the controls or a panel are up
         val videoGlass = rememberVideoGlass()
         val panelOpen = model.menu != null || model.info != null || model.sourcePanel != null || model.episodesBar?.open == true
-        VideoGlassSource(videoGlass, active = shown || panelOpen, sample = if (model.sample) env.backdrops.lastOrNull() else null, item = item, still = model.paused)
+        VideoGlassSource(videoGlass, active = shown || panelOpen, sample = if (model.sample) env.backdrops.lastOrNull() else null, item = item)
         val loading = model.status.isNotEmpty()
         if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
         // paused: the picture dimmed, the title, its synopsis and when it ends (gen_player.seek_bar), under the controls.

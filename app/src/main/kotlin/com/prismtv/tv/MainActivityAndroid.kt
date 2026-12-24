@@ -137,7 +137,7 @@ class MainActivity : ComponentActivity() {
                     version = BuildConfig.VERSION_NAME,
                     video = { m -> VideoSurface(m) },
                     videoCopy = ::copyVideo,
-                    videoCopyOnce = com.prismtv.player.AMLOGIC,
+                    noVideoCopy = com.prismtv.player.AMLOGIC,
                     videoBehind = { m -> VideoSurface(m, behind = true) },
                     youtube = { m, mod -> YoutubeView(m, mod) },
                     trailer = { m -> trailerVideo.Surface(m) },
