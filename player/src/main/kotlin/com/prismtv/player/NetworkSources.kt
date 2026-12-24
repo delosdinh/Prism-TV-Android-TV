@@ -106,6 +106,10 @@ internal class ParallelDataSource(
         }
         // a film's own read (not a small piece such as a subtitle) says how it is loading, for Stream info
         timed = length == C.LENGTH_UNSET.toLong() || length >= ParallelReader.WORTH
+        // a film's first bytes: its frame rate from its own header, as they go by (Matroska's: MatroskaRate)
+        head = if (timed && dataSpec.position == 0L && headRates[asked] == null) ByteArray(HEAD) else null
+        headLength = 0
+        headKey = asked
         if (timed) {
             lastWay = if (reader != null) n else 1
             openedAt = android.os.SystemClock.elapsedRealtime()
@@ -145,8 +149,33 @@ internal class ParallelDataSource(
             if (firstByteMs < 0) firstByteMs = android.os.SystemClock.elapsedRealtime() - openedAt
             readBytes += n
         }
+        head?.let { h ->
+            val k = minOf(n, h.size - headLength)
+            if (k > 0) {
+                val before = headLength
+                System.arraycopy(buffer, offset, h, headLength, k)
+                headLength += k
+                if (headLength / HEAD_STEP != before / HEAD_STEP || headLength == h.size) readHead(h)
+            }
+        }
         bytesTransferred(n)
         return n
+    }
+
+    /** The film's first bytes kept so far ([head]), read for its frame rate; let go once it is known or can't be. */
+    private var head: ByteArray? = null
+    private var headLength = 0
+    private var headKey = ""
+
+    private fun readHead(h: ByteArray) {
+        when (val r = com.prismtv.core.play.MatroskaRate.read(h, headLength)) {
+            is com.prismtv.core.play.MatroskaRate.Read.Rate -> {
+                headRates[headKey] = r.fps
+                head = null
+            }
+            com.prismtv.core.play.MatroskaRate.Read.None -> head = null
+            com.prismtv.core.play.MatroskaRate.Read.More -> if (headLength >= h.size) head = null
+        }
     }
 
     /** The playback record's line for a film's read as it closes: how much it read, and how fast. */
@@ -169,6 +198,9 @@ internal class ParallelDataSource(
 
     override fun close() {
         try {
+            // Media3 reads a Matroska film's tracks, then goes to its index: what came is read once more first
+            head?.let { if (headLength > 0) readHead(it) }
+            head = null
             sayClosed()
             reader?.close()
             first?.close()
@@ -215,6 +247,22 @@ internal class ParallelDataSource(
         private const val PINS = 16
 
         private const val MB = 1024L * 1024
+
+        /** A film's first bytes kept to read its frame rate from (Matroska's tracks come well within them). */
+        private const val HEAD = 1024 * 1024
+
+        /** The kept bytes are read again each time this many more have come. */
+        private const val HEAD_STEP = 4 * 1024
+
+        /** Frame rates read from films' own headers, by their link (this run of Prism TV; never logged). */
+        private val headRates: MutableMap<String, Float> = java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, Float>(PINS, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Float>?): Boolean = size > PINS
+            },
+        )
+
+        /** The frame rate read from the header of the film at [link], if it said one. */
+        fun headRate(link: String): Float? = headRates[link]
 
         private fun pinFor(link: String, landed: String) {
             pins[link] = landed

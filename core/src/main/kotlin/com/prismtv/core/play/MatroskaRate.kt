@@ -1,0 +1,136 @@
+package com.prismtv.core.play
+
+import kotlin.math.abs
+
+/**
+ * A Matroska file's video frame rate, from the file's own header: its video track's DefaultDuration (how long each
+ * frame lasts, in nanoseconds). Media3 1.11.1 reads that value only to time laced frames and leaves the video's frame
+ * rate unset, so a Matroska film said nothing of its rate until about four seconds of it had shown ([FrameRate]), and
+ * Match frame rate then switched the TV while it played (24 Dec 2026, the AM9 Pro). Read from the first bytes of the
+ * file as they go by, the rate is known before the first frame.
+ */
+object MatroskaRate {
+    private const val EBML = 0x1A45DFA3L
+    private const val SEGMENT = 0x18538067L
+    private const val TRACKS = 0x1654AE6BL
+    private const val CLUSTER = 0x1F43B675L
+    private const val TRACK_ENTRY = 0xAEL
+    private const val TRACK_TYPE = 0x83L
+    private const val DEFAULT_DURATION = 0x23E383L
+    private const val VIDEO = 1L
+
+    /** The file starts as a Matroska (or WebM) file does. */
+    fun isMatroska(head: ByteArray, length: Int = head.size): Boolean =
+        length >= 4 && (head[0].toInt() and 0xFF) == 0x1A && (head[1].toInt() and 0xFF) == 0x45 &&
+            (head[2].toInt() and 0xFF) == 0xDF && (head[3].toInt() and 0xFF) == 0xA3
+
+    /**
+     * What [head] (the file's first [length] bytes) says: [Read.Rate] with the rate put on the common one it is within
+     * [FrameRate.CLOSE] of, [Read.More] when the tracks lie further on, [Read.None] when it can't be told (not Matroska,
+     * no frame length, a rate that isn't a common one, or a cluster before the tracks).
+     */
+    fun read(head: ByteArray, length: Int = head.size): Read {
+        if (!isMatroska(head, length)) return Read.None
+        val p = Parser(head, length)
+        val ebml = p.element() ?: return Read.More
+        if (ebml.id != EBML || ebml.size < 0) return Read.None
+        p.at = ebml.body + ebml.size
+        val segment = p.element() ?: return Read.More
+        if (segment.id != SEGMENT) return Read.None
+        val segmentEnd = if (segment.size < 0) Long.MAX_VALUE else segment.body + segment.size
+        while (p.at < segmentEnd) {
+            val e = p.element() ?: return Read.More
+            when (e.id) {
+                TRACKS -> return if (e.size < 0) Read.None else tracks(p, e.body, e.body + e.size)
+                CLUSTER -> return Read.None
+                else -> {
+                    if (e.size < 0) return Read.None
+                    p.at = e.body + e.size
+                }
+            }
+        }
+        return Read.None
+    }
+
+    private fun tracks(p: Parser, from: Long, to: Long): Read {
+        if (to > p.length) return Read.More
+        p.at = from
+        while (p.at < to) {
+            val e = p.element() ?: return Read.More
+            if (e.size < 0) return Read.None
+            if (e.id == TRACK_ENTRY) entryRate(p, e.body, e.body + e.size)?.let { return it }
+            p.at = e.body + e.size
+        }
+        return Read.None
+    }
+
+    /** A video track's rate: [Read.Rate], [Read.None] for a video track without a usable one, null for another track. */
+    private fun entryRate(p: Parser, from: Long, to: Long): Read? {
+        p.at = from
+        var type = 0L
+        var duration = 0L
+        while (p.at < to) {
+            val e = p.element() ?: return null
+            if (e.size < 0) return null
+            when (e.id) {
+                TRACK_TYPE -> type = p.uint(e.body, e.size)
+                DEFAULT_DURATION -> duration = p.uint(e.body, e.size)
+            }
+            p.at = e.body + e.size
+        }
+        if (type != VIDEO) return null
+        if (duration <= 0) return Read.None
+        return snap(1_000_000_000.0 / duration)?.let { Read.Rate(it) } ?: Read.None
+    }
+
+    private fun snap(fps: Double): Float? {
+        val near = FrameRate.COMMON.minByOrNull { abs(it - fps) } ?: return null
+        return if (abs(near - fps) / near <= FrameRate.CLOSE) near.toFloat() else null
+    }
+
+    sealed class Read {
+        data class Rate(val fps: Float) : Read()
+        object More : Read()
+        object None : Read()
+    }
+
+    private class Element(val id: Long, val body: Long, val size: Long)
+
+    private class Parser(val bytes: ByteArray, val length: Int) {
+        var at = 0L
+
+        private fun byte(i: Long): Int = bytes[i.toInt()].toInt() and 0xFF
+
+        /** The element at [at] (its id and size read, [at] left at its body), or null when the bytes run out. */
+        fun element(): Element? {
+            val id = vint(keepMarker = true) ?: return null
+            val size = vint(keepMarker = false) ?: return null
+            return Element(id.first, at, if (size.second) -1 else size.first)
+        }
+
+        /** A variable-length number at [at]: its value and whether it is all ones (an unknown size); null past the end. */
+        private fun vint(keepMarker: Boolean): Pair<Long, Boolean>? {
+            if (at >= length) return null
+            val first = byte(at)
+            if (first == 0) return null
+            val n = Integer.numberOfLeadingZeros(first) - 23
+            if (n > 8 || at + n > length) return null
+            var value = if (keepMarker) first.toLong() else (first and (0xFF shr n)).toLong()
+            var ones = (first and (0xFF shr n)) == (0xFF shr n)
+            for (i in 1 until n) {
+                val b = byte(at + i)
+                value = (value shl 8) or b.toLong()
+                if (b != 0xFF) ones = false
+            }
+            at += n
+            return value to (ones && !keepMarker)
+        }
+
+        fun uint(from: Long, size: Long): Long {
+            if (size !in 1..8 || from + size > length) return 0
+            var v = 0L
+            for (i in 0 until size) v = (v shl 8) or byte(from + i).toLong()
+            return v
+        }
+    }
+}

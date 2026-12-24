@@ -1149,7 +1149,10 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         val sizes = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
             .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) } } + format
         val big = sizes.maxByOrNull { it.width.coerceAtLeast(0).toLong() * it.height.coerceAtLeast(0) } ?: format
-        val shape = Engine.Shape(format.frameRate.takeIf { it > 0f }, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0))
+        // Media3 leaves a Matroska film's rate unset: read from the file's own header as it went by (MatroskaRate)
+        val headFps = if (format.frameRate > 0f) null else player.currentMediaItem?.localConfiguration?.uri?.toString()?.let { ParallelDataSource.headRate(it) }
+        if (headFps != null) trail("video rate from the file's header: $headFps fps")
+        val shape = Engine.Shape(format.frameRate.takeIf { it > 0f } ?: headFps, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0))
         if (AMLOGIC && dolbyVision(format)) {
             // the AM9 Pro (preview 327, 24 Dec 2026): after Prism TV's own switch to 23.976 Hz the box sent Dolby Vision
             // as 4:2:2 12-bit, not the 4:4:4 8-bit its Standard mode and the TV want, and the TV showed black (the TV
