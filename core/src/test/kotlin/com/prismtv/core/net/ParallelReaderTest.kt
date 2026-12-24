@@ -109,7 +109,7 @@ class ParallelReaderTest {
     }
 
     @Test
-    fun onlyAsManyChunksAsConnectionsAreAskedForAhead() {
+    fun oneChunkMoreThanTheConnectionsIsAskedForAhead() {
         val asked = AtomicInteger()
         val r = ParallelReader(0, file.size.toLong(), 2, chunk = 100_000) { from, to ->
             asked.incrementAndGet()
@@ -118,7 +118,8 @@ class ParallelReaderTest {
         val buf = ByteArray(1_000)
         r.read(buf, 0, buf.size)
         Thread.sleep(200)
-        assertEquals(2, asked.get())
+        // two connections busy and the next chunk waiting for the first free one (Nuvio's depth), no further
+        assertEquals(3, asked.get())
         r.close()
     }
 

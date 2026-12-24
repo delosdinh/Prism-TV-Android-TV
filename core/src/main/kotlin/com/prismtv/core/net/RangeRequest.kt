@@ -39,12 +39,22 @@ object RangeRequest {
             c.disconnect()
             throw IOException(if (code == HttpURLConnection.HTTP_PARTIAL) "the server sent another range" else "the server answered $code to a range")
         }
+        val length = to - from + 1
         return object : FilterInputStream(c.inputStream) {
+            private var got = 0L
+
+            override fun read(): Int = super.read().also { if (it >= 0) got++ }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) got += it }
+
             override fun close() {
+                // read to its end: the connection is kept open for the next chunk's request (no new handshake);
+                // given up part way: dropped at once
+                val whole = got >= length
                 try {
                     super.close()
                 } finally {
-                    c.disconnect()
+                    if (!whole) c.disconnect()
                 }
             }
         }

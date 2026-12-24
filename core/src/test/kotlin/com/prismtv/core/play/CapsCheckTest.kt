@@ -28,17 +28,21 @@ class CapsCheckTest {
 
     @Test
     fun theReportSaysWhatTheBoxAndTvCanDoAndTheNetworksSpeed() {
-        val r = CapsCheck.report(shield, values(), CapsCheck.Net(312.4, 14), 9_000)
+        val r = CapsCheck.report(shield, values(NetworkSetup.CONNECTIONS_ID to "2"), CapsCheck.Net(312.4, 14), 9_000)
         val text = r.lines.joinToString("\n")
         assertTrue(text, text.contains("Dolby Vision decoder: profiles 4, 5, 8"))
         assertTrue(text, text.contains("HDR: Dolby Vision, HDR10"))
         assertTrue(text, text.contains("Picture: 3840 × 2160 · Refresh rates: 23.976, 24, 50, 59.94, 60 Hz"))
         assertTrue(text, text.contains("Speed: 312 Mbit/s down, 14 ms to answer. Enough for 4K remuxes."))
-        // a Dolby Vision TV without HDR10+: HDR10+ as Dolby Vision; fast and roomy: the disk cache and a second connection
+        // a Dolby Vision TV without HDR10+: HDR10+ as Dolby Vision; fast and roomy: the disk cache, and one connection
+        // (two made big films start slower: 24 Dec 2026)
         assertEquals(listOf(DvPlan.HDR10P_TO_DV, NetworkSetup.CACHE_ID, NetworkSetup.CONNECTIONS_ID), r.suggestions.map { it.id })
         assertEquals("Off", r.suggestions[1].nowTitle)
         assertEquals("Auto", r.suggestions[1].suggestedTitle)
-        assertEquals("Two", r.suggestions[2].suggestedTitle)
+        assertEquals("Two", r.suggestions[2].nowTitle)
+        assertEquals("One", r.suggestions[2].suggestedTitle)
+        // already on one: nothing to suggest
+        assertFalse(CapsCheck.report(shield, values(), CapsCheck.Net(312.4, 14), 9_000).suggestions.any { it.id == NetworkSetup.CONNECTIONS_ID })
     }
 
     @Test
@@ -82,7 +86,7 @@ class CapsCheckTest {
         val text = r.lines.joinToString("\n")
         assertTrue(text, text.contains("No TV is showing this box now"))
         assertTrue(text, !text.contains("HDR: Dolby Vision"))
-        assertEquals(listOf(NetworkSetup.CACHE_ID, NetworkSetup.CONNECTIONS_ID), r.suggestions.map { it.id })
+        assertEquals(listOf(NetworkSetup.CACHE_ID), r.suggestions.map { it.id })
         assertEquals("No TV now", standIn.shortHdr())
         assertTrue(standIn.summary().startsWith("No TV is showing this box now."))
     }

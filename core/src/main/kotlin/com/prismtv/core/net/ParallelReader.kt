@@ -13,13 +13,16 @@ import java.util.concurrent.Executors
  * progressive links; Settings › Playback › Network › Connections per video).
  *
  * The stretch from [start] up to [end] (not included) is cut into chunks of [chunk] bytes. Each chunk is fetched by a
- * request of its own ([open]: the bytes from one place to another, both included), up to [connections] at a time and
- * no further ahead than that, and handed over in order. The chunk being read is handed over as its bytes arrive, so a
- * video starts as soon as it would on one connection. [first], when given, is a request already open at [start]: it
- * serves the first chunk.
+ * request of its own ([open]: the bytes from one place to another, both included), up to [connections] at a time, and
+ * handed over in order. One chunk more than the connections is asked for ahead (as Nuvio's parallel reader does), so
+ * a connection that has finished its chunk goes straight on to the next instead of waiting for the player to read the
+ * one before. The chunk being read is handed over as its bytes arrive, so a video starts as soon as it would on one
+ * connection. [first], when given, is a request already open at [start]: it serves the first chunk.
  *
  * A chunk whose request fails or ends early is asked for again from where it stopped, [RETRIES] times; then reading
- * fails with that error (the player opens the stretch again). Memory: at most [connections] chunks.
+ * fails with that error (the player opens the stretch again). Memory: at most [connections] + 1 chunks; full-size
+ * chunks' memory is kept for the next ones (and the next reader) instead of being made afresh for each, which kept
+ * the box's memory cleaner busy near its limit (the AM9 Pro, 23 Dec 2026).
  */
 class ParallelReader(
     private val start: Long,
@@ -30,6 +33,8 @@ class ParallelReader(
     private val open: (from: Long, to: Long) -> InputStream,
 ) : Closeable {
     private val ahead = connections.coerceIn(1, MOST)
+    /** Chunks asked for ahead of the one being read, that one included. */
+    private val depth = ahead + 1
     private val count = ((end - start + chunk - 1) / chunk).toInt()
     private val lock = Object()
     private val parts = HashMap<Int, Part>()
@@ -45,7 +50,8 @@ class ParallelReader(
     private inner class Part(val index: Int) {
         val from = start + index.toLong() * chunk
         val to = minOf(end, from + chunk)
-        val bytes = ByteArray((to - from).toInt())
+        val size = (to - from).toInt()
+        val bytes = if (chunk == CHUNK) take() else ByteArray(size)
         var filled = 0
         var failed: IOException? = null
     }
@@ -55,9 +61,9 @@ class ParallelReader(
         fill(0)
     }
 
-    /** Starts the chunks from [at] up to [ahead] of them (those not started yet). */
+    /** Starts the chunks from [at] up to [depth] of them (those not started yet). */
     private fun fill(at: Int) {
-        while (next < count && next < at + ahead) {
+        while (next < count && next < at + depth) {
             val p = Part(next++)
             synchronized(lock) { parts[p.index] = p }
             workers.execute { fetch(p) }
@@ -67,7 +73,7 @@ class ParallelReader(
     private fun fetch(p: Part) {
         var tries = 0
         while (!closed) {
-            val size = p.bytes.size
+            val size = p.size
             val stream = try {
                 (if (p.index == 0) opening?.also { opening = null } else null) ?: open(p.from + p.filled, p.to - 1)
             } catch (e: Exception) {
@@ -144,6 +150,8 @@ class ParallelReader(
         position += n
         if (position >= p.to) {
             synchronized(lock) { parts.remove(index) }
+            // read to its end, so its request is over: its memory serves a later chunk
+            if (p.bytes.size == CHUNK) give(p.bytes)
             fill(index + 1)
         }
         return n
@@ -171,8 +179,22 @@ class ParallelReader(
     }
 
     companion object {
-        /** A chunk: 4 MB (a 4K remux at 80 Mb/s takes about 0.4 s of it). */
-        const val CHUNK = 4 * 1024 * 1024
+        /**
+         * A chunk: 8 MB (a 4K remux at 100 Mb/s takes about 0.7 s of it). Each chunk's request first waits for the
+         * server's answer (0.2 to 1 s from a debrid server): at 4 MB that wait took up half of each connection's time,
+         * and two connections gave less than one long read.
+         */
+        const val CHUNK = 8 * 1024 * 1024
+
+        /** Full-size chunks' memory kept for the next chunks: enough for four connections' worth. */
+        private const val KEPT = 5
+        private val kept = ArrayDeque<ByteArray>()
+
+        private fun take(): ByteArray = synchronized(kept) { kept.removeLastOrNull() } ?: ByteArray(CHUNK)
+
+        private fun give(b: ByteArray) {
+            synchronized(kept) { if (kept.size < KEPT) kept.addLast(b) }
+        }
 
         /** Connections at most. */
         const val MOST = 4

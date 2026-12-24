@@ -34,6 +34,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Without ranges a request for a later place would be answered from the start of the file: such a server is always
  * read on one connection, and a further chunk answered with anything but its own range is refused before a byte of
  * it is read ([RangeRequest]).
+ *
+ * Every open after the first goes straight to where the link led ([pins]), not through the add-on's and the debrid
+ * service's redirects again.
  */
 @OptIn(markerClass = [UnstableApi::class])
 internal class ParallelDataSource(
@@ -54,10 +57,31 @@ internal class ParallelDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
-        val up = web.createDataSource()
+        val asked = dataSpec.uri.toString()
+        val pin = pins[asked]
+        var up = web.createDataSource()
         first = up
-        val length = up.open(dataSpec)
+        val length = if (pin == null) {
+            up.open(dataSpec)
+        } else {
+            try {
+                up.open(dataSpec.withUri(Uri.parse(pin)))
+            } catch (e: IOException) {
+                // the player gave the read up (a seek, a stop): nothing to try again
+                if (e is java.io.InterruptedIOException || Thread.currentThread().isInterrupted) throw e
+                // the address it led to has run out (a signed link expires): through the add-on's link again
+                pins.remove(asked)
+                runCatching { up.close() }
+                up = web.createDataSource()
+                first = up
+                up.open(dataSpec)
+            }
+        }
         uri = up.uri ?: dataSpec.uri
+        // where the link led (the add-on's and the debrid service's redirects): the next opens of this video (Media3
+        // opens a Matroska file 3 or 4 times as it starts, for its index at the end) go straight there, as Nuvio's do
+        val landed = uri?.toString()
+        if (pin == null && landed != null && landed != asked && landed.startsWith("http")) pinFor(asked, landed)
         headers = up.responseHeaders
         host = dataSpec.uri.host.orEmpty()
         val n = connections()
@@ -139,6 +163,23 @@ internal class ParallelDataSource(
     companion object {
         /** Servers that turned the extra connections away: one connection for them (this run of Prism TV). */
         private val single: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /**
+         * Where a video's link led after its redirects, by the link (this run of Prism TV; never logged: both can hold
+         * a key). A failed open there goes back through the link and drops it.
+         */
+        private val pins: MutableMap<String, String> = java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, String>(PINS, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > PINS
+            },
+        )
+
+        /** Videos whose redirect is kept at most (the one least recently opened goes first). */
+        private const val PINS = 16
+
+        private fun pinFor(link: String, landed: String) {
+            pins[link] = landed
+        }
 
         /** Connections the last film read opened with (Stream info's Loading line); 0 before any. */
         @Volatile var lastWay = 0

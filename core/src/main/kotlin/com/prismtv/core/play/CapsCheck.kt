@@ -81,7 +81,7 @@ object CapsCheck {
     const val SLOW_MBPS = 40.0
     /** Below this speed (Mbit/s) most 4K sources stop to load: Highest quality 1080p is suggested. */
     const val SLOW_4K_MBPS = 25.0
-    /** A link this fast has room for a second connection to a debrid server that caps each one. */
+    /** A link this fast needs no second connection: one carries a 4K remux with room to spare. */
     const val FAST_MBPS = 150.0
     /** Free storage (MB) from which the disk cache's Auto (a tenth of it) is worth having. */
     const val CACHE_FREE_MB = 8_000L
@@ -249,7 +249,7 @@ object CapsCheck {
             }
         }
 
-        // the network: the disk cache where there is room, a second connection where the link is fast
+        // the network: the disk cache where there is room, one connection where the link is fast
         if (freeMb != null && freeMb >= CACHE_FREE_MB && values(NetworkSetup.CACHE_ID) == DiskCache.OFF.stored) {
             suggest(NetworkSetup.CACHE_ID, "Disk cache", DiskCache.AUTO.stored, { s -> DiskCache.entries.firstOrNull { it.stored == s }?.title ?: s },
                 "The box has ${gb(freeMb)} free: going back plays from the box instead of loading again.")
@@ -262,9 +262,11 @@ object CapsCheck {
             suggest(SourceFit.ID, "Fit sources to my connection", SourceFit.MEASURED, { s -> SourceFit.CHOICES.firstOrNull { it.first == s }?.second ?: s },
                 "Sources too big for ${mbps.roundToInt()} Mbit/s go after those that fit, so a film doesn’t stop to load.")
         }
-        if (mbps != null && mbps >= FAST_MBPS && values(NetworkSetup.CONNECTIONS_ID) == "1") {
-            suggest(NetworkSetup.CONNECTIONS_ID, "Connections per video", "2", { CONNECTION_WORDS[it] ?: it },
-                "Your link has room for two: a debrid server that caps each connection gives more over two.")
+        // one connection on a fast link (Nuvio's default): each extra connection's piece waits for the server first,
+        // and on the AM9 Pro (23 Dec 2026, two connections) a 109 Mbit/s film took 8.6 s to start against Nuvio's 2.4 s
+        if (mbps != null && mbps >= FAST_MBPS && (values(NetworkSetup.CONNECTIONS_ID).toIntOrNull() ?: 1) > 1) {
+            suggest(NetworkSetup.CONNECTIONS_ID, "Connections per video", "1", { CONNECTION_WORDS[it] ?: it },
+                "One connection is plenty at ${mbps.roundToInt()} Mbit/s, and big films start sooner on it.")
         }
         return out
     }
