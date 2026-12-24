@@ -17,6 +17,9 @@ object MatroskaRate {
     private const val TRACK_ENTRY = 0xAEL
     private const val TRACK_TYPE = 0x83L
     private const val DEFAULT_DURATION = 0x23E383L
+    private const val VIDEO_SETTINGS = 0xE0L
+    private const val PIXEL_WIDTH = 0xB0L
+    private const val PIXEL_HEIGHT = 0xBAL
     private const val VIDEO = 1L
 
     /** The file starts as a Matroska (or WebM) file does. */
@@ -69,18 +72,33 @@ object MatroskaRate {
         p.at = from
         var type = 0L
         var duration = 0L
+        var width = 0L
+        var height = 0L
         while (p.at < to) {
             val e = p.element() ?: return null
             if (e.size < 0) return null
             when (e.id) {
                 TRACK_TYPE -> type = p.uint(e.body, e.size)
                 DEFAULT_DURATION -> duration = p.uint(e.body, e.size)
+                VIDEO_SETTINGS -> {
+                    val end = e.body + e.size
+                    p.at = e.body
+                    while (p.at < end) {
+                        val v = p.element() ?: break
+                        if (v.size < 0) break
+                        when (v.id) {
+                            PIXEL_WIDTH -> width = p.uint(v.body, v.size)
+                            PIXEL_HEIGHT -> height = p.uint(v.body, v.size)
+                        }
+                        p.at = v.body + v.size
+                    }
+                }
             }
             p.at = e.body + e.size
         }
         if (type != VIDEO) return null
         if (duration <= 0) return Read.None
-        return snap(1_000_000_000.0 / duration)?.let { Read.Rate(it) } ?: Read.None
+        return snap(1_000_000_000.0 / duration)?.let { Read.Rate(it, width.toInt(), height.toInt()) } ?: Read.None
     }
 
     private fun snap(fps: Double): Float? {
@@ -89,7 +107,8 @@ object MatroskaRate {
     }
 
     sealed class Read {
-        data class Rate(val fps: Float) : Read()
+        /** The rate, and the picture's size in pixels (0 where the header doesn't say). */
+        data class Rate(val fps: Float, val width: Int = 0, val height: Int = 0) : Read()
         object More : Read()
         object None : Read()
     }

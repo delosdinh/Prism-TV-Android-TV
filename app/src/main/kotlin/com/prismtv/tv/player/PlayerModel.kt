@@ -103,6 +103,13 @@ class PlayerModel(
      * [screen] asks only if the TV is still on another mode.
      */
     private val boxSwitches: () -> Boolean = { false },
+    /**
+     * The TV's mode is asked for before the video opens, from its header ([Engine.probeShape]): Match frame rate is on
+     * (each look costs a request to the server first).
+     */
+    private val preflight: () -> Boolean = { false },
+    /** A Dolby Vision video's mode is left to the box (an Amlogic box: Prism TV's own switch has blacked it out). */
+    private val dvLeftToBox: () -> Boolean = { false },
     /** The Streams button: the source list, on the source playing (its place is kept first). */
     private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
     /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
@@ -457,6 +464,27 @@ class PlayerModel(
             e.setup(ps)
         }
         e.addSubtitles(subs)
+        if (p == null || p.trailer || p.live || (s.dv && dvLeftToBox()) || !preflight()) return open(e, s, startMs)
+        // the TV takes the video's mode before any decoder or sound output is made (Nuvio's preflight, Kodi's order):
+        // the video's rate from its header; else it is asked for as the video's format comes, as before. On the AM9 Pro
+        // (24 Dec 2026) the switch made once the film played held it up 6.4 s; Nuvio switched first and never stopped
+        worker.launch {
+            val shape = worker.io { runCatching { e.probeShape(s.stream.url, s.stream.headers) }.getOrNull() }
+            if (item !== p || source !== s) return@launch
+            if (shape != null && screenWould(shape)) {
+                status = "Matching the TV to the video…"
+                if (screen(shape)) {
+                    val shown = screenShown(SWITCH_MS)
+                    pause(if (shown) BEFORE_OPEN_MS else SETTLE_MS)
+                }
+                if (item !== p || source !== s) return@launch
+                status = "Starting…"
+            }
+            open(e, s, startMs)
+        }
+    }
+
+    private fun open(e: Engine, s: Source, startMs: Long) {
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
     }
@@ -1376,6 +1404,12 @@ class PlayerModel(
 
         /** How long a video waits for the TV to switch its mode (most TVs take one to three seconds). */
         const val SETTLE_MS = 3_000L
+
+        /**
+         * After the TV has taken the video's mode, before the video opens (no decoder or sound output was open while it
+         * switched; Nuvio waits 120 ms): the TV's own picture settles.
+         */
+        const val BEFORE_OPEN_MS = 800L
 
         /** How long the TV is given to take its new mode before the video goes on anyway ([SETTLE_MS] after). */
         const val SWITCH_MS = 5_000L

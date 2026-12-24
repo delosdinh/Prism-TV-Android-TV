@@ -1170,6 +1170,15 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         }
     }
 
+    override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? {
+        if (!url.startsWith("http")) return null
+        val started = android.os.SystemClock.elapsedRealtime()
+        val r = ParallelDataSource.probe(url, headers, AGENT)
+        val took = android.os.SystemClock.elapsedRealtime() - started
+        trail(if (r != null) "header read before the player: ${r.fps} fps, ${r.width}x${r.height} (in $took ms)" else "header read before the player: no rate (after $took ms)")
+        return r?.let { Engine.Shape(it.fps, it.width, it.height) }
+    }
+
     /** The label of the subtitle just added from an add-on: chosen once the player lists it. */
     private var wanted: String? = null
 

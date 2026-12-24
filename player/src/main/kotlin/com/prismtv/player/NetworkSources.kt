@@ -264,6 +264,32 @@ internal class ParallelDataSource(
         /** The frame rate read from the header of the film at [link], if it said one. */
         fun headRate(link: String): Float? = headRates[link]
 
+        /** A film's first bytes read before it plays ([probe]): enough for a Matroska file's tracks. */
+        private const val PROBE = 256 * 1024
+        private const val PROBE_CONNECT_MS = 4_000
+        private const val PROBE_READ_MS = 4_000
+
+        /**
+         * The frame rate and size in the header of the film at [link], read before the player is made (Nuvio's
+         * preflight: a range request for the first [PROBE] bytes), so the TV can take the film's mode first. Where the
+         * link led is kept ([pins]), so the player's own first open goes straight there. Null when the header doesn't
+         * say (not Matroska, no frame length) or the server doesn't answer a range in time.
+         */
+        fun probe(link: String, headers: Map<String, String>, agent: String): com.prismtv.core.play.MatroskaRate.Read.Rate? {
+            val pin = pins[link]
+            val head = try {
+                com.prismtv.core.net.RangeRequest.head(pin ?: link, headers, PROBE, agent, PROBE_CONNECT_MS, PROBE_READ_MS)
+            } catch (e: Exception) {
+                if (pin != null) pins.remove(link)
+                return null
+            }
+            val landed = head.landed
+            if (pin == null && landed != link && landed.startsWith("http")) pinFor(link, landed)
+            val rate = com.prismtv.core.play.MatroskaRate.read(head.bytes, head.length) as? com.prismtv.core.play.MatroskaRate.Read.Rate
+            if (rate != null) headRates[link] = rate.fps
+            return rate
+        }
+
         private fun pinFor(link: String, landed: String) {
             pins[link] = landed
         }
