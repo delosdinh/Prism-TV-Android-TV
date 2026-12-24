@@ -326,28 +326,30 @@ class UpNextTest {
     }
 
     @Test
-    fun aDolbyVisionVideoLeftToTheBoxOpensWithoutTheTvBeingAsked() {
-        var probes = 0
-        val asked = mutableListOf<Engine.Shape?>()
+    fun aDolbyVisionVideoTakesTheTvModeBeforeItOpens() {
+        val order = mutableListOf<String>()
         val probed = object : Engine by video {
             override var listener: Engine.Listener?
                 get() = video.listener
                 set(v) { video.listener = v }
             override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? {
-                probes++
-                return Engine.Shape(23.976f, 3840, 2160)
+                order += "probe"
+                return Engine.Shape(23.976f, 3840, 2076)
+            }
+            override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+                order += "open"
+                video.open(url, headers, startMs)
             }
         }
         val m = PlayerModel(
             worker, engine = { probed }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
-            clock = { now }, preflight = { true }, dvLeftToBox = { true },
-            screen = { asked += it; it != null }, screenWould = { true },
+            clock = { now }, preflight = { true },
+            screen = { s -> if (s != null) order += "tv ${s.fps}"; s != null }, screenWould = { true },
         )
         val dv = SampleSources.sources().first { it.dv }
         m.start(episode, listOf(dv), 0, fallBack = false)
-        // its header read on the side (for the record), the TV not asked
-        assertEquals(1, probes)
-        assertEquals(emptyList<Engine.Shape?>(), asked)
+        // the TV takes the rate before the Dolby Vision decoder is made (an Amlogic box sets its colour as it starts)
+        assertEquals(listOf("probe", "tv 23.976", "open"), order)
         assertTrue(m.playing)
     }
 

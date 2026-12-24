@@ -108,8 +108,6 @@ class PlayerModel(
      * (each look costs a request to the server first).
      */
     private val preflight: () -> Boolean = { false },
-    /** A Dolby Vision video's mode is left to the box (an Amlogic box: Prism TV's own switch has blacked it out). */
-    private val dvLeftToBox: () -> Boolean = { false },
     /** The Streams button: the source list, on the source playing (its place is kept first). */
     private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
     /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
@@ -465,16 +463,11 @@ class PlayerModel(
         }
         e.addSubtitles(subs)
         if (p == null || p.trailer || p.live || !preflight()) return open(e, s, startMs)
-        if (s.dv && dvLeftToBox()) {
-            // the TV's mode stays the box's; the header is still read, on the side, so the playback record says what a
-            // switch made before the video opens would ask (for the next step with Dolby Vision on Amlogic boxes)
-            open(e, s, startMs)
-            worker.launch { worker.io { runCatching { e.probeShape(s.stream.url, s.stream.headers) } } }
-            return
-        }
         // the TV takes the video's mode before any decoder or sound output is made (Nuvio's preflight, Kodi's order):
         // the video's rate from its header; else it is asked for as the video's format comes, as before. On the AM9 Pro
-        // (24 Dec 2026) the switch made once the film played held it up 6.4 s; Nuvio switched first and never stopped
+        // (24 Dec 2026) the switch made once the film played held it up 6.4 s; Nuvio switched first and never stopped.
+        // Dolby Vision too: on an Amlogic box only here, before its decoder exists (the box then sets Dolby Vision's
+        // colour as it starts); a switch once it plays blacked the picture out there, so the engine leaves that to the box
         worker.launch {
             val shape = worker.io { runCatching { e.probeShape(s.stream.url, s.stream.headers) }.getOrNull() }
             if (item !== p || source !== s) return@launch

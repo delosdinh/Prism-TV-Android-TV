@@ -2668,10 +2668,9 @@ class AppGraph(
         screenWould = { shape -> sampleEngine == null && platform.screenWould(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         screenShown = { ms -> platform.screenShown(ms) },
         // a box that switches the TV itself (Amlogic's Automatic frame rate) gets a moment first: two switchers fought
-        // on the AM9 Pro (24 Dec 2026), but its own switching didn't always come (Dolby Vision is left to it always)
+        // on the AM9 Pro (24 Dec 2026), but its own switching didn't always come (Dolby Vision once it plays is left to it)
         boxSwitches = { platform.caps.boxSwitches },
         preflight = { sampleEngine == null && RateMatch.of(store[RateMatch.ID]) != RateMatch.OFF },
-        dvLeftToBox = { platform.caps.amlogic },
         streams = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
             sources.reopenAt(s)

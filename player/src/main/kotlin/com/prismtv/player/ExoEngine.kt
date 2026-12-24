@@ -1156,7 +1156,8 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         if (AMLOGIC && dolbyVision(format)) {
             // the AM9 Pro (preview 327, 24 Dec 2026): after Prism TV's own switch to 23.976 Hz the box sent Dolby Vision
             // as 4:2:2 12-bit, not the 4:4:4 8-bit its Standard mode and the TV want, and the TV showed black (the TV
-            // said Dolby Vision). The box's own switching gets the colour right, so the TV's mode is left to the box.
+            // said Dolby Vision). Once it plays the TV's mode is left to the box; Match frame rate asks only before the
+            // film opens, from its header, while no Dolby Vision decoder exists yet (PlayerModel's preflight).
             trail("TV mode left to the box (Dolby Vision on an Amlogic box)")
             return
         }
