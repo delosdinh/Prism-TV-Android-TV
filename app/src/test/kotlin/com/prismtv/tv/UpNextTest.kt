@@ -326,24 +326,28 @@ class UpNextTest {
     }
 
     @Test
-    fun aDolbyVisionVideoLeftToTheBoxIsNotLookedAtFirst() {
+    fun aDolbyVisionVideoLeftToTheBoxOpensWithoutTheTvBeingAsked() {
         var probes = 0
+        val asked = mutableListOf<Engine.Shape?>()
         val probed = object : Engine by video {
             override var listener: Engine.Listener?
                 get() = video.listener
                 set(v) { video.listener = v }
             override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? {
                 probes++
-                return null
+                return Engine.Shape(23.976f, 3840, 2160)
             }
         }
         val m = PlayerModel(
             worker, engine = { probed }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
             clock = { now }, preflight = { true }, dvLeftToBox = { true },
+            screen = { asked += it; it != null }, screenWould = { true },
         )
         val dv = SampleSources.sources().first { it.dv }
         m.start(episode, listOf(dv), 0, fallBack = false)
-        assertEquals(0, probes)
+        // its header read on the side (for the record), the TV not asked
+        assertEquals(1, probes)
+        assertEquals(emptyList<Engine.Shape?>(), asked)
         assertTrue(m.playing)
     }
 

@@ -11,6 +11,8 @@ import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.DataSink
+import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -332,11 +334,68 @@ internal object VideoCache {
         return runCatching { SimpleCache(dir, LeastRecentlyUsedCacheEvictor(bytes), db) }.getOrNull().also { cache = it }
     }
 
-    /** Films and episodes read through [cache], what is not in it from [upstream]. */
+    /**
+     * Films and episodes read through [cache], what is not in it from [upstream]. What is read from the server goes
+     * into the cache from a thread of its own ([BehindSink]): Media3 writes it on the thread that reads the film, and
+     * on the AM9 Pro (25 Dec 2026) the disk's writes held a 4K remux to 125 Mbit/s where it loaded at 260 without them.
+     */
     fun factory(cache: SimpleCache, upstream: DataSource.Factory): DataSource.Factory =
         CacheDataSource.Factory()
             .setCache(cache)
+            .setCacheWriteDataSinkFactory { BehindSink(CacheDataSink.Factory().setCache(cache).createDataSink()) }
             .setUpstreamDataSourceFactory(upstream)
             // a broken cache file is read past from the server rather than stopping the video
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+}
+
+/**
+ * The disk cache's writes on a thread of their own ([com.prismtv.core.net.WriteBehind]): the read hands its bytes over
+ * and goes on; a part of the film is committed to the cache as its read closes, once its bytes are all written. A
+ * write that fails drops the rest of that part quietly (an error here would turn the cache off for the whole film).
+ */
+@OptIn(markerClass = [UnstableApi::class])
+internal class BehindSink(private val sink: DataSink) : DataSink {
+    private var behind: com.prismtv.core.net.WriteBehind? = null
+
+    private var ring: ByteArray? = null
+
+    override fun open(dataSpec: DataSpec) {
+        sink.open(dataSpec)
+        val r = take()
+        ring = r
+        behind = com.prismtv.core.net.WriteBehind(r) { b, o, n -> sink.write(b, o, n) }
+    }
+
+    override fun write(buffer: ByteArray, offset: Int, length: Int) {
+        behind?.put(buffer, offset, length)
+    }
+
+    override fun close() {
+        val b = behind
+        behind = null
+        try {
+            b?.finish()
+            b?.close()
+        } finally {
+            ring?.let(::give)
+            ring = null
+            try {
+                sink.close()
+            } catch (_: IOException) {
+                // the part isn't kept: read from the server again next time
+            }
+        }
+    }
+
+    private companion object {
+        /** Rings kept for the next parts (one film reads one part at a time; two allow for an overlap). */
+        private const val KEPT = 2
+        private val kept = ArrayDeque<ByteArray>()
+
+        fun take(): ByteArray = synchronized(kept) { kept.removeLastOrNull() } ?: ByteArray(com.prismtv.core.net.WriteBehind.CAPACITY)
+
+        fun give(r: ByteArray) {
+            synchronized(kept) { if (kept.size < KEPT) kept.addLast(r) }
+        }
+    }
 }

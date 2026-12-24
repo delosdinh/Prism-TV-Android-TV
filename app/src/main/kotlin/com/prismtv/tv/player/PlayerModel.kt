@@ -464,7 +464,14 @@ class PlayerModel(
             e.setup(ps)
         }
         e.addSubtitles(subs)
-        if (p == null || p.trailer || p.live || (s.dv && dvLeftToBox()) || !preflight()) return open(e, s, startMs)
+        if (p == null || p.trailer || p.live || !preflight()) return open(e, s, startMs)
+        if (s.dv && dvLeftToBox()) {
+            // the TV's mode stays the box's; the header is still read, on the side, so the playback record says what a
+            // switch made before the video opens would ask (for the next step with Dolby Vision on Amlogic boxes)
+            open(e, s, startMs)
+            worker.launch { worker.io { runCatching { e.probeShape(s.stream.url, s.stream.headers) } } }
+            return
+        }
         // the TV takes the video's mode before any decoder or sound output is made (Nuvio's preflight, Kodi's order):
         // the video's rate from its header; else it is asked for as the video's format comes, as before. On the AM9 Pro
         // (24 Dec 2026) the switch made once the film played held it up 6.4 s; Nuvio switched first and never stopped
