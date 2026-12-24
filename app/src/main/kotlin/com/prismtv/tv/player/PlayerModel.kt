@@ -719,7 +719,10 @@ class PlayerModel(
         positionMs = e.positionMs
         durationMs = e.durationMs
         bufferedMs = e.bufferedMs
-        if (about.isEmpty()) about = e.about
+        // read until it has both the picture and the sound: the sound's format can come a moment after the picture's
+        // (preview 325 on the AM9 Pro, 24 Dec 2026: the panel showed 4K and DOLBY VISION but not 5.1); kept after that,
+        // so the tags don't go while the decoders are let go of
+        if (" · " !in about) e.about.takeIf { it.isNotEmpty() }?.let { about = it }
         e.chapters.let { if (it != chapters) chapters = it }
     }
 

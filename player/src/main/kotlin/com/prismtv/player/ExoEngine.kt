@@ -1002,6 +1002,14 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private val copyHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     /**
+     * The thread a picture copy waits on. Before Android 14 [android.view.PixelCopy] holds the thread that asks until
+     * the copy is made, and the graphics chip first waits for the video's last frame to be let go of: up to half a
+     * second where the box keeps it (Android's own limit). Asked on the main thread, that wait froze the whole screen:
+     * on the AM9 Pro (24 Dec 2026) the paused screen came up 0.7 to 1.2 s after the key.
+     */
+    private val readHandler by lazy { android.os.Handler(android.os.HandlerThread("prism-copy").apply { start() }.looper) }
+
+    /**
      * A small copy of the picture on the screen now, [width] px wide at the surface's shape, and where the surface
      * stands in the window (px), for the glass of the player's panels (his ask, 16 Dec 2026: the long-press menu's
      * glass over the video too). Android copies the surface's last picture on its graphics chip
@@ -1022,12 +1030,22 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         val loc = IntArray(2)
         view.getLocationInWindow(loc)
         val at = android.graphics.Rect(loc[0], loc[1], loc[0] + view.width, loc[1] + view.height)
-        try {
-            android.view.PixelCopy.request(view, bitmap, { result ->
-                done(if (result == android.view.PixelCopy.SUCCESS) bitmap else null, at)
-            }, copyHandler)
-        } catch (e: Exception) {
-            done(null, null)
+        val target = view.holder.surface
+        val asked = android.os.SystemClock.elapsedRealtime()
+        readHandler.post {
+            try {
+                // the surface's own copy (what PixelCopy does for a SurfaceView), off the main thread
+                android.view.PixelCopy.request(target, bitmap, { result ->
+                    // on Amlogic boxes, where it is asked once a pause: how it went (a few lines a film)
+                    if (AMLOGIC) {
+                        val took = android.os.SystemClock.elapsedRealtime() - asked
+                        trail(if (result == android.view.PixelCopy.SUCCESS) "picture copy for the glass made in $took ms" else "no picture copy for the glass (Android's code $result) after $took ms")
+                    }
+                    done(if (result == android.view.PixelCopy.SUCCESS) bitmap else null, at)
+                }, readHandler)
+            } catch (e: Exception) {
+                done(null, null)
+            }
         }
     }
 

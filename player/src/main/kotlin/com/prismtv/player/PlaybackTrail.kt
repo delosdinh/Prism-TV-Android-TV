@@ -16,6 +16,8 @@ import java.util.concurrent.Executors
  * nothing to say which step came last. Formats, states, decoders, modes and times only: never a link, a title, a name
  * or an address.
  *
+ * Each line also goes to the system log (tag PrismTrail), as it is noted.
+ *
  * Written on a thread of its own (a sync can take a moment on a box's flash), in the order noted, with the time taken
  * when noted. Kept small: past [MOST] bytes the older half goes.
  */
@@ -38,6 +40,8 @@ object PlaybackTrail {
         val d = dir ?: return
         val at = System.currentTimeMillis()
         val line = text.replace(Regex("\\s+"), " ").trim()
+        // the system log too, where a session reading the box's log can see the steps of a run that went well
+        Log.i("PrismTrail", line)
         runCatching {
             writer.execute {
                 runCatching {
