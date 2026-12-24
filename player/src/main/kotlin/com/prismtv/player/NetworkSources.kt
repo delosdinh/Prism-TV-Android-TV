@@ -55,8 +55,17 @@ internal class ParallelDataSource(
         override fun createDataSource(): DataSource = ParallelDataSource(web, agent, connections)
     }
 
+    /** A film's own read (not a small piece such as a subtitle), timed for the playback record: when it opened, bytes read. */
+    private var timed = false
+    private var openedAt = 0L
+    private var readBytes = 0L
+    private var firstByteMs = -1L
+
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
+        val started = android.os.SystemClock.elapsedRealtime()
+        readBytes = 0
+        firstByteMs = -1
         val asked = dataSpec.uri.toString()
         val pin = pins[asked]
         var up = web.createDataSource()
@@ -96,7 +105,16 @@ internal class ParallelDataSource(
             first = null
         }
         // a film's own read (not a small piece such as a subtitle) says how it is loading, for Stream info
-        if (length == C.LENGTH_UNSET.toLong() || length >= ParallelReader.WORTH) lastWay = if (reader != null) n else 1
+        timed = length == C.LENGTH_UNSET.toLong() || length >= ParallelReader.WORTH
+        if (timed) {
+            lastWay = if (reader != null) n else 1
+            openedAt = android.os.SystemClock.elapsedRealtime()
+            // where in the file and how long the server took to answer (no address: it can hold a key)
+            PlaybackTrail.note(
+                "video read opened at ${dataSpec.position / MB} MB: answered in ${openedAt - started} ms" +
+                    (if (pin != null) ", straight to where the link led" else "") + ", ${if (reader != null) "$n connections" else "one connection"}",
+            )
+        }
         opened = true
         transferStarted(dataSpec)
         return length
@@ -123,8 +141,26 @@ internal class ParallelDataSource(
             first?.read(buffer, offset, length) ?: throw IOException("not open")
         }
         if (n < 0 || n == C.RESULT_END_OF_INPUT) return C.RESULT_END_OF_INPUT
+        if (timed) {
+            if (firstByteMs < 0) firstByteMs = android.os.SystemClock.elapsedRealtime() - openedAt
+            readBytes += n
+        }
         bytesTransferred(n)
         return n
+    }
+
+    /** The playback record's line for a film's read as it closes: how much it read, and how fast. */
+    private fun sayClosed() {
+        if (!timed) return
+        timed = false
+        val ms = android.os.SystemClock.elapsedRealtime() - openedAt
+        // short reads (Matroska's header and index) say only that they ended
+        if (readBytes < MB || ms <= 0) {
+            PlaybackTrail.note("video read closed after ${readBytes / 1024} KB")
+            return
+        }
+        val mbit = readBytes * 8.0 / 1_000_000 / (ms / 1000.0)
+        PlaybackTrail.note("video read closed after ${readBytes / MB} MB in ${"%.1f".format(java.util.Locale.ROOT, ms / 1000.0)} s (${mbit.toInt()} Mbit/s, first byte after $firstByteMs ms)")
     }
 
     override fun getUri(): Uri? = uri
@@ -133,6 +169,7 @@ internal class ParallelDataSource(
 
     override fun close() {
         try {
+            sayClosed()
             reader?.close()
             first?.close()
         } finally {
@@ -176,6 +213,8 @@ internal class ParallelDataSource(
 
         /** Videos whose redirect is kept at most (the one least recently opened goes first). */
         private const val PINS = 16
+
+        private const val MB = 1024L * 1024
 
         private fun pinFor(link: String, landed: String) {
             pins[link] = landed

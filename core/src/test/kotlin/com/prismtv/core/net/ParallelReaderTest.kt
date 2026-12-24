@@ -36,6 +36,27 @@ class ParallelReaderTest {
     }
 
     @Test
+    fun theOtherConnectionsWaitUntilTheReadHasEarnedThem() {
+        // Matroska's header is read and the file opened again elsewhere: no chunk asked for in between
+        val opened = mutableListOf<Long>()
+        val r = ParallelReader(0, file.size.toLong(), 3, chunk = 200_000, first = ByteArrayInputStream(file)) { from, to ->
+            synchronized(opened) { opened += from }
+            slice(from, to)
+        }
+        val buf = ByteArray(4_096)
+        var read = 0
+        while (read < 50_000) read += r.read(buf, 0, buf.size).also { assertTrue(it > 0) }
+        Thread.sleep(100)
+        assertTrue("asked for $opened", synchronized(opened) { opened.isEmpty() })
+        // half a chunk read: the next chunks are asked for
+        while (read < 100_000) read += r.read(buf, 0, buf.size)
+        val deadline = System.currentTimeMillis() + 2_000
+        while (synchronized(opened) { opened.size } < 3 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertEquals(listOf(200_000L, 400_000L, 600_000L), synchronized(opened) { opened.sorted() })
+        r.close()
+    }
+
+    @Test
     fun theWholeStretchComesOutInOrder() {
         val asked = AtomicInteger()
         val r = ParallelReader(0, file.size.toLong(), 3, chunk = 64 * 1024) { from, to ->
@@ -115,8 +136,10 @@ class ParallelReaderTest {
             asked.incrementAndGet()
             slice(from, to)
         }
+        // half the first chunk read: the others are earned
         val buf = ByteArray(1_000)
-        r.read(buf, 0, buf.size)
+        var read = 0
+        while (read < 50_000) read += r.read(buf, 0, buf.size)
         Thread.sleep(200)
         // two connections busy and the next chunk waiting for the first free one (Nuvio's depth), no further
         assertEquals(3, asked.get())

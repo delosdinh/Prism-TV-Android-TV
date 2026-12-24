@@ -14,6 +14,7 @@ import com.prismtv.core.play.UpNext
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sources.Sources
+import com.prismtv.tv.MediaKey
 import com.prismtv.tv.Nav
 import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.sources.PlayItem
@@ -915,6 +916,37 @@ class PlayerModel(
                     stopAndClose(keepPlace = true)
                     return true
                 }
+            }
+        }
+        show()
+        return true
+    }
+
+    /**
+     * The remote's Fast-forward and Rewind skip 10 seconds (as Right and Left do) and show the bar; Stop stops and goes
+     * back, the place kept. On the loading page Stop leaves, as Back does; true: taken.
+     */
+    fun mediaKey(k: MediaKey): Boolean {
+        val e = engine()
+        if (item == null) return false
+        if (source == null || status.isNotEmpty() || afterEnd) {
+            if (k == MediaKey.STOP) stopAndClose(keepPlace = false)
+            return true
+        }
+        when (k) {
+            MediaKey.STOP -> {
+                stopAndClose(keepPlace = true)
+                return true
+            }
+            MediaKey.FORWARD, MediaKey.REWIND -> {
+                // the Up Next card keeps the keys it has
+                if (upNext != null) return true
+                // the Skip button goes away, as with any other key
+                skip?.let {
+                    handled += it.key
+                    skip = null
+                }
+                seekBy(e, if (k == MediaKey.REWIND) -SEEK_MS else SEEK_MS)
             }
         }
         show()

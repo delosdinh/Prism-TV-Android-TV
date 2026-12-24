@@ -168,7 +168,7 @@ val AMLOGIC: Boolean = runCatching {
  * are fixed when Media3's player is made, so a change to them makes it again before the next video.
  */
 @OptIn(markerClass = [UnstableApi::class])
-class ExoEngine(private val context: Context) : Engine, VideoEngine {
+class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engine, VideoEngine {
     private val web = DefaultHttpDataSource.Factory()
         .setUserAgent(AGENT)
         .setConnectTimeoutMs(15_000)
@@ -215,9 +215,11 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     @Volatile private var soundConverted = ""
 
     /** The Playback settings in use, and the ones Media3's player was made with. */
-    // on an Amlogic box the first player is made with the sound guard as it starts out (on): one made before the film's
-    // own setup never sends Dolby or DTS as it is there
-    @Volatile private var current = PlayerSetup(soundGuard = AMLOGIC)
+    // the first player is made with the box's Playback settings as they are ([first]), so a film starts on it rather than
+    // on one made again (the AM9 Pro, 24 Dec 2026: made with the defaults, then again as the film began, 1.6 s later);
+    // without them, on an Amlogic box, with the sound guard on: one made before the film's own setup never sends Dolby
+    // or DTS as it is there
+    @Volatile private var current = first ?: PlayerSetup(soundGuard = AMLOGIC)
     private var madeWith: List<Any> = keyOf(current)
 
     /**

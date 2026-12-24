@@ -2663,12 +2663,7 @@ class AppGraph(
         clock = clockMs,
         played = ::rememberSource,
         notReady = ::sourceNotReady,
-        setup = { p ->
-            val read = store.reader()
-            // a language chosen on the phone for this one play (the add-on's pt.audio.once)
-            val once = audioOnce?.takeIf { it.first == p }?.second
-            PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps.withTvDolby(store[com.prismtv.core.play.TvDolby.ID]), p.title.language, live = p.live)
-        },
+        setup = { p -> playerSetup(p) },
         screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         screenWould = { shape -> sampleEngine == null && platform.screenWould(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
         screenShown = { ms -> platform.screenShown(ms) },
@@ -2685,7 +2680,7 @@ class AppGraph(
         setting = { store[it] },
         nextEpisode = { p -> if (sampleEngine != null) SampleEngine.next.takeIf { p == SampleEngine.item } else nextEpisode(p) },
         playNext = { next -> play(next, list = false, auto = true) },
-        subtitlesFor = { p -> if (sampleEngine != null) emptyList() else addonSubtitles(p) },
+        subtitlesFor = { p -> if (sampleEngine != null) emptyList() else subtitlesAhead(p) },
         subtitleOffers = { p -> if (sampleEngine != null) SampleEngine.offers else addonSubtitleOffers(p) },
         fetchSubtitle = { o -> if (sampleEngine != null) SampleEngine.fetched(o) else fetchAddonSubtitle(o) },
         segmentsOf = { p, length ->
@@ -2814,6 +2809,31 @@ class AppGraph(
      * Settings › Playback › Subtitles from my add-ons: the best subtitle in each of your languages from the add-ons
      * that offer subtitles (the add-on's subtitles.py), downloaded and checked. None when subtitles are off.
      */
+    /**
+     * The add-ons' subtitles for a title, asked for as Play is pressed (while the sources are found, or the list is
+     * open), so the video opens without first waiting up to 6 s for them (the player takes them as the video opens):
+     * the title they are for, and their answer.
+     */
+    private var subsAhead: Pair<String, kotlinx.coroutines.CompletableDeferred<List<Engine.OutsideSubtitle>>>? = null
+
+    private fun subsKey(p: PlayItem) = "${p.title.tmdb}:${p.title.imdb}:${p.season}:${p.episode}"
+
+    private fun askSubtitlesAhead(p: PlayItem) {
+        if (sampleEngine != null || p.live) return
+        val key = subsKey(p)
+        if (subsAhead?.first == key) return
+        val answer = kotlinx.coroutines.CompletableDeferred<List<Engine.OutsideSubtitle>>()
+        subsAhead = key to answer
+        background { answer.complete(runCatching { addonSubtitles(p) }.getOrDefault(emptyList())) }
+    }
+
+    /** The subtitles asked for ahead ([askSubtitlesAhead]) when they are this title's, else asked for now. */
+    private suspend fun subtitlesAhead(p: PlayItem): List<Engine.OutsideSubtitle> {
+        val ahead = subsAhead?.takeIf { it.first == subsKey(p) }?.second
+        subsAhead = null
+        return ahead?.let { runCatching { it.await() }.getOrNull() } ?: addonSubtitles(p)
+    }
+
     private suspend fun addonSubtitles(p: PlayItem): List<Engine.OutsideSubtitle> {
         if (store["addon_subtitles"] == "false" || store["subtitle_mode"] == "off") return emptyList()
         val (type, id) = AddonSubtitles.stremioId(p.title.imdb, p.season, p.episode) ?: return emptyList()
@@ -2858,6 +2878,7 @@ class AppGraph(
      */
     fun play(p: PlayItem, list: Boolean, auto: Boolean = false) {
         if (screen != Screen.SOURCES && screen != Screen.PLAYER) sourcesFrom = screen
+        askSubtitlesAhead(p)
         // Up Next (auto) always plays the first source, as the add-on's player.play(auto=True)
         if (list || (!auto && store["playback_method"] != "first") || p.title.imdb.isEmpty()) {
             sources.open(p)
@@ -3514,6 +3535,49 @@ class AppGraph(
         samples.open(page)
         if (screen != Screen.SAMPLES) samplesFrom = screen
         screen = Screen.SAMPLES
+    }
+
+    /**
+     * The Playback settings for [p] (null: for no video in particular, as the player is first made: its sound and
+     * buffer settings are fixed then, and a film whose settings match them starts on that player instead of a new one).
+     */
+    fun playerSetup(p: PlayItem? = null): PlayerSetup {
+        val read = store.reader()
+        // a language chosen on the phone for this one play (the add-on's pt.audio.once)
+        val once = p?.let { audioOnce?.takeIf { it.first == p }?.second }
+        return PlayerSetup.from(
+            if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) },
+            platform.caps.withTvDolby(store[com.prismtv.core.play.TvDolby.ID]), p?.title?.language, live = p?.live == true,
+        )
+    }
+
+    /**
+     * Fast-forward, Rewind and Stop on the remote (MediaKey): in the player they skip 10 seconds and stop, as its own
+     * buttons do; a film playing on behind the pages takes them too, and Stop ends Home's trailer or a YouTube one.
+     * False: not Prism TV's (Android passes them on: to the music's own session while music plays). On 24 Dec 2026 the
+     * AM9 Pro's Fast-forward and Rewind did nothing in a film, and Stop was taken for Back, which on Home opens the
+     * Control Centre.
+     */
+    fun onMediaKey(k: MediaKey): Boolean {
+        lastKeyAt = clockMs()
+        if (screen == Screen.PLAYER) return player.mediaKey(k)
+        if (filmBehind) {
+            when (k) {
+                MediaKey.FORWARD -> player.nudge(back = false)
+                MediaKey.REWIND -> player.nudge(back = true)
+                MediaKey.STOP -> player.stopAndClose(keepPlace = true)
+            }
+            return true
+        }
+        if (k != MediaKey.STOP) return false
+        return when {
+            screen == Screen.YOUTUBE -> youtube.onKey(Nav.BACK)
+            screen == Screen.HOME && homeTrailer.playing -> {
+                homeTrailer.stop()
+                true
+            }
+            else -> false
+        }
     }
 
     fun onKey(k: Nav): Boolean {

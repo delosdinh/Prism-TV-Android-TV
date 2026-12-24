@@ -66,7 +66,8 @@ class MainActivity : ComponentActivity() {
     /** The player (Media3), made the first time something plays and let go when the activity ends. */
     /** Media3, with mpv behind it for a video Media3 can't play (Settings › Playback › Video player). */
     private var pair: PlayerPair? = null
-    private val engine: PlayerPair get() = pair ?: PlayerPair.make(this).also { pair = it }
+    // the first player is made with the Playback settings as they are, so a film starts on it (not on one made again)
+    private val engine: PlayerPair get() = pair ?: PlayerPair.make(this, runCatching { graph.playerSetup() }.getOrNull()).also { pair = it }
 
     /** Home's trailer player (its own small ExoPlayer, made when a trailer starts). */
     private val trailerVideo by lazy { com.prismtv.tv.home.ExoTrailerVideo(this) }
@@ -492,6 +493,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        mediaOf(event.keyCode)?.let { return mediaKey(event, it) }
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
         if (nav == Nav.OK) {
             val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
@@ -543,6 +545,41 @@ class MainActivity : ComponentActivity() {
         return smooth.line(hz, scale)
     }
 
+    /** Media keys Prism TV took when they went down: their key coming up is Prism TV's too. */
+    private val mediaTaken = HashSet<Int>()
+
+    /**
+     * Fast-forward, Rewind and Stop: Prism TV's while a film or a trailer plays (they skip and stop, as the player's
+     * own buttons do), otherwise Android's, which passes them on to the music's own session while music plays. Held,
+     * Fast-forward and Rewind go on skipping as Left and Right do; Stop goes once.
+     */
+    private fun mediaKey(event: KeyEvent, key: MediaKey): Boolean {
+        val code = event.keyCode
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (event.repeatCount > 0) {
+                    if (code !in mediaTaken) return super.dispatchKeyEvent(event)
+                    if (key != MediaKey.STOP) graph.onMediaKey(key)
+                    return true
+                }
+                if (graph.onMediaKey(key)) {
+                    mediaTaken += code
+                    return true
+                }
+                mediaTaken -= code
+            }
+            KeyEvent.ACTION_UP -> if (mediaTaken.remove(code)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun mediaOf(code: Int): MediaKey? = when (code) {
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> MediaKey.FORWARD
+        KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> MediaKey.REWIND
+        KeyEvent.KEYCODE_MEDIA_STOP -> MediaKey.STOP
+        else -> null
+    }
+
     /** A key Prism TV moves and chooses with (arrows, OK, Back, Menu, Play/Pause). */
     fun isNavKey(code: Int): Boolean = navOf(code) != null
 
@@ -555,7 +592,6 @@ class MainActivity : ComponentActivity() {
         KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> Nav.BACK
         KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_BUTTON_Y -> Nav.MENU
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> Nav.PLAY_PAUSE
-        KeyEvent.KEYCODE_MEDIA_STOP -> Nav.BACK
         else -> null
     }
 

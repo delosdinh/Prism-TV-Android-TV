@@ -19,6 +19,11 @@ import java.util.concurrent.Executors
  * one before. The chunk being read is handed over as its bytes arrive, so a video starts as soon as it would on one
  * connection. [first], when given, is a request already open at [start]: it serves the first chunk.
  *
+ * The other connections start once the player has read [EARNED] bytes here (half a chunk at most): Media3 opens a
+ * Matroska file three or four times as it starts and reads only a little each time (its header, then its index at the
+ * end), and chunks asked for at each of those opens were thrown away unread, taking the line from the read that
+ * mattered (Nuvio's parallel reader earns its prefetch the same way).
+ *
  * A chunk whose request fails or ends early is asked for again from where it stopped, [RETRIES] times; then reading
  * fails with that error (the player opens the stretch again). Memory: at most [connections] + 1 chunks; full-size
  * chunks' memory is kept for the next ones (and the next reader) instead of being made afresh for each, which kept
@@ -46,6 +51,9 @@ class ParallelReader(
     @Volatile private var opening: InputStream? = first
     private var position = start
     private var next = 0
+    /** The bytes read here before the other connections start ([EARNED], half a chunk at most). */
+    private val earnAt = start + minOf(EARNED, chunk / 2L)
+    private var earned = false
 
     private inner class Part(val index: Int) {
         val from = start + index.toLong() * chunk
@@ -61,9 +69,10 @@ class ParallelReader(
         fill(0)
     }
 
-    /** Starts the chunks from [at] up to [depth] of them (those not started yet). */
+    /** Starts the chunks from [at] up to [depth] of them (those not started yet); one only until [earned]. */
     private fun fill(at: Int) {
-        while (next < count && next < at + depth) {
+        val ahead = if (earned) depth else 1
+        while (next < count && next < at + ahead) {
             val p = Part(next++)
             synchronized(lock) { parts[p.index] = p }
             workers.execute { fetch(p) }
@@ -148,6 +157,10 @@ class ParallelReader(
         val n = minOf(length, got - at)
         System.arraycopy(p.bytes, at, into, offset, n)
         position += n
+        if (!earned && position >= earnAt) {
+            earned = true
+            fill(index)
+        }
         if (position >= p.to) {
             synchronized(lock) { parts.remove(index) }
             // read to its end, so its request is over: its memory serves a later chunk
@@ -210,6 +223,9 @@ class ParallelReader(
 
         /** A wait for bytes looks again this often (ms), so a closed reader is noticed. */
         private const val WAIT_MS = 250L
+
+        /** The other connections start once this much has been read here (or half a chunk, if less). */
+        const val EARNED = 1024L * 1024
 
         /** Several connections are worth it from this many bytes left to read (three chunks). */
         const val WORTH = 3L * CHUNK
