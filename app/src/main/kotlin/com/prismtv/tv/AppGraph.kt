@@ -157,6 +157,15 @@ interface Platform : ControlCentreModel.Asks {
      */
     fun screenFor(shape: Engine.Shape?, rate: RateMatch, size: Boolean): Boolean = false
 
+    /** Whether [screenFor] would ask the TV for another mode for [shape]; nothing is asked. */
+    fun screenWould(shape: Engine.Shape, rate: RateMatch, size: Boolean): Boolean = false
+
+    /**
+     * After [screenFor] asked the TV for a mode: waits, at most [ms], until the box says the TV is on it. True when it
+     * did (false: no answer in time, or nothing asked).
+     */
+    suspend fun screenShown(ms: Long): Boolean = false
+
     /** A YouTube video in the box's YouTube app (trailers from YouTube). False when no app takes it. */
     fun openYoutube(key: String): Boolean = false
 
@@ -2661,6 +2670,8 @@ class AppGraph(
             PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps.withTvDolby(store[com.prismtv.core.play.TvDolby.ID]), p.title.language, live = p.live)
         },
         screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
+        screenWould = { shape -> sampleEngine == null && platform.screenWould(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
+        screenShown = { ms -> platform.screenShown(ms) },
         streams = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
             sources.reopenAt(s)

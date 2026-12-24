@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
                     version = BuildConfig.VERSION_NAME,
                     video = { m -> VideoSurface(m) },
                     videoCopy = ::copyVideo,
+                    videoCopyOnce = com.prismtv.player.AMLOGIC,
                     videoBehind = { m -> VideoSurface(m, behind = true) },
                     youtube = { m, mod -> YoutubeView(m, mod) },
                     trailer = { m -> trailerVideo.Surface(m) },
@@ -605,6 +606,7 @@ class MainActivity : ComponentActivity() {
                     com.prismtv.player.PlaybackTrail.note("TV mode asked: back to its own")
                     preferMode(0)
                 }
+                askedMode = 0
                 modeChanged = modeChanged && rate == RateMatch.START
                 return false
             }
@@ -612,10 +614,55 @@ class MainActivity : ComponentActivity() {
             val d = runCatching { display }.getOrNull() ?: return false
             val m = BoxCapsReader.modeFor(d, shape, rate != RateMatch.OFF, size) ?: return false
             com.prismtv.player.PlaybackTrail.note("TV mode asked: ${m.physicalWidth}x${m.physicalHeight} ${m.refreshRate} Hz (from ${d.mode.physicalWidth}x${d.mode.physicalHeight} ${d.mode.refreshRate} Hz)")
+            askedMode = m.modeId
             preferMode(m.modeId)
             modeChanged = true
             return true
         }
+
+        override fun screenWould(shape: Engine.Shape, rate: RateMatch, size: Boolean): Boolean {
+            if (rate == RateMatch.OFF && !size) return false
+            val d = runCatching { display }.getOrNull() ?: return false
+            return runCatching { BoxCapsReader.modeFor(d, shape, rate != RateMatch.OFF, size) != null }.getOrDefault(false)
+        }
+
+        /**
+         * Waits for Android's word that the display is on the mode [screenFor] asked for (DisplayManager's
+         * onDisplayChanged, as Kodi and Nuvio wait), at most [ms].
+         */
+        override suspend fun screenShown(ms: Long): Boolean {
+            val want = askedMode
+            if (want == 0) return false
+            val dm = getSystemService(android.hardware.display.DisplayManager::class.java) ?: return false
+            fun on() = runCatching { display?.mode?.modeId == want }.getOrDefault(false)
+            val start = android.os.SystemClock.elapsedRealtime()
+            val shown = on() || kotlinx.coroutines.withTimeoutOrNull(ms) {
+                kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { c ->
+                    val l = object : android.hardware.display.DisplayManager.DisplayListener {
+                        override fun onDisplayAdded(displayId: Int) = Unit
+                        override fun onDisplayRemoved(displayId: Int) = Unit
+                        override fun onDisplayChanged(displayId: Int) {
+                            if (on() && c.isActive) {
+                                dm.unregisterDisplayListener(this)
+                                c.resumeWith(Result.success(true))
+                            }
+                        }
+                    }
+                    dm.registerDisplayListener(l, android.os.Handler(android.os.Looper.getMainLooper()))
+                    c.invokeOnCancellation { dm.unregisterDisplayListener(l) }
+                    if (on() && c.isActive) {
+                        dm.unregisterDisplayListener(l)
+                        c.resumeWith(Result.success(true))
+                    }
+                }
+            } == true
+            val took = android.os.SystemClock.elapsedRealtime() - start
+            com.prismtv.player.PlaybackTrail.note(if (shown) "TV mode shown after $took ms" else "TV mode not confirmed after $took ms")
+            return shown
+        }
+
+        /** The display mode last asked for the video (0: none). */
+        private var askedMode = 0
 
         private fun preferMode(id: Int) {
             window.attributes = window.attributes.also { it.preferredDisplayModeId = id }

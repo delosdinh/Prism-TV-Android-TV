@@ -29,6 +29,12 @@ class Env(
      * for the glass of the player's panels; null where the box gives none, and in tests.
      */
     val videoCopy: suspend (Int) -> VideoCopy? = { null },
+    /**
+     * One [videoCopy] each time a panel opens instead of ten a second: on Amlogic boxes each copy has the box convert a
+     * whole decoded 4K picture for the graphics chip (its kernel's video memory), work no other player does, and the
+     * AM9 Pro restarted three times with it running (24 Dec 2026, not proven the cause).
+     */
+    val videoCopyOnce: Boolean = false,
     /** The same film's surface behind the pages while browsing, grown to fill the screen; nothing in tests. */
     val videoBehind: @Composable (Modifier) -> Unit = {},
     /** YouTube's own player for a trailer (the box's WebView); nothing in tests and on the desktop. */

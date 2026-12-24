@@ -93,6 +93,10 @@ class PlayerModel(
      * mode goes back if set so). True: the TV is switching (the video waits for it).
      */
     private val screen: (Engine.Shape?) -> Boolean = { false },
+    /** Whether [screen] would switch the TV for this shape (nothing asked yet): the video then waits for it. */
+    private val screenWould: (Engine.Shape) -> Boolean = { false },
+    /** Waits, at most the ms given, until the TV is on the mode [screen] asked for; true when it is (false: no word). */
+    private val screenShown: suspend (Long) -> Boolean = { false },
     /** The Streams button: the source list, on the source playing (its place is kept first). */
     private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
     /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
@@ -406,7 +410,7 @@ class PlayerModel(
                 didNotPlay(why)
             }
             override fun videoShape(shape: Engine.Shape) {
-                if (screen(shape)) settle(e)
+                if (screenWould(shape)) settle(e, shape)
             }
         }
         val p = item
@@ -924,15 +928,31 @@ class PlayerModel(
     /**
      * The video waits while the TV switches (the screen goes black for a moment and the sound with it), as Kodi
      * pauses during a refresh rate change; then it goes on, unless paused meanwhile.
+     *
+     * The player first lets go of its decoders and its sound output ([Engine.sleep]), and takes them again only once
+     * the TV is on its new mode and [AFTER_SWITCH_MS] more have passed: a switch sets the box's whole HDMI output up
+     * again, sound included, and Nuvio and Kodi make no decoder or sound output until it is over (Kodi waits 2 s after
+     * the switch before it opens sound sent as it is). On the AM9 Pro (23 Dec 2026) a whole-box restart came within
+     * 29 s of the TV being switched with Prism TV's decoder and sound output open. With no word from the box, it waits
+     * [SETTLE_MS] as before.
      */
-    private fun settle(e: Engine) {
+    private fun settle(e: Engine, shape: Engine.Shape) {
         val was = item
         settling = true
         e.pause()
+        val slept = e.sleep()
         if (!started) status = "Matching the TV to the video…"
         worker.launch {
-            pause(SETTLE_MS)
-            if (settling && item === was && item != null) {
+            // the decoders and the sound output are let go of before the TV is asked
+            if (slept) pause(LET_GO_MS)
+            if (item !== was || item == null) return@launch
+            if (screen(shape)) {
+                val shown = screenShown(SWITCH_MS)
+                pause(if (shown) AFTER_SWITCH_MS else SETTLE_MS)
+                if (item !== was || item == null) return@launch
+            }
+            if (slept) e.wake()
+            if (settling) {
                 settling = false
                 e.play()
             }
@@ -1304,6 +1324,15 @@ class PlayerModel(
 
         /** How long a video waits for the TV to switch its mode (most TVs take one to three seconds). */
         const val SETTLE_MS = 3_000L
+
+        /** How long the TV is given to take its new mode before the video goes on anyway ([SETTLE_MS] after). */
+        const val SWITCH_MS = 5_000L
+
+        /** After the TV took its new mode: the time it is given to show pictures and take sound again (Kodi's 2 s). */
+        const val AFTER_SWITCH_MS = 2_000L
+
+        /** The decoders and the sound output let go of ([Engine.sleep]) before the TV is asked for its new mode. */
+        const val LET_GO_MS = 300L
         const val SEEK_MS = 10_000L
         const val CONTROLS_MS = 4_000L
 

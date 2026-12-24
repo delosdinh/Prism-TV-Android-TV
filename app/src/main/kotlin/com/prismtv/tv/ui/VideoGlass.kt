@@ -26,7 +26,8 @@ import kotlin.math.roundToInt
  * The glass of the player's panels over the video (Trung, 16 Dec 2026: "Can the android still use the context menu
  * type background when video is playing for the panels? Like all the panels that is opened in the player controls?",
  * then "including the episode/chapter panels"). Kodi cannot read the video back, so its panels over a film are filled
- * flat (filmfill.py); here a small copy of the picture is taken [EVERY_MS] while the controls or a panel are up
+ * flat (filmfill.py); here a small copy of the picture is taken [EVERY_MS] (once a panel on Amlogic boxes:
+ * [Env.videoCopyOnce]) while the controls or a panel are up
  * ([Env.videoCopy]), drawn where the picture stands, black round it, and recorded as a backdrop that is never shown
  * itself: the panels' glass shows it blurred, as the long-press menu's glass shows a page ([rememberMenuGlass]).
  *
@@ -63,17 +64,21 @@ fun VideoGlassSource(glass: VideoGlass, active: Boolean, sample: ImageBitmap?, i
             return@LaunchedEffect
         }
         if (!active) return@LaunchedEffect
+        val once = env.videoCopyOnce
         var misses = 0
         while (true) {
             val c = env.videoCopy(COPY_W)
             if (c != null) {
                 glass.copy = c
                 misses = 0
+                // Amlogic boxes: the one copy stays under the panel while it is up ([Env.videoCopyOnce])
+                if (once) return@LaunchedEffect
             } else if (++misses >= MISSES) {
                 // a box that gives no copy (or stopped giving them): the panels' flat fill
                 glass.copy = null
+                if (once) return@LaunchedEffect
             }
-            delay(EVERY_MS)
+            delay(if (once) ONCE_AGAIN_MS else EVERY_MS)
         }
     }
     val copy = glass.copy
@@ -114,3 +119,6 @@ private const val EVERY_MS = 100L
 
 /** Copies missed in a row before the panels go back to the flat fill. */
 private const val MISSES = 3
+
+/** With one copy a panel ([Env.videoCopyOnce]): the wait before trying again when the box gave none (no picture yet). */
+private const val ONCE_AGAIN_MS = 500L

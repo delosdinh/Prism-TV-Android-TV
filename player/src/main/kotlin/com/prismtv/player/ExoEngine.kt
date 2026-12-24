@@ -123,6 +123,9 @@ private const val PLAYING_NOW = "playing-now.txt"
 /** The last steps of [PlaybackTrail] said in the log after a restart mid-video. */
 private const val TRAIL_SAID = 30
 
+/** How long letting go of a player waits for its decoders and sound output (ms; Media3's own wait is 500). */
+private const val RELEASE_MS = 2_000L
+
 /** Sound sent as it is whose clock stands this long while the player is ready didn't start ([ExoEngine.watchSound]). */
 private const val SOUND_STUCK_MS = 5_000L
 
@@ -138,9 +141,9 @@ private val AS_IS_SOUND = setOf(
  * 2026: DTS-HD twice as a film started, Dolby Digital Plus as one was resumed after a pause); Nuvio, sending the same
  * sound the same way, wasn't seen to. Until the cause is found and tried on the box, Settings › Playback › Amlogic
  * sound guard (on) has the box decode that sound whenever a video isn't tunnelled ([ExoEngine.asIsHeld]), and always
- * in mpv. Read into BoxCaps.amlogic.
+ * in mpv. Read into BoxCaps.amlogic; the player panels' glass takes one copy of the picture a panel here (VideoGlass).
  */
-internal val AMLOGIC: Boolean = runCatching {
+val AMLOGIC: Boolean = runCatching {
     val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER else ""
     listOf(soc, Build.HARDWARE, Build.BOARD).any { it.contains("amlogic", ignoreCase = true) }
 }.getOrDefault(false)
@@ -356,6 +359,11 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             .setMediaSourceFactory(media)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
+            // the TV's mode is Prism TV's own to change (Match frame rate, before the decoders and the sound output are
+            // made: PlayerModel.settle); Media3's own frame rate wish on the picture (Surface.setFrameRate, dropped on
+            // every pause and made again on every play) stays off, as in Nuvio
+            .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
+            .setReleaseTimeoutMs(RELEASE_MS)
             .build()
             .also {
                 listen(it)
@@ -1155,8 +1163,13 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         current = s
         fullIn?.setBackgroundColor(if (s.trueBlack) Color.TRANSPARENT else Color.BLACK)
         if (keyOf(s) != madeWith) {
-            // the sound and buffer settings are fixed when the player is made: made again, on the same surface
+            // the sound and buffer settings are fixed when the player is made: made again, on the same surface. The old
+            // one is let go of as Nuvio lets go: stopped, off the surface, then released, its decoders given up to
+            // RELEASE_MS (Media3's own wait is 0.5 s), so the new decoder isn't made while the old one still holds the box's
+            // video hardware
             val oldAss = ass
+            player.stop()
+            player.clearVideoSurface()
             player.release()
             player = make(s)
             madeWith = keyOf(s)
@@ -1335,15 +1348,19 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         val s = player.playbackState
         if (player.currentMediaItem == null || s == Player.STATE_IDLE || s == Player.STATE_ENDED) return false
         player.playWhenReady = false
+        trail("decoders and sound output let go (asleep)")
         // Media3: stop() lets go of the decoders and the buffer, and keeps the playlist, the place and the track choices
         player.stop()
         asleep = true
+        // the sound output made on waking is a new one: nothing paused to replace
+        pausedAt = 0L
         return true
     }
 
     override fun wake() {
         if (!asleep) return
         asleep = false
+        trail("awake: decoders and sound output made again")
         player.prepare()
     }
 

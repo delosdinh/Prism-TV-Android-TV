@@ -281,7 +281,7 @@ class UpNextTest {
         val asked = mutableListOf<Engine.Shape?>()
         val m = PlayerModel(
             worker, engine = { video }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
-            clock = { now }, screen = { asked += it; it != null },
+            clock = { now }, screen = { asked += it; it != null }, screenWould = { true },
         )
         video.shape = Engine.Shape(23.976f, 1920, 1080)
         m.start(episode, SampleSources.sources(), 0, fallBack = false)
