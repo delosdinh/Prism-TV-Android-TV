@@ -139,11 +139,11 @@ object CapsCheck {
                 lines += "On this Amlogic box, Dolby Vision also needs the box’s own Dolby Vision output: if Dolby Vision films " +
                     "show as HDR10 on the TV, pick Standard under Dolby Vision mode in the box’s Display settings."
             }
-            if (caps.boxSwitches && values(RateMatch.ID) != RateMatch.OFF.stored) {
-                // the AM9 Pro, 24 Dec 2026: with both switching, a 23.976 fps film played at 60 Hz
-                lines += "This box also switches the TV’s frame rate itself (Automatic frame rate in its Display settings), and " +
-                    "two switchers can fight: a film may end up at the wrong rate. Use one: turn Match frame rate off here, " +
-                    "or turn Prism TV off in the box’s Automatic frame rate list of apps."
+            if (caps.boxSwitches) {
+                // the AM9 Pro, 24 Dec 2026: with both switching a film ended up at the wrong rate, and after Prism TV's own
+                // switch Dolby Vision went out in the wrong colour format (a black picture)
+                lines += "This box switches the TV’s frame rate itself (Automatic frame rate in its Display settings), so Prism TV " +
+                    "leaves that to the box. Keep Prism TV switched on in the box’s Automatic frame rate list of apps."
             }
         }
 

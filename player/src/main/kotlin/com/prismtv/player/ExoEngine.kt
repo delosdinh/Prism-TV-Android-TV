@@ -215,9 +215,8 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     @Volatile private var soundConverted = ""
 
     /** The Playback settings in use, and the ones Media3's player was made with. */
-    // on an Amlogic box the first player is made with the sound guard as it starts out (on), as the film's setup will
-    // most often have it: made with it off, the film's setup made it again, 1.6 s more before the film opened (the AM9
-    // Pro, preview 326, 24 Dec 2026)
+    // on an Amlogic box the first player is made with the sound guard as it starts out (on): one made before the film's
+    // own setup never sends Dolby or DTS as it is there
     @Volatile private var current = PlayerSetup(soundGuard = AMLOGIC)
     private var madeWith: List<Any> = keyOf(current)
 
@@ -334,6 +333,10 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             copyHandler.post { rateRead(fps) }
         }
     }
+
+    /** The video goes out as Dolby Vision (the Dolby Vision decoder, not its HDR10 picture). */
+    private fun dolbyVision(f: Format): Boolean =
+        f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION || f.codecs.orEmpty().let { it.startsWith("dvhe") || it.startsWith("dvh1") || it.startsWith("dvav") || it.startsWith("dva1") }
 
     /** The first frames have told the video's rate (or not): Match frame rate gets the shape with it. */
     private fun rateRead(fps: Float?) {
@@ -1145,6 +1148,13 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) } } + format
         val big = sizes.maxByOrNull { it.width.coerceAtLeast(0).toLong() * it.height.coerceAtLeast(0) } ?: format
         val shape = Engine.Shape(format.frameRate.takeIf { it > 0f }, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0))
+        if (AMLOGIC && dolbyVision(format)) {
+            // the AM9 Pro (preview 327, 24 Dec 2026): after Prism TV's own switch to 23.976 Hz the box sent Dolby Vision
+            // as 4:2:2 12-bit, not the 4:4:4 8-bit its Standard mode and the TV want, and the TV showed black (the TV
+            // said Dolby Vision). The box's own switching gets the colour right, so the TV's mode is left to the box.
+            trail("TV mode left to the box (Dolby Vision on an Amlogic box)")
+            return
+        }
         listener?.videoShape(shape)
         if (shape.fps == null) {
             // the file doesn't say its rate: read from the frames' times once about four seconds have shown
