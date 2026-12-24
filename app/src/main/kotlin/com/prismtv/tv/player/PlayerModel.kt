@@ -729,9 +729,10 @@ class PlayerModel(
     /** What a trailer plays is nobody's business: no party, no account, no kept place. */
     /**
      * (the skin's seek bar window) Paused, not waiting for the video: the paused screen shows (the picture dimmed, the
-     * title, its synopsis and when it ends).
+     * title, its synopsis and when it ends). Not while the TV switches its mode for the video: once a video whose file
+     * doesn't say its rate has shown a few seconds, the TV may switch then ([settling]).
      */
-    val paused: Boolean get() = item != null && started && !playing && !buffering && status.isEmpty()
+    val paused: Boolean get() = item != null && started && !playing && !buffering && status.isEmpty() && !settling
 
     /** A live channel plays (no "Ends at"). */
     val live: Boolean get() = isLive
@@ -926,7 +927,7 @@ class PlayerModel(
     }
 
     /** The TV is changing its mode for the video: it waits, paused, until the TV shows pictures again. */
-    private var settling = false
+    private var settling by mutableStateOf(false)
 
     /**
      * The video waits while the TV switches (the screen goes black for a moment and the sound with it), as Kodi

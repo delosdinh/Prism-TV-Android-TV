@@ -31,6 +31,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
@@ -311,6 +312,45 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
 
     /** The video's rate and size have been told (once a video: Match frame rate and resolution). */
     private var shapeTold = false
+
+    /**
+     * A video whose rate Media3 doesn't know, waiting for its rate to be read from its first frames on the screen
+     * ([com.prismtv.core.play.FrameRate]); null: none. The AM9 Pro's Dolby Vision film (24 Dec 2026) came in at -1
+     * fps, so Match frame rate never asked the TV for 24 Hz.
+     */
+    private var rateFor: Engine.Shape? = null
+
+    /** The first frames' times (µs), written on Media3's playback thread only. */
+    private val rateTimes = LongArray(com.prismtv.core.play.FrameRate.FRAMES)
+    @Volatile private var rateSeen = 0
+
+    private val rateClock = VideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
+        val n = rateSeen
+        if (n >= rateTimes.size) return@VideoFrameMetadataListener
+        rateTimes[n] = presentationTimeUs
+        rateSeen = n + 1
+        if (n + 1 == rateTimes.size) {
+            val fps = com.prismtv.core.play.FrameRate.fromTimes(rateTimes.copyOf())
+            copyHandler.post { rateRead(fps) }
+        }
+    }
+
+    /** The first frames have told the video's rate (or not): Match frame rate gets the shape with it. */
+    private fun rateRead(fps: Float?) {
+        player.clearVideoFrameMetadataListener(rateClock)
+        val shape = rateFor ?: return
+        rateFor = null
+        trail(if (fps != null) "video rate read from its first frames: $fps fps" else "video rate not read from its first frames")
+        // paused meanwhile, or stopped: left as it is (the TV's switch would set it playing)
+        val st = player.playbackState
+        if (fps == null || !player.playWhenReady || st == Player.STATE_IDLE || st == Player.STATE_ENDED) return
+        listener?.videoShape(shape.copy(fps = fps))
+    }
+
+    private fun stopRateReading() {
+        rateFor = null
+        player.clearVideoFrameMetadataListener(rateClock)
+    }
 
     /** Subtitles › Auto: whether this video's audio language has been looked at yet. */
     private var subtitlesChecked = false
@@ -1104,9 +1144,15 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         val sizes = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
             .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) } } + format
         val big = sizes.maxByOrNull { it.width.coerceAtLeast(0).toLong() * it.height.coerceAtLeast(0) } ?: format
-        listener?.videoShape(
-            Engine.Shape(format.frameRate.takeIf { it > 0f }, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0)),
-        )
+        val shape = Engine.Shape(format.frameRate.takeIf { it > 0f }, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0))
+        listener?.videoShape(shape)
+        if (shape.fps == null) {
+            // the file doesn't say its rate: read from the frames' times once about four seconds have shown
+            trail("video rate not in the file: reading it from the first frames")
+            rateFor = shape
+            rateSeen = 0
+            player.setVideoFrameMetadataListener(rateClock)
+        }
     }
 
     /** The label of the subtitle just added from an add-on: chosen once the player lists it. */
@@ -1283,6 +1329,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         soundIn = null
         dropped = 0
         shapeTold = false
+        stopRateReading()
         aspect = 0f
         chapterStarts = emptyList()
         chapterTitles = emptyList()
