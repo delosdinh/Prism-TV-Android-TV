@@ -139,8 +139,11 @@ internal class ParallelDataSource(
             try {
                 r.read(buffer, offset, length)
             } catch (e: IOException) {
-                // the extra connections were turned away or broke: one connection for this server from now on
-                if (host.isNotEmpty()) single += host
+                // the extra connections were turned away or broke: one connection for this server from now on. Not when
+                // the player gave the read up itself (a seek, a stop, the TV's switch): that once left every film on one
+                // connection for the rest of the run whatever the setting said (the AM9 Pro, 25 Dec 2026)
+                val givenUp = e is java.io.InterruptedIOException || Thread.currentThread().isInterrupted
+                if (host.isNotEmpty() && !givenUp) single += host
                 throw e
             }
         } else {
