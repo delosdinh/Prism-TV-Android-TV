@@ -158,9 +158,12 @@ class WatchData(
             val state = main.watched()
             val took = clock() - now
             if (took > 20_000) log("watch history from ${main.name} took ${took / 1000} s")
-            own.write(key, Kept(state.toJson(), clock() + if (marks != null) ACTIVITY_CHECK else WATCHED_TTL))
-            parsed = null
-            keptCopy()
+            val fresh = Kept(state.toJson(), clock() + if (marks != null) ACTIVITY_CHECK else WATCHED_TTL)
+            own.write(key, fresh)
+            // the answer is the parsed copy already: not written out and read back in (on the Shield, 25 Dec 2026, a
+            // refresh after Stop made 488 MB of garbage in 2.8 s)
+            synchronized(parsing) { parsed = fresh to state }
+            state
         } catch (e: Exception) {
             log("${main.name} history failed: ${e.javaClass.simpleName}")
             null
