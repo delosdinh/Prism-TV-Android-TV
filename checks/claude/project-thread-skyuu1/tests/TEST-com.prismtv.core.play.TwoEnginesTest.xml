@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.TwoEnginesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:03:52.057Z" hostname="runnervmee2he" time="0.006">
+  <properties/>
+  <testcase name="mpvForEveryVideoAndBackToMedia3" classname="com.prismtv.core.play.TwoEnginesTest" time="0.001"/>
+  <testcase name="theSettingIsReadOnlyWhereMpvIsIn" classname="com.prismtv.core.play.TwoEnginesTest" time="0.004"/>
+  <testcase name="eachVideoGetsOneTryWithMpv" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <testcase name="media3OnlyOrNoMpvTellsTheFailure" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <testcase name="aVideoMedia3CantPlayGoesToMpvFromTheSamePlace" classname="com.prismtv.core.play.TwoEnginesTest" time="0.001"/>
+  <testcase name="aDeadLinkIsNotTriedAgain" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <testcase name="theAppLeavingTheScreenPutsThePlayingEngineToSleepAndBackNotTheOther" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <testcase name="aFailureAtTheStartTriesMpvFromTheAskedPlace" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

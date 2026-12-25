@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.UpNextTest" tests="19" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:33:30.525Z" hostname="runnervmee2he" time="0.1">
+  <properties/>
+  <testcase name="withPlayTheFirstSourceTheNextOneIsTried" classname="com.prismtv.tv.UpNextTest" time="0.011"/>
+  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="aStreamBrokenOffEarlyOrALastEpisodeJustCloses" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="aDolbyVisionVideoTakesTheTvModeBeforeItOpens" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="theEpisodeRunningOutUnderTheCardPlaysTheNextOneAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.009"/>
+  <testcase name="theGlassPanelHasItsOwnRowWithTheBarAbove" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="withoutAutoplayTheCardSaysUpNextAndGoes" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="withoutAutoplayTheCardStaysAfterTheEndSayingNotNow" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="theCardComesUpNearTheEndAndCountsDownToTheNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="anAccountsPlaceOpensAtOnceWhenTheHeaderSaysTheLength" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="aSlowServerThatKeepsSendingIsGivenLonger" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="notNowAfterTheEndLeavesAndPlayNowPlays" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="theVideoWaitsWhileTheTvSwitchesItsMode" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="theTvTakesTheModeFromTheHeaderBeforeTheVideoOpens" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="aSourceWhoseServerSendsNothingIsNotLeftOnStarting" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="anEpisodeThatEndsBeforeItsCardGetsOneAfterTheEnd" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

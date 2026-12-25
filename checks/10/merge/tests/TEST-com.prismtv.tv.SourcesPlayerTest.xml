@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.SourcesPlayerTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:19:23.721Z" hostname="runnervmee2he" time="0.091">
+  <properties/>
+  <testcase name="aSourceThatDoesNotPlayGoesBackToTheListOnTheNextOne" classname="com.prismtv.tv.SourcesPlayerTest" time="0.008"/>
+  <testcase name="backWhilePlayingBrowsesHomeWithTheFilmPlayingBehind" classname="com.prismtv.tv.SourcesPlayerTest" time="0.014"/>
+  <testcase name="theRemotesMediaKeysSkipAndStopInAFilm" classname="com.prismtv.tv.SourcesPlayerTest" time="0.007"/>
+  <testcase name="theListShowsTheBestFirstWithTabsPerAddonAndFilters" classname="com.prismtv.tv.SourcesPlayerTest" time="0.009"/>
+  <testcase name="stoppedBehindThePagesThePageStaysAndTheSettingTurnsItOff" classname="com.prismtv.tv.SourcesPlayerTest" time="0.018"/>
+  <testcase name="playOnATitleOpensTheListAndATitleWithoutAnImdbIdSaysSo" classname="com.prismtv.tv.SourcesPlayerTest" time="0.006"/>
+  <testcase name="okPlaysTheSourceAndBackKeepsThePlace" classname="com.prismtv.tv.SourcesPlayerTest" time="0.011"/>
+  <testcase name="tabNamesAreShortened" classname="com.prismtv.tv.SourcesPlayerTest" time="0.001"/>
+  <testcase name="theButtonRowOpensWithUpAndItsButtonsWork" classname="com.prismtv.tv.SourcesPlayerTest" time="0.009"/>
+  <testcase name="aSwitchedSourceThatDoesNotPlayBringsTheOneBeforeBackAtTheSameSecond" classname="com.prismtv.tv.SourcesPlayerTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

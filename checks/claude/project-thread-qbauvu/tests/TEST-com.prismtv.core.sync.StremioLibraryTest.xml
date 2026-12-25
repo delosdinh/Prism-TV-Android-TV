@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sync.StremioLibraryTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T08:25:35.691Z" hostname="runnervmee2he" time="0.022">
+  <properties/>
+  <testcase name="aFinishedEpisodeIsMarkedAndThePlaceMovesOnToTheNextUnwatched" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.005"/>
+  <testcase name="theSyncWritesAndTheScrobbleReachStremioWhenItIsSentTo" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.011"/>
+  <testcase name="aPlaceIsKeptOnATitleOnlyPlayedAsStremiosAppsKeepIt" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.0"/>
+  <testcase name="aFilmsMarksCountAndTheLibraryIsTheWatchlist" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.001"/>
+  <testcase name="theWatchedFieldIsWrittenAsStremioWritesIt" classname="com.prismtv.core.sync.StremioLibraryTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

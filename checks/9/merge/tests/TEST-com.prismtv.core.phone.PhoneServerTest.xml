@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.phone.PhoneServerTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T03:03:01.066Z" hostname="runnervmee2he" time="0.08">
+  <properties/>
+  <testcase name="keysAndPages" classname="com.prismtv.core.phone.PhoneServerTest" time="0.013"/>
+  <testcase name="thePageIsOpenAndItsHostChecked" classname="com.prismtv.core.phone.PhoneServerTest" time="0.027"/>
+  <testcase name="sealedRequestsAreAnsweredSealed" classname="com.prismtv.core.phone.PhoneServerTest" time="0.022"/>
+  <testcase name="theKeyIsThePagesNaclHash" classname="com.prismtv.core.phone.PhoneServerTest" time="0.001"/>
+  <testcase name="aWrongKeyAnOldTimeACopyOrAnotherSiteAreRefused" classname="com.prismtv.core.phone.PhoneServerTest" time="0.016"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.settings.SettingsStoreTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:03:56.810Z" hostname="runnervmee2he" time="0.006">
+  <properties/>
+  <testcase name="theLayoutChoiceAndTheRowsHaveKeysOfTheirOwn" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.0"/>
+  <testcase name="choosingALayoutThenEditingTheRowsKeepsBoth" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.001"/>
+  <testcase name="editingTheRowsThenChoosingALayoutKeepsBoth" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.001"/>
+  <testcase name="aChoiceThat305KeptUnderTheRowsKeyMovesToItsOwn" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.001"/>
+  <testcase name="aBackupFrom305IsMendedOnceItIsPutBack" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.0"/>
+  <testcase name="rowsThat305KeptStayAndTheLayoutStartsOnSpotlight" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.LiveMusicCheck" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:21:03.506Z" hostname="runnervmee2he" time="5.61">
+  <properties/>
+  <testcase name="youTubeMusicUpNext" classname="com.prismtv.core.music.LiveMusicCheck" time="5.021"/>
+  <testcase name="lrclibCopies" classname="com.prismtv.core.music.LiveMusicCheck" time="0.589"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

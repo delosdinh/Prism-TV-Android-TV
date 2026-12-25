@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.CapsCheckTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-23T08:40:16.048Z" hostname="runnervmee2he" time="0.015">
+  <properties/>
+  <testcase name="aTvThatHidesDolbyVisionIsExplainedAndHdrSettingsFollowWhatItTakes" classname="com.prismtv.core.play.CapsCheckTest" time="0.01"/>
+  <testcase name="androidsStandInScreenWithNoTvIsNotTakenForTheTv" classname="com.prismtv.core.play.CapsCheckTest" time="0.004"/>
+  <testcase name="theReportSaysWhatTheBoxAndTvCanDoAndTheNetworksSpeed" classname="com.prismtv.core.play.CapsCheckTest" time="0.0"/>
+  <testcase name="withNoTvOnlyTheBoxAndNetworkAreSuggestedFor" classname="com.prismtv.core.play.CapsCheckTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

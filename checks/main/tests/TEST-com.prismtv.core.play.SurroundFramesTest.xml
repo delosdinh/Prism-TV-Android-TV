@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.SurroundFramesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:13:55.330Z" hostname="runnervmee2he" time="0.022">
+  <properties/>
+  <testcase name="floatSoundIsReadAsItIsAndClearForgetsWhatWasHeld" classname="com.prismtv.core.play.SurroundFramesTest" time="0.0"/>
+  <testcase name="theSettingIsOffWithStereoSoundOrWithoutDolbyOnTheHdmi" classname="com.prismtv.core.play.SurroundFramesTest" time="0.001"/>
+  <testcase name="sevenPointOneFoldsEachSideIntoTheBack" classname="com.prismtv.core.play.SurroundFramesTest" time="0.009"/>
+  <testcase name="sixChannelsGoAcrossInTheirOrderAsFramesOf1536WithTheirTimes" classname="com.prismtv.core.play.SurroundFramesTest" time="0.012"/>
+  <testcase name="onlyFiveAndSevenPointOneAtDolbysRatesAreTaken" classname="com.prismtv.core.play.SurroundFramesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

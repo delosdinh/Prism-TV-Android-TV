@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sync.StatsPageTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-21T12:18:28.677Z" hostname="runnervmee2he" time="0.027">
+  <properties/>
+  <testcase name="wordsLikeTheAddOn" classname="com.prismtv.core.sync.StatsPageTest" time="0.019"/>
+  <testcase name="filmsOnlyAndEmptyPages" classname="com.prismtv.core.sync.StatsPageTest" time="0.008"/>
+  <testcase name="levelsComeInFives" classname="com.prismtv.core.sync.StatsPageTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.diag.LogMaskTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-23T08:40:12.513Z" hostname="runnervmee2he" time="0.023">
+  <properties/>
+  <testcase name="addOnsFromAccountsAreCountedBesideTheTypedLinks" classname="com.prismtv.core.diag.LogMaskTest" time="0.002"/>
+  <testcase name="diagnosticsNameAnAddOnOrShowOnlyItsHost" classname="com.prismtv.core.diag.LogMaskTest" time="0.0"/>
+  <testcase name="aWorkingTmdbKeyReadsOkNotNoAnswer" classname="com.prismtv.core.diag.LogMaskTest" time="0.004"/>
+  <testcase name="linksKeysPlacesAndKeptSecretsAreMasked" classname="com.prismtv.core.diag.LogMaskTest" time="0.016"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

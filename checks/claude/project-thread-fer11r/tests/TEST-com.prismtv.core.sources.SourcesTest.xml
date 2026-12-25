@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sources.SourcesTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-25T01:40:31.744Z" hostname="runnervmee2he" time="1.699">
+  <properties/>
+  <testcase name="aUsenetSourceIsTaggedFirstByItsAddonsWords" classname="com.prismtv.core.sources.SourcesTest" time="0.004"/>
+  <testcase name="slowAddonsShareOneWaitInsteadOfEachAddingTheirOwn" classname="com.prismtv.core.sources.SourcesTest" time="1.014"/>
+  <testcase name="theSameAddonFromTwoPlacesIsAskedOnce" classname="com.prismtv.core.sources.SourcesTest" time="0.005"/>
+  <testcase name="moreThanEightAddonsAreAllAskedAtOnce" classname="com.prismtv.core.sources.SourcesTest" time="0.62"/>
+  <testcase name="keepsThePlaceAndResumesOnlyInTheMiddle" classname="com.prismtv.core.sources.SourcesTest" time="0.015"/>
+  <testcase name="arrangesTheBestFirstAndCamsAndNoticesLast" classname="com.prismtv.core.sources.SourcesTest" time="0.011"/>
+  <testcase name="notCachedIsNotReady" classname="com.prismtv.core.sources.SourcesTest" time="0.001"/>
+  <testcase name="aSizeReadsAsTheAddonWritesItAndTheFileSizeAgrees" classname="com.prismtv.core.sources.SourcesTest" time="0.009"/>
+  <testcase name="asksEveryAddonForTheEpisodeAndSkipsOnesThatDoNotGiveStreams" classname="com.prismtv.core.sources.SourcesTest" time="0.01"/>
+  <testcase name="scrobblesOnlyToTheAccountsSentTo" classname="com.prismtv.core.sources.SourcesTest" time="0.001"/>
+  <testcase name="describesWhatTheSourceListShows" classname="com.prismtv.core.sources.SourcesTest" time="0.005"/>
+  <testcase name="cleansSymbolsATvFontMayNotDraw" classname="com.prismtv.core.sources.SourcesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

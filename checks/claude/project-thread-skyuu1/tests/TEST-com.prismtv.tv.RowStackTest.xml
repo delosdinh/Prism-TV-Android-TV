@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.RowStackTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:19:22.050Z" hostname="runnervmee2he" time="0.0">
+  <properties/>
+  <testcase name="theRowBeforeTheFocusedOneWaitsJustAboveIt" classname="com.prismtv.tv.RowStackTest" time="0.0"/>
+  <testcase name="rowsOfDifferentHeightsStackByTheirOwnHeights" classname="com.prismtv.tv.RowStackTest" time="0.0"/>
+  <testcase name="theGuideKeepsTheFocusedRowInTheMiddleOfItsNineNames" classname="com.prismtv.tv.RowStackTest" time="0.0"/>
+  <testcase name="theFocusedRowStandsAtTheTopWithTheRowsAfterItBelowAndOnePastTheFoot" classname="com.prismtv.tv.RowStackTest" time="0.0"/>
+  <testcase name="theLastRowFocusedAndNoRows" classname="com.prismtv.tv.RowStackTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.EclipseStreamTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T08:25:30.506Z" hostname="runnervmee2he" time="0.008">
+  <properties/>
+  <testcase name="a song's link is waited for half a minute and asked again when the add-on is busy" classname="com.prismtv.core.music.EclipseStreamTest" time="0.006"/>
+  <testcase name="when Atmos would not play, another add-on's plain copy is chosen" classname="com.prismtv.core.music.EclipseStreamTest" time="0.0"/>
+  <testcase name="a link that is a playlist of parts is known by what the add-on said or by its ending" classname="com.prismtv.core.music.EclipseStreamTest" time="0.0"/>
+  <testcase name="asked once when another add-on is asked at the same time" classname="com.prismtv.core.music.EclipseStreamTest" time="0.0"/>
+  <testcase name="what an add-on sends, in words, as the add-on's music source page writes it" classname="com.prismtv.core.music.EclipseStreamTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

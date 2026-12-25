@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.PlaylistImportTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:13:52.199Z" hostname="runnervmee2he" time="0.036">
+  <properties/>
+  <testcase name="spotifysEmbedPageGivesTheNameAndSongs" classname="com.prismtv.core.music.PlaylistImportTest" time="0.005"/>
+  <testcase name="aYouTubePlaylistIsReadPageByPage" classname="com.prismtv.core.music.PlaylistImportTest" time="0.009"/>
+  <testcase name="theSongsFoundBecomeAPlaylistOfYourOwn" classname="com.prismtv.core.music.PlaylistImportTest" time="0.015"/>
+  <testcase name="m3uFilesNameTheirSongs" classname="com.prismtv.core.music.PlaylistImportTest" time="0.001"/>
+  <testcase name="csvFilesAreReadByTheirHeadings" classname="com.prismtv.core.music.PlaylistImportTest" time="0.003"/>
+  <testcase name="linksSayWhichPlaylistTheyAre" classname="com.prismtv.core.music.PlaylistImportTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

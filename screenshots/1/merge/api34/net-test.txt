@@ -1,0 +1,23 @@
+NET ALIVE
+disk cache (KB):
+23112	cache/video
+--------- beginning of main
+12-21 21:24:27.510 19459 19459 I ExoPlayerImpl: Release bf878d8 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
+12-21 21:24:28.173 19459 19459 I ExoPlayerImpl: Init 8c075e0 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-21 21:24:28.195 19459 19459 I ExoPlayerImpl: Release 8c075e0 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
+12-21 21:24:28.211 19459 19459 I ExoPlayerImpl: Init 6fb20f8 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+server:
+  11.58 s  whole 200  open=1  most=1  requests=1
+  11.65 s  range 4194304-8388607 206  open=2  most=2  requests=2
+  11.66 s  range 8388608-12582911 206  open=3  most=3  requests=3
+  11.76 s  range 23573244-23573312 206  open=4  most=4  requests=4
+  11.77 s  closed by Prism TV  open=3  most=4  requests=4
+  11.78 s  closed by Prism TV  open=2  most=4  requests=4
+  11.78 s  closed by Prism TV  open=1  most=4  requests=4
+  11.91 s  range 757-23573243 206  open=1  most=4  requests=5
+  11.94 s  range 4195061-8389364 206  open=2  most=4  requests=6
+  11.94 s  range 8389365-12583668 206  open=3  most=4  requests=7
+  17.46 s  range 12583669-16777972 206  open=2  most=4  requests=8
+  17.58 s  closed by Prism TV  open=2  most=4  requests=8
+  18.88 s  range 16777973-20972276 206  open=2  most=4  requests=9
+  19.80 s  range 20972277-23573243 206  open=3  most=4  requests=10

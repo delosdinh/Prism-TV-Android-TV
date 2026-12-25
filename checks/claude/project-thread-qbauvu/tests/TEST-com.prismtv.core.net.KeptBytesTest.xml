@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.net.KeptBytesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-25T08:25:30.831Z" hostname="runnervmee2he" time="0.257">
+  <properties/>
+  <testcase name="onlyTheLastFilmsAreKept" classname="com.prismtv.core.net.KeptBytesTest" time="0.002"/>
+  <testcase name="aPartThatFailsLetsTheOpenGoOn" classname="com.prismtv.core.net.KeptBytesTest" time="0.104"/>
+  <testcase name="anOpenWaitsForThePartComingFromThere" classname="com.prismtv.core.net.KeptBytesTest" time="0.151"/>
+  <testcase name="anOpenInsideAKeptPartFindsIt" classname="com.prismtv.core.net.KeptBytesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

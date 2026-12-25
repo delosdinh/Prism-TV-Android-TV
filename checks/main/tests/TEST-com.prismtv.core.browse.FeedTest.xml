@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.browse.FeedTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:13:50.626Z" hostname="runnervmee2he" time="0.108">
+  <properties/>
+  <testcase name="aPersonsPageIsTheirWorkMostPopularFirstWithoutTalkShows" classname="com.prismtv.core.browse.FeedTest" time="0.006"/>
+  <testcase name="myCollectionsIsLeftOutWhenNothingCanBeFetched" classname="com.prismtv.core.browse.FeedTest" time="0.018"/>
+  <testcase name="emptyRowsAreLeftOutAndTheRestKeepTheirOrder" classname="com.prismtv.core.browse.FeedTest" time="0.031"/>
+  <testcase name="theSpotlightFollowsEachHubsSettingAndKeepsAnEvenNumberWithPictures" classname="com.prismtv.core.browse.FeedTest" time="0.005"/>
+  <testcase name="theSampleFeedFillsEveryRowWithItsOwnPictures" classname="com.prismtv.core.browse.FeedTest" time="0.006"/>
+  <testcase name="aMadeRowOfFiltersEndsInViewAllButAPersonsRowDoesNot" classname="com.prismtv.core.browse.FeedTest" time="0.011"/>
+  <testcase name="viewAllEndsTheRowsWithMorePagesAndOpensTheWholeListPageByPage" classname="com.prismtv.core.browse.FeedTest" time="0.027"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

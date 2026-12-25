@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.browse.OmdbTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-21T12:18:23.056Z" hostname="runnervmee2he" time="0.041">
+  <properties/>
+  <testcase name="no key asks nothing, a refusal stops the asking for an hour" classname="com.prismtv.core.browse.OmdbTest" time="0.031"/>
+  <testcase name="cards only read what is kept, the rest is asked in the background and shows next time" classname="com.prismtv.core.browse.OmdbTest" time="0.009"/>
+  <testcase name="the award tag reads the biggest award won, else nominated for" classname="com.prismtv.core.browse.OmdbTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

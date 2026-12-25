@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.weather.WeatherPageTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:03:54.406Z" hostname="runnervmee2he" time="0.016">
+  <properties/>
+  <testcase name="theWholeForecastIsReadFromOpenMeteo" classname="com.prismtv.core.weather.WeatherPageTest" time="0.006"/>
+  <testcase name="timesAreTheBoxsTwelveOrTwentyFourHours" classname="com.prismtv.core.weather.WeatherPageTest" time="0.001"/>
+  <testcase name="eachDaysBarIsSetAgainstTheWeeksCoolestAndWarmest" classname="com.prismtv.core.weather.WeatherPageTest" time="0.004"/>
+  <testcase name="theHighlightsSayNowTodayTheWindAndTheNextDays" classname="com.prismtv.core.weather.WeatherPageTest" time="0.002"/>
+  <testcase name="theTilesWordsAreTheAddOns" classname="com.prismtv.core.weather.WeatherPageTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

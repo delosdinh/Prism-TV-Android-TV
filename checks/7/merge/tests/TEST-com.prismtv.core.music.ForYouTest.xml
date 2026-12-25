@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.ForYouTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-23T08:40:13.627Z" hostname="runnervmee2he" time="0.042">
+  <properties/>
+  <testcase name="listenNowShowsYourRowsFromTheCatalogue" classname="com.prismtv.core.music.ForYouTest" time="0.035"/>
+  <testcase name="newFromYourArtistsIsTheLastFourMonthsNewestFirst" classname="com.prismtv.core.music.ForYouTest" time="0.0"/>
+  <testcase name="forYouTakesTheRadiosInTurnsWithoutWhatYouLike" classname="com.prismtv.core.music.ForYouTest" time="0.001"/>
+  <testcase name="yourArtistsAreThoseYouFollowThenLikeThenPlayed" classname="com.prismtv.core.music.ForYouTest" time="0.006"/>
+  <testcase name="artistsLikeYoursAreThoseYoursShare" classname="com.prismtv.core.music.ForYouTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

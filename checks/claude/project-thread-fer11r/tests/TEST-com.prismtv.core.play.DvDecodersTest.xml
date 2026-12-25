@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.DvDecodersTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-25T01:40:31.100Z" hostname="runnervmee2he" time="0.007">
+  <properties/>
+  <testcase name="theHdr10PictureFirstOnlyWhenAskedOrTheTvSaysNo" classname="com.prismtv.core.play.DvDecodersTest" time="0.0"/>
+  <testcase name="theSetupCarriesTheModeAndWhatTheBoxSays" classname="com.prismtv.core.play.DvDecodersTest" time="0.0"/>
+  <testcase name="av1DolbyVisionUsesTheAv1DecoderUnderneathNotHevc" classname="com.prismtv.core.play.DvDecodersTest" time="0.0"/>
+  <testcase name="theCodecsStringNamesTheProfileAndThePictureUnderneath" classname="com.prismtv.core.play.DvDecodersTest" time="0.0"/>
+  <testcase name="profile81GoesToTheDolbyVisionDecoderWhateverAndroidSaysOfTheTv" classname="com.prismtv.core.play.DvDecodersTest" time="0.0"/>
+  <testcase name="streamInfoSaysWhyItPlayedAsHdr10" classname="com.prismtv.core.play.DvDecodersTest" time="0.005"/>
+  <testcase name="aPictureThatCantBeShownAsItIsGoesToDolbyVisionFirst" classname="com.prismtv.core.play.DvDecodersTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

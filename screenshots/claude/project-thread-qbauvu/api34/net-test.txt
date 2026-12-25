@@ -1,0 +1,9 @@
+NET ALIVE
+disk cache (KB):
+19952	cache/video
+--------- beginning of main
+12-25 09:55:04.840 20346 20346 I ExoPlayerImpl: Init 8eee62b [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+server:
+   8.98 s  range 0-262143 206  open=1  most=1  requests=1
+   9.19 s  range 23583155-23583223 206  open=1  most=1  requests=2
+  11.25 s  range 262144-23583154 206  open=1  most=1  requests=3

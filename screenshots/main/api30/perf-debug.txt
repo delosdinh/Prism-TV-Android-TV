@@ -1,0 +1,21 @@
+memory idle:  Java Heap: 11492 23140; Native Heap: 41072 42700; Graphics: 0 0; TOTAL PSS: 99313 TOTAL RSS: 208136 TOTAL SWAP PSS: 53
+rows: Total frames rendered: 413
+rows: Janky frames: 413 (100.00%)
+rows: 50th percentile: 150ms
+rows: 90th percentile: 200ms
+rows: 95th percentile: 250ms
+rows: 99th percentile: 350ms
+rows: Number Slow UI thread: 278
+rows: Number Slow bitmap uploads: 77
+rows: Number Frame deadline missed: 413
+memory after rows:  Java Heap: 13216 24900; Native Heap: 55732 57328; Graphics: 0 0; TOTAL PSS: 117594 TOTAL RSS: 228712 TOTAL SWAP PSS: 34
+title: Total frames rendered: 170
+title: Janky frames: 170 (100.00%)
+title: 50th percentile: 73ms
+title: 90th percentile: 150ms
+title: 95th percentile: 200ms
+title: 99th percentile: 250ms
+title: Number Slow UI thread: 43
+title: Number Slow bitmap uploads: 7
+title: Number Frame deadline missed: 170
+memory after title pages:  Java Heap: 16936 28620; Native Heap: 56540 58128; Graphics: 0 0; TOTAL PSS: 122249 TOTAL RSS: 233564 TOTAL SWAP PSS: 34

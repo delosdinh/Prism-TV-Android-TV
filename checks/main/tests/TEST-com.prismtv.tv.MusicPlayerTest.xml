@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.MusicPlayerTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:21:20.966Z" hostname="runnervmee2he" time="0.231">
+  <properties/>
+  <testcase name="aPlayerThatRefusesIsSaidAndTheNextSongTried" classname="com.prismtv.tv.MusicPlayerTest" time="0.004"/>
+  <testcase name="aCopyTheBoxCannotPlayGivesWayToAnotherAddOnsCopy" classname="com.prismtv.tv.MusicPlayerTest" time="0.002"/>
+  <testcase name="aSourceThatFailsSkipsTheSong" classname="com.prismtv.tv.MusicPlayerTest" time="0.011"/>
+  <testcase name="aSongNoSourceHasPlaysOnYouTubeAndUpNextGoesOnAfter" classname="com.prismtv.tv.MusicPlayerTest" time="0.003"/>
+  <testcase name="aSongThatNeverStartsGivesWayToTheNextOne" classname="com.prismtv.tv.MusicPlayerTest" time="0.001"/>
+  <testcase name="aServersPassingTroubleTriesTheSameLinkOnceMore" classname="com.prismtv.tv.MusicPlayerTest" time="0.002"/>
+  <testcase name="aLookupThatHangsIsASongWithNoStream" classname="com.prismtv.tv.MusicPlayerTest" time="0.204"/>
+  <testcase name="upNextKeepsItselfFilledWithYourSongsMixedInAndAutoplayOffTakesThemOut" classname="com.prismtv.tv.MusicPlayerTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

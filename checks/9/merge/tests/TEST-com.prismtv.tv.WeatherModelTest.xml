@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.WeatherModelTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-25T03:18:45.560Z" hostname="runnervmee2he" time="0.011">
+  <properties/>
+  <testcase name="theButtonsHighlightsAndTodayMoveAsTheSkinsDo" classname="com.prismtv.tv.WeatherModelTest" time="0.011"/>
+  <testcase name="withoutHoursTodayCannotBeSelected" classname="com.prismtv.tv.WeatherModelTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

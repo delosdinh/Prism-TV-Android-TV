@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.MusicTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-21T12:18:24.393Z" hostname="runnervmee2he" time="0.144">
+  <properties/>
+  <testcase name="the same song from two add-ons shows once and keeps the other's id" classname="com.prismtv.core.music.MusicTest" time="0.0"/>
+  <testcase name="titles lose an add-on's marks and the explicit note" classname="com.prismtv.core.music.MusicTest" time="0.006"/>
+  <testcase name="synced lyrics with Apple's pauses" classname="com.prismtv.core.music.MusicTest" time="0.001"/>
+  <testcase name="lyrics come from LRCLIB's copy timed for the length that plays" classname="com.prismtv.core.music.MusicTest" time="0.022"/>
+  <testcase name="quality labels as Apple Music words" classname="com.prismtv.core.music.MusicTest" time="0.001"/>
+  <testcase name="the library likes, remembers what played and keeps playlists" classname="com.prismtv.core.music.MusicTest" time="0.01"/>
+  <testcase name="the catalogue's charts and Deezer rows" classname="com.prismtv.core.music.MusicTest" time="0.029"/>
+  <testcase name="a song another add-on found plays from the next one by its resolve" classname="com.prismtv.core.music.MusicTest" time="0.059"/>
+  <testcase name="an item goes to JSON and back unchanged" classname="com.prismtv.core.music.MusicTest" time="0.0"/>
+  <testcase name="Listen Now shows a kept copy and asks the source again behind it" classname="com.prismtv.core.music.MusicTest" time="0.004"/>
+  <testcase name="an Eclipse add-on reads its catalogues, albums and streams" classname="com.prismtv.core.music.MusicTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

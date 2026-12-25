@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.UpNextMixTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:03:48.970Z" hostname="runnervmee2he" time="0.007">
+  <properties/>
+  <testcase name="the radio's order with one of your own fitting songs in every four" classname="com.prismtv.core.music.UpNextMixTest" time="0.006"/>
+  <testcase name="nothing already in the queue, nor the same song from another source, and no more than the room" classname="com.prismtv.core.music.UpNextMixTest" time="0.001"/>
+  <testcase name="with no radio your own songs keep the music going" classname="com.prismtv.core.music.UpNextMixTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
