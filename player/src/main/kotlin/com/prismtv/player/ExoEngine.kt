@@ -1055,7 +1055,8 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
      * second where the box keeps it (Android's own limit). Asked on the main thread, that wait froze the whole screen:
      * on the AM9 Pro (24 Dec 2026) the paused screen came up 0.7 to 1.2 s after the key.
      */
-    private val readHandler by lazy { android.os.Handler(android.os.HandlerThread("prism-copy").apply { start() }.looper) }
+    private val readMade = lazy { android.os.Handler(android.os.HandlerThread("prism-copy").apply { start() }.looper) }
+    private val readHandler by readMade
 
     /**
      * A small copy of the picture on the screen now, [width] px wide at the surface's shape, and where the surface
@@ -1502,6 +1503,8 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         forgetPlayingNow()
         player.release()
         ass.release()
+        // its thread goes with the player (one was left behind each time the page was made again)
+        if (readMade.isInitialized()) readHandler.looper.quitSafely()
     }
 
     /** The video's tracks of one kind that the box can play, each with an id ("group:track") for choosing it. */
