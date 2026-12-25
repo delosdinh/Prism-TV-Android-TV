@@ -93,6 +93,7 @@ class TwoEngines(private val first: Engine, private val second: () -> Engine?) :
     override fun stop() = current.stop()
     override fun sleep(): Boolean = current.sleep()
     override fun wake() = current.wake()
+    override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? = first.probeShape(url, headers)
 
     override val positionMs: Long get() = current.positionMs
     override val durationMs: Long get() = current.durationMs

@@ -14,6 +14,7 @@ import com.prismtv.core.play.UpNext
 import com.prismtv.core.play.Progress
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sources.Sources
+import com.prismtv.tv.MediaKey
 import com.prismtv.tv.Nav
 import com.prismtv.tv.accounts.Worker
 import com.prismtv.tv.sources.PlayItem
@@ -93,6 +94,20 @@ class PlayerModel(
      * mode goes back if set so). True: the TV is switching (the video waits for it).
      */
     private val screen: (Engine.Shape?) -> Boolean = { false },
+    /** Whether [screen] would switch the TV for this shape (nothing asked yet): the video then waits for it. */
+    private val screenWould: (Engine.Shape) -> Boolean = { false },
+    /** Waits, at most the ms given, until the TV is on the mode [screen] asked for; true when it is (false: no word). */
+    private val screenShown: suspend (Long) -> Boolean = { false },
+    /**
+     * The box switches the TV's mode itself (Amlogic's Automatic frame rate): it is given [BOX_FIRST_MS] first, and
+     * [screen] asks only if the TV is still on another mode.
+     */
+    private val boxSwitches: () -> Boolean = { false },
+    /**
+     * The TV's mode is asked for before the video opens, from its header ([Engine.probeShape]): Match frame rate is on
+     * (each look costs a request to the server first).
+     */
+    private val preflight: () -> Boolean = { false },
     /** The Streams button: the source list, on the source playing (its place is kept first). */
     private val streams: (PlayItem, List<Source>, Source) -> Unit = { _, _, _ -> },
     /** How long the controls stay up after a key (Settings › Playback › Hide controls after; 0: they stay). */
@@ -406,7 +421,18 @@ class PlayerModel(
                 didNotPlay(why)
             }
             override fun videoShape(shape: Engine.Shape) {
-                if (screen(shape)) settle(e)
+                if (!boxSwitches()) {
+                    if (screenWould(shape)) settle(e, shape)
+                    return
+                }
+                // the box's own switching, given a moment first: on the AM9 Pro (24 Dec 2026) it switched for a film
+                // once and then not again (never while Dolby or DTS went out as it is), so a film stayed at 60 Hz
+                val was = item
+                worker.launch {
+                    pause(BOX_FIRST_MS)
+                    if (item !== was || item == null) return@launch
+                    if (screenWould(shape)) settle(e, shape)
+                }
             }
         }
         val p = item
@@ -436,6 +462,29 @@ class PlayerModel(
             e.setup(ps)
         }
         e.addSubtitles(subs)
+        if (p == null || p.trailer || p.live || !preflight()) return open(e, s, startMs)
+        // the TV takes the video's mode before any decoder or sound output is made (Nuvio's preflight, Kodi's order):
+        // the video's rate from its header; else it is asked for as the video's format comes, as before. On the AM9 Pro
+        // (24 Dec 2026) the switch made once the film played held it up 6.4 s; Nuvio switched first and never stopped.
+        // Dolby Vision too: on an Amlogic box only here, before its decoder exists (the box then sets Dolby Vision's
+        // colour as it starts); a switch once it plays blacked the picture out there, so the engine leaves that to the box
+        worker.launch {
+            val shape = worker.io { runCatching { e.probeShape(s.stream.url, s.stream.headers) }.getOrNull() }
+            if (item !== p || source !== s) return@launch
+            if (shape != null && screenWould(shape)) {
+                status = "Matching the TV to the video…"
+                if (screen(shape)) {
+                    val shown = screenShown(SWITCH_MS)
+                    pause(if (shown) BEFORE_OPEN_MS else SETTLE_MS)
+                }
+                if (item !== p || source !== s) return@launch
+                status = "Starting…"
+            }
+            open(e, s, startMs)
+        }
+    }
+
+    private fun open(e: Engine, s: Source, startMs: Long) {
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
     }
@@ -715,16 +764,20 @@ class PlayerModel(
         positionMs = e.positionMs
         durationMs = e.durationMs
         bufferedMs = e.bufferedMs
-        if (about.isEmpty()) about = e.about
+        // read until it has both the picture and the sound: the sound's format can come a moment after the picture's
+        // (preview 325 on the AM9 Pro, 24 Dec 2026: the panel showed 4K and DOLBY VISION but not 5.1); kept after that,
+        // so the tags don't go while the decoders are let go of
+        if (" · " !in about) e.about.takeIf { it.isNotEmpty() }?.let { about = it }
         e.chapters.let { if (it != chapters) chapters = it }
     }
 
     /** What a trailer plays is nobody's business: no party, no account, no kept place. */
     /**
      * (the skin's seek bar window) Paused, not waiting for the video: the paused screen shows (the picture dimmed, the
-     * title, its synopsis and when it ends).
+     * title, its synopsis and when it ends). Not while the TV switches its mode for the video: once a video whose file
+     * doesn't say its rate has shown a few seconds, the TV may switch then ([settling]).
      */
-    val paused: Boolean get() = item != null && started && !playing && !buffering && status.isEmpty()
+    val paused: Boolean get() = item != null && started && !playing && !buffering && status.isEmpty() && !settling
 
     /** A live channel plays (no "Ends at"). */
     val live: Boolean get() = isLive
@@ -897,6 +950,37 @@ class PlayerModel(
         return true
     }
 
+    /**
+     * The remote's Fast-forward and Rewind skip 10 seconds (as Right and Left do) and show the bar; Stop stops and goes
+     * back, the place kept. On the loading page Stop leaves, as Back does; true: taken.
+     */
+    fun mediaKey(k: MediaKey): Boolean {
+        val e = engine()
+        if (item == null) return false
+        if (source == null || status.isNotEmpty() || afterEnd) {
+            if (k == MediaKey.STOP) stopAndClose(keepPlace = false)
+            return true
+        }
+        when (k) {
+            MediaKey.STOP -> {
+                stopAndClose(keepPlace = true)
+                return true
+            }
+            MediaKey.FORWARD, MediaKey.REWIND -> {
+                // the Up Next card keeps the keys it has
+                if (upNext != null) return true
+                // the Skip button goes away, as with any other key
+                skip?.let {
+                    handled += it.key
+                    skip = null
+                }
+                seekBy(e, if (k == MediaKey.REWIND) -SEEK_MS else SEEK_MS)
+            }
+        }
+        show()
+        return true
+    }
+
     private fun openButtons() {
         buttonsOpen = true
         onBar = false
@@ -919,20 +1003,36 @@ class PlayerModel(
     }
 
     /** The TV is changing its mode for the video: it waits, paused, until the TV shows pictures again. */
-    private var settling = false
+    private var settling by mutableStateOf(false)
 
     /**
      * The video waits while the TV switches (the screen goes black for a moment and the sound with it), as Kodi
      * pauses during a refresh rate change; then it goes on, unless paused meanwhile.
+     *
+     * The player first lets go of its decoders and its sound output ([Engine.sleep]), and takes them again only once
+     * the TV is on its new mode and [AFTER_SWITCH_MS] more have passed: a switch sets the box's whole HDMI output up
+     * again, sound included, and Nuvio and Kodi make no decoder or sound output until it is over (Kodi waits 2 s after
+     * the switch before it opens sound sent as it is). On the AM9 Pro (23 Dec 2026) a whole-box restart came within
+     * 29 s of the TV being switched with Prism TV's decoder and sound output open. With no word from the box, it waits
+     * [SETTLE_MS] as before.
      */
-    private fun settle(e: Engine) {
+    private fun settle(e: Engine, shape: Engine.Shape) {
         val was = item
         settling = true
         e.pause()
+        val slept = e.sleep()
         if (!started) status = "Matching the TV to the video…"
         worker.launch {
-            pause(SETTLE_MS)
-            if (settling && item === was && item != null) {
+            // the decoders and the sound output are let go of before the TV is asked
+            if (slept) pause(LET_GO_MS)
+            if (item !== was || item == null) return@launch
+            if (screen(shape)) {
+                val shown = screenShown(SWITCH_MS)
+                pause(if (shown) AFTER_SWITCH_MS else SETTLE_MS)
+                if (item !== was || item == null) return@launch
+            }
+            if (slept) e.wake()
+            if (settling) {
                 settling = false
                 e.play()
             }
@@ -1304,6 +1404,24 @@ class PlayerModel(
 
         /** How long a video waits for the TV to switch its mode (most TVs take one to three seconds). */
         const val SETTLE_MS = 3_000L
+
+        /**
+         * After the TV has taken the video's mode, before the video opens (no decoder or sound output was open while it
+         * switched; Nuvio waits 120 ms): the TV's own picture settles.
+         */
+        const val BEFORE_OPEN_MS = 800L
+
+        /** How long the TV is given to take its new mode before the video goes on anyway ([SETTLE_MS] after). */
+        const val SWITCH_MS = 5_000L
+
+        /** After the TV took its new mode: the time it is given to show pictures and take sound again (Kodi's 2 s). */
+        const val AFTER_SWITCH_MS = 2_000L
+
+        /** The decoders and the sound output let go of ([Engine.sleep]) before the TV is asked for its new mode. */
+        const val LET_GO_MS = 300L
+
+        /** Where the box switches the TV itself: how long it is given before Prism TV asks (it took 0.2 s when it did). */
+        const val BOX_FIRST_MS = 2_000L
         const val SEEK_MS = 10_000L
         const val CONTROLS_MS = 4_000L
 

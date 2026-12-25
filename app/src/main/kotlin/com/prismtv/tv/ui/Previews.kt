@@ -252,3 +252,102 @@ fun MenuPreview(picture: Int = PREVIEW_PICTURE) {
         }
     }
 }
+
+/**
+ * Home layout's preview (Trung, 23 Dec 2026: "make the setting like a preview similar to the appearance sub menus"):
+ * Spotlight, the hub bar, the title with Play and More Info, one row peeking at the foot; More rows, the bar stepped
+ * away, the title at the top and rows of cards under it, the first card lit; Rows only, the bar kept and three rows
+ * under it over the picture blurred and darkened, the lit card's name and facts by its row's name. Made-up cards
+ * over the test picture.
+ */
+@Composable
+fun HomeLayoutPreview(layout: String, picture: Int = PREVIEW_PICTURE) {
+    val env = LocalEnv.current
+    val look = LocalLook.current
+    val b = rememberBackdrop(look.blurLevel)
+    val more = layout == com.prismtv.core.settings.AndroidCatalogue.HOME_MORE_ROWS
+    val only = layout == com.prismtv.core.settings.AndroidCatalogue.HOME_ROWS_ONLY
+    val shown = env.backdrops.getOrNull(picture)
+    val blurred = androidx.compose.runtime.remember(shown, only) { if (only) shown?.let { blurredSmall(it) } else null }
+    Box(Modifier.fillMaxSize()) {
+        PicturePage(b, if (only) blurred else shown, moving = false, shades = null, over = null)
+        CompositionLocalProvider(LocalBackdrop provides b) {
+            Canvas(Modifier.fillMaxSize()) {
+                // the foot's shade, as Home's under its rows; Rows only darkens it all
+                if (only) drawRect(Color.Black.copy(alpha = 0.5f))
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = if (more) 0.6f else 0.45f)), startY = size.height * 0.25f))
+                val w = 96.dp.toPx()
+                val h = 54.dp.toPx()
+                val gap = 10.dp.toPx()
+                val tops = when {
+                    only -> listOf(70.dp.toPx(), 144.dp.toPx(), 218.dp.toPx())
+                    more -> listOf(96.dp.toPx(), 176.dp.toPx())
+                    else -> listOf(196.dp.toPx())
+                }
+                tops.forEachIndexed { r, top -> miniCards(top, w, h, gap, lit = (more || only) && r == 0, shift = r * 3) }
+            }
+            if (!more) {
+                Row(
+                    Modifier.align(Alignment.TopCenter).padding(top = 16.dp).height(26.dp)
+                        .glass(RoundedCornerShape(13.dp), role = GlassRole.BAR, shadow = true).padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    listOf("Watch Now", "Movies", "TV Shows", "Discover", "Music").forEachIndexed { i, t -> MiniTab(t, focused = i == 0) }
+                }
+            }
+            if (!only) Column(Modifier.align(Alignment.TopStart).padding(start = 26.dp, top = if (more) 14.dp else 72.dp)) {
+                PText("Northern Lights", if (more) 20.sp else 24.sp, FontWeight.Bold, Color.White, shadow = true)
+                Spacer(Modifier.height(3.dp))
+                PText("Documentary  ·  2026  ·  52 min", 10.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), shadow = true)
+                if (more) {
+                    Spacer(Modifier.height(3.dp))
+                    PText("Ice, light and the people who wait all winter for it.", 10.sp, FontWeight.Normal, Color.White.copy(alpha = 0.7f), shadow = true)
+                } else {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton("Play", Icons.Rounded.PlayArrow, focused = true, height = 26.dp, textSize = 12.sp)
+                        GlassButton("More Info", null, focused = false, height = 26.dp, textSize = 12.sp)
+                    }
+                }
+            }
+            val heads = when {
+                only -> listOf("Up Next" to 54.dp, "Trending" to 128.dp, "New Releases" to 202.dp)
+                more -> listOf("Up Next" to 80.dp, "Trending" to 160.dp)
+                else -> listOf("Up Next" to 180.dp)
+            }
+            for ((name, y) in heads) {
+                PText(name, 10.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f), Modifier.padding(start = 26.dp, top = y), shadow = true)
+            }
+            if (only) {
+                PText(
+                    "Northern Lights  ·  2026  ·  52m  ·  ★ 8.1", 9.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f),
+                    Modifier.align(Alignment.TopEnd).padding(end = 26.dp, top = 55.dp), shadow = true,
+                )
+            }
+        }
+    }
+}
+
+/** A row of made-up landscape cards from 26 dp in, [lit] the first one focused (a little larger, a white edge). */
+private fun DrawScope.miniCards(top: Float, w: Float, h: Float, gap: Float, lit: Boolean, shift: Int) {
+    val colours = listOf(0xFF3FC1C9 to 0xFF174F7A, 0xFFE8505B to 0xFF6E1A36, 0xFF9B5DE5 to 0xFF32156A, 0xFFF9A826 to 0xFFA4470A, 0xFF1FC98A to 0xFF0A4F3C, 0xFFF15BB5 to 0xFF6E1A50)
+    val corner = CornerRadius(7.dp.toPx())
+    var x = 26.dp.toPx()
+    var i = 0
+    while (x < size.width) {
+        val grow = if (lit && i == 0) 1.08f else 1f
+        val cw = w * grow
+        val ch = h * grow
+        val cx = x - (cw - w) / 2
+        val cy = top - (ch - h) / 2
+        val (a, b) = colours[(i + shift) % colours.size]
+        drawRoundRect(Brush.linearGradient(listOf(Color(a), Color(b)), Offset(cx, cy), Offset(cx + cw, cy + ch)), Offset(cx, cy), Size(cw, ch), corner)
+        drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(cx + 7.dp.toPx(), cy + ch - 12.dp.toPx()), Size(cw * 0.5f, 3.dp.toPx()), CornerRadius(1.5.dp.toPx()))
+        if (lit && i == 0) {
+            drawRoundRect(Color.White, Offset(cx, cy), Size(cw, ch), corner, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        }
+        x += w + gap
+        i++
+    }
+}

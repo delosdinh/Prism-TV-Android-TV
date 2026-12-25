@@ -81,7 +81,7 @@ object HomeLayout {
         val name = (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { "Add-on row" }.take(80)
         val live = when (val l = o["live"] as? JsonPrimitive) {
             null -> if (name == "Because You Watched") "true" else ""
-            else -> if (l.contentOrNull == "random") "random" else if (l.booleanOrNull == true) "true" else ""
+            else -> l.contentOrNull.takeIf { it == "random" || it in SourceRows.ALL_LIVE } ?: if (l.booleanOrNull == true) "true" else ""
         }
         return RowSpec(
             RowSpec.ADDON, shape,
@@ -121,7 +121,7 @@ object HomeLayout {
                         put("cats", JsonArray(r.cats.map { c -> JsonArray(c.map(::JsonPrimitive)) }))
                         put("title", JsonPrimitive(r.name))
                         put("k", JsonPrimitive(r.k))
-                        if (r.live == "random") put("live", JsonPrimitive("random")) else if (r.live == "true") put("live", JsonPrimitive(true))
+                        if (r.live == "random" || r.live in SourceRows.ALL_LIVE) put("live", JsonPrimitive(r.live)) else if (r.live == "true") put("live", JsonPrimitive(true))
                         if (r.srcName.isNotEmpty()) put("src_name", JsonPrimitive(r.srcName))
                         if (r.group) put("group", JsonPrimitive(true))
                         if (r.group && r.posters) put("posters", JsonPrimitive(true))

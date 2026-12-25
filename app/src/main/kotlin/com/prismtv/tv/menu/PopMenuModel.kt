@@ -80,8 +80,15 @@ class PopMenuModel(private val motion: FocusMotion) {
     var wide by mutableStateOf(false)
         private set
 
-    fun show(rows: List<PopRow>, place: MenuPlace? = null, heading: String = "", at: Int = 0, note: String = "", wide: Boolean = false) {
+    /** What Back does after closing (a page of a pop-up going back to its first page), or nothing more. */
+    private var onBack: (() -> Unit)? = null
+
+    fun show(
+        rows: List<PopRow>, place: MenuPlace? = null, heading: String = "", at: Int = 0, note: String = "", wide: Boolean = false,
+        back: (() -> Unit)? = null,
+    ) {
         if (rows.isEmpty()) return
+        onBack = back
         this.rows = rows
         this.heading = heading
         this.note = note
@@ -127,7 +134,11 @@ class PopMenuModel(private val motion: FocusMotion) {
                 close()
                 r.run()
             }
-            Nav.BACK, Nav.MENU -> close()
+            Nav.BACK -> {
+                close()
+                onBack?.invoke()
+            }
+            Nav.MENU -> close()
             else -> Unit
         }
         return true

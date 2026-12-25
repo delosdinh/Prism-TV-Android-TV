@@ -47,6 +47,8 @@ data class Source(
     val silent: Boolean = false,
     /** The version played last time (or the one most like it): straight after the suggestion. */
     val remembered: Boolean = false,
+    /** Too big for the connection (Fit sources to my connection): after the sources that fit, and tagged so. */
+    val heavy: Boolean = false,
 ) {
     val quality: String get() = when {
         resolution >= 2160 -> "4K"
@@ -101,12 +103,22 @@ data class Source(
                 "web" to (source == "web-dl" || source == "webrip"), "imax" to imax, "atmos" to ("Atmos" in sound),
                 "truehd" to ("TrueHD" in sound), "dtsx" to ("DTS:X" in sound), "dtshd" to ("DTS-HD" in sound), "ddp" to ("DD+" in sound),
                 "ch71" to (channels == "7.1"), "ch51" to (channels == "5.1"), "hevc" to (codec == "HEVC"), "av1" to (codec == "AV1"),
-                "avc" to (codec == "AVC"), "tenbit" to tenBit, "multi" to multiAudio,
+                "avc" to (codec == "AVC"), "tenbit" to tenBit, "multi" to multiAudio, "heavy" to heavy,
             )
             return Chip.ORDER.filter { on[it] == true }.mapNotNull { Chip.STYLE[it] }
         }
 
-    /** The suggested order, most important first (sources.score, his list of 16 Nov 2026). */
+    /**
+     * Dolby Vision with no HDR10 picture underneath, by its name: Dolby Vision named without HDR, not profile 7, not a
+     * hybrid, not a disc's remux (those carry HDR10). Most often profile 5, from streaming services.
+     */
+    val dvAlone: Boolean get() = dv && !hdr && !dv7 && !hybrid && source != "remux"
+
+    /**
+     * The suggested order, most important first (sources.score, his list of 16 Nov 2026). Dolby Vision before a larger
+     * file without it (Trung, 25 Dec 2026: a 75.5 GB Dolby Vision remux should come before a 123.6 GB HDR10 one with
+     * DTS:X), so the picture counts before the size.
+     */
     val score: List<Double>
         get() {
             // a direct link (no cached / not cached mark) plays now, the same as a cached one
@@ -125,7 +137,10 @@ data class Source(
             val gb = bytes / GB_SHOWN.toDouble()
             // size counts in steps of a quarter (a clearly larger file wins), then exactly as the last word
             val step = if (gb >= 1) (ln(gb) / ln(1.25)).toInt().toDouble() else -1.0
-            return listOf(playable, RES_RANK[resolution] ?: 0.0, src, step, if (imax) 1.0 else 0.0, picture, ch, sound, Math.round(gb * 100) / 100.0)
+            // 4K in H.264 after 4K in HEVC or AV1 (23 Dec 2026): H.264 needs a much bigger file for the same picture,
+            // and the AM9 Pro stuck on one (109 Mbit/s, DTS-HD sound) and then restarted whole
+            val codecFits = if (resolution >= 2160 && codec == "AVC") 0.0 else 1.0
+            return listOf(playable, RES_RANK[resolution] ?: 0.0, codecFits, src, picture, step, if (imax) 1.0 else 0.0, ch, sound, Math.round(gb * 100) / 100.0)
         }
 
     companion object {
@@ -147,10 +162,10 @@ data class Chip(val label: String, val colour: Long, val dark: Boolean) {
             "truehd" to Chip("TrueHD", 0xFFF2F2F7, true), "dtsx" to Chip("DTS:X", 0xFFF2F2F7, true), "dtshd" to Chip("DTS-HD", 0xFFD1D5DB, true),
             "ddp" to Chip("DD+", 0xFFAEB4BE, true), "ch71" to Chip("7.1", 0xFF374151, false), "ch51" to Chip("5.1", 0xFF374151, false),
             "multi" to Chip("MULTI", 0xFF374151, false), "dv7" to Chip("DV P7", 0xFF8E44EC, false), "imax" to Chip("IMAX", 0xFF0F766E, false),
-            "usenet" to Chip("USENET", 0xFF4B5563, false),
+            "usenet" to Chip("USENET", 0xFF4B5563, false), "heavy" to Chip("TOO BIG", 0xFFB45309, false),
         )
         val ORDER = listOf(
-            "usenet", "dv7", "dv", "hdr10p", "hdr10", "hdr", "remux", "bluray", "web", "imax", "atmos", "truehd", "dtsx",
+            "heavy", "usenet", "dv7", "dv", "hdr10p", "hdr10", "hdr", "remux", "bluray", "web", "imax", "atmos", "truehd", "dtsx",
             "dtshd", "ddp", "ch71", "ch51", "hevc", "av1", "avc", "tenbit", "multi",
         )
     }
@@ -308,6 +323,27 @@ object Sources {
     }
 
     /**
+     * Recommended with Fit sources to my connection: playable now first as ever, then the sources that fit before
+     * those too big for the connection, then the suggested order.
+     */
+    private val BY_FIT = Comparator<Source> { a, b -> b.score[0].compareTo(a.score[0]) }.thenBy { it.heavy }.then(BY_SCORE)
+
+    /**
+     * A source's average bit rate (Mbit/s): its size over the title's running time; null when either isn't known.
+     */
+    fun mbit(s: Source, runtimeMinutes: Int): Double? =
+        if (s.bytes <= 0 || runtimeMinutes <= 0) null else s.bytes * 8.0 / (runtimeMinutes * 60.0) / 1_000_000.0
+
+    /**
+     * Sources whose average bit rate is over [limitMbit] marked too big (Fit sources to my connection); [limitMbit]
+     * null or a running time not known: none marked.
+     */
+    fun markHeavy(all: List<Source>, runtimeMinutes: Int, limitMbit: Double?): List<Source> = all.map { s ->
+        val heavy = limitMbit != null && (mbit(s, runtimeMinutes) ?: 0.0) > limitMbit
+        if (heavy != s.heavy) s.copy(heavy = heavy) else s
+    }
+
+    /**
      * The list (sources.arrange): filtered, then sorted. Recommended: the suggested (best) source first, the one played
      * last time straight after it, then the sources with audio in the [second] language, then the rest; an entry with
      * neither a resolution nor a size (a notice, a bare link) at the very end, unless it has the second language.
@@ -323,7 +359,7 @@ object Sources {
         if (vague.isNotEmpty() && vague.size < shown.size) {
             return arrange(shown - vague.toSet(), "all", sort, second) + vague.sortedBy { it.order }
         }
-        val byScore = shown.sortedWith(BY_SCORE)
+        val byScore = shown.sortedWith(if (shown.any { it.heavy }) BY_FIT else BY_SCORE)
         val head = byScore.take(1)
         val rest = byScore.drop(1).sortedBy { if (it.remembered) 0 else 1 }
         if (second != null && byScore.size > 2) {

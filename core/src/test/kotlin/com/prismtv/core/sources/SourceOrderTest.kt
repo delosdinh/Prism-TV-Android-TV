@@ -44,8 +44,13 @@ class SourceOrderTest {
         val remuxDtsx = src("Movie.2160p.BluRay.REMUX.DV.P7.FEL.HDR10.DTS-X.7.1", 54)
         val imax = src("Movie.IMAX.2160p.BluRay.REMUX.DV.P7.FEL.DTS-X.7.1", 50)
         val hd = src("Movie.1080p.BluRay.REMUX.DV.P7.DTS-X.7.1", 40)
-        // his order: resolution, source, size in quarter steps, IMAX, Dolby Vision (profile 7 first), 7.1, DTS:X
-        assertEquals(listOf(remuxDv, remuxHdr, imax, remuxDtsx, remuxDv7, web, hd), Sources.arrange(listOf(hd, web, remuxHdr, remuxDv, remuxDv7, remuxDtsx, imax)))
+        // his order: resolution, source, Dolby Vision (profile 7 first; before the size since 25 Dec 2026), size in
+        // quarter steps, IMAX, 7.1, DTS:X
+        assertEquals(listOf(imax, remuxDtsx, remuxDv7, remuxDv, remuxHdr, web, hd), Sources.arrange(listOf(hd, web, remuxHdr, remuxDv, remuxDv7, remuxDtsx, imax)))
+        // his Jurassic Park list (25 Dec 2026): the 75.5 GB Dolby Vision remux before the 123.6 GB HDR10 one with DTS:X
+        val bigHdr = src("Jurassic.Park.1993.2160p.UHD.BluRay.REMUX.HDR10.HEVC.DTS-X.7.1", 124)
+        val dvAtmos = src("Jurassic.Park.1993.2160p.UHD.BluRay.REMUX.DV.P7.HDR10.HEVC.TrueHD.7.1.Atmos", 76)
+        assertEquals(listOf(dvAtmos, bigHdr), Sources.arrange(listOf(bigHdr, dvAtmos)))
         assertTrue(remuxDv7.dv7)
         assertFalse(remuxDv.dv7)
         val vi1 = src("Movie.1080p.WEB-DL.Thuyet.Minh", 4)

@@ -81,6 +81,7 @@ class MusicPages(
         },
         lastResort = ::onYoutube,
         leaveYoutube = { closeYoutube() },
+        later = { ms, job -> background { kotlinx.coroutines.delay(ms); job() } },
     )
 
     /**

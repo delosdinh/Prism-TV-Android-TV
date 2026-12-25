@@ -66,7 +66,8 @@ class MainActivity : ComponentActivity() {
     /** The player (Media3), made the first time something plays and let go when the activity ends. */
     /** Media3, with mpv behind it for a video Media3 can't play (Settings › Playback › Video player). */
     private var pair: PlayerPair? = null
-    private val engine: PlayerPair get() = pair ?: PlayerPair.make(this).also { pair = it }
+    // the first player is made with the Playback settings as they are, so a film starts on it (not on one made again)
+    private val engine: PlayerPair get() = pair ?: PlayerPair.make(this, runCatching { graph.playerSetup() }.getOrNull()).also { pair = it }
 
     /** Home's trailer player (its own small ExoPlayer, made when a trailer starts). */
     private val trailerVideo by lazy { com.prismtv.tv.home.ExoTrailerVideo(this) }
@@ -137,6 +138,7 @@ class MainActivity : ComponentActivity() {
                     version = BuildConfig.VERSION_NAME,
                     video = { m -> VideoSurface(m) },
                     videoCopy = ::copyVideo,
+                    noVideoCopy = com.prismtv.player.AMLOGIC,
                     videoBehind = { m -> VideoSurface(m, behind = true) },
                     youtube = { m, mod -> YoutubeView(m, mod) },
                     trailer = { m -> trailerVideo.Surface(m) },
@@ -491,6 +493,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        mediaOf(event.keyCode)?.let { return mediaKey(event, it) }
         val nav = navOf(event.keyCode) ?: return super.dispatchKeyEvent(event)
         if (nav == Nav.OK) {
             val first = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
@@ -542,6 +545,41 @@ class MainActivity : ComponentActivity() {
         return smooth.line(hz, scale)
     }
 
+    /** Media keys Prism TV took when they went down: their key coming up is Prism TV's too. */
+    private val mediaTaken = HashSet<Int>()
+
+    /**
+     * Fast-forward, Rewind and Stop: Prism TV's while a film or a trailer plays (they skip and stop, as the player's
+     * own buttons do), otherwise Android's, which passes them on to the music's own session while music plays. Held,
+     * Fast-forward and Rewind go on skipping as Left and Right do; Stop goes once.
+     */
+    private fun mediaKey(event: KeyEvent, key: MediaKey): Boolean {
+        val code = event.keyCode
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (event.repeatCount > 0) {
+                    if (code !in mediaTaken) return super.dispatchKeyEvent(event)
+                    if (key != MediaKey.STOP) graph.onMediaKey(key)
+                    return true
+                }
+                if (graph.onMediaKey(key)) {
+                    mediaTaken += code
+                    return true
+                }
+                mediaTaken -= code
+            }
+            KeyEvent.ACTION_UP -> if (mediaTaken.remove(code)) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun mediaOf(code: Int): MediaKey? = when (code) {
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD -> MediaKey.FORWARD
+        KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD -> MediaKey.REWIND
+        KeyEvent.KEYCODE_MEDIA_STOP -> MediaKey.STOP
+        else -> null
+    }
+
     /** A key Prism TV moves and chooses with (arrows, OK, Back, Menu, Play/Pause). */
     fun isNavKey(code: Int): Boolean = navOf(code) != null
 
@@ -554,7 +592,6 @@ class MainActivity : ComponentActivity() {
         KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BUTTON_B -> Nav.BACK
         KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_BUTTON_Y -> Nav.MENU
         KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE -> Nav.PLAY_PAUSE
-        KeyEvent.KEYCODE_MEDIA_STOP -> Nav.BACK
         else -> null
     }
 
@@ -601,17 +638,69 @@ class MainActivity : ComponentActivity() {
          */
         override fun screenFor(shape: Engine.Shape?, rate: RateMatch, size: Boolean): Boolean {
             if (shape == null) {
-                if (modeChanged && rate != RateMatch.START) preferMode(0)
+                if (modeChanged && rate != RateMatch.START) {
+                    com.prismtv.player.PlaybackTrail.note("TV mode asked: back to its own")
+                    preferMode(0)
+                }
+                askedMode = 0
                 modeChanged = modeChanged && rate == RateMatch.START
                 return false
             }
             if (rate == RateMatch.OFF && !size) return false
             val d = runCatching { display }.getOrNull() ?: return false
             val m = BoxCapsReader.modeFor(d, shape, rate != RateMatch.OFF, size) ?: return false
+            com.prismtv.player.PlaybackTrail.note("TV mode asked: ${m.physicalWidth}x${m.physicalHeight} ${m.refreshRate} Hz (from ${d.mode.physicalWidth}x${d.mode.physicalHeight} ${d.mode.refreshRate} Hz)")
+            askedMode = m.modeId
             preferMode(m.modeId)
             modeChanged = true
             return true
         }
+
+        override fun screenWould(shape: Engine.Shape, rate: RateMatch, size: Boolean): Boolean {
+            if (rate == RateMatch.OFF && !size) return false
+            val d = runCatching { display }.getOrNull() ?: return false
+            val would = runCatching { BoxCapsReader.modeFor(d, shape, rate != RateMatch.OFF, size) != null }.getOrDefault(false)
+            if (!would) com.prismtv.player.PlaybackTrail.note("TV mode: nothing to ask for ${shape.fps ?: "an unknown"} fps (on ${d.mode.physicalWidth}x${d.mode.physicalHeight} ${d.mode.refreshRate} Hz)")
+            return would
+        }
+
+        /**
+         * Waits for Android's word that the display is on the mode [screenFor] asked for (DisplayManager's
+         * onDisplayChanged, as Kodi and Nuvio wait), at most [ms].
+         */
+        override suspend fun screenShown(ms: Long): Boolean {
+            val want = askedMode
+            if (want == 0) return false
+            val dm = getSystemService(android.hardware.display.DisplayManager::class.java) ?: return false
+            fun on() = runCatching { display?.mode?.modeId == want }.getOrDefault(false)
+            val start = android.os.SystemClock.elapsedRealtime()
+            val shown = on() || kotlinx.coroutines.withTimeoutOrNull(ms) {
+                kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { c ->
+                    val l = object : android.hardware.display.DisplayManager.DisplayListener {
+                        override fun onDisplayAdded(displayId: Int) = Unit
+                        override fun onDisplayRemoved(displayId: Int) = Unit
+                        override fun onDisplayChanged(displayId: Int) {
+                            if (on() && c.isActive) {
+                                dm.unregisterDisplayListener(this)
+                                c.resumeWith(Result.success(true))
+                            }
+                        }
+                    }
+                    dm.registerDisplayListener(l, android.os.Handler(android.os.Looper.getMainLooper()))
+                    c.invokeOnCancellation { dm.unregisterDisplayListener(l) }
+                    if (on() && c.isActive) {
+                        dm.unregisterDisplayListener(l)
+                        c.resumeWith(Result.success(true))
+                    }
+                }
+            } == true
+            val took = android.os.SystemClock.elapsedRealtime() - start
+            com.prismtv.player.PlaybackTrail.note(if (shown) "TV mode shown after $took ms" else "TV mode not confirmed after $took ms")
+            return shown
+        }
+
+        /** The display mode last asked for the video (0: none). */
+        private var askedMode = 0
 
         private fun preferMode(id: Int) {
             window.attributes = window.attributes.also { it.preferredDisplayModeId = id }
@@ -751,6 +840,24 @@ class MainActivity : ComponentActivity() {
         override fun phoneBehind(on: Boolean) = com.prismtv.tv.phone.PhoneService.keep(applicationContext, on)
 
         override fun freeStorageMb(): Long? = runCatching { android.os.StatFs(cacheDir.path).availableBytes / (1024L * 1024) }.getOrNull()
+
+        override fun link(): com.prismtv.core.play.CapsCheck.Link? {
+            val cm = getSystemService(ConnectivityManager::class.java) ?: return null
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return null
+            if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return com.prismtv.core.play.CapsCheck.Link(wired = true)
+            if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return null
+            // the band and the speed agreed with the router from Wi-Fi's own report (ACCESS_WIFI_STATE); the signal
+            // from either
+            @Suppress("DEPRECATION")
+            val info = runCatching { applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.connectionInfo }.getOrNull()
+            val rssi = caps.signalStrength.takeIf { it != NetworkCapabilities.SIGNAL_STRENGTH_UNSPECIFIED } ?: info?.rssi?.takeIf { it in -126..-1 }
+            return com.prismtv.core.play.CapsCheck.Link(
+                wired = false,
+                signalDbm = rssi,
+                linkMbps = info?.linkSpeed?.takeIf { it > 0 },
+                mhz = info?.frequency?.takeIf { it > 0 },
+            )
+        }
 
         override val launcherLink: Boolean
             get() = LAUNCHERS.any { pkg ->

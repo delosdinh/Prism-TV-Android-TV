@@ -560,8 +560,9 @@ class MpvPlayer(
          */
         fun optionsFor(s: PlayerSetup): List<Pair<String, String>> {
             val out = mutableListOf<Pair<String, String>>()
-            // sound: formats sent as they are go out as passthrough (mpv's spdif), the rest decoded; stereo mixes down
-            val spdif = if (s.passthrough && !s.downmix) {
+            // sound: formats sent as they are go out as passthrough (mpv's spdif), the rest decoded; stereo mixes down.
+            // mpv never plays tunnelled, so the Amlogic sound guard has it decode everything
+            val spdif = if (s.passthrough && !s.downmix && !s.soundGuard) {
                 s.surround.flatMap {
                     when (it) {
                         Surround.DOLBY_DIGITAL -> listOf("ac3")

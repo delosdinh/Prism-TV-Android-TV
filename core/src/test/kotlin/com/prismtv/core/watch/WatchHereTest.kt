@@ -2,6 +2,7 @@ package com.prismtv.core.watch
 
 import com.prismtv.core.phone.PhoneAnswer
 import com.prismtv.core.phone.PhoneServer
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -129,6 +130,34 @@ class WatchHereTest {
             assertTrue(p.offsets.all { it >= 0 })
         }
         assertEquals(192, frames)
+    }
+
+    @Test
+    fun aPictureIsSentAsItIsWrittenWholeOrInPartAndAFilmTooHeavyIsRefused() {
+        val watch = WatchHere(null)
+        val mkv = Local("https://debrid.example/f/film.mkv", film("h264-aac.mkv"))
+        val opened = watch.open(mkv.url, emptyMap()) { _, _ -> mkv } as WatchHere.Opened.Repackaged
+        val base = opened.path.substringBeforeLast('/')
+        val f = WatchFilm(Matroska(MemoryRange(film("h264-aac.mkv"))))
+        val whole = f.videoPiece(1)
+        // streamed: the same bytes as the piece built whole, and its length told first
+        val (piece, _) = watch.answer("$base/v-1.m4s")!!
+        assertEquals(whole.size.toLong(), piece.streamed!!.length)
+        assertArrayEquals(whole, piece.all())
+        // a part of it, as Safari may ask
+        val (part, headers) = watch.answer("$base/v-1.m4s", "bytes=100-299")!!
+        assertEquals(206, part.status)
+        assertArrayEquals(whole.copyOfRange(100, 300), part.all())
+        assertTrue(headers.contains("Content-Range" to "bytes 100-299/${whole.size}"))
+        val (tail, _) = watch.answer("$base/v-1.m4s", "bytes=-50")!!
+        assertArrayEquals(whole.copyOfRange(whole.size - 50, whole.size), tail.all())
+        // pieces bigger than the box can hold beside the TV's player: refused in plain words, another app offered
+        val said = ArrayList<String>()
+        val small = WatchHere(null, log = { said += it }, pieceMost = 1024)
+        val heavy = small.open(mkv.url, emptyMap()) { _, _ -> mkv } as WatchHere.Opened.No
+        assertTrue(heavy.why, heavy.why.startsWith("This video is too heavy for the box to pass on to the phone"))
+        assertEquals(mkv.url, heavy.external)
+        assertTrue(said.any { it.startsWith("watch here: MKV too heavy to repackage") })
     }
 
     @Test

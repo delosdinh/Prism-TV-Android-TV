@@ -76,6 +76,47 @@ class SourceRowsTest {
     }
 
     @Test
+    fun anAddOnOfManyListsIsAlsoOfferedAsOneRowOfThemAllInThreeKinds() = runBlocking {
+        // his friend's Bingecat, 23 Dec 2026: a list for each theme it picks, each offered three ways
+        var themes = listOf("Mystery Thrillers", "Remarkable Lives", "Romantic Comedies", "Science Fiction")
+        fun manifest() = """{"id": "bc", "name": "Lists Maker - someone", "catalogs": [""" + themes.mapIndexed { i, t ->
+            """{"type": "movie", "id": "m$i", "name": "$t"}, {"type": "series", "id": "s$i", "name": "$t"}"""
+        }.joinToString(",") + """, {"type": "movie", "id": "byw", "name": "Because you watched Alpha"}]}"""
+        val web = FakeWeb { url ->
+            when {
+                url == "https://bc.example/manifest.json" -> HttpAnswer(200, manifest())
+                url.startsWith("https://bc.example/catalog/movie/") -> {
+                    val n = url.substringAfterLast("/m").substringBefore(".json").toInt()
+                    HttpAnswer(200, """{"metas": [{"id": "tmdb:${100 + n}", "type": "movie", "name": "F$n"}]}""")
+                }
+                url.startsWith("https://bc.example/catalog/series/") -> {
+                    val n = url.substringAfterLast("/s").substringBefore(".json").toInt()
+                    HttpAnswer(200, """{"metas": [{"id": "tmdb:tv:${200 + n}", "type": "series", "name": "S$n"}]}""")
+                }
+                else -> HttpAnswer(404, "")
+            }
+        }
+        val cache = MemoryCache()
+        val r = SourceRows(web, cache, Browse(Tmdb(web, { TmdbKey(apiKey = "k") }, cache)), links = { listOf("https://bc.example/manifest.json") }, sourceOf = { "Nuvio" }, setting = { "" })
+        val choices = r.catalogChoices()
+        assertEquals(listOf("Because You Watched", "All Its Lists (Movies & Shows)", "All Its Lists (Movies)", "All Its Lists (Shows)"), choices.take(4).map { it.title })
+        val all = choices[1].row
+        assertEquals("Lists Maker (Movies & Shows)", all.name)
+        assertEquals(8, all.cats.size)
+        assertEquals(List(4) { listOf("movie", "m$it") }, choices[2].row.cats)
+        assertEquals("all:series", choices[3].row.live)
+        // each its own steady key, and it is saved and read back as it was
+        assertEquals(choices.size, choices.map { it.row.uid }.distinct().size)
+        val back = HomeLayout.read(HomeLayout.write(mapOf("movies" to listOf(choices[2].row))))["movies"]!!.single()
+        assertEquals(choices[2].row, back)
+        // the row follows the add-on's lists as they change (a new theme comes in)
+        assertEquals(setOf(100, 101, 102, 103), r.row(choices[2].row).map { it.tmdb }.toSet())
+        themes = themes + "Space Westerns"
+        cache.clear()
+        assertEquals(setOf(100, 101, 102, 103, 104), r.row(choices[2].row).map { it.tmdb }.toSet())
+    }
+
+    @Test
     fun aCollectionIsARowOfItsFoldersAndAFolderHasATabPerSource() = runBlocking {
         val web = web()
         val r = rows(web, mapOf("collections_url" to "https://col.example/c.json", "collections_nuvio" to "false"))

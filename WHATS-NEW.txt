@@ -1,8 +1,9 @@
 # What's new in the next stable version, as Software update shows it on the TV: one short plain line per change,
 # for friends, not for developers. Lines starting with # are left out. Rewrite it for each version (docs/releasing.md).
-The first finished version of Prism TV for Android TV
-Films and shows from your add-ons and accounts, with Continue Watching, Up Next and trailers
-Music: Listen Now, For You, playlists you can import, lyrics and Now Playing
-Prism TV on your phone: a remote, browsing, music and films on the phone (same Wi-Fi)
-Dolby Vision and HDR options, with Check this TV and box to suggest settings
-Profiles, Watch Party, Live TV and your own Plex, Jellyfin or Emby servers
+Films start much sooner, and big 4K files load faster without stopping to buffer
+The TV switches to the film's frame rate before it starts (no judder), Dolby Vision included
+Fixes for Amlogic boxes (Ugoos, Xiaomi): pausing, surround sound and tunnelled playback
+The remote's Fast-forward, Rewind and Stop buttons work in films
+Dolby Vision sources come first in the recommended order
+Check this TV and box comes up the first time you open Prism TV, then the setup
+New Home layout "Rows only", and more ways to add an add-on's lists to Home

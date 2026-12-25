@@ -31,6 +31,7 @@ import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
@@ -38,6 +39,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
+import android.os.Build
 import android.os.Handler
 import android.util.Log
 import androidx.media3.exoplayer.ExoPlayer
@@ -83,6 +85,70 @@ private const val RETRIES = 6
 /** How Prism TV names itself to the servers it reads videos from. */
 private const val AGENT = "PrismTV-Android"
 
+/** How often the tunnelled picture is looked at, and how long it may stand still while playing before it counts as stuck. */
+private const val TUNNEL_CHECK_MS = 1_000L
+private const val TUNNEL_STUCK_MS = 4_000L
+
+/**
+ * Media3's sound buffer sizes, with DTS-HD sent as it is held to [DTS_HD_MOST]. Media3 sizes it for DTS-HD's highest
+ * rate whenever a file doesn't say its own (Matroska never does): 250 ms x 4 x 18 Mbit/s = 2,250,000 bytes, and
+ * Android starts a sound output only once its buffer is full. On the AM9 Pro (23 Dec 2026, his logs) that was 7 to 8 s
+ * of a film's DTS-HD, about 100 MB of a 109 Mbit/s file read first, with the picture held until the sound began:
+ * 2.4 s in Nuvio, 8.6 s in Prism TV, after which the box restarted.
+ */
+@OptIn(markerClass = [UnstableApi::class])
+private object SoundBuffers : DefaultAudioSink.AudioTrackBufferSizeProvider {
+    override fun getBufferSizeInBytes(
+        minBufferSizeInBytes: Int,
+        encoding: Int,
+        outputMode: Int,
+        pcmFrameSize: Int,
+        sampleRate: Int,
+        bitrate: Int,
+        maxAudioTrackPlaybackSpeed: Double,
+    ): Int {
+        val size = DefaultAudioSink.AudioTrackBufferSizeProvider.DEFAULT.getBufferSizeInBytes(
+            minBufferSizeInBytes, encoding, outputMode, pcmFrameSize, sampleRate, bitrate, maxAudioTrackPlaybackSpeed,
+        )
+        if (outputMode != DefaultAudioSink.OUTPUT_MODE_PASSTHROUGH || (encoding != C.ENCODING_DTS_HD && encoding != C.ENCODING_DTS_UHD_P2)) return size
+        return size.coerceAtMost(DTS_HD_MOST).coerceAtLeast(minBufferSizeInBytes)
+    }
+}
+
+/** DTS-HD's most sent ahead (bytes): about 0.9 s of a film's DTS-HD Master Audio 5.1, 0.2 s at its highest rate. */
+private const val DTS_HD_MOST = 256 * 1024
+
+/** The file that says what is playing while it plays (kinds and decoders only). */
+private const val PLAYING_NOW = "playing-now.txt"
+
+/** The last steps of [PlaybackTrail] said in the log after a restart mid-video. */
+private const val TRAIL_SAID = 30
+
+/** How long letting go of a player waits for its decoders and sound output (ms; Media3's own wait is 500). */
+private const val RELEASE_MS = 2_000L
+
+/** Sound sent as it is whose clock stands this long while the player is ready didn't start ([ExoEngine.watchSound]). */
+private const val SOUND_STUCK_MS = 5_000L
+
+/** The sound formats that can go out as they are (Dolby and DTS). */
+private val AS_IS_SOUND = setOf(
+    MimeTypes.AUDIO_AC3, MimeTypes.AUDIO_E_AC3, MimeTypes.AUDIO_E_AC3_JOC, MimeTypes.AUDIO_TRUEHD,
+    MimeTypes.AUDIO_DTS, MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_EXPRESS, MimeTypes.AUDIO_DTS_X,
+)
+
+/**
+ * An Amlogic box (the AM9 Pro, Xiaomi's TV Box S): Android 12 on names the chip's maker, older ones the board. On the
+ * AM9 Pro, Dolby and DTS sound sent as they are without tunnelling took the whole box down three times (23-24 Dec
+ * 2026: DTS-HD twice as a film started, Dolby Digital Plus as one was resumed after a pause); Nuvio, sending the same
+ * sound the same way, wasn't seen to. Until the cause is found and tried on the box, Settings › Playback › Amlogic
+ * sound guard (on) has the box decode that sound whenever a video isn't tunnelled ([ExoEngine.asIsHeld]), and always
+ * in mpv. Read into BoxCaps.amlogic; the player panels' glass takes one copy of the picture a panel here (VideoGlass).
+ */
+val AMLOGIC: Boolean = runCatching {
+    val soc = if (Build.VERSION.SDK_INT >= 31) Build.SOC_MANUFACTURER else ""
+    listOf(soc, Build.HARDWARE, Build.BOARD).any { it.contains("amlogic", ignoreCase = true) }
+}.getOrDefault(false)
+
 /**
  * Prism TV's player on the box: Media3's ExoPlayer, with the box's own decoders. Dolby and DTS sound go to the
  * receiver or TV as they are when the HDMI end takes them (ExoPlayer's audio sink asks the box); a video's own frame
@@ -102,7 +168,7 @@ private const val AGENT = "PrismTV-Android"
  * are fixed when Media3's player is made, so a change to them makes it again before the next video.
  */
 @OptIn(markerClass = [UnstableApi::class])
-class ExoEngine(private val context: Context) : Engine, VideoEngine {
+class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engine, VideoEngine {
     private val web = DefaultHttpDataSource.Factory()
         .setUserAgent(AGENT)
         .setConnectTimeoutMs(15_000)
@@ -149,8 +215,21 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     @Volatile private var soundConverted = ""
 
     /** The Playback settings in use, and the ones Media3's player was made with. */
-    @Volatile private var current = PlayerSetup()
-    private var madeWith: List<Any> = current.buildKey()
+    // the first player is made with the box's Playback settings as they are ([first]), so a film starts on it rather than
+    // on one made again (the AM9 Pro, 24 Dec 2026: made with the defaults, then again as the film began, 1.6 s later);
+    // without them, on an Amlogic box, with the sound guard on: one made before the film's own setup never sends Dolby
+    // or DTS as it is there
+    @Volatile private var current = first ?: PlayerSetup(soundGuard = AMLOGIC)
+    private var madeWith: List<Any> = keyOf(current)
+
+    /**
+     * Sound formats whose sending as they are didn't start in this run of Prism TV: from then on the box decodes them
+     * (or another of the video's sound tracks plays). The AM9 Pro (Amlogic, 23 Dec 2026, his log) took DTS-HD sent as
+     * it is without tunnelling but never played it: the sound's clock stood still and the picture with it, the output
+     * was restarted eight times, and 1.4 s after it finally opened the whole box restarted.
+     */
+    // before the player: the first one is made with it
+    private var soundStuck: Set<String> = emptySet()
 
     /**
      * The box's decoders for Dolby Vision, then its HEVC ones (for the HDR10 base layer of profiles 7 and 8); the HEVC
@@ -179,6 +258,45 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     init {
         // libass finds the box's fonts with fontconfig, which keeps what it found in the app's cache (not each time)
         runCatching { android.system.Os.setenv("XDG_CACHE_HOME", context.cacheDir.path, true) }
+        PlaybackTrail.use(context)
+        sayLastStart()
+    }
+
+    /** A playback step in [PlaybackTrail] (formats, states and times only). */
+    private fun trail(text: String) = PlaybackTrail.note(text)
+
+    /** When [trail] last noted the sound running dry (elapsed ms): once a second at most. */
+    private var dryNotedAt = 0L
+
+    /**
+     * What the video playing was, kept on the box while it plays ([PLAYING_NOW]): the AM9 Pro restarted whole while a
+     * 4K H.264 video started (23 Dec 2026) and kept no record of why, so the next start says what was playing. Kinds,
+     * sizes and decoders only, never a link or a title.
+     */
+    private fun playingNow() = java.io.File(context.filesDir, PLAYING_NOW)
+
+    private fun keepPlayingNow() {
+        val f = videoFormat ?: return
+        val bootAt = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        val line = "${f.sampleMimeType} ${f.codecs ?: ""} ${f.width}x${f.height} ${f.frameRate.takeIf { it > 0 }?.let { "%.3f fps".format(java.util.Locale.ROOT, it) } ?: ""}" +
+            " on $decoder, tunnelled ${current.tunnelling && !tunnelStuck}, sound ${player.audioFormat?.sampleMimeType ?: "?"} on ${audioDecoder.ifEmpty { "passthrough" }}"
+        runCatching { playingNow().writeText("$bootAt\n${line.replace(Regex("\\s+"), " ").trim()}\n") }
+    }
+
+    private fun forgetPlayingNow() {
+        runCatching { playingNow().let { if (it.exists()) it.delete() } }
+    }
+
+    /** A video was still playing when Prism TV or the box last stopped: said once in the log, then forgotten. */
+    private fun sayLastStart() {
+        val kept = runCatching { playingNow().let { if (it.exists()) it.readLines() else null } }.getOrNull() ?: return
+        forgetPlayingNow()
+        val then = kept.getOrNull(0)?.toLongOrNull() ?: return
+        val bootAt = System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime()
+        val restarted = kotlin.math.abs(bootAt - then) > 60_000L
+        Log.i("PrismTV", (if (restarted) "the box restarted while a video played: " else "Prism TV stopped while a video played: ") + kept.getOrNull(1).orEmpty())
+        PlaybackTrail.sayLast(TRAIL_SAID)
+        trail(if (restarted) "Prism TV started after the box restarted mid-video" else "Prism TV started after it stopped mid-video")
     }
 
     private var player: ExoPlayer = make(current)
@@ -196,8 +314,61 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     /** The video's rate and size have been told (once a video: Match frame rate and resolution). */
     private var shapeTold = false
 
+    /**
+     * A video whose rate Media3 doesn't know, waiting for its rate to be read from its first frames on the screen
+     * ([com.prismtv.core.play.FrameRate]); null: none. The AM9 Pro's Dolby Vision film (24 Dec 2026) came in at -1
+     * fps, so Match frame rate never asked the TV for 24 Hz.
+     */
+    private var rateFor: Engine.Shape? = null
+
+    /** The first frames' times (µs), written on Media3's playback thread only. */
+    private val rateTimes = LongArray(com.prismtv.core.play.FrameRate.FRAMES)
+    @Volatile private var rateSeen = 0
+
+    private val rateClock = VideoFrameMetadataListener { presentationTimeUs, _, _, _ ->
+        val n = rateSeen
+        if (n >= rateTimes.size) return@VideoFrameMetadataListener
+        rateTimes[n] = presentationTimeUs
+        rateSeen = n + 1
+        if (n + 1 == rateTimes.size) {
+            val fps = com.prismtv.core.play.FrameRate.fromTimes(rateTimes.copyOf())
+            copyHandler.post { rateRead(fps) }
+        }
+    }
+
+    /** The video goes out as Dolby Vision (the Dolby Vision decoder, not its HDR10 picture). */
+    private fun dolbyVision(f: Format): Boolean =
+        f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION || f.codecs.orEmpty().let { it.startsWith("dvhe") || it.startsWith("dvh1") || it.startsWith("dvav") || it.startsWith("dva1") }
+
+    /** The first frames have told the video's rate (or not): Match frame rate gets the shape with it. */
+    private fun rateRead(fps: Float?) {
+        player.clearVideoFrameMetadataListener(rateClock)
+        val shape = rateFor ?: return
+        rateFor = null
+        trail(if (fps != null) "video rate read from its first frames: $fps fps" else "video rate not read from its first frames")
+        // paused meanwhile, or stopped: left as it is (the TV's switch would set it playing)
+        val st = player.playbackState
+        if (fps == null || !player.playWhenReady || st == Player.STATE_IDLE || st == Player.STATE_ENDED) return
+        listener?.videoShape(shape.copy(fps = fps))
+    }
+
+    private fun stopRateReading() {
+        rateFor = null
+        player.clearVideoFrameMetadataListener(rateClock)
+    }
+
     /** Subtitles › Auto: whether this video's audio language has been looked at yet. */
     private var subtitlesChecked = false
+
+    /**
+     * The Amlogic sound guard ([PlayerSetup.soundGuard]): a video that isn't tunnelled has its Dolby and DTS sound
+     * decoded by the box, and Surround AAC for soundbars sends no Dolby either, so the box's sound output never switches
+     * to sound sent as it is. The other sound settings keep what they say.
+     */
+    private fun asIsHeld(s: PlayerSetup): Boolean = s.soundGuard && !(s.tunnelling && !tunnelStuck)
+
+    /** What the player is made with: the settings fixed when it's made, and whether [asIsHeld] holds. */
+    private fun keyOf(s: PlayerSetup): List<Any> = s.buildKey() + asIsHeld(s)
 
     private fun make(s: PlayerSetup): ExoPlayer {
         // the disk cache's size is fixed when Media3's cache is made: made again with the player (the old one is
@@ -210,9 +381,13 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             .setBackBuffer(b.behindMs, true)
             .setTargetBufferBytes(if (b.bytes > 0) b.bytes else C.LENGTH_UNSET)
             .build()
+        val held = asIsHeld(s)
+        if (held) Log.i("PrismTV", "Amlogic box without tunnelled playback: Dolby and DTS sound decoded by the box (sent as they are, they restarted the AM9 Pro)")
+        trail("player made: sound guard ${if (held) "holding (Dolby and DTS decoded)" else "off"}, as is ${if (s.passthrough) s.surround.joinToString("+") { it.name } else "none"}, decoded after trouble ${soundStuck.ifEmpty { setOf("none") }.joinToString("+")}, Dolby from surround ${if (held) "off" else s.convert.name}, Amlogic $AMLOGIC")
         val renderers = Renderers(
             context, s, convert7 = { current.convert7 }, hdr10pToDv = { current.hdr10pToDv }, now = { current }, converted = { converted = it },
             soundTold = { soundConverted = it }, toneMapping = { toneMapped = it }, dolbyOnly = { dolbyOnly },
+            notAsIs = if (held) soundStuck + AS_IS_SOUND else soundStuck, dolbyOut = !held,
         )
             .setEnableDecoderFallback(true).setMediaCodecSelector(selector)
         tracks = DefaultTrackSelector(context)
@@ -232,6 +407,11 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             .setMediaSourceFactory(media)
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             .setHandleAudioBecomingNoisy(true)
+            // the TV's mode is Prism TV's own to change (Match frame rate, before the decoders and the sound output are
+            // made: PlayerModel.settle); Media3's own frame rate wish on the picture (Surface.setFrameRate, dropped on
+            // every pause and made again on every play) stays off, as in Nuvio
+            .setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF)
+            .setReleaseTimeoutMs(RELEASE_MS)
             .build()
             .also {
                 listen(it)
@@ -285,6 +465,10 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         private val toneMapping: (Boolean) -> Unit,
         /** Profile 5 is being played again on the Dolby Vision decoders alone ([checkDolbyVision]). */
         private val dolbyOnly: () -> Boolean,
+        /** Sound formats whose sending as they are didn't start in this run ([soundStuck]): decoded by the box. */
+        private val notAsIs: Set<String> = emptySet(),
+        /** Surround AAC for soundbars may send its Dolby out ([asIsHeld]: not on an Amlogic box without tunnelling). */
+        private val dolbyOut: Boolean = true,
     ) : DefaultRenderersFactory(context) {
         /**
          * Media3's video renderer, as Prism TV's ([DoviVideoRenderer]): its own order of decoders for Dolby Vision, and
@@ -335,10 +519,12 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             addSoundDecoders(out, eventHandler, eventListener, audioSink)
         }
 
+        @Suppress("DEPRECATION") // the buffer sizes: Media3's sound output made with them, as before 1.11
         override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
             val b = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioTrackBufferSizeProvider(SoundBuffers)
             if (s.downmix) {
                 val mix = ChannelMixingAudioProcessor()
                 Downmix.counts.forEach { n -> mix.putChannelMixingMatrix(ChannelMixingMatrix(n, 2, Downmix.toStereo(n))) }
@@ -346,9 +532,9 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             }
             val built = b.build()
             // Surround AAC for soundbars: plain surround sound made Dolby on its way out (ConvertSink)
-            val sink = if (s.convert != AudioConvert.OFF && !s.downmix && Ac3Native.ready) ConvertSink(built, s.convert, soundTold) else built
-            val allowed = if (s.passthrough) s.surround.flatMap(::mimesOf).toSet() else emptySet()
-            return if (s.passthrough && s.surround.size == Surround.entries.size) sink else SomeAsIs(sink, allowed)
+            val sink = if (dolbyOut && s.convert != AudioConvert.OFF && !s.downmix && Ac3Native.ready) ConvertSink(built, s.convert, soundTold) else built
+            val allowed = if (s.passthrough) s.surround.flatMap(::mimesOf).toSet() - notAsIs else emptySet()
+            return if (s.passthrough && s.surround.size == Surround.entries.size && notAsIs.isEmpty()) sink else SomeAsIs(sink, allowed)
         }
 
         /** The sound formats (Media3's names) that one of Settings' switches stands for. */
@@ -553,6 +739,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private fun listen(p: ExoPlayer) {
         p.addAnalyticsListener(object : AnalyticsListener {
             override fun onVideoInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                trail("video in: ${format.sampleMimeType} ${format.codecs ?: ""} ${format.width}x${format.height} ${format.frameRate} fps, transfer ${format.colorInfo?.colorTransfer ?: "?"}")
                 videoFormat = format
                 tellShape(format)
                 // HDR to SDR's path reports no video size: the film's shape from its format until a size comes
@@ -564,13 +751,45 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             }
 
             override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                trail("video decoder: $decoderName ($initializationDurationMs ms)")
                 decoder = decoderName
                 tellDolbyVision()
                 checkDolbyVision()
+                keepPlayingNow()
             }
 
             override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                trail("sound decoder: $decoderName")
                 audioDecoder = decoderName
+            }
+
+            override fun onAudioInputFormatChanged(eventTime: AnalyticsListener.EventTime, format: Format, decoderReuseEvaluation: DecoderReuseEvaluation?) {
+                trail("sound in: ${format.sampleMimeType} ${format.channelCount} ch ${format.sampleRate} Hz")
+                soundIn = format.sampleMimeType
+            }
+
+            override fun onAudioTrackInitialized(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                val c = audioTrackConfig
+                trail("sound output opened: encoding ${c.encoding}, ${c.sampleRate} Hz, channel mask ${c.channelConfig}, ${c.bufferSize} bytes, tunnelled ${c.tunneling}")
+            }
+
+            override fun onAudioTrackReleased(eventTime: AnalyticsListener.EventTime, audioTrackConfig: AudioSink.AudioTrackConfig) {
+                trail("sound output closed: encoding ${audioTrackConfig.encoding}")
+            }
+
+            override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - dryNotedAt < 1_000L) return
+                dryNotedAt = now
+                trail("sound ran dry: buffer $bufferSizeMs ms, last fed $elapsedSinceLastFeedMs ms ago")
+            }
+
+            override fun onAudioSinkError(eventTime: AnalyticsListener.EventTime, audioSinkError: Exception) {
+                trail("sound output error: ${audioSinkError.javaClass.simpleName}")
+            }
+
+            override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+                trail("first frame shown")
             }
 
             override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
@@ -578,8 +797,21 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             }
         })
         p.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) = tell()
-            override fun onPlaybackStateChanged(playbackState: Int) = tell()
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                trail(if (isPlaying) "playing" else "not playing (asked to play ${player.playWhenReady}, held back ${player.playbackSuppressionReason})")
+                if (isPlaying) keepPlayingNow()
+                tell()
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                trail("state " + when (playbackState) {
+                    Player.STATE_IDLE -> "idle"
+                    Player.STATE_BUFFERING -> "buffering"
+                    Player.STATE_READY -> "ready"
+                    else -> "ended"
+                })
+                if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) forgetPlayingNow()
+                tell()
+            }
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = awake()
             override fun onTracksChanged(tracks: Tracks) {
                 pickWanted(tracks)
@@ -596,11 +828,163 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
                 frame?.setAspectRatio(aspect)
             }
             override fun onPlayerError(error: PlaybackException) {
+                trail("error: ${error.errorCodeName}")
+                if (soundOutFailed(error)) return
                 val unreachable = error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 listener?.failed(words(error), unreachable)
             }
         })
+    }
+
+    /**
+     * Tunnelled playback found stuck in this run of Prism TV: the rest of the run plays without it. In tunnelled mode
+     * the AM9 Pro's firmware (Amlogic) passed the player's pause to the box's clock but dropped the resume (his log, 23
+     * Dec 2026: 400 pauses sent, 399 resumes dropped), so after the first stall or seek the picture stayed on one frame,
+     * the sound ran on, and the buffer filled with video that was never shown.
+     */
+    private var tunnelStuck = false
+
+    /** The frames shown when [watchTunnel] last saw them move, and when (elapsed ms). */
+    private var shownFrames = -1
+    private var shownAt = 0L
+
+    /**
+     * The position when [watchSound] last looked, how long it has stood still while playing (ms), and when it last
+     * looked (elapsed ms).
+     */
+    private var heardPosition = -1L
+    private var silentFor = 0L
+    private var heardAt = 0L
+
+    private val tunnelWatch = object : Runnable {
+        override fun run() {
+            watchSound()
+            watchTunnel()
+            copyHandler.postDelayed(this, TUNNEL_CHECK_MS)
+        }
+    }
+
+    /** The sound format of the video playing (Media3's name), as it reached the sound renderer; null before. */
+    private var soundIn: String? = null
+
+    /**
+     * Sound sent as it is whose output the box wouldn't open, or that died while playing (a write refused, Android's
+     * "dead object" after the output was taken away): the box decodes it and the video starts again from the same
+     * place, instead of failing over to the second player. On the AM9 Pro (24 Dec 2026) Nuvio, stopped with a media
+     * key, kept the box's DTS-HD output; Prism TV's Dolby Digital Plus output was refused five times, mpv's sound failed
+     * too, and the loading page said "Starting…" for ever.
+     */
+    private fun soundOutFailed(error: PlaybackException): Boolean {
+        if (error.errorCode != PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED &&
+            error.errorCode != PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+        ) {
+            return false
+        }
+        val mime = soundIn ?: return false
+        if (audioDecoder.isNotEmpty() || mime !in AS_IS_SOUND || mime in soundStuck) return false
+        val how = if (error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED) "stopped taking" else "didn't open for"
+        Log.i("PrismTV", "the box's sound output $how $mime sent as it is (another app may be holding it): the box decodes it instead")
+        soundStuck = soundStuck + mime
+        playAgain()
+        return true
+    }
+
+    /** The sound now going out as it is (Dolby or DTS sent to the TV or amplifier), or null. */
+    private fun soundAsIs(p: ExoPlayer): String? {
+        val mime = p.audioFormat?.sampleMimeType ?: return null
+        return mime.takeIf { audioDecoder.isEmpty() && it in AS_IS_SOUND }
+    }
+
+    /**
+     * Once a second while a video is open: sound sent as it is whose clock hasn't moved for [SOUND_STUCK_MS] of
+     * playing (the player ready, its buffer full enough) didn't start. A safety net: with [SoundBuffers] the sound
+     * starts within a second of the player being ready. Its format is decoded by the box for the rest of the run, and
+     * the video starts again from the same place. Time spent buffering doesn't count, and doesn't start the count
+     * again either: the box's output restarting over and over, or the player going between ready and buffering,
+     * can't hide a clock that stands still.
+     */
+    private fun watchSound() {
+        val p = player
+        val s = p.playbackState
+        val now = android.os.SystemClock.elapsedRealtime()
+        val since = (now - heardAt).coerceIn(0L, 2 * TUNNEL_CHECK_MS)
+        heardAt = now
+        val mime = soundAsIs(p)
+        val at = p.currentPosition
+        val wanted = p.playWhenReady && p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            (s == Player.STATE_READY || s == Player.STATE_BUFFERING)
+        // moved: a quarter of the time gone by at least (a clock that creeps a few ms, as the AM9 Pro's did, stands
+        // still), or a seek
+        val last = heardPosition
+        heardPosition = at
+        val moved = last < 0 || at < last || at - last >= since / 4
+        if (mime == null || mime in soundStuck || !wanted || moved) {
+            silentFor = 0L
+            return
+        }
+        if (s == Player.STATE_READY) silentFor += since
+        if (silentFor < SOUND_STUCK_MS) return
+        Log.i("PrismTV", "sound sent as it is did not start ($mime, still at ${at / 1000} s for ${silentFor / 1000} s of playing): the box decodes it instead")
+        heardPosition = -1L
+        silentFor = 0L
+        soundStuck = soundStuck + mime
+        playAgain()
+    }
+
+    /** The video made again from where it is (a player made with the sound formats of [soundStuck] decoded). */
+    private fun playAgain() {
+        val item = player.currentMediaItem ?: return
+        val at = player.currentPosition
+        trail("player made again at ${at / 1000} s")
+        madeWith = emptyList()
+        setup(current)
+        decoder = ""
+        audioDecoder = ""
+        shownFrames = -1
+        player.setMediaItem(item, at)
+        player.prepare()
+        player.playWhenReady = true
+    }
+
+    /**
+     * Once a second while a video is open: with tunnelled playback asked for, a picture that hasn't moved for
+     * [TUNNEL_STUCK_MS] while the player is playing (the sound runs) or waiting with loading stopped (the buffer is
+     * full of video that isn't being shown) is stuck: the video goes on without tunnelling from the same place. A
+     * player waiting on the network (still loading) is left alone.
+     */
+    private fun watchTunnel() {
+        val p = player
+        val s = p.playbackState
+        val now = android.os.SystemClock.elapsedRealtime()
+        val counters = p.videoDecoderCounters
+        counters?.ensureUpdated()
+        val frames = counters?.renderedOutputBufferCount ?: -1
+        val watching = current.tunnelling && !tunnelStuck && p.playWhenReady &&
+            p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            (s == Player.STATE_READY || s == Player.STATE_BUFFERING)
+        if (!watching || frames <= 0 || frames != shownFrames) {
+            shownFrames = frames
+            shownAt = now
+            return
+        }
+        if (now - shownAt < TUNNEL_STUCK_MS || (s == Player.STATE_BUFFERING && p.isLoading)) return
+        tunnelStuck = true
+        shownFrames = -1
+        val mime = soundAsIs(p)
+        if ((mime != null && mime !in soundStuck) || current.soundGuard) {
+            // the same video without tunnelling but with its sound still sent as it is took the AM9 Pro down whole
+            // (23 Dec 2026): its sound is decoded by the box from here (with the Amlogic sound guard, Dolby made from
+            // surround sound too: the player is made again without tunnelling, asIsHeld)
+            Log.i("PrismTV", "tunnelled playback stuck (the picture stopped after $frames frames while playing): the video goes on without it, its sound (${mime ?: "decoded"}) decoded by the box")
+            if (mime != null) soundStuck = soundStuck + mime
+            playAgain()
+            return
+        }
+        Log.i("PrismTV", "tunnelled playback stuck (the picture stopped after $frames frames while playing): the video goes on without it")
+        val at = p.currentPosition
+        tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(false))
+        p.seekTo(at)
     }
 
     private fun tell() {
@@ -666,6 +1050,14 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     private val copyHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     /**
+     * The thread a picture copy waits on. Before Android 14 [android.view.PixelCopy] holds the thread that asks until
+     * the copy is made, and the graphics chip first waits for the video's last frame to be let go of: up to half a
+     * second where the box keeps it (Android's own limit). Asked on the main thread, that wait froze the whole screen:
+     * on the AM9 Pro (24 Dec 2026) the paused screen came up 0.7 to 1.2 s after the key.
+     */
+    private val readHandler by lazy { android.os.Handler(android.os.HandlerThread("prism-copy").apply { start() }.looper) }
+
+    /**
      * A small copy of the picture on the screen now, [width] px wide at the surface's shape, and where the surface
      * stands in the window (px), for the glass of the player's panels (his ask, 16 Dec 2026: the long-press menu's
      * glass over the video too). Android copies the surface's last picture on its graphics chip
@@ -686,12 +1078,22 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         val loc = IntArray(2)
         view.getLocationInWindow(loc)
         val at = android.graphics.Rect(loc[0], loc[1], loc[0] + view.width, loc[1] + view.height)
-        try {
-            android.view.PixelCopy.request(view, bitmap, { result ->
-                done(if (result == android.view.PixelCopy.SUCCESS) bitmap else null, at)
-            }, copyHandler)
-        } catch (e: Exception) {
-            done(null, null)
+        val target = view.holder.surface
+        val asked = android.os.SystemClock.elapsedRealtime()
+        readHandler.post {
+            try {
+                // the surface's own copy (what PixelCopy does for a SurfaceView), off the main thread
+                android.view.PixelCopy.request(target, bitmap, { result ->
+                    // on Amlogic boxes, where it is asked once a pause: how it went (a few lines a film)
+                    if (AMLOGIC) {
+                        val took = android.os.SystemClock.elapsedRealtime() - asked
+                        trail(if (result == android.view.PixelCopy.SUCCESS) "picture copy for the glass made in $took ms" else "no picture copy for the glass (Android's code $result) after $took ms")
+                    }
+                    done(if (result == android.view.PixelCopy.SUCCESS) bitmap else null, at)
+                }, readHandler)
+            } catch (e: Exception) {
+                done(null, null)
+            }
         }
     }
 
@@ -747,9 +1149,35 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         val sizes = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
             .flatMap { g -> (0 until g.length).map { g.getTrackFormat(it) } } + format
         val big = sizes.maxByOrNull { it.width.coerceAtLeast(0).toLong() * it.height.coerceAtLeast(0) } ?: format
-        listener?.videoShape(
-            Engine.Shape(format.frameRate.takeIf { it > 0f }, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0)),
-        )
+        // Media3 leaves a Matroska film's rate unset: read from the file's own header as it went by (MatroskaRate)
+        val headFps = if (format.frameRate > 0f) null else player.currentMediaItem?.localConfiguration?.uri?.toString()?.let { ParallelDataSource.headRate(it) }
+        if (headFps != null) trail("video rate from the file's header: $headFps fps")
+        val shape = Engine.Shape(format.frameRate.takeIf { it > 0f } ?: headFps, big.width.coerceAtLeast(0), big.height.coerceAtLeast(0))
+        if (AMLOGIC && dolbyVision(format)) {
+            // the AM9 Pro (preview 327, 24 Dec 2026): after Prism TV's own switch to 23.976 Hz the box sent Dolby Vision
+            // as 4:2:2 12-bit, not the 4:4:4 8-bit its Standard mode and the TV want, and the TV showed black (the TV
+            // said Dolby Vision). Once it plays the TV's mode is left to the box; Match frame rate asks only before the
+            // film opens, from its header, while no Dolby Vision decoder exists yet (PlayerModel's preflight).
+            trail("TV mode left to the box (Dolby Vision on an Amlogic box)")
+            return
+        }
+        listener?.videoShape(shape)
+        if (shape.fps == null) {
+            // the file doesn't say its rate: read from the frames' times once about four seconds have shown
+            trail("video rate not in the file: reading it from the first frames")
+            rateFor = shape
+            rateSeen = 0
+            player.setVideoFrameMetadataListener(rateClock)
+        }
+    }
+
+    override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? {
+        if (!url.startsWith("http")) return null
+        val started = android.os.SystemClock.elapsedRealtime()
+        val r = ParallelDataSource.probe(url, headers, AGENT)
+        val took = android.os.SystemClock.elapsedRealtime() - started
+        trail(if (r != null) "header read before the player: ${r.fps} fps, ${r.width}x${r.height} (in $took ms)" else "header read before the player: no rate (after $took ms)")
+        return r?.let { Engine.Shape(it.fps, it.width, it.height) }
     }
 
     /** The label of the subtitle just added from an add-on: chosen once the player lists it. */
@@ -826,18 +1254,23 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     override fun setup(s: PlayerSetup) {
         current = s
         fullIn?.setBackgroundColor(if (s.trueBlack) Color.TRANSPARENT else Color.BLACK)
-        if (s.buildKey() != madeWith) {
-            // the sound and buffer settings are fixed when the player is made: made again, on the same surface
+        if (keyOf(s) != madeWith) {
+            // the sound and buffer settings are fixed when the player is made: made again, on the same surface. The old
+            // one is let go of as Nuvio lets go: stopped, off the surface, then released, its decoders given up to
+            // RELEASE_MS (Media3's own wait is 0.5 s), so the new decoder isn't made while the old one still holds the box's
+            // video hardware
             val oldAss = ass
+            player.stop()
+            player.clearVideoSurface()
             player.release()
             player = make(s)
-            madeWith = s.buildKey()
+            madeWith = keyOf(s)
             surface?.let { player.setVideoSurfaceView(it) }
             fullBox?.let(::putAss)
             oldAss.release()
         }
         subtitleView?.let { style(it, s.subtitleStyle) }
-        tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling))
+        tracks.setParameters(tracks.buildUponParameters().setTunnelingEnabled(s.tunnelling && !tunnelStuck))
         player.skipSilenceEnabled = s.skipSilence
         val p = player.trackSelectionParameters.buildUpon()
             .clearOverrides()
@@ -909,6 +1342,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     }
 
     override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+        trail("open at ${startMs / 1000} s (tunnelled asked ${current.tunnelling && !tunnelStuck}, sound guard ${current.soundGuard})")
         asleep = false
         videoFormat = null
         decoder = ""
@@ -917,8 +1351,10 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         toneMapped = false
         subtitlesChecked = false
         audioDecoder = ""
+        soundIn = null
         dropped = 0
         shapeTold = false
+        stopRateReading()
         aspect = 0f
         chapterStarts = emptyList()
         chapterTitles = emptyList()
@@ -941,19 +1377,59 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         player.setMediaItem(item, startMs.coerceAtLeast(0))
         player.prepare()
         player.playWhenReady = true
+        shownFrames = -1
+        heardPosition = -1L
+        silentFor = 0L
+        copyHandler.removeCallbacks(tunnelWatch)
+        copyHandler.postDelayed(tunnelWatch, TUNNEL_CHECK_MS)
     }
 
     override fun play() {
+        trail("play asked")
         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+        freshSoundAfterPause()
         player.play()
     }
 
-    override fun pause() = player.pause()
+    override fun pause() {
+        trail("pause asked")
+        pausedAt = android.os.SystemClock.elapsedRealtime()
+        player.pause()
+    }
 
-    override fun seekTo(ms: Long) = player.seekTo(ms.coerceAtLeast(0))
+    /** When the video was last paused (elapsed ms); 0 while it plays. */
+    private var pausedAt = 0L
+
+    /**
+     * On an Amlogic box with the sound guard off (a try): sound sent as it is gets a new output when the video goes on
+     * after a pause, instead of the paused one being resumed. On the AM9 Pro (24 Dec 2026) the box's sound driver resumed
+     * a paused Dolby Digital Plus output by itself 3 ms after the pause, as data reached it, then refused Android's
+     * resume ("isn't in standby or paused state"); the whole box went down half a second later. A seek to where the
+     * video is lets Media3 close the paused output and open another (the picture waits for a moment), so nothing asks
+     * the driver to resume.
+     */
+    private fun freshSoundAfterPause() {
+        val since = pausedAt
+        pausedAt = 0L
+        if (since == 0L || !AMLOGIC || current.soundGuard || player.playWhenReady) return
+        // Surround AAC for soundbars' Dolby goes out the same way as sound sent as it is
+        val mime = soundAsIs(player) ?: soundConverted.takeIf { it.isNotEmpty() }?.let { "Dolby made from surround sound" } ?: return
+        if (current.tunnelling && !tunnelStuck) return
+        Log.i("PrismTV", "going on after a pause with $mime sent as it is on an Amlogic box: a new sound output, not the paused one resumed")
+        trail("new sound output after the pause ($mime)")
+        player.seekTo(player.currentPosition)
+    }
+
+    override fun seekTo(ms: Long) {
+        trail("seek asked to ${ms.coerceAtLeast(0) / 1000} s")
+        player.seekTo(ms.coerceAtLeast(0))
+    }
 
     override fun stop() {
+        trail("stop")
         asleep = false
+        copyHandler.removeCallbacks(tunnelWatch)
+        forgetPlayingNow()
         player.stop()
         player.clearMediaItems()
     }
@@ -965,15 +1441,19 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
         val s = player.playbackState
         if (player.currentMediaItem == null || s == Player.STATE_IDLE || s == Player.STATE_ENDED) return false
         player.playWhenReady = false
+        trail("decoders and sound output let go (asleep)")
         // Media3: stop() lets go of the decoders and the buffer, and keeps the playlist, the place and the track choices
         player.stop()
         asleep = true
+        // the sound output made on waking is a new one: nothing paused to replace
+        pausedAt = 0L
         return true
     }
 
     override fun wake() {
         if (!asleep) return
         asleep = false
+        trail("awake: decoders and sound output made again")
         player.prepare()
     }
 
@@ -1011,6 +1491,9 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
     }
 
     override fun release() {
+        trail("player released")
+        copyHandler.removeCallbacks(tunnelWatch)
+        forgetPlayingNow()
         player.release()
         ass.release()
     }
@@ -1086,7 +1569,7 @@ class ExoEngine(private val context: Context) : Engine, VideoEngine {
             val ways = ParallelDataSource.lastWay
             if (ways > 0) {
                 out += "Loading" to listOfNotNull(
-                    if (ways > 1) "$ways connections" else "One connection",
+                    if (ways > 1) "$ways connections" else if (ParallelDataSource.lastSlow) "One connection (the server is slow to answer)" else "One connection",
                     if (cached != null && current.network.cacheNow) "kept in the disk cache" else null,
                 ).joinToString(" · ")
             }

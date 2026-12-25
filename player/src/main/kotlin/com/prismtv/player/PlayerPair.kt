@@ -71,8 +71,9 @@ class PlayerPair private constructor(
     }
 
     companion object {
-        fun make(context: Context): PlayerPair {
-            val exo = ExoEngine(context)
+        /** [first]: the Playback settings the first Media3 player is made with (ExoEngine). */
+        fun make(context: Context, first: com.prismtv.core.play.PlayerSetup? = null): PlayerPair {
+            val exo = ExoEngine(context, first)
             val mpv = lazy { MpvEngine.make(context) }
             return PlayerPair(exo, mpv, TwoEngines(exo) { mpv.value })
         }

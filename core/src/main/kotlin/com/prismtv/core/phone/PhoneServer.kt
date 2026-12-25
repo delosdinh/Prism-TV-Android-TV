@@ -175,6 +175,10 @@ class PhoneServer(
                 runCatching { PhoneHttp.write(sock.getOutputStream(), PhoneAnswer.text(e.status, e.message ?: "")) }
             } catch (_: Exception) {
                 // the phone went away mid-request (Wi-Fi, screen locked): nothing to answer
+            } catch (_: OutOfMemoryError) {
+                // one request asked for more than the box had (a huge film's piece): that request ends, the TV app
+                // stays up (23 Dec 2026, it closed Prism TV)
+                log("phone app: a request needed more memory than the box had")
             }
         }
     }

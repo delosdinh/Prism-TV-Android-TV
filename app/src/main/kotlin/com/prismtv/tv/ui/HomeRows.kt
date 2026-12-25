@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -109,10 +110,18 @@ internal fun HomeRow(
     size: CardSize = cardSize(row.spec.shape), captions: Boolean = true,
     /** Settings › Home › Card titles: below, on (the picture) or none. */
     titles: String = "below",
+    /** Words on the right of the heading line (Rows only: the focused card's name and facts). */
+    facts: String = "",
 ) {
     val scroll by animateDpAsState(-(size.step * firstAt), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "rowScroll")
     Box(modifier.fillMaxWidth()) {
         PText(name, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = HERO_X), shadow = true)
+        if (facts.isNotEmpty()) {
+            PText(
+                facts, 13.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f),
+                Modifier.align(Alignment.TopEnd).padding(end = HERO_X, top = 1.dp).widthIn(max = 560.dp), maxLines = 1, shadow = true,
+            )
+        }
         Box(Modifier.offset { IntOffset((LIST_X + CARD_X + scroll).roundToPx(), 33.dp.roundToPx()) }) {
             val from = (firstAt - 1).coerceAtLeast(0)
             val to = minOf(row.titles.size - 1, firstAt + HOME_FULL_MAX + 1)

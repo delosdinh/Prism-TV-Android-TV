@@ -16,7 +16,10 @@ import com.prismtv.core.play.DiskCache
 import com.prismtv.core.play.DvPlan
 import com.prismtv.core.play.NetworkSetup
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.sources.SourceFilters
+import com.prismtv.core.sources.SourceFit
 import com.prismtv.core.play.ToneMap
+import com.prismtv.core.play.TvDolby
 import com.prismtv.core.play.RateMatch
 import com.prismtv.core.play.ResolutionMatch
 import com.prismtv.core.play.SubtitleStyle
@@ -115,6 +118,14 @@ object AndroidCatalogue {
      * YouTube app; there is no Kodi YouTube add-on to sign in to.
      */
     private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
+        // all Dolby Vision, or only what has no HDR10 underneath (24 Dec 2026: a TV without Dolby Vision still plays
+        // the rest in HDR10)
+        Row.Pick(
+            SourceFilters.HIDE_DV, "Hide Dolby Vision sources",
+            "For a TV that can’t show Dolby Vision. Without HDR10: only the sources with no HDR10 picture underneath (most often profile 5, from streaming services), whose colours such a TV may show wrong; Dolby Vision with HDR10 still plays, in HDR10. All: every Dolby Vision source.",
+            "false", listOf(Choice("false", "Off"), Choice(SourceFilters.DV_ALONE, "Without HDR10"), Choice("true", "All")),
+            null, true,
+        ),
         // your own font set comes from the phone app (Kodi's came in a font add-on); the box's own font, not Arial
         Row.Pick(
             OwnFonts.ID, "Font",
@@ -286,11 +297,25 @@ object AndroidCatalogue {
         DvMode.AUTO.stored, DvMode.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.DOLBY_DECODER), true,
     )
 
+    /**
+     * What the TV takes, said by hand (Trung, 23 Dec 2026): shown with a Dolby Vision decoder. The rows only a Dolby
+     * Vision TV can use (Profile 7 as 8.1, Keep the mapping curves) hide while the TV is taken not to show it.
+     */
+    private val TV_DOLBY_ROW = Row.Pick(
+        TvDolby.ID, "The TV takes Dolby Vision",
+        "As Android says: what the TV tells the box over HDMI (Check this TV and box shows it). An HDMI switch, a soundbar or an amplifier in between, or the TV’s HDMI input setting (often Enhanced or Deep Colour), can hide Dolby Vision from the box. Yes: Prism TV sends Dolby Vision even so; if the picture turns purple and green, the TV doesn’t take it: set this back. No: Dolby Vision films always play in HDR10.",
+        TvDolby.AUTO, listOf(Choice(TvDolby.AUTO, "As Android says"), Choice(TvDolby.YES, "Yes"), Choice(TvDolby.NO, "No")),
+        shownWhen(BoxCaps.DOLBY_DECODER), true,
+    )
+
+    /** Shown unless the TV is taken not to show Dolby Vision (Android's word, or The TV takes Dolby Vision › No). */
+    private val TV_MAY_DOLBY = Cond(BoxCaps.TV_DOLBY, "false", negate = true)
+
     /** Profile 7 as 8.1 (libdovi; Trung, 13 Dec 2026: "work on the playback things like ... Dolby vision"). */
     private val DV_CONVERT_ROW = Row.Toggle(
         DvPlan.CONVERT_7, "Profile 7 as 8.1",
         "This box’s Dolby Vision decoder takes profile 8 but not profile 7, the profile of UHD Blu-ray remuxes. On: they play in Dolby Vision as profile 8.1, its scene-by-scene picture data kept and the enhancement layer left out (the few discs with a full enhancement layer lose its extra detail), as Kodi does. Off: their HDR10 picture. Only with Dolby Vision on Auto.",
-        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), TV_MAY_DOLBY)), true,
     )
 
     /**
@@ -301,7 +326,7 @@ object AndroidCatalogue {
     private val KEEP_MAPPING_ROW = Row.Toggle(
         DvPlan.KEEP_MAPPING, "Keep the mapping curves",
         "For the few UHD Blu-ray remuxes with a full enhancement layer, played as 8.1. On: their mapping curves (how the base picture is reshaped) stay as the studio made them, as Nuvio’s Preserve DV mapping does. Off: the curves are set to do nothing and the base picture plays as it is, as Kodi and dovi_tool do. Discs with a minimal enhancement layer, most of them, look the same either way. No extra work for the box.",
-        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), Cond(DvPlan.CONVERT_7, "false", negate = true))), true,
+        true, Visible.All(listOf(Cond(BoxCaps.DV_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored), Cond(DvPlan.CONVERT_7, "false", negate = true), TV_MAY_DOLBY)), true,
     )
 
     /** Nuvio's "Convert DV5 to DV8.1": only on a box whose Dolby Vision decoder takes 8 but not 5. Off until tried. */
@@ -358,8 +383,8 @@ object AndroidCatalogue {
 
     private val RESOLUTION_ROW = Row.Toggle(
         ResolutionMatch.ID, "Match resolution",
-        "Recommended for high-end TVs. The TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay.",
-        true, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
+        "For high-end TVs. The TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay. Off by default.",
+        false, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
     )
 
     /**
@@ -375,14 +400,24 @@ object AndroidCatalogue {
 
     private val TUNNEL_ROW = Row.Toggle(
         PlayerSetup.TUNNELLING, "Tunnelled playback",
-        "The box’s hardware keeps the picture and the sound in step by itself. It helps a box that drops frames; on some boxes it brings stutters instead: turn it off if a video stutters. HDR to SDR turns it off while it works.",
-        true, shownWhen(BoxCaps.TUNNELLING), true,
+        "The box’s hardware keeps the picture and the sound in step by itself. On by default on the Shield only: on many other boxes (Amlogic ones among them) the picture sticks after a pause or runs on behind it. Turn it off if a video stutters. HDR to SDR turns it off while it works.",
+        false, shownWhen(BoxCaps.TUNNELLING), true,
     )
 
     private val PASSTHROUGH_ROW = Row.Toggle(
         PlayerSetup.PASSTHROUGH, "Surround sound as it is",
         "Dolby (Atmos included) and DTS sound go to the TV or the amplifier as they are, when it takes them. Off: the box decodes the sound itself; sound it can’t decode (often Dolby TrueHD and DTS) then plays from another of the video’s sound tracks.",
         true, Visible.All(listOf(Cond(BoxCaps.PASSTHROUGH, "true"), Cond(PlayerSetup.DOWNMIX, "true", negate = true))), true,
+    )
+
+    /**
+     * On an Amlogic box only: the box decodes Dolby and DTS unless a video plays tunnelled (Trung's pick, 24 Dec 2026,
+     * "Keep it until fixed"), after the AM9 Pro restarted whole three times with that sound sent as it is.
+     */
+    private val SOUND_GUARD_ROW = Row.Toggle(
+        PlayerSetup.SOUND_GUARD, "Amlogic sound guard",
+        "On this box, Dolby and DTS sound is decoded by the box unless the video plays tunnelled, and Surround AAC for soundbars sends no Dolby. Sent as it is, that sound restarted an Amlogic box mid-film more than once. Decoded, it may reach a soundbar or amplifier only as stereo (the AM9 Pro's HDMI takes no surround PCM). Turn it off only to try sending it as it is again.",
+        true, Visible.All(listOf(Cond(BoxCaps.AMLOGIC, "true"), Cond(BoxCaps.PASSTHROUGH, "true"))), true,
     )
 
     /**
@@ -459,6 +494,7 @@ object AndroidCatalogue {
             "Dolby Vision and HDR", listOf(
                 Row.Action(DISPLAY_CAPS, "Check this TV and box", "What the box decodes and the TV shows, as Android reports them, the network’s speed, and the Playback settings that fit them, to use or leave. The rows here show only what can be used with them.", null),
                 DV_ROW,
+                TV_DOLBY_ROW,
                 DV_CONVERT_ROW,
                 KEEP_MAPPING_ROW,
                 DV5_ROW,
@@ -470,7 +506,7 @@ object AndroidCatalogue {
             ),
         ),
         Group("Video", listOf(ENGINE_ROW, RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
-        Group("Audio", listOf(PASSTHROUGH_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
+        Group("Audio", listOf(PASSTHROUGH_ROW, SOUND_GUARD_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
         Group("Buffer", BUFFER_ROWS),
         Group("Network", NETWORK_ROWS),
     )
@@ -490,6 +526,20 @@ object AndroidCatalogue {
 
     /** The player's own rows, after "Languages and subtitles" on the Playback page. */
     private val PLAYER_ROWS: List<Row.Stored> = PLAYER_GROUPS.flatMap { g -> g.rows.filterIsInstance<Row.Stored>() }
+
+    /** Settings › Sources › Quality, after Sort sources by (Trung, 23 Dec 2026). */
+    val SOURCE_FIT_ROW = Row.Pick(
+        SourceFit.ID, "Fit sources to my connection",
+        "Recommended order: sources too big for your connection go after those that fit, tagged TOO BIG, so a film doesn’t stop to load. As measured: the speed Check this TV and box found last (Settings › Playback), on a speed test server rather than a source, so one slow source doesn’t lower it. A source may use up to 60 % of the speed, as films run above their average in busy scenes. Or choose a speed. Off: no limit.",
+        SourceFit.MEASURED, SourceFit.CHOICES.map { Choice(it.first, it.second) }, null, true,
+    )
+
+    /** Settings › Sources › Quality, after Minimum quality (24 Dec 2026). */
+    val MAX_QUALITY_ROW = Row.Pick(
+        SourceFilters.MAX_QUALITY, "Highest quality",
+        "Sources above this resolution are left out of the list: for a 1080p TV, where 4K brings four times the data for no more detail, or a connection too slow for 4K. Sources whose resolution isn’t named stay.",
+        "any", SourceFilters.MOST.map { Choice(it.first, it.second) }, null, true,
+    )
 
     /** The launcher-or-skin samples (build step 1, until Trung has chosen). */
     const val DESIGN_SAMPLES = "design_samples"
@@ -544,10 +594,29 @@ object AndroidCatalogue {
     const val HOME_SPOTLIGHT = "spotlight"
     const val HOME_MORE_ROWS = "more"
 
+    /**
+     * Rows only (Trung's yes, 23 Dec 2026, to a third layout): the hub bar stays at the top and the rows fill the
+     * screen under it, no big picture, logo or synopsis; the focused card's title, year, length and rating on its
+     * row's heading line; behind, that title's picture blurred and darkened, or plain dark ([ROWS_BACKGROUND]).
+     */
+    const val HOME_ROWS_ONLY = "rows"
+
     val HOME_LAYOUT_ROW = Row.Pick(
         HOME_LAYOUT, "Home layout",
-        "Spotlight: one row at a time, under the title’s logo and synopsis. More rows: the logo and synopsis move to the top of the screen and two or three rows show under them; the hub bar steps away while you are in the rows.",
-        HOME_SPOTLIGHT, listOf(Choice(HOME_SPOTLIGHT, "Spotlight"), Choice(HOME_MORE_ROWS, "More rows")), null, true,
+        "Spotlight: one row at a time, under the title’s logo and synopsis. More rows: the logo and synopsis move to the top of the screen and two or three rows show under them; the hub bar steps away while you are in the rows. Rows only: the rows fill the screen under the hub bar, the focused title’s name and facts by its row’s name.",
+        HOME_SPOTLIGHT, listOf(Choice(HOME_SPOTLIGHT, "Spotlight"), Choice(HOME_MORE_ROWS, "More rows"), Choice(HOME_ROWS_ONLY, "Rows only")), null, true,
+    )
+
+    /** Rows only's background: the focused title's picture blurred and darkened, or plain dark. */
+    const val ROWS_BACKGROUND = "rows_bg"
+    const val ROWS_BG_BLURRED = "blurred"
+    const val ROWS_BG_DARK = "dark"
+
+    val ROWS_BACKGROUND_ROW = Row.Pick(
+        ROWS_BACKGROUND, "Rows only background",
+        "Behind the rows: the focused title’s picture, blurred and darkened so the cards stand out, or plain dark.",
+        ROWS_BG_BLURRED, listOf(Choice(ROWS_BG_BLURRED, "Blurred picture"), Choice(ROWS_BG_DARK, "Plain dark")),
+        Visible.All(listOf(Cond(HOME_LAYOUT, HOME_ROWS_ONLY, false))), true,
     )
 
     /**
@@ -614,7 +683,9 @@ object AndroidCatalogue {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
                     it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
-                    it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROW_GUIDE_ROW)
+                    it is Row.Stored && it.id == "source_sort" -> listOf(it, SOURCE_FIT_ROW)
+                    it is Row.Stored && it.id == "min_quality" -> listOf(it, MAX_QUALITY_ROW)
+                    it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -662,8 +733,12 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
+        put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW.defaultText)
         put(ROW_GUIDE, ROW_GUIDE_ROW.defaultText)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW.defaultText)
+        put(SourceFit.ID, SOURCE_FIT_ROW.defaultText)
+        put(SourceFit.SPEED, "")
+        put(SourceFilters.MAX_QUALITY, MAX_QUALITY_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -675,6 +750,14 @@ object AndroidCatalogue {
         put(BlurLevel.ID, SettingsBackground.DEFAULT.stored)
         putAll(HIS_DEFAULTS)
     }
+
+    /**
+     * The defaults for a box made by [maker] (Android's Build.MANUFACTURER). Tunnelled playback is on by default only
+     * on NVIDIA's Shield (Trung's pick, 23 Dec 2026): on the AM9 Pro and the Xiaomi TV Box S (both Amlogic) the
+     * firmware takes the player's pause in tunnelled mode but drops the resume, so the picture stuck after a stall.
+     */
+    fun defaultsFor(maker: String): Map<String, String> =
+        if (maker.trim().equals("NVIDIA", ignoreCase = true)) defaults + (PlayerSetup.TUNNELLING to "true") else defaults
 
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {
@@ -689,12 +772,16 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
+        put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
+        put(SourceFit.ID, SOURCE_FIT_ROW)
+        put(SourceFilters.MAX_QUALITY, MAX_QUALITY_ROW)
         put(ROW_GUIDE, ROW_GUIDE_ROW)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
     private val ANDROID_GLYPHS = mapOf(
+        SourceFilters.MAX_QUALITY to Glyph("high_quality", 0x64D2FF, 0x0A84FF),
         "action:android_settings" to Glyph("settings", 0x9C9CA3, 0x5E5E64),
         "action:$WEATHER_PLACE" to Glyph("wb_sunny", 0x5AB8FF, 0x2B7BE4),
         WeatherWords.UNIT to Glyph("thermostat", 0x5AB8FF, 0x2B7BE4),
@@ -705,7 +792,9 @@ object AndroidCatalogue {
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
+        ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
+        SourceFit.ID to Glyph("speed", 0x9C9CA3, 0x5E5E64),
         MUSIC_YOUTUBE to Glyph("smart_display", 0xFF6961, 0xD63A31),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
@@ -715,6 +804,7 @@ object AndroidCatalogue {
         "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),
         "menu:${Surround.MENU}" to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
+        TvDolby.ID to Glyph("tv", 0xBF5AF2, 0x8E2DC4),
         DvPlan.CONVERT_7 to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         DvPlan.HDR10P_TO_DV to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
         DvPlan.DV_TO_HDR10P to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
@@ -735,6 +825,7 @@ object AndroidCatalogue {
         PlayerSetup.TUNNELLING to Glyph("settings_input_hdmi", 0x9C9CA3, 0x5E5E64),
         PlayerSetup.PASSTHROUGH to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         PlayerSetup.DOWNMIX to Glyph("speaker", 0xFF9F0A, 0xE06A00),
+        PlayerSetup.SOUND_GUARD to Glyph("settings_input_hdmi", 0xFF9F0A, 0xE06A00),
         AudioConvert.ID to Glyph("speaker_group", 0xFF9F0A, 0xE06A00),
         PlayerSetup.SKIP_SILENCE to Glyph("fast_forward", 0x4CD964, 0x239B3E),
         PlayerSetup.BUF_AHEAD to Glyph("cloud_download", 0x3D9BFF, 0x0A5FE0),

@@ -344,6 +344,38 @@ class HomeModelTest {
     }
 
     @Test
+    fun rowsOnlyHasNoSpotlightDownGoesStraightToTheRowsAndThePictureIsTheRowsCard() {
+        store[com.prismtv.core.settings.AndroidCatalogue.HOME_LAYOUT] = com.prismtv.core.settings.AndroidCatalogue.HOME_ROWS_ONLY
+        model.settingsChanged()
+        load()
+        assertTrue(model.rowsOnly)
+        assertFalse(model.moreRows)
+        assertFalse(model.rowsDark)
+        assertTrue(model.spotlight.isEmpty())
+        // on the bar, the page is about the first row's card (its picture, blurred, behind the rows)
+        assertEquals(model.rows[0].titles[0], model.focused)
+        keys(Nav.DOWN)
+        assertEquals(HomeArea.ROWS, model.area)
+        keys(Nav.RIGHT)
+        assertEquals(model.rows[0].titles[1], model.focused)
+        assertEquals(model.rows[0].titles[1].fanart, model.backdrop)
+        // Up from the first row: the bar (no Spotlight on the way)
+        keys(Nav.UP)
+        assertEquals(HomeArea.BAR, model.area)
+        store[com.prismtv.core.settings.AndroidCatalogue.ROWS_BACKGROUND] = com.prismtv.core.settings.AndroidCatalogue.ROWS_BG_DARK
+        model.settingsChanged()
+        assertTrue(model.rowsDark)
+    }
+
+    @Test
+    fun rowsOnlysHeadingWordsAreTheCardsNameYearLengthAndRating() {
+        val t = com.prismtv.core.browse.Title(Kind.MOVIE, 438631, "Dune", year = 2021, runtime = 155, rating = 7.83)
+        assertEquals("Dune  ·  2021  ·  2h 35m  ·  ★ 7.8", com.prismtv.tv.home.RowStack.facts(t))
+        assertEquals("Short  ·  45m", com.prismtv.tv.home.RowStack.facts(t.copy(title = "Short", year = null, runtime = 45, rating = 0.0)))
+        assertEquals("Two  ·  2h", com.prismtv.tv.home.RowStack.facts(t.copy(title = "Two", year = null, runtime = 120, rating = 0.0)))
+    }
+
+    @Test
     fun theRowGuideCountsMovesFromRowToRowAndIntoTheRowsOnly() {
         load()
         keys(Nav.DOWN)
@@ -357,5 +389,29 @@ class HomeModelTest {
         repeat(model.rows.size) { keys(Nav.DOWN) }
         assertEquals(model.rows.size - 1, model.rowAt)
         assertEquals(3 + model.rows.size, model.rowMoves)   // a bump at the last row shows the guide too
+    }
+
+    @Test
+    fun rowsOnlyLooksUpALengthOnceForACardWhoseRowBroughtNone() {
+        var asked = 0
+        val m = HomeModel(
+            store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {},
+            feed = {
+                object : Feed {
+                    override suspend fun hub(id: String) = HubFeed(emptyList(), emptyList())
+                    override suspend fun details(t: com.prismtv.core.browse.Title) = t.copy(runtime = 155).also { asked++ }
+                }
+            },
+        )
+        val film = com.prismtv.core.browse.Title(Kind.MOVIE, 438631, "Dune", year = 2021)
+        assertEquals(0, m.withLength(film).runtime)
+        runBlocking { m.lookUpLength(film) }
+        runBlocking { m.lookUpLength(film) }
+        assertEquals(155, m.withLength(film).runtime)
+        assertEquals(1, asked)
+        assertEquals("Dune  ·  2021  ·  2h 35m", com.prismtv.tv.home.RowStack.facts(m.withLength(film)))
+        // a card that came with its length: nothing asked
+        runBlocking { m.lookUpLength(film.copy(tmdb = 1, runtime = 90)) }
+        assertEquals(1, asked)
     }
 }

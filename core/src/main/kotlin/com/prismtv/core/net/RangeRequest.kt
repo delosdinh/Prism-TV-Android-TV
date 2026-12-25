@@ -17,10 +17,39 @@ object RangeRequest {
     const val CONNECT_MS = 15_000
     const val READ_MS = 30_000
 
-    fun open(url: String, headers: Map<String, String>, from: Long, to: Long, agent: String): InputStream {
+    /**
+     * The first bytes of a file ([bytes] of it at most), the address its link led to after any redirects, and the
+     * file's whole size ([total], from the answer's Content-Range; -1 when it didn't say).
+     */
+    class Head(val bytes: ByteArray, val length: Int, val landed: String, val total: Long = -1)
+
+    /**
+     * Up to [size] bytes from the start of [url] (a range request: a server that answers with anything else gives
+     * nothing), with shorter waits than a film's own reads: for a look at a film's header before it plays.
+     */
+    fun head(url: String, headers: Map<String, String>, size: Int, agent: String, connectMs: Int, readMs: Int): Head {
+        var landed = url
+        var total = -1L
+        val stream = open(url, headers, 0, size - 1L, agent, connectMs, readMs, landed = { landed = it }, sized = { total = it })
+        stream.use { s ->
+            val out = ByteArray(size)
+            var n = 0
+            while (n < size) {
+                val got = s.read(out, n, size - n)
+                if (got < 0) break
+                n += got
+            }
+            return Head(out, n, landed, total)
+        }
+    }
+
+    fun open(
+        url: String, headers: Map<String, String>, from: Long, to: Long, agent: String,
+        connectMs: Int = CONNECT_MS, readMs: Int = READ_MS, landed: (String) -> Unit = {}, sized: (Long) -> Unit = {},
+    ): InputStream {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = CONNECT_MS
-        c.readTimeout = READ_MS
+        c.connectTimeout = connectMs
+        c.readTimeout = readMs
         c.instanceFollowRedirects = true
         c.setRequestProperty("User-Agent", agent)
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
@@ -39,12 +68,24 @@ object RangeRequest {
             c.disconnect()
             throw IOException(if (code == HttpURLConnection.HTTP_PARTIAL) "the server sent another range" else "the server answered $code to a range")
         }
+        landed(c.url.toString())
+        Regex("""/(\d+)\s*$""").find(range)?.groupValues?.get(1)?.toLongOrNull()?.let(sized)
+        val length = to - from + 1
         return object : FilterInputStream(c.inputStream) {
+            private var got = 0L
+
+            override fun read(): Int = super.read().also { if (it >= 0) got++ }
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) got += it }
+
             override fun close() {
+                // read to its end: the connection is kept open for the next chunk's request (no new handshake);
+                // given up part way: dropped at once
+                val whole = got >= length
                 try {
                     super.close()
                 } finally {
-                    c.disconnect()
+                    if (!whole) c.disconnect()
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.prismtv.tv.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -16,6 +17,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,6 +61,7 @@ import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.settings.Page
 import com.prismtv.tv.settings.SettingsModel
 import com.prismtv.tv.settings.StepsKind
+import kotlinx.coroutines.delay
 
 // The launcher's Settings frame (its SettingsScreen.kt, main of 9 Dec 2026; Trung's answer of 9 Dec 2026, item 14 A):
 // the title centred 30 dp down, the focused row's tile 228 dp at (126, 156), what that row does under it at
@@ -205,14 +210,45 @@ private fun ListPage(v: ListView, live: Boolean) {
         if (v.glyph != null) TileArt(v.glyph, Modifier.offset(ART_X, ART_Y).size(ART))
         // what the focused row does, under its tile (as on tvOS)
         Crossfade(v.help, Modifier.offset(HELP_X, HELP_Y).width(HELP_W), animationSpec = tween(220), label = "settingsHelp") { text ->
-            if (text != null) {
-                // six lines: German and French run about a third longer than English
-                PText(text, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth(), maxLines = 6, align = TextAlign.Center, lineHeight = 18.sp)
-            }
+            if (text != null) HelpText(text)
         }
         RowList(v.lines, v.focus, lit = live)
     }
 }
+
+/**
+ * What the focused row does, six lines high (German and French run about a third longer than English). Longer words
+ * scroll up slowly by themselves after a moment, rest at their end and start again, so all of them can be read (his
+ * photo, 23 Dec 2026: Profile 7 as 8.1's words stopped at "as Kodi d…" with no way to read on).
+ */
+@Composable
+private fun HelpText(text: String) {
+    val p = LocalPalette.current
+    val k = LocalLook.current.textSize.scale
+    val density = LocalDensity.current
+    val line = with(density) { (18.sp * k).toDp() }
+    val linePx = with(density) { line.toPx() }.coerceAtLeast(1f)
+    val scroll = rememberScrollState()
+    LaunchedEffect(text) {
+        scroll.scrollTo(0)
+        while (true) {
+            delay(HELP_REST_MS)
+            val far = scroll.maxValue
+            if (far <= 0) break
+            scroll.animateScrollTo(far, tween((far / linePx * HELP_LINE_MS).toInt(), easing = LinearEasing))
+            delay(HELP_END_MS)
+            scroll.animateScrollTo(0, tween(450))
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(line * 6 + 2.dp).verticalScroll(scroll, enabled = false)) {
+        PText(text, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth(), maxLines = Int.MAX_VALUE, align = TextAlign.Center, lineHeight = 18.sp)
+    }
+}
+
+/** How long the words rest before they scroll, how long each line takes going up, and the rest at the end. */
+private const val HELP_REST_MS = 2_500L
+private const val HELP_LINE_MS = 1_400f
+private const val HELP_END_MS = 3_000L
 
 /**
  * The page's large tile, cross-fading when the focused row's tile changes (as on tvOS; the launcher's PageArt). Each

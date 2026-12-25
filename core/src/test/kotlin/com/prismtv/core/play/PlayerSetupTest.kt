@@ -74,14 +74,34 @@ class PlayerSetupTest {
         assertEquals(5_000, s.buffer.afterStallMs)
         assertEquals(0, s.buffer.behindMs)
         assertTrue(s.passthrough)
-        // tunnelled playback is on where the box has it (Trung, 21 Dec 2026); so are true black bars
-        assertTrue(s.tunnelling)
+        // tunnelled playback is on by default on the Shield only (Trung, 23 Dec 2026: Amlogic boxes stuck after a
+        // pause); true black bars are on everywhere
+        assertFalse(s.tunnelling)
+        assertTrue(PlayerSetup.from({ AndroidCatalogue.defaultsFor("NVIDIA")[it].orEmpty() }, shield).tunnelling)
+        assertFalse(PlayerSetup.from({ AndroidCatalogue.defaultsFor("Xiaomi")[it].orEmpty() }, shield).tunnelling)
+        assertFalse(PlayerSetup.from({ AndroidCatalogue.defaultsFor("Amlogic")[it].orEmpty() }, shield).tunnelling)
         assertTrue(s.trueBlack)
         assertEquals(listOf("en"), s.audioLanguages)
         assertEquals(BufferSetup.autoBytes(512), s.buffer.bytes)
         // tunnelled playback is never asked of a box without it
         val off = PlayerSetup.from({ if (it == PlayerSetup.TUNNELLING) "true" else AndroidCatalogue.defaults[it].orEmpty() }, shield.copy(tunnelling = false))
         assertFalse(off.tunnelling)
+    }
+
+    @Test
+    fun theAmlogicSoundGuardIsOnByDefaultOnAmlogicBoxesOnly() {
+        val am9 = shield.copy(amlogic = true, tunnelling = true)
+        val defaults = { id: String -> AndroidCatalogue.defaults[id].orEmpty() }
+        // Trung, 24 Dec 2026 ("Keep it until fixed"): on by default, and only an Amlogic box has it
+        assertTrue(PlayerSetup.from(defaults, am9).soundGuard)
+        assertFalse(PlayerSetup.from(defaults, shield).soundGuard)
+        assertFalse(PlayerSetup.from({ if (it == PlayerSetup.SOUND_GUARD) "false" else defaults(it) }, am9).soundGuard)
+        // its row shows only where the box is Amlogic and its HDMI takes sound as it is
+        assertEquals("true", am9.answer(BoxCaps.AMLOGIC))
+        assertEquals("false", shield.answer(BoxCaps.AMLOGIC))
+        assertEquals("true", AndroidCatalogue.rows.getValue(PlayerSetup.SOUND_GUARD).defaultText)
+        // the rest of the sound settings say what they say
+        assertTrue(PlayerSetup.from(defaults, am9).passthrough)
     }
 
     @Test

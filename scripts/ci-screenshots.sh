@@ -103,10 +103,13 @@ for look in light:light middle:balanced dark:dark; do
   shot "settings-sections-$name"
   again --es prism.action settings --es prism.tab Appearance --es prism.keys down
   shot "settings-rows-$name"
-  for kind in colour material matcolour backdrop menucolour textsize; do
+  for kind in colour material matcolour backdrop menucolour textsize homeview; do
     again --es prism.action settings --es prism.tab Appearance --es prism.steps "$kind"
     shot "steps-$kind-$name"
   done
+  # Home layout's page on More rows (Right moves the knob; the next step starts afresh)
+  again --es prism.action settings --es prism.tab Appearance --es prism.steps homeview --es prism.keys right
+  shot "steps-homeview-more-$name"
   fresh --es prism.set.appearance "$val" --es prism.set.settings_bg medium --es prism.action settings --es prism.tab Appearance
   shot "settings-blurred-$name"
   again --es prism.action settings --es prism.tab System
@@ -997,6 +1000,17 @@ fresh --es prism.sample on --es prism.set.home_view more --es prism.action home 
 again --es prism.keys down,down
 sleep 1.5
 shot "home-more-rows-posters"
+# Settings › Home › Home layout › Rows only (23 Dec 2026): the bar stays, the rows fill the screen under it over the
+# picture blurred and darkened; on the bar, in the rows (the lit card's name and facts by its row's name), Plain dark
+fresh --es prism.sample on --es prism.set.home_view rows --es prism.action home
+sleep 1.5
+shot "home-rows-only"
+again --es prism.keys down,right
+sleep 1.5
+shot "home-rows-only-rows"
+fresh --es prism.sample on --es prism.set.home_view rows --es prism.set.rows_bg dark --es prism.action home --es prism.keys down,down
+sleep 1.5
+shot "home-rows-only-dark"
 # Settings › Home › Row guide: up as the focus moves from row to row and gone two seconds after the last move, so its
 # pictures are taken just after the key, once the rows have slid (API 30's emulator draws slowly), and once more after
 # it has gone (More rows, then Spotlight's layout)

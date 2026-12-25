@@ -26,7 +26,8 @@ import kotlin.math.roundToInt
  * The glass of the player's panels over the video (Trung, 16 Dec 2026: "Can the android still use the context menu
  * type background when video is playing for the panels? Like all the panels that is opened in the player controls?",
  * then "including the episode/chapter panels"). Kodi cannot read the video back, so its panels over a film are filled
- * flat (filmfill.py); here a small copy of the picture is taken [EVERY_MS] while the controls or a panel are up
+ * flat (filmfill.py); here a small copy of the picture is taken [EVERY_MS] (none on Amlogic boxes: [Env.noVideoCopy])
+ * while the controls or a panel are up
  * ([Env.videoCopy]), drawn where the picture stands, black round it, and recorded as a backdrop that is never shown
  * itself: the panels' glass shows it blurred, as the long-press menu's glass shows a page ([rememberMenuGlass]).
  *
@@ -51,7 +52,7 @@ fun rememberVideoGlass(): VideoGlass {
 /**
  * Takes the copies while [active] (the copy before stays under a panel that is closing), and records them for
  * [glass]'s backdrop; draws nothing on the screen. [sample]: the debug builds' made-up player, whose "video" is this
- * picture over the whole screen. A new [item] starts without a copy.
+ * picture over the whole screen. A new [item] starts without a copy. With [Env.noVideoCopy] the panels are filled flat.
  */
 @Composable
 fun VideoGlassSource(glass: VideoGlass, active: Boolean, sample: ImageBitmap?, item: Any?) {
@@ -63,6 +64,11 @@ fun VideoGlassSource(glass: VideoGlass, active: Boolean, sample: ImageBitmap?, i
             return@LaunchedEffect
         }
         if (!active) return@LaunchedEffect
+        if (env.noVideoCopy) {
+            // Amlogic boxes: Kodi's flat fill ([Env.noVideoCopy])
+            glass.copy = null
+            return@LaunchedEffect
+        }
         var misses = 0
         while (true) {
             val c = env.videoCopy(COPY_W)

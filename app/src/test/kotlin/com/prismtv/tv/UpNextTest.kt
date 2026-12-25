@@ -15,6 +15,7 @@ import com.prismtv.tv.player.PlayerModel
 import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -281,7 +282,7 @@ class UpNextTest {
         val asked = mutableListOf<Engine.Shape?>()
         val m = PlayerModel(
             worker, engine = { video }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
-            clock = { now }, screen = { asked += it; it != null },
+            clock = { now }, screen = { asked += it; it != null }, screenWould = { true },
         )
         video.shape = Engine.Shape(23.976f, 1920, 1080)
         m.start(episode, SampleSources.sources(), 0, fallBack = false)
@@ -291,6 +292,65 @@ class UpNextTest {
         m.stopAndClose()
         // the video ended: the TV may go back
         assertNull(asked.last())
+    }
+
+    @Test
+    fun theTvTakesTheModeFromTheHeaderBeforeTheVideoOpens() {
+        val order = mutableListOf<String>()
+        var tvOn: Engine.Shape? = null
+        val probed = object : Engine by video {
+            override var listener: Engine.Listener?
+                get() = video.listener
+                set(v) { video.listener = v }
+            override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? {
+                order += "probe"
+                return Engine.Shape(23.976f, 3840, 2160)
+            }
+            override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+                order += "open"
+                video.open(url, headers, startMs)
+            }
+        }
+        val m = PlayerModel(
+            worker, engine = { probed }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
+            clock = { now }, preflight = { true },
+            screen = { s -> if (s != null) { order += "tv ${s.fps}"; tvOn = s }; s != null },
+            screenWould = { s -> tvOn?.fps != s.fps },
+        )
+        // the format says the same rate as the header: no second switch, no pause
+        video.shape = Engine.Shape(23.976f, 3840, 2160)
+        m.start(episode, SampleSources.sources(), 0, fallBack = false)
+        assertEquals(listOf("probe", "tv 23.976", "open"), order)
+        assertEquals(emptyList<String>(), video.calls)
+        assertTrue(m.playing)
+    }
+
+    @Test
+    fun aDolbyVisionVideoTakesTheTvModeBeforeItOpens() {
+        val order = mutableListOf<String>()
+        val probed = object : Engine by video {
+            override var listener: Engine.Listener?
+                get() = video.listener
+                set(v) { video.listener = v }
+            override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? {
+                order += "probe"
+                return Engine.Shape(23.976f, 3840, 2076)
+            }
+            override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+                order += "open"
+                video.open(url, headers, startMs)
+            }
+        }
+        val m = PlayerModel(
+            worker, engine = { probed }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
+            clock = { now }, preflight = { true },
+            screen = { s -> if (s != null) order += "tv ${s.fps}"; s != null }, screenWould = { true },
+        )
+        val dv = SampleSources.sources().first { it.dv }
+        m.start(episode, listOf(dv), 0, fallBack = false)
+        // the TV takes the rate before the Dolby Vision decoder is made (an Amlogic box sets its colour as it starts)
+        assertEquals(listOf("probe", "tv 23.976", "open"), order)
+        assertTrue(m.playing)
     }
 
     @Test

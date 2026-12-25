@@ -19,6 +19,11 @@ class WatchHere(
     private val clock: () -> Long = System::currentTimeMillis,
     /** Never the link or the title: kinds, sizes and codes only. */
     private val log: (String) -> Unit = {},
+    /**
+     * The biggest piece an MKV may have to be repackaged: a piece is held whole while it is read and sent, beside the
+     * TV's own player (his 4K file of 109 Mbit/s had 117 MB pieces and ran the box out of memory, 23 Dec 2026).
+     */
+    private val pieceMost: Long = Runtime.getRuntime().maxMemory() / 5,
 ) {
     /**
      * What the phone gets: a link it plays as it is, the box's playlist, or why it can't. [external]: the whole file
@@ -170,6 +175,11 @@ class WatchHere(
             }
             mkv -> try {
                 val film = WatchFilm(Matroska(blocks))
+                if (film.biggestPiece > pieceMost) {
+                    val mbit = file.size * 8 / maxOf(1L, film.durationNs / 1_000_000_000L) / 1_000_000
+                    log("watch here: MKV too heavy to repackage (about $mbit Mbit/s, pieces up to ${film.biggestPiece / (1 shl 20)} MB, ${file.size / (1 shl 20)} MB)")
+                    return no("This video is too heavy for the box to pass on to the phone (about $mbit Mbit/s). Open it in another app, or choose a smaller source.")
+                }
                 val s = keep(Session(token(), film, blocks, clock(), languages))
                 log("watch here: MKV ${film.videoCodec.hls} ${film.videoRange}, ${film.sounds.size} sound(s), ${film.pieces.size} pieces, ${file.size / (1 shl 20)} MB")
                 val external = if (headers.isEmpty()) file.url else "$PREFIX${s.token}/file.mkv"
@@ -293,6 +303,7 @@ class WatchHere(
         val sound = if (name.startsWith("a")) name.drop(1).toInt().takeIf { it < f.sounds.size } ?: return null else -1
         if (piece != null && piece >= f.pieces.size) return null
         val started = clock()
+        if (piece != null && sound < 0) return videoPiece(s, f, piece, parts[1], range, started)
         val (type, body) = try {
             when {
                 name == "main" && tail == ".m3u8" -> M3U8 to f.mainPlaylist(s.languages, s.subs).toByteArray()
@@ -309,6 +320,8 @@ class WatchHere(
         } catch (e: Exception) {
             log("watch here: piece ${parts[1].substringBefore('.')} failed (${e.javaClass.simpleName})")
             return PhoneAnswer.text(502, "The film's source stopped answering.") to emptyList()
+        } catch (e: OutOfMemoryError) {
+            return shortOfMemory(f, parts[1])
         }
         // what the phone asked for, in the log: each playlist and the first piece once, then only slow pieces
         val took = clock() - started
@@ -316,6 +329,59 @@ class WatchHere(
         if (what.isNotEmpty() && s.said.add(what)) log("watch here: the phone asked for $what, ${body.size / 1024} KB in $took ms")
         else if (piece != null && took > SLOW_PIECE_MS) log("watch here: piece ${parts[1].substringBefore('.')} took $took ms (${body.size / 1024} KB)")
         return ranged(type, body, range)
+    }
+
+    /** A piece of the picture, written to the phone as it goes: only its frames are held, not a copy of the whole. */
+    private fun videoPiece(s: Session, f: WatchFilm, i: Int, name: String, range: String?, started: Long): Pair<PhoneAnswer, List<Pair<String, String>>> {
+        val out = try {
+            f.videoPieceOut(i).also { ahead(s, i + 1) }
+        } catch (e: Exception) {
+            log("watch here: piece ${name.substringBefore('.')} failed (${e.javaClass.simpleName})")
+            return PhoneAnswer.text(502, "The film's source stopped answering.") to emptyList()
+        } catch (e: OutOfMemoryError) {
+            return shortOfMemory(f, name)
+        }
+        val took = clock() - started
+        if (s.said.none { it.endsWith(".m4s") } && s.said.add(name)) log("watch here: the phone asked for $name, ${out.length / 1024} KB in $took ms")
+        else if (took > SLOW_PIECE_MS) log("watch here: piece ${name.substringBefore('.')} took $took ms (${out.length / 1024} KB)")
+        return rangedOut("video/mp4", out, range)
+    }
+
+    /** The box ran short of memory for a piece: the pieces read go, and the phone is told (the TV app stays up). */
+    private fun shortOfMemory(f: WatchFilm, name: String): Pair<PhoneAnswer, List<Pair<String, String>>> {
+        f.forgetFrames()
+        log("watch here: piece ${name.substringBefore('.')} needed more memory than the box had")
+        return PhoneAnswer.text(503, "The box ran short of memory for this video.") to emptyList()
+    }
+
+    /** [body] written as it goes: the part asked for, or all of it. */
+    private fun rangedOut(type: String, body: Fmp4.Out, range: String?): Pair<PhoneAnswer, List<Pair<String, String>>> {
+        val size = body.length
+        val r = range?.let { Regex("bytes=(\\d*)-(\\d*)").matchEntire(it.trim()) }
+        if (r == null || size == 0L) return PhoneAnswer(200, type, ByteArray(0), streamed = PhoneAnswer.Streamed(size, body.write)) to listOf("Accept-Ranges" to "bytes")
+        val (a, b) = r.destructured
+        val start = if (a.isEmpty()) (size - (b.toLongOrNull() ?: 0L)).coerceAtLeast(0) else a.toLong()
+        val end = if (a.isEmpty() || b.isEmpty()) size - 1 else minOf(b.toLong(), size - 1)
+        if (start > end || start >= size) return PhoneAnswer(416, type, ByteArray(0)) to listOf("Content-Range" to "bytes */$size")
+        val part = PhoneAnswer.Streamed(end - start + 1) { out -> body.write(Window(out, start, end)) }
+        return PhoneAnswer(206, type, ByteArray(0), streamed = part) to listOf("Accept-Ranges" to "bytes", "Content-Range" to "bytes $start-$end/$size")
+    }
+
+    /** Passes on only bytes [from] to [to] (counted from 0) of what is written to it. */
+    private class Window(private val out: java.io.OutputStream, private val from: Long, private val to: Long) : java.io.OutputStream() {
+        private var at = 0L
+
+        override fun write(b: Int) {
+            if (at in from..to) out.write(b)
+            at++
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            val start = maxOf(at, from)
+            val end = minOf(at + len - 1, to)
+            if (start <= end) out.write(b, off + (start - at).toInt(), (end - start + 1).toInt())
+            at += len
+        }
     }
 
     /**

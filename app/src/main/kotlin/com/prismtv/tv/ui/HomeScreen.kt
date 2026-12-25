@@ -155,6 +155,10 @@ private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 // cards, show at once. Each row takes its name and its cards; the focused one also the room for the names under its
 // cards as the focused card grows (MORE_LIT_GAP), the others a narrow gap (MORE_ROW_GAP: they write no names).
 private val MORE_ROWS_TOP = 193.dp
+
+/** Rows only: the focused row's top, under the hub bar; the picture asked for (it is blurred: a small one does). */
+private val ROWS_ONLY_TOP = 92.dp
+private const val ROWS_ONLY_PICTURE = 300
 private val MORE_LIT_GAP = 36.dp
 private val MORE_ROW_GAP = 14.dp
 
@@ -216,9 +220,12 @@ fun HomeScreen(
         }
     }
     // the picture: the one asked for once it has come, the one before until then
-    val wanted = rememberPicture(model.backdrop, 1920)
+    // (Rows only: a small copy, made smaller still and blurred, or none on Plain dark)
+    val rowsOnly = model.rowsOnly
+    val wanted = rememberPicture(model.backdrop.takeUnless { rowsOnly && model.rowsDark }, if (rowsOnly) ROWS_ONLY_PICTURE else 1920)
     var picture by remember { mutableStateOf<ImageBitmap?>(null) }
-    if (wanted != null) picture = wanted else if (model.backdrop == null) picture = null
+    if (wanted != null) picture = wanted else if (model.backdrop == null || (rowsOnly && model.rowsDark)) picture = null
+    val blurred = remember(picture, rowsOnly) { if (rowsOnly) picture?.let { blurredSmall(it) } else null }
     // the trailer (the skin's PTTrailerLive / PTTrailerIdle): the picture fades into it once it plays, and the page
     // fades away (1.2 s) when it goes full screen
     val pictureShown by animateFloatAsState(if (trailer?.live == true || filmBehind) 0f else 1f, tween(if (filmBehind) 1 else 600), label = "trailerLive")
@@ -246,11 +253,11 @@ fun HomeScreen(
             Box(Modifier.fillMaxSize().background(Color.Black)) { env.trailer(Modifier.fillMaxSize()) }
         }
         PicturePage(
-            backdrop, picture, moving = active && look.backdropMotion && !look.lite, way = model.turnWay,
+            backdrop, if (rowsOnly) blurred else picture, moving = !rowsOnly && active && look.backdropMotion && !look.lite, way = model.turnWay,
             pictureAlpha = pictureShown, shadesAlpha = pageShown,
-            shades = {
-                homeShades(it)
-                rowsShade(it, deep)
+            shades = if (rowsOnly) { page -> rowsOnlyShade(page) } else { page ->
+                homeShades(page)
+                rowsShade(page, deep)
             },
         )
         if (pageShown > 0.01f) CompositionLocalProvider(LocalBackdrop provides backdrop) {
@@ -267,7 +274,7 @@ fun HomeScreen(
                 val words by animateFloatAsState(if (bigRow) 0f else 1f, tween(200), label = "words")
                 val title = model.focused
                 // "View All" isn't a title: the hero goes quiet (gen_skin)
-                if (title != null && Rows.isViewAll(title)) Unit
+                if (title != null && (Rows.isViewAll(title) || rowsOnly)) Unit
                 else if (title != null && words > 0.01f) {
                     Hero(
                         title, Modifier.alpha(words).offset { IntOffset(0, drop.roundToPx()) }, turning = model.turnWay != 0, plot = !model.hidePlot,
@@ -277,7 +284,11 @@ fun HomeScreen(
                     model.trouble?.let { Trouble(it) }
                 }
                 if (!inRows && model.spotlight.isNotEmpty()) Spotlight(model)
-                if (more) MoreRows(model, inRows, bigRow) else Rows(model, inRows, bigRow, wideRow)
+                when {
+                    rowsOnly -> RowsOnly(model, inRows)
+                    more -> MoreRows(model, inRows, bigRow)
+                    else -> Rows(model, inRows, bigRow, wideRow)
+                }
                 RowGuide(model, shown = guideUp && inRows && model.rowGuide && active && !ccOpen)
                 // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
                 // open: its own line (time, date, Settings, profile) takes the capsule's place. More rows fades it the
@@ -448,6 +459,59 @@ private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean) {
             }
         }
     }
+}
+
+/**
+ * Rows only (Settings › Home › Home layout; Trung's yes, 23 Dec 2026): the hub bar stays at the top and the rows fill
+ * the screen under it, the focused row first ([ROWS_ONLY_TOP]) and the rows after it below, as More rows stacks them;
+ * no Spotlight, logo or synopsis. The focused row's heading line carries the focused card's name, year, length and
+ * rating on its right.
+ */
+@Composable
+private fun RowsOnly(model: HomeModel, inRows: Boolean) {
+    val rows = model.rows
+    if (rows.isEmpty()) return
+    val at = model.rowAt.coerceIn(0, rows.size - 1)
+    // a card whose row brought no length (TMDb's lists don't): looked up once the focus rests on it
+    val focused = model.focused?.takeUnless { Rows.isViewAll(it) }
+    LaunchedEffect(focused?.kind, focused?.tmdb) {
+        if (focused != null) {
+            delay(LENGTH_AFTER_MS)
+            model.lookUpLength(focused)
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val heights = rows.mapIndexed { i, row -> moreRowHeight(row.spec.shape, lit = inRows && i == at).value }
+        val places = RowStack.places(heights, at, ROWS_ONLY_TOP.value, maxHeight.value)
+        for ((r, y) in places) key(model.shownHub, r) {
+            val row = rows[r]
+            val lit = inRows && r == model.rowAt
+            val shownY by animateDpAsState(y.dp, tween(360, easing = Drop), label = "rowsOnlyTop")
+            val kept by animateFloatAsState(if (r < at) 0f else 1f, tween(if (r < at) 180 else 240), label = "rowsOnlySeen")
+            val come = remember { Animatable(0f) }
+            LaunchedEffect(Unit) { come.animateTo(1f, tween(240)) }
+            val showing by remember { derivedStateOf { kept * come.value > 0.01f } }
+            if (showing) {
+                HomeRow(
+                    row, model.cardAt(r), model.firstAt(r), lit = lit,
+                    modifier = Modifier
+                        .offset { IntOffset(0, shownY.roundToPx()) }
+                        .graphicsLayer { alpha = (kept * come.value).coerceIn(0f, 1f) },
+                    captions = lit, titles = model.cardTitles,
+                    facts = if (lit) focused?.let { RowStack.facts(model.withLength(it)) }.orEmpty() else "",
+                )
+            }
+        }
+    }
+}
+
+/** How long the focus rests on a card before Rows only looks up its length (a quick move along the row asks nothing). */
+private const val LENGTH_AFTER_MS = 400L
+
+/** Rows only's shade: the blurred picture darkened all over, a little more at the foot. */
+private fun DrawScope.rowsOnlyShade(page: Size) {
+    drawRect(Color.Black.copy(alpha = 0.5f))
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.3f)), startY = page.height * 0.5f, endY = page.height))
 }
 
 /** More rows' deeper shade over the lower part of the picture, under the rows ([k]: 0 none, 1 all of it). */

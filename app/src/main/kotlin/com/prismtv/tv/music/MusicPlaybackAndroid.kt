@@ -208,7 +208,7 @@ class ExoMusic(private val context: Context) : MusicEngine {
                 tries = tries.drop(1)
                 return load(again)
             }
-            listener?.invoke(MusicEvent.Failed(plain(error)))
+            listener?.invoke(MusicEvent.Failed(plain(error), again = passing(error)))
         }
     }
 
@@ -292,6 +292,11 @@ class ExoMusic(private val context: Context) : MusicEngine {
             PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED,
         )
     }
+
+    /** A server's passing trouble: worth the same link once more ([MusicEvent.Failed.again]). */
+    private fun passing(e: PlaybackException): Boolean = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+        e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+        ((e.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0) in 500..599
 
     private fun plain(e: PlaybackException): String = when (e.errorCode) {
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "no connection to its server"

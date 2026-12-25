@@ -25,6 +25,13 @@ interface Engine {
     /** Back from [sleep]: the video is read again where it was, still paused. */
     fun wake() = Unit
 
+    /**
+     * The video's frame rate and size from its first bytes, read before it is opened (a blocking network read; null
+     * when they don't say, or the engine can't tell), so the TV can take the video's mode before any decoder or sound
+     * output is made, as Nuvio and Kodi switch first.
+     */
+    fun probeShape(url: String, headers: Map<String, String>): Shape? = null
+
     val positionMs: Long
     val durationMs: Long
     val bufferedMs: Long

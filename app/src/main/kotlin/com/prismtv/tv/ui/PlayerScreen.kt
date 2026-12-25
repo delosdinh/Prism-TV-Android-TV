@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.design.components.PText
 import com.prismtv.tv.pictures.rememberPicture
+import androidx.compose.ui.graphics.ImageBitmap
 import com.prismtv.tv.player.PlayerModel
 import kotlinx.coroutines.delay
 import com.prismtv.tv.sources.PlayItem
@@ -150,11 +151,15 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
         VideoGlassSource(videoGlass, active = shown || panelOpen, sample = if (model.sample) env.backdrops.lastOrNull() else null, item = item)
         val loading = model.status.isNotEmpty()
         if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
-        // paused: the picture dimmed, the title, its synopsis and when it ends (gen_player.seek_bar), under the controls
-        AnimatedVisibility(model.paused && item != null, enter = fadeIn(tween(500, delayMillis = 700)), exit = fadeOut(tween(200))) {
+        // paused: the picture dimmed, the title, its synopsis and when it ends (gen_player.seek_bar), under the controls.
+        // It fades in with the controls, as one (Trung, 24 Dec 2026, on the AM9 Pro: "at pause the blur glass shows up
+        // first then the darkening then the pause info overlay"; the skin's 0.7 s wait before it is dropped), and the
+        // title's logo is fetched as the video starts, so it is there at the first pause instead of coming in late
+        val pausedLogo = rememberPicture(item?.takeIf { !it.live }?.title?.logo?.takeIf { it.isNotEmpty() }, 640)
+        AnimatedVisibility(model.paused && item != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
             var lastPaused by remember { mutableStateOf(item) }
             if (item != null) lastPaused = item
-            lastPaused?.let { PausedScreen(model, it, weather, fahrenheit) }
+            lastPaused?.let { PausedScreen(model, it, weather, fahrenheit, pausedLogo.takeIf { _ -> it === item }) }
         }
         val panel = model.panel
         // (the sources panel takes the controls' place: they went on under it, through it)
@@ -677,12 +682,12 @@ private val PausedScrim = Brush.horizontalGradient(
  * should just show you the current time and weather"), or the time alone with no weather.
  */
 @Composable
-private fun PausedScreen(model: PlayerModel, item: PlayItem, weather: Weather?, fahrenheit: Boolean) {
+private fun PausedScreen(model: PlayerModel, item: PlayItem, weather: Weather?, fahrenheit: Boolean, early: ImageBitmap?) {
     val env = LocalEnv.current
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0x80 / 255f)))
         Box(Modifier.size(600.dp, 540.dp).drawBehind { drawRect(PausedScrim, size = Size(size.width, size.height)) })
-        val logo = rememberPicture(item.title.logo.takeIf { it.isNotEmpty() && !item.live }, 640)
+        val logo = early ?: rememberPicture(item.title.logo.takeIf { it.isNotEmpty() && !item.live }, 640)
         if (logo != null) {
             Canvas(Modifier.offset(x = 48.dp, y = 125.dp).size(320.dp, 90.dp)) { drawLogo(logo, size) }
         } else {

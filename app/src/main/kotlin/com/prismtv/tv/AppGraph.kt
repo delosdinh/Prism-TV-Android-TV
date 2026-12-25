@@ -157,6 +157,15 @@ interface Platform : ControlCentreModel.Asks {
      */
     fun screenFor(shape: Engine.Shape?, rate: RateMatch, size: Boolean): Boolean = false
 
+    /** Whether [screenFor] would ask the TV for another mode for [shape]; nothing is asked. */
+    fun screenWould(shape: Engine.Shape, rate: RateMatch, size: Boolean): Boolean = false
+
+    /**
+     * After [screenFor] asked the TV for a mode: waits, at most [ms], until the box says the TV is on it. True when it
+     * did (false: no answer in time, or nothing asked).
+     */
+    suspend fun screenShown(ms: Long): Boolean = false
+
     /** A YouTube video in the box's YouTube app (trailers from YouTube). False when no app takes it. */
     fun openYoutube(key: String): Boolean = false
 
@@ -231,6 +240,9 @@ interface Platform : ControlCentreModel.Asks {
 
     /** Storage free where the disk cache lives (MB), null when unknown. */
     fun freeStorageMb(): Long? = null
+
+    /** The box's connection to the router (wired, or Wi-Fi with its band, link speed and signal), null when unknown. */
+    fun link(): com.prismtv.core.play.CapsCheck.Link? = null
 
     /**
      * Draw in [drawWith] from now on (OwnFonts.INTER, SYSTEM or OWN: the files in [fontsDir]); [stamp] changes when
@@ -317,6 +329,8 @@ class AppGraph(
     private val pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     /** Nuvio's own public key, when one is built in (empty: only a self-hosted Nuvio server can be used). */
     nuvioKey: String = "",
+    /** Check this TV and box's speed test (tests: none). */
+    private val measureNet: () -> com.prismtv.core.play.CapsCheck.Net? = { com.prismtv.core.play.CapsCheck.measure() },
 ) {
     val looks = LooksModel(store, minutesNow)
     val motion = FocusMotion()
@@ -365,7 +379,7 @@ class AppGraph(
                 else -> null
             }
         },
-        caps = { platform.caps.answer(it) },
+        caps = { platform.caps.withTvDolby(store[com.prismtv.core.play.TvDolby.ID]).answer(it) },
         type = { keyboard.open(it) },
     )
 
@@ -1484,6 +1498,20 @@ class AppGraph(
             this@AppGraph.settingsChanged()
         }
 
+        override fun linksChanged(id: String) {
+            when (id) {
+                com.prismtv.core.music.MusicHub.ECLIPSE_LINKS -> runCatching { musicHub.forget() }
+                "addon_links" -> {
+                    addonLinks.forget()
+                    accountsChanged()
+                }
+                com.prismtv.core.live.LiveTv.M3U_LINKS, com.prismtv.core.live.LiveTv.GUIDE_LINKS -> {
+                    liveTv.forget()
+                    liveChanged()
+                }
+            }
+        }
+
         override fun key(name: String) {
             when (name) {
                 // Prism TV's own Home: not while a film fills the screen (Back, then Stop, ends it there)
@@ -1608,12 +1636,23 @@ class AppGraph(
 
     /**
      * The welcome (the add-on's actions.first_run): once Home is up after a start, while no TMDb key is set, the phone
-     * app's setup page headed "Welcome to Prism TV". [force]: debug builds' picture of it.
+     * app's setup page headed "Welcome to Prism TV". The very first time, Check this TV and box comes first and the
+     * welcome follows once it is closed (Trung, 25 Dec 2026). [force]: debug builds' picture of it.
      */
     fun welcomeAtStart(force: Boolean = false) {
         if (!force && (welcomeChecked || sampleTitles)) return
         welcomeChecked = true
         if (!force && !com.prismtv.core.settings.FirstRun.due { store[it] }) return
+        if (!force && !store.bool(com.prismtv.core.settings.FirstRun.CHECKED)) {
+            store[com.prismtv.core.settings.FirstRun.CHECKED] = "true"
+            capsCheck(after = ::openWelcome)
+            return
+        }
+        openWelcome()
+    }
+
+    /** The phone app's setup page headed "Welcome to Prism TV", over Home. */
+    private fun openWelcome() {
         phoneHost.follow(shown, recheck = true)
         phoneFrom = Screen.HOME
         phone.openWelcome()
@@ -2495,12 +2534,14 @@ class AppGraph(
 
     /**
      * The add-ons' answers, without what Settings › Sources leaves out: cinema recordings (Hide cinema recordings),
-     * Dolby Vision (Hide Dolby Vision sources: a TV that can't show it) and sources under the Minimum quality.
+     * Dolby Vision (Hide Dolby Vision sources: all, or those with no HDR10 underneath, for a TV that can't show it),
+     * sources under the Minimum quality and over the Highest quality.
      */
     private fun findSources(links: List<String>, p: PlayItem): List<Sources.Found> {
         val found = Sources.find(http, links, p.type, p.title.imdb, p.season, p.episode, manifests)
         val noCam = store.bool("hide_cam")
-        val noDv = store.bool("hide_dv")
+        val hideDv = store[com.prismtv.core.sources.SourceFilters.HIDE_DV]
+        val most = com.prismtv.core.sources.SourceFilters.most(store[com.prismtv.core.sources.SourceFilters.MAX_QUALITY])
         val least = when (store["min_quality"]) {
             "720p" -> 720
             "1080p" -> 1080
@@ -2508,7 +2549,11 @@ class AppGraph(
             else -> 0
         }
         return found.map { f ->
-            f.copy(sources = f.sources.filter { s -> !(noCam && s.cam) && !(noDv && s.dv) && (least == 0 || s.resolution >= least) })
+            f.copy(
+                sources = f.sources.filter { s ->
+                    !(noCam && s.cam) && (least == 0 || s.resolution >= least) && com.prismtv.core.sources.SourceFilters.keeps(s, hideDv, most)
+                },
+            )
         }
     }
 
@@ -2544,7 +2589,10 @@ class AppGraph(
         silentHosts.values.removeAll { it < now }
         notReady.values.removeAll { it < now }
         val marked = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
-        return Sources.arrange(Sources.preferRemembered(marked, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
+        // Fit sources to my connection: too big for the speed measured (or chosen) after those that fit
+        val limit = com.prismtv.core.sources.SourceFit.limitMbit(store[com.prismtv.core.sources.SourceFit.ID], store[com.prismtv.core.sources.SourceFit.SPEED])
+        val sized = Sources.markHeavy(marked, com.prismtv.core.sources.SourceFit.runtime(p.title.runtime, p.isEpisode), limit)
+        return Sources.arrange(Sources.preferRemembered(sized, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
     }
 
     /** A source whose server didn't answer: last in the list for 15 minutes. */
@@ -2628,13 +2676,14 @@ class AppGraph(
         clock = clockMs,
         played = ::rememberSource,
         notReady = ::sourceNotReady,
-        setup = { p ->
-            val read = store.reader()
-            // a language chosen on the phone for this one play (the add-on's pt.audio.once)
-            val once = audioOnce?.takeIf { it.first == p }?.second
-            PlayerSetup.from(if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) }, platform.caps, p.title.language, live = p.live)
-        },
+        setup = { p -> playerSetup(p) },
         screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
+        screenWould = { shape -> sampleEngine == null && platform.screenWould(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
+        screenShown = { ms -> platform.screenShown(ms) },
+        // a box that switches the TV itself (Amlogic's Automatic frame rate) gets a moment first: two switchers fought
+        // on the AM9 Pro (24 Dec 2026), but its own switching didn't always come (Dolby Vision once it plays is left to it)
+        boxSwitches = { platform.caps.boxSwitches },
+        preflight = { sampleEngine == null && RateMatch.of(store[RateMatch.ID]) != RateMatch.OFF },
         streams = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
             sources.reopenAt(s)
@@ -2645,7 +2694,7 @@ class AppGraph(
         setting = { store[it] },
         nextEpisode = { p -> if (sampleEngine != null) SampleEngine.next.takeIf { p == SampleEngine.item } else nextEpisode(p) },
         playNext = { next -> play(next, list = false, auto = true) },
-        subtitlesFor = { p -> if (sampleEngine != null) emptyList() else addonSubtitles(p) },
+        subtitlesFor = { p -> if (sampleEngine != null) emptyList() else subtitlesAhead(p) },
         subtitleOffers = { p -> if (sampleEngine != null) SampleEngine.offers else addonSubtitleOffers(p) },
         fetchSubtitle = { o -> if (sampleEngine != null) SampleEngine.fetched(o) else fetchAddonSubtitle(o) },
         segmentsOf = { p, length ->
@@ -2774,6 +2823,31 @@ class AppGraph(
      * Settings › Playback › Subtitles from my add-ons: the best subtitle in each of your languages from the add-ons
      * that offer subtitles (the add-on's subtitles.py), downloaded and checked. None when subtitles are off.
      */
+    /**
+     * The add-ons' subtitles for a title, asked for as Play is pressed (while the sources are found, or the list is
+     * open), so the video opens without first waiting up to 6 s for them (the player takes them as the video opens):
+     * the title they are for, and their answer.
+     */
+    private var subsAhead: Pair<String, kotlinx.coroutines.CompletableDeferred<List<Engine.OutsideSubtitle>>>? = null
+
+    private fun subsKey(p: PlayItem) = "${p.title.tmdb}:${p.title.imdb}:${p.season}:${p.episode}"
+
+    private fun askSubtitlesAhead(p: PlayItem) {
+        if (sampleEngine != null || p.live) return
+        val key = subsKey(p)
+        if (subsAhead?.first == key) return
+        val answer = kotlinx.coroutines.CompletableDeferred<List<Engine.OutsideSubtitle>>()
+        subsAhead = key to answer
+        background { answer.complete(runCatching { addonSubtitles(p) }.getOrDefault(emptyList())) }
+    }
+
+    /** The subtitles asked for ahead ([askSubtitlesAhead]) when they are this title's, else asked for now. */
+    private suspend fun subtitlesAhead(p: PlayItem): List<Engine.OutsideSubtitle> {
+        val ahead = subsAhead?.takeIf { it.first == subsKey(p) }?.second
+        subsAhead = null
+        return ahead?.let { runCatching { it.await() }.getOrNull() } ?: addonSubtitles(p)
+    }
+
     private suspend fun addonSubtitles(p: PlayItem): List<Engine.OutsideSubtitle> {
         if (store["addon_subtitles"] == "false" || store["subtitle_mode"] == "off") return emptyList()
         val (type, id) = AddonSubtitles.stremioId(p.title.imdb, p.season, p.episode) ?: return emptyList()
@@ -2818,6 +2892,7 @@ class AppGraph(
      */
     fun play(p: PlayItem, list: Boolean, auto: Boolean = false) {
         if (screen != Screen.SOURCES && screen != Screen.PLAYER) sourcesFrom = screen
+        askSubtitlesAhead(p)
         // Up Next (auto) always plays the first source, as the add-on's player.play(auto=True)
         if (list || (!auto && store["playback_method"] != "first") || p.title.imdb.isEmpty()) {
             sources.open(p)
@@ -3476,6 +3551,49 @@ class AppGraph(
         screen = Screen.SAMPLES
     }
 
+    /**
+     * The Playback settings for [p] (null: for no video in particular, as the player is first made: its sound and
+     * buffer settings are fixed then, and a film whose settings match them starts on that player instead of a new one).
+     */
+    fun playerSetup(p: PlayItem? = null): PlayerSetup {
+        val read = store.reader()
+        // a language chosen on the phone for this one play (the add-on's pt.audio.once)
+        val once = p?.let { audioOnce?.takeIf { it.first == p }?.second }
+        return PlayerSetup.from(
+            if (once == null) read else { id -> if (id == "lang_main") once else if (id == "audio_order") "mine" else read(id) },
+            platform.caps.withTvDolby(store[com.prismtv.core.play.TvDolby.ID]), p?.title?.language, live = p?.live == true,
+        )
+    }
+
+    /**
+     * Fast-forward, Rewind and Stop on the remote (MediaKey): in the player they skip 10 seconds and stop, as its own
+     * buttons do; a film playing on behind the pages takes them too, and Stop ends Home's trailer or a YouTube one.
+     * False: not Prism TV's (Android passes them on: to the music's own session while music plays). On 24 Dec 2026 the
+     * AM9 Pro's Fast-forward and Rewind did nothing in a film, and Stop was taken for Back, which on Home opens the
+     * Control Centre.
+     */
+    fun onMediaKey(k: MediaKey): Boolean {
+        lastKeyAt = clockMs()
+        if (screen == Screen.PLAYER) return player.mediaKey(k)
+        if (filmBehind) {
+            when (k) {
+                MediaKey.FORWARD -> player.nudge(back = false)
+                MediaKey.REWIND -> player.nudge(back = true)
+                MediaKey.STOP -> player.stopAndClose(keepPlace = true)
+            }
+            return true
+        }
+        if (k != MediaKey.STOP) return false
+        return when {
+            screen == Screen.YOUTUBE -> youtube.onKey(Nav.BACK)
+            screen == Screen.HOME && homeTrailer.playing -> {
+                homeTrailer.stop()
+                true
+            }
+            else -> false
+        }
+    }
+
     fun onKey(k: Nav): Boolean {
         lastKeyAt = clockMs()
         // the music screensaver: any key closes it and does nothing else (MusicSaverWindow.onAction)
@@ -3730,35 +3848,92 @@ class AppGraph(
      * This TV and box (Trung, 23 Dec 2026): what the box and TV can do, the network's speed, and the Playback
      * settings that fit them: all taken at once, one at a time, or none.
      */
-    fun capsCheck() {
+    fun capsCheck(after: (() -> Unit)? = null) {
         show("Checking this TV, the box and the network…")
         background {
-            val net = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.play.CapsCheck.measure() }.getOrNull() }
-            val free = runCatching { platform.freeStorageMb() }.getOrNull()
-            val caps = platform.capsNow()
-            platform.logLine("caps check: ${caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s")
-            showCaps(com.prismtv.core.play.CapsCheck.report(caps, { store[it] }, net, free), net, free)
+            val done = runCatching {
+                val measured = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { measureNet() }.getOrNull() }
+                val link = runCatching { platform.link() }.getOrNull()
+                val net = measured?.copy(link = link) ?: link?.let { com.prismtv.core.play.CapsCheck.Net(null, null, it) }
+                val free = runCatching { platform.freeStorageMb() }.getOrNull()
+                val caps = platform.capsNow()
+                platform.logLine("caps check: ${caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s, ${link?.words ?: "connection not known"}")
+                // kept for Settings › Sources › Fit sources to my connection (As measured)
+                net?.mbps?.let { store[com.prismtv.core.sources.SourceFit.SPEED] = it.toInt().toString() }
+                showCaps(com.prismtv.core.play.CapsCheck.report(caps, { store[it] }, net, free), net, free, after)
+            }
+            // the check failed: whatever was to follow it (the first start's welcome) still comes
+            if (done.isFailure) after?.invoke()
         }
     }
 
-    private fun showCaps(r: com.prismtv.core.play.CapsCheck.Report, net: com.prismtv.core.play.CapsCheck.Net?, free: Long?) {
+    /**
+     * The report: a few lines and the suggestions to take one by one (each named, even a single one: "Use the
+     * suggestion" said nothing of what it changes, 23 Dec 2026), the reasons and the whole report on pages of their
+     * own (all of it on one page was cut off: his friend's photo, 23 Dec 2026).
+     */
+    private fun showCaps(r: com.prismtv.core.play.CapsCheck.Report, net: com.prismtv.core.play.CapsCheck.Net?, free: Long?, after: (() -> Unit)? = null) {
         val s = r.suggestions
-        val note = (r.lines + if (s.isEmpty()) listOf("", "Your Playback settings already fit this TV, box and network.")
-            else listOf("", "SUGGESTED") + s.map { "${it.label}: ${it.nowTitle} → ${it.suggestedTitle}. ${it.why}" }).joinToString("\n")
+        val note = (r.summary + "" + when (s.size) {
+            0 -> "Your Playback settings already fit this TV, box and network."
+            1 -> "One setting would fit better:"
+            else -> "${s.size} settings would fit better:"
+        }).joinToString("\n")
+        val check = com.prismtv.core.play.CapsCheck
+        // the settings as they were before the check first changed them: what "Put back" restores
+        fun keep(ids: List<String>) {
+            val kept = check.undoOf(store[check.UNDO])
+            store[check.UNDO] = check.undoText(kept + ids.filter { it !in kept }.associateWith { store[it] })
+        }
         fun use(list: List<com.prismtv.core.play.CapsCheck.Suggestion>) {
+            keep(list.map { it.id })
             for (x in list) store[x.id] = x.suggested
             settingsChanged()
         }
-        val rows = if (s.isEmpty()) listOf(PopRow("Close") {}) else buildList {
-            add(PopRow(if (s.size == 1) "Use the suggestion" else "Use all ${s.size} suggestions") { use(s); show("Playback settings changed") })
-            if (s.size > 1) for (x in s) add(PopRow("Use: ${x.label}", note = x.suggestedTitle) {
-                use(listOf(x))
-                showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+        val undo = check.undoOf(store[check.UNDO]).filter { (id, v) -> store[id] != v }
+        val changedFromDefault = check.IDS.filter { store[it] != store.default(it) }
+        fun again() = showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free, after)
+        fun page(i: Int) {
+            val (title, lines) = r.sections[i]
+            val rows = buildList {
+                if (i + 1 < r.sections.size) add(PopRow("Next: " + r.sections[i + 1].first) { page(i + 1) })
+                add(PopRow("Back to the summary") { showCaps(r, net, free, after) })
+            }
+            pop.show(rows, heading = title, note = lines.joinToString("\n"), wide = true, back = { showCaps(r, net, free, after) })
+        }
+        val rows = buildList {
+            if (s.size > 1) add(PopRow("Use all ${s.size} suggestions") {
+                use(s)
+                show("Playback settings changed")
+                after?.invoke()
             })
-            add(PopRow("Close") {})
+            for (x in s) add(PopRow("Use: ${x.label}", note = x.suggestedTitle) { use(listOf(x)); again() })
+            if (s.isNotEmpty()) add(PopRow("Why these suggestions") {
+                pop.show(
+                    listOf(PopRow("Back to the summary") { showCaps(r, net, free, after) }), heading = "Why these suggestions",
+                    note = s.joinToString("\n") { "${it.label}: ${it.nowTitle} → ${it.suggestedTitle}. ${it.why}" }, wide = true,
+                    back = { showCaps(r, net, free, after) },
+                )
+            })
+            if (r.sections.isNotEmpty()) add(PopRow("The full report") { page(0) })
+            // the ways back (his ask, 23 Dec 2026): the settings as they were before, or Prism TV's own
+            if (undo.isNotEmpty()) add(PopRow("Put back what I changed", note = if (undo.size == 1) "1 setting" else "${undo.size} settings") {
+                for ((id, v) in undo) store[id] = v
+                store[check.UNDO] = ""
+                settingsChanged()
+                again()
+            })
+            if (changedFromDefault.isNotEmpty()) add(PopRow("Back to Prism TV’s defaults", note = if (changedFromDefault.size == 1) "1 setting" else "${changedFromDefault.size} settings") {
+                keep(changedFromDefault)
+                for (id in changedFromDefault) store.reset(id)
+                settingsChanged()
+                again()
+            })
+            add(PopRow(if (after != null) "Next" else "Close") { after?.invoke() })
         }
         // The focus starts on Close (his ask, 23 Dec 2026: "no option to just close"): one stray OK changes nothing.
-        pop.show(rows, heading = "This TV and box", at = rows.lastIndex, note = note, wide = true)
+        // At the first start Back and Next lead on to the welcome.
+        pop.show(rows, heading = "This TV and box", at = rows.lastIndex, note = note, wide = true, back = after)
     }
 
     fun diagnostics() {
