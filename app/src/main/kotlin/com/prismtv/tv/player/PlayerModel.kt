@@ -471,6 +471,15 @@ class PlayerModel(
         worker.launch {
             val shape = worker.io { runCatching { e.probeShape(s.stream.url, s.stream.headers) }.getOrNull() }
             if (item !== p || source !== s) return@launch
+            // an account's place (in per cent) opened at, now the header has said how long the film is: not opened at
+            // the start and moved once it plays (the Shield, 25 Dec 2026: 11.7 s to play, against about 7 from a place
+            // kept on the box)
+            var at = startMs
+            val length = if (at == 0L && resumePercent > 0) runCatching { e.probedLengthMs(s.stream.url) }.getOrDefault(0L) else 0L
+            if (length > 0) {
+                at = (length * resumePercent / 100).toLong()
+                resumePercent = 0.0
+            }
             if (shape != null && screenWould(shape)) {
                 status = "Matching the TV to the video…"
                 if (screen(shape)) {
@@ -480,7 +489,7 @@ class PlayerModel(
                 if (item !== p || source !== s) return@launch
                 status = "Starting…"
             }
-            open(e, s, startMs)
+            open(e, s, at)
         }
     }
 

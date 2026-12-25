@@ -28,6 +28,7 @@ class TwoEnginesTest {
         override fun wake() { wakes++; asleep = false }
         override fun addSubtitles(list: List<Engine.OutsideSubtitle>) { subs = list }
         override val about get() = name
+        override fun probedLengthMs(url: String) = if (name == "exo") 2_700_000L else 0L
     }
 
     private class Heard : Engine.Listener {
@@ -43,6 +44,13 @@ class TwoEnginesTest {
         val two = TwoEngines(exo) { if (mpv) mpvEngine else null }
         two.setup(PlayerSetup(engine = mode))
         return Triple(two, exo, mpvEngine)
+    }
+
+    @Test
+    fun theLengthTheHeaderGaveComesFromTheFirstPlayer() {
+        // the player opens a film resumed from an account's place there at once only if the pair passes this on
+        val (two, _, _) = pair(EngineMode.AUTO)
+        assertEquals(2_700_000L, two.probedLengthMs("https://video.example/film.mkv"))
     }
 
     @Test

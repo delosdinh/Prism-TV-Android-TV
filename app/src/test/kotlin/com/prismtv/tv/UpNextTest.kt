@@ -326,6 +326,37 @@ class UpNextTest {
     }
 
     @Test
+    fun anAccountsPlaceOpensAtOnceWhenTheHeaderSaysTheLength() {
+        val opened = mutableListOf<Long>()
+        val seeks = mutableListOf<Long>()
+        val probed = object : Engine by video {
+            override var listener: Engine.Listener?
+                get() = video.listener
+                set(v) { video.listener = v }
+            override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? = Engine.Shape(23.976f, 3840, 2160)
+            override fun probedLengthMs(url: String): Long = 2_700_000
+            override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+                opened += startMs
+                video.open(url, headers, startMs)
+            }
+            override fun seekTo(ms: Long) {
+                seeks += ms
+                video.seekTo(ms)
+            }
+        }
+        val m = PlayerModel(
+            worker, engine = { probed }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = {},
+            clock = { now }, preflight = { true }, screen = { s -> s != null }, screenWould = { false },
+        )
+        // the account says 40 % (a Continue Watching card), nothing kept on this box
+        m.start(episode.copy(resumePercent = 40.0), SampleSources.sources(), 0, fallBack = false)
+        assertEquals(listOf(1_080_000L), opened)
+        // opened there, not at the start and moved once it played
+        assertEquals(emptyList<Long>(), seeks)
+        assertTrue(m.playing)
+    }
+
+    @Test
     fun aDolbyVisionVideoTakesTheTvModeBeforeItOpens() {
         val order = mutableListOf<String>()
         val probed = object : Engine by video {
