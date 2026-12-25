@@ -370,6 +370,9 @@ class UpNextTest {
         model.onKey(Nav.DOWN)
         assertEquals(false, model.onBar)
         assertEquals(listOf("4K", "DOLBY VISION", "ATMOS"), PlayerModel.chipsOf("3840×2160 · Dolby Vision profile 8 · DD+ Atmos 7.1"))
+        // Stream info names the codec underneath and the profile's picture (25 Dec 2026): "8.1" is not a sound
+        assertEquals(listOf("4K", "DOLBY VISION", "7.1"), PlayerModel.chipsOf("3840×2160 · HEVC · Dolby Vision profile 8.1 · TrueHD 7.1"))
+        assertEquals(listOf("4K", "DOLBY VISION"), PlayerModel.chipsOf("3840×2160 · AV1 · Dolby Vision profile 10.1 · AAC 2.0"))
         assertEquals(listOf("1080p", "HDR10", "5.1"), PlayerModel.chipsOf("1920×800 · Dolby Vision profile 7, played as HDR10 · DTS-HD 5.1"))
     }
 }

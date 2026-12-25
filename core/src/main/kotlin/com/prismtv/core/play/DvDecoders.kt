@@ -30,6 +30,37 @@ object DvDecoders {
         else -> null
     }
 
+    /** The picture underneath, as its codec's name for Stream info: HEVC, AVC or AV1; null when unknown. */
+    fun baseName(codecs: String?): String? = when (baseMime(codecs)) {
+        HEVC -> "HEVC"
+        AVC -> "AVC"
+        AV1 -> "AV1"
+        else -> null
+    }
+
+    /** The kind of picture underneath a Dolby Vision video, from its colour transfer. */
+    enum class Picture { HDR10, HLG, SDR }
+
+    /**
+     * The profile as Stream info says it (Trung, 25 Dec 2026: it said "profile 8" for an 8.1 film): with the kind of
+     * picture underneath where the profile has one, 8.1 and 10.1 over HDR10, 8.4 and 10.4 over HLG, 8.2, 9.2 and 10.2
+     * over SDR; the profile alone otherwise (5 and 7 never have one, and 8 when the picture isn't known).
+     */
+    fun profileName(profile: Int, picture: Picture?): String {
+        val sub = when (picture) {
+            Picture.HDR10 -> 1
+            Picture.HLG -> 4
+            Picture.SDR -> 2
+            null -> null
+        }
+        val has = when (profile) {
+            8, 10 -> sub != null
+            9 -> sub == 2
+            else -> false
+        }
+        return if (has) "$profile.$sub" else "$profile"
+    }
+
     /**
      * True when the picture underneath can be shown as it is (HDR10, SDR or HLG): not profile 5, whose picture is
      * Dolby's own colours (IPT), nor profile 10 with a full-range PQ picture (10.0, the same; Media3's own test).

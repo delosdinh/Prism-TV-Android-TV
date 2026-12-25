@@ -1590,11 +1590,21 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         val dv = dvProfile(f)
         val codec = when {
             f.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> {
-                val name = "Dolby Vision" + when {
+                // the codec of the picture underneath first (Trung, 25 Dec 2026: "Stream info doesn't tell what codec
+                // it is ... Like AV1"), then the profile with its kind of picture (8.1, 8.4, 10.1)
+                val transfer = f.colorInfo?.colorTransfer
+                val picture = when (transfer) {
+                    C.COLOR_TRANSFER_ST2084 -> DvDecoders.Picture.HDR10.takeUnless { dv == 10 && f.colorInfo?.colorRange == C.COLOR_RANGE_FULL }
+                    C.COLOR_TRANSFER_HLG -> DvDecoders.Picture.HLG
+                    C.COLOR_TRANSFER_SDR -> DvDecoders.Picture.SDR
+                    else -> null
+                }
+                val base = DvDecoders.baseName(f.codecs)?.let { "$it · " }.orEmpty()
+                val name = base + "Dolby Vision" + when {
                     converted == Converted.PROFILE_7 -> " profile 7, played as 8.1"
                     converted == Converted.HDR10_PLUS -> " 8.1, made from HDR10+"
                     converted == Converted.PROFILE_5 -> " profile 5, played as 8.1"
-                    dv != null -> " profile $dv"
+                    dv != null -> " profile " + DvDecoders.profileName(dv, picture)
                     else -> ""
                 }
                 when {
@@ -1618,7 +1628,7 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
             else -> null
         }?.let { if (toneMapped) "$it, made SDR by Prism TV" else it }
         val size = if (f.width > 0 && f.height > 0) "${f.width}×${f.height}" else null
-        return listOfNotNull(size, codec, hdr.takeIf { codec?.startsWith("Dolby Vision") != true }).joinToString(" · ").ifEmpty { null }
+        return listOfNotNull(size, codec, hdr.takeIf { codec?.contains("Dolby Vision") != true }).joinToString(" · ").ifEmpty { null }
     }
 
     private fun audio(f: Format?): String? {
