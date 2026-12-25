@@ -2463,9 +2463,13 @@ class AppGraph(
         progress.stopped = { p, percent ->
             watchData.stopped(p.ref, percent)
             background { home.refresh() }
-            publishCards()
-            alertsAt = Long.MIN_VALUE / 2
-            background { alertsTick() }
+            // the launcher's cards and the alerts wait for the history's refresh that Stop starts (onRefreshed does
+            // them with what it brings), or for the half-minute tick AFTER_STOP_MS on if it brings nothing: run beside
+            // it, they read the same history at the same moment (the Shield, 25 Dec 2026: the Java heap at its 512 MB
+            // limit just after Stop, with the alerts, the history and a Home row all busy at once)
+            val now = clockMs()
+            lastPublish = now - PUBLISH_MS + AFTER_STOP_MS
+            alertsAt = now - Alerts.FRESH_MS + AFTER_STOP_MS
         }
     }
 
@@ -4078,6 +4082,9 @@ class AppGraph(
 
         /** How often the launcher's cards are handed over again while the app is open. */
         const val PUBLISH_MS = 15L * 60 * 1000
+
+        /** After Stop, how long the launcher's cards and the alerts wait for the history's refresh before going ahead. */
+        const val AFTER_STOP_MS = 20_000L
 
         /** Pages kept to come back to; past this the oldest is let go (Back then ends at Home or Search sooner). */
         const val MAX_TRAIL = 24
