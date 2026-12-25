@@ -329,6 +329,8 @@ class AppGraph(
     private val pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     /** Nuvio's own public key, when one is built in (empty: only a self-hosted Nuvio server can be used). */
     nuvioKey: String = "",
+    /** Check this TV and box's speed test (tests: none). */
+    private val measureNet: () -> com.prismtv.core.play.CapsCheck.Net? = { com.prismtv.core.play.CapsCheck.measure() },
 ) {
     val looks = LooksModel(store, minutesNow)
     val motion = FocusMotion()
@@ -1634,12 +1636,23 @@ class AppGraph(
 
     /**
      * The welcome (the add-on's actions.first_run): once Home is up after a start, while no TMDb key is set, the phone
-     * app's setup page headed "Welcome to Prism TV". [force]: debug builds' picture of it.
+     * app's setup page headed "Welcome to Prism TV". The very first time, Check this TV and box comes first and the
+     * welcome follows once it is closed (Trung, 25 Dec 2026). [force]: debug builds' picture of it.
      */
     fun welcomeAtStart(force: Boolean = false) {
         if (!force && (welcomeChecked || sampleTitles)) return
         welcomeChecked = true
         if (!force && !com.prismtv.core.settings.FirstRun.due { store[it] }) return
+        if (!force && !store.bool(com.prismtv.core.settings.FirstRun.CHECKED)) {
+            store[com.prismtv.core.settings.FirstRun.CHECKED] = "true"
+            capsCheck(after = ::openWelcome)
+            return
+        }
+        openWelcome()
+    }
+
+    /** The phone app's setup page headed "Welcome to Prism TV", over Home. */
+    private fun openWelcome() {
         phoneHost.follow(shown, recheck = true)
         phoneFrom = Screen.HOME
         phone.openWelcome()
@@ -3835,18 +3848,22 @@ class AppGraph(
      * This TV and box (Trung, 23 Dec 2026): what the box and TV can do, the network's speed, and the Playback
      * settings that fit them: all taken at once, one at a time, or none.
      */
-    fun capsCheck() {
+    fun capsCheck(after: (() -> Unit)? = null) {
         show("Checking this TV, the box and the network…")
         background {
-            val measured = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.play.CapsCheck.measure() }.getOrNull() }
-            val link = runCatching { platform.link() }.getOrNull()
-            val net = measured?.copy(link = link) ?: link?.let { com.prismtv.core.play.CapsCheck.Net(null, null, it) }
-            val free = runCatching { platform.freeStorageMb() }.getOrNull()
-            val caps = platform.capsNow()
-            platform.logLine("caps check: ${caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s, ${link?.words ?: "connection not known"}")
-            // kept for Settings › Sources › Fit sources to my connection (As measured)
-            net?.mbps?.let { store[com.prismtv.core.sources.SourceFit.SPEED] = it.toInt().toString() }
-            showCaps(com.prismtv.core.play.CapsCheck.report(caps, { store[it] }, net, free), net, free)
+            val done = runCatching {
+                val measured = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { measureNet() }.getOrNull() }
+                val link = runCatching { platform.link() }.getOrNull()
+                val net = measured?.copy(link = link) ?: link?.let { com.prismtv.core.play.CapsCheck.Net(null, null, it) }
+                val free = runCatching { platform.freeStorageMb() }.getOrNull()
+                val caps = platform.capsNow()
+                platform.logLine("caps check: ${caps.shortHdr()}, net ${net?.mbps?.toInt() ?: -1} Mbit/s, ${link?.words ?: "connection not known"}")
+                // kept for Settings › Sources › Fit sources to my connection (As measured)
+                net?.mbps?.let { store[com.prismtv.core.sources.SourceFit.SPEED] = it.toInt().toString() }
+                showCaps(com.prismtv.core.play.CapsCheck.report(caps, { store[it] }, net, free), net, free, after)
+            }
+            // the check failed: whatever was to follow it (the first start's welcome) still comes
+            if (done.isFailure) after?.invoke()
         }
     }
 
@@ -3855,7 +3872,7 @@ class AppGraph(
      * suggestion" said nothing of what it changes, 23 Dec 2026), the reasons and the whole report on pages of their
      * own (all of it on one page was cut off: his friend's photo, 23 Dec 2026).
      */
-    private fun showCaps(r: com.prismtv.core.play.CapsCheck.Report, net: com.prismtv.core.play.CapsCheck.Net?, free: Long?) {
+    private fun showCaps(r: com.prismtv.core.play.CapsCheck.Report, net: com.prismtv.core.play.CapsCheck.Net?, free: Long?, after: (() -> Unit)? = null) {
         val s = r.suggestions
         val note = (r.summary + "" + when (s.size) {
             0 -> "Your Playback settings already fit this TV, box and network."
@@ -3875,23 +3892,27 @@ class AppGraph(
         }
         val undo = check.undoOf(store[check.UNDO]).filter { (id, v) -> store[id] != v }
         val changedFromDefault = check.IDS.filter { store[it] != store.default(it) }
-        fun again() = showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free)
+        fun again() = showCaps(com.prismtv.core.play.CapsCheck.report(platform.caps, { store[it] }, net, free), net, free, after)
         fun page(i: Int) {
             val (title, lines) = r.sections[i]
             val rows = buildList {
                 if (i + 1 < r.sections.size) add(PopRow("Next: " + r.sections[i + 1].first) { page(i + 1) })
-                add(PopRow("Back to the summary") { showCaps(r, net, free) })
+                add(PopRow("Back to the summary") { showCaps(r, net, free, after) })
             }
-            pop.show(rows, heading = title, note = lines.joinToString("\n"), wide = true, back = { showCaps(r, net, free) })
+            pop.show(rows, heading = title, note = lines.joinToString("\n"), wide = true, back = { showCaps(r, net, free, after) })
         }
         val rows = buildList {
-            if (s.size > 1) add(PopRow("Use all ${s.size} suggestions") { use(s); show("Playback settings changed") })
+            if (s.size > 1) add(PopRow("Use all ${s.size} suggestions") {
+                use(s)
+                show("Playback settings changed")
+                after?.invoke()
+            })
             for (x in s) add(PopRow("Use: ${x.label}", note = x.suggestedTitle) { use(listOf(x)); again() })
             if (s.isNotEmpty()) add(PopRow("Why these suggestions") {
                 pop.show(
-                    listOf(PopRow("Back to the summary") { showCaps(r, net, free) }), heading = "Why these suggestions",
+                    listOf(PopRow("Back to the summary") { showCaps(r, net, free, after) }), heading = "Why these suggestions",
                     note = s.joinToString("\n") { "${it.label}: ${it.nowTitle} → ${it.suggestedTitle}. ${it.why}" }, wide = true,
-                    back = { showCaps(r, net, free) },
+                    back = { showCaps(r, net, free, after) },
                 )
             })
             if (r.sections.isNotEmpty()) add(PopRow("The full report") { page(0) })
@@ -3908,10 +3929,11 @@ class AppGraph(
                 settingsChanged()
                 again()
             })
-            add(PopRow("Close") {})
+            add(PopRow(if (after != null) "Next" else "Close") { after?.invoke() })
         }
         // The focus starts on Close (his ask, 23 Dec 2026: "no option to just close"): one stray OK changes nothing.
-        pop.show(rows, heading = "This TV and box", at = rows.lastIndex, note = note, wide = true)
+        // At the first start Back and Next lead on to the welcome.
+        pop.show(rows, heading = "This TV and box", at = rows.lastIndex, note = note, wide = true, back = after)
     }
 
     fun diagnostics() {

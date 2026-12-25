@@ -114,7 +114,11 @@ data class Source(
      */
     val dvAlone: Boolean get() = dv && !hdr && !dv7 && !hybrid && source != "remux"
 
-    /** The suggested order, most important first (sources.score, his list of 16 Nov 2026). */
+    /**
+     * The suggested order, most important first (sources.score, his list of 16 Nov 2026). Dolby Vision before a larger
+     * file without it (Trung, 25 Dec 2026: a 75.5 GB Dolby Vision remux should come before a 123.6 GB HDR10 one with
+     * DTS:X), so the picture counts before the size.
+     */
     val score: List<Double>
         get() {
             // a direct link (no cached / not cached mark) plays now, the same as a cached one
@@ -136,7 +140,7 @@ data class Source(
             // 4K in H.264 after 4K in HEVC or AV1 (23 Dec 2026): H.264 needs a much bigger file for the same picture,
             // and the AM9 Pro stuck on one (109 Mbit/s, DTS-HD sound) and then restarted whole
             val codecFits = if (resolution >= 2160 && codec == "AVC") 0.0 else 1.0
-            return listOf(playable, RES_RANK[resolution] ?: 0.0, codecFits, src, step, if (imax) 1.0 else 0.0, picture, ch, sound, Math.round(gb * 100) / 100.0)
+            return listOf(playable, RES_RANK[resolution] ?: 0.0, codecFits, src, picture, step, if (imax) 1.0 else 0.0, ch, sound, Math.round(gb * 100) / 100.0)
         }
 
     companion object {

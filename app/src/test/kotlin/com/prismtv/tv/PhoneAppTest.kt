@@ -51,7 +51,7 @@ class PhoneAppTest {
 
     private val store = SettingsStore(MemoryBackend())
     private val platform = FakePlatform()
-    private val graph = AppGraph(store, platform, minutesNow = { 12 * 60 })
+    private val graph = AppGraph(store, platform, minutesNow = { 12 * 60 }, measureNet = { null })
 
     private fun waitFor(what: () -> Boolean) {
         val until = System.currentTimeMillis() + 5_000
@@ -184,9 +184,39 @@ class PhoneAppTest {
     }
 
     @Test
+    fun theFirstStartChecksTheTvAndBoxThenWelcomes() {
+        graph.shown(true)
+        waitFor { graph.phoneRunning }
+        graph.welcomeAtStart()
+        // the first time: Check this TV and box first, its last row leading on
+        assertEquals(Screen.HOME, graph.screen)
+        assertTrue(graph.pop.isOpen)
+        assertEquals("This TV and box", graph.pop.heading)
+        assertEquals("Next", graph.pop.rows.last().words)
+        graph.onKey(Nav.OK)
+        // then the welcome
+        assertEquals(Screen.PHONE, graph.screen)
+        graph.phone.refresh()
+        assertEquals("Welcome to Prism TV", graph.phone.page!!.heading)
+        assertEquals("true", store["first_caps_check"])
+        graph.shown(false)
+        waitFor { !graph.phoneRunning }
+    }
+
+    @Test
+    fun theFirstStartsCheckLeadsOnWithBackToo() {
+        graph.welcomeAtStart()
+        assertEquals("This TV and box", graph.pop.heading)
+        graph.onKey(Nav.BACK)
+        assertEquals(Screen.PHONE, graph.screen)
+    }
+
+    @Test
     fun theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved() {
         // no watch history source picked (new installs start on all accounts combined, Trung 21 Dec 2026)
         store["sync_main"] = "none"
+        // Check this TV and box came at the first start already
+        store["first_caps_check"] = "true"
         graph.shown(true)
         waitFor { graph.phoneRunning }
         graph.welcomeAtStart()

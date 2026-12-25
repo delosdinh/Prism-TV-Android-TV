@@ -12,6 +12,12 @@ object FirstRun {
     const val TMDB_KEY = "tmdb_api_key"
     const val MAIN = "sync_main"
 
+    /**
+     * Check this TV and box has come up at the first start, before the welcome (Trung, 25 Dec 2026: it "pops up upon
+     * the first time using the app and then it opens the rest of the welcome screen"): only once.
+     */
+    const val CHECKED = "first_caps_check"
+
     /** The keys and links the page watches, and the name it says once one is saved (link.NAMES). */
     val NAMES: Map<String, String> = linkedMapOf(
         TMDB_TOKEN to "TMDb", TMDB_KEY to "TMDb", "mdblist_api_key" to "MDBList", "fanart_api_key" to "Fanart.tv",
