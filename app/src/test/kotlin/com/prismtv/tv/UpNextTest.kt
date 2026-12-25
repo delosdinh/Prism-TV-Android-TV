@@ -403,4 +403,86 @@ class UpNextTest {
         assertEquals(listOf("4K", "DOLBY VISION", "ATMOS"), PlayerModel.chipsOf("3840×2160 · Dolby Vision profile 8 · DD+ Atmos 7.1"))
         assertEquals(listOf("1080p", "HDR10", "5.1"), PlayerModel.chipsOf("1920×800 · Dolby Vision profile 7, played as HDR10 · DTS-HD 5.1"))
     }
+
+    /** A player whose server sends nothing ([loads]: or sends a little more with every second of the clock). */
+    private inner class Silent(val loads: Boolean = false) : Engine {
+        val opened = mutableListOf<String>()
+        private var openedAt = 0L
+        override var listener: Engine.Listener? = null
+        override var positionMs = 0L
+        override val durationMs = 0L
+        /** What the loading page said at each look (set [page] to read it). */
+        val pages = mutableListOf<String>()
+        var page: () -> String = { "" }
+        override val bufferedMs: Long get() {
+            pages += page()
+            return if (loads) (now - openedAt) / 10 else 0L
+        }
+        override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+            opened += url
+            openedAt = now
+        }
+        override fun play() = Unit
+        override fun pause() = Unit
+        override fun seekTo(ms: Long) = Unit
+        override fun stop() = Unit
+    }
+
+    /** Its waits move the clock, as real ones do. */
+    private val ticking = object : Worker {
+        override fun launch(block: suspend Worker.() -> Unit) = kotlinx.coroutines.runBlocking { block() }
+        override suspend fun <T> io(job: () -> T): T = job()
+        override suspend fun pause(ms: Long) {
+            now += ms
+        }
+    }
+
+    @Test
+    fun aSourceWhoseServerSendsNothingIsNotLeftOnStarting() {
+        val silent = Silent()
+        val said = mutableListOf<String>()
+        var backToTheList = -1L
+        val began = now
+        val m = PlayerModel(
+            ticking, engine = { silent }, progress = { progress }, say = { said += it },
+            failed = { _, _, _ -> backToTheList = now - began }, close = {}, clock = { now },
+        )
+        m.start(episode, SampleSources.sources(), 0, fallBack = false)
+        // 45 s with nothing loaded: the sources come back, with a word on why
+        assertEquals(45_000L, backToTheList)
+        assertTrue(said.last(), said.last().startsWith("That source didn’t start"))
+        assertEquals(1, silent.opened.size)
+    }
+
+    @Test
+    fun withPlayTheFirstSourceTheNextOneIsTried() {
+        val silent = Silent()
+        var gaveUp = false
+        val m = PlayerModel(
+            ticking, engine = { silent }, progress = { progress }, say = {},
+            failed = { _, _, _ -> gaveUp = true }, close = {}, clock = { now },
+        )
+        m.start(episode, SampleSources.sources(), 0, fallBack = true)
+        // the first and two more (the add-on's rule), then the list
+        assertEquals(3, silent.opened.size)
+        assertTrue(gaveUp)
+    }
+
+    @Test
+    fun aSlowServerThatKeepsSendingIsGivenLonger() {
+        val slow = Silent(loads = true)
+        var after = -1L
+        val began = now
+        val m = PlayerModel(
+            ticking, engine = { slow }, progress = { progress }, say = {},
+            failed = { _, _, _ -> after = now - began }, close = {}, clock = { now },
+        )
+        slow.page = { m.status }
+        m.start(episode, SampleSources.sources(), 0, fallBack = false)
+        // "Starting…" at the first look, then a word that the server is slow
+        assertEquals("Starting…", slow.pages.first())
+        assertEquals("Still starting… the server is slow to send the video", slow.pages.last())
+        // still loading at 45 s: it waits on, up to two minutes in all
+        assertEquals(120_000L, after)
+    }
 }
