@@ -1055,7 +1055,8 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
      * second where the box keeps it (Android's own limit). Asked on the main thread, that wait froze the whole screen:
      * on the AM9 Pro (24 Dec 2026) the paused screen came up 0.7 to 1.2 s after the key.
      */
-    private val readHandler by lazy { android.os.Handler(android.os.HandlerThread("prism-copy").apply { start() }.looper) }
+    private val readMade = lazy { android.os.Handler(android.os.HandlerThread("prism-copy").apply { start() }.looper) }
+    private val readHandler by readMade
 
     /**
      * A small copy of the picture on the screen now, [width] px wide at the surface's shape, and where the surface
@@ -1176,9 +1177,15 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         val started = android.os.SystemClock.elapsedRealtime()
         val r = ParallelDataSource.probe(url, headers, AGENT)
         val took = android.os.SystemClock.elapsedRealtime() - started
-        trail(if (r != null) "header read before the player: ${r.fps} fps, ${r.width}x${r.height} (in $took ms)" else "header read before the player: no rate (after $took ms)")
+        trail(if (r != null) "header read before the player: ${r.fps} fps, ${r.width}x${r.height}, ${r.durationMs / 1000} s long (in $took ms)" else "header read before the player: no rate (after $took ms)")
+        probed = if (r != null && r.durationMs > 0) url to r.durationMs else null
         return r?.let { Engine.Shape(it.fps, it.width, it.height) }
     }
+
+    /** The link [probeShape] last read a length for, and that length (ms). */
+    @Volatile private var probed: Pair<String, Long>? = null
+
+    override fun probedLengthMs(url: String): Long = probed?.takeIf { it.first == url }?.second ?: 0L
 
     /** The label of the subtitle just added from an add-on: chosen once the player lists it. */
     private var wanted: String? = null
@@ -1496,6 +1503,8 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         forgetPlayingNow()
         player.release()
         ass.release()
+        // its thread goes with the player (one was left behind each time the page was made again)
+        if (readMade.isInitialized()) readHandler.looper.quitSafely()
     }
 
     /** The video's tracks of one kind that the box can play, each with an id ("group:track") for choosing it. */

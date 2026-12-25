@@ -32,6 +32,9 @@ interface Engine {
      */
     fun probeShape(url: String, headers: Map<String, String>): Shape? = null
 
+    /** The length (ms) the header read by [probeShape] gave for the video at [url]; 0 when it didn't say. */
+    fun probedLengthMs(url: String): Long = 0
+
     val positionMs: Long
     val durationMs: Long
     val bufferedMs: Long

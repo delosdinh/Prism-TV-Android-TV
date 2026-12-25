@@ -29,12 +29,17 @@ class MatroskaRateTest {
         return id(idv) + byteArrayOf(0x84.toByte()) + bytes
     }
 
-    private fun film(duration: Long?, clusterFirst: Boolean = false): ByteArray {
+    private fun float8(idv: Long, v: Double): ByteArray {
+        val bits = java.lang.Double.doubleToLongBits(v)
+        return id(idv) + byteArrayOf(0x88.toByte()) + ByteArray(8) { i -> (bits shr (8 * (7 - i))).toByte() }
+    }
+
+    private fun film(duration: Long?, clusterFirst: Boolean = false, info: ByteArray? = null): ByteArray {
         val audio = el(0xAE, uint(0xD7, 2) + uint(0x83, 2) + uint(0x23E383, 32_000_000))
         val video = el(0xAE, uint(0xD7, 1) + uint(0x83, 1) + (duration?.let { uint(0x23E383, it) } ?: ByteArray(0)) + el(0xE0, uint(0xB0, 3840) + uint(0xBA, 2160)))
         val tracks = el(0x1654AE6B, audio + video)
         val seekHead = el(0x114D9B74, ByteArray(60))
-        val info = el(0x1549A966, uint(0x2AD7B1, 1_000_000))
+        val info = info ?: el(0x1549A966, uint(0x2AD7B1, 1_000_000))
         val cluster = el(0x1F43B675, ByteArray(100))
         val body = seekHead + info + (if (clusterFirst) cluster + tracks else tracks + cluster)
         val out = ByteArrayOutputStream()
@@ -51,6 +56,17 @@ class MatroskaRateTest {
         assertEquals(MatroskaRate.Read.Rate(59.94f, 3840, 2160), MatroskaRate.read(film(16_683_333)))
         // rounded to the microsecond by some muxers
         assertEquals(MatroskaRate.Read.Rate(23.976f, 3840, 2160), MatroskaRate.read(film(41_708_000)))
+    }
+
+    @Test
+    fun theFilmsLengthComesFromItsInfo() {
+        // 2 h 7 min in milliseconds (TimecodeScale 1 ms), and the same in another scale (10 µs units)
+        val ms = el(0x1549A966, uint(0x2AD7B1, 1_000_000) + float8(0x4489, 7_620_000.0))
+        assertEquals(MatroskaRate.Read.Rate(23.976f, 3840, 2160, 7_620_000), MatroskaRate.read(film(41_708_333, info = ms)))
+        val fine = el(0x1549A966, uint(0x2AD7B1, 10_000) + float8(0x4489, 762_000_000.0))
+        assertEquals(7_620_000L, (MatroskaRate.read(film(41_708_333, info = fine)) as MatroskaRate.Read.Rate).durationMs)
+        // no Duration: length unknown
+        assertEquals(0L, (MatroskaRate.read(film(41_708_333)) as MatroskaRate.Read.Rate).durationMs)
     }
 
     @Test

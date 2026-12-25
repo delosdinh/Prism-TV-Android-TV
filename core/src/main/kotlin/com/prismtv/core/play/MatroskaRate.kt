@@ -25,6 +25,9 @@ object MatroskaRate {
     private const val SEEK = 0x4DBBL
     private const val SEEK_ID = 0x53ABL
     private const val SEEK_POSITION = 0x53ACL
+    private const val INFO = 0x1549A966L
+    private const val TIMECODE_SCALE = 0x2AD7B1L
+    private const val DURATION = 0x4489L
 
     /** Matroska's index (Cues): where each part of the film starts. */
     const val CUES = 0x1C53BB6BL
@@ -48,10 +51,21 @@ object MatroskaRate {
         val segment = p.element() ?: return Read.More
         if (segment.id != SEGMENT) return Read.None
         val segmentEnd = if (segment.size < 0) Long.MAX_VALUE else segment.body + segment.size
+        // the film's length, from its Info (before the tracks in the files seen): a place in per cent can be opened at
+        var lengthMs = 0L
         while (p.at < segmentEnd) {
             val e = p.element() ?: return Read.More
             when (e.id) {
-                TRACKS -> return if (e.size < 0) Read.None else tracks(p, e.body, e.body + e.size)
+                TRACKS -> {
+                    if (e.size < 0) return Read.None
+                    val r = tracks(p, e.body, e.body + e.size)
+                    return if (r is Read.Rate && lengthMs > 0) r.copy(durationMs = lengthMs) else r
+                }
+                INFO -> {
+                    if (e.size < 0) return Read.None
+                    lengthMs = info(p, e.body, e.body + e.size)
+                    p.at = e.body + e.size
+                }
                 CLUSTER -> return Read.None
                 else -> {
                     if (e.size < 0) return Read.None
@@ -127,6 +141,25 @@ object MatroskaRate {
         return e.body + e.size
     }
 
+    /** The film's length in ms from its Info (Duration in TimecodeScale units); 0 when it doesn't say. */
+    private fun info(p: Parser, from: Long, to: Long): Long {
+        if (to > p.length) return 0
+        p.at = from
+        var scale = 1_000_000L
+        var duration = 0.0
+        while (p.at < to) {
+            val e = p.element() ?: return 0
+            if (e.size < 0) return 0
+            when (e.id) {
+                TIMECODE_SCALE -> p.uint(e.body, e.size).takeIf { it > 0 }?.let { scale = it }
+                DURATION -> duration = p.float(e.body, e.size)
+            }
+            p.at = e.body + e.size
+        }
+        if (duration.isNaN() || duration <= 0) return 0
+        return (duration * scale / 1_000_000.0).toLong()
+    }
+
     private fun tracks(p: Parser, from: Long, to: Long): Read {
         if (to > p.length) return Read.More
         p.at = from
@@ -179,8 +212,8 @@ object MatroskaRate {
     }
 
     sealed class Read {
-        /** The rate, and the picture's size in pixels (0 where the header doesn't say). */
-        data class Rate(val fps: Float, val width: Int = 0, val height: Int = 0) : Read()
+        /** The rate, the picture's size in pixels and the film's length in ms (0 where the header doesn't say). */
+        data class Rate(val fps: Float, val width: Int = 0, val height: Int = 0, val durationMs: Long = 0) : Read()
         object More : Read()
         object None : Read()
     }
@@ -222,6 +255,13 @@ object MatroskaRate {
             var v = 0L
             for (i in 0 until size) v = (v shl 8) or byte(from + i).toLong()
             return v
+        }
+
+        /** A Matroska float (4 or 8 bytes, big-endian); 0 for any other size. */
+        fun float(from: Long, size: Long): Double = when (size) {
+            4L -> java.lang.Float.intBitsToFloat(uint(from, 4).toInt()).toDouble()
+            8L -> java.lang.Double.longBitsToDouble(uint(from, 8))
+            else -> 0.0
         }
     }
 }
