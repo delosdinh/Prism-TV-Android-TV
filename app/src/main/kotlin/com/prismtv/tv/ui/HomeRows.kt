@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -101,6 +102,23 @@ private val LIST_X = 40.dp
 private val CARD_X = 15.dp
 
 /**
+ * A row's left edge (Trung's list of 27 Dec 2026, from his Kodi project: "no thin sliver of the previous card" at a
+ * row's left edge while moving along it). Every card is cut at the place where the card before the row's first one
+ * rests, its right edge ([CUT_SPARE] to its right): a card leaving on the left slides out under that edge and none of
+ * it is left once the row stops, and a card coming in from the left slides out from under it. [FOCUS_SPARE]: room left
+ * of a focused card for its shadow and lean.
+ */
+private val CUT_SPARE = 2.dp
+private val FOCUS_SPARE = 12.dp
+
+/** Draws nothing left of [at] px (from the left of this place; at or below 0 cuts nothing). */
+private fun Modifier.cutLeft(at: androidx.compose.ui.unit.Density.() -> Float): Modifier = drawWithContent {
+    val x = at()
+    if (x <= 0f) drawContent()
+    else if (x < size.width + 4000f) clipRect(left = x, top = -4000f, right = size.width + 4000f, bottom = size.height + 4000f) { this@drawWithContent.drawContent() }
+}
+
+/**
  * One row: its name (only the focused row shows it while the rows have the focus) and its cards, scrolled so the
  * focused card stays on the screen as a Kodi list does (260 ms, cubic out). [lit]: the row has the focus.
  */
@@ -137,9 +155,13 @@ internal fun HomeRow(
                 // the cards beside a grown wide card stand aside for it (gen_skin.ROOM)
                 val aside = if (lit && size.room > 0.dp && i != cardAt) (if (i < cardAt) -size.room else size.room) else 0.dp
                 val shift by animateDpAsState(aside, tween(if (lit) GROW_MS else SHRINK_MS), label = "room")
+                // the focused card's cut lies further left by its grow and its shadow, so it is never cut
+                val spare by animateDpAsState(if (focused) size.w * (size.grow - 1f) / 2f + FOCUS_SPARE else 0.dp, tween(if (lit) GROW_MS else SHRINK_MS), label = "spare")
                 Card(
                     t, row.spec.shape, if (row.spec.top10 && !Rows.isViewAll(t)) i + 1 else 0, focused, lit,
-                    Modifier.offset { IntOffset((size.step * i + shift).roundToPx(), 0) }, size, captions, titles,
+                    Modifier.offset { IntOffset((size.step * i + shift).roundToPx(), 0) }
+                        .cutLeft { (CUT_SPARE - (size.step - size.w) - scroll - size.step * i - shift - spare).toPx() },
+                    size, captions, titles,
                 )
             }
         }

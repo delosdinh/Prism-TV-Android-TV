@@ -277,6 +277,49 @@ class UpNextTest {
     }
 
     @Test
+    fun nextEpisodeInTheCreditsMarksTheEpisodeWatched() {
+        // (Trung's list of 27 Dec 2026) a half-hour show's credits start at 85 %: Next Episode there used to tell the
+        // accounts 85 % and keep the place, so the episode stayed in Continue Watching
+        segments = mapOf("credits" to listOf(Segments.Span(2295.0, null)))
+        val stops = mutableListOf<Double>()
+        progress.stopped = { _, pct -> stops += pct }
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_300_000
+        model.tick()
+        assertNotNull(model.endScreen)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(next), played)
+        assertEquals(listOf(100.0), stops)
+        assertEquals(0L, progress.resumeAt(episode.playing))
+        assertTrue(progress.places().none { it.ref.key() == episode.playing.ref!!.key() })
+    }
+
+    @Test
+    fun stoppedInTheCreditsIsWatchedButBackInTheMiddleIsNot() {
+        segments = mapOf("credits" to listOf(Segments.Span(2295.0, null)))
+        val stops = mutableListOf<Double>()
+        progress.stopped = { _, pct -> stops += pct }
+        // Back from the end screen, then Stop while the credits play: watched
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_310_000
+        model.tick()
+        model.onKey(Nav.BACK)
+        model.stopAndClose()
+        assertEquals(listOf(100.0), stops)
+        // gone back to the middle after the screen came: its place is kept
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_310_000
+        model.tick()
+        model.onKey(Nav.BACK)
+        video.positionMs = 1_200_000
+        model.tick()
+        model.stopAndClose()
+        assertEquals(2, stops.size)
+        assertTrue(stops[1] < 50.0)
+        assertEquals(1_200_000L, progress.resumeAt(episode.playing))
+    }
+
+    @Test
     fun aFilmEndsOnMoreLikeThisWithItsScenesAboveTheCorner() {
         // two stretches of credits: a scene between them (mid-credits) and one after the last (post-credits)
         segments = mapOf("credits" to listOf(Segments.Span(2400.0, 2460.0), Segments.Span(2500.0, 2620.0)))

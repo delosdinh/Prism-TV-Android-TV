@@ -4,6 +4,9 @@ package com.prismtv.core.browse
 enum class MenuDo {
     PLAY, RESUME, DETAILS, GO_TO_SHOW, CHOOSE, RESTART, TRAILER, SYNOPSIS, RATE, WATCHED, UNWATCHED, SEASON_WATCHED,
     EARLIER_WATCHED, WATCHLIST_ADD, WATCHLIST_REMOVE, HIDE,
+
+    /** This episode watched (again): only it, and its show moves on to the next one. */
+    EPISODE_WATCHED,
 }
 
 /** A row of a menu: its words, and what it does. Its symbol and colour come from its words ([MenuWords]). */
@@ -47,6 +50,17 @@ object CardMenus {
     private fun watchedRow(s: CardState) =
         if (s.watched) MenuRow("Mark as unwatched", MenuDo.UNWATCHED) else MenuRow("Mark as watched", MenuDo.WATCHED)
 
+    /**
+     * An episode's card on Home (Trung's list of 27 Dec 2026: "Mark Episode as Watched" beside Mark as watched and
+     * Remove from Continue Watching, for a series already watched to the end): it marks only this episode, and its show
+     * moves on to the next one. Unwatched, it takes Mark as watched's place (the same mark); watched before (a show
+     * watched again), it comes before Mark as unwatched.
+     */
+    private fun episodeRows(s: CardState): List<MenuRow> = buildList {
+        add(MenuRow("Mark episode as watched", MenuDo.EPISODE_WATCHED))
+        if (s.watched) add(MenuRow("Mark as unwatched", MenuDo.UNWATCHED))
+    }
+
     private fun listRow(t: Title, s: CardState): MenuRow? {
         if (t.tmdb == 0 || t.kind !in setOf(Kind.MOVIE, Kind.TV)) return null
         return if (s.listed) MenuRow("Remove from Watchlist", MenuDo.WATCHLIST_REMOVE) else MenuRow("Add to Watchlist", MenuDo.WATCHLIST_ADD)
@@ -73,7 +87,7 @@ object CardMenus {
             }
             if (s.trailer) add(MenuRow("Trailer", MenuDo.TRAILER))
             rateRow(t, s)?.let(::add)
-            if (playable(t)) add(watchedRow(s))
+            if (t.kind == Kind.EPISODE) addAll(episodeRows(s)) else if (playable(t)) add(watchedRow(s))
             if (t.kind == Kind.EPISODE && t.season != null) add(MenuRow("Mark season ${t.season} as watched", MenuDo.SEASON_WATCHED))
             listRow(t, s)?.let(::add)
             t.hide?.let { h ->
@@ -131,6 +145,7 @@ object MenuWords {
         Triple("Add to Watchlist", "bookmark_add", false), Triple("Remove from Watchlist", MINUS, true),
         Triple("Rate", "star", false), Triple("Your rating", "star", false),
         Triple("Mark as unwatched", "visibility_off", false), Triple("Mark earlier", "history", false),
+        Triple("Mark episode as watched", "check_circle", false),
         Triple("Mark as watched", "check_circle", false), Triple("Mark", "done_all", false),
         Triple("Add to Up Next", "queue_music", false), Triple("Up Next", "queue_music", false),
         Triple("Add to a Playlist", "playlist_add", false), Triple("Add to Library", "add_circle", false),

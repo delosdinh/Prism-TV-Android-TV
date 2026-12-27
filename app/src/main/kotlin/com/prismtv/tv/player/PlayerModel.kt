@@ -1394,7 +1394,11 @@ class PlayerModel(
         val e = engine()
         if (item != null && keepPlace) {
             e?.let { read(it) }
-            if (started) {
+            if (started && finished()) {
+                // left in its credits, or once its end screen's moment had come: watched, as if it had run out
+                tell("stop", 100.0)
+                item?.takeIf { it.tracked }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
+            } else if (started) {
                 tell("stop")
                 keep(force = true)
             }
@@ -1420,6 +1424,27 @@ class PlayerModel(
         nextUp = null
         closeButtons()
         if (leave) close()
+    }
+
+    /**
+     * (Trung's list of 27 Dec 2026: finished episodes were sometimes not marked complete, he thought when left while
+     * the credits played) Where the video is now lies in its end credits, or past the end screen's moment (Settings ›
+     * Playback › Next episode): stopped there, it is watched. The accounts count a stop as watched only past 80 or 90 %
+     * and the box kept its place below 92 %, so Next Episode in a half-hour episode's credits (often at 85 to 90 %)
+     * left it in Continue Watching. Taken from the place, not from the screen having come: a viewer who went back to
+     * the middle after it came is not marked.
+     */
+    private fun finished(): Boolean {
+        val p = item ?: return false
+        if (p.trailer || p.live || p.untracked || durationMs <= 0) return false
+        val total = durationMs / 1000.0
+        val pos = positionMs / 1000.0
+        val credits = Segments.creditsStart(segments, total)
+        if (credits != null && credits < total - UpNext.CREDITS_TAIL && pos >= credits) return true
+        return UpNext.due(
+            setting("upnext_when").ifEmpty { "credits" }, pos, total, creditsAt = credits,
+            percent = setting("upnext_percent").toIntOrNull() ?: 99, countdown = setting("upnext_seconds").toIntOrNull() ?: 20,
+        ).now
     }
 
     /** Play / Pause from the pages while the film plays on behind them. */

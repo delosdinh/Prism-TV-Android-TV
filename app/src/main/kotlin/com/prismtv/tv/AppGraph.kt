@@ -2197,6 +2197,14 @@ class AppGraph(
             MenuDo.WATCHLIST_REMOVE -> cardActions.list(t, false)
             MenuDo.RATE -> rateMenu(showOf(t))
             MenuDo.WATCHED -> markMany(listOf(t), true)
+            MenuDo.EPISODE_WATCHED -> {
+                val ref = refOf(t)
+                // watched before (a series watched again): Next Episodes follows this round from here
+                if (ref != null && runCatching { watchData.keptHas(ref) }.getOrDefault(false)) ref.showKey()?.let(rewatches::begin)
+                // the box's own place goes too, so the episode leaves Continue Watching at once
+                progress.keepPlace(com.prismtv.core.play.Playing(t.tmdb, t.imdb, t.season, t.episode), 0, 0)
+                markMany(listOf(t), true, "Episode marked as watched")
+            }
             MenuDo.UNWATCHED -> markMany(listOf(t), false)
             MenuDo.SEASON_WATCHED -> seasonOf(t, page) { eps -> markMany(CardMenus.aired(eps, today()), true, "Season ${t.season} marked as watched") }
             MenuDo.EARLIER_WATCHED -> markMany(CardMenus.aired(title.episodesBefore(), today()), true, "Earlier episodes marked as watched")
@@ -2437,8 +2445,11 @@ class AppGraph(
     /** Titles removed by hand from Continue Watching and Next Episodes (a card's menu). */
     private val hiddenRows = HiddenRows(accountsData.keep)
 
+    /** Shows watched again: Next Episodes follows this round (Mark episode as watched, or an episode watched again). */
+    private val rewatches = com.prismtv.core.sync.Rewatches(accountsData.keep, clockMs)
+
     /** Continue Watching, Next Episodes and Recently Watched, as Home's rows take them. */
-    private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it, hidden = { hiddenRows.snapshot() }) }
+    private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it, hidden = { hiddenRows.snapshot() }, rewatches = { rewatches.snapshot() }) }
 
     /** What the watch rows depend on (the main source, who is signed in): when it changes, Home's rows follow. */
     private fun watchStamp(): String = watchData.source + "|" + accountsData.sync.rows().joinToString(",") { "${it.id}:${it.read}" } +
@@ -2455,6 +2466,10 @@ class AppGraph(
             background { alertsTick() }
         }
         progress.stopped = { p, percent ->
+            // an episode watched to its end again: its show is being watched again, and Next Episodes follows this round
+            p.ref?.takeIf { !p.film && percent >= com.prismtv.core.sync.WatchData.DONE_PERCENT }?.let { ref ->
+                if (runCatching { watchData.keptHas(ref) }.getOrDefault(false)) ref.showKey()?.let(rewatches::begin)
+            }
             watchData.stopped(p.ref, percent)
             background { home.refresh() }
             // the launcher's cards and the alerts wait for the history's refresh that Stop starts (onRefreshed does
