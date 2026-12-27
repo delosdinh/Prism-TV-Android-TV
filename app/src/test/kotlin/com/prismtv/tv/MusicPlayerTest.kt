@@ -18,6 +18,8 @@ import org.junit.Test
 class MusicPlayerTest {
     private val said = mutableListOf<String>()
     private val kept = mutableListOf<Throwable?>()
+    private val logged = mutableListOf<String>()
+    private val history = mutableListOf<String>()
     private val songs = (0 until 3).map { SampleMusic.song(it, 1, it) }
 
     private fun player(
@@ -30,7 +32,7 @@ class MusicPlayerTest {
         engine = { engine },
         stream = stream,
         moreLike = { emptyList() },
-        played = {},
+        played = { history += it.key },
         autoplay = { false },
         say = { said += it },
         background = { f -> runBlocking { f() } },
@@ -38,12 +40,14 @@ class MusicPlayerTest {
         another = another,
         later = later,
         streamWaitMs = streamWaitMs,
+        log = { logged += it },
     )
 
     /** An engine that answers each link as [answer] says: an event, or nothing (a server that never answers). */
     private class Answering(val answer: (String, Int) -> MusicEvent?) : MusicEngine {
         override var listener: ((MusicEvent) -> Unit)? = null
         val given = ArrayList<String>()
+        override var bytesIn = -1L
         override fun play(url: String, headers: Map<String, String>, title: String, artist: String, art: String) {
             given += url
             answer(url, given.count { it == url })?.let { listener?.invoke(it) }
@@ -89,6 +93,52 @@ class MusicPlayerTest {
         assertEquals(songs[1].key, p.now?.key)
         assertTrue(p.playing)
         assertTrue(said.single(), said.single().contains("didn’t start"))
+    }
+
+    @Test
+    fun aServerThatSendsNothingGivesWaySooner() {
+        // his Shield, 28 Dec 2026: a lossless source now and then never answered; Now Playing sat at 0:00 for 40 s
+        val waits = ArrayList<Pair<Long, () -> Unit>>()
+        val engine = Answering { url, _ -> if (url.endsWith(songs[0].key)) null else MusicEvent.Started }
+        engine.bytesIn = 0L
+        val p = player(engine, later = { ms, job -> waits += ms to job }) { t -> MusicStream("https://example.invalid/${t.key}", via = "Lossless") }
+        p.play(songs)
+        assertEquals(songs[0].key, p.now?.key)
+        assertTrue(MusicPlayer.NO_ANSWER_MS < MusicPlayer.START_WAIT_MS)
+        waits.single { it.first == MusicPlayer.NO_ANSWER_MS }.second()
+        assertEquals(songs[1].key, p.now?.key)
+        assertTrue(p.playing)
+        assertTrue(said.single(), said.single().contains("didn’t answer"))
+        // the log says which source and how it ended, never the link or the song
+        assertTrue(logged.joinToString("\n"), logged.any { "Lossless failed after" in it && "nothing came in" in it })
+        assertTrue(logged.none { "example.invalid" in it || songs[0].title in it })
+    }
+
+    @Test
+    fun aServerThatSendsSomethingIsGivenTheLongerWait() {
+        val waits = ArrayList<Pair<Long, () -> Unit>>()
+        val engine = Answering { url, _ -> if (url.endsWith(songs[0].key)) null else MusicEvent.Started }
+        engine.bytesIn = 64 * 1024L
+        val p = player(engine, later = { ms, job -> waits += ms to job }) { t -> MusicStream("https://example.invalid/${t.key}") }
+        p.play(songs)
+        waits.single { it.first == MusicPlayer.NO_ANSWER_MS }.second()
+        assertEquals(songs[0].key, p.now?.key)
+        assertTrue(said.isEmpty())
+        waits.single { it.first == MusicPlayer.START_WAIT_MS }.second()
+        assertEquals(songs[1].key, p.now?.key)
+    }
+
+    @Test
+    fun recentlyPlayedGetsOnlySongsThatStarted() {
+        // his Shield, 28 Dec 2026: Recently Played listed a song that never played
+        val waits = ArrayList<Pair<Long, () -> Unit>>()
+        val engine = Answering { url, _ -> if (url.endsWith(songs[0].key)) null else MusicEvent.Started }
+        val p = player(engine, later = { ms, job -> waits += ms to job }) { t -> MusicStream("https://example.invalid/${t.key}") }
+        p.play(songs)
+        assertTrue(history.isEmpty())
+        waits.single { it.first == MusicPlayer.START_WAIT_MS }.second()
+        assertEquals(listOf(songs[1].key), history)
+        assertTrue(logged.joinToString("\n"), logged.any { it.startsWith("Music: started in") })
     }
 
     @Test

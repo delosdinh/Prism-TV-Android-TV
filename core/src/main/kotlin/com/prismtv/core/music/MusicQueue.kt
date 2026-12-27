@@ -184,6 +184,12 @@ interface MusicEngine {
     /** The song's level (Sound check), 0..1; 1 plays it as it is. */
     fun volume(level: Float) = Unit
 
+    /**
+     * Bytes of the song's link that came in since it was given to [play]: 0 while its server has said nothing, -1 when
+     * the engine can't tell. A song whose server sends nothing gives way sooner than one that is slow to start.
+     */
+    val bytesIn: Long get() = -1L
+
     /** Called on the main thread: [MusicEvent]s. */
     var listener: ((MusicEvent) -> Unit)?
 }
@@ -194,7 +200,8 @@ sealed interface MusicEvent {
     /**
      * The song stopped: [why] in plain words; [again] when it was its server's passing trouble (an answer from 500 to
      * 599, as the 504s his Shield had on 23 Dec 2026, or a connection that timed out): the same link is worth one more try.
+     * [detail] is for the box's log only (the player's error and the server's answer), never a link.
      */
-    data class Failed(val why: String, val again: Boolean = false) : MusicEvent
+    data class Failed(val why: String, val again: Boolean = false, val detail: String = "") : MusicEvent
     data class Playing(val on: Boolean) : MusicEvent
 }
