@@ -496,6 +496,41 @@ class PlayerModel(
     private fun open(e: Engine, s: Source, startMs: Long) {
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
+        watchStart(e, s)
+    }
+
+    /** When the video last opened (clock ms), for [watchStart]. */
+    private var openedAt = 0L
+
+    /**
+     * A video that shows nothing is not left on "Starting…" with no word: after [SLOW_START_MS] the page says the
+     * server is slow, and once [START_LIMIT_MS] have passed with nothing more loaded in the last [START_CHECK_MS] (or
+     * [START_MOST_MS] in all), it counts as a source that didn't play (the next is tried, or the list comes back). On
+     * the Shield (26 Dec 2026) a 73 GB remux whose server sent nothing sat on "Starting…" for 78 s until stopped.
+     */
+    private fun watchStart(e: Engine, s: Source) {
+        if (started || source !== s || item == null) return
+        val at = clock()
+        openedAt = at
+        worker.launch {
+            var waited = 0L
+            var loaded = -1L
+            while (true) {
+                pause(START_CHECK_MS)
+                if (started || source !== s || item == null || openedAt != at) return@launch
+                // the time really passed (a test's waits take none)
+                if (clock() - at < waited + START_CHECK_MS) return@launch
+                waited += START_CHECK_MS
+                val now = runCatching { e.bufferedMs }.getOrDefault(0L)
+                val moving = now > loaded + LOADING_MS
+                loaded = now
+                if (waited >= SLOW_START_MS) status = "Still starting… the server is slow to send the video"
+                if ((waited >= START_LIMIT_MS && !moving) || waited >= START_MOST_MS) {
+                    didNotPlay("That source didn’t start: its server sent nothing for ${waited / 1000} s. Choose another source.")
+                    return@launch
+                }
+            }
+        }
     }
 
     private fun changed(isPlaying: Boolean, isBuffering: Boolean, ended: Boolean) {
@@ -1431,6 +1466,21 @@ class PlayerModel(
 
         /** Where the box switches the TV itself: how long it is given before Prism TV asks (it took 0.2 s when it did). */
         const val BOX_FIRST_MS = 2_000L
+
+        /** How often a video still starting is looked at ([watchStart]). */
+        const val START_CHECK_MS = 15_000L
+
+        /** After this long with nothing shown, the page says the server is slow. */
+        const val SLOW_START_MS = 15_000L
+
+        /** After this long with nothing shown and nothing more loading, the source counts as one that didn't play. */
+        const val START_LIMIT_MS = 45_000L
+
+        /** And after this long however slowly it loads. */
+        const val START_MOST_MS = 120_000L
+
+        /** Loaded ahead by more than this since the last look: the server is still sending. */
+        const val LOADING_MS = 500L
         const val SEEK_MS = 10_000L
         const val CONTROLS_MS = 4_000L
 
