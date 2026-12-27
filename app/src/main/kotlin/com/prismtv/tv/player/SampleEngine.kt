@@ -71,7 +71,7 @@ class SampleEngine(private val atMs: Long) : Engine {
     }
 
     override val details: List<Pair<String, String>> = listOf(
-        "Video" to "3840 × 2160 · HEVC Main 10 · Dolby Vision profile 8.1",
+        "Video" to "3840×2160 · HEVC · Dolby Vision profile 8.1",
         "Frame rate" to "23.976 fps",
         "Bit rate" to "38.4 Mb/s",
         "Video decoder" to "Made-up Dolby Vision decoder",

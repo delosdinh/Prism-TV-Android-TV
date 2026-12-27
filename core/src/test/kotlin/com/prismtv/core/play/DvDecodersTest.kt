@@ -88,6 +88,25 @@ class DvDecodersTest {
     }
 
     @Test
+    fun streamInfoNamesTheCodecUnderneathAndTheProfile() {
+        assertEquals("HEVC", DvDecoders.baseName("dvhe.08.06"))
+        assertEquals("HEVC", DvDecoders.baseName("dvh1.05.06"))
+        assertEquals("AV1", DvDecoders.baseName("dav1.10.06"))
+        assertEquals("AVC", DvDecoders.baseName("dva1.09.05"))
+        assertNull(DvDecoders.baseName(null))
+        val p = DvDecoders.Picture.HDR10
+        assertEquals("8.1", DvDecoders.profileName(8, p))
+        assertEquals("8.4", DvDecoders.profileName(8, DvDecoders.Picture.HLG))
+        assertEquals("8.2", DvDecoders.profileName(8, DvDecoders.Picture.SDR))
+        assertEquals("8", DvDecoders.profileName(8, null))
+        assertEquals("10.1", DvDecoders.profileName(10, p))
+        assertEquals("10", DvDecoders.profileName(10, null))
+        assertEquals("9.2", DvDecoders.profileName(9, DvDecoders.Picture.SDR))
+        assertEquals("7", DvDecoders.profileName(7, p))
+        assertEquals("5", DvDecoders.profileName(5, p))
+    }
+
+    @Test
     fun theSetupCarriesTheModeAndWhatTheBoxSays() {
         val s = PlayerSetup.from({ if (it == DvMode.ID) "native" else "" }, box)
         assertEquals(DvMode.NATIVE, s.dvMode)
