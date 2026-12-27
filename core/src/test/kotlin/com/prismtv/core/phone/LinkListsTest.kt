@@ -26,4 +26,23 @@ class LinkListsTest {
         // the Eclipse list as the TV keeps it (commas or spaces)
         assertEquals(2, LinkLists.links("https://a.example/m.json,https://b.example/m.json").size)
     }
+
+    @Test
+    fun aLinkMovesUpDownToTheTopOrGoesAndTheFocusFollowsIt() {
+        val (a, b, c) = listOf("https://a.example/manifest.json", "https://b.example/manifest.json", "https://c.example/manifest.json")
+        val kept = listOf(a, b, c).joinToString(" ")
+        assertEquals(listOf(b, a, c), LinkLists.links(LinkLists.move(kept, "", 1, LinkLists.Move.UP)))
+        assertEquals(listOf(a, c, b), LinkLists.links(LinkLists.move(kept, "", 1, LinkLists.Move.DOWN)))
+        assertEquals(listOf(c, a, b), LinkLists.links(LinkLists.move(kept, "", 2, LinkLists.Move.TOP)))
+        assertEquals(listOf(a, c), LinkLists.links(LinkLists.move(kept, "", 1, LinkLists.Move.REMOVE)))
+        // nothing happens out of range
+        assertEquals(listOf(a, b, c), LinkLists.links(LinkLists.move(kept, "", 5, LinkLists.Move.UP)))
+        // what each place offers: first can't go up, last can't go down, first only from the third
+        assertEquals(listOf(LinkLists.Move.DOWN, LinkLists.Move.REMOVE), LinkLists.moves(0, 3))
+        assertEquals(listOf(LinkLists.Move.UP, LinkLists.Move.TOP, LinkLists.Move.REMOVE), LinkLists.moves(2, 3))
+        assertEquals(0, LinkLists.focusAfter(LinkLists.Move.TOP, 2, 3))
+        assertEquals(1, LinkLists.focusAfter(LinkLists.Move.REMOVE, 2, 3))
+        assertEquals(LinkLists.Move.TOP, LinkLists.Move.of("top"))
+    }
 }
+

@@ -46,8 +46,24 @@ object BoxCapsReader {
             mpv = MpvNative.ready,
             amlogic = AMLOGIC,
             boxSwitches = AMLOGIC && boxSwitches(),
+            videoDecoders = videoDecoders(decoders),
         )
     }
+
+    /**
+     * The video kinds a hardware decoder takes ([BoxCaps.VIDEO_KINDS]). Android 10 says which decoders are hardware;
+     * before it, Android's own software decoders are known by their names.
+     */
+    private fun videoDecoders(decoders: List<MediaCodecInfo>): Set<String> = decoders.filter { info ->
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            info.isHardwareAccelerated
+        } else {
+            info.name.lowercase().let { !it.startsWith("omx.google.") && !it.startsWith("c2.android.") }
+        }
+    }.flatMap { info ->
+        val types = info.supportedTypes.map { it.lowercase() }
+        BoxCaps.VIDEO_KINDS.filter { it.first in types }.map { it.second }
+    }.toSet()
 
     /**
      * Amlogic's own Automatic frame rate is on: persist.sys.afr_enable set and not 0 (2 on the AM9 Pro with it on, 24

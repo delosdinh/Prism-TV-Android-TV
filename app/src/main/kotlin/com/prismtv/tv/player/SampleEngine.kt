@@ -89,10 +89,28 @@ class SampleEngine(private val atMs: Long) : Engine {
             episodePlot = "A storm cuts the town off for a night. Old friends wait it out in the lighthouse, and one of them " +
                 "has not told the others why she came back.",
         )
-        val next = PlayItem(SampleFeed.title(1).copy(imdb = "tt0000001"), 1, 5, "First Light")
+        val next = PlayItem(
+            SampleFeed.title(1).copy(imdb = "tt0000001"), 1, 5, "First Light",
+            episodePlot = "The morning after the storm, the road out is still under water, and the lighthouse keeper finds " +
+                "a boat that should not be there.",
+            episodeRuntime = 44, airDate = "2025-03-14",
+        )
 
         /** A made-up intro (1:00 to 2:00) and credits (from 43:00). */
         val segments = mapOf("intro" to listOf(Segments.Span(60.0, 120.0)), "credits" to listOf(Segments.Span(2580.0, null)))
+
+        /**
+         * (the end screen's pictures) A made-up film of the same length, and its credits in two stretches with a gap
+         * (a mid-credits scene at 41:00) and a scene after them (post-credits at 43:40).
+         */
+        val film = PlayItem(SampleFeed.title(2).copy(imdb = "tt0000002"))
+        val filmSegments = mapOf("credits" to listOf(Segments.Span(2400.0, 2460.0), Segments.Span(2500.0, 2620.0)))
+
+        /** The made-up film's More Like This. */
+        val more = (3..10).map { SampleFeed.title(it) }
+
+        /** The made-up times for [p] (the episode's or the film's). */
+        fun segmentsOf(p: PlayItem): Map<String, List<Segments.Span>> = if (p == film) filmSegments else segments
 
         /** Made-up offers for Subtitles › More from my add-ons (no link is real; nothing is downloaded). */
         val offers = listOf("en" to "English", "en" to "English", "fr" to "French", "es" to "Spanish", "vi" to "Vietnamese").mapIndexed { i, (code, n) ->

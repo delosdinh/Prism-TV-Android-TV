@@ -144,8 +144,12 @@ class PlayerSetupTest {
         // the groups sit after Languages and subtitles (subtitle style first), before Trailers
         val groups = tab.groups.map { it.label }
         assertEquals(groups.indexOf("Languages and subtitles") + 1, groups.indexOf("Subtitle style"))
-        assertEquals(groups.indexOf("Subtitle style") + 1, groups.indexOf("Dolby Vision and HDR"))
-        assertTrue(groups.indexOf("Buffer") < groups.indexOf("Trailers"))
+        // Sound and picture's headings (the Kodi add-on's 0.99.131): Sound, Picture, Network and buffer
+        assertEquals(groups.indexOf("Subtitle style") + 1, groups.indexOf("Sound"))
+        assertEquals(groups.indexOf("Sound") + 1, groups.indexOf("Picture"))
+        assertEquals(groups.indexOf("Picture") + 1, groups.indexOf("Network and buffer"))
+        assertTrue(groups.indexOf("Network and buffer") < groups.indexOf("Trailers"))
+        assertEquals(0, groups.indexOf("This TV and box"))
     }
 
     @Test
@@ -194,4 +198,20 @@ class PlayerSetupTest {
         // nothing stored: the defaults, the same as the rows'
         assertEquals(SubtitleStyle(), SubtitleStyle.from { AndroidCatalogue.defaults[it].orEmpty() })
     }
+
+    @Test
+    fun hdr10AndHdr10PlusAsDolbyVisionAreTwoSettingsNarrowedToTheSource() {
+        // the Kodi add-on's 0.99.131: "HDR10 as Dolby Vision" and "HDR10+ as Dolby Vision" are separate rows
+        val both = PlayerSetup(hdr10pToDv = true, hdr10ToDv = true)
+        assertTrue(both.forSource(hdr10plus = true, dv = false).hdr10pToDv)
+        assertFalse(both.forSource(hdr10plus = true, dv = false).dvFromHdr10)
+        assertTrue(both.forSource(hdr10plus = false, dv = false).dvFromHdr10)
+        assertFalse("a Dolby Vision source is left as it is", both.forSource(hdr10plus = false, dv = true).hdr10pToDv)
+        val plusOnly = PlayerSetup(hdr10pToDv = true)
+        assertFalse(plusOnly.forSource(hdr10plus = false, dv = false).hdr10pToDv)
+        val hdr10Only = PlayerSetup(hdr10ToDv = true)
+        assertFalse(hdr10Only.forSource(hdr10plus = true, dv = false).hdr10pToDv)
+        assertTrue(hdr10Only.forSource(hdr10plus = false, dv = false).hdr10pToDv)
+    }
 }
+

@@ -119,8 +119,9 @@ class SourceRows(
      */
     private fun mergedCats(link: String, live: String): List<List<String>> {
         if (live in ALL_LIVE) return addon(link)?.manifest?.let { allCats(it, live.substringAfter(':', "").ifEmpty { null }) }.orEmpty()
+        val (base, only) = liveParts(live)
         val cats = addon(link)?.manifest?.get("catalogs").objs.filter(::usable)
-            .filter { liveKind(it["name"].str.ifEmpty { it["id"].str }, it["id"].str) == live }
+            .filter { liveKind(it["name"].str.ifEmpty { it["id"].str }, it["id"].str) == base && (only == null || it["type"].str == only) }
         return cats.groupBy { it["type"].str }.toSortedMap().values.flatten().map { listOf(it["type"].str, it["id"].str) }
     }
 
@@ -201,14 +202,29 @@ class SourceRows(
                         RowSpec.addon(link, cats, "$short ($label)", live = live, srcName = name).copy(k = RowSpec.keyOf(link, listOf(listOf("lists", live))))))
                 }
             }
-            for ((live, kinds) in merged) {
-                val cats = kinds.toSortedMap().values.flatten()
-                if (cats.isNotEmpty()) mine.add(0, RowChoice(LIVE_TITLES.getValue(live), name, source,
-                    RowSpec.addon(link, cats, LIVE_TITLES.getValue(live), live = live, srcName = name)))
-            }
+            for ((live, kinds) in merged) mine.addAll(0, liveChoices(live, kinds, name, source, link))
             out += mine
         }
         return out
+    }
+
+    /**
+     * Add a Row's entries for a row that follows an add-on's changing catalogues ([kinds]: type -> its catalogues now).
+     * With films and shows among them, a row of both, a row of the films and a row of the shows (the add-on's
+     * addon_rows.live_choices, 0.99.126; Trung: "add separate rows of each for film and tv. Similar to what was done
+     * to AI Recommendations"); with one type, its row.
+     */
+    private fun liveChoices(live: String, kinds: Map<String, List<List<String>>>, name: String, source: String, link: String): List<RowChoice> {
+        val order = listOf("movie", "series").filter { kinds[it].orEmpty().isNotEmpty() } +
+            kinds.keys.filter { it != "movie" && it != "series" && kinds[it].orEmpty().isNotEmpty() }.sorted()
+        if (order.isEmpty()) return emptyList()
+        val title = LIVE_TITLES.getValue(live)
+        fun entry(label: String, cats: List<List<String>>, only: String?) = RowChoice("$title ($label)", name, source,
+            RowSpec.addon(link, cats, title, live = if (only == null) live else "$live:$only", srcName = name))
+        val every = order.flatMap { kinds.getValue(it) }
+        if (order.size == 1) return listOf(entry(TYPE_LABEL[order[0]] ?: order[0].replaceFirstChar { it.uppercase() }, every, null))
+        return listOf(entry(TYPE_LABEL.getValue("all"), every, null)) +
+            listOf("movie", "series").filter { kinds[it].orEmpty().isNotEmpty() }.map { entry(TYPE_LABEL.getValue(it), kinds.getValue(it), it) }
     }
 
     /** One catalogue's titles as the add-on lists them ([cat]: type ("all>movie": one kind of a mixed one) and id). */
@@ -771,6 +787,18 @@ class SourceRows(
         const val ALL_FROM = 4
         const val ALL_MAX = 16
         val ALL_LIVE = setOf("all", "all:movie", "all:series")
+
+        /**
+         * A row's "live" value as its kind and the type it keeps to: "true:movie" is Because You Watched's films
+         * alone, "random:series" Random Lists' shows alone (Kodi keeps them as "live" and "live_type"); [ALL_LIVE]
+         * values stay whole.
+         */
+        fun liveParts(live: String): Pair<String, String?> {
+            if (live in ALL_LIVE) return live to null
+            val base = live.substringBefore(':')
+            val only = live.substringAfter(':', "").takeIf { it == "movie" || it == "series" }
+            return base to if (base == "true" || base == "random") only else null
+        }
         private val TYPE_LABEL = mapOf("movie" to "Movies", "series" to "Shows", "all" to "Movies & Shows", "anime" to "Anime")
         private val BOTH = setOf("all", "both", "any", "movie_tv", "mixed")
         private val FIELDS = mapOf("NETWORK" to "with_networks", "COMPANY" to "with_companies", "KEYWORD" to "with_keywords", "PERSON" to "with_people")

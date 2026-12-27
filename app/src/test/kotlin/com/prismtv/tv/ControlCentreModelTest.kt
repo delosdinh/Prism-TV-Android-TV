@@ -151,27 +151,30 @@ class ControlCentreModelTest {
         m.open()
         k(Nav.DOWN, Nav.DOWN)               // Power, Phone, the first circle
         assertEquals(CcItem.REFRESH, m.focus)
-        k(Nav.DOWN)                         // the card's first button (the skin's grouplist starts there)
-        assertEquals(CcItem.NP_PREV, m.focus)
-        k(Nav.LEFT)                         // the row goes round through the cover
+        k(Nav.DOWN)                         // the whole card first (the Kodi add-on's 0.99.124): OK opens Now Playing
         assertEquals(CcItem.NP_ART, m.focus)
-        k(Nav.LEFT)
+        k(Nav.LEFT)                         // a card of one: it stays
+        assertEquals(CcItem.NP_ART, m.focus)
+        k(Nav.OK)
+        assertEquals(listOf("open"), music.did)
+        k(Nav.DOWN)                         // Down: the first control
+        assertEquals(CcItem.NP_PREV, m.focus)
+        k(Nav.LEFT)                         // the controls go round, without the card
         assertEquals(CcItem.NP_NEXT, m.focus)
-        k(Nav.LEFT, Nav.LEFT)
+        k(Nav.RIGHT, Nav.RIGHT)
         assertEquals(CcItem.NP_PLAY, m.focus)
         k(Nav.OK)
-        assertEquals(listOf("toggle"), music.did)
-        k(Nav.DOWN)                         // Watch Party; Up comes back to the button last in focus
+        assertEquals("toggle", music.did.last())
+        k(Nav.DOWN)                         // Down from any control: the next card; Up comes back to the control
         assertEquals(CcItem.PARTY, m.focus)
         k(Nav.UP)
         assertEquals(CcItem.NP_PLAY, m.focus)
+        k(Nav.UP)                           // Up from a control: the card, then the circles
+        assertEquals(CcItem.NP_ART, m.focus)
         k(Nav.UP)
         assertEquals(CcItem.REFRESH, m.focus)
-        k(Nav.DOWN, Nav.LEFT, Nav.LEFT)     // back on Play / Pause, then the cover: OK opens Now Playing
-        assertEquals(CcItem.NP_ART, m.focus)
-        k(Nav.OK)
-        assertEquals("open", music.did.last())
-        k(Nav.RIGHT, Nav.RIGHT, Nav.RIGHT)  // Stop: the card goes, the first circle takes the focus
+        k(Nav.DOWN, Nav.DOWN, Nav.RIGHT)    // the card, its first control, Play / Pause
+        k(Nav.RIGHT)                        // Stop: the card goes, the first circle takes the focus
         assertEquals(CcItem.NP_STOP, m.focus)
         k(Nav.OK)
         assertEquals("stop", music.did.last())
@@ -195,7 +198,9 @@ class ControlCentreModelTest {
         m.open()
         assertTrue(m.weatherCard)
         assertEquals("Cupertino", m.weather?.place)
-        k(Nav.DOWN, Nav.DOWN, Nav.DOWN)     // the first circle, then Now Playing's first button
+        k(Nav.DOWN, Nav.DOWN, Nav.DOWN)     // the first circle, then Now Playing's card and its first control
+        assertEquals(CcItem.NP_ART, m.focus)
+        k(Nav.DOWN)
         assertEquals(CcItem.NP_PREV, m.focus)
         k(Nav.DOWN)                         // the weather under the card (the skin's TO_WEATHER)
         assertEquals(CcItem.WEATHER, m.focus)

@@ -111,6 +111,61 @@ object Segments {
         return null
     }
 
-    /** Where the credits start (the last credits span), or null. */
-    fun creditsStart(segments: Map<String, List<Span>>): Double? = segments["credits"]?.lastOrNull()?.start
+    /**
+     * Where the end credits start: (the add-on's 0.99.128) the FIRST stretch of credits in the second half of the video
+     * (it was the last one: a film with a scene between two stretches of credits now gets its end screen when the
+     * story ends, with a button for the scene, [scenes]). Without the video's length, the first stretch there is.
+     */
+    fun creditsStart(segments: Map<String, List<Span>>, total: Double = 0.0): Double? =
+        segments["credits"].orEmpty().firstOrNull { total <= 0 || it.start >= total / 2 }?.start
+
+    /** A scene in the end credits ([mid]) or after them: where it starts, in seconds. */
+    data class Scene(val start: Double, val mid: Boolean)
+
+    /** Seconds: a shorter gap between two stretches of credits is a studio's logo or a black frame, not a scene. */
+    const val SCENE_MIN = 10.0
+
+    /** Seconds: a scene between two stretches must start at least this long before the video ends. */
+    const val SCENE_TAIL = 5.0
+
+    /**
+     * (the add-on's 0.99.128, segments.scenes) The scenes during and after the end credits, oldest first. TheIntroDB has
+     * no kind for them; its credits come as stretches, and what lies between two stretches of credits (mid-credits), or
+     * after the last one before the video ends (post-credits), is a scene, if at least [SCENE_MIN] long. An episode's
+     * "next time on" (a preview) is not a scene. Only with the video's length: a time it does not reach belongs to
+     * another cut. (TMDb's keywords say only THAT a film has one, never where: no button from them.)
+     */
+    fun scenes(segments: Map<String, List<Span>>, total: Double): List<Scene> {
+        if (total <= 0) return emptyList()
+        val spans = segments["credits"].orEmpty().filter { it.start >= total / 2 }
+        if (spans.isEmpty()) return emptyList()
+        val previews = segments["preview"].orEmpty()
+        // most of this stretch is a preview
+        fun preview(start: Double, end: Double): Boolean {
+            val covered = previews.sumOf { p -> maxOf(0.0, minOf(end, p.end ?: total) - maxOf(start, p.start)) }
+            return covered >= (end - start) / 2
+        }
+        val out = ArrayList<Scene>()
+        for ((a, b) in spans.zipWithNext()) {
+            val end = a.end ?: continue
+            if (b.start - end >= SCENE_MIN && end < total - SCENE_TAIL && !preview(end, b.start)) out += Scene(end, mid = true)
+        }
+        val last = spans.last().end
+        if (last != null && total - last >= SCENE_MIN && !preview(last, total)) out += Scene(last, mid = false)
+        return out
+    }
+
+    /**
+     * The scene buttons' words (the add-on's 0.99.132, his sketch: "Mid credit" and "End credit" side by side under
+     * "Continue watching"): Mid-Credits and Post-Credits, numbered when there are two of a kind.
+     */
+    fun sceneLabels(found: List<Scene>): List<Pair<Double, String>> {
+        val seen = HashMap<Boolean, Int>()
+        return found.map { sc ->
+            val n = (seen[sc.mid] ?: 0) + 1
+            seen[sc.mid] = n
+            val name = if (sc.mid) "Mid-Credits" else "Post-Credits"
+            sc.start to (if (found.count { it.mid == sc.mid } > 1) "$name $n" else name)
+        }
+    }
 }

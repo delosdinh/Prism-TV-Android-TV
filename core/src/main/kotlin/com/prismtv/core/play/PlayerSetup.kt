@@ -50,6 +50,11 @@ data class BoxCaps(
      * list of apps takes in Prism TV can't be read.
      */
     val boxSwitches: Boolean = false,
+    /**
+     * The video the box's own hardware decodes ([VIDEO_KINDS]: "AV1", "VVC", "HEVC", "VP9", "AVC"); null when not read.
+     * Check this TV and box suggests hiding AV1 or VVC sources on a box that can't (the Kodi add-on's 0.99.126).
+     */
+    val videoDecoders: Set<String>? = null,
 ) {
     enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
 
@@ -74,6 +79,12 @@ data class BoxCaps(
      * says it shows Dolby Vision but not HDR10+ (a TV that shows HDR10+ gets it as it is).
      */
     val hdr10pAsDv: Boolean get() = dovi && 8 in dvProfiles && tvDolby == true && tvHdr?.contains(Hdr.HDR10_PLUS) != true
+
+    /**
+     * Plain HDR10 can go to the TV as Dolby Vision 8.1 (the Kodi add-on's 0.99.131, CoreELEC's HDR10 as Dolby Vision):
+     * the library is in, the Dolby Vision decoder takes profile 8 and the TV shows Dolby Vision, whatever its HDR10+.
+     */
+    val hdr10AsDv: Boolean get() = dovi && 8 in dvProfiles && tvDolby == true
 
     /**
      * Dolby Vision profile 8.1 or 7 can be played as HDR10+ (Trung, 14 Dec 2026, "the reverse for TVs that can only
@@ -109,6 +120,7 @@ data class BoxCaps(
         DOLBY_DECODER -> dolbyDecoder.toString()
         DV_CONVERT -> dv7As81.toString()
         HDR10P_CONVERT -> hdr10pAsDv.toString()
+        HDR10_CONVERT -> hdr10AsDv.toString()
         DV_HDR10P_CONVERT -> dvAsHdr10p.toString()
         DV5_CONVERT -> dv5As81.toString()
         DOVI -> dovi.toString()
@@ -152,7 +164,11 @@ data class BoxCaps(
     companion object {
         const val DOLBY_DECODER = "cap.dolby_decoder"
         const val DV_CONVERT = "cap.dv_convert"
+        /** Android's video types and the names [videoDecoders] keeps, in the order the report lists them. */
+        val VIDEO_KINDS = listOf("video/av01" to "AV1", "video/vvc" to "VVC", "video/hevc" to "HEVC", "video/x-vnd.on2.vp9" to "VP9", "video/avc" to "AVC")
+
         const val HDR10P_CONVERT = "cap.hdr10p_convert"
+        const val HDR10_CONVERT = "cap.hdr10_convert"
         const val DV_HDR10P_CONVERT = "cap.dv_hdr10p_convert"
         const val DV5_CONVERT = "cap.dv5_convert"
         /** Prism TV's Dolby Vision library is in the app for this box (HDR10+ can be taken out of the video). */
@@ -390,6 +406,18 @@ object DvPlan {
     fun hdr10pToDv(mode: DvMode, caps: BoxCaps, allowed: Boolean): Boolean =
         allowed && mode == DvMode.AUTO && caps.hdr10pAsDv && route(mode, caps) == DvRoute.DOLBY_FIRST
 
+    /** Settings › Playback › HDR10 as Dolby Vision (off: not yet tried on a box). */
+    const val HDR10_TO_DV = "dv_hdr10_81"
+
+    /**
+     * Plain HDR10 (a source named neither HDR10+ nor Dolby Vision) played as Dolby Vision 8.1, an RPU made for every
+     * frame from the video's own light levels (MaxCLL and MaxFALL), so a Dolby Vision TV maps it its own way: a
+     * separate setting from HDR10+ as Dolby Vision (the Kodi add-on's 0.99.131, Trung's notes of 27 Dec 2026). Only in
+     * Auto, when Settings allow it and the box and TV can ([BoxCaps.hdr10AsDv]).
+     */
+    fun hdr10ToDv(mode: DvMode, caps: BoxCaps, allowed: Boolean): Boolean =
+        allowed && mode == DvMode.AUTO && caps.hdr10AsDv && route(mode, caps) == DvRoute.DOLBY_FIRST
+
     /** Settings › Playback › Dolby Vision as HDR10+ (off until tried on a box; shown only on a TV with HDR10+ and no Dolby Vision). */
     const val DV_TO_HDR10P = "dv_to_hdr10p"
 
@@ -534,8 +562,15 @@ data class PlayerSetup(
     val dvCaps: BoxCaps = BoxCaps(),
     /** Profile 7 goes to the decoder as 8.1 ([DvPlan.convert7]). */
     val convert7: Boolean = false,
-    /** HDR10+ goes to the decoder as Dolby Vision 8.1 ([DvPlan.hdr10pToDv]; narrowed to the source playing). */
+    /**
+     * HEVC with the HDR10 picture goes to the decoder as Dolby Vision 8.1 ([DvPlan.hdr10pToDv], [DvPlan.hdr10ToDv]:
+     * narrowed to the source playing by [forSource]).
+     */
     val hdr10pToDv: Boolean = false,
+    /** HDR10 as Dolby Vision is on for this box ([DvPlan.hdr10ToDv]), before [forSource] narrows it. */
+    val hdr10ToDv: Boolean = false,
+    /** What the conversion is made from, for Stream info: true while [hdr10pToDv] stands for plain HDR10. */
+    val dvFromHdr10: Boolean = false,
     /** Profile 7 as 8.1 keeps a full enhancement layer's mapping curves ([DvPlan.KEEP_MAPPING]). */
     val keepMapping: Boolean = false,
     /** Profile 5 goes to the decoder as 8.1 ([DvPlan.convert5]). */
@@ -579,6 +614,17 @@ data class PlayerSetup(
     /** The parts that need the player made again (Media3 fixes them when it is built; the disk cache's size too). */
     fun buildKey(): List<Any> = listOf(passthrough, surround, downmix, convert, buffer, toneMap, network.cache)
 
+    /**
+     * This setup for a source with these names: HDR10+ as Dolby Vision for one named HDR10+, HDR10 as Dolby Vision for
+     * one named neither HDR10+ nor Dolby Vision (whether it is HDR at all the player sees from its picture); a source
+     * that is Dolby Vision already stays as it is.
+     */
+    fun forSource(hdr10plus: Boolean, dv: Boolean): PlayerSetup {
+        val fromPlus = hdr10pToDv && hdr10plus && !dv
+        val fromHdr10 = hdr10ToDv && !hdr10plus && !dv
+        return copy(hdr10pToDv = fromPlus || fromHdr10, dvFromHdr10 = fromHdr10 && !fromPlus)
+    }
+
     companion object {
         const val TUNNELLING = "tunnelling"
         /** Settings › Playback › True black bars (Nuvio's). */
@@ -619,6 +665,7 @@ data class PlayerSetup(
                 dvCaps = BoxCaps(dvProfiles = caps.dvProfiles, tvHdr = caps.tvHdr),
                 convert7 = DvPlan.convert7(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_7) != "false"),
                 hdr10pToDv = DvPlan.hdr10pToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10P_TO_DV) == "true"),
+                hdr10ToDv = DvPlan.hdr10ToDv(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.HDR10_TO_DV) == "true"),
                 keepMapping = values(DvPlan.KEEP_MAPPING) == "true",
                 convert5 = DvPlan.convert5(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.CONVERT_5) == "true"),
                 dvToHdr10p = DvPlan.dvToHdr10p(DvMode.of(values(DvMode.ID)), caps, values(DvPlan.DV_TO_HDR10P) == "true"),

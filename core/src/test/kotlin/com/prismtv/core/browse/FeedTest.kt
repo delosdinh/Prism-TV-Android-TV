@@ -43,10 +43,14 @@ class FeedTest {
     fun emptyRowsAreLeftOutAndTheRestKeepTheirOrder() {
         val (f, _) = feed()
         val hub = runBlocking { f.hub("discover") }
-        // only the trending rows answer: Top 10s of films and of shows, in that order
+        // only the trending rows answer: films and shows, in that order (normal rows since 27 Dec 2026)
         assertEquals(listOf("trending_movies", "trending_tv"), hub.rows.map { it.spec.id })
-        // ten each, then "View All" (actions.view_all: a Top 10 has more pages too)
-        assertTrue(hub.rows.all { it.spec.top10 && it.titles.size == 11 && Rows.isViewAll(it.titles.last()) })
+        // then "View All" (actions.view_all)
+        assertTrue(hub.rows.all { !it.spec.top10 && Rows.isViewAll(it.titles.last()) })
+        // a Top 10 has more pages too: ten, then View All
+        val (_, web) = feed()
+        val top = runBlocking { Rows.load(Browse(Tmdb(web, { TmdbKey(apiKey = "k") })), hub.rows.first().spec.copy(top10 = true, shape = Shape.POSTER)) }
+        assertTrue(top.size == 11 && Rows.isViewAll(top.last()))
     }
 
     @Test

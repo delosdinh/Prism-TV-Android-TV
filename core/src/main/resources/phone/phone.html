@@ -2192,7 +2192,7 @@ function tvGroup(g, acc, s) {
   return out ? `<h2 class="grp">${esc(g.name)}</h2>` + out : '';
 }
 function tvBlock(r, acc, s) {
-  if (r.act === 'accounts' && acc) return `<div class="cards">${acc.cards.map(cardHtml).join('')}</div>
+  if (r.act === 'accounts' && acc) return cardGroups(acc.cards) + `
     <p class="note">Tap a service to sign in, paste its key or choose what it syncs. Keys stay on your box.</p>
     <div class="list" style="margin-top:14px"><div class="item">
       <div class="grow"><div class="name">All accounts, combined</div>
@@ -2232,12 +2232,14 @@ const TV_GOTO = {edit_home: ['rows', 'In Rows on this phone'], edit_bar: ['rows'
                  stats: ['stats', 'In Stats on this phone']};
 // rows whose lists of links the phone changes itself (his ask, 23 Dec 2026: add the music add-ons and the other
 // sources from the phone): links pasted, or every link in a file (a JSON export, a text list)
-const TV_LINKS = {eclipse_links: ['eclipse_links'], addon_links_menu: ['addon_links'], iptv_sources: ['m3u_url', 'xmltv_url']};
+const TV_LINKS = {eclipse_links: ['eclipse_links'], addon_links_menu: ['addon_links'], iptv_sources: ['m3u_url', 'xmltv_url'],
+                  'linklist.addons_menu': ['addon_links'], 'iptv.sources_menu': ['m3u_url', 'xmltv_url'], 'music.eclipse_menu': ['eclipse_links']};
 function tvRow(r) {
   if (!tvShown(r)) return '';
   if (r.kind === 'tv') {
     if (TV_LINKS[r.act]) return `<div class="item" data-links="${esc(TV_LINKS[r.act].join(' '))}"><div class="grow"><div class="name">${esc(r.label.replace(/…$/, ''))}</div>
-      <div class="sub">${{iptv_sources: 'M3U and guide links on this phone; Xtream on the TV', addon_links_menu: 'Add-on links on this phone; the collections link in Accounts › Add-ons'}[r.act] || 'Add or remove links on this phone'}</div></div><span style="color:var(--dim);font-size:22px">›</span></div>`;
+      <div class="sub">${{iptv_sources: 'M3U and guide links on this phone; Xtream on the TV', 'iptv.sources_menu': 'M3U and guide links on this phone; Xtream on the TV',
+        addon_links_menu: 'Add-on links on this phone; the collections link in Accounts › Add-ons', 'linklist.addons_menu': 'Add-on links on this phone; the collections link in Accounts › Add-ons'}[r.act] || 'Add, move or remove links on this phone'}</div></div><span style="color:var(--dim);font-size:22px">›</span></div>`;
     const to = TV_GOTO[r.act];
     if (to) return `<div class="item" data-goto="${to[0]}"><div class="grow"><div class="name">${esc(r.label.replace(/…$/, ''))}</div>
       <div class="sub">${to[1]}</div></div><span style="color:var(--dim);font-size:22px">›</span></div>`;
@@ -2253,15 +2255,19 @@ function tvRow(r) {
   if (r.kind === 'menu') return `<div class="field"><b>${esc(r.label)}</b>${small}</div>` + r.switches.map(tvRow).join('');
   return '';
 }
-// lists of links kept on the TV (api/links): each link named by its host (a link's path can hold a private key),
-// with Remove; links are added by pasting them or from a file, every link in it found on the box
+// lists of links kept on the TV (api/links), in the order they are asked: each link by its add-on's name where the TV
+// has read it and its host (a link's path can hold a private key), with up, down and Remove (27 Dec 2026); links are
+// added by pasting them or from a file, every link in it found on the box
 async function linksSheet(ids, title) {
   let all;
   try { all = (await api('links')).lists; } catch (e) { toast('The TV did not answer'); return; }
   const paint = lists => {
     const shown = lists.filter(l => ids.includes(l.id));
     openSheet(title, shown.map(l => `<p class="note" style="margin:12px 20px 6px"><b>${esc(l.title)}.</b> ${esc(l.note)}</p>
-      <div class="list">${l.items.length ? l.items.map((x, i) => `<div class="item"><div class="grow"><div class="name">${i + 1}. ${esc(x.host)}</div></div>
+      <div class="list">${l.items.length ? l.items.map((x, i) => `<div class="item"><div class="grow"><div class="name">${i + 1}. ${esc(x.name || x.host)}</div>
+        ${x.name || (i === 0 && l.items.length > 1) ? `<div class="sub">${esc([x.name ? x.host : '', i === 0 && l.items.length > 1 ? 'asked first' : ''].filter(Boolean).join(' · '))}</div>` : ''}</div>
+        ${i > 0 ? `<button class="ic" aria-label="Move up" data-mv="${esc(l.id)}" data-how="up" data-at="${i}">↑</button>` : ''}
+        ${i < l.items.length - 1 ? `<button class="ic" aria-label="Move down" data-mv="${esc(l.id)}" data-how="down" data-at="${i}">↓</button>` : ''}
         <button class="ic" style="width:auto;padding:0 12px;border-radius:999px;color:var(--red)" data-rm="${esc(l.id)}" data-at="${i}">Remove</button></div>`).join('')
         : '<div class="item off"><div class="grow"><div class="name">None yet</div></div></div>'}
       <label class="field"><b>Add links</b><small>Paste one or more links, or a JSON file’s text: every link in it is added.</small>
@@ -2279,6 +2285,7 @@ async function linksSheet(ids, title) {
     };
     const add = (id, text) => change({id, add: text}, r => r.added ? `${r.added} link${r.added === 1 ? '' : 's'} added` : 'Those links were there already');
     body.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => change({id: b.dataset.rm, remove: b.dataset.at}, () => 'Removed'));
+    body.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => change({id: b.dataset.mv, move: b.dataset.how, at: b.dataset.at}, null));
     body.querySelectorAll('[data-addgo]').forEach(b => b.onclick = () => {
       const text = body.querySelector(`[data-add="${b.dataset.addgo}"]`).value.trim();
       if (!text) { toast('Paste a link first'); return; }
@@ -2304,6 +2311,24 @@ async function linksSheet(ids, title) {
   };
   paint(all);
 }
+// (the Kodi add-on's 0.99.131, Trung's notes of 27 Dec 2026: "Add sources and music add-ons link to the same page for
+// setting up the app for the first time") the cards under headings, with the sources (stream add-ons, Eclipse Music
+// add-ons, Live TV) on the same page as the sign-ins; the first group is under the page's own "Accounts" heading, and
+// a card no group names goes there too
+const CARD_GROUPS = [['', ['nuvio', 'stremio', 'trakt', 'simkl', 'mdblist']], ['Sources', ['addons']],
+  ['Titles and artwork', ['tmdb', 'fanart', 'omdb']], ['Your media servers', ['plex', 'jellyfin', 'emby']]];
+const SOURCE_LINKS = [['eclipse_links', 'Eclipse Music add-ons', 'Songs for Music: add, move or remove them here'],
+  ['m3u_url xmltv_url', 'Live TV sources', 'M3U and guide links here; Xtream on the TV']];
+function cardGroups(cards) {
+  const placed = new Set(CARD_GROUPS.flatMap(g => g[1]));
+  return CARD_GROUPS.map(([name, ids], n) => {
+    const these = cards.filter(c => ids.includes(c.id) || (!n && !placed.has(c.id)));
+    const links = name === 'Sources' ? `<div class="list" style="margin-top:10px">${SOURCE_LINKS.map(([ids, label, sub]) =>
+      `<div class="item" data-links="${ids}"><div class="grow"><div class="name">${esc(label)}</div><div class="sub">${esc(sub)}</div></div>
+      <span style="color:var(--dim);font-size:22px">›</span></div>`).join('')}</div>` : '';
+    return these.length || links ? `${name ? `<h2 class="grp">${esc(name)}</h2>` : ''}${these.length ? `<div class="cards">${these.map(cardHtml).join('')}</div>` : ''}${links}` : '';
+  }).join('');
+}
 function cardHtml(c) {
   const mark = c.logo ? `<img src="${base}logo/${c.id}.png" alt="">` : `<span class="mark">${esc(c.name[0])}</span>`;
   return `<button class="acct" data-card="${c.id}">${mark}<span class="dot ${c.on ? 'ok' : 'off'}"></span>
@@ -2315,6 +2340,9 @@ function accountSheet(id) {
   const names = {};
   state.cards.forEach(x => names[x.id] = x.name);
   const rows = [];
+  // Trakt and Simkl: Sign In under the client ID and its Save, in the order it is done (27 Dec 2026)
+  const signAfter = c.id === 'trakt' || c.id === 'simkl';
+  const signBtn = `<button class="btn" id="aSignin">Sign In to ${esc(c.name)}</button>`;
   if (c.signin) rows.push(c.needs_id ? (c.app ? `<div class="list"><div class="field"><b>One time: ${esc(c.name)} needs a free app of your own</b>
       <small>It takes a minute. After this, signing in is one tap.</small></div>
       <div class="field"><b>1. Open ${esc(c.name)}'s new-app page</b><small>Sign in to ${esc(c.name)} there if asked.</small>
@@ -2323,17 +2351,26 @@ function accountSheet(id) {
         ${c.app.redirect ? `<input readonly value="${esc(c.app.redirect)}" id="appRedirect"><button class="btn grey" style="margin:6px 0 0;width:100%" id="copyRedirect">Copy the Redirect URI</button>` : ''}</div>
       <div class="field"><b>3. Paste its Client ID below and save</b><small>Then the Sign In button appears here.</small></div></div>`
       : `<p class="note" style="margin:0 20px 10px">${esc(c.name)} needs its app ID first: paste it below and save.</p>`)
-    : `<button class="btn" id="aSignin">Sign In to ${esc(c.name)}</button>`);
+    : (signAfter ? '' : signBtn));
   if (c.server) rows.push(`<div class="list"><label class="field"><b>Server address</b><small>For example 192.168.1.10:8096</small>
       <input id="srvUrl" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="http://"></label>
       <label class="field"><b>User name</b><input id="srvUser" class="plain" autocapitalize="off" autocomplete="off" spellcheck="false"></label>
       <label class="field"><b>Password</b><small>Handed to your server over your home network; not kept.</small>
       <input id="srvPass" class="plain" type="password" autocomplete="off"></label></div>
       <button class="btn" id="aServer">Sign In to ${esc(c.name)}</button>`);
+  // (0.99.131, his ask: "you cannot see what's already been added") each link added, by its add-on's name and host,
+  // in the order they are asked: moved up or down, or removed
+  (c.lists || []).forEach(l => { if (l.items.length) rows.push(`<h2 class="grp" style="margin-top:6px">${esc(l.title)}</h2>
+      <div class="list">${l.items.map((x, i) => `<div class="item"><div class="grow"><div class="name">${i + 1}. ${esc(x.name || x.host)}</div>
+        ${x.name || (i === 0 && l.items.length > 1) ? `<div class="sub">${esc([x.name ? x.host : '', i === 0 && l.items.length > 1 ? 'asked first' : ''].filter(Boolean).join(' · '))}</div>` : ''}</div>
+        ${i > 0 ? `<button class="ic" aria-label="Move up" data-lmv="${esc(l.id)}" data-how="up" data-at="${i}">↑</button>` : ''}
+        ${i < l.items.length - 1 ? `<button class="ic" aria-label="Move down" data-lmv="${esc(l.id)}" data-how="down" data-at="${i}">↓</button>` : ''}
+        <button class="ic" style="width:auto;padding:0 12px;border-radius:999px;color:var(--red)" data-lrm="${esc(l.id)}" data-at="${i}">Remove</button></div>`).join('')}</div>`); });
   if (c.fields.length) rows.push(`<div class="list">${c.fields.map(f => `<label class="field"><b>${esc(c.app && f.key.endsWith('_client_id') ? c.name + ' Client ID' : f.label)}${f.set ? '<span class="saved">saved</span>' : ''}</b>
       <small>${c.app && f.key.endsWith('_client_id') ? 'From the app you just made (steps above).' : esc(f.hint)}</small>${f.multi ? `<textarea rows="3" data-key="${f.key}" autocapitalize="off" spellcheck="false"></textarea>`
         : `<input data-key="${f.key}" autocapitalize="off" autocomplete="off" spellcheck="false">`}</label>`).join('')}</div>
       <button class="btn" id="aSave">Save to Prism TV</button>`);
+  if (c.signin && !c.needs_id && signAfter) rows.push(signBtn);
   if (c.toggles.length) rows.push(`<div class="list">${c.toggles.map(g => `<div class="item"><div class="grow"><div class="name" style="white-space:normal">${esc(g.label)}</div></div>
       <button class="sw ${g.on ? 'on' : ''}" data-do="${g.do}" aria-pressed="${g.on}"><i></i></button></div>`).join('')}</div>`);
   if (c.check) rows.push(`<button class="btn grey" data-do="check">Check the Connection</button>`);
@@ -2351,6 +2388,15 @@ function accountSheet(id) {
     if (['main', 'send', 'signout'].includes(b.dataset.do)) { closeSheet(); renderSettings(); return; }
     again(card);
   });
+  const linkChange = async req => {
+    let res;
+    try { res = await api('links', req); } catch (e) { toast('The TV did not take it'); return; }
+    if (!res.ok) { toast(res.error || 'The TV did not take it'); return; }
+    if (req.remove !== undefined) toast('Removed');
+    again(await api('account', {service: c.id, do: 'show'}));
+  };
+  body.querySelectorAll('[data-lrm]').forEach(b => b.onclick = () => linkChange({id: b.dataset.lrm, remove: b.dataset.at}));
+  body.querySelectorAll('[data-lmv]').forEach(b => b.onclick = () => linkChange({id: b.dataset.lmv, move: b.dataset.how, at: b.dataset.at}));
   if ($('#aSignin')) $('#aSignin').onclick = () => signInSheet(c.id, c.name);
   if ($('#copyRedirect')) $('#copyRedirect').onclick = () => toast(copyText(c.app.redirect) ? 'Copied' : 'Press and hold the text to copy it');
   if ($('#aSave')) $('#aSave').onclick = async () => {

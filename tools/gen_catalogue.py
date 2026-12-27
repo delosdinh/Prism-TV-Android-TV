@@ -14,6 +14,7 @@ Nothing private is read: only the add-on's settings list. The output is committe
 import importlib.util
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -108,6 +109,18 @@ def row_key(r):
 
 # Symbols of the rows that exist only on Android (core's AndroidCatalogue.ANDROID_GLYPHS)
 ANDROID_ICONS = {'settings', 'badge', 'format_size', 'system_update', 'memory', 'surround_sound', 'settings_input_hdmi', 'speaker', 'save', 'lan', 'view_agenda', 'toc'}
+
+
+def code_icons():
+    """Every symbol the app's own Kotlin names (Glyph("x", ...) or glyphIcon("x")), so a regen never drops one."""
+    found = set()
+    for top in ('core', 'app'):
+        for root, _dirs, files in os.walk(os.path.join(HERE, top, 'src', 'main')):
+            for name in files:
+                if name.endswith('.kt') and name != 'Catalogue.kt':
+                    with open(os.path.join(root, name), encoding='utf-8') as fh:
+                        found |= set(re.findall(r'(?:Glyph|glyphIcon)\("([a-z_]+)"', fh.read()))
+    return found
 ICONS_OUT = os.path.join(HERE, 'design', 'src', 'main', 'kotlin', 'com', 'prismtv', 'design', 'components', 'GlyphIcons.kt')
 
 
@@ -216,7 +229,7 @@ def main():
     top, bottom = SI.PAIRS[SI.DEFAULT[1]]
     out.append('    val defaultGlyph = Glyph(%s, 0x%s, 0x%s)' % (kt(SI.DEFAULT[0]), top, bottom))
     out.append('}')
-    icons = sorted({ic for ic, _p in seen.values()} | {ic for ic, _p in SI.GROUPS.values()} | {SI.DEFAULT[0]} | ANDROID_ICONS)
+    icons = sorted({ic for ic, _p in seen.values()} | {ic for ic, _p in SI.GROUPS.values()} | {SI.DEFAULT[0]} | ANDROID_ICONS | code_icons())
     write_icons(icons)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w', encoding='utf-8') as fh:

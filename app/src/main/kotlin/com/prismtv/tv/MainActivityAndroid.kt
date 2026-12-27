@@ -398,7 +398,10 @@ class MainActivity : ComponentActivity() {
             "sources" -> if (BuildConfig.DEBUG) graph.openSampleSources()
             "loading" -> if (BuildConfig.DEBUG) graph.openSampleLoading()
             // the player on a made-up episode (debug builds: CI has no video); prism.at: where it is, in seconds
-            "player" -> if (BuildConfig.DEBUG) graph.openSamplePlayer((extras.getString("prism.at")?.toLongOrNull() ?: 600L) * 1000)
+            // prism.film: the made-up film instead (the end screen's More Like This and scene buttons)
+            "player" -> if (BuildConfig.DEBUG) {
+                graph.openSamplePlayer((extras.getString("prism.at")?.toLongOrNull() ?: 600L) * 1000, film = extras.getString("prism.film") == "true")
+            }
             // a real video file through the box's player (debug builds: CI's ASS subtitle test); prism.url: its address
             "video" -> if (BuildConfig.DEBUG) extras.getString("prism.url")?.let { graph.openTestVideo(it) }
             // Watch Party's page with a made-up room of three (debug builds: CI has no relay)

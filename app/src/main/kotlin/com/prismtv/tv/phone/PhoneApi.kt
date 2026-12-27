@@ -131,6 +131,9 @@ interface PhoneTv {
     /** A list of links changed on the phone ([LinkLists]): what reads it reads it again. */
     fun linksChanged(id: String) = Unit
 
+    /** An add-on's own name, where the TV has read its manifest ("" when not, or for a plain link). */
+    fun linkName(link: String): String = ""
+
     /** The version installed (written into a backup). */
     val versionName: String
 
@@ -728,7 +731,14 @@ class PhoneApi(
                 "redirect" to if (s.id == "trakt") "http://localhost/callback" else "",
             ) else null,
             "server" to (s.id in SERVERS && !signed),
-            "fields" to keys.map { k -> obj("key" to k.id, "label" to k.heading, "hint" to k.hint, "multi" to (k.id == "addon_links"), "set" to has(k.id)) },
+            "fields" to keys.map { k ->
+                if (k.id == ADDON_LINKS) obj("key" to k.id, "label" to "Add add-on links", "hint" to "Paste one or more manifest links (…/manifest.json): each is added after the ones above", "multi" to true, "set" to false)
+                else obj("key" to k.id, "label" to k.heading, "hint" to k.hint, "multi" to false, "set" to has(k.id))
+            },
+            // the links already added (the Kodi add-on's 0.99.131): each by its add-on's name and host, never the link
+            "lists" to if (s.id == "addons") listOf(
+                obj("id" to ADDON_LINKS, "title" to "Add-on links added", "items" to LinkLists.linksOf(ADDON_LINKS, tv.store[ADDON_LINKS]).map { obj("host" to LinkLists.host(it), "name" to tv.linkName(it)) }),
+            ) else emptyList(),
             "toggles" to toggles,
             "check" to true,
             "signout" to (signed && s.id in AccountsModel.SIGN_INS),
@@ -794,6 +804,15 @@ class PhoneApi(
                 val text = v.str.trim()
                 if (text.isEmpty()) continue
                 val before = tv.store[k]
+                if (k == ADDON_LINKS) {
+                    // pasted add-on links are added after the ones there (a paste used to take the place of them all)
+                    val new = LinkLists.find(text, true).filter { it !in LinkLists.linksOf(k, before) }
+                    if (new.isEmpty()) continue
+                    tv.store[k] = LinkLists.add(before, new, k)
+                    tv.linksChanged(k)
+                    saved += f.heading
+                    continue
+                }
                 tv.store[k] = text
                 tv.accountsData.keySaved(k, before, text)
                 saved += f.heading
@@ -803,23 +822,39 @@ class PhoneApi(
         return obj("saved" to saved)
     }
 
-    /** The lists of links the phone can change ([LinkLists]), each link by its host. */
+    /**
+     * The lists of links the phone can change ([LinkLists]), in the order they are asked: each link by its add-on's
+     * name where the TV has read it, and its host (never the whole link).
+     */
     private fun linkLists(): JsonObject = obj(
         "lists" to LinkLists.LISTS.map { s ->
-            obj("id" to s.id, "title" to s.title, "note" to s.note, "items" to LinkLists.links(tv.store[s.id]).map { obj("host" to LinkLists.host(it)) })
+            obj("id" to s.id, "title" to s.title, "note" to s.note, "items" to LinkLists.linksOf(s.id, tv.store[s.id]).map { obj("host" to LinkLists.host(it), "name" to tv.linkName(it)) })
         },
     )
 
-    /** Links pasted or read from a file on the phone are added ({id, add}); one is taken away ({id, remove: place}). */
+    /**
+     * Links pasted or read from a file on the phone are added ({id, add}); one is taken away ({id, remove: place}) or
+     * moved ({id, move: up, down or top, at: place}).
+     */
     private suspend fun linkChange(b: JsonObject): JsonObject {
         val s = LinkLists.spec(b["id"].str) ?: return obj("ok" to false, "error" to "Not a list of links")
         val remove = b["remove"].str.toIntOrNull()
+        val move = LinkLists.Move.of(b["move"].str)?.takeIf { it != LinkLists.Move.REMOVE }
+        val at = b["at"].str.toIntOrNull()
+        if (move != null) {
+            if (at == null) return obj("ok" to false, "error" to "Which link?")
+            onMain {
+                tv.store[s.id] = LinkLists.move(tv.store[s.id], s.id, at, move)
+                tv.linksChanged(s.id)
+            }
+            return obj("ok" to true, "added" to 0, "lists" to linkLists()["lists"])
+        }
         val new = if (remove == null) LinkLists.find(b["add"].str, s.manifests) else emptyList()
         if (remove == null && new.isEmpty()) return obj("ok" to false, "error" to "No links in that: a link starts with https://")
         val before = onMain { tv.store[s.id] }
-        val added = new.count { it !in LinkLists.links(before) }
+        val added = new.count { it !in LinkLists.linksOf(s.id, before) }
         onMain {
-            tv.store[s.id] = if (remove != null) LinkLists.remove(tv.store[s.id], remove) else LinkLists.add(tv.store[s.id], new)
+            tv.store[s.id] = if (remove != null) LinkLists.remove(tv.store[s.id], remove, s.id) else LinkLists.add(tv.store[s.id], new, s.id)
             tv.linksChanged(s.id)
         }
         return obj("ok" to true, "added" to added, "lists" to linkLists()["lists"])
@@ -934,6 +969,7 @@ class PhoneApi(
 
     companion object {
         private val SERVERS = setOf("jellyfin", "emby")
+        private const val ADDON_LINKS = com.prismtv.core.sources.AddonLinks.TYPED
         private const val ROWS_KEPT_MS = 2 * 60_000L
 
         /** The phone remote's buttons ([PhoneTv.key]). */

@@ -115,6 +115,13 @@ class SettingsModel(
     var onSections by mutableStateOf(true)
         private set
 
+    /**
+     * Reset to Defaults, the list's last row, has the focus (the Kodi add-on's 0.99.125, kept by Trung's notes of 27 Dec
+     * 2026: "Keep Reset to Defaults"). The list goes round through it: Up on the first section lands here.
+     */
+    var onReset by mutableStateOf(false)
+        private set
+
     private val rowAt = mutableStateMapOf<Int, Int>()
     val stack = mutableStateListOf<Page>(Page.Main)
 
@@ -215,9 +222,24 @@ class SettingsModel(
     private fun main(k: Nav) {
         if (onSections) {
             when (k) {
-                Nav.UP -> tab = (tab - 1 + tabs.size) % tabs.size
-                Nav.DOWN -> tab = (tab + 1) % tabs.size
-                Nav.OK, Nav.RIGHT -> if (entries().isNotEmpty()) onSections = false
+                Nav.UP -> when {
+                    onReset -> {
+                        onReset = false
+                        tab = tabs.size - 1
+                    }
+                    tab == 0 -> onReset = true
+                    else -> tab -= 1
+                }
+                Nav.DOWN -> when {
+                    onReset -> {
+                        onReset = false
+                        tab = 0
+                    }
+                    tab == tabs.size - 1 -> onReset = true
+                    else -> tab += 1
+                }
+                Nav.OK -> if (onReset) action(RESET) else if (entries().isNotEmpty()) onSections = false
+                Nav.RIGHT -> if (!onReset && entries().isNotEmpty()) onSections = false
                 Nav.BACK -> close()
                 else -> Unit
             }
@@ -280,6 +302,11 @@ class SettingsModel(
         val kind = StepsKind.forAction(name)
         if (kind != null) {
             openSteps(kind)
+            return
+        }
+        // a menu row that opens a menu of switches (Sources › Music sources…, Photo sources…)
+        if (name.startsWith(AndroidCatalogue.OPEN_SWITCHES)) {
+            push(Page.Switches(name.removePrefix(AndroidCatalogue.OPEN_SWITCHES)))
             return
         }
         if (!runAction(name)) show("This part of Prism TV comes in a later step.")
@@ -365,7 +392,12 @@ class SettingsModel(
         }
     }
 
-    fun itemsOf(p: Page.Sub): List<SubMenuItem> = AndroidCatalogue.subMenus[p.menu]?.items.orEmpty()
+    /** A menu's rows that show now (the Sources menu's, each while its page is on). */
+    fun itemsOf(p: Page.Sub): List<SubMenuItem> {
+        val read = store.reader()
+        return AndroidCatalogue.subMenus[p.menu]?.items.orEmpty()
+            .filter { (it as? SubMenuItem.Action)?.visible?.holds { id -> caps(id) ?: read(id) } ?: true }
+    }
 
     private fun sub(k: Nav, p: Page.Sub) {
         val list = itemsOf(p)
@@ -398,6 +430,7 @@ class SettingsModel(
             if (i >= 0) {
                 tab = i
                 rowAt[i] = 0
+                onReset = false
                 onSections = entries().isEmpty()
             } else if (tabName.equals(ROOT, ignoreCase = true)) {
                 onSections = true
@@ -413,5 +446,8 @@ class SettingsModel(
     companion object {
         /** [openAt]'s name for the list of sections. */
         const val ROOT = "root"
+
+        /** The action Reset to Defaults runs: it asks first ([runAction]'s owner shows the question). */
+        const val RESET = "reset_defaults"
     }
 }

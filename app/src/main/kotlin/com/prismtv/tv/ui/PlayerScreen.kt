@@ -138,19 +138,33 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
     } else {
         Modifier.fillMaxSize().background(Color.Black)
     }
+    // the end screen (the add-on's 0.99.128 to 0.99.132): the video goes on in the bottom right corner, the screen's
+    // picture drawn under it. The same video view moves (no new surface); nothing slides, the screen fades in (Kodi's
+    // too: its videowindow can't be moved by an animation)
+    val end = model.endScreen
+    var lastEnd by remember { mutableStateOf(end) }
+    if (end != null) lastEnd = end
     Box(bars) {
+        AnimatedVisibility(end != null, enter = fadeIn(tween(320)), exit = fadeOut(tween(200))) {
+            lastEnd?.let { EndBackdrop(it) }
+        }
+        val videoAt = if (end != null) {
+            Modifier.offset(x = END_CORNER_X.dp, y = END_CORNER_Y.dp).size(END_CORNER_W.dp, END_CORNER_H.dp)
+        } else {
+            Modifier.fillMaxSize()
+        }
         if (model.sample) {
             // debug builds' made-up player: the test picture where the video would be
-            env.backdrops.lastOrNull()?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            env.backdrops.lastOrNull()?.let { Image(it, null, videoAt, contentScale = ContentScale.Crop) }
         } else {
-            env.video(Modifier.fillMaxSize())
+            env.video(videoAt)
         }
         // the panels' glass over the video: small copies of the picture while the controls or a panel are up
         val videoGlass = rememberVideoGlass()
         val panelOpen = model.menu != null || model.info != null || model.sourcePanel != null || model.episodesBar?.open == true
         VideoGlassSource(videoGlass, active = shown || panelOpen, sample = if (model.sample) env.backdrops.lastOrNull() else null, item = item)
         val loading = model.status.isNotEmpty()
-        if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
+        if (model.buffering && !loading && end == null) Spinner(Modifier.align(Alignment.Center))
         // paused: the picture dimmed, the title, its synopsis and when it ends (gen_player.seek_bar), under the controls.
         // It fades in with the controls, as one (Trung, 24 Dec 2026, on the AM9 Pro: "at pause the blur glass shows up
         // first then the darkening then the pause info overlay"; the skin's 0.7 s wait before it is dropped), and the
@@ -216,15 +230,8 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
                 }
             }
         }
-        // the next-episode card slides in from the right (the add-on's prismtv-upnext.xml)
-        var lastCard by remember { mutableStateOf(model.upNext) }
-        model.upNext?.let { lastCard = it }
-        AnimatedVisibility(
-            model.upNext != null,
-            enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
-            exit = slideOutHorizontally(tween(240)) { it } + fadeOut(tween(240)),
-        ) {
-            lastCard?.let { UpNextPanel(it, model) }
+        AnimatedVisibility(end != null, enter = fadeIn(tween(320)), exit = fadeOut(tween(200))) {
+            lastEnd?.let { EndScreenView(it) }
         }
         // the skin's loading page while the sources are found and the chosen one starts; it fades as the video shows
         AnimatedVisibility(loading, enter = fadeIn(tween(300)), exit = fadeOut(tween(400))) {
@@ -583,48 +590,6 @@ private fun StreamInfo(lines: List<Pair<String, String>>, foot: Dp, onGlass: Boo
                     PText(name, 13.sp, FontWeight.Medium, ink.copy(alpha = 0.65f), Modifier.width(130.dp))
                     PText(value, 13.sp, FontWeight.Medium, ink, maxLines = 2)
                 }
-            }
-        }
-    }
-}
-
-/**
- * The next-episode card (prismtv-upnext.xml, 1080p px / 2): a 270 x 200 glass panel at 650, 310 over the foot's
- * fall-off; the countdown, the episode's still, "S1 E2 · its name", Play Now and Keep Watching ("Not Now" once the
- * episode has ended under it, 0.99.122).
- */
-@Composable
-private fun UpNextPanel(card: com.prismtv.tv.player.UpNextCard, model: PlayerModel) {
-    var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(card) {
-        while (true) {
-            delay(250)
-            tick++
-        }
-    }
-    val line = remember(tick, card) { model.upNextLine }
-    val ink = glassText(GlassRole.BAR)
-    val still = rememberPicture(card.next.still.ifEmpty { card.next.title.landscape }, 480)
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.offset(y = 290.dp).fillMaxWidth().height(250.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
-        Column(
-            Modifier
-                .offset(x = 650.dp, y = 310.dp)
-                .size(270.dp, 200.dp)
-                .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
-                .padding(start = 15.dp, end = 15.dp, top = 11.dp),
-        ) {
-            PText(line, 13.sp, FontWeight.Medium, ink.copy(alpha = 0.8f), Modifier.height(17.dp))
-            Box(
-                Modifier.padding(top = 5.dp).size(240.dp, 98.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1A2233)),
-            ) {
-                if (still != null) Canvas(Modifier.fillMaxSize()) { drawCover(still, size) }
-            }
-            val ep = card.next
-            PText("S${ep.season} E${ep.episode}  ·  ${ep.episodeName}", 15.sp, FontWeight.SemiBold, ink, Modifier.padding(top = 4.dp).height(20.dp), maxLines = 1)
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                GlassButton("Play Now", null, card.at == 0, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
-                GlassButton(card.keep, null, card.at == 1, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
             }
         }
     }

@@ -176,11 +176,16 @@ object Rows {
             "recommended_movies", "popular_movies", "top_rated_movies", "coming_soon", "genres_movie").map { r(it) },
         "tv" to listOf("continue_episodes", "next_up", "recent_shows", "trending_tv", "new_shows", "watchlist_shows",
             "on_the_air", "recommended_shows", "popular_tv", "top_rated_tv", "coming_soon_tv", "genres_tv").map { r(it) },
-        "discover" to listOf(r("trending_movies", true), r("trending_tv", true), r("new_releases", true), r("new_shows", true),
-            r("providers_movie"), r("popular_movies", true), r("popular_tv", true), r("coming_soon"), r("coming_soon_tv")),
+        // (the add-on's 0.99.126, Trung of the Top 10 rows: "Yeah maybe normal rows by default for discover") normal
+        // rows; each can still be a Top 10 in Edit Home ([DISCOVER_TOP10]: the six that were, [HomeLayout.unTop10])
+        "discover" to listOf("trending_movies", "trending_tv", "new_releases", "new_shows",
+            "providers_movie", "popular_movies", "popular_tv", "coming_soon", "coming_soon_tv").map { r(it) },
         // (0.76.0) Jellyfin and Emby beside Plex; a server not signed in to gives empty rows, which are not shown
         "servers" to com.prismtv.core.servers.MediaServers.NAMES.keys.map { r(it) },
     )
+
+    /** Discover's rows that started as Top 10 posters until 27 Dec 2026. */
+    val DISCOVER_TOP10 = setOf("trending_movies", "trending_tv", "new_releases", "new_shows", "popular_movies", "popular_tv")
 
     /** The Spotlight's source per hub: its setting, and what "Same as Watch Now" means. */
     fun spotlightSetting(hub: String): String? = when (hub) {

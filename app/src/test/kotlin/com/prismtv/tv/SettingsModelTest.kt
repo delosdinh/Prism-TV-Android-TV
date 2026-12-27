@@ -45,9 +45,15 @@ class SettingsModelTest {
     @Test
     fun theListOfSectionsAndTheirPagesWrapAndBackGoesToTheListThenCloses() {
         assertTrue(model.onSections)                             // Settings opens on the list of sections
+        keys(Nav.UP)                                             // round through Reset to Defaults, the list's foot
+        assertTrue(model.onReset)
         keys(Nav.UP)
+        assertFalse(model.onReset)
         assertEquals(model.tabs.size - 1, model.tab)
         keys(Nav.DOWN)
+        assertTrue(model.onReset)
+        keys(Nav.DOWN)
+        assertFalse(model.onReset)
         assertEquals(0, model.tab)
         keys(Nav.LEFT, Nav.RIGHT)                                // no tabs: Right opens the section, as OK does
         assertFalse(model.onSections)
@@ -82,8 +88,9 @@ class SettingsModelTest {
     }
 
     @Test
-    fun theSevenTabsOfTheAddOn() {
-        assertEquals(listOf("Home", "Appearance", "Playback", "Sources", "Media", "Accounts", "System"), model.tabs.map { it.name })
+    fun theSixSectionsOfTheAddOn() {
+        // (the add-on's 0.99.131) Sources and Media are one section, "Sources and media"
+        assertEquals(listOf("Home", "Appearance", "Playback", "Sources and media", "Accounts", "System"), model.tabs.map { it.name })
     }
 
     @Test
