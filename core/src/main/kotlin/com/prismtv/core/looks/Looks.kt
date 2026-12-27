@@ -25,11 +25,14 @@ enum class SystemColour(val stored: String, val title: String, val note: String)
 
 /**
  * Settings › Appearance › Material design (stored in `control_style`): the glass of the bar, buttons, pills and
- * player controls, five steps from clear to opaque (0.99.93). Liquid steps bend what is behind at the rim; Frosted
- * steps are flat. Every step but Opaque shows the blurred picture of what is behind it.
+ * player controls, six steps from clear to opaque (the skin's 0.99.93; Thin Liquid Glass second since its 0.99.126,
+ * Trung's pick of 27 Dec 2026, "Match Kodi: three steps"). Liquid steps bend what is behind at the rim; Frosted
+ * steps are flat. Every step but Opaque shows the picture of what is behind it.
  */
 enum class MaterialDesign(val stored: String, val title: String, val note: String, val liquid: Boolean, val clearStep: Boolean) {
     CLEAR_LIQUID("glass_clear", "Clear Liquid Glass", "The clearest glass: the picture behind shows through almost untouched.", true, true),
+    /** The Kodi skin's 0.99.126 step: its tint halfway between Clear Liquid's and Liquid's, sharp inside. */
+    THIN_LIQUID("glass_veil", "Thin Liquid Glass", "A light veil, between Clear and Liquid. What is behind stays sharp, bent at the rim.", true, false),
     LIQUID("glass", "Liquid Glass", "Clear glass with more tint. On Home the bar softens the picture behind it.", true, false),
     CLEAR_FROSTED("classic_clear", "Clear Frosted Glass", "A light frost in the Material colour.", false, true),
     FROSTED("classic", "Frosted Glass", "A fuller frost: words stay easy to read over any picture.", false, false),

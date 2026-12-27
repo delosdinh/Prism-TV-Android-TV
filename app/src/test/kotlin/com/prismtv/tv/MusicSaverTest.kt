@@ -40,7 +40,8 @@ class MusicSaverTest {
     private var now = 1_000_000L
     private val platform = FakePlatform()
     private val store = SettingsStore(MemoryBackend())
-    private val graph = AppGraph(store, platform, minutesNow = { 12 * 60 }, clockMs = { now })
+    // pause: the music waits take no time here
+    private val graph = AppGraph(store, platform, minutesNow = { 12 * 60 }, clockMs = { now }, pause = {})
 
     @Test
     fun whileMusicPlaysTheScreenStaysOnAndTheMusicScreensaverOpensAfterTheBoxsTime() {

@@ -20,10 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.Title
 import com.prismtv.core.play.EndScreens
 import com.prismtv.design.components.GlassButton
+import com.prismtv.design.components.PlayerGlyphs
 import com.prismtv.design.components.PText
 import com.prismtv.tv.pictures.rememberPicture
 import com.prismtv.tv.player.EndArea
@@ -161,7 +158,7 @@ private fun Words(card: EndCard, now: Long) {
                 PText(plot, 13.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.9f), Modifier.padding(top = 8.dp).width(420.dp), maxLines = 3, lineHeight = 19.sp, shadow = true)
             }
             Spacer(Modifier.height(14.dp))
-            GlassButton(card.nextLabel(now), Icons.Rounded.SkipNext, card.area == EndArea.TOP, Modifier.widthIn(min = 85.dp), height = 30.dp, textSize = 13.5.sp)
+            GlassButton(card.nextLabel(now), PlayerGlyphs.Next, card.area == EndArea.TOP, Modifier.widthIn(min = 85.dp), height = 30.dp, textSize = 13.5.sp)
         } else if (chosen != null) {
             PText(chosen.meta, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.78f), Modifier.padding(top = 8.dp), shadow = true)
             // three lines' room always, so the buttons under it stay put as the row is browsed
@@ -170,8 +167,8 @@ private fun Words(card: EndCard, now: Long) {
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlassButton("Play", Icons.Rounded.PlayArrow, card.area == EndArea.TOP && card.topAt == 0, Modifier.widthIn(min = 85.dp), height = 30.dp, textSize = 13.5.sp)
-                GlassButton("More Info", Icons.Rounded.Info, card.area == EndArea.TOP && card.topAt == 1, Modifier.widthIn(min = 93.dp), height = 30.dp, textSize = 13.5.sp)
+                GlassButton("Play", PlayerGlyphs.Play, card.area == EndArea.TOP && card.topAt == 0, Modifier.widthIn(min = 85.dp), height = 30.dp, textSize = 13.5.sp)
+                GlassButton("More Info", PlayerGlyphs.Info, card.area == EndArea.TOP && card.topAt == 1, Modifier.widthIn(min = 93.dp), height = 30.dp, textSize = 13.5.sp)
             }
         } else {
             // no title like it, only scenes: the watched title's own details

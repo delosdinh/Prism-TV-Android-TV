@@ -150,7 +150,8 @@ private val WIDE_DOWN = 35.5.dp
 private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 // More rows (Settings › Home › Home layout; his friend's ask, 21 Dec 2026): while the rows have the focus the hub bar
-// steps away and the title's words move up into its place, smaller (the logo 260 x 54, three lines of synopsis), and
+// steps away (Hide the bar in the rows, on for More rows from the start; off, the words and the rows stand
+// MORE_UNDER_BAR lower, under the bar) and the title's words move up into its place, smaller (the logo 260 x 54, three lines of synopsis), and
 // the focused row stands under them with the rows after it below, so two rows of posters, or two and a half of wide
 // cards, show at once. Each row takes its name and its cards; the focused one also the room for the names under its
 // cards as the focused card grows (MORE_LIT_GAP), the others a narrow gap (MORE_ROW_GAP: they write no names).
@@ -162,14 +163,44 @@ private const val ROWS_ONLY_PICTURE = 300
 private val MORE_LIT_GAP = 36.dp
 private val MORE_ROW_GAP = 14.dp
 
-/** Where the title's words stand: Spotlight's (and More rows' above the rows), or More rows' while in the rows. */
+// Peek (Settings › Home › Home layout; Trung's list of 27 Dec 2026, its measures from a Kodi skin he showed, 1080p
+// halved): while the rows have the focus the bar stays, the logo's box stands 125 dp down (300 x 60), the facts 196 and
+// 215, two lines of synopsis 236 (270 wide), and the focused row's name 335 with the rows after it under it, so the
+// next row's name and the tops of its cards peek in at the foot. Above the rows it is Spotlight's page.
+private val PEEK_ROWS_TOP = 335.dp
+
+/** More rows with its bar kept (Hide the bar in the rows off): its words and rows stand this much lower, under the bar. */
+private val MORE_UNDER_BAR = 56.dp
+
+/** Rows only with its bar hidden: the rows rise this much into the bar's room. */
+private val ROWS_ONLY_UP = 50.dp
+
+/** How far the bar and the capsule slide up as they go (Hide the bar in the rows). */
+private val BAR_TUCK = 24.dp
+
+private val PLOT_W = 410.dp
+
+/** Where the title's words stand: Spotlight's (and every layout's above the rows), More rows' or Peek's in the rows. */
 private class HeroPlaces(
     val logoTop: Dp, val logoW: Dp, val logoH: Dp, val nameTop: Dp, val nameSize: TextUnit, val lineTop: Dp,
-    val factsTop: Dp, val plotTop: Dp,
-)
+    val factsTop: Dp, val plotTop: Dp, val plotW: Dp = PLOT_W, val plotLines: Int = 3,
+) {
+    fun down(by: Dp) = HeroPlaces(logoTop + by, logoW, logoH, nameTop + by, nameSize, lineTop + by, factsTop + by, plotTop + by, plotW, plotLines)
+}
 
 private val SPOT_PLACES = HeroPlaces(LOGO_TOP, 320.dp, 67.dp, NAME_TOP, 48.sp, LINE_TOP, FACTS_TOP, PLOT_TOP)
 private val MORE_PLACES = HeroPlaces(30.dp, 260.dp, 54.dp, 36.dp, 40.sp, 90.dp, 109.dp, 133.dp)
+private val PEEK_PLACES = HeroPlaces(125.dp, 300.dp, 60.dp, 138.dp, 44.sp, 196.dp, 215.dp, 236.dp, 270.dp, 2)
+
+/** Where the title's words stand on Home: Spotlight's, More rows' in the rows (the bar gone, or kept above), Peek's. */
+internal enum class HeroAt { SPOTLIGHT, MORE, MORE_UNDER_BAR, PEEK }
+
+private fun HeroAt.places(): HeroPlaces = when (this) {
+    HeroAt.SPOTLIGHT -> SPOT_PLACES
+    HeroAt.MORE -> MORE_PLACES
+    HeroAt.MORE_UNDER_BAR -> MORE_PLACES.down(MORE_UNDER_BAR)
+    HeroAt.PEEK -> PEEK_PLACES
+}
 
 /** How tall a row is in More rows: its name, its cards and the room under them ([lit]: the focused row's). */
 private fun moreRowHeight(shape: Shape, lit: Boolean): Dp = 33.dp + cardSize(shape).h + if (lit) MORE_LIT_GAP else MORE_ROW_GAP
@@ -235,9 +266,19 @@ fun HomeScreen(
     val bigRow = inRows && rowShape == Shape.BIG
     val wideRow = inRows && rowShape == Shape.LANDSCAPE
     val more = model.moreRows
-    // More rows in the rows: the bar steps away, the words go to the top (a row of big posters still sends them away),
-    // and a deeper shade lies over the lower part of the picture, under the rows
+    val peek = model.peek
+    // Hide the bar in the rows (Settings › Home, each layout its own; on for More rows from the start): the bar and the
+    // capsule slide away while the rows have the focus, and come back as the focus leaves them (Up from the first row,
+    // or Back)
+    val barGone = inRows && model.barHides
+    // More rows in the rows: the words go to the top (under the bar when it stays; a row of big posters still sends
+    // them away), and a deeper shade lies over the lower part of the picture, under the rows
     val compact = more && inRows
+    val heroAt = when {
+        compact -> if (barGone) HeroAt.MORE else HeroAt.MORE_UNDER_BAR
+        peek && inRows -> HeroAt.PEEK
+        else -> HeroAt.SPOTLIGHT
+    }
     val deep by animateFloatAsState(if (compact) 1f else 0f, tween(360, easing = Drop), label = "rowsShade")
     // the row guide: up as the focus moves from row to row (not for the moves before Home was drawn), gone 2 s after
     var guideUp by remember { mutableStateOf(false) }
@@ -265,7 +306,7 @@ fun HomeScreen(
                 val drop by animateDpAsState(
                     when {
                         !inRows -> SPOT_DROP
-                        more -> 0.dp
+                        more || peek -> 0.dp
                         wideRow -> WIDE_DOWN
                         else -> 0.dp
                     },
@@ -278,25 +319,27 @@ fun HomeScreen(
                 else if (title != null && words > 0.01f) {
                     Hero(
                         title, Modifier.alpha(words).offset { IntOffset(0, drop.roundToPx()) }, turning = model.turnWay != 0, plot = !model.hidePlot,
-                        plotFocused = model.plotFocused, onCut = if (!inRows) model::cut else null, compact = compact,
+                        plotFocused = model.plotFocused, onCut = if (!inRows) model::cut else null, at = heroAt,
                     )
                 } else if (title == null) {
                     model.trouble?.let { Trouble(it) }
                 }
                 if (!inRows && model.spotlight.isNotEmpty()) Spotlight(model)
                 when {
-                    rowsOnly -> RowsOnly(model, inRows)
-                    more -> MoreRows(model, inRows, bigRow)
+                    rowsOnly -> RowsOnly(model, inRows, rise = barGone)
+                    more -> MoreRows(model, inRows, bigRow, if (barGone) MORE_ROWS_TOP else MORE_ROWS_TOP + MORE_UNDER_BAR)
+                    peek -> MoreRows(model, inRows, bigRow, PEEK_ROWS_TOP)
                     else -> Rows(model, inRows, bigRow, wideRow)
                 }
                 RowGuide(model, shown = guideUp && inRows && model.rowGuide && active && !ccOpen)
                 // the skin fades the whole bar (tabs and capsule, group 9100) out in 200 ms while the Control Centre is
-                // open: its own line (time, date, Settings, profile) takes the capsule's place. More rows fades it the
-                // same way while the rows have the focus: the title's words take its place
-                val shown by animateFloatAsState(if (ccOpen || compact) 0f else 1f, tween(200), label = "barShown")
+                // open: its own line (time, date, Settings, profile) takes the capsule's place. Hide the bar in the rows
+                // fades it the same way while the rows have the focus, as it slides up a little
+                val shown by animateFloatAsState(if (ccOpen || barGone) 0f else 1f, tween(200), label = "barShown")
+                val tuck by animateDpAsState(if (barGone && !ccOpen) BAR_TUCK else 0.dp, tween(200, easing = Drop), label = "barTuck")
                 if (model.side) {
                     SideMenu(model, focused = !ccOpen && model.area == HomeArea.BAR, avatar = avatar, who = who, clock = env.clock)
-                } else if (shown > 0.01f) Box(Modifier.alpha(shown)) {
+                } else if (shown > 0.01f) Box(Modifier.graphicsLayer { alpha = shown; translationY = -tuck.toPx() }) {
                     HubBar(model, ccOpen)
                     RightCapsule(focused = !ccOpen && model.area == HomeArea.CAPSULE, clock = env.clock, party = party, avatar = avatar, weather = weather, fahrenheit = fahrenheit, alerts = alerts)
                 }
@@ -312,15 +355,15 @@ fun HomeScreen(
 @Composable
 internal fun Hero(
     t: Title, modifier: Modifier, turning: Boolean, plot: Boolean = true, plotFocused: Boolean = false, onCut: ((Boolean) -> Unit)? = null,
-    /** More rows in the rows: the words higher and smaller ([MORE_PLACES]); they fade in again at their new place. */
-    compact: Boolean = false,
+    /** Where the words stand: More rows' in the rows higher and smaller, Peek's with a shorter synopsis; they fade in again at a new place. */
+    at: HeroAt = HeroAt.SPOTLIGHT,
 ) {
-    val shown = remember(t.key, compact) { Animatable(0f) }
-    LaunchedEffect(t.key, compact) {
+    val shown = remember(t.key, at) { Animatable(0f) }
+    LaunchedEffect(t.key, at) {
         if (turning) delay(500)
         shown.animateTo(1f, tween(if (turning) 150 else 220))
     }
-    val at = if (compact) MORE_PLACES else SPOT_PLACES
+    val p = at.places()
     // the logo on its way: neither it nor the name yet (as Kodi's image), then it fades in; no logo: the name
     val fetched = rememberFetched(t.logo, 640)
     val logo = fetched.picture
@@ -328,13 +371,13 @@ internal fun Hero(
     LaunchedEffect(t.key, logo != null) { if (logo != null) logoIn.animateTo(1f, tween(150)) }
     Box(modifier.fillMaxSize().padding(start = HERO_X).alpha(shown.value)) {
         if (logo != null) {
-            Canvas(Modifier.offset(y = at.logoTop).size(at.logoW, at.logoH).alpha(logoIn.value)) { drawLogo(logo, size) }
+            Canvas(Modifier.offset(y = p.logoTop).size(p.logoW, p.logoH).alpha(logoIn.value)) { drawLogo(logo, size) }
         } else if (fetched.done) {
-            PText(t.title, at.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = at.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
+            PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = p.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
         }
         val line = t.subtitle.ifEmpty { if (t.kind == Kind.EPISODE) t.showTitle else "" }
-        if (line.isNotEmpty()) PText(line, 15.5.sp, FontWeight.Medium, Color.White, Modifier.offset(y = at.lineTop), shadow = true)
-        Row(Modifier.offset(y = at.factsTop).height(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (line.isNotEmpty()) PText(line, 15.5.sp, FontWeight.Medium, Color.White, Modifier.offset(y = p.lineTop), shadow = true)
+        Row(Modifier.offset(y = p.factsTop).height(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xE6DCE3EE), shadow = true)
             t.state?.let { Pill(it.label, Color(it.colour), Color.White) }
             // its tag, or when it is still to come the days left or its day (Titles.shownTag)
@@ -346,7 +389,7 @@ internal fun Hero(
         }
         if (plot && t.plot.isNotEmpty()) {
             if (onCut == null) {
-                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = at.plotTop).width(PLOT_W), maxLines = 3, lineHeight = 16.sp, shadow = true)
+                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = p.plotTop).width(p.plotW), maxLines = p.plotLines, lineHeight = 16.sp, shadow = true)
             } else MorePlot(
                 t.plot, PLOT_TOP, PLOT_W, 3, 11.5.sp, 16.sp, Color(0xCCE1E7F0), plotFocused, onCut,
                 plate = DpRect(-8, -5, 16, 57),
@@ -356,8 +399,6 @@ internal fun Hero(
         }
     }
 }
-
-private val PLOT_W = 410.dp
 
 /** A state or tag in its colour (the skin's pill_tag, 30 px high, capitals). */
 @Composable
@@ -423,16 +464,17 @@ private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean, wideRow: Bo
  * (360 ms, easing out). A row of big posters rises as in Spotlight and the words step aside. While the bar or the
  * Spotlight has the focus the first row peeks in at the foot, as in Spotlight. Only the focused row writes the names
  * under its cards (the rows under it are a look ahead, and the last one's names would be cut by the screen's foot).
+ * Peek stacks its rows the same way from [PEEK_ROWS_TOP], under its words, so the next row peeks in at the foot.
  */
 @Composable
-private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean) {
+private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean, stackTop: Dp) {
     val rows = model.rows
     if (rows.isEmpty()) return
     val at = if (inRows) model.rowAt.coerceIn(0, rows.size - 1) else 0
     val top = when {
         !inRows -> ROWS_TOP + PEEK
         bigRow -> ROWS_TOP - BIG_UP
-        else -> MORE_ROWS_TOP
+        else -> stackTop
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val heights = rows.mapIndexed { i, row -> moreRowHeight(row.spec.shape, lit = inRows && i == at).value }
@@ -465,10 +507,10 @@ private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean) {
  * Rows only (Settings › Home › Home layout; Trung's yes, 23 Dec 2026): the hub bar stays at the top and the rows fill
  * the screen under it, the focused row first ([ROWS_ONLY_TOP]) and the rows after it below, as More rows stacks them;
  * no Spotlight, logo or synopsis. The focused row's heading line carries the focused card's name, year, length and
- * rating on its right.
+ * rating on its right. [rise]: the bar has gone (Hide the bar in the rows), the rows rise into its room.
  */
 @Composable
-private fun RowsOnly(model: HomeModel, inRows: Boolean) {
+private fun RowsOnly(model: HomeModel, inRows: Boolean, rise: Boolean) {
     val rows = model.rows
     if (rows.isEmpty()) return
     val at = model.rowAt.coerceIn(0, rows.size - 1)
@@ -482,7 +524,7 @@ private fun RowsOnly(model: HomeModel, inRows: Boolean) {
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val heights = rows.mapIndexed { i, row -> moreRowHeight(row.spec.shape, lit = inRows && i == at).value }
-        val places = RowStack.places(heights, at, ROWS_ONLY_TOP.value, maxHeight.value)
+        val places = RowStack.places(heights, at, (if (rise) ROWS_ONLY_TOP - ROWS_ONLY_UP else ROWS_ONLY_TOP).value, maxHeight.value)
         for ((r, y) in places) key(model.shownHub, r) {
             val row = rows[r]
             val lit = inRows && r == model.rowAt

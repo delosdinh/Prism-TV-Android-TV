@@ -334,6 +334,39 @@ class SyncTest {
     }
 
     @Test
+    fun aShowWatchedAgainMovesOnFromTheEpisodeMarked() = runBlocking {
+        // (Trung's list of 27 Dec 2026) Breaking Bad watched to the end in November, watched again in December: S1 E1
+        // stopped at 40 % sits in Continue Watching though it was finished, and Next Episodes has nothing
+        val now = java.time.Instant.parse("2026-12-09T12:00:00Z").toEpochMilli()
+        kept[Sync.MAIN] = "trakt"
+        val sync = Sync(keep) { it == "trakt" }
+        val history = Watched().apply {
+            for ((s, e) in listOf(1 to 1, 1 to 2, 2 to 1, 2 to 2)) addEpisode(mapOf("tmdb" to 1396), s, e, "2026-11-0${s + e}T00:00:00Z")
+        }
+        val trakt = Fake("trakt", listOf(pos(null, 40.0, "2026-12-08T00:00:00Z", "trakt", show = mapOf("tmdb" to 1396), season = 1, episode = 1)), history)
+        val data = WatchData(sync, mapOf("trakt" to trakt), MemoryCache(), clock = { now }, background = { it() })
+        val again = Rewatches(keep) { now }
+        val rows = WatchRows(data, Browse(Tmdb(tmdbWeb, { TmdbKey(apiKey = "k") }, MemoryCache())), today = { LocalDate.parse("2026-12-09") }, rewatches = { again.snapshot() })
+        assertEquals(listOf("Pilot"), rows.continueEpisodes().map { it.title })
+        assertEquals(emptyList<String>(), rows.nextUp().map { it.subtitle })
+
+        // Mark episode as watched: only S1 E1, at once (its older date no longer hides that it was finished after the
+        // stop), and the show moves on to S1 E2 in Next Episodes and on its page
+        val ref = MediaRef.ep(mapOf("tmdb" to 1396), 1, 1)!!
+        assertTrue(data.keptHas(ref))
+        again.begin(ref.showKey()!!)
+        data.marked(listOf(ref), true)
+        assertEquals(emptyList<String>(), rows.continueEpisodes().map { it.title })
+        assertEquals(listOf("S1 E2 · Cat's in the Bag"), rows.nextUp().map { it.subtitle })
+        assertEquals(PlayTarget(1, 2), rows.showTarget(1396))
+        // without the note, the same history is a finished show, as before
+        val plain = WatchRows(data, Browse(Tmdb(tmdbWeb, { TmdbKey(apiKey = "k") }, MemoryCache())), today = { LocalDate.parse("2026-12-09") })
+        assertEquals(emptyList<String>(), plain.nextUp().map { it.subtitle })
+        // a year on, the note is forgotten
+        assertEquals(emptyMap<String, String>(), Rewatches(keep) { now + Rewatches.KEEP_MS + 120_000 }.snapshot())
+    }
+
+    @Test
     fun theBoxsOwnPlacesCountWithNoAccount() = runBlocking {
         val sync = Sync(keep) { false }
         val data = WatchData(sync, emptyMap(), MemoryCache(), local = { listOf(pos(mapOf("tmdb" to 603), 25.0, "2026-11-06T00:00:00Z", "box")) }, background = { it() })

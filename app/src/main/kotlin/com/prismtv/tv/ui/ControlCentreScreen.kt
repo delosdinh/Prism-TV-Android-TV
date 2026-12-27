@@ -16,14 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.layout.ContentScale
 import com.prismtv.core.music.MusicWords
@@ -88,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.design.components.PIcon
+import com.prismtv.design.components.PlayerGlyphs
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.components.glassText
@@ -537,22 +531,25 @@ private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: 
                 (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
             PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
             Row(Modifier.offset(NP_TEXT, 83.dp).height(24.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                CardButton(if (music.film) Icons.Rounded.Replay10 else Icons.Rounded.SkipPrevious, model.focus == CcItem.NP_PREV, ink)
-                CardButton(if (music.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, model.focus == CcItem.NP_PLAY, ink)
-                CardButton(Icons.Rounded.Stop, model.focus == CcItem.NP_STOP, ink)
-                CardButton(if (music.film) Icons.Rounded.Forward10 else Icons.Rounded.SkipNext, model.focus == CcItem.NP_NEXT, ink)
+                CardButton(if (music.film) PlayerGlyphs.Back10 else PlayerGlyphs.Previous, model.focus == CcItem.NP_PREV, ink, if (music.film) 16.dp else 13.dp)
+                CardButton(if (music.playing) PlayerGlyphs.Pause else PlayerGlyphs.Play, model.focus == CcItem.NP_PLAY, ink)
+                CardButton(PlayerGlyphs.Stop, model.focus == CcItem.NP_STOP, ink)
+                CardButton(if (music.film) PlayerGlyphs.Forward10 else PlayerGlyphs.Next, model.focus == CcItem.NP_NEXT, ink, if (music.film) 16.dp else 13.dp)
             }
         }
     }
 }
 
-/** A button of Now Playing's card: 24 dp, its symbol 10 dp (the skin's 48 px picture, a 40-of-96 symbol). */
+/**
+ * A button of Now Playing's card: 24 dp, the skin's own symbol (npx_*: a 48 px button, the symbol 52 of its 96, 64 for
+ * the skip ones), so 13 dp, 16 dp for 10 seconds back and ahead.
+ */
 @Composable
-private fun CardButton(icon: ImageVector, focused: Boolean, ink: Color) {
+private fun CardButton(icon: ImageVector, focused: Boolean, ink: Color, glyph: Dp = 13.dp) {
     val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "npButton")
     Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
         if (lit > 0.01f) Box(Modifier.matchParentSize().alpha(lit).clip(CircleShape).background(NP_DISC))
-        PIcon(icon, if (focused) NP_INK else ink, 12.dp)
+        PIcon(icon, if (focused) NP_INK else ink, glyph)
     }
 }
 

@@ -121,6 +121,9 @@ class WatchData(
      */
     fun keptWatched(): Watched = if (source == null) withJust(Watched()) else withJust(keptCopy().copyOf())
 
+    /** Whether [ref] is in the history as kept here (or was finished here in the last hour), without copying it. */
+    fun keptHas(ref: MediaRef): Boolean = (source != null && keptCopy().has(ref)) || justKeys().containsKey(ref.key())
+
     /** The account's watch history as kept here, with what was finished on this box in the last hour. */
     fun watched(): Watched {
         if (source == null) return withJust(Watched())
@@ -219,7 +222,10 @@ class WatchData(
     private fun withJust(state: Watched): Watched {
         for (row in just()) {
             val ref = justRef(row) ?: continue
-            if (state.has(ref)) continue
+            // watched again here: the later date stands (a title watched before kept its old date, so a place stopped
+            // since was not seen as finished, and the title stayed in Continue Watching until the account was asked)
+            val was = state.whenOf(ref)
+            if (was != null && was >= row("when").str) continue
             if (ref.film) state.addMovie(ref.ids, row("when").str) else state.addEpisode(ref.showIds, ref.season, ref.episode, row("when").str)
         }
         return state

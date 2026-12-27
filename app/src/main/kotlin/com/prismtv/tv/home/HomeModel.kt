@@ -113,6 +113,17 @@ class HomeModel(
     var rowsDark by mutableStateOf(false)
         private set
 
+    /**
+     * Settings › Home › Home layout: Peek (Spotlight's page above the rows; in the rows the title's words at the top
+     * left, the focused row under them and the next one peeking in at the foot).
+     */
+    var peek by mutableStateOf(false)
+        private set
+
+    /** Settings › Home › Hide the bar in the rows, as the layout in use keeps it: the bar slides away in the rows. */
+    var barHides by mutableStateOf(false)
+        private set
+
     /** Settings › Home › Row guide: the hub's rows listed at the right edge while the focus moves up and down them. */
     var rowGuide by mutableStateOf(false)
         private set
@@ -128,6 +139,8 @@ class HomeModel(
         navStyle = store["nav_style"].ifEmpty { "text" }
         moreRows = store[AndroidCatalogue.HOME_LAYOUT] == AndroidCatalogue.HOME_MORE_ROWS
         rowsOnly = store[AndroidCatalogue.HOME_LAYOUT] == AndroidCatalogue.HOME_ROWS_ONLY
+        peek = store[AndroidCatalogue.HOME_LAYOUT] == AndroidCatalogue.HOME_PEEK
+        barHides = store.bool(AndroidCatalogue.barHideId(store[AndroidCatalogue.HOME_LAYOUT]))
         rowsDark = store[AndroidCatalogue.ROWS_BACKGROUND] == AndroidCatalogue.ROWS_BG_DARK
         rowGuide = store.bool(AndroidCatalogue.ROW_GUIDE)
     }

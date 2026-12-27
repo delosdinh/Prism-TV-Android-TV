@@ -19,10 +19,11 @@ enum class Side(val stored: String, val title: String) {
 enum class DesignChoice(val id: String, val title: String, val launcher: String, val skin: String, val default: Side) {
     LIQUID_TINT(
         "ds_liquid_tint", "Liquid Glass tint",
-        "A light veil of the colour (the bar 16 to 22 %). Clear Liquid keeps 60 % of it, so the two steps always differ.",
-        "The skin's smoky tint (the bar 27 to 41 %), Liquid 1.5 times Clear Liquid. With Clear Glass both have none.",
-        // Claude, on his rule: tvOS glass has no smoky colour, and the two Liquid steps stay different
-        Side.LAUNCHER,
+        "A light veil of the colour (the bar 16 to 22 %). Clear Liquid keeps 60 % of it, so the steps always differ.",
+        "The skin's tint: halfway between its older smoky tint and the launcher's veil. Thin Liquid halfway between Clear and Liquid.",
+        // Trung's pick of 27 Dec 2026 on a card, "Match Kodi: three steps" (and "Yeah match I think"): the skin's
+        // halfway tint (its 0.99.126, LIQUID_SET 'half'). Was A, Claude on his rule of 9 Dec.
+        Side.SKIN,
     ),
     /**
      * Inside the fuller Liquid step (Liquid Glass). Clear Liquid Glass is always sharp: Claude's "one better" on his
@@ -97,29 +98,8 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
     }
 }
 
-/**
- * The Kodi skin's halfway Liquid Glass (its 0.99.126, LIQUID_SET 'half'), drawn only for samples to show Trung before
- * anything changes (27 Dec 2026: Android keeps its own rim; the steps and the colour wait for his yes). A hidden
- * setting ([ID]) that no row shows: off, the app's own Liquid Glass.
- */
-enum class LiquidHalf(val stored: String) {
-    /** The app's own Liquid Glass. */
-    OFF(""),
-
-    /** Each Liquid step's tint halfway between the skin's and the launcher's (Clear Liquid and Liquid Glass). */
-    HALF("half"),
-
-    /** Thin Liquid Glass: halfway between Clear Liquid's halfway tint and Liquid's, sharp inside. */
-    THIN("thin");
-
-    companion object {
-        const val ID = "ds_liquid_half"
-        fun of(stored: String): LiquidHalf = entries.firstOrNull { it.stored == stored && it != OFF } ?: OFF
-    }
-}
-
 /** The side each [DesignChoice] takes now. */
-data class DesignChoices(val sides: Map<DesignChoice, Side> = emptyMap(), val liquidHalf: LiquidHalf = LiquidHalf.OFF) {
+data class DesignChoices(val sides: Map<DesignChoice, Side> = emptyMap()) {
     fun side(c: DesignChoice): Side = sides[c] ?: c.default
     fun launcher(c: DesignChoice): Boolean = side(c) == Side.LAUNCHER
 
@@ -131,7 +111,6 @@ data class DesignChoices(val sides: Map<DesignChoice, Side> = emptyMap(), val li
         /** From the stored settings ([value]: a setting's stored text; anything else is the choice's default). */
         fun of(value: (String) -> String): DesignChoices = DesignChoices(
             DesignChoice.entries.associateWith { c -> Side.entries.firstOrNull { it.stored == value(c.id) } ?: c.default },
-            LiquidHalf.of(value(LiquidHalf.ID)),
         )
     }
 }
@@ -165,6 +144,10 @@ object LauncherGlass {
     }
 
     fun fill(look: GlassLook, system: Appearance, step: MaterialDesign, role: GlassRole): Tint {
+        // the launcher has no Thin Liquid Glass: halfway between its two, as the skin's (GlassRecipes.VEIL_MIX)
+        if (step == MaterialDesign.THIN_LIQUID) {
+            return GlassRecipes.mix(fill(look, system, MaterialDesign.CLEAR_LIQUID, role), fill(look, system, MaterialDesign.LIQUID, role), GlassRecipes.VEIL_MIX)
+        }
         val pal = palette(look, system)
         val clear = look == GlassLook.CLEAR
         fun keep(glass: Float, tint: Float) = (if (step.clearStep) glass else 1f) * (if (clear) tint else 1f)
