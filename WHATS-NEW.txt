@@ -1,5 +1,12 @@
 # What's new in the next stable version, as Software update shows it on the TV: one short plain line per change,
 # for friends, not for developers. Lines starting with # are left out. Rewrite it for each version (docs/releasing.md).
-A film you started on another device now opens at your place straight away, instead of starting over and jumping
-Less memory used after you stop a film, so the box stays smooth
-Small fixes that keep the app lighter while it runs
+A new Home layout, Peek, and each layout can hide the bar while you’re in the rows
+When a film or episode ends, it plays on in the corner beside the next episode or titles like it
+Liquid Glass comes in three steps now, with a new Thin Liquid Glass
+The player’s buttons use the same symbols as the Kodi skin
+A source that doesn’t start now says so after a while, instead of waiting on "Starting…" with no word
+Stream info names the video’s format, such as HEVC, AV1 or Dolby Vision 8.1
+Add-on, Live TV and music links can be put in order or removed, on the TV and on your phone
+Episodes stopped in the credits count as watched, and the hold menu can mark one episode as watched
+Songs played through YouTube show on the remote’s play and pause and in Now Playing
+On Xiaomi boxes tunnelled playback is switched off once; turn it on again in Settings if you want it
