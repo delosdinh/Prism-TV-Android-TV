@@ -23,9 +23,12 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaController
@@ -71,6 +74,19 @@ object MusicPlayback {
 
     fun player(context: Context): ExoPlayer = exo ?: make(context.applicationContext).also { exo = it }
 
+    /** Bytes the song's server has sent since [ExoMusic.play] last set it to 0 ([MusicEngine.bytesIn]). */
+    val bytesIn = java.util.concurrent.atomic.AtomicLong()
+
+    /** Counts what comes in over the network, on the player's loading thread. */
+    private val counting = object : TransferListener {
+        override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+        override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+        override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+            if (isNetwork) bytesIn.addAndGet(bytesTransferred.toLong())
+        }
+    }
+
     /**
      * A song plays in YouTube's player for the music (or none, null): the session shows it, its title, picture, place
      * and Play/Pause, in place of this player's (which plays nothing then). Main thread.
@@ -92,6 +108,7 @@ object MusicPlayback {
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(30_000)
             .setAllowCrossProtocolRedirects(true)
+            .setTransferListener(counting)
         val sources = DefaultDataSource.Factory(c, ResolvingDataSource.Factory(web) { spec ->
             val h = headers
             if (h.isNotEmpty()) spec.withAdditionalHeaders(h) else spec
@@ -290,7 +307,7 @@ class ExoMusic(private val context: Context) : MusicEngine {
                 tries = tries.drop(1)
                 return load(again)
             }
-            listener?.invoke(MusicEvent.Failed(plain(error), again = passing(error)))
+            listener?.invoke(MusicEvent.Failed(plain(error), again = passing(error), detail = logDetail(error)))
         }
     }
 
@@ -315,6 +332,7 @@ class ExoMusic(private val context: Context) : MusicEngine {
             .apply { if (art.startsWith("http")) setArtworkUri(Uri.parse(art)) }
             .build()
         told = false
+        MusicPlayback.bytesIn.set(0L)
         // a kind the source named is taken at its word; a link that named none is opened as a file first
         tries = if (s.kind.isEmpty()) listOf(MusicStream.HLS, MusicStream.DASH) else emptyList()
         load(s.kind)
@@ -350,6 +368,7 @@ class ExoMusic(private val context: Context) : MusicEngine {
     override val positionMs: Long get() = p.currentPosition
     override val durationMs: Long get() = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
     override val playing: Boolean get() = p.isPlaying
+    override val bytesIn: Long get() = MusicPlayback.bytesIn.get()
 
     /** The codec as the music words name it (eac3_joc is Dolby Atmos, flac and alac lossless). */
     override val codec: String get() = when (val mime = p.audioFormat?.sampleMimeType.orEmpty()) {
@@ -379,6 +398,12 @@ class ExoMusic(private val context: Context) : MusicEngine {
     private fun passing(e: PlaybackException): Boolean = e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
         e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
         ((e.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode ?: 0) in 500..599
+
+    /** For the box's log: the player's name for the error, and the server's answer when it gave one (never the link). */
+    private fun logDetail(e: PlaybackException): String {
+        val code = (e.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+        return e.errorCodeName + (code?.let { ", answer $it" } ?: "")
+    }
 
     private fun plain(e: PlaybackException): String = when (e.errorCode) {
         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "no connection to its server"

@@ -55,6 +55,8 @@ class MusicPages(
      */
     private val youtube: (String, String, (com.prismtv.tv.trailer.YoutubeEnd) -> Unit) -> Boolean = { _, _, _ -> false },
     private val closeYoutube: () -> Unit = {},
+    /** A line for the box's log (never a link, a key or a name): which source each song tried and how it went. */
+    log: (String) -> Unit = {},
 ) {
     private suspend fun <T> io(job: () -> T): T = withContext(Dispatchers.IO) { job() }
 
@@ -70,7 +72,8 @@ class MusicPages(
         stream = { t -> io { hub.stream(t) } },
         moreLike = { t -> io { hub.moreLike(t) } },
         yours = { io { library.load().let { d -> d.songs + d.playlists.flatMap { it.tracks } } } },
-        played = { t -> runCatching { library.played(t) } },
+        // (the library is a file: written off the main thread, now that a song is noted when the player says it started)
+        played = { t -> background { io { runCatching { library.played(t) } } } },
         autoplay = ::autoplayOn,
         say = say,
         background = background,
@@ -87,6 +90,7 @@ class MusicPages(
         lastResort = ::onYoutube,
         leaveYoutube = { closeYoutube() },
         later = { ms, job -> background { pause(ms); job() } },
+        log = log,
     )
 
     /**
