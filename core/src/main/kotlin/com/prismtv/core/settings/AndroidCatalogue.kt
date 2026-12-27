@@ -5,11 +5,16 @@ import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.LEAN_SIZE
 import com.prismtv.core.looks.LEAN_SIZE_DEFAULT
 import com.prismtv.core.looks.OwnFonts
+import com.prismtv.core.looks.SystemColour
+import com.prismtv.core.looks.MenuColour
+import com.prismtv.core.looks.MaterialDesign
+import com.prismtv.core.looks.MaterialColour
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
 import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.BoxCaps
+import com.prismtv.core.play.CapsCheck
 import com.prismtv.core.play.DvMode
 import com.prismtv.core.play.EngineMode
 import com.prismtv.core.play.DiskCache
@@ -42,21 +47,29 @@ object AndroidCatalogue {
         "kodi:ActivateWindow(addonbrowser)",
         "kodi:ActivateWindow(Weather)",
         "sound_set",                    // other sound sets are Kodi add-ons: the app has Prism TV's own (or none)
+        "kodi_playback",                // Kodi's own sound and picture settings: here they are Playback's Sound, Picture, Network and buffer
+        "games_folders",                // Kodi's game sources
+    )
+
+    /** Stored settings that only mean something inside Kodi. */
+    private val KODI_ONLY_SETTINGS = setOf(
+        "saver",                        // Aerial or Black: the screensaver is Prism TV Launcher's (it has both)
     )
 
     /** Groups left out on Android. */
     private val LEFT_OUT_GROUPS = setOf(
         "YouTube",                      // no YouTube hub in the app (Trung, 9 Dec 2026)
+        "Games",                        // the Games page reads Kodi's game folders and emulators
     )
 
     /**
      * Hubs left out on Android: YouTube (Trung, 9 Dec 2026: "i don't think youtube is necessary") and Add-ons (rows
      * from other Kodi add-ons; Kodi only). Kodi's own music library and picture folders are Kodi's too.
      */
-    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot", "photos_kodi")
+    private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot", "photos_kodi", "hub_games", "more_games")
 
     /**
-     * Settings left out for now: none. (The compact keyboard came 20 Dec 2026: ui/CompactKeyboard. Google's
+     * Settings left out for now: none. (More Like This at the end came 27 Dec 2026 with the end screens. The compact keyboard came 20 Dec 2026: ui/CompactKeyboard. Google's
      * suggestions 17 Dec 2026: the side keyboard's chips, [com.prismtv.core.keyboard.Suggest]. YouTube suggestions came
      * back 15 Dec 2026: the app asks YouTube Music itself, [com.prismtv.core.music.YouTubeUpNext].)
      */
@@ -77,6 +90,14 @@ object AndroidCatalogue {
         "rating_tmdb" to "true",
         "rating_trakt" to "true",
     )
+
+    /**
+     * Material design's steps as the app has them: the Kodi add-on's Thin Liquid Glass (0.99.126, "glass_veil") waits for
+     * Trung's yes to samples beside the app's glass (his word of 27 Dec 2026: Android keeps its own rim; confirm the rest
+     * before changing the glass).
+     */
+    private fun ownSteps(row: Row.Stored): Row.Stored =
+        if (row is Row.Pick && row.id == MaterialDesign.ID) row.copy(choices = row.choices.filter { c -> MaterialDesign.entries.any { it.stored == c.value } }) else row
 
     /** [row] with its default as Trung set it, where he changed it. */
     private fun hisDefault(row: Row.Stored): Row.Stored {
@@ -118,14 +139,6 @@ object AndroidCatalogue {
      * YouTube app; there is no Kodi YouTube add-on to sign in to.
      */
     private val ANDROID_ROWS: Map<String, Row.Stored> = listOf<Row.Stored>(
-        // all Dolby Vision, or only what has no HDR10 underneath (24 Dec 2026: a TV without Dolby Vision still plays
-        // the rest in HDR10)
-        Row.Pick(
-            SourceFilters.HIDE_DV, "Hide Dolby Vision sources",
-            "For a TV that can’t show Dolby Vision. Without HDR10: only the sources with no HDR10 picture underneath (most often profile 5, from streaming services), whose colours such a TV may show wrong; Dolby Vision with HDR10 still plays, in HDR10. All: every Dolby Vision source.",
-            "false", listOf(Choice("false", "Off"), Choice(SourceFilters.DV_ALONE, "Without HDR10"), Choice("true", "All")),
-            null, true,
-        ),
         // your own font set comes from the phone app (Kodi's came in a font add-on); the box's own font, not Arial
         Row.Pick(
             OwnFonts.ID, "Font",
@@ -220,13 +233,13 @@ object AndroidCatalogue {
             row.action in ANDROID_HELP -> row.copy(help = ANDROID_HELP.getValue(row.action))
             else -> row
         }
-        is Row.Stored -> if (row.id in LATER_SETTINGS) null else ANDROID_ROWS[row.id] ?: hisDefault(row)
-        // Kodi's picture folders are Kodi's own
-        is Row.SwitchMenu -> if (row.menu == "photo_sources") row.copy(help = PHOTO_SOURCES_HELP) else row
+        is Row.Stored -> if (row.id in LATER_SETTINGS || row.id in KODI_ONLY_SETTINGS) null else ANDROID_ROWS[row.id] ?: ownSteps(hisDefault(row))
+        is Row.SwitchMenu -> if (row.menu == SourceFilters.MENU) row.copy(help = FORMATS_HELP) else row
         // a backup is kept on the phone and chosen there: the box has nowhere handy for a file
         is Row.SubMenu -> when (row.menu) {
             "backup" -> row.copy(help = BACKUP_HELP)
             "help" -> row.copy(help = HELP_HELP)
+            SOURCES_MENU_ID -> row.copy(help = SOURCES_HELP)
             else -> row
         }
         else -> row
@@ -238,8 +251,32 @@ object AndroidCatalogue {
     private const val BACKUP_HELP =
         "Your settings, sign-ins, Home rows and the look in one file, kept on your phone through the phone app, and read back from it (a backup from the Kodi add-on gives its settings and Home rows)."
 
-    private const val PHOTO_SOURCES_HELP =
-        "Where the Photos page’s pictures come from: Plex, Jellyfin and Emby. Switch Photos on in Home › Hubs and pages."
+    private const val FORMATS_HELP =
+        "Leaves out sources in a format the TV or box can’t show: Dolby Vision, or only profile 5 (no HDR10 picture underneath), HDR10+, HDR, AV1, VVC. Check this TV and box suggests the ones that fit (Settings › Playback); it never switches them on by itself."
+
+    /** Settings › Sources and media › Sources (the Kodi add-on's 0.99.131 menu, each row only while its page is on). */
+    const val SOURCES_MENU_ID = "sources"
+
+    private const val SOURCES_HELP =
+        "Where each page finds what it shows: the add-ons and collections for films and shows, Live TV’s sources, Music’s sources and Eclipse add-ons, and Photos’ servers. Each shows while its page is on."
+
+    /** The add-on links list (Films and shows…), Live TV's sources, Eclipse Music add-ons: actions [SOURCES_MENU] opens. */
+    const val LINKS_ADDONS = "linklist.addons_menu"
+    const val LINKS_LIVE = "iptv.sources_menu"
+    const val LINKS_ECLIPSE = "music.eclipse_menu"
+
+    /** A menu row that opens a menu of switches: this prefix and the menu's name. */
+    const val OPEN_SWITCHES = "switch_menu.open_menu:"
+
+    private val SOURCES_MENU = SubMenu(
+        "Sources", listOf(
+            SubMenuItem.Action(LINKS_ADDONS, "Films and shows…", false),
+            SubMenuItem.Action(LINKS_LIVE, "Live TV sources…", false, Visible.All(listOf(Cond("hub_iptv", "true")))),
+            SubMenuItem.Action(OPEN_SWITCHES + "music_sources", "Music sources…", false, Visible.All(listOf(Cond("hub_music", "true")))),
+            SubMenuItem.Action(LINKS_ECLIPSE, "Eclipse Music add-ons…", false, Visible.All(listOf(Cond("hub_music", "true"), Cond("music_eclipse", "false", negate = true)))),
+            SubMenuItem.Action(OPEN_SWITCHES + "photo_sources", "Photo sources…", false, Visible.All(listOf(Cond("hub_photos", "true")))),
+        ),
+    )
 
 
     /**
@@ -368,6 +405,16 @@ object AndroidCatalogue {
         false, Visible.All(listOf(Cond(BoxCaps.HDR10P_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
     )
 
+    /**
+     * HDR10 as Dolby Vision 8.1 (the Kodi add-on's 0.99.131: "HDR10 as Dolby Vision" and "HDR10+ as Dolby Vision" are
+     * two rows; Trung's notes of 27 Dec 2026): shown on a TV with Dolby Vision. Off until it has played right on a box.
+     */
+    private val HDR10_ROW = Row.Toggle(
+        DvPlan.HDR10_TO_DV, "HDR10 as Dolby Vision",
+        "This TV shows Dolby Vision. On: a plain HDR10 source (one not named HDR10+ or Dolby Vision) plays in Dolby Vision (profile 8.1), made from the video’s own light levels, so the TV maps the picture its Dolby Vision way, as CoreELEC’s HDR10 as Dolby Vision does. Off: HDR10 as it is. New: not yet tried on a box; turn it off if such a source plays wrongly. Only with Dolby Vision on Auto.",
+        false, Visible.All(listOf(Cond(BoxCaps.HDR10_CONVERT, "true"), Cond(DvMode.ID, DvMode.AUTO.stored))), true,
+    )
+
     /** Dolby Vision as HDR10+ (Trung, 14 Dec 2026: "the reverse for TVs that can only HDR10+"); off until tried (21 Dec 2026). */
     private val DV_HDR10P_ROW = Row.Toggle(
         DvPlan.DV_TO_HDR10P, "Dolby Vision as HDR10+",
@@ -488,27 +535,45 @@ object AndroidCatalogue {
         Row.Toggle(SubtitleStyle.OWN, "The subtitles’ own style", "ASS and SSA subtitles (anime’s, most often) are drawn as the file makes them, fonts, colours, places and karaoke, by libass as Kodi draws them; styled SRT keeps its colours. Off: they all look as set above. From the next video.", true, null, true),
     )
 
+    /** This TV and box › Check this TV and box (Kodi's caps_check row stands for it). */
+    private val CAPS_ROW = Row.Action(DISPLAY_CAPS, "Check this TV and box", "What the box decodes and the TV shows, as Android reports them, the network’s speed, and the Playback settings that fit them, to use or leave. The rows under Sound and Picture show only what can be used with them.", null)
+
+    /** This TV and box › Put back what the check changed: shown once the check has changed something. */
+    const val CAPS_UNDO = "caps_undo"
+
+    private val CAPS_UNDO_ROW = Row.Action(
+        CAPS_UNDO, "Put back what the check changed", "Puts the settings Check this TV and box changed back as they were before it.",
+        Visible.All(listOf(Cond(CapsCheck.UNDO, "", negate = true))),
+    )
+
+    /**
+     * The player's own settings, after Subtitle style, under the Kodi add-on's three headings of Sound and picture
+     * (0.99.131, Trung's notes of 27 Dec 2026): Sound, Picture, Network and buffer. Here they stay on the Playback
+     * page itself, as before (Kodi's page holds Kodi's own settings).
+     */
     private val PLAYER_GROUPS = listOf(
         Group("Subtitle style", SUBTITLE_STYLE_ROWS),
+        Group("Sound", listOf(PASSTHROUGH_ROW, SOUND_GUARD_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
         Group(
-            "Dolby Vision and HDR", listOf(
-                Row.Action(DISPLAY_CAPS, "Check this TV and box", "What the box decodes and the TV shows, as Android reports them, the network’s speed, and the Playback settings that fit them, to use or leave. The rows here show only what can be used with them.", null),
+            "Picture", listOf(
                 DV_ROW,
                 TV_DOLBY_ROW,
                 DV_CONVERT_ROW,
                 KEEP_MAPPING_ROW,
                 DV5_ROW,
+                HDR10_ROW,
                 HDR10P_ROW,
                 DV_HDR10P_ROW,
                 STRIP_HDR10P_ROW,
                 TONE_MAP_ROW,
                 TRUE_BLACK_ROW,
+                ENGINE_ROW,
+                RATE_ROW,
+                RESOLUTION_ROW,
+                TUNNEL_ROW,
             ),
         ),
-        Group("Video", listOf(ENGINE_ROW, RATE_ROW, RESOLUTION_ROW, TUNNEL_ROW)),
-        Group("Audio", listOf(PASSTHROUGH_ROW, SOUND_GUARD_ROW, SURROUND_ROW, CONVERT_ROW, DOWNMIX_ROW, SILENCE_ROW)),
-        Group("Buffer", BUFFER_ROWS),
-        Group("Network", NETWORK_ROWS),
+        Group("Network and buffer", BUFFER_ROWS + NETWORK_ROWS),
     )
 
     /**
@@ -664,6 +729,18 @@ object AndroidCatalogue {
         Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
     )
 
+    /**
+     * Accounts › Phone app › Keep it on behind other apps (Android only: the Kodi add-on dropped the row in 0.99.131;
+     * its phone page runs as long as Kodi does).
+     */
+    const val PHONE_BEHIND = "phone_behind"
+
+    val PHONE_BEHIND_ROW = Row.Toggle(
+        PHONE_BEHIND, "Keep it on behind other apps",
+        "Your phone keeps working while the screensaver or another app is on the TV. Prism TV stays running for it, and Prism TV Launcher brings it back and ends the screensaver when your phone needs the TV.",
+        true, Visible.All(listOf(Cond("phone_app", "true", false))), true,
+    )
+
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
@@ -683,8 +760,13 @@ object AndroidCatalogue {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
                     it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
-                    it is Row.Stored && it.id == "source_sort" -> listOf(it, SOURCE_FIT_ROW)
-                    it is Row.Stored && it.id == "min_quality" -> listOf(it, MAX_QUALITY_ROW)
+                    // the app's own (the Kodi add-on took them from here)
+                    it is Row.Stored && it.id == SourceFit.ID -> listOf(SOURCE_FIT_ROW)
+                    it is Row.Stored && it.id == SourceFilters.MAX_QUALITY -> listOf(MAX_QUALITY_ROW)
+                    it is Row.Action && it.action == "caps_check" -> listOf(CAPS_ROW)
+                    it is Row.Action && it.action == CAPS_UNDO -> listOf(CAPS_UNDO_ROW)
+                    // the phone app's own (the Kodi add-on's runs while Kodi does)
+                    it is Row.Stored && it.id == "phone_app" -> listOf(it, PHONE_BEHIND_ROW)
                     it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
@@ -707,7 +789,7 @@ object AndroidCatalogue {
     } + (Surround.MENU to SURROUND_MENU)
 
     /** The menus of rows. */
-    val subMenus: Map<String, SubMenu> = Catalogue.subMenus - "youtube" + (DESIGN_CHOICES to DESIGN_CHOICES_MENU)
+    val subMenus: Map<String, SubMenu> = Catalogue.subMenus - "youtube" + (DESIGN_CHOICES to DESIGN_CHOICES_MENU) + (SOURCES_MENU_ID to SOURCES_MENU)
 
     /** Every stored setting: id -> default, the menus' switches and rows included. */
     val defaults: Map<String, String> = buildMap {
@@ -739,6 +821,7 @@ object AndroidCatalogue {
         put(SourceFit.ID, SOURCE_FIT_ROW.defaultText)
         put(SourceFit.SPEED, "")
         put(SourceFilters.MAX_QUALITY, MAX_QUALITY_ROW.defaultText)
+        put(PHONE_BEHIND, PHONE_BEHIND_ROW.defaultText)
         SURROUND_MENU.switches.forEach { put(it.id, it.default.toString()) }
         put(UPDATE_SKIPPED, "0")
         put(VERSION_SEEN, "")
@@ -761,7 +844,7 @@ object AndroidCatalogue {
 
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {
-        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, hisDefault(it)) } } }
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, ownSteps(hisDefault(it))) } } }
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
@@ -775,6 +858,7 @@ object AndroidCatalogue {
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
         put(SourceFit.ID, SOURCE_FIT_ROW)
         put(SourceFilters.MAX_QUALITY, MAX_QUALITY_ROW)
+        put(PHONE_BEHIND, PHONE_BEHIND_ROW)
         put(ROW_GUIDE, ROW_GUIDE_ROW)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW)
     }
@@ -802,10 +886,13 @@ object AndroidCatalogue {
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),
+        "action:$CAPS_UNDO" to Glyph("settings_backup_restore", 0xFF6961, 0xD63A31),
+        PHONE_BEHIND to Glyph("sync", 0xB66CFF, 0x7B2FD6),
         "menu:${Surround.MENU}" to Glyph("surround_sound", 0xFF9F0A, 0xE06A00),
         DvMode.ID to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
         TvDolby.ID to Glyph("tv", 0xBF5AF2, 0x8E2DC4),
         DvPlan.CONVERT_7 to Glyph("hdr_on", 0xBF5AF2, 0x8E2DC4),
+        DvPlan.HDR10_TO_DV to Glyph("hdr_on", 0xFF9F0A, 0xC77700),
         DvPlan.HDR10P_TO_DV to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
         DvPlan.DV_TO_HDR10P to Glyph("hdr_plus", 0xFF9F0A, 0xC77700),
         DvPlan.KEEP_MAPPING to Glyph("gradient", 0xBF5AF2, 0x8E2DC4),
@@ -844,12 +931,33 @@ object AndroidCatalogue {
     private val SECTIONS: Map<String, Pair<Glyph, String>> = mapOf(
         "Home" to (Glyph("dashboard", 0x3D9BFF, 0x0A5FE0) to "The hub bar, rows and cards, the featured banner and spoilers."),
         "Appearance" to (Glyph("palette", 0x7D7AFF, 0x4B48D6) to "Colour and material, focus and motion, text, the keyboard and sounds."),
-        "Playback" to (Glyph("play_circle", 0x5AC8FA, 0x0A84FF) to "Starting a title, the player, the next episode, languages and subtitles, Dolby Vision, sound, the buffer and trailers."),
-        "Sources" to (Glyph("extension", 0xFF9F0A, 0xE06A00) to "Add-ons, quality, and the info and artwork titles show."),
-        "Media" to (Glyph("live_tv", 0xFF6961, 0xD63A31) to "Live TV, music and photos."),
+        "Playback" to (Glyph("play_circle", 0x5AC8FA, 0x0A84FF) to "This TV and box, starting a title, the player, the next episode, languages and subtitles, sound, picture, the buffer and trailers."),
+        // (the Kodi add-on's 0.99.131, Trung's notes of 27 Dec 2026) Sources and Media as one section
+        "Sources and media" to (Glyph("dns", 0xFF9F0A, 0xE06A00) to "Add-ons, the sources of each page, info and artwork, video quality, Live TV, music and photos."),
         "Accounts" to (Glyph("manage_accounts", 0x5AC8FA, 0x0A6CFF) to "Accounts and sync, profiles, the phone app, your viewing stats and Watch Party."),
         "System" to (Glyph("settings", 0x9C9CA3, 0x5E5E64) to "Updates, performance, the screensaver, your data and Android TV."),
     )
+
+    /** Reset to Defaults, the last row of Settings' first page: its tile and what it does. */
+    val RESET_GLYPH = Glyph("settings_backup_restore", 0xFF6961, 0xD63A31)
+    const val RESET_HELP =
+        "Puts every switch, slider and list in Settings back as Prism TV starts, the looks on Appearance’s slider pages too. Your links, keys, sign-ins, profiles and Home’s rows stay as they are."
+
+    /**
+     * What Reset to Defaults puts back (the Kodi add-on's resetall.py): every switch, list and slider row of the
+     * sections, shown now or not, and the slider pages' settings. Typed rows (links, keys, names), the menus of
+     * switches (pages on the bar, ratings, sounds, formats), sign-ins and Home's rows stay.
+     */
+    val resetIds: Set<String> by lazy {
+        tabs.flatMap { t -> t.groups.flatMap { g -> g.rows } }
+            .filterIsInstance<Row.Stored>()
+            .filter { it.listed && it !is Row.Text }
+            .map { it.id }
+            .toSet() + setOf(
+            SystemColour.ID, MaterialDesign.ID, MaterialColour.ID, MenuColour.ID, TextSize.ID,
+            SettingsBackground.ID, "glass_blur", BlurLevel.ID,
+        )
+    }
 
     /** A section's tile on Settings' first page. */
     fun sectionGlyph(tab: Tab): Glyph = SECTIONS[tab.name]?.first ?: Catalogue.defaultGlyph

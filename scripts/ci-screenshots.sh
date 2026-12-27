@@ -880,9 +880,25 @@ shot "cc-film-playing"
 player --es prism.at 70
 sleep 1
 shot "player-skip"
+# the end screen (the add-on's 0.99.128 to 0.99.132; his pick of 27 Dec 2026 from the sample pictures): the video in the
+# corner (CI: the test picture), the next episode over the screen with its countdown; Spoilers on Hide: the picture
+# blurred, only the season and episode; a film: More Like This, Watch Credits and its two scenes above the corner
 player --es prism.at 2590
 sleep 1
-shot "player-upnext"
+shot "end-next"
+player --es prism.set.spoilers hide --es prism.at 2590
+sleep 1
+shot "end-next-hidden"
+player --es prism.film true --es prism.at 2410
+sleep 1
+shot "end-film"
+again --es prism.keys up,right,right
+shot "end-film-corner"
+again --es prism.keys down,right
+shot "end-film-scene"
+player --es prism.film true --es prism.set.appearance light --es prism.at 2410
+sleep 1
+shot "end-film-light"
 player --es prism.set.appearance light --es prism.at 600
 again --es prism.keys up
 shot "player-buttons-light"
@@ -1132,6 +1148,18 @@ choice "liquid-inside" ds_liquid_inside --es prism.set.control_style glass
 choice "liquid-lens" ds_liquid_lens --es prism.set.control_style glass --es prism.set.ds_liquid_inside launcher
 choice "liquid-rim" ds_liquid_rim --es prism.set.control_style glass
 choice "frosted-rim" ds_frosted_rim --es prism.set.control_style classic --es prism.set.nav_classic_bar bal
+# The Kodi skin's halfway Liquid Glass (its 0.99.126), for Trung to compare before anything changes (27 Dec 2026):
+# the app's Clear Liquid and Liquid Glass as they are, then Clear Liquid, Thin Liquid and Liquid at the halfway colour,
+# all with Android's rim, on Home over the test picture, in Light, Balanced and Dark (ds_liquid_half: hidden, off).
+for look in light middle dark; do
+  for v in glass_clear:off glass:off glass_clear:half glass:thin glass:half; do
+    m="${v%%:*}"
+    h="${v##*:}"
+    fresh --es prism.set.appearance "$look" --es prism.set.backdrop_motion false --es prism.set.control_style "$m" --es prism.set.ds_liquid_half "$h" --ei prism.picture 3 --es prism.action home --es prism.keys down
+    front || { sleep 4; fresh --es prism.set.appearance "$look" --es prism.set.backdrop_motion false --es prism.set.control_style "$m" --es prism.set.ds_liquid_half "$h" --ei prism.picture 3 --es prism.action home --es prism.keys down; }
+    shot "half-$look-$m-$h"
+  done
+done
 # switches, then rows at rest, each on its own, on a real Settings page (System: Software update's rows on top)
 for look in middle:balanced light:light; do
   for id in switch row_idle; do

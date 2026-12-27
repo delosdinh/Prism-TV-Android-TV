@@ -72,7 +72,8 @@ object PhoneSettings {
                         "id" to item.id, "label" to item.label, "kind" to "pick", "default" to item.default, "deps" to emptyList<Any>(),
                         "options" to item.choices.map { mapOf("value" to it.value, "label" to it.name) },
                     )
-                    is SubMenuItem.Action -> null
+                    // the Sources menu (27 Dec 2026): its rows open the phone's lists of links, or a menu of switches
+                    is SubMenuItem.Action -> if (r.menu != AndroidCatalogue.SOURCES_MENU_ID) null else sourcesRow(item)
                 }
             }
             if (inner.isNotEmpty()) base("", r.label.removeSuffix("…"), r.help, r.visible) + mapOf("kind" to "menu", "switches" to inner)
@@ -81,6 +82,20 @@ object PhoneSettings {
             else base("", r.label, r.help, r.visible) + mapOf("kind" to "tv", "act" to "settings_menu", "menu" to if (r.menu in PHONE_MENUS) r.menu else "")
         }
         is Row.Text, is Row.Status -> null
+    }
+
+    /** A row of the Sources menu: Music sources and Photo sources as their switches, the others as the TV's rows. */
+    private fun sourcesRow(item: SubMenuItem.Action): Map<String, Any?>? {
+        if (item.action.startsWith(AndroidCatalogue.OPEN_SWITCHES)) {
+            val m = AndroidCatalogue.switchMenus[item.action.removePrefix(AndroidCatalogue.OPEN_SWITCHES)]?.takeIf { it.switches.isNotEmpty() } ?: return null
+            return base("", item.label.removeSuffix("…"), "", item.visible) + mapOf(
+                "kind" to "menu",
+                "switches" to m.switches.map { sw ->
+                    mapOf("id" to sw.id, "label" to sw.label, "kind" to "bool", "default" to sw.default, "deps" to listOfNotNull(sw.parent?.let { listOf(it, "is", "true") }))
+                },
+            )
+        }
+        return base("", item.label, "", item.visible) + mapOf("kind" to "tv", "act" to item.action, "menu" to "")
     }
 
     /** The phone's Settings as rows; [all]: also the rows the TV keeps off its lists (a backup's values are checked against those too). */
@@ -93,10 +108,12 @@ object PhoneSettings {
             }
             if (groups.isEmpty()) null else obj("id" to tab.name.lowercase(), "name" to tab.name, "groups" to groups)
         }
-        for (r in rows(tabs)) {
+        // a menu's rows, and a menu's menu's (the Sources menu's Music sources and Photo sources)
+        fun take(r: JsonObject) {
             if (r["kind"].str in CHANGEABLE) changeable[r["id"].str] = r
-            (r["switches"] as? JsonArray)?.forEach { s -> (s as JsonObject).let { if (it["kind"].str in CHANGEABLE) changeable[it["id"].str] = it } }
+            (r["switches"] as? JsonArray)?.forEach { take(it as JsonObject) }
         }
+        rows(tabs).forEach(::take)
         return Spec(tabs, changeable)
     }
 
@@ -121,11 +138,12 @@ object PhoneSettings {
             val id = (d as? JsonArray)?.getOrNull(0).str
             if (id.isNotEmpty() && id !in values) values[id] = JsonPrimitive(read(id))
         }
-        for (o in rows(s.tabs)) {
+        fun needs(o: JsonObject) {
             need(o["deps"])
             need(o["any"])
-            (o["switches"] as? JsonArray)?.forEach { need((it as JsonObject)["deps"]) }
+            (o["switches"] as? JsonArray)?.forEach { needs(it as JsonObject) }
         }
+        rows(s.tabs).forEach(::needs)
         return obj("tabs" to s.tabs, "values" to JsonObject(values))
     }
 

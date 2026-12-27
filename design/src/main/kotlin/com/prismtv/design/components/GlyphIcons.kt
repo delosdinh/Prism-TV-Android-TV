@@ -25,6 +25,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "crop_square" -> Icons.Rounded.CropSquare
     "dashboard" -> Icons.Rounded.Dashboard
     "delete_sweep" -> Icons.Rounded.DeleteSweep
+    "dns" -> Icons.Rounded.Dns
     "done_all" -> Icons.Rounded.DoneAll
     "equalizer" -> Icons.Rounded.Equalizer
     "explore" -> Icons.Rounded.Explore
@@ -49,8 +50,8 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "info" -> Icons.Rounded.Info
     "keyboard" -> Icons.Rounded.Keyboard
     "label" -> Icons.Rounded.Label
-    "landscape" -> Icons.Rounded.Landscape
     "lan" -> Icons.Rounded.Lan
+    "landscape" -> Icons.Rounded.Landscape
     "language" -> Icons.Rounded.Language
     "last_page" -> Icons.Rounded.LastPage
     "library_music" -> Icons.Rounded.LibraryMusic
@@ -99,6 +100,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "speaker_group" -> Icons.Rounded.SpeakerGroup
     "speed" -> Icons.Rounded.Speed
     "spellcheck" -> Icons.Rounded.Spellcheck
+    "sports_esports" -> Icons.Rounded.SportsEsports
     "star" -> Icons.Rounded.Star
     "subject" -> Icons.Rounded.Subject
     "subtitles" -> Icons.Rounded.Subtitles
@@ -107,6 +109,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "sync" -> Icons.Rounded.Sync
     "system_update" -> Icons.Rounded.SystemUpdate
     "text_fields" -> Icons.Rounded.TextFields
+    "thermostat" -> Icons.Rounded.Thermostat
     "timelapse" -> Icons.Rounded.Timelapse
     "timer" -> Icons.Rounded.Timer
     "timer_off" -> Icons.Rounded.TimerOff
@@ -124,7 +127,6 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "volume_up" -> Icons.Rounded.VolumeUp
     "vpn_key" -> Icons.Rounded.VpnKey
     "wb_sunny" -> Icons.Rounded.WbSunny
-    "thermostat" -> Icons.Rounded.Thermostat
     "widgets" -> Icons.Rounded.Widgets
     "zoom_in" -> Icons.Rounded.ZoomIn
     else -> Icons.Rounded.Tune

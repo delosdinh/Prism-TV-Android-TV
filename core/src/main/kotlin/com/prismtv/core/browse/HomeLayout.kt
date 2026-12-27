@@ -79,10 +79,13 @@ object HomeLayout {
         if (cats.isEmpty()) return null
         val shape = Shape.entries.firstOrNull { it.name.equals((o["shape"] as? JsonPrimitive)?.contentOrNull, true) } ?: Shape.LANDSCAPE
         val name = (o["title"] as? JsonPrimitive)?.contentOrNull.orEmpty().ifEmpty { "Add-on row" }.take(80)
-        val live = when (val l = o["live"] as? JsonPrimitive) {
+        val liveBase = when (val l = o["live"] as? JsonPrimitive) {
             null -> if (name == "Because You Watched") "true" else ""
             else -> l.contentOrNull.takeIf { it == "random" || it in SourceRows.ALL_LIVE } ?: if (l.booleanOrNull == true) "true" else ""
         }
+        // (the add-on's 0.99.126) "live_type": the films or the shows of Because You Watched or Random Lists alone
+        val liveType = (o["live_type"] as? JsonPrimitive)?.contentOrNull?.takeIf { it == "movie" || it == "series" }
+        val live = if (liveType != null && (liveBase == "true" || liveBase == "random")) "$liveBase:$liveType" else liveBase
         return RowSpec(
             RowSpec.ADDON, shape,
             top10 = (o["top10"] as? JsonPrimitive)?.booleanOrNull == true && src != RowSpec.KAPTAIN && !group,
@@ -108,8 +111,38 @@ object HomeLayout {
         )
     }
 
+    /**
+     * The layout's version, kept in it as "_v" (as the add-on's layout.json keeps its own): 2 from 27 Dec 2026, when
+     * Discover's rows became normal rows. A layout without it was set up before.
+     */
+    const val VERSION = 2
+
+    /**
+     * A layout set up before [VERSION] 2: Discover's six Top 10 rows as they were set up (Top 10 posters) become
+     * normal rows in their own card style; a row the person changed stays as it is (the add-on's
+     * kodi_env.migrate_layout, 0.99.126). Null: nothing to change (a layout written since is never changed).
+     */
+    fun unTop10(text: String): String? {
+        val kept = parseJson(text) as? JsonObject ?: return null
+        if (((kept["_v"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 1) >= VERSION) return null
+        if (kept["discover"] !is JsonArray) return null
+        val layout = read(text)
+        var changed = false
+        val discover = layout["discover"].orEmpty().map { r ->
+            if (r.id in Rows.DISCOVER_TOP10 && r.top10 && r.shape == Shape.POSTER) {
+                changed = true
+                r.copy(top10 = false, shape = defaultShape(r.id))
+            } else r
+        }
+        return if (changed) write(edited(kept, layout + ("discover" to discover))) else null
+    }
+
+    /** Only the hubs the person has edited are written back (the others keep following the defaults). */
+    private fun edited(kept: JsonObject, layout: Map<String, List<RowSpec>>): Map<String, List<RowSpec>> =
+        layout.filterKeys { it in kept }
+
     fun write(layout: Map<String, List<RowSpec>>): String = JsonObject(
-        layout.mapValues { (_, rows) ->
+        mapOf<String, kotlinx.serialization.json.JsonElement>("_v" to JsonPrimitive(VERSION)) + layout.mapValues { (_, rows) ->
             JsonArray(rows.map { r ->
                 JsonObject(buildMap {
                     put("id", JsonPrimitive(r.id))
@@ -121,7 +154,9 @@ object HomeLayout {
                         put("cats", JsonArray(r.cats.map { c -> JsonArray(c.map(::JsonPrimitive)) }))
                         put("title", JsonPrimitive(r.name))
                         put("k", JsonPrimitive(r.k))
-                        if (r.live == "random" || r.live in SourceRows.ALL_LIVE) put("live", JsonPrimitive(r.live)) else if (r.live == "true") put("live", JsonPrimitive(true))
+                        val (liveBase, liveType) = SourceRows.liveParts(r.live)
+                        if (liveBase == "random" || liveBase in SourceRows.ALL_LIVE) put("live", JsonPrimitive(liveBase)) else if (liveBase == "true") put("live", JsonPrimitive(true))
+                        if (liveType != null) put("live_type", JsonPrimitive(liveType))
                         if (r.srcName.isNotEmpty()) put("src_name", JsonPrimitive(r.srcName))
                         if (r.group) put("group", JsonPrimitive(true))
                         if (r.group && r.posters) put("posters", JsonPrimitive(true))

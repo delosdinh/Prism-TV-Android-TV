@@ -195,7 +195,8 @@ object Sources {
         "DTS" to rx("""\bdts\b"""), "DD" to rx("""\b(dd|ac-?3|dolby digital)\b"""), "AAC" to rx("""\baac\b"""),
     )
     private val CHANNELS = Regex("""(?<!\d)([257])[ .]([01])(?!\d)""")
-    private val CODEC = listOf("AV1" to rx("""\bav1\b"""), "HEVC" to rx("""\b(hevc|x265|h\.?265)\b"""), "AVC" to rx("""\b(avc|x264|h\.?264)\b"""))
+    // VVC first, as the Kodi add-on (0.99.126, for Hide sources by format)
+    private val CODEC = listOf("VVC" to rx("""\b(vvc|x266|h\.?266)\b"""), "AV1" to rx("""\bav1\b"""), "HEVC" to rx("""\b(hevc|x265|h\.?265)\b"""), "AVC" to rx("""\b(avc|x264|h\.?264)\b"""))
     private val CACHED = rx("""(⚡|\[(rd|ad|pm|tb|dl|ed|oc|pkp|sr)\+\]|\binstant\b|\bcached\b)""")
     private val UNCACHED = rx("""(⏳|❌|\[(rd|ad|pm|tb|dl|ed|oc|pkp|sr) ?download\]|\buncached\b|not cached|not ready)""")
     private val SERVICES = listOf(
@@ -269,7 +270,7 @@ object Sources {
                 HDR.containsMatchIn(text) -> add("HDR")
             }
             if (two.isNotEmpty()) add(two[0] + if (channels.isNotEmpty()) " $channels" else "") else if (channels.isNotEmpty()) add(channels)
-            if (codec == "AV1" || codec == "AVC") add(codec)
+            if (codec == "AV1" || codec == "AVC" || codec == "VVC") add(codec)
             if (multi) add("Multi-audio")
         }
         return Source(

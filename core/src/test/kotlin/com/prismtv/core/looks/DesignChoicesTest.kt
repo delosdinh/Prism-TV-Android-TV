@@ -84,4 +84,33 @@ class DesignChoicesTest {
         assertEquals(23.34f, BlurLevel.LOW.launcherSigmaDp, 0.01f)
         BlurLevel.entries.forEach { assertTrue(it.name, it.launcherSigmaDp < it.sigmaDp) }
     }
+
+    @Test
+    fun theHalfwayLiquidGlassIsOnlyForSamplesAndLiesBetweenTheTwoTints() {
+        // off unless the hidden setting says so: the app's glass is unchanged
+        assertEquals(LiquidHalf.OFF, DesignChoices.of { "" }.liquidHalf)
+        assertEquals(LiquidHalf.OFF, DesignChoices.of { if (it == LiquidHalf.ID) "off" else "" }.liquidHalf)
+        val half = DesignChoices.DEFAULT.copy(liquidHalf = LiquidHalf.HALF)
+        val thin = DesignChoices.DEFAULT.copy(liquidHalf = LiquidHalf.THIN)
+        for (look in listOf(GlassLook.LIGHT, GlassLook.BALANCED, GlassLook.DARK)) {
+            for (step in listOf(MaterialDesign.CLEAR_LIQUID, MaterialDesign.LIQUID)) {
+                val skin = GlassRecipes.fill(look, step, GlassRole.BAR, choices = DesignChoices.DEFAULT.with(DesignChoice.LIQUID_TINT, Side.SKIN))
+                val launcher = GlassRecipes.fill(look, step, GlassRole.BAR, choices = DesignChoices.DEFAULT.with(DesignChoice.LIQUID_TINT, Side.LAUNCHER))
+                val mid = GlassRecipes.fill(look, step, GlassRole.BAR, choices = half)
+                assertEquals((skin.alpha + launcher.alpha) / 2, mid.alpha, 0.0001f)
+            }
+            // Thin Liquid stands between Clear Liquid's halfway tint and Liquid's
+            val k = GlassRecipes.fill(look, MaterialDesign.CLEAR_LIQUID, GlassRole.CONTROL, choices = half).alpha
+            val g = GlassRecipes.fill(look, MaterialDesign.LIQUID, GlassRole.CONTROL, choices = half).alpha
+            val v = GlassRecipes.fill(look, MaterialDesign.LIQUID, GlassRole.CONTROL, choices = thin).alpha
+            assertTrue("$look: $k < $v < $g", v > minOf(k, g) && v < maxOf(k, g))
+        }
+        assertTrue(GlassRecipes.liquidInside(MaterialDesign.LIQUID, thin))
+        // Light's smoky glass under white words over a film stays as it is
+        val smoky = GlassRecipes.fill(GlassLook.LIGHT, MaterialDesign.LIQUID, GlassRole.CONTROL, pale = false)
+        assertEquals(smoky, GlassRecipes.fill(GlassLook.LIGHT, MaterialDesign.LIQUID, GlassRole.CONTROL, pale = false, choices = half))
+        // the mix as the skin makes it: equal strengths give the colours' middle
+        assertEquals(Tint(0x808080, 0.5f), GlassRecipes.mix(Tint(0x000000, 0.5f), Tint(0xFFFFFF, 0.5f), 0.5f))
+    }
 }
+

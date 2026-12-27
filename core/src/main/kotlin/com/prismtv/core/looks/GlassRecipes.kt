@@ -98,6 +98,16 @@ object GlassRecipes {
         choices: DesignChoices = DesignChoices.DEFAULT,
         system: Appearance = Appearance.BALANCED,
     ): Tint {
+        if (step.liquid && choices.liquidHalf != LiquidHalf.OFF && !isSmoky(look, role, pale)) {
+            fun half(s: MaterialDesign) = mix(
+                fill(look, s, role, pale, choices.copy(liquidHalf = LiquidHalf.OFF).with(DesignChoice.LIQUID_TINT, Side.SKIN), system),
+                fill(look, s, role, pale, choices.copy(liquidHalf = LiquidHalf.OFF).with(DesignChoice.LIQUID_TINT, Side.LAUNCHER), system),
+                HALF_MIX,
+            )
+            return if (choices.liquidHalf == LiquidHalf.THIN && step == MaterialDesign.LIQUID) {
+                mix(half(MaterialDesign.CLEAR_LIQUID), half(MaterialDesign.LIQUID), HALF_MIX)
+            } else half(step)
+        }
         val launcher = when {
             step.liquid -> choices.launcher(DesignChoice.LIQUID_TINT)
             step == MaterialDesign.OPAQUE -> choices.launcher(DesignChoice.OPAQUE)
@@ -127,6 +137,23 @@ object GlassRecipes {
         return if (look == GlassLook.CLEAR) Tint(0x30343D, full) else base.copy(alpha = full)
     }
 
+    /** The skin's LIQUID_MIX and VEIL_MIX: how far from one tint toward the other ([LiquidHalf]). */
+    private const val HALF_MIX = 0.5f
+
+    /**
+     * Two tints [part] of the way from [old] to [new], as the eye sees them: the strengths mixed, the colours mixed
+     * by how much each one covers (design.py mix_fill).
+     */
+    fun mix(old: Tint, new: Tint, part: Float): Tint {
+        val alpha = old.alpha * (1 - part) + new.alpha * part
+        if (alpha <= 0f) return Tint(old.rgb, 0f)
+        val wo = old.alpha * (1 - part) / alpha
+        val wn = new.alpha * part / alpha
+        fun ch(c: Int, shift: Int) = (c shr shift) and 0xFF
+        fun one(shift: Int) = Math.round(ch(old.rgb, shift) * wo + ch(new.rgb, shift) * wn).coerceIn(0, 255)
+        return Tint((one(16) shl 16) or (one(8) shl 8) or one(0), Math.round(alpha * 10000f) / 10000f)
+    }
+
     /** design.py _lit: a Frosted surface's hairline edge light, brightest along the top. */
     private fun lit(look: GlassLook, k: Float): GlassTrim {
         val top = 0.30f * (if (look == GlassLook.LIGHT) 1.8f else 1.0f) * k
@@ -152,7 +179,7 @@ object GlassRecipes {
      * where [DesignChoice.LIQUID_INSIDE] takes the launcher's side (else blurred, Apple's regular glass).
      */
     fun liquidInside(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean =
-        step == MaterialDesign.CLEAR_LIQUID || choices.launcher(DesignChoice.LIQUID_INSIDE)
+        step == MaterialDesign.CLEAR_LIQUID || choices.launcher(DesignChoice.LIQUID_INSIDE) || choices.liquidHalf == LiquidHalf.THIN
 
     /** The launcher's frosted edge: (alpha at the top left, alpha at the bottom right, width in dp). */
     const val LAUNCHER_EDGE_START = 0.16f

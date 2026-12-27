@@ -1611,7 +1611,7 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
                 val base = DvDecoders.baseName(f.codecs)?.let { "$it · " }.orEmpty()
                 val name = base + "Dolby Vision" + when {
                     converted == Converted.PROFILE_7 -> " profile 7, played as 8.1"
-                    converted == Converted.HDR10_PLUS -> " 8.1, made from HDR10+"
+                    converted == Converted.HDR10_PLUS -> if (current.dvFromHdr10) " 8.1, made from HDR10" else " 8.1, made from HDR10+"
                     converted == Converted.PROFILE_5 -> " profile 5, played as 8.1"
                     dv != null -> " profile " + DvDecoders.profileName(dv, picture)
                     else -> ""

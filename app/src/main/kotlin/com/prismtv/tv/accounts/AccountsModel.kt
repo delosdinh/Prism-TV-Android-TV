@@ -72,6 +72,8 @@ class AccountsModel(
     private val worker: Worker,
     /** Something a sign-in changed that Home reads (rows that follow an account). */
     private val changed: () -> Unit = {},
+    /** The Add-ons card's list of add-on links, one by one (the Kodi add-on's 0.99.131); null: its keys as typed rows. */
+    private val addonLinks: (() -> Unit)? = null,
 ) {
     var page by mutableStateOf(AccountsPage.CARDS)
         private set
@@ -266,10 +268,16 @@ class AccountsModel(
     fun actions(s: Service): List<CardAction> {
         val out = mutableListOf<CardAction>()
         val on = state(s).first
-        if (s.id in SIGN_INS) {
-            out += if (accounts.signedIn(s.id)) CardAction("Sign out of ${s.name}") { signOut(s) } else CardAction("Sign in to ${s.name}") { signInTo(s) }
-        }
-        if (s.id != "nuvio") out += keyActions(s)
+        val account = if (s.id !in SIGN_INS) null
+        else if (accounts.signedIn(s.id)) CardAction("Sign out of ${s.name}") { signOut(s) } else CardAction("Sign in to ${s.name}") { signInTo(s) }
+        // Trakt and Simkl: the app's client ID and its Save first, then Sign in under it, in the order it is done (the
+        // Kodi add-on's 0.99.131, Trung's notes of 27 Dec 2026); the others sign in first
+        val after = s.id == "trakt" || s.id == "simkl"
+        if (account != null && !after) out += account
+        val list = addonLinks
+        if (s.id == "addons" && list != null) out += CardAction("Add-on and collection links…") { list() }
+        else if (s.id != "nuvio") out += keyActions(s)
+        if (account != null && after) out += account
         if (s.id in setOf("nuvio", "stremio") && accounts.signedIn(s.id)) {
             val using = store["${s.id}_addons"].ifEmpty { "true" } == "true"
             out += CardAction("Use its add-ons: ${if (using) "On" else "Off"}") {

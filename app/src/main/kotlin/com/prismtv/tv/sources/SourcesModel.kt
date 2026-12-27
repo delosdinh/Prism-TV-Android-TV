@@ -41,6 +41,9 @@ data class PlayItem(
     val untracked: Boolean = false,
     /** The episode's own synopsis (the paused screen's, as Kodi's VideoPlayer.Plot); a film's is its title's. */
     val episodePlot: String = "",
+    /** The episode's length (minutes) and the day it aired, when known (the end screen's next episode). */
+    val episodeRuntime: Int = 0,
+    val airDate: String = "",
 ) {
     /** A title of Prism TV's: its place is kept, accounts and the party hear of it, Up Next and Skip intro apply. */
     val tracked: Boolean get() = !trailer && !live && !untracked && title.server == null
