@@ -23,12 +23,19 @@ class CardMenusTest {
     }
 
     @Test fun homeEpisodeOfContinueWatching() {
+        // watched before (a series watched again): Mark episode as watched as well as Mark as unwatched (his list of
+        // 27 Dec 2026)
         val rows = CardMenus.home(ep.copy(hide = HideMark("continue", "tv:show:tmdb:1399", "2026-12-09T10:00:00Z")), CardState(watched = true, canRate = true))
         assertEquals(
-            listOf("Play", "Go to show", "Choose a source", "Rate the show…", "Mark as unwatched", "Mark season 1 as watched", "Remove from Continue Watching"),
+            listOf("Play", "Go to show", "Choose a source", "Rate the show…", "Mark episode as watched", "Mark as unwatched", "Mark season 1 as watched", "Remove from Continue Watching"),
             rows.map { it.words },
         )
         assertEquals(MenuDo.HIDE, rows.last().does)
+        assertEquals(MenuDo.EPISODE_WATCHED, rows[4].does)
+        assertEquals("check_circle", rows[4].symbol)
+        // not watched yet: the one mark, in its words
+        val fresh = CardMenus.home(ep, CardState())
+        assertEquals(listOf("Mark episode as watched"), fresh.map { it.words }.filter { it.startsWith("Mark") && "season" !in it })
     }
 
     @Test fun homeShowHasNoPlay() {

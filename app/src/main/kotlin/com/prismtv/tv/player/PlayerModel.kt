@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.ServerRef
+import com.prismtv.core.browse.Title
+import com.prismtv.core.looks.TextSize
+import com.prismtv.core.play.EndScreens
 import com.prismtv.core.play.Chapters
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
@@ -45,16 +48,6 @@ enum class PlayerButton(val label: String) {
 
     /** In the middle group (the transport) or the right-hand one. */
     val transport: Boolean get() = ordinal <= SKIP.ordinal
-}
-
-/**
- * The next-episode card (the add-on's prismtv-upnext.xml): the episode, the seconds left of its countdown (counted to
- * [endsAt]), whether it then plays by itself, and the pill in focus (0 Play Now, 1 Keep Watching). [ended]
- * (0.99.122): the episode has run out under it, so the second pill says "Not Now".
- */
-data class UpNextCard(val next: PlayItem, val endsAt: Long, val autoplay: Boolean, val at: Int = 0, val ended: Boolean = false) {
-    /** The second pill's words. */
-    val keep: String get() = if (ended) "Not Now" else "Keep Watching"
 }
 
 /** The Skip Intro / Recap / Credits button (prismtv-skip.xml): its words, where OK goes, and which stretch it is for. */
@@ -126,6 +119,20 @@ class PlayerModel(
     private val fetchSubtitle: suspend (Engine.OutsideSubtitle) -> Engine.OutsideSubtitle? = { null },
     /** TheIntroDB's intro, recap and credits times for [PlayItem] of this length (s) (off the main thread). */
     private val segmentsOf: suspend (PlayItem, Double) -> Map<String, List<Segments.Span>> = { _, _ -> emptyMap() },
+    /**
+     * The end screen's More Like This for [PlayItem]: a film's, or the show's when its last episode there is just
+     * played (the title page's row; off the main thread).
+     */
+    private val moreLike: suspend (PlayItem) -> List<Title> = { emptyList() },
+    /** The next episode is neither watched nor begun, so Settings › Spoilers applies to it (off the main thread). */
+    private val nextFresh: suspend (PlayItem) -> Boolean = { true },
+    /**
+     * A title picked on the end screen, the video stopped first: Play ([Boolean] true) plays it as Home's Play does (a
+     * film from where it was left, a show its next episode); More Info or OK on its card opens its page.
+     */
+    private val endPick: (Title, Boolean) -> Unit = { _, _ -> },
+    /** The end screen came up: the player comes in front if the film played on behind the pages. */
+    private val endUp: () -> Unit = {},
     /** Watch Party hears the player: "started", "paused", "resumed", "seeked", "stopped", "ended" (party.py event). */
     private val events: (String) -> Unit = {},
     /** In a Watch Party: who is watching ("3 watching: Mia, Alex, Sam"); null in none. */
@@ -237,17 +244,26 @@ class PlayerModel(
     var menu by mutableStateOf<TrackMenu?>(null)
         private set
 
-    /** The next-episode card, while up. */
-    var upNext by mutableStateOf<UpNextCard?>(null)
+    /** The end screen ([EndCard]: the video in the corner, the next episode or More Like This), while up. */
+    var endScreen by mutableStateOf<EndCard?>(null)
         private set
 
-    /** The card has come up (or was asked for) for this video: not again. */
-    private var upNextAsked = false
+    /** The end screen has come (or was asked for) for this video: not again by itself. */
+    private var endAsked = false
+
+    /** It is on its way (the next episode or More Like This being read). */
+    private var endComing = false
+
+    /** It was put away for the credits or a scene: it comes back when the video runs out (the add-on's "watching"). */
+    private var endWatching = false
+
+    /** It found nothing to show (no next episode, no title like it, no scene): a film's Skip Credits works as before. */
+    private var endNone = false
 
     /**
-     * (0.99.122, Trung 20 Dec 2026: "after the title finishes it not auto playing the next episode") The episode ran to
-     * its end and the player stays on it while the next-episode card decides: the card that was up without autoplay
-     * (for the rest of its time), the card that was on its way, or one that comes now with a short countdown.
+     * (0.99.122, Trung 20 Dec 2026: "after the title finishes it not auto playing the next episode") The video ran to its
+     * end and the player stays on it while the end screen decides: the screen that was up (the next episode without
+     * autoplay, More Like This), the screen that was on its way, or one that comes now (a short countdown).
      */
     var afterEnd by mutableStateOf(false)
         private set
@@ -259,7 +275,6 @@ class PlayerModel(
 
     /** This video's intro, recap and credits times (TheIntroDB), the stretches already skipped or waved away. */
     private var segments: Map<String, List<Segments.Span>> = emptyMap()
-    private var creditsAt: Double? = null
     private val handled = HashSet<Pair<String, Double>>()
 
     /** An episode's next one, when it is out (the Next button plays it). */
@@ -284,7 +299,7 @@ class PlayerModel(
     /** Which of [sourceRows] plays now. */
     val playingAt: Int get() = index
 
-    val controls: Boolean get() = !afterEnd && (controlsUntil > clock() || !playing || menu != null || info != null || sourcePanel != null)
+    val controls: Boolean get() = !afterEnd && endScreen == null && (controlsUntil > clock() || !playing || menu != null || info != null || sourcePanel != null)
 
     /**
      * Settings › Playback › Player controls: the glass panel (the skin's 0.99.107 layout, his pick from its sample) or
@@ -374,13 +389,15 @@ class PlayerModel(
         tryNext = fallBack
         tried = 0
         switchedFrom = null
-        upNext = null
-        upNextAsked = false
+        endScreen = null
+        endAsked = false
+        endComing = false
+        endWatching = false
+        endNone = false
         afterEnd = false
         sourcePanel = null
         skip = null
         segments = emptyMap()
-        creditsAt = null
         handled.clear()
         nextUp = null
         outside = null
@@ -455,9 +472,10 @@ class PlayerModel(
     private var outside: List<Engine.OutsideSubtitle>? = null
 
     private fun begin(e: Engine, p: PlayItem?, s: Source, subs: List<Engine.OutsideSubtitle>, startMs: Long) {
-        // HDR10+ as Dolby Vision only for a source named HDR10+ (one that is Dolby Vision already stays as it is)
+        // HDR10+ as Dolby Vision only for a source named HDR10+, HDR10 as Dolby Vision for one named neither (one that
+        // is Dolby Vision already stays as it is)
         p?.let {
-            val ps = setup(it).let { ps -> if (ps.hdr10pToDv && (!s.hdr10plus || s.dv)) ps.copy(hdr10pToDv = false) else ps }
+            val ps = setup(it).forSource(s.hdr10plus, s.dv)
             trueBlack = ps.trueBlack
             e.setup(ps)
         }
@@ -496,6 +514,41 @@ class PlayerModel(
     private fun open(e: Engine, s: Source, startMs: Long) {
         e.open(s.stream.url, s.stream.headers, startMs)
         if (startMs > 0 && source === s) say("Resuming at ${time(startMs)}.")
+        watchStart(e, s)
+    }
+
+    /** When the video last opened (clock ms), for [watchStart]. */
+    private var openedAt = 0L
+
+    /**
+     * A video that shows nothing is not left on "Starting…" with no word: after [SLOW_START_MS] the page says the
+     * server is slow, and once [START_LIMIT_MS] have passed with nothing more loaded in the last [START_CHECK_MS] (or
+     * [START_MOST_MS] in all), it counts as a source that didn't play (the next is tried, or the list comes back). On
+     * the Shield (26 Dec 2026) a 73 GB remux whose server sent nothing sat on "Starting…" for 78 s until stopped.
+     */
+    private fun watchStart(e: Engine, s: Source) {
+        if (started || source !== s || item == null) return
+        val at = clock()
+        openedAt = at
+        worker.launch {
+            var waited = 0L
+            var loaded = -1L
+            while (true) {
+                pause(START_CHECK_MS)
+                if (started || source !== s || item == null || openedAt != at) return@launch
+                // the time really passed (a test's waits take none)
+                if (clock() - at < waited + START_CHECK_MS) return@launch
+                waited += START_CHECK_MS
+                val now = runCatching { e.bufferedMs }.getOrDefault(0L)
+                val moving = now > loaded + LOADING_MS
+                loaded = now
+                if (waited >= SLOW_START_MS) status = "Still starting… the server is slow to send the video"
+                if ((waited >= START_LIMIT_MS && !moving) || waited >= START_MOST_MS) {
+                    didNotPlay("That source didn’t start: its server sent nothing for ${waited / 1000} s. Choose another source.")
+                    return@launch
+                }
+            }
+        }
     }
 
     private fun changed(isPlaying: Boolean, isBuffering: Boolean, ended: Boolean) {
@@ -550,35 +603,46 @@ class PlayerModel(
     }
 
     /**
-     * The episode's video ended (the add-on's Monitor._next_after and UpNextWindow.over, 0.99.122). The card is up: with
-     * autoplay the next episode plays at once; without, the card stays for the rest of its time. The card is on its
-     * way: the player waits for it. No card came (the file ended before the card's moment: a source shorter than the
-     * running time it was told): one comes now, with a short countdown. Otherwise, or a stream broken off early, the
-     * player closes.
+     * The video ended (the add-on's Monitor._next_after and EndScreen.over, 0.99.122 / 0.99.128). The end screen is up:
+     * ran out, the next episode plays at once with autoplay, else the screen stays with the watched title's picture in
+     * the corner; broken off early, the player closes. It was put away for the credits or a scene: ran out, it comes
+     * back now. It is on its way: the player waits for it. None came (the file ended before its moment: a source
+     * shorter than the running time it was told): one comes now, with a short countdown. Otherwise the player closes.
      */
     private fun afterTheEnd(ranOut: Boolean) {
         val p = item
-        val card = upNext
-        val episode = p != null && p.isEpisode && !p.trailer && !p.live
+        val card = endScreen
         when {
-            card != null && card.autoplay -> {
-                upNext = null
+            card != null && ranOut && card.next != null && card.autoplay -> {
+                endScreen = null
                 stopAndClose(keepPlace = false, leave = false)
                 playNext(card.next)
             }
-            card != null && ranOut -> holdAfterEnd(card.copy(ended = true))
-            episode && ranOut && upNextAsked -> holdAfterEnd(null)
-            episode && ranOut -> {
-                upNextAsked = true
+            card != null && ranOut -> holdAfterEnd(card.endedNow().takeIf { it.topCount > 0 || it.more.isNotEmpty() })
+            card == null && ranOut && p != null && endWatching -> {
+                endWatching = false
                 holdAfterEnd(null)
-                askNext(p!!, minOf(setting("upnext_seconds").toIntOrNull() ?: 20, UpNext.AFTER_END), setting("autoplay_next") != "false")
+                askEnd(p, minOf(setting("upnext_seconds").toIntOrNull() ?: 20, UpNext.AFTER_END), setting("autoplay_next") != "false")
+            }
+            card == null && ranOut && endComing -> holdAfterEnd(null)
+            card == null && ranOut && p != null && !endAsked && endsWithScreen(p) -> {
+                endAsked = true
+                holdAfterEnd(null)
+                askEnd(p, minOf(setting("upnext_seconds").toIntOrNull() ?: 20, UpNext.AFTER_END), setting("autoplay_next") != "false")
             }
             else -> stopAndClose(keepPlace = false)
         }
     }
 
-    /** The player stays on the ended episode with nothing over it but the next-episode card ([afterEnd]). */
-    private fun holdAfterEnd(card: UpNextCard?) {
+    /**
+     * The player stays on the ended video with nothing over it but the end screen ([afterEnd]): [card], or none yet
+     * while it is on its way. A screen left with nothing to choose (scenes only, gone with the video) closes the player.
+     */
+    private fun holdAfterEnd(card: EndCard?) {
+        if (card == null && endScreen != null) {
+            stopAndClose(keepPlace = false)
+            return
+        }
         afterEnd = true
         endedAt = clock()
         started = false
@@ -590,8 +654,12 @@ class PlayerModel(
         skip = null
         controlsUntil = 0L
         closeButtons()
-        upNext = card
+        endScreen = card
     }
+
+    /** This title ends on the end screen: an episode, or a film with Settings › Playback › More Like This at the end on. */
+    private fun endsWithScreen(p: PlayItem): Boolean =
+        p.tracked && (p.isEpisode || (p.title.kind == com.prismtv.core.browse.Kind.MOVIE && setting("morelike_end") != "false"))
 
     private fun didNotPlay(why: String) {
         val p = item ?: return
@@ -632,18 +700,19 @@ class PlayerModel(
         failed(p, list, s)
     }
 
-    /** Every half second while playing: the bar's times, the place kept every ten seconds, Skip and Up Next. */
+    /** Every half second while playing: the bar's times, the place kept every ten seconds, the end screen and Skip. */
     fun tick() {
         val e = engine() ?: return
         if (item == null || source == null) return
         if (afterEnd) {
-            upNextTick()
+            endTick()
             return
         }
         read(e)
         keep(force = false)
+        // (the add-on's 0.99.128) the end screen's moment first: a film's Skip Credits button then knows to give way to it
+        endTick()
         segmentTick(e)
-        upNextTick()
     }
 
     /** Once a video plays: its intro and credits times (unless Skip intros is off), and an episode's next one. */
@@ -652,10 +721,7 @@ class PlayerModel(
         if (setting("skip_mode") != "off") {
             worker.launch {
                 val found = runCatching { segmentsOf(p, length) }.getOrDefault(emptyMap())
-                if (item === p) {
-                    segments = found
-                    creditsAt = Segments.creditsStart(found)
-                }
+                if (item === p) segments = found
             }
         }
         if (p.isEpisode) {
@@ -668,12 +734,13 @@ class PlayerModel(
 
     /**
      * The add-on's _segment_tick: in an intro or a recap (a film's credits too, unless they run to the end) the Skip
-     * button comes up, or with Skip automatically the stretch is jumped over at once. A stretch is offered once.
+     * button comes up, or with Skip automatically the stretch is jumped over at once. A stretch is offered once. (the
+     * add-on's 0.99.128) A film's Skip Credits gives way to the end screen, whose scene buttons do its work.
      */
     private fun segmentTick(e: Engine) {
         if (segments.isEmpty()) return
         val film = item?.isEpisode == false
-        val kinds = if (film) listOf("intro", "recap", "credits") else listOf("intro", "recap")
+        val kinds = if (film && (!endAsked || endNone)) listOf("intro", "recap", "credits") else listOf("intro", "recap")
         val total = durationMs / 1000.0
         var hit = Segments.active(segments, positionMs / 1000.0, total, kinds)
         if (hit != null && hit.first == "credits" && total > 0 && hit.second >= total - 5) hit = null
@@ -693,80 +760,127 @@ class PlayerModel(
             handled += key
             seekTo(e, (stop * 1000).toLong())
             say(Segments.LABELS.getValue(kind).replace("Skip ", "Skipped ").lowercase().replaceFirstChar { it.uppercase() } + ".")
-        } else if (!buttonsOpen && playing && menu == null && info == null && upNext == null) {
+        } else if (!buttonsOpen && playing && menu == null && info == null && endScreen == null) {
             skip = SkipButton(Segments.LABELS.getValue(kind), stop, key)
         }
     }
 
-    /** Seconds left on the next-episode card's countdown. */
-    val upNextSeconds: Int get() = upNext?.let { ((it.endsAt - clock() + 999) / 1000).toInt().coerceAtLeast(0) } ?: 0
-
-    /** The card's top line: "Next episode in 12", or "Up next" when it won't play by itself. */
-    val upNextLine: String get() = upNext?.let { if (it.autoplay) "Next episode in $upNextSeconds" else "Up next" }.orEmpty()
-
-    private fun upNextTick() {
+    /**
+     * The end screen: its countdown, or its moment (the add-on's _end_due): an episode, or a film with More Like This at
+     * the end on, when Settings › Playback › Next episode says (the credits' start, a share watched, or a time before
+     * the end). The video ended and the screen is still on its way: not waited for for ever.
+     */
+    private fun endTick() {
         val p = item ?: return
-        val card = upNext
+        val card = endScreen
         if (card != null) {
-            if (clock() >= card.endsAt) {
-                if (card.autoplay) goNext(card.next) else putCardAway()
-            }
+            if (card.next != null && card.autoplay && card.endsAt > 0 && clock() >= card.endsAt) goNext(card.next)
             return
         }
-        // the episode has ended and its card is still on its way: not waited for for ever
         if (afterEnd) {
             if (clock() - endedAt > AFTER_END_WAIT_MS) stopAndClose(keepPlace = false)
             return
         }
-        if (!p.isEpisode || upNextAsked || !started || durationMs <= 0) return
+        if (endAsked || !started || durationMs <= 0 || !endsWithScreen(p)) return
         val countdown = setting("upnext_seconds").toIntOrNull() ?: 20
+        val total = durationMs / 1000.0
         val due = UpNext.due(
-            setting("upnext_when").ifEmpty { "credits" }, positionMs / 1000.0, durationMs / 1000.0, creditsAt = creditsAt,
+            setting("upnext_when").ifEmpty { "credits" }, positionMs / 1000.0, total, creditsAt = Segments.creditsStart(segments, total),
             percent = setting("upnext_percent").toIntOrNull() ?: 99, countdown = countdown,
         )
         if (!due.now) return
-        upNextAsked = true
-        askNext(p, UpNext.seconds(countdown, positionMs / 1000.0, durationMs / 1000.0, due.atCredits), setting("autoplay_next") != "false")
+        endAsked = true
+        askEnd(p, UpNext.seconds(countdown, positionMs / 1000.0, total, due.atCredits), setting("autoplay_next") != "false")
     }
 
     /**
-     * The next episode's details, then its card counting down [seconds]. A card that arrives after the episode ended
-     * says so ("Not Now"); none to show then closes the player.
+     * The end screen's details, then the screen (the add-on's _up_next / _more_like): the next episode counting down
+     * [seconds], or (a film, the last episode there is of a show) More Like This, with a button per scene in the
+     * credits while the video plays. Nothing to show: a film's Skip Credits works as before (and an ended player
+     * closes). A screen that comes after the end says so (the watched title's picture in the corner).
      */
-    private fun askNext(p: PlayItem, seconds: Int, autoplay: Boolean) {
+    private fun askEnd(p: PlayItem, seconds: Int, autoplay: Boolean) {
+        endComing = true
         worker.launch {
-            val next = runCatching { nextEpisode(p) }.getOrNull()
-            // still the same episode playing (or ended and waiting)
+            val next = if (p.isEpisode) runCatching { nextEpisode(p) }.getOrNull() else null
+            val more = if (next == null && setting("morelike_end") != "false") {
+                runCatching { moreLike(p) }.getOrDefault(emptyList()).filter { it.tmdb == 0 || it.tmdb != p.title.tmdb }
+            } else {
+                emptyList()
+            }
+            val fresh = next != null && runCatching { nextFresh(next) }.getOrDefault(true)
+            // still the same video (playing, or ended and waiting)
             if (item !== p) return@launch
-            if (next == null) {
+            endComing = false
+            val scenes = if (afterEnd) emptyList() else Segments.sceneLabels(Segments.scenes(segments, durationMs / 1000.0)).take(EndScreens.MOST_SCENES)
+            if (next == null && more.isEmpty() && scenes.isEmpty()) {
+                endNone = true
                 if (afterEnd) stopAndClose(keepPlace = false)
                 return@launch
             }
-            upNext = UpNextCard(next, clock() + seconds * 1000L, autoplay, ended = afterEnd)
+            val labels = listOf(EndCard.WATCH_CREDITS) + scenes.map { it.second }
+            val scale = TextSize.of(setting(TextSize.ID)).scale
+            val card = EndCard(
+                watched = p, next = next, more = more, scenes = scenes,
+                rows = EndScreens.cornerRows(labels, { pillWidth(it, scale) }, CORNER_W, PILL_GAP),
+                endsAt = if (next != null && autoplay) clock() + seconds * 1000L else 0L, autoplay = autoplay,
+                ended = afterEnd, spoilers = EndScreens.spoilers(setting("spoilers"), fresh),
+            ).firstFocus()
+            if (!afterEnd) {
+                menu = null
+                info = null
+                sourcePanel = null
+                skip = null
+                controlsUntil = 0L
+                closeButtons()
+                episodesBar?.close()
+            }
+            endScreen = card
+            endUp()
         }
     }
 
-    /** Keep Watching, Not Now, Back, or the countdown's end without autoplay: the card goes (and an ended player with it). */
-    private fun putCardAway() {
-        upNext = null
-        if (afterEnd) stopAndClose(keepPlace = false)
-    }
-
-    /** Play Now, the countdown's end, or the episode's end with the card up: the next episode. */
+    /** Next Episode, its countdown's end, or the episode's end with autoplay: the next episode. */
     private fun goNext(next: PlayItem) {
-        upNext = null
+        endScreen = null
         stopAndClose(keepPlace = true, leave = false)
         playNext(next)
     }
 
-    private fun upNextKey(card: UpNextCard, k: Nav) {
+    /**
+     * Keys on the end screen. OK: the next episode; Play or More Info for the title in focus (the video stops first);
+     * Watch Credits (the video full screen again) or a scene (it jumps there), after which the screen comes back when
+     * the video runs out. Back: Watch Credits while the video plays, else leaves.
+     */
+    private fun endKey(card: EndCard, k: Nav) {
         when (k) {
-            Nav.LEFT, Nav.RIGHT -> upNext = card.copy(at = 1 - card.at)
-            Nav.OK -> if (card.at == 0) goNext(card.next) else putCardAway()
-            Nav.BACK -> putCardAway()
-            Nav.PLAY_PAUSE -> if (!afterEnd) toggle(engine())
-            Nav.UP, Nav.DOWN, Nav.MENU -> Unit
+            Nav.UP, Nav.DOWN, Nav.LEFT, Nav.RIGHT -> endScreen = card.move(k)
+            Nav.OK -> when (card.area) {
+                EndArea.TOP -> if (card.next != null) goNext(card.next) else card.chosen?.let { pick(it, play = card.topAt == 0) }
+                EndArea.ROW -> card.chosen?.let { pick(it, play = false) }
+                EndArea.CORNER -> {
+                    val at = card.cornerIndex
+                    if (at > 0) card.scenes.getOrNull(at - 1)?.let { seekTo(engine(), (it.first * 1000).toLong()) }
+                    watchOn()
+                }
+            }
+            Nav.BACK -> if (card.ended) stopAndClose(keepPlace = false) else watchOn()
+            Nav.PLAY_PAUSE, Nav.MENU -> Unit
         }
+    }
+
+    /** Watch Credits, a scene, or Back while the video plays: the video full screen again, the screen back at its end. */
+    private fun watchOn() {
+        endScreen = null
+        endWatching = true
+    }
+
+    /** Play or More Info for a title of More Like This: the video stops (its place kept), then the title. */
+    private fun pick(t: Title, play: Boolean) {
+        val ended = afterEnd
+        endScreen = null
+        stopAndClose(keepPlace = !ended, leave = !play)
+        endPick(t, play)
     }
 
     private fun read(e: Engine) {
@@ -786,7 +900,7 @@ class PlayerModel(
      * title, its synopsis and when it ends). Not while the TV switches its mode for the video: once a video whose file
      * doesn't say its rate has shown a few seconds, the TV may switch then ([settling]).
      */
-    val paused: Boolean get() = item != null && started && !playing && !buffering && status.isEmpty() && !settling
+    val paused: Boolean get() = item != null && started && !playing && !buffering && status.isEmpty() && !settling && endScreen == null
 
     /** A live channel plays (no "Ends at"). */
     val live: Boolean get() = isLive
@@ -866,11 +980,11 @@ class PlayerModel(
             if (k == Nav.BACK) stopAndClose(keepPlace = false)
             return true
         }
-        upNext?.let {
-            upNextKey(it, k)
+        endScreen?.let {
+            endKey(it, k)
             return true
         }
-        // ended, the card on its way: Back leaves, nothing else does anything
+        // ended, the end screen on its way: Back leaves, nothing else does anything
         if (afterEnd) {
             if (k == Nav.BACK) stopAndClose(keepPlace = false)
             return true
@@ -976,8 +1090,8 @@ class PlayerModel(
                 return true
             }
             MediaKey.FORWARD, MediaKey.REWIND -> {
-                // the Up Next card keeps the keys it has
-                if (upNext != null) return true
+                // the end screen keeps the keys it has
+                if (endScreen != null) return true
                 // the Skip button goes away, as with any other key
                 skip?.let {
                     handled += it.key
@@ -1280,7 +1394,11 @@ class PlayerModel(
         val e = engine()
         if (item != null && keepPlace) {
             e?.let { read(it) }
-            if (started) {
+            if (started && finished()) {
+                // left in its credits, or once its end screen's moment had come: watched, as if it had run out
+                tell("stop", 100.0)
+                item?.takeIf { it.tracked }?.let { progress().keepPlace(it.playing, durationMs, durationMs) }
+            } else if (started) {
                 tell("stop")
                 keep(force = true)
             }
@@ -1298,12 +1416,35 @@ class PlayerModel(
         menu = null
         info = null
         sourcePanel = null
-        upNext = null
+        endScreen = null
+        endComing = false
+        endWatching = false
         afterEnd = false
         skip = null
         nextUp = null
         closeButtons()
         if (leave) close()
+    }
+
+    /**
+     * (Trung's list of 27 Dec 2026: finished episodes were sometimes not marked complete, he thought when left while
+     * the credits played) Where the video is now lies in its end credits, or past the end screen's moment (Settings ›
+     * Playback › Next episode): stopped there, it is watched. The accounts count a stop as watched only past 80 or 90 %
+     * and the box kept its place below 92 %, so Next Episode in a half-hour episode's credits (often at 85 to 90 %)
+     * left it in Continue Watching. Taken from the place, not from the screen having come: a viewer who went back to
+     * the middle after it came is not marked.
+     */
+    private fun finished(): Boolean {
+        val p = item ?: return false
+        if (p.trailer || p.live || p.untracked || durationMs <= 0) return false
+        val total = durationMs / 1000.0
+        val pos = positionMs / 1000.0
+        val credits = Segments.creditsStart(segments, total)
+        if (credits != null && credits < total - UpNext.CREDITS_TAIL && pos >= credits) return true
+        return UpNext.due(
+            setting("upnext_when").ifEmpty { "credits" }, pos, total, creditsAt = credits,
+            percent = setting("upnext_percent").toIntOrNull() ?: 99, countdown = setting("upnext_seconds").toIntOrNull() ?: 20,
+        ).now
     }
 
     /** Play / Pause from the pages while the film plays on behind them. */
@@ -1372,6 +1513,16 @@ class PlayerModel(
         /** How long an ended episode waits for its next-episode card's details before the player closes. */
         const val AFTER_END_WAIT_MS = 15_000L
 
+        /** The end screen's corner (dp): the video's width, and the gap between the buttons above it. */
+        const val CORNER_W = 320f
+        const val PILL_GAP = 8f
+
+        /**
+         * A button's width above the corner for its words (dp, 13.5 sp Inter SemiBold, 15 dp each side; at most a few
+         * dp over, so a row never runs past the corner), at the Text size's [scale].
+         */
+        fun pillWidth(words: String, scale: Float): Float = maxOf(85f, words.length * 7.3f * scale + 30f)
+
         /**
          * The glass panel's row, left to right (gen_player.osd_panel): Episodes (an episode), Streams, Audio, Subtitles, Start over, Back 10 |
          * Play | Forward 10, Next, Stop, Stream info, Watch Party. Stop is three presses right of Play, as on the floating row.
@@ -1431,6 +1582,21 @@ class PlayerModel(
 
         /** Where the box switches the TV itself: how long it is given before Prism TV asks (it took 0.2 s when it did). */
         const val BOX_FIRST_MS = 2_000L
+
+        /** How often a video still starting is looked at ([watchStart]). */
+        const val START_CHECK_MS = 15_000L
+
+        /** After this long with nothing shown, the page says the server is slow. */
+        const val SLOW_START_MS = 15_000L
+
+        /** After this long with nothing shown and nothing more loading, the source counts as one that didn't play. */
+        const val START_LIMIT_MS = 45_000L
+
+        /** And after this long however slowly it loads. */
+        const val START_MOST_MS = 120_000L
+
+        /** Loaded ahead by more than this since the last look: the server is still sending. */
+        const val LOADING_MS = 500L
         const val SEEK_MS = 10_000L
         const val CONTROLS_MS = 4_000L
 

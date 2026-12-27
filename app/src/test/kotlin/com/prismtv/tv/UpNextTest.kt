@@ -7,6 +7,7 @@ import com.prismtv.core.net.HttpAnswer
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.Progress
 import com.prismtv.core.play.Segments
+import com.prismtv.tv.player.EndArea
 import com.prismtv.tv.player.PlayerButton
 import com.prismtv.core.settings.MemoryBackend
 import com.prismtv.core.settings.SettingsStore
@@ -67,6 +68,9 @@ class UpNextTest {
     private val show = SampleFeed.title(1).copy(imdb = "tt0000001")
     private val episode = PlayItem(show, 1, 4, "Four")
     private val next = PlayItem(show, 1, 5, "Five")
+    private val film = PlayItem(SampleFeed.title(2).copy(imdb = "tt0000002"))
+    private val more = (3..5).map { SampleFeed.title(it) }
+    private val picked = mutableListOf<Pair<com.prismtv.core.browse.Title, Boolean>>()
     private var closed = 0
     private val store = SettingsStore(MemoryBackend())
     private val keep = Keep({ store[it] }, { id, v -> store[id] = v })
@@ -78,58 +82,76 @@ class UpNextTest {
         clock = { now }, setting = { settings[it].orEmpty() }, nextEpisode = { if (it == episode) next else null },
         playNext = { played += it },
         segmentsOf = { _, _ -> segments },
+        moreLike = { if (it == film) more else emptyList() },
+        endPick = { t, playIt -> picked += t to playIt },
     )
     // none known unless a test says so: Up Next then comes at the percentage
     private var segments: Map<String, List<Segments.Span>> = emptyMap()
     private val introAndCredits = mapOf("intro" to listOf(Segments.Span(60.0, 120.0)), "credits" to listOf(Segments.Span(2600.0, null)))
 
     @Test
-    fun theCardComesUpNearTheEndAndCountsDownToTheNextEpisode() {
+    fun theEndScreenComesNearTheEndAndCountsDownToTheNextEpisode() {
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_500_000
         model.tick()
-        assertNull(model.upNext)
-        // 95 % watched (no credits known): the card, counting down 20 s
+        assertNull(model.endScreen)
+        // 95 % watched (no credits known): the end screen, the video in the corner, counting down 20 s
         video.positionMs = 2_570_000
         model.tick()
-        assertEquals(next, model.upNext!!.next)
-        assertEquals("Next episode in 20", model.upNextLine)
+        val card = model.endScreen!!
+        assertEquals(next, card.next)
+        assertEquals(EndArea.TOP, card.area)
+        assertEquals("Next Episode in 20", card.nextLabel(now))
+        assertEquals(false, model.controls)
         now += 12_000
-        assertEquals("Next episode in 8", model.upNextLine)
+        assertEquals("Next Episode in 8", card.nextLabel(now))
         now += 8_000
         model.tick()
-        assertNull(model.upNext)
+        assertNull(model.endScreen)
         assertEquals(listOf(next), played)
         // the player didn't close to the page it came from: the next episode takes its place
         assertEquals(0, closed)
     }
 
     @Test
-    fun keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce() {
+    fun watchCreditsPutsTheScreenAwayUntilTheVideoRunsOut() {
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_600_000
         model.tick()
-        assertNotNull(model.upNext)
+        assertNotNull(model.endScreen)
+        // Right from Next Episode: Watch Credits above the corner (no scenes: alone)
         model.onKey(Nav.RIGHT)
+        assertEquals(EndArea.CORNER, model.endScreen!!.area)
+        assertEquals("Watch Credits", model.endScreen!!.labels[model.endScreen!!.cornerIndex])
         model.onKey(Nav.OK)
-        assertNull(model.upNext)
+        assertNull(model.endScreen)
         now += 30_000
         model.tick()
+        assertNull(model.endScreen)
         assertEquals(emptyList<PlayItem>(), played)
-        // a film never asks; nor does a second card come for the same episode
+        // the video runs out: the screen comes back, a short countdown, the watched episode's picture in the corner
+        ends(2_700_000)
+        val back = model.endScreen!!
+        assertEquals(true, back.ended)
+        assertEquals(false, back.corner)
+        assertEquals("Next Episode in 10", back.nextLabel(now))
+        now += 10_000
+        model.tick()
+        assertEquals(listOf(next), played)
+        // a title that is neither an episode nor a film never asks
         model.start(episode.copy(season = null, episode = null), SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_690_000
         model.tick()
-        assertNull(model.upNext)
+        assertNull(model.endScreen)
     }
 
     @Test
-    fun withoutAutoplayTheCardSaysUpNextAndGoes() {
+    fun withoutAutoplayTheButtonSaysPlayNextEpisode() {
         settings["autoplay_next"] = "false"
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_600_000
         model.tick()
-        assertEquals("Up next", model.upNextLine)
+        assertEquals("Play Next Episode", model.endScreen!!.nextLabel(now))
         model.onKey(Nav.OK)
         assertEquals(listOf(next), played)
     }
@@ -142,49 +164,51 @@ class UpNextTest {
     }
 
     @Test
-    fun theEpisodeRunningOutUnderTheCardPlaysTheNextOneAtOnce() {
+    fun theEpisodeRunningOutUnderTheScreenPlaysTheNextOneAtOnce() {
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_600_000
         model.tick()
-        assertNotNull(model.upNext)
+        assertNotNull(model.endScreen)
         ends(2_700_000)
         assertEquals(listOf(next), played)
         assertEquals(0, closed)
     }
 
     @Test
-    fun withoutAutoplayTheCardStaysAfterTheEndSayingNotNow() {
+    fun withoutAutoplayTheScreenStaysAfterTheEndUntilBack() {
         // (0.99.122) the card used to go with the player as the file ended under it
         settings["autoplay_next"] = "false"
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_600_000
         model.tick()
-        assertEquals("Keep Watching", model.upNext!!.keep)
+        assertEquals(true, model.endScreen!!.corner)
         ends(2_700_000)
         assertEquals(true, model.afterEnd)
-        assertEquals("Not Now", model.upNext!!.keep)
+        assertEquals(true, model.endScreen!!.ended)
         assertEquals(false, model.controls)
         assertEquals(0, closed)
-        // the rest of its time, then it goes and the player with it
-        now += 20_000
+        // no countdown: it stays
+        now += 60_000
         model.tick()
-        assertNull(model.upNext)
+        assertNotNull(model.endScreen)
+        // Back after the end leaves
+        model.onKey(Nav.BACK)
+        assertNull(model.endScreen)
         assertEquals(1, closed)
         assertEquals(emptyList<PlayItem>(), played)
     }
 
     @Test
-    fun notNowAfterTheEndLeavesAndPlayNowPlays() {
+    fun backAfterTheEndLeavesAndNextEpisodePlays() {
         settings["autoplay_next"] = "false"
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_600_000
         model.tick()
         ends(2_700_000)
-        model.onKey(Nav.RIGHT)
-        model.onKey(Nav.OK)
+        model.onKey(Nav.BACK)
         assertEquals(1, closed)
         assertNull(model.item)
-        // again, Play Now this time
+        // again, Next Episode this time
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_600_000
         model.tick()
@@ -194,18 +218,18 @@ class UpNextTest {
     }
 
     @Test
-    fun anEpisodeThatEndsBeforeItsCardGetsOneAfterTheEnd() {
-        // a source shorter than it was said to be: the card's moment (99 %) never came
+    fun anEpisodeThatEndsBeforeItsScreenGetsOneAfterTheEnd() {
+        // a source shorter than it was said to be: the screen's moment (99 %) never came
         settings["upnext_percent"] = "99"
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 2_500_000
         model.tick()
-        assertNull(model.upNext)
+        assertNull(model.endScreen)
         ends(2_640_000)
-        val card = model.upNext!!
+        val card = model.endScreen!!
         assertEquals(next, card.next)
         assertEquals(true, card.ended)
-        assertEquals("Next episode in 10", model.upNextLine)
+        assertEquals("Next Episode in 10", card.nextLabel(now))
         assertEquals(0, closed)
         now += 10_000
         model.tick()
@@ -213,24 +237,24 @@ class UpNextTest {
     }
 
     @Test
-    fun aStreamBrokenOffEarlyOrALastEpisodeJustCloses() {
+    fun aStreamBrokenOffEarlyOrALastEpisodeWithNothingLikeItJustCloses() {
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 1_000_000
         model.tick()
         ends(1_200_000)
-        assertNull(model.upNext)
+        assertNull(model.endScreen)
         assertEquals(false, model.afterEnd)
         assertEquals(1, closed)
-        // no episode after it
+        // no episode after it, and no title like it
         val last = PlayItem(show, 1, 9, "Nine")
         model.start(last, SampleSources.sources(), 0, fallBack = false)
         ends(2_700_000)
-        assertNull(model.upNext)
+        assertNull(model.endScreen)
         assertEquals(2, closed)
     }
 
     @Test
-    fun theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext() {
+    fun theSkipButtonJumpsOverTheIntroAndTheCreditsBringTheEndScreen() {
         segments = introAndCredits
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
         video.positionMs = 70_000
@@ -243,14 +267,128 @@ class UpNextTest {
         video.positionMs = 80_000
         model.tick()
         assertNull(model.skip)
-        // the credits are known: Up Next comes at them, not at 95 %
+        // the credits are known: the end screen comes at them, not at 95 %
         video.positionMs = 2_590_000
         model.tick()
-        assertNull(model.upNext)
+        assertNull(model.endScreen)
         video.positionMs = 2_601_000
         model.tick()
-        assertNotNull(model.upNext)
-        assertEquals("Next episode in 20", model.upNextLine)
+        assertEquals("Next Episode in 20", model.endScreen!!.nextLabel(now))
+    }
+
+    @Test
+    fun nextEpisodeInTheCreditsMarksTheEpisodeWatched() {
+        // (Trung's list of 27 Dec 2026) a half-hour show's credits start at 85 %: Next Episode there used to tell the
+        // accounts 85 % and keep the place, so the episode stayed in Continue Watching
+        segments = mapOf("credits" to listOf(Segments.Span(2295.0, null)))
+        val stops = mutableListOf<Double>()
+        progress.stopped = { _, pct -> stops += pct }
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_300_000
+        model.tick()
+        assertNotNull(model.endScreen)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(next), played)
+        assertEquals(listOf(100.0), stops)
+        assertEquals(0L, progress.resumeAt(episode.playing))
+        assertTrue(progress.places().none { it.ref.key() == episode.playing.ref!!.key() })
+    }
+
+    @Test
+    fun stoppedInTheCreditsIsWatchedButBackInTheMiddleIsNot() {
+        segments = mapOf("credits" to listOf(Segments.Span(2295.0, null)))
+        val stops = mutableListOf<Double>()
+        progress.stopped = { _, pct -> stops += pct }
+        // Back from the end screen, then Stop while the credits play: watched
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_310_000
+        model.tick()
+        model.onKey(Nav.BACK)
+        model.stopAndClose()
+        assertEquals(listOf(100.0), stops)
+        // gone back to the middle after the screen came: its place is kept
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_310_000
+        model.tick()
+        model.onKey(Nav.BACK)
+        video.positionMs = 1_200_000
+        model.tick()
+        model.stopAndClose()
+        assertEquals(2, stops.size)
+        assertTrue(stops[1] < 50.0)
+        assertEquals(1_200_000L, progress.resumeAt(episode.playing))
+    }
+
+    @Test
+    fun aFilmEndsOnMoreLikeThisWithItsScenesAboveTheCorner() {
+        // two stretches of credits: a scene between them (mid-credits) and one after the last (post-credits)
+        segments = mapOf("credits" to listOf(Segments.Span(2400.0, 2460.0), Segments.Span(2500.0, 2620.0)))
+        model.start(film, SampleSources.sources(), 0, fallBack = false)
+        // the first stretch of credits: no Skip Credits, the end screen instead
+        video.positionMs = 2_401_000
+        model.tick()
+        assertNull(model.skip)
+        val card = model.endScreen!!
+        assertEquals(null, card.next)
+        assertEquals(more, card.more)
+        assertEquals(listOf("Watch Credits", "Mid-Credits", "Post-Credits"), card.labels)
+        assertEquals(listOf(listOf(0), listOf(1, 2)), card.rows)
+        // More Like This has the focus; Up goes to Play, Right to More Info, Right again to Watch Credits
+        assertEquals(EndArea.ROW, card.area)
+        model.onKey(Nav.UP)
+        assertEquals(EndArea.TOP to 0, model.endScreen!!.area to model.endScreen!!.topAt)
+        model.onKey(Nav.RIGHT)
+        model.onKey(Nav.RIGHT)
+        assertEquals(EndArea.CORNER, model.endScreen!!.area)
+        assertEquals(0, model.endScreen!!.cornerIndex)
+        // Down to the scenes, Right to Post-Credits: it jumps there, the video full screen again
+        model.onKey(Nav.DOWN)
+        model.onKey(Nav.RIGHT)
+        assertEquals("Post-Credits", model.endScreen!!.labels[model.endScreen!!.cornerIndex])
+        model.onKey(Nav.OK)
+        assertNull(model.endScreen)
+        assertEquals(2_620_000L, video.positionMs)
+        // the film runs out: More Like This again, the scene buttons gone
+        ends(2_700_000)
+        val after = model.endScreen!!
+        assertEquals(true, after.ended)
+        assertEquals(EndArea.ROW, after.area)
+        // Right along the row, then OK: its page (the player closes, its place kept)
+        model.onKey(Nav.RIGHT)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(more[1] to false), picked)
+        assertNull(model.item)
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun playOnTheEndScreenPlaysTheTitleAndBackWatchesTheCredits() {
+        model.start(film, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_570_000
+        model.tick()
+        // Back while the video plays: the credits, full screen
+        model.onKey(Nav.BACK)
+        assertNull(model.endScreen)
+        assertNotNull(model.item)
+        // the screen comes back only when the film runs out; then Up to Play
+        ends(2_700_000)
+        model.onKey(Nav.UP)
+        model.onKey(Nav.OK)
+        assertEquals(listOf(more[0] to true), picked)
+        // Play: the player hands over without going back to the page first
+        assertEquals(0, closed)
+        assertNull(model.item)
+    }
+
+    @Test
+    fun withMoreLikeThisAtTheEndOffAFilmKeepsItsSkipCredits() {
+        settings["morelike_end"] = "false"
+        segments = mapOf("credits" to listOf(Segments.Span(2400.0, 2460.0), Segments.Span(2500.0, 2620.0)))
+        model.start(film, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_401_000
+        model.tick()
+        assertNull(model.endScreen)
+        assertEquals("Skip Credits", model.skip!!.label)
     }
 
     @Test
@@ -401,6 +539,91 @@ class UpNextTest {
         model.onKey(Nav.DOWN)
         assertEquals(false, model.onBar)
         assertEquals(listOf("4K", "DOLBY VISION", "ATMOS"), PlayerModel.chipsOf("3840×2160 · Dolby Vision profile 8 · DD+ Atmos 7.1"))
+        // Stream info names the codec underneath and the profile's picture (25 Dec 2026): "8.1" is not a sound
+        assertEquals(listOf("4K", "DOLBY VISION", "7.1"), PlayerModel.chipsOf("3840×2160 · HEVC · Dolby Vision profile 8.1 · TrueHD 7.1"))
+        assertEquals(listOf("4K", "DOLBY VISION"), PlayerModel.chipsOf("3840×2160 · AV1 · Dolby Vision profile 10.1 · AAC 2.0"))
         assertEquals(listOf("1080p", "HDR10", "5.1"), PlayerModel.chipsOf("1920×800 · Dolby Vision profile 7, played as HDR10 · DTS-HD 5.1"))
+    }
+
+    /** A player whose server sends nothing ([loads]: or sends a little more with every second of the clock). */
+    private inner class Silent(val loads: Boolean = false) : Engine {
+        val opened = mutableListOf<String>()
+        private var openedAt = 0L
+        override var listener: Engine.Listener? = null
+        override var positionMs = 0L
+        override val durationMs = 0L
+        /** What the loading page said at each look (set [page] to read it). */
+        val pages = mutableListOf<String>()
+        var page: () -> String = { "" }
+        override val bufferedMs: Long get() {
+            pages += page()
+            return if (loads) (now - openedAt) / 10 else 0L
+        }
+        override fun open(url: String, headers: Map<String, String>, startMs: Long) {
+            opened += url
+            openedAt = now
+        }
+        override fun play() = Unit
+        override fun pause() = Unit
+        override fun seekTo(ms: Long) = Unit
+        override fun stop() = Unit
+    }
+
+    /** Its waits move the clock, as real ones do. */
+    private val ticking = object : Worker {
+        override fun launch(block: suspend Worker.() -> Unit) = kotlinx.coroutines.runBlocking { block() }
+        override suspend fun <T> io(job: () -> T): T = job()
+        override suspend fun pause(ms: Long) {
+            now += ms
+        }
+    }
+
+    @Test
+    fun aSourceWhoseServerSendsNothingIsNotLeftOnStarting() {
+        val silent = Silent()
+        val said = mutableListOf<String>()
+        var backToTheList = -1L
+        val began = now
+        val m = PlayerModel(
+            ticking, engine = { silent }, progress = { progress }, say = { said += it },
+            failed = { _, _, _ -> backToTheList = now - began }, close = {}, clock = { now },
+        )
+        m.start(episode, SampleSources.sources(), 0, fallBack = false)
+        // 45 s with nothing loaded: the sources come back, with a word on why
+        assertEquals(45_000L, backToTheList)
+        assertTrue(said.last(), said.last().startsWith("That source didn’t start"))
+        assertEquals(1, silent.opened.size)
+    }
+
+    @Test
+    fun withPlayTheFirstSourceTheNextOneIsTried() {
+        val silent = Silent()
+        var gaveUp = false
+        val m = PlayerModel(
+            ticking, engine = { silent }, progress = { progress }, say = {},
+            failed = { _, _, _ -> gaveUp = true }, close = {}, clock = { now },
+        )
+        m.start(episode, SampleSources.sources(), 0, fallBack = true)
+        // the first and two more (the add-on's rule), then the list
+        assertEquals(3, silent.opened.size)
+        assertTrue(gaveUp)
+    }
+
+    @Test
+    fun aSlowServerThatKeepsSendingIsGivenLonger() {
+        val slow = Silent(loads = true)
+        var after = -1L
+        val began = now
+        val m = PlayerModel(
+            ticking, engine = { slow }, progress = { progress }, say = {},
+            failed = { _, _, _ -> after = now - began }, close = {}, clock = { now },
+        )
+        slow.page = { m.status }
+        m.start(episode, SampleSources.sources(), 0, fallBack = false)
+        // "Starting…" at the first look, then a word that the server is slow
+        assertEquals("Starting…", slow.pages.first())
+        assertEquals("Still starting… the server is slow to send the video", slow.pages.last())
+        // still loading at 45 s: it waits on, up to two minutes in all
+        assertEquals(120_000L, after)
     }
 }

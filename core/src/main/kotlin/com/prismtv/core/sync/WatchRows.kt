@@ -22,6 +22,8 @@ class WatchRows(
     private val today: () -> LocalDate = LocalDate::now,
     /** Titles removed by hand ([HiddenRows.snapshot]). */
     private val hidden: () -> Map<String, Map<String, String>> = { emptyMap() },
+    /** Shows watched again ([Rewatches.snapshot]). */
+    private val rewatches: () -> Map<String, String> = { emptyMap() },
 ) {
     private fun filmKey(p: Position) = "movie:" + (p.ref.ids["tmdb"] ?: p.ref.ids["imdb"].orEmpty())
     private fun showKey(p: Position) = "tv:" + p.ref.showKey().orEmpty()
@@ -105,16 +107,21 @@ class WatchRows(
             if (!p.ref.film && p.percent >= 2 && p.percent < 95) paused.getOrPut(p.ref.showKey().orEmpty()) { ArrayList() } += (p.ref.season ?: 0) to (p.ref.episode ?: 0)
         }
         val order = compareBy<Pair<Int, Int>>({ it.first }, { it.second })
-        val shows = watched.episodes.mapNotNull { (key, eps) ->
+        val again = rewatches()
+        val seen = HashMap<String, Set<Pair<Int, Int>>>()
+        val shows = watched.episodes.mapNotNull { (key, all) ->
+            // a show watched again counts only this round's episodes: the next one follows the last of those
+            val eps = Rewatches.round(all, again[key])
             val regular = eps.keys.filter { it.first > 0 }
             if (regular.isEmpty()) return@mapNotNull null
             val last = regular.maxWith(order)
             if (paused[key].orEmpty().any { order.compare(it, last) > 0 }) return@mapNotNull null
-            Triple(eps.values.max(), key, last)
+            seen[key] = eps.keys
+            Triple(all.values.max(), key, last)
         }.sortedWith(compareByDescending<Triple<String, String, Pair<Int, Int>>> { it.first }.thenByDescending { it.second }).take(limit * 2)
         val day = today().toString()
         val gone = hidden()
-        val found = parallel(shows) { row -> nextEpisode(watched, row.second, row.third, day, includeUpcoming) }
+        val found = parallel(shows) { row -> nextEpisode(watched, row.second, row.third, day, includeUpcoming, seen[row.second]) }
         val out = shows.zip(found).mapNotNull { (row, t) ->
             t ?: return@mapNotNull null
             val mark = HideMark("next_up", "tv:${row.second}", "${t.season}:${t.episode}")
@@ -123,9 +130,12 @@ class WatchRows(
         return (out.filter { it.airDate.take(10) == day } + out.filter { it.airDate.take(10) != day }).take(limit)
     }
 
-    private fun nextEpisode(watched: Watched, key: String, last: Pair<Int, Int>, day: String, upcoming: Boolean = false): Title? {
+    private fun nextEpisode(
+        watched: Watched, key: String, last: Pair<Int, Int>, day: String, upcoming: Boolean = false,
+        seen: Set<Pair<Int, Int>>? = null,
+    ): Title? {
         val s = show(watched.showIds[key].orEmpty()) ?: return null
-        val seen = watched.episodes[key].orEmpty()
+        val seen = seen ?: watched.episodes[key].orEmpty().keys
         for ((season, after) in listOf(last.first to last.second, last.first + 1 to 0)) {
             if (s.seasonList.none { it.number == season }) continue
             val eps = browse.tmdb.season(s.tmdb, season)?.get("episodes").objs
@@ -160,11 +170,12 @@ class WatchRows(
             .maxByOrNull { it.pausedAt }
         if (part != null) return PlayTarget(part.ref.season, part.ref.episode, part.percent)
         val watched = data.watched()
-        val regular = watched.episodes[showKey].orEmpty().keys.filter { it.first > 0 }
+        val eps = Rewatches.round(watched.episodes[showKey].orEmpty(), rewatches()[showKey])
+        val regular = eps.keys.filter { it.first > 0 }
         if (regular.isEmpty()) return null
         val last = regular.maxWith(compareBy<Pair<Int, Int>>({ it.first }, { it.second }))
         if (watched.showIds[showKey] == null) watched.showIds[showKey] = mapOf("tmdb" to tmdb.toString())
-        val next = nextEpisode(watched, showKey, last, today().toString()) ?: return null
+        val next = nextEpisode(watched, showKey, last, today().toString(), seen = eps.keys) ?: return null
         return PlayTarget(next.season, next.episode)
     }
 

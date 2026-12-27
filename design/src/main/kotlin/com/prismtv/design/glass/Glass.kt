@@ -42,7 +42,7 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /**
- * What Liquid Glass shows inside it. Clear Liquid Glass is always sharp, bent only at the rim (Apple's clear glass);
+ * What Liquid Glass shows inside it. Clear and Thin Liquid Glass are always sharp, bent only at the rim (Apple's clear glass);
  * Liquid Glass is blurred (Apple's regular glass; the Kodi skin's, prismtv/lens.py) unless its design choice says
  * sharp, the launcher's ([DesignChoice.LIQUID_INSIDE]).
  */

@@ -150,6 +150,10 @@ class Watched {
         episodes[key]?.remove(ref.season!! to ref.episode!!)
     }
 
+    /** When a film or an episode was last watched; null when it was not. */
+    fun whenOf(ref: MediaRef): String? =
+        if (ref.film) movies[ref.key()]?.second else episodes[ref.showKey()]?.get(ref.season!! to ref.episode!!)
+
     fun has(ref: MediaRef): Boolean =
         if (ref.film) ref.key() in movies else episodes[ref.showKey()]?.containsKey(ref.season!! to ref.episode!!) == true
 

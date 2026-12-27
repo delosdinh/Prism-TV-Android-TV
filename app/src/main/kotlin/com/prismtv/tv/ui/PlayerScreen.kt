@@ -18,20 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
-import androidx.compose.material.icons.rounded.Audiotrack
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -44,6 +32,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.core.looks.MaterialDesign
 import com.prismtv.design.components.PIcon
+import com.prismtv.design.components.PlayerGlyphs
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.components.glassText
 import com.prismtv.design.glass.LocalBackdrop
@@ -138,19 +127,33 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
     } else {
         Modifier.fillMaxSize().background(Color.Black)
     }
+    // the end screen (the add-on's 0.99.128 to 0.99.132): the video goes on in the bottom right corner, the screen's
+    // picture drawn under it. The same video view moves (no new surface); nothing slides, the screen fades in (Kodi's
+    // too: its videowindow can't be moved by an animation)
+    val end = model.endScreen
+    var lastEnd by remember { mutableStateOf(end) }
+    if (end != null) lastEnd = end
     Box(bars) {
+        AnimatedVisibility(end != null, enter = fadeIn(tween(320)), exit = fadeOut(tween(200))) {
+            lastEnd?.let { EndBackdrop(it) }
+        }
+        val videoAt = if (end != null) {
+            Modifier.offset(x = END_CORNER_X.dp, y = END_CORNER_Y.dp).size(END_CORNER_W.dp, END_CORNER_H.dp)
+        } else {
+            Modifier.fillMaxSize()
+        }
         if (model.sample) {
             // debug builds' made-up player: the test picture where the video would be
-            env.backdrops.lastOrNull()?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            env.backdrops.lastOrNull()?.let { Image(it, null, videoAt, contentScale = ContentScale.Crop) }
         } else {
-            env.video(Modifier.fillMaxSize())
+            env.video(videoAt)
         }
         // the panels' glass over the video: small copies of the picture while the controls or a panel are up
         val videoGlass = rememberVideoGlass()
         val panelOpen = model.menu != null || model.info != null || model.sourcePanel != null || model.episodesBar?.open == true
         VideoGlassSource(videoGlass, active = shown || panelOpen, sample = if (model.sample) env.backdrops.lastOrNull() else null, item = item)
         val loading = model.status.isNotEmpty()
-        if (model.buffering && !loading) Spinner(Modifier.align(Alignment.Center))
+        if (model.buffering && !loading && end == null) Spinner(Modifier.align(Alignment.Center))
         // paused: the picture dimmed, the title, its synopsis and when it ends (gen_player.seek_bar), under the controls.
         // It fades in with the controls, as one (Trung, 24 Dec 2026, on the AM9 Pro: "at pause the blur glass shows up
         // first then the darkening then the pause info overlay"; the skin's 0.7 s wait before it is dropped), and the
@@ -216,15 +219,8 @@ fun PlayerScreen(model: PlayerModel, weather: Weather? = null, fahrenheit: Boole
                 }
             }
         }
-        // the next-episode card slides in from the right (the add-on's prismtv-upnext.xml)
-        var lastCard by remember { mutableStateOf(model.upNext) }
-        model.upNext?.let { lastCard = it }
-        AnimatedVisibility(
-            model.upNext != null,
-            enter = slideInHorizontally(tween(320, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200)),
-            exit = slideOutHorizontally(tween(240)) { it } + fadeOut(tween(240)),
-        ) {
-            lastCard?.let { UpNextPanel(it, model) }
+        AnimatedVisibility(end != null, enter = fadeIn(tween(320)), exit = fadeOut(tween(200))) {
+            lastEnd?.let { EndScreenView(it) }
         }
         // the skin's loading page while the sources are found and the chosen one starts; it fades as the video shows
         AnimatedVisibility(loading, enter = fadeIn(tween(300)), exit = fadeOut(tween(400))) {
@@ -365,13 +361,13 @@ private fun GlassPanel(model: PlayerModel) {
             val focus = if (model.onBar) -1 else model.buttonAt
             val play = list.indexOf(PlayerButton.PLAY)
             Row(Modifier.offset(x = 56.dp, y = 468.dp).width(391.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-                list.withIndex().filter { it.index < play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, tint = tintOf(b, model)) }
+                list.withIndex().filter { it.index < play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, glyph = glyphOf(b), tint = tintOf(b, model)) }
             }
             Box(Modifier.offset(x = 459.dp, y = 464.dp)) {
-                RoundButton(iconOf(PlayerButton.PLAY, model.playing), play == focus, size = 42.dp, glyph = 21.dp)
+                RoundButton(iconOf(PlayerButton.PLAY, model.playing), play == focus, size = 42.dp, glyph = 18.dp)
             }
             Row(Modifier.offset(x = 513.dp, y = 468.dp).width(391.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                list.withIndex().filter { it.index > play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, tint = tintOf(b, model)) }
+                list.withIndex().filter { it.index > play }.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, glyph = glyphOf(b), tint = tintOf(b, model)) }
             }
         }
     }
@@ -390,10 +386,10 @@ private fun Buttons(model: PlayerModel) {
         val transport = list.withIndex().filter { it.value.transport }
         val right = list.withIndex().filter { !it.value.transport }
         Row(Modifier.offset(x = 280.dp, y = ROW_Y).width(400.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
-            transport.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, tint = tintOf(b, model)) }
+            transport.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, glyph = glyphOf(b), tint = tintOf(b, model)) }
         }
         Row(Modifier.offset(x = 612.dp, y = ROW_Y).width(300.dp), horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.End)) {
-            right.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, tint = tintOf(b, model)) }
+            right.forEach { (i, b) -> RoundButton(iconOf(b, model.playing), i == focus, glyph = glyphOf(b), tint = tintOf(b, model)) }
         }
         val hint = model.hint
         if (hint.isNotEmpty()) {
@@ -409,25 +405,36 @@ private fun Buttons(model: PlayerModel) {
 
 private val ROW_Y = 417.dp
 
+/** The Kodi skin's own symbols (gen_player CLICKS: prev, back10, play / pause, fwd10, next, stop, subs, audio, stream,
+ * layers; the list symbol; Google's "groups" for Watch Party), Trung's ask of 27 Dec 2026. */
 private fun iconOf(b: PlayerButton, playing: Boolean): ImageVector = when (b) {
-    PlayerButton.START_OVER -> Icons.Rounded.SkipPrevious
-    PlayerButton.BACK10 -> Icons.Rounded.Replay10
-    PlayerButton.PLAY -> if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow
-    PlayerButton.FWD10 -> Icons.Rounded.Forward10
-    PlayerButton.SKIP -> Icons.Rounded.SkipNext
-    PlayerButton.STOP -> Icons.Rounded.Stop
-    PlayerButton.SUBTITLES -> Icons.Rounded.Subtitles
-    PlayerButton.AUDIO -> Icons.Rounded.Audiotrack
-    PlayerButton.INFO -> Icons.Rounded.Info
-    PlayerButton.STREAMS -> Icons.Rounded.Layers
-    // the skin's icon_list (0.99.116)
-    PlayerButton.EPISODES -> Icons.AutoMirrored.Rounded.FormatListBulleted
+    PlayerButton.START_OVER -> PlayerGlyphs.Previous
+    PlayerButton.BACK10 -> PlayerGlyphs.Back10
+    PlayerButton.PLAY -> if (playing) PlayerGlyphs.Pause else PlayerGlyphs.Play
+    PlayerButton.FWD10 -> PlayerGlyphs.Forward10
+    PlayerButton.SKIP -> PlayerGlyphs.Next
+    PlayerButton.STOP -> PlayerGlyphs.Stop
+    PlayerButton.SUBTITLES -> PlayerGlyphs.Subtitles
+    PlayerButton.AUDIO -> PlayerGlyphs.Audio
+    PlayerButton.INFO -> PlayerGlyphs.StreamInfo
+    PlayerButton.STREAMS -> PlayerGlyphs.Streams
+    PlayerButton.EPISODES -> PlayerGlyphs.List
     PlayerButton.PARTY -> Icons.Rounded.Groups
+}
+
+/**
+ * Each symbol at the size the skin gives its picture on a 68 px (34 dp) button: 58 of 136 (14.5 dp), the skip ones 72
+ * of 136 (18 dp), Play / Pause 28 px (14 dp), Episodes and Watch Party 36 px (18 dp).
+ */
+private fun glyphOf(b: PlayerButton): Dp = when (b) {
+    PlayerButton.BACK10, PlayerButton.FWD10, PlayerButton.EPISODES, PlayerButton.PARTY -> 18.dp
+    PlayerButton.PLAY -> 14.dp
+    else -> 14.5.dp
 }
 
 /** One round button: glass at rest with its glyph; focused, the bright circle with a blue glyph, a little larger. */
 @Composable
-private fun RoundButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, glyph: Dp = 18.dp, tint: Color? = null) {
+private fun RoundButton(icon: ImageVector, focused: Boolean, size: Dp = 34.dp, glyph: Dp = 14.5.dp, tint: Color? = null) {
     val f = glassFocus(LocalLook.current.glassLook)
     val grow by animateFloatAsState(if (focused) 1.08f else 1f, spring(dampingRatio = 0.6f, stiffness = 380f), label = "osd")
     Box(
@@ -551,7 +558,7 @@ private fun SourcePanelBody(model: PlayerModel, at: Int, menu: MenuGlassLook?) {
                             .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PIcon(Icons.Rounded.Layers, if (on) f.text else ink, 18.dp)
+                        PIcon(PlayerGlyphs.Streams, if (on) f.text else ink, 20.dp)
                         Spacer(Modifier.width(10.dp))
                         PText("All sources…", 14.5.sp, FontWeight.Medium, if (on) f.text else ink)
                     }
@@ -583,48 +590,6 @@ private fun StreamInfo(lines: List<Pair<String, String>>, foot: Dp, onGlass: Boo
                     PText(name, 13.sp, FontWeight.Medium, ink.copy(alpha = 0.65f), Modifier.width(130.dp))
                     PText(value, 13.sp, FontWeight.Medium, ink, maxLines = 2)
                 }
-            }
-        }
-    }
-}
-
-/**
- * The next-episode card (prismtv-upnext.xml, 1080p px / 2): a 270 x 200 glass panel at 650, 310 over the foot's
- * fall-off; the countdown, the episode's still, "S1 E2 · its name", Play Now and Keep Watching ("Not Now" once the
- * episode has ended under it, 0.99.122).
- */
-@Composable
-private fun UpNextPanel(card: com.prismtv.tv.player.UpNextCard, model: PlayerModel) {
-    var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(card) {
-        while (true) {
-            delay(250)
-            tick++
-        }
-    }
-    val line = remember(tick, card) { model.upNextLine }
-    val ink = glassText(GlassRole.BAR)
-    val still = rememberPicture(card.next.still.ifEmpty { card.next.title.landscape }, 480)
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.offset(y = 290.dp).fillMaxWidth().height(250.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)))))
-        Column(
-            Modifier
-                .offset(x = 650.dp, y = 310.dp)
-                .size(270.dp, 200.dp)
-                .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
-                .padding(start = 15.dp, end = 15.dp, top = 11.dp),
-        ) {
-            PText(line, 13.sp, FontWeight.Medium, ink.copy(alpha = 0.8f), Modifier.height(17.dp))
-            Box(
-                Modifier.padding(top = 5.dp).size(240.dp, 98.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1A2233)),
-            ) {
-                if (still != null) Canvas(Modifier.fillMaxSize()) { drawCover(still, size) }
-            }
-            val ep = card.next
-            PText("S${ep.season} E${ep.episode}  ·  ${ep.episodeName}", 15.sp, FontWeight.SemiBold, ink, Modifier.padding(top = 4.dp).height(20.dp), maxLines = 1)
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                GlassButton("Play Now", null, card.at == 0, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
-                GlassButton(card.keep, null, card.at == 1, Modifier.width(115.dp), height = 30.dp, textSize = 13.sp)
             }
         }
     }

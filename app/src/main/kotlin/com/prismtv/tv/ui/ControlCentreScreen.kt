@@ -16,14 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.layout.ContentScale
 import com.prismtv.core.music.MusicWords
@@ -88,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.design.components.PIcon
+import com.prismtv.design.components.PlayerGlyphs
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.components.glassText
@@ -499,15 +493,13 @@ private fun WeatherCard(focused: Boolean, y: Dp, dim: Color, weather: Weather?, 
 }
 
 /**
- * Now Playing's card (the skin's CC_PLAYING, 1080p px / 2): the cover at the left (in focus a white edge round it, a
- * little larger; OK opens Now Playing), "NOW PLAYING", the song and its artist, its bar and time, then Previous,
- * Play / Pause, Stop and Next in a row under the words.
+ * Now Playing's card (the skin's CC_PLAYING, 1080p px / 2): the cover at the left, "NOW PLAYING", the song and its
+ * artist, its bar and time, then Previous, Play / Pause, Stop and Next in a row under the words. The whole card takes
+ * the focus first, lit and a little larger as every control here (OK opens Now Playing, or the film).
  */
 @Composable
 private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: Color) {
     val song = music.song
-    val ink = glassText()
-    val soft = ink.copy(alpha = 0.70f)
     var pos by remember { mutableLongStateOf(music.positionMs) }
     LaunchedEffect(song?.key) {
         while (true) {
@@ -516,44 +508,48 @@ private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: 
         }
     }
     val length = music.durationMs
-    Box(Modifier.offset(CC_X, UNDER_CIRCLES).size(CC_W, NP_H).glass(RoundedCornerShape(15.dp), role = GlassRole.CONTROL, veil = dim)) {
-        val artFocused = model.focus == CcItem.NP_ART
-        val grow by animateFloatAsState(if (artFocused) 1.06f else 1f, tween(180, easing = CUBIC_OUT), label = "npArt")
-        val cover = rememberPicture(song?.art?.takeIf { it.isNotEmpty() }, 200)
-        Box(Modifier.offset(6.dp, 19.dp).size(57.dp).graphicsLayer { scaleX = grow; scaleY = grow }, contentAlignment = Alignment.Center) {
-            if (artFocused) Box(Modifier.matchParentSize().clip(RoundedCornerShape(7.dp)).background(Color.White))
-            Box(Modifier.size(51.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF262A35)), contentAlignment = Alignment.Center) {
-                if (cover != null) Image(cover, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                else PIcon(if (music.film) Icons.Rounded.Movie else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
+    Lit(model.focus == CcItem.NP_ART, Modifier.offset(CC_X, UNDER_CIRCLES).size(CC_W, NP_H), RoundedCornerShape(15.dp), dim) { lit ->
+        val ink = inkOf(lit)
+        val soft = ink.copy(alpha = if (lit) 0.60f else 0.70f)
+        Box(Modifier.fillMaxSize()) {
+            val cover = rememberPicture(song?.art?.takeIf { it.isNotEmpty() }, 200)
+            Box(Modifier.offset(6.dp, 19.dp).size(57.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(51.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF262A35)), contentAlignment = Alignment.Center) {
+                    if (cover != null) Image(cover, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    else PIcon(if (music.film) Icons.Rounded.Movie else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
+                }
             }
-        }
-        PText("NOW PLAYING", 12.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 8.dp).width(NP_W).height(14.dp))
-        PText(song?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, ink, Modifier.offset(NP_TEXT, 22.dp).width(NP_W).height(18.dp))
-        PText(song?.artist.orEmpty(), 13.5.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 40.dp).width(NP_W).height(15.dp))
-        val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
-        val bar = RoundedCornerShape(50)
-        Box(Modifier.offset(NP_TEXT, 59.dp).size(NP_W, 3.dp).clip(bar).background(ink.copy(alpha = 0.25f))) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(bar).background(ink))
-        }
-        val time = MusicWords.length((pos / 1000).toInt()).ifEmpty { "0:00" } +
-            (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
-        PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
-        Row(Modifier.offset(NP_TEXT, 83.dp).height(24.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            CardButton(if (music.film) Icons.Rounded.Replay10 else Icons.Rounded.SkipPrevious, model.focus == CcItem.NP_PREV, ink)
-            CardButton(if (music.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, model.focus == CcItem.NP_PLAY, ink)
-            CardButton(Icons.Rounded.Stop, model.focus == CcItem.NP_STOP, ink)
-            CardButton(if (music.film) Icons.Rounded.Forward10 else Icons.Rounded.SkipNext, model.focus == CcItem.NP_NEXT, ink)
+            PText("NOW PLAYING", 12.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 8.dp).width(NP_W).height(14.dp))
+            PText(song?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, ink, Modifier.offset(NP_TEXT, 22.dp).width(NP_W).height(18.dp))
+            PText(song?.artist.orEmpty(), 13.5.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 40.dp).width(NP_W).height(15.dp))
+            val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
+            val bar = RoundedCornerShape(50)
+            Box(Modifier.offset(NP_TEXT, 59.dp).size(NP_W, 3.dp).clip(bar).background(ink.copy(alpha = 0.25f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(bar).background(ink))
+            }
+            val time = MusicWords.length((pos / 1000).toInt()).ifEmpty { "0:00" } +
+                (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
+            PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
+            Row(Modifier.offset(NP_TEXT, 83.dp).height(24.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                CardButton(if (music.film) PlayerGlyphs.Back10 else PlayerGlyphs.Previous, model.focus == CcItem.NP_PREV, ink, if (music.film) 16.dp else 13.dp)
+                CardButton(if (music.playing) PlayerGlyphs.Pause else PlayerGlyphs.Play, model.focus == CcItem.NP_PLAY, ink)
+                CardButton(PlayerGlyphs.Stop, model.focus == CcItem.NP_STOP, ink)
+                CardButton(if (music.film) PlayerGlyphs.Forward10 else PlayerGlyphs.Next, model.focus == CcItem.NP_NEXT, ink, if (music.film) 16.dp else 13.dp)
+            }
         }
     }
 }
 
-/** A button of Now Playing's card: 24 dp, its symbol 10 dp (the skin's 48 px picture, a 40-of-96 symbol). */
+/**
+ * A button of Now Playing's card: 24 dp, the skin's own symbol (npx_*: a 48 px button, the symbol 52 of its 96, 64 for
+ * the skip ones), so 13 dp, 16 dp for 10 seconds back and ahead.
+ */
 @Composable
-private fun CardButton(icon: ImageVector, focused: Boolean, ink: Color) {
+private fun CardButton(icon: ImageVector, focused: Boolean, ink: Color, glyph: Dp = 13.dp) {
     val lit by animateFloatAsState(if (focused) 1f else 0f, spring(dampingRatio = 1f, stiffness = 620f), label = "npButton")
     Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
         if (lit > 0.01f) Box(Modifier.matchParentSize().alpha(lit).clip(CircleShape).background(NP_DISC))
-        PIcon(icon, if (focused) NP_INK else ink, 12.dp)
+        PIcon(icon, if (focused) NP_INK else ink, glyph)
     }
 }
 

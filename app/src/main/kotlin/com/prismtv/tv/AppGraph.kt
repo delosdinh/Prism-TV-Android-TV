@@ -93,6 +93,7 @@ import com.prismtv.tv.settings.SettingsModel
 import com.prismtv.tv.settings.StepsKind
 import java.time.LocalTime
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 
 /** What Prism TV asks of the box (the activity gives it; tests give a stand-in). */
 interface Platform : ControlCentreModel.Asks {
@@ -892,17 +893,19 @@ class AppGraph(
                 val host = com.prismtv.core.live.Channels.hostOf(link)
                 val state = if (setting == com.prismtv.core.live.LiveTv.GUIDE_LINKS) liveTv.guideState(link) else ""
                 val n = rows.size
-                rows += PopRow("$word  ·  $host" + if (state.isNotEmpty()) "  ·  $state" else "", "link") {
+                rows += PopRow("${i + 1}.  $word  ·  $host" + if (state.isNotEmpty()) "  ·  $state" else "", "link") {
+                    // moved or removed, as every list of links (the Kodi add-on's 0.99.131)
                     pop.show(
-                        listOf(
-                            PopRow("Remove this link ($host)", com.prismtv.core.browse.MenuWords.MINUS, red = true) {
-                                store[setting] = links.filterIndexed { k, _ -> k != i }.joinToString(" ")
+                        com.prismtv.core.phone.LinkLists.moves(i, links.size).map { how ->
+                            PopRow(how.words, MOVE_SYMBOLS[how], red = how == com.prismtv.core.phone.LinkLists.Move.REMOVE) {
+                                store[setting] = com.prismtv.core.phone.LinkLists.move(store[setting], setting, i, how)
+                                liveTv.forget()
                                 liveChanged()
-                                liveSourcesMenu(n)
-                            },
-                            PopRow("Keep it", "check_circle") { liveSourcesMenu(n) },
-                        ),
-                        heading = "Live TV sources",
+                                liveSourcesMenu((n + com.prismtv.core.phone.LinkLists.focusAfter(how, i, links.size) - i).coerceAtLeast(0))
+                            }
+                        },
+                        heading = "$word  ·  $host",
+                        back = { liveSourcesMenu(n) },
                     )
                 }
             }
@@ -1317,6 +1320,7 @@ class AppGraph(
         close = { screen = Screen.SETTINGS },
         accounts = accountsData,
         worker = worker,
+        addonLinks = { addonLinksList() },
     )
 
     /** The add-ons asked for streams: typed on the Add-ons card, then Nuvio's and Stremio's. */
@@ -1498,19 +1502,9 @@ class AppGraph(
             this@AppGraph.settingsChanged()
         }
 
-        override fun linksChanged(id: String) {
-            when (id) {
-                com.prismtv.core.music.MusicHub.ECLIPSE_LINKS -> runCatching { musicHub.forget() }
-                "addon_links" -> {
-                    addonLinks.forget()
-                    accountsChanged()
-                }
-                com.prismtv.core.live.LiveTv.M3U_LINKS, com.prismtv.core.live.LiveTv.GUIDE_LINKS -> {
-                    liveTv.forget()
-                    liveChanged()
-                }
-            }
-        }
+        override fun linksChanged(id: String) = this@AppGraph.linksChanged(id)
+
+        override fun linkName(link: String): String = synchronized(linkNames) { linkNames[link] }.orEmpty()
 
         override fun key(name: String) {
             when (name) {
@@ -1984,6 +1978,7 @@ class AppGraph(
         screenNow = { screen },
         show = { screen = it },
         background = background,
+        pause = pause,
         sample = { sampleMusic },
         saver = { openMusicSaver() },
         trouble = { e -> e?.let(platform::noteTrouble) },
@@ -2203,6 +2198,14 @@ class AppGraph(
             MenuDo.WATCHLIST_REMOVE -> cardActions.list(t, false)
             MenuDo.RATE -> rateMenu(showOf(t))
             MenuDo.WATCHED -> markMany(listOf(t), true)
+            MenuDo.EPISODE_WATCHED -> {
+                val ref = refOf(t)
+                // watched before (a series watched again): Next Episodes follows this round from here
+                if (ref != null && runCatching { watchData.keptHas(ref) }.getOrDefault(false)) ref.showKey()?.let(rewatches::begin)
+                // the box's own place goes too, so the episode leaves Continue Watching at once
+                progress.keepPlace(com.prismtv.core.play.Playing(t.tmdb, t.imdb, t.season, t.episode), 0, 0)
+                markMany(listOf(t), true, "Episode marked as watched")
+            }
             MenuDo.UNWATCHED -> markMany(listOf(t), false)
             MenuDo.SEASON_WATCHED -> seasonOf(t, page) { eps -> markMany(CardMenus.aired(eps, today()), true, "Season ${t.season} marked as watched") }
             MenuDo.EARLIER_WATCHED -> markMany(CardMenus.aired(title.episodesBefore(), today()), true, "Earlier episodes marked as watched")
@@ -2443,8 +2446,11 @@ class AppGraph(
     /** Titles removed by hand from Continue Watching and Next Episodes (a card's menu). */
     private val hiddenRows = HiddenRows(accountsData.keep)
 
+    /** Shows watched again: Next Episodes follows this round (Mark episode as watched, or an episode watched again). */
+    private val rewatches = com.prismtv.core.sync.Rewatches(accountsData.keep, clockMs)
+
     /** Continue Watching, Next Episodes and Recently Watched, as Home's rows take them. */
-    private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it, hidden = { hiddenRows.snapshot() }) }
+    private val watchRows: WatchRows? = browse?.let { WatchRows(watchData, it, hidden = { hiddenRows.snapshot() }, rewatches = { rewatches.snapshot() }) }
 
     /** What the watch rows depend on (the main source, who is signed in): when it changes, Home's rows follow. */
     private fun watchStamp(): String = watchData.source + "|" + accountsData.sync.rows().joinToString(",") { "${it.id}:${it.read}" } +
@@ -2461,6 +2467,10 @@ class AppGraph(
             background { alertsTick() }
         }
         progress.stopped = { p, percent ->
+            // an episode watched to its end again: its show is being watched again, and Next Episodes follows this round
+            p.ref?.takeIf { !p.film && percent >= com.prismtv.core.sync.WatchData.DONE_PERCENT }?.let { ref ->
+                if (runCatching { watchData.keptHas(ref) }.getOrDefault(false)) ref.showKey()?.let(rewatches::begin)
+            }
             watchData.stopped(p.ref, percent)
             background { home.refresh() }
             // the launcher's cards and the alerts wait for the history's refresh that Stop starts (onRefreshed does
@@ -2537,14 +2547,14 @@ class AppGraph(
     }
 
     /**
-     * The add-ons' answers, without what Settings › Sources leaves out: cinema recordings (Hide cinema recordings),
-     * Dolby Vision (Hide Dolby Vision sources: all, or those with no HDR10 underneath, for a TV that can't show it),
-     * sources under the Minimum quality and over the Highest quality.
+     * The add-ons' answers, without what Settings › Sources and media leaves out: cinema recordings (Hide cinema
+     * recordings), the formats switched on in Hide sources by format (for a TV or box that can't show them), sources
+     * under the Minimum quality and over the Highest quality.
      */
     private fun findSources(links: List<String>, p: PlayItem): List<Sources.Found> {
         val found = Sources.find(http, links, p.type, p.title.imdb, p.season, p.episode, manifests)
         val noCam = store.bool("hide_cam")
-        val hideDv = store[com.prismtv.core.sources.SourceFilters.HIDE_DV]
+        val hidden = com.prismtv.core.sources.SourceFilters.hidden { store[it] }
         val most = com.prismtv.core.sources.SourceFilters.most(store[com.prismtv.core.sources.SourceFilters.MAX_QUALITY])
         val least = when (store["min_quality"]) {
             "720p" -> 720
@@ -2555,7 +2565,7 @@ class AppGraph(
         return found.map { f ->
             f.copy(
                 sources = f.sources.filter { s ->
-                    !(noCam && s.cam) && (least == 0 || s.resolution >= least) && com.prismtv.core.sources.SourceFilters.keeps(s, hideDv, most)
+                    !(noCam && s.cam) && (least == 0 || s.resolution >= least) && com.prismtv.core.sources.SourceFilters.keeps(s, hidden, most)
                 },
             )
         }
@@ -2704,11 +2714,46 @@ class AppGraph(
         segmentsOf = { p, length ->
             val film = !p.isEpisode
             if (sampleEngine != null) {
-                SampleEngine.segments
+                SampleEngine.segmentsOf(p)
             } else {
                 Segments.params(p.title.tmdb, p.title.imdb, p.season, p.episode, film, length)?.let { q ->
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Segments.fetch(http, segmentCache, q, length, clockMs()) }
                 } ?: emptyMap()
+            }
+        },
+        moreLike = { p ->
+            if (sampleEngine != null) {
+                SampleEngine.more
+            } else {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val page = p.title.takeIf { it.recommendations.isNotEmpty() } ?: runCatching { feed().details(p.title) }.getOrNull()
+                    val more = page?.recommendations.orEmpty().filter { it.kind == Kind.MOVIE || it.kind == Kind.TV }
+                    // title logos over the screen and on the cards, as on the title page's row
+                    runCatching { feed().logos(more.take(12)) + more.drop(12) }.getOrDefault(more)
+                }
+            }
+        },
+        nextFresh = { next ->
+            if (sampleEngine != null) {
+                true
+            } else {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val marks = watchRows?.let { r -> runCatching { r.episodeMarks(next.title.tmdb) }.getOrNull() }
+                    val k = (next.season ?: 0) to (next.episode ?: 0)
+                    marks == null || (k !in marks.watched && (marks.part[k] ?: 0) !in 2..94)
+                }
+            }
+        },
+        endPick = { t, playIt ->
+            sampleEngine = null
+            behind = false
+            if (playIt) playSpot(t) else openTitle(t)
+        },
+        endUp = {
+            // it came while the film played on behind the pages (the add-on's: over Home): the player in front
+            if (filmBehind) {
+                behind = false
+                screen = Screen.PLAYER
             }
         },
         silent = ::sourceSilent,
@@ -2938,7 +2983,7 @@ class AppGraph(
         val today = java.time.LocalDate.now().toString()
         for ((s, n) in listOf(season to number + 1, season + 1 to 1)) {
             val ep = runCatching { b.episodes(p.title, s) }.getOrNull()?.firstOrNull { it.episode == n } ?: continue
-            if (ep.airDate.isNotEmpty() && ep.airDate.take(10) <= today) return PlayItem(p.title, s, n, ep.title, ep.still, episodePlot = ep.plot)
+            if (ep.airDate.isNotEmpty() && ep.airDate.take(10) <= today) return PlayItem(p.title, s, n, ep.title, ep.still, episodePlot = ep.plot, episodeRuntime = ep.runtime, airDate = ep.airDate)
         }
         return null
     }
@@ -3003,9 +3048,9 @@ class AppGraph(
     var sampleEngine: SampleEngine? = null
         private set
 
-    fun openSamplePlayer(atMs: Long) {
+    fun openSamplePlayer(atMs: Long, film: Boolean = false) {
         sampleEngine = SampleEngine(atMs)
-        startPlaying(SampleEngine.item, SampleSources.sources(), 0, fallBack = false, from = screen)
+        startPlaying(if (film) SampleEngine.film else SampleEngine.item, SampleSources.sources(), 0, fallBack = false, from = screen)
     }
 
     /**
@@ -3739,8 +3784,195 @@ class AppGraph(
         }
     }
 
+    /** A list of links changed (on the TV or the phone): what reads it reads it again. */
+    fun linksChanged(id: String) {
+        when (id) {
+            com.prismtv.core.music.MusicHub.ECLIPSE_LINKS -> runCatching { musicHub.forget() }
+            "addon_links" -> {
+                addonLinks.forget()
+                accounts.refresh()
+                settingsChanged()
+            }
+            com.prismtv.core.live.LiveTv.M3U_LINKS, com.prismtv.core.live.LiveTv.GUIDE_LINKS -> {
+                liveTv.forget()
+                liveChanged()
+            }
+        }
+    }
+
+    /** The add-ons' own names in the lists of links, by link ("" when it didn't answer), read once while the app runs. */
+    private val linkNames = HashMap<String, String>()
+
+    /**
+     * The names of a list's add-ons not read yet, in the background (each add-on has a few seconds to answer); [then]
+     * runs when any came in, so an open list can show them.
+     */
+    private fun readLinkNames(id: String, links: List<String>, then: () -> Unit) {
+        val spec = com.prismtv.core.phone.LinkLists.spec(id)
+        if (spec == null || !spec.manifests) return
+        val missing = synchronized(linkNames) { links.filter { it !in linkNames } }
+        if (missing.isEmpty()) return
+        background {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                missing.map { link ->
+                    async {
+                        val name = runCatching {
+                            if (id == com.prismtv.core.music.MusicHub.ECLIPSE_LINKS) com.prismtv.core.music.EclipseAddon(link, http).manifest()["name"].str
+                            else (synchronized(manifests) { manifests[link] } ?: Addon.load(http, link)?.also { synchronized(manifests) { manifests[link] = it } })?.manifest?.let { it["name"].str }.orEmpty()
+                        }.getOrDefault("")
+                        synchronized(linkNames) { linkNames[link] = name }
+                    }
+                }.awaitAll()
+            }
+            then()
+        }
+    }
+
+    /**
+     * One list of links on the TV (the Kodi add-on's linklist.menu, 0.99.131; Trung, 27 Dec 2026: "Each type opens a list
+     * of what's been added ... Links can be reordered and removed"): each link by its add-on's name and its host, in the
+     * order they are asked; OK on one moves it or removes it; then a row to type one and one to paste them on the phone,
+     * then [extra] rows.
+     */
+    fun linkList(id: String, heading: String, addWords: String, at: Int = 0, extra: () -> List<PopRow> = { emptyList() }) {
+        val lists = com.prismtv.core.phone.LinkLists
+        val found = lists.linksOf(id, store[id])
+        fun again(focus: Int) = linkList(id, heading, addWords, focus, extra)
+        val rows = ArrayList<PopRow>()
+        found.forEachIndexed { n, link ->
+            val host = lists.host(link)
+            val name = synchronized(linkNames) { linkNames[link] }.orEmpty()
+            val word = when (id) {
+                com.prismtv.core.music.MusicHub.ECLIPSE_LINKS -> "Eclipse add-on"
+                com.prismtv.core.live.LiveTv.M3U_LINKS -> "M3U list"
+                com.prismtv.core.live.LiveTv.GUIDE_LINKS -> "Programme guide"
+                else -> "Add-on"
+            }
+            val shown = name.ifBlank { host }
+            val note = listOfNotNull(host.takeIf { name.isNotBlank() } ?: word, "asked first".takeIf { n == 0 && found.size > 1 }).joinToString("  ·  ")
+            rows += PopRow("${n + 1}.  $shown", "link", note = note) {
+                val moves = lists.moves(n, found.size)
+                pop.show(
+                    moves.map { how ->
+                        PopRow(how.words, MOVE_SYMBOLS[how], red = how == com.prismtv.core.phone.LinkLists.Move.REMOVE) {
+                            val now = lists.linksOf(id, store[id])
+                            val i = now.indexOf(link)
+                            if (i >= 0) {
+                                store[id] = lists.move(store[id], id, i, how)
+                                linksChanged(id)
+                                if (how == com.prismtv.core.phone.LinkLists.Move.REMOVE) show("Removed  ·  $shown")
+                            }
+                            again(lists.focusAfter(how, n, found.size))
+                        }
+                    },
+                    heading = shown,
+                    back = { again(n) },
+                )
+            }
+        }
+        rows += PopRow(addWords, "add_circle") {
+            keyboard.open(com.prismtv.tv.keyboard.TextAsk(addWords.removeSuffix("…"), hint = "https://…") { typed ->
+                val text = typed.trim()
+                val spec = lists.spec(id)
+                val new = lists.find(text, spec?.manifests == true).filter { it !in found }
+                when {
+                    new.isNotEmpty() -> {
+                        store[id] = lists.add(store[id], new, id)
+                        linksChanged(id)
+                        show(if (new.size == 1) "Added  ·  ${lists.host(new[0])}" else "${new.size} links added")
+                    }
+                    text.isNotEmpty() && lists.find(text, false).isNotEmpty() -> show("Already in the list")
+                    text.isNotEmpty() -> show("A link starts with https://")
+                }
+                again(found.size)
+            })
+        }
+        rows += PopRow("Paste the links on your phone…", "phone_iphone") { openPhone(withSwitch = true) }
+        rows += extra()
+        pop.show(
+            rows, heading = heading, at = at.coerceIn(0, rows.size - 1), wide = true,
+            note = if (found.isEmpty()) "None added yet." else if (found.size > 1) "Asked in this order: OK on one moves it or removes it." else "",
+        )
+        readLinkNames(id, found) { if (pop.isOpen && pop.heading == heading) again(pop.at) }
+    }
+
+    /**
+     * Settings › Sources and media › Add-ons › Add-on and collection links… (and Sources › Films and shows…): the add-ons
+     * added by their links, then the collections link and the AIOMetadata config.
+     */
+    fun addonLinksList(at: Int = 0) {
+        if (!lock.unlocked) return lock.unlockThen { addonLinksList(at) }
+        linkList(AddonLinks.TYPED, "Add-on and collection links", "Add an add-on link…", at) {
+            listOf("collections_url" to "Collections link", "aiometa_config" to "AIOMetadata config").map { (key, label) ->
+                val now = store[key]
+                PopRow("$label…", "link", note = if (now.isBlank()) (if (key == "collections_url") "Default" else "None") else com.prismtv.core.phone.LinkLists.host(now)) {
+                    keyboard.open(com.prismtv.tv.keyboard.TextAsk(label, text = "", doneLabel = "Save", hint = "https://…") { typed ->
+                        val text = typed.trim()
+                        if (text.isNotEmpty()) {
+                            val before = store[key]
+                            store[key] = text
+                            accountsData.keySaved(key, before, text)
+                            sourceRows?.forgetCollections()
+                            refreshRows(done = "$label saved")
+                        }
+                        addonLinksList(at)
+                    })
+                }
+            }
+        }
+    }
+
+    /** This TV and box › Put back what the check changed. */
+    private fun capsPutBack() {
+        val check = com.prismtv.core.play.CapsCheck
+        val undo = check.undoOf(store[check.UNDO]).filter { (id, v) -> store[id] != v }
+        if (undo.isEmpty()) {
+            store[check.UNDO] = ""
+            show("Nothing to put back: the settings are as they were")
+            return
+        }
+        for ((id, v) in undo) store[id] = v
+        store[check.UNDO] = ""
+        settingsChanged()
+        show(if (undo.size == 1) "1 setting put back" else "${undo.size} settings put back")
+    }
+
+    /**
+     * Settings › Reset to Defaults (the Kodi add-on's resetall.py): after a yes, with the focus on Cancel, every switch,
+     * list and slider of the sections and the slider pages' looks go back to how Prism TV starts; links, keys, sign-ins,
+     * profiles and Home's rows stay.
+     */
+    private fun askReset() {
+        pop.show(
+            listOf(
+                PopRow("Reset", com.prismtv.core.browse.MenuWords.MINUS, red = true) {
+                    AndroidCatalogue.resetIds.forEach { store.reset(it) }
+                    settingsChanged()
+                    show("Settings are back as they were at the start")
+                },
+                PopRow("Cancel") {},
+            ),
+            heading = "Reset to Defaults",
+            note = "Put every setting on these pages back as it was at the start? Your links, keys, sign-ins and Home’s rows stay as they are.",
+            at = 1,
+            wide = true,
+        )
+    }
+
     /** Settings' actions that reach outside Settings. */
     private fun runAction(name: String): Boolean = when (name) {
+        com.prismtv.tv.settings.SettingsModel.RESET -> {
+            askReset()
+            true
+        }
+        AndroidCatalogue.CAPS_UNDO -> {
+            capsPutBack()
+            true
+        }
+        AndroidCatalogue.LINKS_LIVE -> {
+            liveSourcesMenu()
+            true
+        }
         "android_settings" -> platform.openAndroidSettings()
         AndroidCatalogue.SOFTWARE_UPDATE -> found?.let {
             offerAt = 0
@@ -3767,9 +3999,8 @@ class AppGraph(
             saverPhotosMenu()
             true
         }
-        "addon_links_menu" -> {
-            openAccounts()
-            accounts.openCard("addons")
+        "addon_links_menu", AndroidCatalogue.LINKS_ADDONS -> {
+            addonLinksList()
             true
         }
         "edit_home" -> {
@@ -3803,8 +4034,8 @@ class AppGraph(
             capsCheck()
             true
         }
-        "eclipse_links" -> {
-            music.eclipseLinks()
+        "eclipse_links", AndroidCatalogue.LINKS_ECLIPSE -> {
+            linkList(com.prismtv.core.music.MusicHub.ECLIPSE_LINKS, "Eclipse Music add-ons", "Add an Eclipse add-on link…")
             true
         }
         "music_clear_history" -> {
@@ -4090,6 +4321,14 @@ class AppGraph(
         const val MAX_TRAIL = 24
 
         /** The settings that change Home's titles besides the key. */
+        /** The symbols of a list's moves. */
+        val MOVE_SYMBOLS = mapOf(
+            com.prismtv.core.phone.LinkLists.Move.UP to "arrow_upward",
+            com.prismtv.core.phone.LinkLists.Move.DOWN to "arrow_downward",
+            com.prismtv.core.phone.LinkLists.Move.TOP to "vertical_align_top",
+            com.prismtv.core.phone.LinkLists.Move.REMOVE to com.prismtv.core.browse.MenuWords.MINUS,
+        )
+
         val FEED_SETTINGS = listOf("spotlight_row", "spotlight_movies", "spotlight_tv", "spotlight_discover", "spotlight_count", HomeLayout.ID, "watched_display", "image_quality", Restrictions.ID)
     }
 }

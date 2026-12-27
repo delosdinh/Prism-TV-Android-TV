@@ -344,6 +344,35 @@ class HomeModelTest {
     }
 
     @Test
+    fun peekAndHideTheBarFollowTheLayoutInUse() {
+        val c = com.prismtv.core.settings.AndroidCatalogue
+        model.settingsChanged()
+        // Spotlight's bar has always stayed in the rows; More rows' has always gone
+        assertFalse(model.peek)
+        assertFalse(model.barHides)
+        store[c.HOME_LAYOUT] = c.HOME_MORE_ROWS
+        model.settingsChanged()
+        assertTrue(model.barHides)
+        // Peek starts with its bar kept; each layout keeps its own switch
+        store[c.HOME_LAYOUT] = c.HOME_PEEK
+        model.settingsChanged()
+        assertTrue(model.peek)
+        assertFalse(model.moreRows)
+        assertFalse(model.barHides)
+        store[c.barHideId(c.HOME_PEEK)] = "true"
+        model.settingsChanged()
+        assertTrue(model.barHides)
+        store[c.HOME_LAYOUT] = c.HOME_ROWS_ONLY
+        model.settingsChanged()
+        assertFalse(model.peek)
+        assertFalse(model.barHides)
+        store[c.barHideId(c.HOME_MORE_ROWS)] = "false"
+        store[c.HOME_LAYOUT] = c.HOME_MORE_ROWS
+        model.settingsChanged()
+        assertFalse(model.barHides)
+    }
+
+    @Test
     fun rowsOnlyHasNoSpotlightDownGoesStraightToTheRowsAndThePictureIsTheRowsCard() {
         store[com.prismtv.core.settings.AndroidCatalogue.HOME_LAYOUT] = com.prismtv.core.settings.AndroidCatalogue.HOME_ROWS_ONLY
         model.settingsChanged()

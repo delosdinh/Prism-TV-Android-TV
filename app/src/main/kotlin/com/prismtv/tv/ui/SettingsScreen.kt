@@ -152,8 +152,10 @@ private fun viewOf(model: SettingsModel): View {
                 key = "sections", depth = 0, title = "Settings",
                 lines = model.tabs.mapIndexed { i, t ->
                     Line.Item(RowLook("section:${t.name}", t.name, chevron = true, glyph = AndroidCatalogue.sectionGlyph(t)), i)
-                },
-                focus = model.tab, glyph = AndroidCatalogue.sectionGlyph(tab), help = AndroidCatalogue.sectionHelp(tab),
+                } + Line.Item(RowLook(SettingsModel.RESET, "Reset to Defaults", glyph = AndroidCatalogue.RESET_GLYPH), model.tabs.size),
+                focus = if (model.onReset) model.tabs.size else model.tab,
+                glyph = if (model.onReset) AndroidCatalogue.RESET_GLYPH else AndroidCatalogue.sectionGlyph(tab),
+                help = if (model.onReset) AndroidCatalogue.RESET_HELP else AndroidCatalogue.sectionHelp(tab),
             )
         } else {
             val entries = model.entries()

@@ -120,8 +120,9 @@ class AccountsTest {
         val trakt = AccountsModel.SERVICES[model.at]
         assertEquals(false to "Needs its app ID", model.state(trakt))
         keys(Nav.OK)
-        assertEquals(listOf("Sign in to Trakt", "Type its app ID (client ID)…", "Check the connection"), model.menu?.map { it.label })
-        keys(Nav.OK)
+        // (the add-on's 0.99.131) Sign In comes after the app ID
+        assertEquals(listOf("Type its app ID (client ID)…", "Sign in to Trakt", "Check the connection"), model.menu?.map { it.label })
+        keys(Nav.DOWN, Nav.OK)
         // no app of Prism TV's own: the page that walks through making one
         assertEquals(AccountsPage.SIGN_IN, model.page)
         assertEquals("Trakt needs your app ID once", model.signIn?.heading)
@@ -149,7 +150,11 @@ class AccountsTest {
         assertEquals(AccountsPage.CARDS, model.page)
         // signing out: no longer read or sent to
         keys(Nav.DOWN, Nav.RIGHT, Nav.RIGHT, Nav.OK)
-        assertEquals("Sign out of Trakt", model.menu?.first()?.label)
+        // the app ID's rows first, then Sign Out (Sign In's place, after the app ID)
+        val signOut = model.menu!!.indexOfFirst { it.label == "Sign out of Trakt" }
+        assertTrue(signOut > 0)
+        assertTrue(model.menu!!.take(signOut).all { "app ID" in it.label || "secret" in it.label })
+        repeat(signOut) { keys(Nav.DOWN) }
         keys(Nav.OK)
         assertEquals("Trakt is disconnected.", said.last())
         assertEquals("Nothing is synced yet", model.syncLine)

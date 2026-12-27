@@ -13,9 +13,10 @@ class DesignChoicesTest {
 
     @Test
     fun hisAnswerOf9December() {
-        // 1 A, 2 Liquid blurred (Clear Liquid always sharp), 3 A, 4 A, 5 B, 6 A, 7 A, 8 B, 9 B
+        // 1 A (B since his pick of 27 Dec 2026, "Match Kodi: three steps"), 2 Liquid blurred (Clear Liquid always
+        // sharp), 3 A, 4 A, 5 B, 6 A, 7 A, 8 B, 9 B
         val launcher = setOf(
-            DesignChoice.LIQUID_TINT, DesignChoice.LIQUID_LENS, DesignChoice.LIQUID_RIM, DesignChoice.FROSTED_RIM,
+            DesignChoice.LIQUID_LENS, DesignChoice.LIQUID_RIM, DesignChoice.FROSTED_RIM,
             DesignChoice.OPAQUE,
             // his word of 13 Dec 2026: "Make like the launchers (blurriness)"
             DesignChoice.SETTINGS_BACKDROP,
@@ -59,9 +60,11 @@ class DesignChoicesTest {
         assertTint(0xF4F6FF, 0.096f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.LIQUID, GlassRole.BAR, choices = a, system = Appearance.LIGHT))
         // buttons: a pill's 40 %
         assertTint(0x8F8FB5, 0.40f, GlassRecipes.fill(GlassLook.BALANCED, MaterialDesign.LIQUID, GlassRole.CONTROL, choices = a))
-        // the skin's, B: no tint in Clear Glass for either step
+        // the skin's, B (the default since 27 Dec 2026): in Clear Glass half the launcher's, its older tint having none
         val b = DesignChoices.DEFAULT.with(DesignChoice.LIQUID_TINT, Side.SKIN)
-        assertTint(0x0C0C0F, 0f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.LIQUID, GlassRole.BAR, choices = b))
+        assertTint(0x8F8FB5, 0.066f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.LIQUID, GlassRole.BAR, choices = b, system = Appearance.BALANCED))
+        // the launcher has no Thin Liquid Glass: halfway between its two
+        assertTint(0x8F8FB5, 0.176f, GlassRecipes.fill(GlassLook.BALANCED, MaterialDesign.THIN_LIQUID, GlassRole.BAR, choices = a))
     }
 
     @Test
