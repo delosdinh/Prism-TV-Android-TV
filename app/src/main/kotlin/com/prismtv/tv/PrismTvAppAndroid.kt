@@ -125,7 +125,9 @@ class PrismTvApp : Application() {
     }
 
     private fun load(id: String) {
-        store = SettingsStore(PrefsBackend(this, Profiles.settingsFile(id)), AndroidCatalogue.defaultsFor(android.os.Build.MANUFACTURER.orEmpty()))
+        val maker = android.os.Build.MANUFACTURER.orEmpty()
+        store = SettingsStore(PrefsBackend(this, Profiles.settingsFile(id)), AndroidCatalogue.defaultsFor(maker))
+            .also { it.once(AndroidCatalogue.onceFor(maker)) }
         val answers = DiskCache(File(cacheDir, Profiles.answersFolder(id)))
         val inMemory = MemoryCache().also { answersInMemory = it }
         web = Web(UrlHttp(), LayeredCache(inMemory, answers))

@@ -842,6 +842,19 @@ object AndroidCatalogue {
     fun defaultsFor(maker: String): Map<String, String> =
         if (maker.trim().equals("NVIDIA", ignoreCase = true)) defaults + (PlayerSetup.TUNNELLING to "true") else defaults
 
+    /** The key under which a profile remembers that [onceFor] turned tunnelled playback off on a Xiaomi box. */
+    const val ONCE_TUNNEL_OFF = "once.tunnelling_off"
+
+    /**
+     * One-time changes for a box made by [maker], made once in each profile ([SettingsStore.once]). Tunnelled
+     * playback goes off once on Xiaomi's boxes (Trung, 27 Dec 2026, of his friend's TV Box S on previews: "disable
+     * his tunnelled playback but keep my settings"): it has been off by default there since 1.0.0 ([defaultsFor]),
+     * so this only undoes a switch turned on by hand, which can be turned on again afterwards. Other makers' boxes
+     * (his Shield and AM9 Pro among them) keep what they have.
+     */
+    fun onceFor(maker: String): List<Once> =
+        if (maker.trim().equals("Xiaomi", ignoreCase = true)) listOf(Once(ONCE_TUNNEL_OFF, PlayerSetup.TUNNELLING, "false")) else emptyList()
+
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {
         Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, ownSteps(hisDefault(it))) } } }

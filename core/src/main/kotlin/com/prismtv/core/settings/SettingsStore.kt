@@ -88,6 +88,16 @@ class SettingsStore(
     fun reset(id: String) = set(id, default(id))
 
     /**
+     * Makes each change of [changes] that this store hasn't made yet and remembers it under its key, so it is made
+     * once in each profile and can be undone by hand afterwards ([AndroidCatalogue.onceFor]).
+     */
+    fun once(changes: List<Once>) = changes.forEach { c ->
+        if (c.key in state.value) return@forEach
+        set(c.id, c.value)
+        set(c.key, Once.DONE)
+    }
+
+    /**
      * Settings › Appearance › Settings background keeps the older two settings in step, as the add-on's
      * prismtv/merged.py does, so a backup read by Kodi means the same thing.
      */
@@ -99,5 +109,12 @@ class SettingsStore(
             set("glass_blur", true)
             set("blur_level", stored)
         }
+    }
+}
+
+/** A one-time change: setting [id] to [value], remembered as made under [key] (a stored value with no default). */
+data class Once(val key: String, val id: String, val value: String) {
+    companion object {
+        const val DONE = "done"
     }
 }
