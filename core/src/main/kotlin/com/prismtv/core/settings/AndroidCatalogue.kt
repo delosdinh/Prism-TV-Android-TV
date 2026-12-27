@@ -69,13 +69,11 @@ object AndroidCatalogue {
     private val LEFT_OUT_SWITCHES = setOf("hub_youtube", "more_youtube", "hub_addons", "more_addons", "music_kodi", "snd_shot", "photos_kodi", "hub_games", "more_games")
 
     /**
-     * Settings left out for now: none. (The compact keyboard came 20 Dec 2026: ui/CompactKeyboard. Google's
+     * Settings left out for now: none. (More Like This at the end came 27 Dec 2026 with the end screens. The compact keyboard came 20 Dec 2026: ui/CompactKeyboard. Google's
      * suggestions 17 Dec 2026: the side keyboard's chips, [com.prismtv.core.keyboard.Suggest]. YouTube suggestions came
      * back 15 Dec 2026: the app asks YouTube Music itself, [com.prismtv.core.music.YouTubeUpNext].)
      */
-    private val LATER_SETTINGS = setOf(
-        "morelike_end",                 // More Like This at the end: with the end screens (a sample for Trung first, 27 Dec 2026)
-    )
+    private val LATER_SETTINGS = emptySet<String>()
 
     /**
      * Kodi-list settings that start otherwise on Android: Trung's answers on the default settings page (21 Dec 2026).

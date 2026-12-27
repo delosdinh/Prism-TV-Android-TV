@@ -880,9 +880,25 @@ shot "cc-film-playing"
 player --es prism.at 70
 sleep 1
 shot "player-skip"
+# the end screen (the add-on's 0.99.128 to 0.99.132; his pick of 27 Dec 2026 from the sample pictures): the video in the
+# corner (CI: the test picture), the next episode over the screen with its countdown; Spoilers on Hide: the picture
+# blurred, only the season and episode; a film: More Like This, Watch Credits and its two scenes above the corner
 player --es prism.at 2590
 sleep 1
-shot "player-upnext"
+shot "end-next"
+player --es prism.set.spoilers hide --es prism.at 2590
+sleep 1
+shot "end-next-hidden"
+player --es prism.film true --es prism.at 2410
+sleep 1
+shot "end-film"
+again --es prism.keys up,right,right
+shot "end-film-corner"
+again --es prism.keys down,right
+shot "end-film-scene"
+player --es prism.film true --es prism.set.appearance light --es prism.at 2410
+sleep 1
+shot "end-film-light"
 player --es prism.set.appearance light --es prism.at 600
 again --es prism.keys up
 shot "player-buttons-light"

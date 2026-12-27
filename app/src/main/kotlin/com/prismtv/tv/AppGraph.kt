@@ -2698,11 +2698,46 @@ class AppGraph(
         segmentsOf = { p, length ->
             val film = !p.isEpisode
             if (sampleEngine != null) {
-                SampleEngine.segments
+                SampleEngine.segmentsOf(p)
             } else {
                 Segments.params(p.title.tmdb, p.title.imdb, p.season, p.episode, film, length)?.let { q ->
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Segments.fetch(http, segmentCache, q, length, clockMs()) }
                 } ?: emptyMap()
+            }
+        },
+        moreLike = { p ->
+            if (sampleEngine != null) {
+                SampleEngine.more
+            } else {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val page = p.title.takeIf { it.recommendations.isNotEmpty() } ?: runCatching { feed().details(p.title) }.getOrNull()
+                    val more = page?.recommendations.orEmpty().filter { it.kind == Kind.MOVIE || it.kind == Kind.TV }
+                    // title logos over the screen and on the cards, as on the title page's row
+                    runCatching { feed().logos(more.take(12)) + more.drop(12) }.getOrDefault(more)
+                }
+            }
+        },
+        nextFresh = { next ->
+            if (sampleEngine != null) {
+                true
+            } else {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val marks = watchRows?.let { r -> runCatching { r.episodeMarks(next.title.tmdb) }.getOrNull() }
+                    val k = (next.season ?: 0) to (next.episode ?: 0)
+                    marks == null || (k !in marks.watched && (marks.part[k] ?: 0) !in 2..94)
+                }
+            }
+        },
+        endPick = { t, playIt ->
+            sampleEngine = null
+            behind = false
+            if (playIt) playSpot(t) else openTitle(t)
+        },
+        endUp = {
+            // it came while the film played on behind the pages (the add-on's: over Home): the player in front
+            if (filmBehind) {
+                behind = false
+                screen = Screen.PLAYER
             }
         },
         silent = ::sourceSilent,
@@ -2932,7 +2967,7 @@ class AppGraph(
         val today = java.time.LocalDate.now().toString()
         for ((s, n) in listOf(season to number + 1, season + 1 to 1)) {
             val ep = runCatching { b.episodes(p.title, s) }.getOrNull()?.firstOrNull { it.episode == n } ?: continue
-            if (ep.airDate.isNotEmpty() && ep.airDate.take(10) <= today) return PlayItem(p.title, s, n, ep.title, ep.still, episodePlot = ep.plot)
+            if (ep.airDate.isNotEmpty() && ep.airDate.take(10) <= today) return PlayItem(p.title, s, n, ep.title, ep.still, episodePlot = ep.plot, episodeRuntime = ep.runtime, airDate = ep.airDate)
         }
         return null
     }
@@ -2997,9 +3032,9 @@ class AppGraph(
     var sampleEngine: SampleEngine? = null
         private set
 
-    fun openSamplePlayer(atMs: Long) {
+    fun openSamplePlayer(atMs: Long, film: Boolean = false) {
         sampleEngine = SampleEngine(atMs)
-        startPlaying(SampleEngine.item, SampleSources.sources(), 0, fallBack = false, from = screen)
+        startPlaying(if (film) SampleEngine.film else SampleEngine.item, SampleSources.sources(), 0, fallBack = false, from = screen)
     }
 
     /**
