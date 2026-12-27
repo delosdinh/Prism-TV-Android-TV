@@ -2,6 +2,7 @@ package com.prismtv.core.settings
 
 import com.prismtv.core.browse.HomeLayout
 import com.prismtv.core.browse.Rows
+import com.prismtv.core.play.PlayerSetup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -68,6 +69,43 @@ class SettingsStoreTest {
         store.tidy()
         assertEquals(AndroidCatalogue.HOME_MORE_ROWS, store[AndroidCatalogue.HOME_LAYOUT])
         assertEquals(HomeLayout.read("").getValue("movies").map { it.id }, rows(store))
+    }
+
+    // Trung, 27 Dec 2026: his friend's Xiaomi box (on previews) gets tunnelled playback off in the next update, his
+    // own boxes keep their settings
+
+    private fun box(maker: String, stored: Map<String, String>): Pair<MemoryBackend, SettingsStore> {
+        val backend = MemoryBackend(stored)
+        return backend to SettingsStore(backend, AndroidCatalogue.defaultsFor(maker)).also { it.once(AndroidCatalogue.onceFor(maker)) }
+    }
+
+    @Test
+    fun aXiaomiBoxWithTunnellingTurnedOnHasItTurnedOffOnce() {
+        val (backend, store) = box("Xiaomi", mapOf(PlayerSetup.TUNNELLING to "true"))
+        assertFalse(store.bool(PlayerSetup.TUNNELLING))
+        assertFalse(PlayerSetup.TUNNELLING in backend.readAll())
+        // turned on again by hand, it stays on: the next start (or profile) doesn't turn it off again
+        store[PlayerSetup.TUNNELLING] = "true"
+        val again = SettingsStore(backend, AndroidCatalogue.defaultsFor("Xiaomi")).also { it.once(AndroidCatalogue.onceFor("Xiaomi")) }
+        assertTrue(again.bool(PlayerSetup.TUNNELLING))
+    }
+
+    @Test
+    fun aXiaomiBoxThatNeverHadItOnStaysOff() {
+        val (_, store) = box("Xiaomi", emptyMap())
+        assertFalse(store.bool(PlayerSetup.TUNNELLING))
+        assertEquals(Once.DONE, store[AndroidCatalogue.ONCE_TUNNEL_OFF])
+    }
+
+    @Test
+    fun theShieldAndTheAm9ProKeepWhatTheyHave() {
+        assertTrue(box("NVIDIA", emptyMap()).second.bool(PlayerSetup.TUNNELLING))
+        assertFalse(box("NVIDIA", mapOf(PlayerSetup.TUNNELLING to "false")).second.bool(PlayerSetup.TUNNELLING))
+        for (maker in listOf("Ugoos", "Amlogic", "")) {
+            val (backend, store) = box(maker, mapOf(PlayerSetup.TUNNELLING to "true"))
+            assertTrue(store.bool(PlayerSetup.TUNNELLING))
+            assertEquals(mapOf(PlayerSetup.TUNNELLING to "true"), backend.readAll())
+        }
     }
 
     @Test
