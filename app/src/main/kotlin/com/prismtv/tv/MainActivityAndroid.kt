@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -107,6 +108,13 @@ class MainActivity : ComponentActivity() {
         // the box's media keys and Android's controls: next and previous go to Prism TV's queue
         com.prismtv.tv.music.MusicPlayback.onNext = { graph.music.player.next() }
         com.prismtv.tv.music.MusicPlayback.onPrevious = { graph.music.player.previous() }
+        // a song in YouTube's player (the music's last resort) is what the media session shows while it plays
+        com.prismtv.tv.music.MusicPlayback.onWebPlay = { on -> graph.youtube.setPlaying(on) }
+        com.prismtv.tv.music.MusicPlayback.onWebStop = { graph.music.player.stop() }
+        lifecycleScope.launch {
+            snapshotFlow { com.prismtv.tv.music.MusicWeb.of(graph.music.player, graph.youtube) }
+                .collect { com.prismtv.tv.music.MusicPlayback.web(applicationContext, it) }
+        }
         handle(intent, fresh = savedInstanceState == null)
         // the start-up piece when Prism TV opens fresh (once per run of the app; not over a film it was asked to play)
         if (savedInstanceState == null && graph.screen != Screen.PLAYER) graph.hello()
@@ -272,6 +280,8 @@ class MainActivity : ComponentActivity() {
         graph.music.player.stop()
         com.prismtv.tv.music.MusicPlayback.onNext = null
         com.prismtv.tv.music.MusicPlayback.onPrevious = null
+        com.prismtv.tv.music.MusicPlayback.onWebPlay = null
+        com.prismtv.tv.music.MusicPlayback.onWebStop = null
         com.prismtv.tv.music.MusicPlayback.letGo()
         dictation.release()
         graph.stopSounds()
