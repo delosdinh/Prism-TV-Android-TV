@@ -39,8 +39,10 @@ enum class CcItem {
     REFRESH, SOUNDS, SAVER, ANDROID,
 
     /**
-     * Now Playing's card under the circles while music plays (the skin's CC_PLAYING, 0.99.66 and 0.99.73): the cover
-     * (OK opens Now Playing), then Previous, Play / Pause, Stop and Next in a row under the song's words and its bar.
+     * Now Playing's card under the circles while something plays (the skin's CC_PLAYING): [NP_ART] is the whole card,
+     * in focus first (OK opens Now Playing, or the film); then Previous, Play / Pause, Stop and Next in a row under the
+     * song's words and its bar (the Kodi add-on's 0.99.124, Trung's ask of 25 Dec 2026: "the whole card should be
+     * focused ... Navigation down from the focus card puts you on the first control button ... rail style").
      */
     NP_ART, NP_PREV, NP_PLAY, NP_STOP, NP_NEXT,
 
@@ -386,7 +388,8 @@ class ControlCentreModel(
         private val CIRCLES = listOf(CcItem.REFRESH, CcItem.SOUNDS, CcItem.SAVER, CcItem.ANDROID)
 
         /** Now Playing's row as it goes round: the cover, then the four buttons. */
-        private val CARD_ROW = listOf(CcItem.NP_ART, CcItem.NP_PREV, CcItem.NP_PLAY, CcItem.NP_STOP, CcItem.NP_NEXT)
+        /** Now Playing's controls under the card's words: a row that goes round. */
+        private val CARD_ROW = listOf(CcItem.NP_PREV, CcItem.NP_PLAY, CcItem.NP_STOP, CcItem.NP_NEXT)
 
         /**
          * Where a key goes from [from] (gen_skin's onup / ondown / onleft / onright and CC_RING): the rows go round
@@ -448,12 +451,19 @@ class ControlCentreModel(
                 Nav.DOWN -> CcItem.PARTY
                 else -> from
             }
-            CcItem.NP_ART, CcItem.NP_PREV, CcItem.NP_PLAY, CcItem.NP_STOP, CcItem.NP_NEXT -> {
+            // the whole card: Down is its first control, Up the circles
+            CcItem.NP_ART -> when (k) {
+                Nav.UP -> CcItem.REFRESH
+                Nav.DOWN -> CARD_ROW.first()
+                else -> from
+            }
+            // its controls: a row that goes round; Up is the card, Down the next card (Up from there: the controls)
+            CcItem.NP_PREV, CcItem.NP_PLAY, CcItem.NP_STOP, CcItem.NP_NEXT -> {
                 val i = CARD_ROW.indexOf(from)
                 when (k) {
                     Nav.LEFT -> CARD_ROW[(i + CARD_ROW.size - 1) % CARD_ROW.size]
                     Nav.RIGHT -> CARD_ROW[(i + 1) % CARD_ROW.size]
-                    Nav.UP -> CcItem.REFRESH
+                    Nav.UP -> CcItem.NP_ART
                     Nav.DOWN -> if (weather) CcItem.WEATHER else CcItem.PARTY
                     else -> from
                 }
@@ -464,7 +474,7 @@ class ControlCentreModel(
                     Nav.LEFT -> CIRCLES[(i + CIRCLES.size - 1) % CIRCLES.size]
                     Nav.RIGHT -> CIRCLES[(i + 1) % CIRCLES.size]
                     Nav.UP -> if (i < 2) CcItem.PHONE else CcItem.SLEEP
-                    Nav.DOWN -> if (card) button else if (weather) CcItem.WEATHER else CcItem.PARTY
+                    Nav.DOWN -> if (card) CcItem.NP_ART else if (weather) CcItem.WEATHER else CcItem.PARTY
                     else -> from
                 }
             }

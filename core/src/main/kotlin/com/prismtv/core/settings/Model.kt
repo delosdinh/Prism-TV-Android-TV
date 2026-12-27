@@ -100,7 +100,8 @@ data class SwitchMenu(val heading: String, val switches: List<MenuSwitch>)
 sealed interface SubMenuItem {
     data class Pick(val id: String, val label: String, val default: String, val choices: List<Choice>) : SubMenuItem
     data class Switch(val id: String, val label: String, val default: Boolean) : SubMenuItem
-    data class Action(val action: String, val label: String, val closesSettings: Boolean) : SubMenuItem
+    /** [visible]: shown only while it holds (the Sources menu's rows, each while its page is on); null always. */
+    data class Action(val action: String, val label: String, val closesSettings: Boolean, val visible: Visible? = null) : SubMenuItem
 }
 
 data class SubMenu(val heading: String, val items: List<SubMenuItem>)

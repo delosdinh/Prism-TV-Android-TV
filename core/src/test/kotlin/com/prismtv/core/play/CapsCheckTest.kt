@@ -74,8 +74,8 @@ class CapsCheckTest {
         val r = CapsCheck.report(am9, values(DvMode.ID to "native"), CapsCheck.Net(90.0, 20), 2_000)
         val text = r.lines.joinToString("\n")
         assertTrue(text, text.contains("doesn’t say it takes it, so Dolby Vision films play in HDR10"))
-        // and Dolby Vision with no HDR10 underneath hidden (24 Dec 2026)
-        assertEquals(listOf(DvMode.ID, SourceFilters.HIDE_DV), r.suggestions.map { it.id })
+        // and Dolby Vision with no HDR10 underneath hidden (24 Dec 2026; its own switch in Hide sources by format, 27 Dec)
+        assertEquals(listOf(DvMode.ID, SourceFilters.HIDE_DV5), r.suggestions.map { it.id })
         // an HDR10+ TV with no Dolby Vision: Dolby Vision as HDR10+
         val plus = CapsCheck.report(am9.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HDR10_PLUS)), values(), null, null)
         assertTrue(plus.suggestions.any { it.id == DvPlan.DV_TO_HDR10P && it.suggested == "true" })
@@ -191,14 +191,24 @@ class CapsCheckTest {
 
     @Test
     fun aTvWithoutDolbyVisionA1080pTvASlowLinkAndPlainSurroundGetTheirSuggestions() {
-        // no Dolby Vision on the TV: only Dolby Vision with no HDR10 underneath is hidden
+        // no Dolby Vision on the TV: only Dolby Vision with no HDR10 underneath is hidden, never all of it
         val am9 = shield.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG), dvProfiles = setOf(5, 8))
-        val dv = CapsCheck.report(am9, values(), null, null).suggestions.single { it.id == SourceFilters.HIDE_DV }
-        assertEquals(SourceFilters.DV_ALONE, dv.suggested)
-        assertEquals("Without HDR10", dv.suggestedTitle)
+        val suggested = CapsCheck.report(am9, values(), null, null).suggestions
+        val dv = suggested.single { it.id == SourceFilters.HIDE_DV5 }
+        assertEquals("true", dv.suggested)
+        assertEquals("On", dv.suggestedTitle)
         assertEquals("Off", dv.nowTitle)
+        assertFalse(suggested.any { it.id == SourceFilters.HIDE_DV })
         // already hiding all of it: left alone
-        assertFalse(CapsCheck.report(am9, values(SourceFilters.HIDE_DV to "true"), null, null).suggestions.any { it.id == SourceFilters.HIDE_DV })
+        assertFalse(CapsCheck.report(am9, values(SourceFilters.HIDE_DV to "true"), null, null).suggestions.any { it.id == SourceFilters.HIDE_DV5 })
+        // AV1 and VVC on a box that can't decode them itself (the Kodi add-on's 0.99.126); unknown decoders: nothing
+        val noAv1 = CapsCheck.report(shield.copy(videoDecoders = setOf("HEVC", "AVC", "VP9")), values(), null, null)
+        assertTrue(noAv1.suggestions.any { it.id == SourceFilters.HIDE_AV1 && it.suggested == "true" })
+        assertTrue(noAv1.suggestions.any { it.id == SourceFilters.HIDE_VVC })
+        assertTrue(noAv1.lines.any { it == "Video it decodes itself: HEVC, VP9, AVC" })
+        val av1 = CapsCheck.report(shield.copy(videoDecoders = setOf("AV1", "HEVC")), values(), null, null)
+        assertFalse(av1.suggestions.any { it.id == SourceFilters.HIDE_AV1 })
+        assertFalse(CapsCheck.report(shield, values(), null, null).suggestions.any { it.id == SourceFilters.HIDE_AV1 || it.id == SourceFilters.HIDE_VVC })
         // a 1080p TV: no 4K sources
         val hd = shield.copy(modes = listOf(ScreenMode(2, 1920, 1080, 60f)))
         assertTrue(CapsCheck.report(hd, values(), null, null).suggestions.any { it.id == SourceFilters.MAX_QUALITY && it.suggested == "1080p" })
@@ -210,6 +220,6 @@ class CapsCheckTest {
         val sound = CapsCheck.report(encoder, values(AudioConvert.ID to "off"), null, null).suggestions.single { it.id == AudioConvert.ID }
         assertEquals(AudioConvert.EAC3.stored, sound.suggested)
         assertFalse(CapsCheck.report(encoder, values(AudioConvert.ID to "eac3"), null, null).suggestions.any { it.id == AudioConvert.ID })
-        assertTrue(SourceFilters.HIDE_DV in CapsCheck.IDS && SourceFilters.MAX_QUALITY in CapsCheck.IDS && AudioConvert.ID in CapsCheck.IDS)
+        assertTrue(SourceFilters.HIDE_DV5 in CapsCheck.IDS && SourceFilters.MAX_QUALITY in CapsCheck.IDS && AudioConvert.ID in CapsCheck.IDS)
     }
 }

@@ -53,7 +53,7 @@ class SourceRowsTest {
     fun anAddonsCataloguesAreOfferedAsTheAddOnOffersThem() {
         val choices = rows(web()).catalogChoices()
         assertEquals(
-            listOf("Because You Watched", "Trending (Movies & Shows)", "Trending (Movies)", "Trending (Shows)",
+            listOf("Because You Watched (Movies)", "Trending (Movies & Shows)", "Trending (Movies)", "Trending (Shows)",
                 "Mixed (Movies & Shows)", "Mixed (Movies only)", "Mixed (Shows only)"),
             choices.map { it.title },
         )
@@ -64,6 +64,41 @@ class SourceRowsTest {
         // each row its own key; add-on rows can be a Top 10
         assertEquals(choices.size, choices.map { it.row.uid }.distinct().size)
         assertTrue(HomeLayout.canTop10(choices[1].row))
+    }
+
+    @Test
+    fun becauseYouWatchedAndRandomListsAreOfferedForFilmsAndShowsAndEachApart() = runBlocking {
+        // the Kodi add-on's 0.99.126 (Trung: "add separate rows of each for film and tv"): three rows each
+        val manifest = """{"id": "bc", "name": "Lists Maker", "catalogs": [
+            {"type": "movie", "id": "byw-m", "name": "Because you watched Alpha"},
+            {"type": "series", "id": "byw-s", "name": "Because you watched Beta"},
+            {"type": "movie", "id": "random-m", "name": "Random list for you"},
+            {"type": "series", "id": "random-s", "name": "Random list for you"}]}"""
+        val web = FakeWeb { url ->
+            when {
+                url == "https://bc.example/manifest.json" -> HttpAnswer(200, manifest)
+                url == "https://bc.example/catalog/movie/byw-m.json" -> HttpAnswer(200, """{"metas": [{"id": "tmdb:11", "type": "movie", "name": "A"}]}""")
+                url == "https://bc.example/catalog/series/byw-s.json" -> HttpAnswer(200, """{"metas": [{"id": "tmdb:tv:22", "type": "series", "name": "C"}]}""")
+                else -> HttpAnswer(404, "")
+            }
+        }
+        val cache = MemoryCache()
+        val r = SourceRows(web, cache, Browse(Tmdb(web, { TmdbKey(apiKey = "k") }, cache)), links = { listOf("https://bc.example/manifest.json") }, sourceOf = { "Nuvio" }, setting = { "" })
+        val choices = r.catalogChoices()
+        assertEquals(
+            listOf("Because You Watched (Movies & Shows)", "Because You Watched (Movies)", "Because You Watched (Shows)",
+                "Random Lists for You (Movies & Shows)", "Random Lists for You (Movies)", "Random Lists for You (Shows)"),
+            choices.map { it.title },
+        )
+        assertEquals(listOf("true", "true:movie", "true:series", "random", "random:movie", "random:series"), choices.map { it.row.live })
+        assertEquals(listOf(listOf("series", "byw-s")), choices[2].row.cats)
+        assertEquals(choices.size, choices.map { it.row.uid }.distinct().size)
+        // the shows' row follows the shows' lists alone, and is kept as Kodi keeps it ("live" and "live_type")
+        assertEquals(listOf(22), r.row(choices[2].row).map { it.tmdb })
+        assertEquals(listOf(11, 22), r.row(choices[0].row).map { it.tmdb }.sorted())
+        val text = HomeLayout.write(mapOf("tv" to listOf(choices[2].row, choices[4].row)))
+        assertTrue(text.contains("\"live_type\":\"series\""))
+        assertEquals(listOf(choices[2].row, choices[4].row), HomeLayout.read(text)["tv"])
     }
 
     @Test
@@ -99,7 +134,7 @@ class SourceRowsTest {
         val cache = MemoryCache()
         val r = SourceRows(web, cache, Browse(Tmdb(web, { TmdbKey(apiKey = "k") }, cache)), links = { listOf("https://bc.example/manifest.json") }, sourceOf = { "Nuvio" }, setting = { "" })
         val choices = r.catalogChoices()
-        assertEquals(listOf("Because You Watched", "All Its Lists (Movies & Shows)", "All Its Lists (Movies)", "All Its Lists (Shows)"), choices.take(4).map { it.title })
+        assertEquals(listOf("Because You Watched (Movies)", "All Its Lists (Movies & Shows)", "All Its Lists (Movies)", "All Its Lists (Shows)"), choices.take(4).map { it.title })
         val all = choices[1].row
         assertEquals("Lists Maker (Movies & Shows)", all.name)
         assertEquals(8, all.cats.size)

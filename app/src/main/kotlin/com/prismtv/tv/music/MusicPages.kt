@@ -552,34 +552,6 @@ class MusicPages(
         )
     }
 
-    /** Settings › Media › Eclipse Music add-ons…: the links, each can be removed; Add a link types one in. */
-    fun eclipseLinks() {
-        val links = MusicHub.eclipseLinks(setting(MusicHub.ECLIPSE_LINKS))
-        val rows = arrayListOf(PopRow("Add a link…", "add_circle") {
-            type(TextAsk("Eclipse Music add-on link", hint = "https://…/manifest.json") { text ->
-                val now = MusicHub.eclipseLinks(text)
-                if (now.isEmpty()) {
-                    say("That is not an add-on link (it starts with https://).")
-                    return@TextAsk
-                }
-                setSetting(MusicHub.ECLIPSE_LINKS, MusicHub.mergeLinks(setting(MusicHub.ECLIPSE_LINKS), text))
-                hub.forget()
-                say(if (now.size == 1) "Add-on added" else "${now.size} add-ons added")
-            })
-        })
-        links.forEachIndexed { i, link ->
-            rows += PopRow("Remove add-on ${i + 1} (${hostOf(link)})", "do_not_disturb_on", red = true) {
-                setSetting(MusicHub.ECLIPSE_LINKS, links.filter { it != link }.joinToString(" "))
-                hub.forget()
-                say("Add-on removed")
-            }
-        }
-        pop.show(rows, heading = "Eclipse Music add-ons", note = if (links.isEmpty()) "No add-ons yet." else "${links.size} add-on${if (links.size == 1) "" else "s"}.", wide = true)
-    }
-
-    /** A link's host only (its path can hold a private key: never shown whole). */
-    private fun hostOf(link: String): String = runCatching { java.net.URI(link).host.orEmpty() }.getOrDefault("").ifEmpty { "link" }
-
     /** A film or a trailer starts: the music stops (one player at a time, as Kodi). */
     fun stopForVideo() = player.stop()
 

@@ -101,6 +101,9 @@ object CapsCheck {
         lines += if (caps.dvProfiles.isEmpty()) "Dolby Vision decoder: none"
         else "Dolby Vision decoder: profile" + (if (caps.dvProfiles.size > 1) "s " else " ") + caps.dvProfiles.sorted().joinToString(", ")
         if (caps.dovi) lines += "Prism TV’s Dolby Vision tools: in the app for this box (profile 7 and HDR10+ conversions)"
+        caps.videoDecoders?.let { kinds ->
+            lines += "Video it decodes itself: " + BoxCaps.VIDEO_KINDS.map { it.second }.filter { it in kinds }.ifEmpty { listOf("none reported") }.joinToString(", ")
+        }
         lines += "Tunnelled playback: " + if (caps.tunnelling) "yes" else "no"
         if (caps.boxSwitches) lines += "The box’s own Automatic frame rate: on"
         lines += "Sound sent as it is: " + caps.passthrough.ifEmpty { listOf("nothing reported (stereo and multichannel PCM)") }.joinToString(", ")
@@ -222,8 +225,9 @@ object CapsCheck {
                 suggest(ToneMap.ID, "HDR to SDR", ToneMap.AUTO.stored, { s -> ToneMap.entries.firstOrNull { it.stored == s }?.title ?: s },
                     "The TV shows no HDR: HDR films are turned into SDR on the box, so their colours aren’t washed out.")
             }
-            if (caps.dvProfiles.isNotEmpty() && caps.tvDolby == false && values(SourceFilters.HIDE_DV).let { it == "false" || it.isEmpty() }) {
-                suggest(SourceFilters.HIDE_DV, "Hide Dolby Vision sources", SourceFilters.DV_ALONE, ::hideDvTitle,
+            // profile 5 only, never all Dolby Vision (the Kodi add-on's 0.99.126: some want it turned into HDR10)
+            if (caps.dvProfiles.isNotEmpty() && caps.tvDolby == false && values(SourceFilters.HIDE_DV) != "true") {
+                suggest(SourceFilters.HIDE_DV5, "Hide Dolby Vision without HDR10 (profile 5)", "true", onOff,
                     "The TV doesn’t say it takes Dolby Vision. Sources with Dolby Vision alone (most often profile 5) have no HDR10 picture underneath, so their colours may show wrong; those with HDR10 still play, in HDR10.")
             }
             val biggest = caps.modes.maxByOrNull { it.width.toLong() * it.height }
@@ -235,6 +239,18 @@ object CapsCheck {
             if (caps.rateSwitching && !caps.boxSwitches && values(RateMatch.ID) == RateMatch.OFF.stored) {
                 suggest(RateMatch.ID, "Match frame rate", RateMatch.START_STOP.stored, { s -> RateMatch.entries.firstOrNull { it.stored == s }?.title ?: s },
                     "The TV offers " + caps.refreshRates.map { hz(it) }.distinct().joinToString(", ") + " Hz: films play at their own rate, without judder.")
+            }
+        }
+
+        // the video the box can't decode itself: such a source would stutter or fall back to a slower player
+        caps.videoDecoders?.let { kinds ->
+            if ("AV1" !in kinds) {
+                suggest(SourceFilters.HIDE_AV1, "Hide AV1 sources", "true", onOff,
+                    "This box has no AV1 decoder of its own: an AV1 source would be decoded by the processor, too slowly for 4K.")
+            }
+            if ("VVC" !in kinds) {
+                suggest(SourceFilters.HIDE_VVC, "Hide VVC (H.266) sources", "true", onOff,
+                    "This box has no VVC decoder of its own, so VVC sources don’t play smoothly on it.")
             }
         }
 
@@ -293,14 +309,8 @@ object CapsCheck {
     val IDS = listOf(
         DvMode.ID, DvPlan.CONVERT_7, DvPlan.HDR10P_TO_DV, DvPlan.DV_TO_HDR10P, ToneMap.ID, RateMatch.ID, PlayerSetup.BUF_MEMORY,
         PlayerSetup.BUF_AHEAD, PlayerSetup.BUF_START, PlayerSetup.BUF_STALL, NetworkSetup.CACHE_ID, NetworkSetup.CONNECTIONS_ID, SourceFit.ID,
-        SourceFilters.HIDE_DV, SourceFilters.MAX_QUALITY, AudioConvert.ID,
+        SourceFilters.HIDE_DV5, SourceFilters.HIDE_AV1, SourceFilters.HIDE_VVC, SourceFilters.MAX_QUALITY, AudioConvert.ID,
     )
-
-    private fun hideDvTitle(s: String): String = when (s) {
-        "true" -> "All"
-        SourceFilters.DV_ALONE -> "Without HDR10"
-        else -> "Off"
-    }
 
     private fun mostTitle(s: String): String = SourceFilters.MOST.firstOrNull { it.first == s }?.second ?: "Any"
 

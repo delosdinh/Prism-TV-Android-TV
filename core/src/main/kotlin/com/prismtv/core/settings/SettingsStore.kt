@@ -1,6 +1,7 @@
 package com.prismtv.core.settings
 
 import com.prismtv.core.browse.HomeLayout
+import com.prismtv.core.sources.SourceFilters
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,10 +39,19 @@ class SettingsStore(
      * Mends what older versions stored wrongly; run when a store opens (each profile's) and after a backup is put
      * back. Up to 305 Home layout's choice was kept under Edit Home's rows key ([HomeLayout.ID]): a choice found
      * there (not the rows' JSON) moves to [AndroidCatalogue.HOME_LAYOUT], and the rows key goes back to the defaults
-     * (the rows it held were overwritten then).
+     * (the rows it held were overwritten then). Hide Dolby Vision sources › Without HDR10 moves to its switch in Hide
+     * sources by format. Discover's Top 10 rows as they were set up become normal rows, once ([HomeLayout.unTop10]).
      */
     fun tidy() {
+        // Hide Dolby Vision sources › Without HDR10 became Hide sources by format › profile 5 (27 Dec 2026)
+        if (state.value[SourceFilters.HIDE_DV] == SourceFilters.DV_ALONE) {
+            set(SourceFilters.HIDE_DV5, "true")
+            set(SourceFilters.HIDE_DV, "false")
+        }
         val old = state.value[HomeLayout.ID] ?: return
+        // Discover's rows are normal rows now (27 Dec 2026): a layout set up before changes once (the layout it gives
+        // back carries the new version, so a Top 10 made after this stays)
+        if (old.trimStart().startsWith("{")) HomeLayout.unTop10(old)?.let { set(HomeLayout.ID, it) }
         if (old.trimStart().startsWith("{")) return
         if (old == AndroidCatalogue.HOME_MORE_ROWS && AndroidCatalogue.HOME_LAYOUT !in state.value) set(AndroidCatalogue.HOME_LAYOUT, old)
         backend.write(HomeLayout.ID, null)

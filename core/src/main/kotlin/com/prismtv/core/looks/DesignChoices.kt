@@ -97,12 +97,33 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
     }
 }
 
+/**
+ * The Kodi skin's halfway Liquid Glass (its 0.99.126, LIQUID_SET 'half'), drawn only for samples to show Trung before
+ * anything changes (27 Dec 2026: Android keeps its own rim; the steps and the colour wait for his yes). A hidden
+ * setting ([ID]) that no row shows: off, the app's own Liquid Glass.
+ */
+enum class LiquidHalf(val stored: String) {
+    /** The app's own Liquid Glass. */
+    OFF(""),
+
+    /** Each Liquid step's tint halfway between the skin's and the launcher's (Clear Liquid and Liquid Glass). */
+    HALF("half"),
+
+    /** Thin Liquid Glass: halfway between Clear Liquid's halfway tint and Liquid's, sharp inside. */
+    THIN("thin");
+
+    companion object {
+        const val ID = "ds_liquid_half"
+        fun of(stored: String): LiquidHalf = entries.firstOrNull { it.stored == stored && it != OFF } ?: OFF
+    }
+}
+
 /** The side each [DesignChoice] takes now. */
-data class DesignChoices(val sides: Map<DesignChoice, Side> = emptyMap()) {
+data class DesignChoices(val sides: Map<DesignChoice, Side> = emptyMap(), val liquidHalf: LiquidHalf = LiquidHalf.OFF) {
     fun side(c: DesignChoice): Side = sides[c] ?: c.default
     fun launcher(c: DesignChoice): Boolean = side(c) == Side.LAUNCHER
 
-    fun with(c: DesignChoice, s: Side): DesignChoices = DesignChoices(sides + (c to s))
+    fun with(c: DesignChoice, s: Side): DesignChoices = copy(sides = sides + (c to s))
 
     companion object {
         val DEFAULT = DesignChoices()
@@ -110,6 +131,7 @@ data class DesignChoices(val sides: Map<DesignChoice, Side> = emptyMap()) {
         /** From the stored settings ([value]: a setting's stored text; anything else is the choice's default). */
         fun of(value: (String) -> String): DesignChoices = DesignChoices(
             DesignChoice.entries.associateWith { c -> Side.entries.firstOrNull { it.stored == value(c.id) } ?: c.default },
+            LiquidHalf.of(value(LiquidHalf.ID)),
         )
     }
 }

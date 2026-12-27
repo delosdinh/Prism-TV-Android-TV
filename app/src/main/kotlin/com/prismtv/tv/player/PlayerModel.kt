@@ -455,9 +455,10 @@ class PlayerModel(
     private var outside: List<Engine.OutsideSubtitle>? = null
 
     private fun begin(e: Engine, p: PlayItem?, s: Source, subs: List<Engine.OutsideSubtitle>, startMs: Long) {
-        // HDR10+ as Dolby Vision only for a source named HDR10+ (one that is Dolby Vision already stays as it is)
+        // HDR10+ as Dolby Vision only for a source named HDR10+, HDR10 as Dolby Vision for one named neither (one that
+        // is Dolby Vision already stays as it is)
         p?.let {
-            val ps = setup(it).let { ps -> if (ps.hdr10pToDv && (!s.hdr10plus || s.dv)) ps.copy(hdr10pToDv = false) else ps }
+            val ps = setup(it).forSource(s.hdr10plus, s.dv)
             trueBlack = ps.trueBlack
             e.setup(ps)
         }

@@ -499,15 +499,13 @@ private fun WeatherCard(focused: Boolean, y: Dp, dim: Color, weather: Weather?, 
 }
 
 /**
- * Now Playing's card (the skin's CC_PLAYING, 1080p px / 2): the cover at the left (in focus a white edge round it, a
- * little larger; OK opens Now Playing), "NOW PLAYING", the song and its artist, its bar and time, then Previous,
- * Play / Pause, Stop and Next in a row under the words.
+ * Now Playing's card (the skin's CC_PLAYING, 1080p px / 2): the cover at the left, "NOW PLAYING", the song and its
+ * artist, its bar and time, then Previous, Play / Pause, Stop and Next in a row under the words. The whole card takes
+ * the focus first, lit and a little larger as every control here (OK opens Now Playing, or the film).
  */
 @Composable
 private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: Color) {
     val song = music.song
-    val ink = glassText()
-    val soft = ink.copy(alpha = 0.70f)
     var pos by remember { mutableLongStateOf(music.positionMs) }
     LaunchedEffect(song?.key) {
         while (true) {
@@ -516,33 +514,34 @@ private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: 
         }
     }
     val length = music.durationMs
-    Box(Modifier.offset(CC_X, UNDER_CIRCLES).size(CC_W, NP_H).glass(RoundedCornerShape(15.dp), role = GlassRole.CONTROL, veil = dim)) {
-        val artFocused = model.focus == CcItem.NP_ART
-        val grow by animateFloatAsState(if (artFocused) 1.06f else 1f, tween(180, easing = CUBIC_OUT), label = "npArt")
-        val cover = rememberPicture(song?.art?.takeIf { it.isNotEmpty() }, 200)
-        Box(Modifier.offset(6.dp, 19.dp).size(57.dp).graphicsLayer { scaleX = grow; scaleY = grow }, contentAlignment = Alignment.Center) {
-            if (artFocused) Box(Modifier.matchParentSize().clip(RoundedCornerShape(7.dp)).background(Color.White))
-            Box(Modifier.size(51.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF262A35)), contentAlignment = Alignment.Center) {
-                if (cover != null) Image(cover, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                else PIcon(if (music.film) Icons.Rounded.Movie else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
+    Lit(model.focus == CcItem.NP_ART, Modifier.offset(CC_X, UNDER_CIRCLES).size(CC_W, NP_H), RoundedCornerShape(15.dp), dim) { lit ->
+        val ink = inkOf(lit)
+        val soft = ink.copy(alpha = if (lit) 0.60f else 0.70f)
+        Box(Modifier.fillMaxSize()) {
+            val cover = rememberPicture(song?.art?.takeIf { it.isNotEmpty() }, 200)
+            Box(Modifier.offset(6.dp, 19.dp).size(57.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(51.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF262A35)), contentAlignment = Alignment.Center) {
+                    if (cover != null) Image(cover, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    else PIcon(if (music.film) Icons.Rounded.Movie else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
+                }
             }
-        }
-        PText("NOW PLAYING", 12.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 8.dp).width(NP_W).height(14.dp))
-        PText(song?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, ink, Modifier.offset(NP_TEXT, 22.dp).width(NP_W).height(18.dp))
-        PText(song?.artist.orEmpty(), 13.5.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 40.dp).width(NP_W).height(15.dp))
-        val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
-        val bar = RoundedCornerShape(50)
-        Box(Modifier.offset(NP_TEXT, 59.dp).size(NP_W, 3.dp).clip(bar).background(ink.copy(alpha = 0.25f))) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(bar).background(ink))
-        }
-        val time = MusicWords.length((pos / 1000).toInt()).ifEmpty { "0:00" } +
-            (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
-        PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
-        Row(Modifier.offset(NP_TEXT, 83.dp).height(24.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            CardButton(if (music.film) Icons.Rounded.Replay10 else Icons.Rounded.SkipPrevious, model.focus == CcItem.NP_PREV, ink)
-            CardButton(if (music.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, model.focus == CcItem.NP_PLAY, ink)
-            CardButton(Icons.Rounded.Stop, model.focus == CcItem.NP_STOP, ink)
-            CardButton(if (music.film) Icons.Rounded.Forward10 else Icons.Rounded.SkipNext, model.focus == CcItem.NP_NEXT, ink)
+            PText("NOW PLAYING", 12.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 8.dp).width(NP_W).height(14.dp))
+            PText(song?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, ink, Modifier.offset(NP_TEXT, 22.dp).width(NP_W).height(18.dp))
+            PText(song?.artist.orEmpty(), 13.5.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 40.dp).width(NP_W).height(15.dp))
+            val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
+            val bar = RoundedCornerShape(50)
+            Box(Modifier.offset(NP_TEXT, 59.dp).size(NP_W, 3.dp).clip(bar).background(ink.copy(alpha = 0.25f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(bar).background(ink))
+            }
+            val time = MusicWords.length((pos / 1000).toInt()).ifEmpty { "0:00" } +
+                (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
+            PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
+            Row(Modifier.offset(NP_TEXT, 83.dp).height(24.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                CardButton(if (music.film) Icons.Rounded.Replay10 else Icons.Rounded.SkipPrevious, model.focus == CcItem.NP_PREV, ink)
+                CardButton(if (music.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, model.focus == CcItem.NP_PLAY, ink)
+                CardButton(Icons.Rounded.Stop, model.focus == CcItem.NP_STOP, ink)
+                CardButton(if (music.film) Icons.Rounded.Forward10 else Icons.Rounded.SkipNext, model.focus == CcItem.NP_NEXT, ink)
+            }
         }
     }
 }
