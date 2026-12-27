@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -20,6 +21,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -42,7 +44,7 @@ import com.prismtv.player.SoundRenderersFactory
  * The app's one music player (Media3's ExoPlayer, sound only), made once for the app's life. A media session in
  * [MusicService] wraps it, so the music plays on when Prism TV leaves the screen (Home, another app) and the box's
  * media keys and Android's own controls reach it. Its next and previous go to Prism TV's queue ([onNext],
- * [onPrevious]); everything else is the player's own.
+ * [onPrevious]); everything else is the player's own, except while a song plays in YouTube's player ([web]).
  */
 @OptIn(UnstableApi::class)
 object MusicPlayback {
@@ -56,7 +58,33 @@ object MusicPlayback {
     var onNext: (() -> Unit)? = null
     var onPrevious: (() -> Unit)? = null
 
+    /** Play/Pause and Stop for a song in YouTube's player ([web]): its page's, and the music's own Stop. */
+    var onWebPlay: ((Boolean) -> Unit)? = null
+    var onWebStop: (() -> Unit)? = null
+
+    /** The song YouTube's player plays for the music ([MusicWeb]), and when its place was read. Main thread. */
+    private var webSong: WebSong? = null
+    private var webAt = 0L
+
+    /** The session's player while the session lives ([MusicService]). */
+    private var shown: SessionPlayer? = null
+
     fun player(context: Context): ExoPlayer = exo ?: make(context.applicationContext).also { exo = it }
+
+    /**
+     * A song plays in YouTube's player for the music (or none, null): the session shows it, its title, picture, place
+     * and Play/Pause, in place of this player's (which plays nothing then). Main thread.
+     */
+    fun web(c: Context, song: WebSong?) {
+        val old = webSong
+        val now = SystemClock.elapsedRealtime()
+        val tell = MusicWeb.worthTelling(old, song, now - webAt)
+        if (!tell && song != null) return
+        webSong = song
+        webAt = now
+        if (song != null) keepAlive(c)
+        if (tell) shown?.refresh()
+    }
 
     private fun make(c: Context): ExoPlayer {
         val web = DefaultHttpDataSource.Factory()
@@ -80,14 +108,66 @@ object MusicPlayback {
     }
 
     /** What the session shows Android: the player, with next and previous always offered (Prism TV's queue). */
-    fun sessionPlayer(c: Context): Player = object : ForwardingSimpleBasePlayer(player(c)) {
+    fun sessionPlayer(c: Context): Player = SessionPlayer(player(c)).also { shown = it }
+
+    /** The session is gone ([MusicService.onDestroy]). */
+    fun sessionGone() {
+        shown = null
+    }
+
+    private class SessionPlayer(exo: Player) : ForwardingSimpleBasePlayer(exo) {
+        fun refresh() = invalidateState()
+
         override fun getState(): State {
             val s = super.getState()
-            val commands = s.availableCommands.buildUpon()
-                .add(Player.COMMAND_SEEK_TO_NEXT).add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
-                .add(Player.COMMAND_SEEK_TO_PREVIOUS).add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            val w = webSong ?: return s.buildUpon().setAvailableCommands(withQueue(s.availableCommands)).build()
+            // the song in YouTube's player: one item, ready, playing or paused, its place running on from the last read
+            val meta = MediaMetadata.Builder().setTitle(w.title).setArtist(w.artist)
+                .apply { if (w.art.startsWith("http")) setArtworkUri(Uri.parse(w.art)) }
                 .build()
-            return s.buildUpon().setAvailableCommands(commands).build()
+            val item = MediaItemData.Builder(w.key)
+                .setMediaItem(MediaItem.Builder().setMediaId(w.key).setMediaMetadata(meta).build())
+                .apply { if (w.durationMs > 0) setDurationUs(w.durationMs * 1000L) }
+                .build()
+            val at = w.positionMs + if (w.playing) SystemClock.elapsedRealtime() - webAt else 0L
+            val place = (if (w.durationMs > 0) at.coerceAtMost(w.durationMs) else at).coerceAtLeast(0L)
+            val commands = Player.Commands.Builder().addAll(
+                Player.COMMAND_PLAY_PAUSE, Player.COMMAND_STOP,
+                Player.COMMAND_GET_CURRENT_MEDIA_ITEM, Player.COMMAND_GET_TIMELINE, Player.COMMAND_GET_METADATA,
+            ).build()
+            return s.buildUpon()
+                .setAvailableCommands(withQueue(commands))
+                .setPlayerError(null)
+                .setPlaylist(listOf(item))
+                .setCurrentMediaItemIndex(0)
+                .setPlaybackState(Player.STATE_READY)
+                .setIsLoading(false)
+                .setPlayWhenReady(w.playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+                .setContentPositionMs(
+                    if (w.playing) SimpleBasePlayer.PositionSupplier.getExtrapolating(place, 1f)
+                    else SimpleBasePlayer.PositionSupplier.getConstant(place),
+                )
+                .build()
+        }
+
+        private fun withQueue(c: Player.Commands): Player.Commands = c.buildUpon()
+            .add(Player.COMMAND_SEEK_TO_NEXT).add(Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+            .add(Player.COMMAND_SEEK_TO_PREVIOUS).add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            .build()
+
+        override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+            val w = webSong ?: return super.handleSetPlayWhenReady(playWhenReady)
+            onWebPlay?.invoke(playWhenReady)
+            // shown at once; the page's own word follows ([web])
+            webSong = w.copy(positionMs = w.positionMs + if (w.playing) SystemClock.elapsedRealtime() - webAt else 0L, playing = playWhenReady)
+            webAt = SystemClock.elapsedRealtime()
+            return Futures.immediateVoidFuture()
+        }
+
+        override fun handleStop(): ListenableFuture<*> {
+            if (webSong == null) return super.handleStop()
+            onWebStop?.invoke()
+            return Futures.immediateVoidFuture()
         }
 
         override fun handleSeek(mediaItemIndex: Int, positionMs: Long, seekCommand: Int): ListenableFuture<*> = when (seekCommand) {
@@ -99,7 +179,8 @@ object MusicPlayback {
                 onPrevious?.invoke()
                 Futures.immediateVoidFuture()
             }
-            else -> super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+            // YouTube's player is not moved from outside
+            else -> if (webSong != null) Futures.immediateVoidFuture() else super.handleSeek(mediaItemIndex, positionMs, seekCommand)
         }
     }
 
@@ -163,6 +244,7 @@ class MusicService : MediaSessionService() {
 
     override fun onDestroy() {
         // the player is the app's (MusicPlayback): only the session goes
+        MusicPlayback.sessionGone()
         session?.release()
         session = null
         super.onDestroy()

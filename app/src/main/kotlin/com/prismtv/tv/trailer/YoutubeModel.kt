@@ -88,6 +88,12 @@ class YoutubeModel(
         return true
     }
 
+    /** Play or pause from outside the page (the box's media session: the remote's Play/Pause, the launcher). */
+    fun setPlaying(on: Boolean) {
+        if (key == null) return
+        run?.invoke(if (on) YoutubeEmbed.PLAY else YoutubeEmbed.PAUSE)
+    }
+
     private fun seek(by: Int) {
         if (!ready) return
         run?.invoke(YoutubeEmbed.seekBy(by))
