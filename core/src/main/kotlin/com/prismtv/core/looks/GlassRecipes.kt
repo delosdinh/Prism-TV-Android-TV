@@ -33,11 +33,13 @@ data class GlassTrim(
 )
 
 /**
- * The tints and trims of the five Material design steps, ported value for value from the Kodi skin's design system
- * (tools/design.py, GLASS_SET = 'slider', 0.99.93). Do not retune these without Trung's word.
+ * The tints and trims of the six Material design steps, ported value for value from the Kodi skin's design system
+ * (tools/design.py, GLASS_SET = 'slider', 0.99.93; LIQUID_SET 'half', 0.99.126). Do not retune these without
+ * Trung's word.
  *
  *  - Clear Liquid Glass and Clear Frosted Glass: the glass up to 0.99.91, value for value ('prism').
  *  - Liquid Glass: the same glass, its tint [LIQUID_FULL] times fuller (never over 92 %).
+ *  - The three Liquid steps' tints halfway toward the launcher's ([fill]), Thin Liquid between Clear and Liquid.
  *  - Frosted Glass: the Frosted colours at [FULL_FROSTED], one shade whatever the control; a 2.6 px ring.
  *  - Opaque: the same colours at [FULL_OPAQUE], a thin white rim.
  */
@@ -89,6 +91,11 @@ object GlassRecipes {
      * The fill of a glass control (Frosted, Opaque), or the tint under its glass (Liquid). design.py slider_fill.
      * Where [choices] take the launcher's side for this step, Prism TV Launcher's tint instead ([LauncherGlass];
      * [system] is the System colour as it is now, whose palette the launcher's Clear glass takes).
+     *
+     * The skin's Liquid steps (its 0.99.126, LIQUID_SET 'half'; Trung's pick of 27 Dec 2026, "Match Kodi: three
+     * steps"): Clear Liquid and Liquid Glass each [LIQUID_MIX] of the way from the skin's older tint ([olderLiquid])
+     * to the launcher's, Thin Liquid Glass [VEIL_MIX] of the way from Clear Liquid's to Liquid's (veil_fill). Light's
+     * smoky glass under white words keeps the older tint.
      */
     fun fill(
         look: GlassLook,
@@ -98,15 +105,9 @@ object GlassRecipes {
         choices: DesignChoices = DesignChoices.DEFAULT,
         system: Appearance = Appearance.BALANCED,
     ): Tint {
-        if (step.liquid && choices.liquidHalf != LiquidHalf.OFF && !isSmoky(look, role, pale)) {
-            fun half(s: MaterialDesign) = mix(
-                fill(look, s, role, pale, choices.copy(liquidHalf = LiquidHalf.OFF).with(DesignChoice.LIQUID_TINT, Side.SKIN), system),
-                fill(look, s, role, pale, choices.copy(liquidHalf = LiquidHalf.OFF).with(DesignChoice.LIQUID_TINT, Side.LAUNCHER), system),
-                HALF_MIX,
-            )
-            return if (choices.liquidHalf == LiquidHalf.THIN && step == MaterialDesign.LIQUID) {
-                mix(half(MaterialDesign.CLEAR_LIQUID), half(MaterialDesign.LIQUID), HALF_MIX)
-            } else half(step)
+        // design.py veil_fill: in every look and on every control, so it always stands between the other two
+        if (step == MaterialDesign.THIN_LIQUID) {
+            return mix(fill(look, MaterialDesign.CLEAR_LIQUID, role, pale, choices, system), fill(look, MaterialDesign.LIQUID, role, pale, choices, system), VEIL_MIX)
         }
         val launcher = when {
             step.liquid -> choices.launcher(DesignChoice.LIQUID_TINT)
@@ -115,16 +116,13 @@ object GlassRecipes {
         }
         // Light's smoky glass under white words over a film is the skin's in every case: the launcher has no such
         // glass, and its pale veil would leave white words unreadable there
-        if (launcher && !isSmoky(look, role, pale)) return LauncherGlass.fill(look, system, step, role)
+        val smoky = isSmoky(look, role, pale)
         if (step.liquid) {
-            val tk = LIQUID.getValue(look)
-            val base = when {
-                role == GlassRole.BAR -> tk.bar
-                pale -> tk.pale
-                else -> tk.control
-            }
-            return if (step == MaterialDesign.LIQUID) base.copy(alpha = minOf(0.92f, base.alpha * LIQUID_FULL)) else base
+            if (smoky) return olderLiquid(look, step, role, pale)
+            val own = LauncherGlass.fill(look, system, step, role)
+            return if (launcher) own else mix(olderLiquid(look, step, role, pale), own, LIQUID_MIX)
         }
+        if (launcher && !smoky) return LauncherGlass.fill(look, system, step, role)
         val tk = FROSTED.getValue(look)
         val base = when {
             role == GlassRole.BAR -> tk.bar
@@ -137,8 +135,28 @@ object GlassRecipes {
         return if (look == GlassLook.CLEAR) Tint(0x30343D, full) else base.copy(alpha = full)
     }
 
-    /** The skin's LIQUID_MIX and VEIL_MIX: how far from one tint toward the other ([LiquidHalf]). */
-    private const val HALF_MIX = 0.5f
+    /**
+     * The skin's Liquid tint up to its 0.99.124 (design.py prism_fill): the GLASS tokens, Liquid Glass's
+     * [LIQUID_FULL] times fuller. Thin Liquid Glass halfway between the two.
+     */
+    fun olderLiquid(look: GlassLook, step: MaterialDesign, role: GlassRole, pale: Boolean = true): Tint {
+        if (step == MaterialDesign.THIN_LIQUID) {
+            return mix(olderLiquid(look, MaterialDesign.CLEAR_LIQUID, role, pale), olderLiquid(look, MaterialDesign.LIQUID, role, pale), VEIL_MIX)
+        }
+        val tk = LIQUID.getValue(look)
+        val base = when {
+            role == GlassRole.BAR -> tk.bar
+            pale -> tk.pale
+            else -> tk.control
+        }
+        return if (step == MaterialDesign.LIQUID) base.copy(alpha = minOf(0.92f, base.alpha * LIQUID_FULL)) else base
+    }
+
+    /** The skin's LIQUID_MIX: how far each Liquid step's tint goes from its older one toward the launcher's. */
+    const val LIQUID_MIX = 0.5f
+
+    /** The skin's VEIL_MIX: how far Thin Liquid Glass's tint goes from Clear Liquid's toward Liquid's. */
+    const val VEIL_MIX = 0.5f
 
     /**
      * Two tints [part] of the way from [old] to [new], as the eye sees them: the strengths mixed, the colours mixed
@@ -175,11 +193,12 @@ object GlassRecipes {
     }
 
     /**
-     * Whether Liquid Glass in [step] is sharp inside: Clear Liquid Glass always (Apple's clear glass), Liquid Glass
-     * where [DesignChoice.LIQUID_INSIDE] takes the launcher's side (else blurred, Apple's regular glass).
+     * Whether Liquid Glass in [step] is sharp inside: Clear Liquid Glass and Thin Liquid Glass always (Apple's clear
+     * glass; Thin as on the samples Trung picked from, 27 Dec 2026), Liquid Glass where [DesignChoice.LIQUID_INSIDE]
+     * takes the launcher's side (else blurred, Apple's regular glass).
      */
     fun liquidInside(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean =
-        step == MaterialDesign.CLEAR_LIQUID || choices.launcher(DesignChoice.LIQUID_INSIDE) || choices.liquidHalf == LiquidHalf.THIN
+        step == MaterialDesign.CLEAR_LIQUID || step == MaterialDesign.THIN_LIQUID || choices.launcher(DesignChoice.LIQUID_INSIDE)
 
     /** The launcher's frosted edge: (alpha at the top left, alpha at the bottom right, width in dp). */
     const val LAUNCHER_EDGE_START = 0.16f

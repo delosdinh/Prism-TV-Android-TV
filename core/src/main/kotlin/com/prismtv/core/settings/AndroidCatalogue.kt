@@ -92,12 +92,21 @@ object AndroidCatalogue {
     )
 
     /**
-     * Material design's steps as the app has them: the Kodi add-on's Thin Liquid Glass (0.99.126, "glass_veil") waits for
-     * Trung's yes to samples beside the app's glass (his word of 27 Dec 2026: Android keeps its own rim; confirm the rest
-     * before changing the glass).
+     * Material design's steps as the app has them ([MaterialDesign]): a step the Kodi add-on adds stays out until the app
+     * draws it. Thin Liquid Glass ("glass_veil", the add-on's 0.99.126) is in since Trung's pick of 27 Dec 2026, "Match
+     * Kodi: three steps".
      */
     private fun ownSteps(row: Row.Stored): Row.Stored =
-        if (row is Row.Pick && row.id == MaterialDesign.ID) row.copy(choices = row.choices.filter { c -> MaterialDesign.entries.any { it.stored == c.value } }) else row
+        if (row is Row.Pick && row.id == MaterialDesign.ID) {
+            row.copy(help = stepCount(row.help), choices = row.choices.filter { c -> MaterialDesign.entries.any { it.stored == c.value } })
+        } else row
+
+    /** The add-on's words still say "five steps" after its sixth (0.99.126): the app counts its own. */
+    private fun stepCount(help: String): String {
+        val n = MaterialDesign.entries.size
+        val words = when (n) { 5 -> "five"; 6 -> "six"; 7 -> "seven"; else -> n.toString() }
+        return help.replace(Regex("in \\w+ steps from"), "in $words steps from")
+    }
 
     /** [row] with its default as Trung set it, where he changed it. */
     private fun hisDefault(row: Row.Stored): Row.Stored {
@@ -231,6 +240,7 @@ object AndroidCatalogue {
             row.action in KODI_ONLY -> null
             row.action == "kodi:ActivateWindow(profiles)" -> row.copy(action = "profiles", label = "Profiles…", help = PROFILES_HELP)
             row.action in ANDROID_HELP -> row.copy(help = ANDROID_HELP.getValue(row.action))
+            row.action == "material_page" -> row.copy(help = stepCount(row.help))
             else -> row
         }
         is Row.Stored -> if (row.id in LATER_SETTINGS || row.id in KODI_ONLY_SETTINGS) null else ANDROID_ROWS[row.id] ?: ownSteps(hisDefault(row))

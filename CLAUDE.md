@@ -26,8 +26,10 @@ what could not be checked. Plain words, sentence case, British spelling.
   System › Design choices, A = launcher, B = skin), its default his answer. CI pictures both sides over the debug
   build's test picture (`choice-*-launcher.png` / `-skin.png`; `scripts/make-test-backdrop.py`).
 - His answer (9 Dec 2026). For the glass and the rows his rule: "Which ever is closest to actual tvOS 27, you pick
-  or do one better" (Claude picked, and told him): 1 Liquid tint A (the launcher's light veil); 2 inside Liquid:
-  Clear Liquid Glass always sharp, Liquid Glass blurred (Apple's clear and regular glass); 3 the launcher's deep lens;
+  or do one better" (Claude picked, and told him): 1 Liquid tint: since 27 Dec 2026 the Kodi skin's (his card "Match Kodi: three steps": each Liquid step halfway
+  between the skin's older tint and the launcher's veil, and a third step, Thin Liquid Glass, between Clear and Liquid;
+  was A, the launcher's light veil); 2 inside Liquid:
+  Clear and Thin Liquid Glass always sharp, Liquid Glass blurred (Apple's clear and regular glass); 3 the launcher's deep lens;
   4 the launcher's Liquid rim; 5 the skin's frost, with Clear Frosted in Clear Glass 30343D at 28 % (his card "Follow
   the launcher"; the Kodi skin keeps white 15 %); 6 the launcher's frosted rim (his card); 7 Opaque fully solid
   (A); 8 the skin's small green switch; 9 the skin's lighter rows; 10 the skin's Settings background, Blurred to
