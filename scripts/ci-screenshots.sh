@@ -107,8 +107,10 @@ for look in light:light middle:balanced dark:dark; do
     again --es prism.action settings --es prism.tab Appearance --es prism.steps "$kind"
     shot "steps-$kind-$name"
   done
-  # Home layout's page on More rows (Right moves the knob; the next step starts afresh)
+  # Home layout's page on Peek, then on More rows (Right moves the knob; the next step starts afresh)
   again --es prism.action settings --es prism.tab Appearance --es prism.steps homeview --es prism.keys right
+  shot "steps-homeview-peek-$name"
+  again --es prism.action settings --es prism.tab Appearance --es prism.steps homeview --es prism.keys right,right
   shot "steps-homeview-more-$name"
   fresh --es prism.set.appearance "$val" --es prism.set.settings_bg medium --es prism.action settings --es prism.tab Appearance
   shot "settings-blurred-$name"
@@ -1016,6 +1018,44 @@ fresh --es prism.sample on --es prism.set.home_view more --es prism.action home 
 again --es prism.keys down,down
 sleep 1.5
 shot "home-more-rows-posters"
+# More rows with Hide the bar in the rows off: the bar stays and the words and rows stand under it
+fresh --es prism.sample on --es prism.set.home_view more --es prism.set.bar_hide_more false --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+sleep 1.5
+shot "home-more-rows-bar"
+# Settings › Home › Home layout › Peek (27 Dec 2026): the bar stays, the title's words under it with two lines of
+# synopsis, the focused row under them and the next row peeking in at the foot; the next row; a row of posters; then
+# with Hide the bar in the rows on (the bar gone in the rows, back above them)
+fresh --es prism.sample on --es prism.set.home_view peek --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+sleep 1.5
+shot "home-peek-rows"
+again --es prism.keys down,right
+sleep 1.5
+shot "home-peek-rows-next"
+again --es prism.keys up,up
+sleep 1.5
+shot "home-peek-spotlight"
+fresh --es prism.sample on --es prism.set.home_view peek --es prism.action home --es prism.keys right,right,right
+again --es prism.keys down,down
+sleep 1.5
+shot "home-peek-rows-posters"
+fresh --es prism.sample on --es prism.set.home_view peek --es prism.set.bar_hide_peek true --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+sleep 1.5
+shot "home-peek-rows-nobar"
+# Spotlight and Rows only with Hide the bar in the rows on
+fresh --es prism.sample on --es prism.set.bar_hide_spotlight true --es prism.action home
+again --es prism.keys down
+again --es prism.keys down
+sleep 1.5
+shot "home-rows-nobar"
+fresh --es prism.sample on --es prism.set.home_view rows --es prism.set.bar_hide_rows true --es prism.action home --es prism.keys down,right
+sleep 1.5
+shot "home-rows-only-nobar"
 # Settings › Home › Home layout › Rows only (23 Dec 2026): the bar stays, the rows fill the screen under it over the
 # picture blurred and darkened; on the bar, in the rows (the lit card's name and facts by its row's name), Plain dark
 fresh --es prism.sample on --es prism.set.home_view rows --es prism.action home

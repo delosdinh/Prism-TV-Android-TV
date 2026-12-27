@@ -255,8 +255,9 @@ fun MenuPreview(picture: Int = PREVIEW_PICTURE) {
 
 /**
  * Home layout's preview (Trung, 23 Dec 2026: "make the setting like a preview similar to the appearance sub menus"):
- * Spotlight, the hub bar, the title with Play and More Info, one row peeking at the foot; More rows, the bar stepped
- * away, the title at the top and rows of cards under it, the first card lit; Rows only, the bar kept and three rows
+ * Spotlight, the hub bar, the title with Play and More Info, one row peeking at the foot; Peek, the bar kept, the
+ * title and two lines of synopsis under it, a row of cards with the first lit and the next row peeking in at the foot;
+ * More rows, the bar stepped away, the title at the top and rows of cards under it, the first card lit; Rows only, the bar kept and three rows
  * under it over the picture blurred and darkened, the lit card's name and facts by its row's name. Made-up cards
  * over the test picture.
  */
@@ -267,6 +268,7 @@ fun HomeLayoutPreview(layout: String, picture: Int = PREVIEW_PICTURE) {
     val b = rememberBackdrop(look.blurLevel)
     val more = layout == com.prismtv.core.settings.AndroidCatalogue.HOME_MORE_ROWS
     val only = layout == com.prismtv.core.settings.AndroidCatalogue.HOME_ROWS_ONLY
+    val peek = layout == com.prismtv.core.settings.AndroidCatalogue.HOME_PEEK
     val shown = env.backdrops.getOrNull(picture)
     val blurred = androidx.compose.runtime.remember(shown, only) { if (only) shown?.let { blurredSmall(it) } else null }
     Box(Modifier.fillMaxSize()) {
@@ -282,9 +284,10 @@ fun HomeLayoutPreview(layout: String, picture: Int = PREVIEW_PICTURE) {
                 val tops = when {
                     only -> listOf(70.dp.toPx(), 144.dp.toPx(), 218.dp.toPx())
                     more -> listOf(96.dp.toPx(), 176.dp.toPx())
+                    peek -> listOf(144.dp.toPx(), 222.dp.toPx())
                     else -> listOf(196.dp.toPx())
                 }
-                tops.forEachIndexed { r, top -> miniCards(top, w, h, gap, lit = (more || only) && r == 0, shift = r * 3) }
+                tops.forEachIndexed { r, top -> miniCards(top, w, h, gap, lit = (more || only || peek) && r == 0, shift = r * 3) }
             }
             if (!more) {
                 Row(
@@ -296,11 +299,17 @@ fun HomeLayoutPreview(layout: String, picture: Int = PREVIEW_PICTURE) {
                     listOf("Watch Now", "Movies", "TV Shows", "Discover", "Music").forEachIndexed { i, t -> MiniTab(t, focused = i == 0) }
                 }
             }
-            if (!only) Column(Modifier.align(Alignment.TopStart).padding(start = 26.dp, top = if (more) 14.dp else 72.dp)) {
-                PText("Northern Lights", if (more) 20.sp else 24.sp, FontWeight.Bold, Color.White, shadow = true)
+            if (!only) Column(Modifier.align(Alignment.TopStart).padding(start = 26.dp, top = if (more) 14.dp else if (peek) 50.dp else 72.dp)) {
+                PText("Northern Lights", if (more || peek) 20.sp else 24.sp, FontWeight.Bold, Color.White, shadow = true)
                 Spacer(Modifier.height(3.dp))
                 PText("Documentary  ·  2026  ·  52 min", 10.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), shadow = true)
-                if (more) {
+                if (peek) {
+                    Spacer(Modifier.height(3.dp))
+                    PText(
+                        "Ice, light and the people who wait all winter for it, from the far north to the edge of the sea.",
+                        9.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.7f), Modifier.width(220.dp), maxLines = 2, lineHeight = 12.sp, shadow = true,
+                    )
+                } else if (more) {
                     Spacer(Modifier.height(3.dp))
                     PText("Ice, light and the people who wait all winter for it.", 10.sp, FontWeight.Normal, Color.White.copy(alpha = 0.7f), shadow = true)
                 } else {
@@ -314,6 +323,7 @@ fun HomeLayoutPreview(layout: String, picture: Int = PREVIEW_PICTURE) {
             val heads = when {
                 only -> listOf("Up Next" to 54.dp, "Trending" to 128.dp, "New Releases" to 202.dp)
                 more -> listOf("Up Next" to 80.dp, "Trending" to 160.dp)
+                peek -> listOf("Up Next" to 128.dp, "Trending" to 206.dp)
                 else -> listOf("Up Next" to 180.dp)
             }
             for ((name, y) in heads) {

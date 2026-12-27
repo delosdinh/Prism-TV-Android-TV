@@ -670,6 +670,14 @@ object AndroidCatalogue {
     const val HOME_MORE_ROWS = "more"
 
     /**
+     * Peek (Trung's list of 27 Dec 2026, his name for it; its measures from a Kodi skin he showed, whose name the app
+     * never uses): Spotlight's page above the rows, and in the rows the title's logo, facts and two lines of synopsis
+     * at the top left, the focused row under them and the next row's name and the tops of its cards peeking in at the
+     * foot of the screen.
+     */
+    const val HOME_PEEK = "peek"
+
+    /**
      * Rows only (Trung's yes, 23 Dec 2026, to a third layout): the hub bar stays at the top and the rows fill the
      * screen under it, no big picture, logo or synopsis; the focused card's title, year, length and rating on its
      * row's heading line; behind, that title's picture blurred and darkened, or plain dark ([ROWS_BACKGROUND]).
@@ -678,9 +686,30 @@ object AndroidCatalogue {
 
     val HOME_LAYOUT_ROW = Row.Pick(
         HOME_LAYOUT, "Home layout",
-        "Spotlight: one row at a time, under the title’s logo and synopsis. More rows: the logo and synopsis move to the top of the screen and two or three rows show under them; the hub bar steps away while you are in the rows. Rows only: the rows fill the screen under the hub bar, the focused title’s name and facts by its row’s name.",
-        HOME_SPOTLIGHT, listOf(Choice(HOME_SPOTLIGHT, "Spotlight"), Choice(HOME_MORE_ROWS, "More rows"), Choice(HOME_ROWS_ONLY, "Rows only")), null, true,
+        "Spotlight: one row at a time, under the title’s logo and synopsis. Peek: the row under the title’s logo and a short synopsis, with the next row peeking in at the foot. More rows: the logo and synopsis move to the top of the screen and two or three rows show under them. Rows only: the rows fill the screen under the hub bar, the focused title’s name and facts by its row’s name.",
+        HOME_SPOTLIGHT,
+        listOf(Choice(HOME_SPOTLIGHT, "Spotlight"), Choice(HOME_PEEK, "Peek"), Choice(HOME_MORE_ROWS, "More rows"), Choice(HOME_ROWS_ONLY, "Rows only")),
+        null, true,
     )
+
+    /**
+     * Hide the bar in the rows (Trung, 27 Dec 2026, from his Kodi project: "With the bar I think have the option to auto
+     * hide upon navigating for each home layout?"): each Home layout keeps its own choice ([barHideId]); on, the hub
+     * bar and the capsule slide away as the focus goes down into the rows and come back when it goes back up. Each
+     * starts as that layout's bar already did, so no one's Home changes until the switch is touched: on for More rows
+     * (its words have always taken the bar's place in the rows; off, they stand under the bar), off for Spotlight and
+     * Rows only (their bar has always stayed) and for Peek (new; off as on Kodi). Stored as bar_hide_spotlight,
+     * bar_hide_peek, bar_hide_more and bar_hide_rows, the names the Kodi skin keeps too.
+     */
+    fun barHideId(layout: String): String = "bar_hide_" + layout.ifEmpty { HOME_SPOTLIGHT }
+
+    val BAR_HIDE_ROWS: List<Row.Toggle> = listOf(HOME_SPOTLIGHT, HOME_PEEK, HOME_MORE_ROWS, HOME_ROWS_ONLY).map { layout ->
+        Row.Toggle(
+            barHideId(layout), "Hide the bar in the rows",
+            "The bar at the top slides away while you move through the rows, and comes back when you go back up. Each Home layout keeps its own choice.",
+            layout == HOME_MORE_ROWS, Visible.All(listOf(Cond(HOME_LAYOUT, layout, false))), true,
+        )
+    }
 
     /** Rows only's background: the focused title's picture blurred and darkened, or plain dark. */
     const val ROWS_BACKGROUND = "rows_bg"
@@ -777,7 +806,7 @@ object AndroidCatalogue {
                     it is Row.Action && it.action == CAPS_UNDO -> listOf(CAPS_UNDO_ROW)
                     // the phone app's own (the Kodi add-on's runs while Kodi does)
                     it is Row.Stored && it.id == "phone_app" -> listOf(it, PHONE_BEHIND_ROW)
-                    it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW, ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
+                    it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW) + BAR_HIDE_ROWS + listOf(ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -825,6 +854,7 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
+        BAR_HIDE_ROWS.forEach { put(it.id, it.defaultText) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW.defaultText)
         put(ROW_GUIDE, ROW_GUIDE_ROW.defaultText)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW.defaultText)
@@ -865,6 +895,7 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
+        BAR_HIDE_ROWS.forEach { put(it.id, it) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
         put(SourceFit.ID, SOURCE_FIT_ROW)
         put(SourceFilters.MAX_QUALITY, MAX_QUALITY_ROW)
@@ -888,6 +919,7 @@ object AndroidCatalogue {
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
         ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
+        *BAR_HIDE_ROWS.map { it.id to Glyph("vertical_align_top", 0xFF9F0A, 0xE06A00) }.toTypedArray(),
         SourceFit.ID to Glyph("speed", 0x9C9CA3, 0x5E5E64),
         MUSIC_YOUTUBE to Glyph("smart_display", 0xFF6961, 0xD63A31),
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),

@@ -112,16 +112,31 @@ class CatalogueTest {
         val home = AndroidCatalogue.tabs.first { it.name == "Home" }
         val group = home.groups.first { it.label == "Rows and cards" }
         val keys = group.rows.map { r -> if (r is Row.Action) r.action else (r as Row.Stored).id }
-        assertEquals(listOf("edit_home", AndroidCatalogue.HOME_LAYOUT, AndroidCatalogue.ROWS_BACKGROUND, AndroidCatalogue.ROW_GUIDE), keys.take(4))
+        val hides = listOf("bar_hide_spotlight", "bar_hide_peek", "bar_hide_more", "bar_hide_rows")
+        assertEquals(listOf("edit_home", AndroidCatalogue.HOME_LAYOUT) + hides + listOf(AndroidCatalogue.ROWS_BACKGROUND, AndroidCatalogue.ROW_GUIDE), keys.take(8))
         assertEquals(AndroidCatalogue.HOME_SPOTLIGHT, AndroidCatalogue.defaults[AndroidCatalogue.HOME_LAYOUT])
-        // Rows only (23 Dec 2026): its background row shows only with it, blurred by default
-        assertEquals(listOf("spotlight", "more", "rows"), AndroidCatalogue.HOME_LAYOUT_ROW.choices.map { it.value })
+        // Rows only (23 Dec 2026): its background row shows only with it, blurred by default; Peek (27 Dec 2026) second,
+        // the order the Kodi skin has too
+        assertEquals(listOf("spotlight", "peek", "more", "rows"), AndroidCatalogue.HOME_LAYOUT_ROW.choices.map { it.value })
+        assertEquals(listOf("Spotlight", "Peek", "More rows", "Rows only"), AndroidCatalogue.HOME_LAYOUT_ROW.choices.map { it.name })
+        assertFalse(AndroidCatalogue.HOME_LAYOUT_ROW.help.contains("Applify", ignoreCase = true))
         assertEquals(AndroidCatalogue.ROWS_BG_BLURRED, AndroidCatalogue.defaults[AndroidCatalogue.ROWS_BACKGROUND])
         assertTrue(AndroidCatalogue.ROWS_BACKGROUND_ROW.visible?.let { v -> (v as Visible.All).conds.single().holds { AndroidCatalogue.HOME_ROWS_ONLY } } == true)
         assertTrue(AndroidCatalogue.glyph(AndroidCatalogue.ROWS_BACKGROUND_ROW, group.label) != Catalogue.defaultGlyph)
         assertEquals("false", AndroidCatalogue.defaults[AndroidCatalogue.ROW_GUIDE])
         assertTrue(AndroidCatalogue.rows[AndroidCatalogue.HOME_LAYOUT] is Row.Pick)
         assertTrue(AndroidCatalogue.glyph(AndroidCatalogue.HOME_LAYOUT_ROW, group.label) != Catalogue.defaultGlyph)
+        // Hide the bar in the rows: one per layout, shown only with its layout, each starting as its bar already did
+        // (only More rows' bar went in the rows)
+        assertEquals(hides, AndroidCatalogue.BAR_HIDE_ROWS.map { it.id })
+        assertEquals(listOf("false", "false", "true", "false"), hides.map { AndroidCatalogue.defaults[it] })
+        for ((row, layout) in AndroidCatalogue.BAR_HIDE_ROWS.zip(AndroidCatalogue.HOME_LAYOUT_ROW.choices.map { it.value })) {
+            assertEquals(AndroidCatalogue.barHideId(layout), row.id)
+            val cond = (row.visible as Visible.All).conds.single()
+            for (other in AndroidCatalogue.HOME_LAYOUT_ROW.choices.map { it.value }) assertEquals(row.id + " " + other, other == layout, cond.holds { other })
+            assertTrue(AndroidCatalogue.rows[row.id] is Row.Toggle)
+            assertTrue(AndroidCatalogue.glyph(row, group.label) != Catalogue.defaultGlyph)
+        }
         // nothing is stored until it is changed
         val backend = MemoryBackend()
         val store = SettingsStore(backend)
