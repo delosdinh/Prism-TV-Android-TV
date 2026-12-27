@@ -51,7 +51,8 @@ class PhoneAppTest {
 
     private val store = SettingsStore(MemoryBackend())
     private val platform = FakePlatform()
-    private val graph = AppGraph(store, platform, minutesNow = { 12 * 60 }, measureNet = { null })
+    // pause: the music waits take no time here
+    private val graph = AppGraph(store, platform, minutesNow = { 12 * 60 }, measureNet = { null }, pause = {})
 
     private fun waitFor(what: () -> Boolean) {
         val until = System.currentTimeMillis() + 5_000

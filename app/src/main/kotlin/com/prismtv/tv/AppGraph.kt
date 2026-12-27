@@ -1978,6 +1978,7 @@ class AppGraph(
         screenNow = { screen },
         show = { screen = it },
         background = background,
+        pause = pause,
         sample = { sampleMusic },
         saver = { openMusicSaver() },
         trouble = { e -> e?.let(platform::noteTrouble) },

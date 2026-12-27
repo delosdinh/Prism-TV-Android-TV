@@ -29,7 +29,8 @@ class MusicPagesTest {
         override fun sleep() = true
     }
 
-    private val graph = AppGraph(SettingsStore(MemoryBackend()), FakePlatform(), minutesNow = { 12 * 60 }, clockMs = { 1_000_000L })
+    // pause: the music waits (a song that never starts, the stream's length for its lyrics) take no time here
+    private val graph = AppGraph(SettingsStore(MemoryBackend()), FakePlatform(), minutesNow = { 12 * 60 }, clockMs = { 1_000_000L }, pause = {})
 
     @Test
     fun aSongPressedOnTheMusicPagePlaysInItsSideBar() {

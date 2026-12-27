@@ -30,6 +30,8 @@ class NowPlayingModel(
     private val saver: () -> Unit = {},
     /** Settings › Music › Lyrics timing: every line shown this many seconds earlier (less than 0: later). */
     private val leadOf: () -> Double = { 0.0 },
+    /** The wait between looks for the stream's length (tests: none). */
+    private val pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
 ) {
     enum class Focus { MORE, PREV, PLAY, NEXT, LYRICS, SAVER, STOP, QUEUE, SHUFFLE, REPEAT, AUTO, LIST, SCROLL }
 
@@ -98,7 +100,7 @@ class NowPlayingModel(
                     }
                     break
                 }
-                kotlinx.coroutines.delay(500)
+                pause(500)
                 waited += 500
             }
         }

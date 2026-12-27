@@ -38,6 +38,11 @@ class MusicPages(
     private val screenNow: () -> Screen,
     private val show: (Screen) -> Unit,
     private val background: (suspend () -> Unit) -> Unit,
+    /**
+     * A timed wait (a song that never starts fails after 30 s; Now Playing waits up to 45 s for the stream's length).
+     * Tests, whose [background] runs at once, wait not at all: the same steps follow in the same order.
+     */
+    private val pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
     /** Debug pictures: the made-up music and its lyrics. */
     private val sample: () -> Boolean = { false },
     /** The music screensaver. */
@@ -81,7 +86,7 @@ class MusicPages(
         },
         lastResort = ::onYoutube,
         leaveYoutube = { closeYoutube() },
-        later = { ms, job -> background { kotlinx.coroutines.delay(ms); job() } },
+        later = { ms, job -> background { pause(ms); job() } },
     )
 
     /**
@@ -160,6 +165,7 @@ class MusicPages(
         background = background,
         saver = { saver() },
         leadOf = { lyricsLead(setting(LYRICS_TIMING)) },
+        pause = pause,
     )
 
     private fun autoplayOn() = setting("music_autoplay") != "false"
