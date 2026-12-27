@@ -1053,7 +1053,10 @@ again --es prism.keys down
 again --es prism.keys down
 sleep 1.5
 shot "home-rows-nobar"
-fresh --es prism.sample on --es prism.set.home_view rows --es prism.set.bar_hide_rows true --es prism.action home --es prism.keys down,right
+# (the keys after the rows have come, as for home-rows-only-rows: sent with the start they moved along the bar)
+fresh --es prism.sample on --es prism.set.home_view rows --es prism.set.bar_hide_rows true --es prism.action home
+sleep 1.5
+again --es prism.keys down,right
 sleep 1.5
 shot "home-rows-only-nobar"
 # Settings › Home › Home layout › Rows only (23 Dec 2026): the bar stays, the rows fill the screen under it over the
