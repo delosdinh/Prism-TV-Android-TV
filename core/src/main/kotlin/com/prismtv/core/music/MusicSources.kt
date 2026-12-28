@@ -32,6 +32,15 @@ interface MusicSource {
     fun tracksOf(item: MusicItem): List<MusicItem> = emptyList()
     fun artistPage(item: MusicItem): ArtistPage = ArtistPage()
     fun stream(track: MusicItem): MusicStream = MusicStream.NONE
+
+    /** The source's own music videos, newest first (the Music Videos tab). */
+    fun videos(limit: Int = ROW): List<MusicItem> = emptyList()
+
+    /** The song's own music video at this source, or null (music.own_video). */
+    fun videoOf(track: MusicItem): MusicItem? = null
+
+    /** A music video of this source's to play ([MusicStream.NONE] when there is none). */
+    fun videoStream(video: MusicItem): MusicStream = MusicStream.NONE
 }
 
 /** A source's refusal by its HTTP status (0: no answer). */
@@ -210,17 +219,38 @@ class ServerMusic(private val srv: MediaServer) : MusicSource {
     )
 
     override fun search(q: String): Found {
-        val found = items(mapOf("SearchTerm" to q, "IncludeItemTypes" to "MusicAlbum,MusicArtist,Audio", "Limit" to 60))
+        val found = items(mapOf("SearchTerm" to q, "IncludeItemTypes" to "MusicAlbum,MusicArtist,Audio,MusicVideo", "Limit" to 60))
         return Found(
             found.filter { it("Type").str == "MusicAlbum" }.map(::album),
             found.filter { it("Type").str == "MusicArtist" }.map(::artist),
             emptyList(),
             found.filter { it("Type").str == "Audio" }.map(::track),
+            found.filter { it("Type").str == "MusicVideo" }.map(::video),
         )
     }
 
     override fun stream(track: MusicItem) =
         MusicStream("${srv.url}/Audio/${track.id}/stream?static=true", srv.headers(), track.quality)
+
+    // -- music videos (music.video_rows and own_video: the server's MusicVideo items) --------------------------------
+
+    private fun video(m: JsonObject) = MusicItem(
+        kind, MusicKind.VIDEO, m("Id").str, title = m("Name").str, artist = m("Artists").arr.joinToString(", ") { it.str },
+        art = "${srv.url}/Items/${m("Id").str}/Images/Primary?maxWidth=640&quality=90",
+        duration = ((m("RunTimeTicks").long ?: 0L) / 10_000_000L).toInt(),
+    )
+
+    override fun videos(limit: Int) =
+        items(mapOf("IncludeItemTypes" to "MusicVideo", "SortBy" to "DateCreated", "SortOrder" to "Descending", "Limit" to limit)).map(::video)
+
+    override fun videoOf(track: MusicItem): MusicItem? {
+        if (track.title.isEmpty()) return null
+        val artist = MusicWords.plain(track.artist.split(',')[0])
+        return items(mapOf("SearchTerm" to track.title, "IncludeItemTypes" to "MusicVideo", "Limit" to 10)).map(::video)
+            .firstOrNull { v -> MusicWords.plain(v.artist).let { a -> artist.isNotEmpty() && a.isNotEmpty() && (a == artist || artist in a || a in artist) } }
+    }
+
+    override fun videoStream(video: MusicItem) = MusicStream("${srv.url}/Videos/${video.id}/stream?static=true", srv.headers())
 
     companion object {
         const val FIELDS = "Genres,ProductionYear,AlbumArtist,Artists,ParentIndexNumber,IndexNumber,RunTimeTicks,MediaStreams"

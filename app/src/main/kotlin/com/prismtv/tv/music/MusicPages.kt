@@ -57,6 +57,8 @@ class MusicPages(
     private val closeYoutube: () -> Unit = {},
     /** A line for the box's log (never a link, a key or a name): which source each song tried and how it went. */
     log: (String) -> Unit = {},
+    /** Music videos play, from one of them ([MusicVideoModel.play]). */
+    private val playVideos: (List<MusicItem>, Int) -> Unit = { _, _ -> },
 ) {
     private suspend fun <T> io(job: () -> T): T = withContext(Dispatchers.IO) { job() }
 
@@ -144,6 +146,12 @@ class MusicPages(
         player = player,
         front = { screenNow() == Screen.MUSIC },
         action = { if (it.id == MusicModel.IMPORT.id) askImport() },
+        // the artist playing, else the one played last (music.video_rows)
+        videoRows = { fresh ->
+            val artist = player.now?.artist ?: io { runCatching { library.historyRows().firstOrNull()?.items?.firstOrNull()?.artist }.getOrNull() }.orEmpty()
+            io { hub.videoRows(artist, fresh) }
+        },
+        playVideos = playVideos,
     )
 
     val album = AlbumModel(
@@ -170,6 +178,8 @@ class MusicPages(
         saver = { saver() },
         leadOf = { lyricsLead(setting(LYRICS_TIMING)) },
         pause = pause,
+        videoOf = { t -> io { hub.videoOf(t) } },
+        playVideo = { v -> playVideos(listOf(v), 0) },
     )
 
     private fun autoplayOn() = setting("music_autoplay") != "false"
@@ -308,6 +318,7 @@ class MusicPages(
         rows += libraryRow(t)
         rows += PopRow.of("Add to a Playlist…") { choosePlaylist(listOf(t)) }
         if (canPlayFrom(t)) rows += PopRow.of("Play from…") { playFrom(t, songs) }
+        rows += PopRow.of("Music Video") { musicVideo(t) }
         if ((t.albumId.isNotEmpty() || t.album.isNotEmpty()) && here != "album") rows += PopRow.of("Go to the Album") { goToAlbum(t) }
         if (t.artist.isNotEmpty()) rows += PopRow.of("Go to ${t.artist.split(',')[0].trim()}") { toArtist(artistOf(t)) }
         if (here == "recent") {
@@ -318,6 +329,14 @@ class MusicPages(
             rows += PopRow.of("Clear Recently Played…") { askClearHistory() }
         }
         pop.show(rows, heading = t.title)
+    }
+
+    /** A song's menu's Music Video (music_window.song_menu 'video'): its own video plays, else it says it has none. */
+    private fun musicVideo(t: MusicItem) {
+        background {
+            val v = io { runCatching { hub.videoOf(t) }.getOrNull() }
+            if (v == null) say("This song has no music video.") else playVideos(listOf(v), 0)
+        }
     }
 
     /** An album's, a playlist's or an artist's card (music_window.item_menu). */
@@ -364,6 +383,7 @@ class MusicPages(
             rows += PopRow.of("Add to a Playlist…") { choosePlaylist(listOf(t)) }
         }
         if (t.src in setOf("eclipse", "catalog")) rows += PopRow.of("Play from…") { playFrom(t, listOf(t)) }
+        if (nowPlaying.video != null) rows += PopRow.of("Music Video") { nowPlaying.playVideo() }
         if ((t.albumId.isNotEmpty() || t.album.isNotEmpty()) && t.src.isNotEmpty()) rows += PopRow.of("Go to the Album") { goToAlbum(t) }
         if (t.artist.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Go to ${t.artist.split(',')[0].trim()}") { toArtist(artistOf(t)) }
         if (t.title.isNotEmpty() && t.src.isNotEmpty()) rows += PopRow.of("Start Radio") { startRadio(t) }

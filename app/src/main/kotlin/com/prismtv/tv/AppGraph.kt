@@ -1985,6 +1985,7 @@ class AppGraph(
         youtube = { key, name, over -> playSongOnYoutube(key, name, over) },
         closeYoutube = { if (youtube.key != null) youtube.finish() },
         log = { platform.logLine(it) },
+        playVideos = { list, at -> musicVideos.play(list, at) },
     )
 
     /** Debug builds: a keyboard over Home asking for a name (the side keyboard, or the compact card with kb_card). */
@@ -1997,8 +1998,19 @@ class AppGraph(
         sampleMusic = true
         music.open()
         when (page) {
-            "albums", "artists", "playlists" -> music.page.open(page)
+            "albums", "artists", "playlists", "videos" -> music.page.open(page)
             "album" -> music.openAlbum(com.prismtv.core.music.SampleMusic.album(1))
+            // Up Next of music videos beside YouTube's player (its window empty: nothing is played), or over Prism TV's
+            "video-upnext", "video-upnext-player" -> {
+                val videos = com.prismtv.core.music.SampleMusic.videoRows()[0].items
+                if (page == "video-upnext") {
+                    youtubeFrom = screen
+                    screen = Screen.YOUTUBE
+                } else {
+                    openSamplePlayer(60_000L, film = true)
+                }
+                musicVideos.showSample(videos[0], videos.drop(1))
+            }
             "nowplaying", "lyrics", "queue", "saver", "saver-photos", "sources" -> {
                 val songs = (0 until 11).map { com.prismtv.core.music.SampleMusic.song(it, 1, it) }
                 music.player.play(songs, 2)
@@ -2319,6 +2331,58 @@ class AppGraph(
         if (from != Screen.YOUTUBE) youtubeFrom = from
         screen = Screen.YOUTUBE
         return true
+    }
+
+    /**
+     * Music videos one after another, full screen (Trung, 28 Dec 2026): a YouTube video in YouTube's own player, a
+     * Jellyfin or Emby one in Prism TV's player; Up Next is the videos to come, YouTube's picks at the end.
+     */
+    val musicVideos: com.prismtv.tv.music.MusicVideoModel = com.prismtv.tv.music.MusicVideoModel(
+        picks = { v -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { music.hub.videosAfter(v) } },
+        stream = { v -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { music.hub.videoStream(v) } },
+        youtube = { v, over -> musicVideoOnYoutube(v, over) },
+        server = { v, s -> musicVideoInPlayer(v, s) },
+        pauseMusic = {
+            // a song playing in YouTube's player stops (its player is needed); any other pauses, to go back to
+            if (music.player.onYoutube.isNotEmpty()) music.stopForVideo() else if (music.player.playing) music.player.toggle()
+            platform.stopHello()
+        },
+        done = {
+            if (screen == Screen.YOUTUBE && youtube.key != null) youtube.finish()
+            if (screen == Screen.PLAYER && player.item == null) screen = playerFrom
+        },
+        say = ::show,
+        background = background,
+    )
+
+    /** A music video in YouTube's own player; the page it was started from stays where Back goes. */
+    private fun musicVideoOnYoutube(v: com.prismtv.core.music.MusicItem, over: (com.prismtv.tv.trailer.YoutubeEnd) -> Unit): Boolean {
+        val from = when (screen) {
+            Screen.PLAYER -> {
+                // a server's video before it: Prism TV's player steps aside
+                if (player.item?.musicVideo == true) player.stopAndClose(keepPlace = false, leave = false)
+                playerFrom
+            }
+            Screen.YOUTUBE -> youtubeFrom
+            else -> screen
+        }
+        val words = if (v.artist.isEmpty()) v.title else "${v.artist} – ${v.title}"
+        if (!youtube.open(v.id, words, over)) return false
+        youtubeFrom = from
+        screen = Screen.YOUTUBE
+        return true
+    }
+
+    /** A Jellyfin or Emby music video in Prism TV's player (nothing kept, nothing sent to an account). */
+    private fun musicVideoInPlayer(v: com.prismtv.core.music.MusicItem, s: com.prismtv.core.music.MusicStream) {
+        val from = when (screen) {
+            Screen.PLAYER -> playerFrom
+            Screen.YOUTUBE -> youtubeFrom.also { if (youtube.key != null) youtube.finish() }
+            else -> screen
+        }
+        val t = Title(Kind.MOVIE, title = v.title, plot = v.artist, poster = v.art, fanart = v.art, landscape = v.art)
+        val file = com.prismtv.core.stremio.Stream(s.url, s.headers, s.via, "", "", "", 0, s.via)
+        startPlaying(PlayItem(t, fromStart = true, untracked = true, musicVideo = true), listOf(Sources.describe(file, 0)), 0, fallBack = false, from = from)
     }
 
     fun playYoutube(key: String, name: String) {
@@ -2678,6 +2742,8 @@ class AppGraph(
         },
         close = {
             sampleEngine = null
+            // Back or Stop on a server's music video: the videos stop there
+            musicVideos.closed()
             if (behind && screen != Screen.PLAYER) {
                 // it ended or stopped behind the pages: the page in front stays
                 behind = false
@@ -2762,6 +2828,8 @@ class AppGraph(
         party = { party.people },
         watchParty = { party.start() },
         browse = ::browseWhilePlaying,
+        musicVideoEnded = { musicVideos.serverEnded() },
+        musicList = { musicVideos.openList() },
         toServer = { ref, what, at, length, paused ->
             val took = mediaServers.report(ref, what, at, length, paused)
             if (what == "stop") {
@@ -3635,7 +3703,7 @@ class AppGraph(
         }
         if (k != MediaKey.STOP) return false
         return when {
-            screen == Screen.YOUTUBE -> youtube.onKey(Nav.BACK)
+            screen == Screen.YOUTUBE -> musicVideos.onYoutubeKey(Nav.BACK) || youtube.onKey(Nav.BACK)
             screen == Screen.HOME && homeTrailer.playing -> {
                 homeTrailer.stop()
                 true
@@ -3736,7 +3804,7 @@ class AppGraph(
             Screen.SAMPLES -> samples.onKey(k)
             Screen.CONTROL_CENTRE -> cc.onKey(k)
             Screen.SOURCES -> sources.onKey(k)
-            Screen.PLAYER -> player.onKey(k)
+            Screen.PLAYER -> if (musicVideos.listOpen) { musicVideos.listKey(k); true } else player.onKey(k)
             Screen.PARTY -> party.onKey(k)
             Screen.UPCOMING -> upcoming.onKey(k)
             Screen.WEATHER -> weatherPage.onKey(k)
@@ -3746,7 +3814,7 @@ class AppGraph(
             Screen.STATS -> stats.onKey(k)
             Screen.PHONE -> phone.onKey(k)
             Screen.EDIT_HOME -> editHome.onKey(k)
-            Screen.YOUTUBE -> youtube.onKey(k)
+            Screen.YOUTUBE -> musicVideos.onYoutubeKey(k) || youtube.onKey(k)
             Screen.MUSIC -> music.page.onKey(k)
             Screen.ALBUM -> music.album.onKey(k)
             Screen.NOW_PLAYING -> music.nowPlaying.onKey(k)

@@ -110,6 +110,11 @@ class FolderTest {
         assertEquals(listOf("Movies", "People"), model.tabs.map { it.name })
         runBlocking { model.fill() }
         assertEquals(2, model.shown.size)
+        // the first result has the focus (Trung, 28 Dec 2026), the tabs are Up
+        assertFalse(model.onTabs)
+        assertEquals(0, model.at)
+        model.onKey(Nav.UP)
+        assertTrue(model.onTabs)
         model.onKey(Nav.RIGHT)
         assertTrue(model.tabs[model.tabAt].people)
         assertEquals("Known for Northern Lights · Glass Harbour", model.focused?.meta)
@@ -118,6 +123,17 @@ class FolderTest {
         assertEquals(listOf("Ada North"), opened)
         model.openResults("zzz", runBlocking { SampleFeed.search("zzz") })
         assertEquals("No results. Try another title or name.", model.empty)
+    }
+
+    @Test
+    fun aPersonsPageOpensOnTheirFirstTitle() {
+        val found = runBlocking { SampleFeed.search("or") }
+        model.open(found.people.first())
+        assertTrue(model.onTabs)
+        runBlocking { model.fill() }
+        assertTrue(model.shown.isNotEmpty())
+        assertFalse(model.onTabs)
+        assertEquals(0, model.at)
     }
 
     @Test

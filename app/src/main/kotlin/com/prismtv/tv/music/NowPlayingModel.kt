@@ -32,8 +32,20 @@ class NowPlayingModel(
     private val leadOf: () -> Double = { 0.0 },
     /** The wait between looks for the stream's length (tests: none). */
     private val pause: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) },
+    /** The song's own music video, or null (blocking: its source, then YouTube). */
+    private val videoOf: suspend (MusicItem) -> MusicItem? = { null },
+    /** Plays a music video (the music pauses; YouTube's picks follow it). */
+    private val playVideo: (MusicItem) -> Unit = {},
 ) {
-    enum class Focus { MORE, PREV, PLAY, NEXT, LYRICS, SAVER, STOP, QUEUE, SHUFFLE, REPEAT, AUTO, LIST, SCROLL }
+    enum class Focus { VIDEO, MORE, PREV, PLAY, NEXT, LYRICS, SAVER, STOP, QUEUE, SHUFFLE, REPEAT, AUTO, LIST, SCROLL }
+
+    /**
+     * The song's own music video, once found (the add-on's NP_VIDEO, 0.97.0: the Music Video button left of more shows
+     * only when the song has a real one); null while there is none.
+     */
+    var video by mutableStateOf<MusicItem?>(null)
+        private set
+    private var videoFor = ""
 
     /** "", "lyrics" or "queue". */
     var mode by mutableStateOf("")
@@ -79,6 +91,7 @@ class NowPlayingModel(
     /** The song changed (or the page opened): its lyrics looked up while Lyrics shows or may show. */
     fun follow() {
         val t = player.now ?: return
+        findVideo(t)
         if (t.key == lyricsFor) return
         lyricsFor = t.key
         lyrics = null
@@ -104,6 +117,23 @@ class NowPlayingModel(
                 waited += 500
             }
         }
+    }
+
+    /** The song's music video looked for once as the song starts (music_window._find_video). */
+    private fun findVideo(t: MusicItem) {
+        if (t.key == videoFor) return
+        videoFor = t.key
+        video = null
+        if (focus == Focus.VIDEO) focus = Focus.MORE
+        background {
+            val found = runCatching { videoOf(t) }.getOrNull()
+            if (player.now?.key == t.key) video = found
+        }
+    }
+
+    /** Now Playing's Music Video button (and more's Music Video): the song's video plays. */
+    fun playVideo() {
+        video?.let(playVideo)
     }
 
     /** What the lyrics say when there are no timed lines: the text, Instrumental, or none found. */
@@ -139,8 +169,17 @@ class NowPlayingModel(
             if (mode.isNotEmpty()) { switchTo(""); focus = Focus.PLAY } else close()
             return true
         }
+        if (focus == Focus.VIDEO && video == null) focus = Focus.MORE
         when (focus) {
+            // the Music Video button left of more (gen_music: Left from more to it when it shows, Down to Play)
+            Focus.VIDEO -> when (k) {
+                Nav.RIGHT -> focus = Focus.MORE
+                Nav.DOWN -> focus = Focus.PLAY
+                Nav.OK -> playVideo()
+                else -> Unit
+            }
             Focus.MORE -> when (k) {
+                Nav.LEFT -> if (video != null) focus = Focus.VIDEO
                 Nav.DOWN -> focus = when (mode) { "queue" -> Focus.SHUFFLE; "lyrics" -> if (above() == Focus.SCROLL) Focus.SCROLL else Focus.LYRICS; else -> Focus.PLAY }
                 Nav.OK -> player.now?.let(more)
                 else -> Unit

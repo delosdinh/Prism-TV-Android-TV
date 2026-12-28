@@ -33,6 +33,31 @@ object CardGlow {
     val POSTER = Kind("poster", 160, 240, 15, 1.15f, 40, 60)
     val BIG = Kind("big", 516, 660, 22, 1.06f, 40, 60)
 
+    /**
+     * A card of another shape (Trung, 28 Dec 2026: the same focus on every page, the glow "adapt to the size of the art
+     * card"): [w] x [h] px at rest at 1080p, [radius] its corner (half its shorter side: round, an artist's or a
+     * face), [grow] as much as it grows. The glow is made at a base size and drawn scaled to the card, as the skin's
+     * pages draw theirs (cardfx.page_glow: the pad is GLOW x the card's width over the base), so it reaches as far
+     * for its size as Home's: a round card at the skin's person base (180 px across), any other with its shorter side
+     * [BASE_SHORT] px (between the poster's 160 and the wide card's 169). Its small picture keeps the card's shape, 64
+     * across a wide or square card and 60 high a tall one, as the skin's landscape and poster pictures are.
+     */
+    fun kind(w: Int, h: Int, radius: Float, grow: Float): Kind {
+        val short = min(w, h).coerceAtLeast(1)
+        val round = radius * 2 >= short
+        val scale = (if (round) PERSON_BASE else BASE_SHORT).toFloat() / short
+        val bw = (w * scale).roundToInt()
+        val bh = (h * scale).roundToInt()
+        val br = if (round) min(bw, bh) / 2 else (radius * scale).roundToInt()
+        val sw = if (bw >= bh) 64 else (60f * bw / bh).roundToInt().coerceAtLeast(16)
+        val sh = if (bw >= bh) (64f * bh / bw).roundToInt().coerceAtLeast(16) else 60
+        return Kind("card-${bw}x$bh-r$br-g${(grow * 100).roundToInt()}", bw, bh, br, grow, sw, sh)
+    }
+
+    /** The base sizes of [kind]: a round card's width (the skin's person glow), any other card's shorter side. */
+    const val PERSON_BASE = 180
+    const val BASE_SHORT = 168
+
     /** The mask's room round the card (gen_skin.GLOW, gen_textures.GLOW_PAD): 40 dp. */
     const val PAD = 80
     const val STEP = 4
@@ -83,7 +108,8 @@ object CardGlow {
             val y0 = PAD + inset + down
             val x1 = PAD + k.w - inset
             val y1 = PAD + k.h - inset + down
-            val r = k.radius.toFloat()
+            // a round card's blocks stay round where the inset makes them smaller than the card
+            val r = min(k.radius.toFloat(), min(x1 - x0, y1 - y0) / 2f)
             for (gy in 0 until gh) for (gx in 0 until gw) {
                 layer[gy * gw + gx] = coverage((gx - room) * STEP.toFloat(), (gy - room) * STEP.toFloat(), x0, y0, x1, y1, r)
             }

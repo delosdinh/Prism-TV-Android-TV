@@ -155,6 +155,10 @@ class PlayerModel(
     private val showOf: suspend (PlayItem) -> Triple<com.prismtv.core.browse.Title, com.prismtv.core.sync.EpisodeMarks, Pair<Int, Int>?>? = { null },
     /** An episode picked in the side bar: played as Play plays it. */
     private val playPicked: (PlayItem) -> Unit = {},
+    /** A music video came to its end: true when the next one takes over (the player is not closed then). */
+    private val musicVideoEnded: () -> Boolean = { false },
+    /** A music video's Episodes button: the list of the music videos to come. */
+    private val musicList: () -> Unit = {},
 ) {
     /** Settings › Playback › True black bars for the video playing: the screen leaves the bars undrawn. */
     var trueBlack by mutableStateOf(false)
@@ -333,7 +337,7 @@ class PlayerModel(
                 // an episode of a show of Prism TV's (a server's file, a live channel or a trailer: none)
                 // (0.99.120) or any other video whose file has two chapters or more (a trailer or a channel: never):
                 // its chapters
-                PlayerButton.EPISODES -> episodesBar != null && (
+                PlayerButton.EPISODES -> item?.musicVideo == true || episodesBar != null && (
                     (item?.tracked == true && item?.isEpisode == true && (item?.title?.tmdb ?: 0) > 0) ||
                         (!isTrailer && !isLive && Chapters.listed(chapters))
                     )
@@ -357,7 +361,7 @@ class PlayerModel(
                     else -> b.label
                 }
                 PlayerButton.PARTY -> party()?.let { "Watch Party  ·  $it" } ?: "Start a Watch Party"
-                PlayerButton.EPISODES -> if (item?.isEpisode == true) "Episodes" else "Chapters"
+                PlayerButton.EPISODES -> if (item?.musicVideo == true) "Up Next" else if (item?.isEpisode == true) "Episodes" else "Chapters"
                 null -> ""
                 else -> b.label
             }
@@ -613,6 +617,11 @@ class PlayerModel(
         val p = item
         val card = endScreen
         when {
+            // a music video: the next one plays (Trung, 28 Dec 2026: music videos go on to music videos)
+            p?.musicVideo == true -> {
+                stopAndClose(keepPlace = false, leave = false)
+                if (!musicVideoEnded()) close()
+            }
             card != null && ranOut && card.next != null && card.autoplay -> {
                 endScreen = null
                 stopAndClose(keepPlace = false, leave = false)
@@ -667,6 +676,13 @@ class PlayerModel(
         if (p.trailer) {
             say("The trailer didn’t play.")
             stopAndClose(keepPlace = false)
+            return
+        }
+        if (p.musicVideo) {
+            // a music video has no source list: the next one plays
+            say("“${p.title.title}” didn’t play: skipped.")
+            stopAndClose(keepPlace = false, leave = false)
+            if (!musicVideoEnded()) close()
             return
         }
         // a source switched to mid-film that does not play: the one before comes back at the same second
@@ -955,7 +971,7 @@ class PlayerModel(
     private val percent: Double get() = if (durationMs > 0) positionMs * 100.0 / durationMs else 0.0
 
     private fun tell(what: String, pct: Double = percent) {
-        if (isTrailer || isLive || item?.untracked == true) return
+        if (isTrailer || isLive || item?.untracked == true || item?.musicVideo == true) return
         serverRef?.let { ref ->
             tellServer(ref, what, atEnd = what == "stop" && pct >= 100.0)
             return
@@ -1058,8 +1074,8 @@ class PlayerModel(
                     controlsUntil = 0
                     return true
                 }
-                // playing on behind the pages (paused, Back still stops: the place is kept)
-                playing && started && !isTrailer && browse() -> {
+                // playing on behind the pages (paused, Back still stops: the place is kept); a music video stops
+                playing && started && !isTrailer && item?.musicVideo != true && browse() -> {
                     closeButtons()
                     return true
                 }
@@ -1243,6 +1259,12 @@ class PlayerModel(
      */
     private fun openEpisodes() {
         val p = item ?: return
+        if (p.musicVideo) {
+            controlsUntil = 0L
+            buttonsOpen = false
+            musicList()
+            return
+        }
         val bar = episodesBar ?: return
         val e0 = engine()
         val rows = Chapters.rows(chapters, e0?.chapterNames.orEmpty(), durationMs, e0?.positionMs ?: positionMs)

@@ -156,6 +156,8 @@ class FolderModel(
         served = -1
         tabAt = 0
         onTabs = true
+        // a person's page: the focus goes to their first title once their titles come (Trung, 28 Dec 2026)
+        toFirst = t.kind == Kind.PERSON
         logoAsked.clear()
         titles.clear()
         pages.clear()
@@ -176,6 +178,9 @@ class FolderModel(
         tabs = kinds.map { it.first }
         kinds.forEachIndexed { i, k -> titles[i] = k.second; ended += i }
         if (kinds.isEmpty()) empty = "No results. Try another title or name."
+        // the focus on the first result, not the tabs (Trung, 28 Dec 2026: "when I search ... the focus is still on the
+        // search bar and not the first item"); Up goes to the tabs
+        if (kinds.isNotEmpty()) onTabs = false
         results = true
         served = wanted
     }
@@ -200,6 +205,9 @@ class FolderModel(
             tabs = kinds.map { FolderTab(it.first, null) }
             kinds.forEachIndexed { i, k -> titles[i] = k.second; ended += i }
             if (kinds.isEmpty()) empty = if (page == null) "Couldn’t load this person." else "Nothing found for this person."
+            // still on the tabs as the page opened: the first title takes the focus
+            if (toFirst && kinds.isNotEmpty() && onTabs && !onView && tabAt == 0) onTabs = false
+            toFirst = false
             return
         }
         val f = t.folder ?: return
@@ -254,6 +262,9 @@ class FolderModel(
         }
     }
     private val logoAsked = HashSet<String>()
+
+    /** The page opened on a person: their first title takes the focus when it comes, unless it was moved first. */
+    private var toFirst = false
 
     fun onKey(k: Nav): Boolean {
         turnWay = 0

@@ -17,11 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -33,45 +35,44 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LongState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.runtime.LongState
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import com.prismtv.design.theme.Inter
-import com.prismtv.design.theme.LocalLook
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.prismtv.core.music.Lrc
 import com.prismtv.core.music.MusicHub
 import com.prismtv.core.music.MusicQueue
 import com.prismtv.core.music.MusicWords
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
+import com.prismtv.design.theme.Inter
+import com.prismtv.design.theme.LocalLook
 import com.prismtv.tv.music.NowPlayingModel
 import com.prismtv.tv.music.NowPlayingModel.Focus
 import com.prismtv.tv.pictures.rememberPicture
@@ -120,6 +121,8 @@ fun NowPlayingScreen(model: NowPlayingModel) {
         PText(t?.title.orEmpty(), 23.sp, FontWeight.Bold, Color.White, Modifier.offset(X0, 100.dp).width(390.dp))
         PText(t?.let { it.artist.ifEmpty { it.album } }.orEmpty(), 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(X0, 131.dp).width(390.dp))
         MusicRound(Icons.Rounded.MoreHoriz, f == Focus.MORE, 38.dp, Modifier.offset(X0 + W - 38.dp, 103.dp))
+        // the song's music video, when it has one (gen_music: NP_VIDEO, icon_trailer, left of more)
+        if (model.video != null) MusicRound(Icons.Rounded.Movie, f == Focus.VIDEO, 38.dp, Modifier.offset(X0 + W - 88.dp, 103.dp))
 
         when (mode) {
             "" -> {

@@ -199,7 +199,63 @@ class MusicHub(
         return if (what == "playlists") mine + found else (mine + found).sortedBy(MusicWords::sortName)
     }
 
-    fun search(q: String): Found = parallel(sources().map { s -> { s.search(q) } }).fold(Found()) { acc, f -> acc + (f ?: Found()) }
+    /**
+     * Every source's finds, then YouTube's official music videos for the words (Trung, 28 Dec 2026: "it seems I can't
+     * search for music videos either by artist or by song"); a server's own music videos come with its search.
+     */
+    fun search(q: String): Found {
+        val videos: () -> Found = { Found(videos = if (standIns.isNotEmpty()) SampleMusic.searchVideos(q) else youtube.searchVideos(q)) }
+        return parallel(sources().map { s -> { s.search(q) } } + listOf(videos)).fold(Found()) { acc, f -> acc + (f ?: Found()) }
+    }
+
+    // -- music videos ([MusicVideos]) ---------------------------------------------------------------------------------
+
+    /**
+     * The Music Videos tab (music.video_rows): each Jellyfin and Emby server's music videos, newest first, then the
+     * own videos on YouTube of [artist] (the one playing, or played last). Kept as Listen Now's rows are.
+     */
+    fun videoRows(artist: String, fresh: Boolean = false): List<MusicRow> {
+        if (standIns.isNotEmpty()) return SampleMusic.videoRows()
+        val a = MusicWords.plainTitle(artist.split(',')[0]).trim()
+        return rowsOf(keptText("music:videos:${MusicWords.plain(a)}", fresh) {
+            val servers = sources().filter { it.kind == "jellyfin" || it.kind == "emby" }
+            val own = parallel(servers.map { s -> { MusicRow("Music Videos on ${if (s.kind == "emby") "Emby" else "Jellyfin"}", s.videos(VIDEOS)) } })
+                .filterNotNull()
+            val yt = if (a.isEmpty()) null else runCatching { youtube.artistVideos(a) }.getOrNull()?.let { MusicRow("$a on YouTube", it) }
+            rowsText((own + listOfNotNull(yt)).filter { it.items.isNotEmpty() })
+        })
+    }
+
+    /**
+     * The song's own music video (music.video_for): at its own server, else on YouTube; null when it has none (the
+     * Music Video button then is not shown: 0.97.0, his "Only songs with legit music videos should have that option").
+     * Kept a day, a miss too, as the add-on keeps YouTube's answer. Network.
+     */
+    fun videoOf(track: MusicItem): MusicItem? {
+        if (standIns.isNotEmpty()) return SampleMusic.videoOf(track)
+        if (track.kind == MusicKind.VIDEO) return track
+        val key = "music:video:${MusicWords.plain(track.artist.split(',')[0])}|${MusicWords.plain(track.title)}"
+        val now = clock()
+        cache.read(key)?.takeIf { it.until >= now }?.let { return MusicItem.of(parseJson(it.body)) }
+        val found = source(track.src)?.let { s -> runCatching { s.videoOf(track) }.getOrNull() } ?: runCatching { youtube.videoOf(track) }.getOrNull()
+        cache.write(key, Kept(found?.toJson()?.toString() ?: "{}", now + 86_400_000L))
+        return found
+    }
+
+    /**
+     * YouTube's picks to play after [video] ([YouTubeUpNext.videosAfter]): a YouTube video's own; a server's video
+     * goes by its song's video on YouTube. Network.
+     */
+    fun videosAfter(video: MusicItem): List<MusicItem> {
+        if (standIns.isNotEmpty()) return SampleMusic.videosAfter(video)
+        val id = if (video.src == MusicVideos.YOUTUBE) video.id
+            else runCatching { youtube.videoOf(video.copy(kind = MusicKind.TRACK)) }.getOrNull()?.id ?: return emptyList()
+        return runCatching { youtube.videosAfter(id) }.getOrDefault(emptyList())
+    }
+
+    /** A server's music video to play ([MusicStream.NONE]: none). */
+    fun videoStream(video: MusicItem): MusicStream =
+        runCatching { source(video.src)?.videoStream(video) }.getOrNull() ?: MusicStream.NONE
 
     /** A genre's or a mood's page (the catalogue's). */
     fun browse(item: MusicItem): List<MusicRow> = rowsOf(keptText("music:browse:${item.id}", false) { rowsText(catalog.browse(item)) })
@@ -392,6 +448,9 @@ class MusicHub(
         /** Settings › Music › YouTube suggestions: off, originals, covers (the default, as the add-on). */
         const val YT_SUGGEST = "yt_suggest"
         const val KEEP_MS = 30 * 60_000L
+
+        /** A server's music videos on the Music Videos tab (music.video_rows: 60). */
+        const val VIDEOS = 60
         /** Songs looked for together while importing a playlist (progress is said after each batch). */
         const val IMPORT_BATCH = 25
         /** What a browser sends: Spotify's and the short links' pages are for browsers. */

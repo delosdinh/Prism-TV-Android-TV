@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.ImageBitmapConfig
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.prismtv.core.browse.Shape
@@ -58,11 +59,36 @@ internal fun glowKind(shape: Shape): CardGlow.Kind = when (shape) {
 
 /** True while [t]'s card in [shape] has its glow made (its black shadow then falls back). */
 @Composable
-internal fun hasGlow(t: Title, shape: Shape): Boolean {
+internal fun hasGlow(t: Title, shape: Shape): Boolean = hasGlow(cardUrl(t, shape), glowKind(shape))
+
+/** True while the picture at [url] has its glow made for a card of [kind]. */
+@Composable
+internal fun hasGlow(url: String, kind: CardGlow.Kind): Boolean {
     if (LocalLook.current.lite) return false
-    val url = cardUrl(t, shape)
-    return url.isNotEmpty() && Glows[Glows.key(url, glowKind(shape))] != null
+    return url.isNotEmpty() && Glows[Glows.key(url, kind)] != null
 }
+
+/**
+ * How dark a focused card's black shadow is, 0..1: it falls back to [CardGlow.SHADOW_WITH_GLOW] while the card's glow
+ * (of the picture at [url], a card of [kind]) shows under it, as Home's cards' do.
+ */
+@Composable
+internal fun glowShade(focused: Boolean, url: String, kind: CardGlow.Kind): Float {
+    val glowing = focused && hasGlow(url, kind)
+    val shade by animateFloatAsState(
+        if (glowing) CardGlow.SHADOW_WITH_GLOW else 1f, tween(if (glowing) CardGlow.RISE_MS else CardGlow.FALL_MS), label = "cardShade",
+    )
+    return shade
+}
+
+/** A round picture's glow ([GlowUnder]): a face or an artist, [d] across, growing to [growTo]. */
+@Composable
+internal fun FaceGlow(url: String, pictureWidth: Int, focused: Boolean, d: Dp, growTo: Float, modifier: Modifier = Modifier) =
+    GlowUnder(url, glowKind(d, d, d / 2, growTo), pictureWidth, focused, d, d, growTo, modifier)
+
+/** The glow's kind for a card [w] x [h] dp with [corner] corners, growing to [grow] (1080p px are 2 a dp). */
+internal fun glowKind(w: Dp, h: Dp, corner: Dp, grow: Float): CardGlow.Kind =
+    CardGlow.kind((w.value * 2).roundToInt(), (h.value * 2).roundToInt(), corner.value * 2, grow)
 
 /**
  * Under a card, drawn before the cards of its row or grid so it lies behind its neighbours (the skin draws it on the
@@ -73,18 +99,27 @@ internal fun hasGlow(t: Title, shape: Shape): Boolean {
  */
 @Composable
 internal fun CardGlowUnder(t: Title, shape: Shape, focused: Boolean, size: CardSize, modifier: Modifier = Modifier) {
+    if (LocalLook.current.lite) return
+    GlowUnder(cardUrl(t, shape), glowKind(shape), cardPictureWidth(shape, size), focused, size.w, size.h, size.grow, modifier)
+}
+
+/**
+ * The glow under any card ([CardGlowUnder]'s, for a picture at [url] asked at [pictureWidth] px): [w] x [h] dp at
+ * rest, growing to [growTo] with the card. Music's square and round art, the title page's episodes and Upcoming's
+ * cards have it too (Trung, 28 Dec 2026: the same focus on every page).
+ */
+@Composable
+internal fun GlowUnder(url: String, kind: CardGlow.Kind, pictureWidth: Int, focused: Boolean, w: Dp, h: Dp, growTo: Float, modifier: Modifier = Modifier) {
     val look = LocalLook.current
     if (look.lite) return
-    val kind = glowKind(shape)
     val fade by animateFloatAsState(if (focused) 1f else 0f, tween(if (focused) CardGlow.RISE_MS else CardGlow.FALL_MS), label = "glowFade")
-    val grow by animateFloatAsState(if (focused) size.grow else 1f, growSpec(focused, look.focusSway), label = "glowGrow")
+    val grow by animateFloatAsState(if (focused) growTo else 1f, growSpec(focused, look.focusSway), label = "glowGrow")
     if (!focused && fade <= 0.001f) return
-    val url = cardUrl(t, shape)
     if (url.isEmpty()) return
-    val glow = rememberGlow(url, kind, cardPictureWidth(shape, size)) ?: return
+    val glow = rememberGlow(url, kind, pictureWidth) ?: return
     // the skin's pad is in px of its own card; on a card of another size it scales with the width (cardfx.page_glow)
-    val pad = 40.dp * (size.w.value / (kind.w / 2f))
-    Canvas(modifier.size(size.w, size.h)) {
+    val pad = 40.dp * (w.value / (kind.w / 2f))
+    Canvas(modifier.size(w, h)) {
         val p = pad.toPx()
         scale(grow, pivot = center) {
             drawImage(

@@ -58,4 +58,32 @@ class CardGlowTest {
         assertEquals(40 * 60, small.size)
         assertEquals(0xFF1A2233.toInt(), small[0])
     }
+
+    @Test
+    fun anotherCardsGlowIsMadeAtABaseSizeInItsShape() {
+        // a music row's square card (270 px): made with its shorter side 168 px, drawn scaled to the card
+        val square = CardGlow.kind(270, 270, 12.15f, 1.12f)
+        assertEquals(168, square.w)
+        assertEquals(168, square.h)
+        assertEquals(64, square.smallW)
+        assertEquals(64, square.smallH)
+        // the same card at the grid's size (240 px) shares the glow: one mask, one cache key
+        assertEquals(square.name, CardGlow.kind(240, 240, 10.8f, 1.12f).name)
+        // round (an artist, a face): the skin's person glow, 180 px across, a circle
+        val face = CardGlow.kind(132, 132, 66f, 1.10f)
+        assertEquals(180, face.w)
+        assertEquals(90, face.radius)
+        // a circle's glow is nearly nothing beside its middle, a square's is not (the corners)
+        val roundCorner = CardGlow.at(face, 4f, 176f)
+        val squareCorner = CardGlow.at(CardGlow.kind(132, 132, 6f, 1.10f), 4f, 166f)
+        assertTrue("round $roundCorner < square $squareCorner", roundCorner < squareCorner)
+        // a wide episode still (420 x 236): 64 across, its shape kept
+        val still = CardGlow.kind(420, 236, 20f, 1.10f)
+        assertEquals(168, still.h)
+        assertEquals(64, still.smallW)
+        assertEquals(36, still.smallH)
+        // under the card, as Home's
+        assertTrue(CardGlow.at(square, 84f, 172f) > 0.5f)
+        assertTrue(CardGlow.at(square, 84f, -6f) < 0.08f)
+    }
 }

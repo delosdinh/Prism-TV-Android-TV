@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -65,6 +66,19 @@ fun UpcomingScreen(model: UpcomingModel, home: Backdrop?) {
         // the row of days, scrolled as a Kodi list (260 ms, cubic out) so the focused day stays on the screen
         val scroll by animateDpAsState(-STEP * model.first, tween(260, easing = FastOutSlowInEasing), label = "upcomingScroll")
         Box(Modifier.offset { IntOffset((LIST_X + scroll).roundToPx(), LIST_TOP.roundToPx()) }) {
+            // the focused title's glow first, under every day (as Home's rows)
+            model.days.forEachIndexed { i, day ->
+                if (i >= model.first - 1 && i <= model.first + UpcomingModel.SHOWN) {
+                    day.cards.take(UpcomingCalendar.SLOTS).forEachIndexed { n, c ->
+                        key("glow", i, n) {
+                            GlowUnder(
+                                slotPicture(c), SLOT_GLOW, 400, i == model.at && model.slot == n + 1, COL_W, PIC_H, ZOOM,
+                                Modifier.offset(STEP * i + PAD, PAD + HEAD_H + SLOT_H * n),
+                            )
+                        }
+                    }
+                }
+            }
             model.days.forEachIndexed { i, day ->
                 if (i >= model.first - 1 && i <= model.first + UpcomingModel.SHOWN) {
                     DayColumn(day, if (i == model.at) model.slot else 0, Modifier.offset(STEP * i + PAD, PAD))
@@ -92,6 +106,11 @@ private fun DayColumn(day: UpcomingDay, slot: Int, modifier: Modifier) {
     }
 }
 
+/** The picture a title's card shows. */
+private fun slotPicture(c: UpcomingCard): String = c.title.landscape.ifEmpty { c.title.fanart }.ifEmpty { c.title.poster }
+
+private val SLOT_GLOW by lazy { glowKind(COL_W, PIC_H, 8.dp, ZOOM) }
+
 /** A title: its picture (lifting with Home's shadow, shine and ring when focused), its name and what airs. */
 @Composable
 private fun Slot(c: UpcomingCard, focused: Boolean, modifier: Modifier) {
@@ -102,7 +121,8 @@ private fun Slot(c: UpcomingCard, focused: Boolean, modifier: Modifier) {
     val lift = ((grow - 1f) / (ZOOM - 1f)).coerceIn(0f, 1f)
     val w = rememberWobble(focused, sway)
     val t = c.title
-    val picture = rememberPicture(t.landscape.ifEmpty { t.fanart }.ifEmpty { t.poster }, 400)
+    val picture = rememberPicture(slotPicture(c), 400)
+    val shade = glowShade(focused, slotPicture(c), SLOT_GLOW)
     val round = RoundedCornerShape(8.dp)
     Box(modifier.width(COL_W)) {
         Box(
@@ -112,7 +132,11 @@ private fun Slot(c: UpcomingCard, focused: Boolean, modifier: Modifier) {
                 .graphicsLayer {
                     scaleX = grow
                     scaleY = grow
-                    shadowElevation = (2f + 20f * lift).dp.toPx()
+                    shadowElevation = (3f + 22f * lift).dp.toPx()
+                    ambientShadowColor = Color.Black.copy(alpha = shade)
+                    spotShadowColor = Color.Black.copy(alpha = shade)
+                    // the launcher's lift: the focused card rises a little as it grows
+                    translationY = -3.dp.toPx() * lift
                     shape = round
                     clip = false
                 }

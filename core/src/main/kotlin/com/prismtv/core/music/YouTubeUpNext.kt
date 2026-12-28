@@ -82,6 +82,50 @@ class YouTubeUpNext(
         return name to songs.take(max)
     }
 
+    // -- music videos ([MusicVideos]; Trung, 28 Dec 2026) -------------------------------------------------------------
+
+    /** YouTube Music's videos for [query], each with whether YouTube calls it an official music video. */
+    fun videos(query: String): List<Pair<MusicItem, Boolean>> {
+        if (query.isBlank()) return emptyList()
+        val body = ask("search", JsonObject(mapOf("query" to JsonPrimitive(query.trim()), "params" to JsonPrimitive(VIDEOS_ONLY)))) ?: return emptyList()
+        return videoResults(body)
+    }
+
+    /**
+     * The song's own music video on YouTube (music.youtube_video), or null: an official music video that names it
+     * ([MusicVideos.legit]), else another upload that passes the add-on's own test.
+     */
+    fun videoOf(track: MusicItem): MusicItem? {
+        val artist = MusicWords.plainTitle(track.artist.split(',')[0]).trim()
+        val title = MusicWords.plainTitle(track.title).trim()
+        if (artist.isEmpty() || title.isEmpty()) return null
+        val clean = track.copy(title = title, artist = artist)
+        val found = videos("$artist $title")
+        return (found.firstOrNull { (v, official) -> official && MusicVideos.legit(v, true, clean) }
+            ?: found.firstOrNull { (v, official) -> !official && MusicVideos.legit(v, false, clean) })?.first
+    }
+
+    /** The artist's own music videos (music.video_rows' "… on YouTube"). */
+    fun artistVideos(artist: String): List<MusicItem> =
+        videos(MusicWords.plainTitle(artist.split(',')[0])).filter { (v, official) -> MusicVideos.ofArtist(v, official, artist) }.map { it.first }
+
+    /** Music videos found by a search, by the artist or the song ([MusicVideos.found]). */
+    fun searchVideos(query: String): List<MusicItem> =
+        videos(query).filter { (v, official) -> MusicVideos.found(v, official, query) }.map { it.first }
+
+    /**
+     * YouTube's picks after the video [id] (Trung: "using the YouTube algorithm"): YouTube Music's radio of it, as its
+     * own player goes on after a video, each pick's official music video (a song's video, where YouTube gives the song
+     * as its audio and its video), in order; picks with no video are left out.
+     */
+    fun videosAfter(id: String): List<MusicItem> {
+        val body = ask("next", JsonObject(mapOf(
+            "videoId" to JsonPrimitive(id), "playlistId" to JsonPrimitive("RDAMVM$id"),
+            "enablePersistentPlaylistPanel" to JsonPrimitive(true), "tunerSettingValue" to JsonPrimitive("AUTOMIX_SETTING_NORMAL"),
+        ))) ?: return emptyList()
+        return videoQueue(body).filter { it.id != id }
+    }
+
     private fun ask(what: String, extra: JsonObject): JsonElement? {
         val client = JsonObject(mapOf(
             "clientName" to JsonPrimitive("WEB_REMIX"), "clientVersion" to JsonPrimitive(clientVersion()),
@@ -101,6 +145,9 @@ class YouTubeUpNext(
 
         /** A search of songs only (YouTube Music's own filter). */
         const val SONGS_ONLY = "EgWKAQIIAWoMEA4QChADEAQQCRAF"
+
+        /** A search of videos only (the same filter's videos: "IQ" for songs' "II"). */
+        const val VIDEOS_ONLY = "EgWKAQIQAWoMEA4QChADEAQQCRAF"
 
         private val HEADERS = mapOf(
             "Origin" to "https://music.youtube.com",
@@ -136,17 +183,53 @@ class YouTubeUpNext(
         private fun artistOf(runs: List<String>): String =
             if (runs.size > 1 && runs[0].isNotBlank() && '•' !in runs[0]) runs[0].trim() else firstArtist(runs.joinToString(""))
 
-        /** Every object under [key] anywhere in [e], in order; nothing under "counterpart" (the same song as a video). */
-        private fun under(e: JsonElement?, key: String, out: MutableList<JsonObject> = ArrayList()): List<JsonObject> {
+        /**
+         * Every object under [key] anywhere in [e], in order; nothing under "counterpart" (the same song as a video)
+         * unless [all].
+         */
+        private fun under(e: JsonElement?, key: String, out: MutableList<JsonObject> = ArrayList(), all: Boolean = false): List<JsonObject> {
             when (e) {
                 is JsonObject -> for ((k, v) in e) {
-                    if (k == "counterpart") continue
-                    if (k == key && v is JsonObject) out += v else under(v, key, out)
+                    if (k == "counterpart" && !all) continue
+                    if (k == key && v is JsonObject) out += v else under(v, key, out, all)
                 }
-                is JsonArray -> e.forEach { under(it, key, out) }
+                is JsonArray -> e.forEach { under(it, key, out, all) }
                 else -> {}
             }
             return out
+        }
+
+        /** What kind of video YouTube Music says [o] plays (MUSIC_VIDEO_TYPE_OMV, _ATV, _UGC…), or "". */
+        private fun videoType(o: JsonObject): String =
+            under(o, "watchEndpointMusicConfig").firstNotNullOfOrNull { it("musicVideoType").str.ifEmpty { null } }.orEmpty()
+
+        /** A video search's videos: each with whether it is an official music video ([MusicVideos.OFFICIAL]). */
+        fun videoResults(body: JsonElement?): List<Pair<MusicItem, Boolean>> = under(body, "musicResponsiveListItemRenderer").mapNotNull { r ->
+            val id = r("playlistItemData").let { (it as? JsonObject)("videoId").str }.ifEmpty {
+                under(r, "watchEndpoint").firstOrNull()?.let { it("videoId").str }.orEmpty()
+            }
+            val cols = r("flexColumns").objs.map { c -> runs((c("musicResponsiveListItemFlexColumnRenderer") as? JsonObject)("text")) }
+            val title = cols.getOrNull(0)?.joinToString("").orEmpty()
+            val second = cols.getOrNull(1).orEmpty()
+            val line = if (second.firstOrNull()?.trim() in KINDS && second.size > 2) second.drop(2) else second
+            val parts = line.joinToString("").split(" • ")
+            if (id.isEmpty() || title.isEmpty()) null
+            else MusicVideos.youtube(id, title, artistOf(line), parts.lastOrNull()?.let(::seconds) ?: 0) to (videoType(r) == MusicVideos.OFFICIAL)
+        }
+
+        /**
+         * A "next" answer's official music videos, in order: each pick is given as the song (its audio) with its video as
+         * a counterpart, or as the video itself; the official video of each is taken, none twice.
+         */
+        fun videoQueue(body: JsonElement?): List<MusicItem> {
+            val seen = HashSet<String>()
+            return under(body, "playlistPanelVideoRenderer", all = true).mapNotNull { r ->
+                val id = r("videoId").str
+                val title = runs(r("title")).joinToString("")
+                if (id.isEmpty() || title.isEmpty() || videoType(r) != MusicVideos.OFFICIAL || !seen.add(id)) return@mapNotNull null
+                val byline = runs(r("longBylineText")).ifEmpty { runs(r("shortBylineText")) }
+                MusicVideos.youtube(id, title, artistOf(byline), seconds(runs(r("lengthText")).firstOrNull().orEmpty()))
+            }
         }
 
         /** A search's songs: (video, the song). */

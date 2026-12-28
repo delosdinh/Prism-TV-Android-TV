@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -45,8 +44,6 @@ import com.prismtv.core.photos.Photo
 import com.prismtv.core.photos.Photos
 import com.prismtv.design.components.PText
 import com.prismtv.design.motion.growSpec
-import com.prismtv.design.motion.rememberWobble
-import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.tv.photos.PhotosModel
 import com.prismtv.tv.pictures.rememberPicture
@@ -60,6 +57,9 @@ private val GRID_Y = 80.dp
 private val STEP = 107.dp
 private val SQUARE = 103.dp
 private const val ZOOM = 1.08f
+
+/** The focused photo's soft shadow (dp of lift): slight, as Apple's Photos. */
+private const val PHOTO_SHADOW = 12f
 
 /** The Photos page: Library or Albums in a grid of squares, and a photo on the whole screen. */
 @Composable
@@ -128,20 +128,25 @@ private fun Grid(model: PhotosModel) {
     }
 }
 
+/**
+ * A photo or an album. Focused it only grows, with a soft shadow round it, as Apple's Photos does (Trung, 28 Dec
+ * 2026: "the photos app which should just expand if focus with a slight shadow around it"): no lean, ring or glow.
+ */
 @Composable
 private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
     val look = LocalLook.current
-    val sway = look.focusSway && !look.lite
-    val grow by animateFloatAsState(if (focused) ZOOM else 1f, growSpec(focused, sway), label = "photoGrow")
-    val w = rememberWobble(focused, sway)
+    val grow by animateFloatAsState(if (focused) ZOOM else 1f, growSpec(focused, look.focusSway && !look.lite), label = "photoGrow")
+    val lift = ((grow - 1f) / (ZOOM - 1f)).coerceIn(0f, 1f)
     val round = RoundedCornerShape(6.dp)
     Box(
-        modifier.size(SQUARE).wobble(w)
+        modifier.size(SQUARE)
             .graphicsLayer {
                 scaleX = grow
                 scaleY = grow
+                shadowElevation = (PHOTO_SHADOW * lift).dp.toPx()
+                shape = round
+                clip = false
             }
-            .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), round) else Modifier)
             .clip(round).background(TILE),
     ) {
         SamplePicture(p.thumb, Modifier.fillMaxSize()) {
