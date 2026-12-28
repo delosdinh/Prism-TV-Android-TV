@@ -1984,6 +1984,7 @@ class AppGraph(
         trouble = { e -> e?.let(platform::noteTrouble) },
         youtube = { key, name, over -> playSongOnYoutube(key, name, over) },
         closeYoutube = { if (youtube.key != null) youtube.finish() },
+        log = { platform.logLine(it) },
     )
 
     /** Debug builds: a keyboard over Home asking for a name (the side keyboard, or the compact card with kb_card). */
