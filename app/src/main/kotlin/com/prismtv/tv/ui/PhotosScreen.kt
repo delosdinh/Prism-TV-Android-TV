@@ -58,8 +58,12 @@ private val STEP = 107.dp
 private val SQUARE = 103.dp
 private const val ZOOM = 1.08f
 
-/** The focused photo's soft shadow (dp of lift): slight, as Apple's Photos. */
-private const val PHOTO_SHADOW = 12f
+/**
+ * The focused photo's shadow: the Music page's cards' (25 dp of lift) at 60 % of their strength (Kodi 0.99.139
+ * PHOTO_SHADOW; Trung: "just expand if focus with a slight shadow around it").
+ */
+private const val PHOTO_LIFT = 25f
+private const val PHOTO_SHADOW = 0.6f
 
 /** The Photos page: Library or Albums in a grid of squares, and a photo on the whole screen. */
 @Composable
@@ -143,7 +147,9 @@ private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
             .graphicsLayer {
                 scaleX = grow
                 scaleY = grow
-                shadowElevation = (PHOTO_SHADOW * lift).dp.toPx()
+                shadowElevation = (PHOTO_LIFT * lift).dp.toPx()
+                ambientShadowColor = Color.Black.copy(alpha = PHOTO_SHADOW)
+                spotShadowColor = Color.Black.copy(alpha = PHOTO_SHADOW)
                 shape = round
                 clip = false
             }

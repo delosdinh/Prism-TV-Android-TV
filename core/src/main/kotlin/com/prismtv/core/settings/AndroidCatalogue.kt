@@ -158,7 +158,7 @@ object AndroidCatalogue {
         // Sound check sets the song's own level here (Kodi's music level there)
         Row.Pick(
             "sound_check", "Sound check",
-            "Even between songs: each song’s loudness (from Deezer) sets its level before it plays, loud masters a little quieter. Match Dolby Atmos: stereo and hi-res songs are brought all the way down to the loudness Dolby Atmos music is made at, so the two play alike (turn the volume up once). Dolby Atmos itself goes to your amplifier untouched.",
+            "Even between songs: each song’s loudness (from Deezer) sets its level before it plays, loud masters a little quieter. Match Dolby Atmos: stereo and hi-res songs are brought all the way down to the loudness Dolby Atmos music plays at, so the two play alike (turn the volume up once). Dolby Atmos itself goes to your amplifier untouched.",
             "atmos", listOf(Choice("off", "Off"), Choice("even", "Even between songs"), Choice("atmos", "Match Dolby Atmos")),
             Visible.All(listOf(Cond("hub_music", "true", false))), true,
         ),

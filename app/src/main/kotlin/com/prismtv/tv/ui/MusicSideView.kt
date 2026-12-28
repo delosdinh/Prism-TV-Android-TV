@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Pause
@@ -114,6 +115,9 @@ fun MusicSideView(model: MusicModel) {
                 .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)), SideShape, alpha = p.panelAlpha.coerceAtLeast(0.86f)),
         ) {
             PText("NOW PLAYING", 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(IN_X, 14.dp), letterSpacing = 0.6.sp)
+            // (Kodi 0.99.139) hide: a round button at the top right, its chevron pointing the way the panel goes; OK folds
+            // the panel into the pill right of Search (gen_music MS_HIDE: 56 px at 356, 13 px in the panel)
+            SideButton(Icons.Rounded.ChevronRight, lit && model.sideAt == Side.HIDE, 28.dp, 178.dp, 6.5.dp)
             SideCover(t, lit && model.sideAt == Side.COVER)
             PText(
                 t?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, p.text,

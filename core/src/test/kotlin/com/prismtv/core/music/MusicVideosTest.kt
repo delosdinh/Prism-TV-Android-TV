@@ -132,6 +132,22 @@ class MusicVideosTest {
     }
 
     @Test
+    fun `Up Next takes only official videos of a song, ten at a time`() {
+        val picks = listOf(
+            MusicVideos.youtube("a", "Alive (Official Video)", "Sol Avenue", 230),
+            MusicVideos.youtube("b", "Night Drive (Live at Wembley)", "Sol Avenue", 300),
+            MusicVideos.youtube("c", "Halo", "Juno - Topic", 200),
+            MusicVideos.youtube("d", "Teaser", "Juno", 30),
+            MusicVideos.youtube("e", "Ten Year Mix", "Juno", 3600),
+            MusicVideos.youtube("f", "Glow", "Mira", 0),
+        )
+        // "live" as a word, not in "Alive"; a Topic channel's audio, a Short or a mix are left out; no length: kept
+        assertEquals(listOf("a", "f"), MusicVideos.upNext(picks, emptyList()).map { it.id })
+        val many = (1..15).map { MusicVideos.youtube("m$it", "Song $it", "Artist $it", 200) }
+        assertEquals(MusicVideos.MORE, MusicVideos.upNext(many, emptyList()).size)
+    }
+
+    @Test
     fun `a video kept and read back stays a video`() {
         val v = MusicVideos.youtube("omv1", "Bright Lights", "Nova Rae", 225)
         assertEquals(v, MusicItem.of(v.toJson()))

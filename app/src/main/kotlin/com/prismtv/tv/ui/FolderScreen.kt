@@ -5,28 +5,25 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.style.TextAlign
-import com.prismtv.core.browse.Title
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -39,23 +36,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.browse.FilledRow
 import com.prismtv.core.browse.RowSpec
 import com.prismtv.core.browse.Shape
+import com.prismtv.core.browse.Title
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.rememberBackdrop
-import com.prismtv.design.theme.AppleBlue
 import com.prismtv.design.motion.focusLean
 import com.prismtv.design.motion.growSpec
+import com.prismtv.design.theme.AppleBlue
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.tv.folder.FolderModel
 import com.prismtv.tv.pictures.rememberPicture
@@ -170,11 +171,12 @@ private const val FACE_GROW = 1.10f
 
 /**
  * A person's round picture (180 px), name and what they do; in focus it grows to 1.10, leans with the move and rises
- * a little, its shadow stepping back for its glow ([PersonGlow]) as Home's cards' do.
+ * a little, with Home's cards' shine and white ring, its shadow stepping back for its glow ([PersonGlow]).
  */
 @Composable
 private fun PersonCard(p: Title, focused: Boolean, modifier: Modifier) {
-    val grow by animateFloatAsState(if (focused) FACE_GROW else 1f, growSpec(focused, LocalLook.current.focusSway), label = "face")
+    val look = LocalLook.current
+    val grow by animateFloatAsState(if (focused) FACE_GROW else 1f, growSpec(focused, look.focusSway), label = "face")
     val lift = ((grow - 1f) / (FACE_GROW - 1f)).coerceIn(0f, 1f)
     val shade = glowShade(focused, p.poster, glowKind(FACE, FACE, FACE / 2, FACE_GROW))
     val face = rememberPicture(p.poster.takeIf { it.isNotEmpty() }, 240)
@@ -192,7 +194,12 @@ private fun PersonCard(p: Title, focused: Boolean, modifier: Modifier) {
                     clip = true
                 }
                 .size(FACE).background(Color(0xFF1A2233))
-                .then(if (focused && LocalLook.current.cardRing) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier),
+                .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), CircleShape) else Modifier)
+                .drawWithContent {
+                    drawContent()
+                    // Home's cards' shine
+                    if (lift > 0.01f && !look.lite) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
+                },
             contentAlignment = Alignment.Center,
         ) {
             if (face != null) {

@@ -15,10 +15,11 @@ import com.prismtv.tv.trailer.YoutubeEnd
  * remember the chapters and episode button, that could be the upcoming playlist of music videos? Also using the
  * YouTube algorithm. Currently it's going to normal music non video when video is finished.").
  *
- * A video from the Music Videos tab plays with the rest of its row after it; a song's video (Now Playing's Music
- * Video button, a song's menu, a search) on its own. After them come YouTube's picks ([MusicVideos], YouTube Music's
- * radio of the newest video), looked for again whenever fewer than [LOW] are left, so the videos go on until Back.
- * The music pauses while they play, and is left paused when they end.
+ * A video (the Music Videos tab, a search, Now Playing's Music Video button, a song's menu) plays, then YouTube's picks
+ * after it ([MusicVideos], YouTube Music's radio of the newest video, official videos only), [MusicVideos.MORE] at a
+ * time, looked for again whenever fewer than [LOW] are left (from the first video again when the newest gives none), so
+ * the videos go on until Back: the add-on's music videos of 0.99.139. The music pauses while they play, and is left
+ * paused when they end.
  *
  * Up Next is the list of the videos to come ([upNext]). A YouTube video plays in YouTube's own player, over which
  * nothing may be drawn (YouTube's rule): Down opens the list beside the player, which steps aside into a window. A
@@ -76,7 +77,7 @@ class MusicVideoModel(
         pauseMusic()
         active = true
         played = emptyList()
-        upNext = videos.drop(at + 1).take(MusicVideos.AHEAD)
+        upNext = videos.drop(at + 1).take(MusicVideos.MORE)
         start(v)
     }
 
@@ -110,11 +111,16 @@ class MusicVideoModel(
         if (upNext.size >= LOW || finding) return
         val after = upNext.lastOrNull() ?: now ?: return
         finding = true
+        val first = played.firstOrNull()
         background {
-            val got = runCatching { picks(after) }.getOrDefault(emptyList())
+            var more = MusicVideos.upNext(runCatching { picks(after) }.getOrDefault(emptyList()), played, upNext)
+            // the chain ran dry: from the first video again (music.more_videos)
+            if (more.isEmpty() && first != null && first.key != after.key) {
+                more = MusicVideos.upNext(runCatching { picks(first) }.getOrDefault(emptyList()), played, upNext)
+            }
             finding = false
             if (!active) return@background
-            upNext = upNext + MusicVideos.upNext(got, played, upNext)
+            upNext = upNext + more
         }
     }
 

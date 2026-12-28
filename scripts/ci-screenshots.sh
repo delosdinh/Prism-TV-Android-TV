@@ -673,6 +673,18 @@ shot "music-video-upnext"
 fresh --es prism.set.appearance light --es prism.action music --es prism.page video-upnext-player
 sleep 3
 shot "music-video-upnext-player"
+# the Now Playing side bar's hide button (Kodi 0.99.139; Trung, 28 Dec 2026), then folded: the song as a pill right of
+# Search, the cards at the whole width again
+fresh --es prism.set.appearance dark --es prism.action music
+sleep 2.5
+again --es prism.keys right,ok
+sleep 2
+again --es prism.keys up,right,up
+sleep 0.8
+shot "music-side-hide"
+again --es prism.keys ok
+sleep 1.2
+shot "music-side-folded"
 # Now Playing's Music Video button, left of more (the made-up song has a video), in focus
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page nowplaying
 sleep 6
