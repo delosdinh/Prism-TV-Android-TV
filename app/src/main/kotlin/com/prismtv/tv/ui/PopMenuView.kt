@@ -16,56 +16,56 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DashboardCustomize
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.MenuOpen
-import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.DoNotDisturbOn
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.ViewCarousel
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Subject
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.SmartDisplay
-import androidx.compose.material.icons.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.MicExternalOn
-import androidx.compose.material.icons.rounded.Sensors
-import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DashboardCustomize
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.DoneAll
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.ManageAccounts
+import androidx.compose.material.icons.rounded.MenuOpen
+import androidx.compose.material.icons.rounded.MicExternalOn
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.ManageAccounts
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.PlaylistPlay
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +87,7 @@ import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalPalette
+import com.prismtv.tv.menu.MenuFace
 import com.prismtv.tv.menu.PopMenuModel
 
 /**
@@ -97,20 +98,35 @@ import com.prismtv.tv.menu.PopMenuModel
  */
 @Composable
 fun PopMenuView(model: PopMenuModel) {
-    if (model.sheet) return ActionSheet(model)
+    // a sub-menu opened over a list that stays (the Kodi skin's 0.99.139): the list as it was, under it; the sub-menu
+    // fades in over it as a menu does (160 ms) and its dim lies over the list
+    val under = model.beneath
+    if (under != null) {
+        if (under.sheet) SheetPanel(under.heading, under.note, under.rows.map { it.words }, under.at) else MenuPanel(under)
+    }
+    val come = remember(under) { Animatable(if (under != null) 0f else 1f) }
+    LaunchedEffect(under) { come.animateTo(1f, tween(160)) }
+    Box(Modifier.fillMaxSize().then(if (under != null) Modifier.graphicsLayer { alpha = come.value } else Modifier)) {
+        if (model.sheet) ActionSheet(model) else MenuPanel(model.face)
+    }
+}
+
+/** One menu: its dim over the screen and its panel, by what opened it (else in the middle). */
+@Composable
+private fun MenuPanel(face: MenuFace) {
     // the Menu colour's glass (Settings › Appearance › Menu colour; looks.py MENU_TABLE), its words and its focused
     // row: the skin's PTMenuFocus, a soft pill (black 22 % on pale glass, else white or the Balanced lilac at 18 %)
     val menu = rememberMenuGlass()
     val ink = menu.ink
     val focus = menu.focus
-    val rows = model.rows
+    val rows = face.rows
     val shown = minOf(rows.size, MenuPlace.MOST_ROWS)
-    val first = (model.at - shown + 1).coerceAtLeast(0).coerceAtMost((rows.size - shown).coerceAtLeast(0))
-    val head = if (model.heading.isNotEmpty()) HEAD_H else 0f
-    val note = model.note
-    val wide = if (note.isNotEmpty()) NOTE_W else if (model.wide) LIST_W else MenuPlace.MENU_W
+    val first = (face.at - shown + 1).coerceAtLeast(0).coerceAtMost((rows.size - shown).coerceAtLeast(0))
+    val head = if (face.heading.isNotEmpty()) HEAD_H else 0f
+    val note = face.note
+    val wide = if (note.isNotEmpty()) NOTE_W else if (face.wide) LIST_W else MenuPlace.MENU_W
     val tall = MenuPlace.height(rows.size) + head
-    val place = model.place
+    val place = face.place
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = MENU_SCREEN_DIM))) {
         val x = place?.x ?: ((MenuPlace.SCREEN_W - wide) / 2)
         val y = when (place?.mode) {
@@ -132,7 +148,7 @@ fun PopMenuView(model: PopMenuModel) {
             ) {
                 if (head > 0f) {
                     PText(
-                        model.heading, 13.sp, FontWeight.Bold, ink,
+                        face.heading, 13.sp, FontWeight.Bold, ink,
                         Modifier.fillMaxWidth().height(HEAD_H.dp).padding(horizontal = 12.dp, vertical = 7.dp), align = TextAlign.Start,
                     )
                 }
@@ -143,7 +159,7 @@ fun PopMenuView(model: PopMenuModel) {
                     )
                 }
                 rows.drop(first).take(shown).forEachIndexed { j, r ->
-                    val on = first + j == model.at
+                    val on = first + j == face.at
                     val grow by animateFloatAsState(if (on) 1.03f else 1f, tween(160), label = "menuRow")
                     val colour = if (r.red) RED else ink
                     Row(

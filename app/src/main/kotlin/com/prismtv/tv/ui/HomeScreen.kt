@@ -163,11 +163,18 @@ private const val ROWS_ONLY_PICTURE = 300
 private val MORE_LIT_GAP = 36.dp
 private val MORE_ROW_GAP = 14.dp
 
-// Peek (Settings › Home › Home layout; Trung's list of 27 Dec 2026, its measures from a Kodi skin he showed, 1080p
-// halved): while the rows have the focus the bar stays, the logo's box stands 125 dp down (300 x 60), the facts 196 and
-// 215, two lines of synopsis 236 (270 wide), and the focused row's name 335 with the rows after it under it, so the
-// next row's name and the tops of its cards peek in at the foot. Above the rows it is Spotlight's page.
-private val PEEK_ROWS_TOP = 335.dp
+// Peek (Settings › Home › Home layout; Trung's list of 27 Dec 2026, laid out as the Kodi skin's 0.99.139, gen_pages
+// PEEK_* and gen_skin PEEK_WORDS_*, 1080p halved): while the rows have the focus the bar stays and the rows stack as
+// More rows' do, in two places. The first row of wide cards stands low, its name at PEEK_FIRST_TOP, the words where
+// Spotlight has them (the logo as small as More rows', two lines of synopsis), the next row PEEK_WIDE_PITCH under its
+// name. Any deeper row, or a first row of posters, stands higher, its name at PEEK_ROWS_TOP, and the words
+// PEEK_WORDS_UP higher, their synopsis ending just over the row's name (his of 28 Dec 2026: "more of a gap between the
+// bar and the title. Also the row and synopsis gap smaller"). A row of wide cards has no WIDE_DOWN in Peek. Above the
+// rows it is Spotlight's page.
+private val PEEK_ROWS_TOP = 233.dp
+private val PEEK_FIRST_TOP = 333.dp
+private val PEEK_WIDE_PITCH = 146.dp
+private val PEEK_WORDS_UP = 46.dp
 
 /** More rows with its bar kept (Hide the bar in the rows off): its words and rows stand this much lower, under the bar. */
 private val MORE_UNDER_BAR = 56.dp
@@ -190,20 +197,27 @@ private class HeroPlaces(
 
 private val SPOT_PLACES = HeroPlaces(LOGO_TOP, 320.dp, 67.dp, NAME_TOP, 48.sp, LINE_TOP, FACTS_TOP, PLOT_TOP)
 private val MORE_PLACES = HeroPlaces(30.dp, 260.dp, 54.dp, 36.dp, 40.sp, 90.dp, 109.dp, 133.dp)
-private val PEEK_PLACES = HeroPlaces(125.dp, 300.dp, 60.dp, 138.dp, 44.sp, 196.dp, 215.dp, 236.dp, 270.dp, 2)
+/** Peek over its first row of wide cards: Spotlight's words, the logo (or the name) as small as More rows', from its foot. */
+private val PEEK_FIRST_PLACES = HeroPlaces(LOGO_TOP + 67.dp - 54.dp, 260.dp, 54.dp, NAME_TOP, 40.sp, LINE_TOP, FACTS_TOP, PLOT_TOP, PLOT_W, 2)
 
-/** Where the title's words stand on Home: Spotlight's, More rows' in the rows (the bar gone, or kept above), Peek's. */
-internal enum class HeroAt { SPOTLIGHT, MORE, MORE_UNDER_BAR, PEEK }
+/** Where the title's words stand on Home: Spotlight's, More rows' in the rows (the bar gone, or kept above), Peek's two. */
+internal enum class HeroAt { SPOTLIGHT, MORE, MORE_UNDER_BAR, PEEK_FIRST, PEEK }
 
 private fun HeroAt.places(): HeroPlaces = when (this) {
     HeroAt.SPOTLIGHT -> SPOT_PLACES
     HeroAt.MORE -> MORE_PLACES
     HeroAt.MORE_UNDER_BAR -> MORE_PLACES.down(MORE_UNDER_BAR)
-    HeroAt.PEEK -> PEEK_PLACES
+    HeroAt.PEEK_FIRST -> PEEK_FIRST_PLACES
+    HeroAt.PEEK -> PEEK_FIRST_PLACES.down(-PEEK_WORDS_UP)
 }
 
-/** How tall a row is in More rows: its name, its cards and the room under them ([lit]: the focused row's). */
-private fun moreRowHeight(shape: Shape, lit: Boolean): Dp = 33.dp + cardSize(shape).h + if (lit) MORE_LIT_GAP else MORE_ROW_GAP
+/**
+ * How tall a row is in More rows: its name, its cards and the room under them ([lit]: the focused row's). [peek]: in
+ * Peek the focused row of wide cards takes PEEK_WIDE_PITCH (the Kodi skin's 292 px).
+ */
+private fun moreRowHeight(shape: Shape, lit: Boolean, peek: Boolean = false): Dp =
+    if (peek && lit && shape == Shape.LANDSCAPE) PEEK_WIDE_PITCH
+    else 33.dp + cardSize(shape).h + if (lit) MORE_LIT_GAP else MORE_ROW_GAP
 
 /** How long the row guide stays after the last move from row to row. */
 private const val GUIDE_HOLD_MS = 2_000L
@@ -276,7 +290,7 @@ fun HomeScreen(
     val compact = more && inRows
     val heroAt = when {
         compact -> if (barGone) HeroAt.MORE else HeroAt.MORE_UNDER_BAR
-        peek && inRows -> HeroAt.PEEK
+        peek && inRows -> if (model.rowAt == 0 && wideRow) HeroAt.PEEK_FIRST else HeroAt.PEEK
         else -> HeroAt.SPOTLIGHT
     }
     val deep by animateFloatAsState(if (compact) 1f else 0f, tween(360, easing = Drop), label = "rowsShade")
@@ -328,7 +342,7 @@ fun HomeScreen(
                 when {
                     rowsOnly -> RowsOnly(model, inRows, rise = barGone)
                     more -> MoreRows(model, inRows, bigRow, if (barGone) MORE_ROWS_TOP else MORE_ROWS_TOP + MORE_UNDER_BAR)
-                    peek -> MoreRows(model, inRows, bigRow, PEEK_ROWS_TOP)
+                    peek -> MoreRows(model, inRows, bigRow, if (model.rowAt == 0 && wideRow) PEEK_FIRST_TOP else PEEK_ROWS_TOP, peek = true)
                     else -> Rows(model, inRows, bigRow, wideRow)
                 }
                 RowGuide(model, shown = guideUp && inRows && model.rowGuide && active && !ccOpen)
@@ -464,10 +478,11 @@ private fun Rows(model: HomeModel, inRows: Boolean, bigRow: Boolean, wideRow: Bo
  * (360 ms, easing out). A row of big posters rises as in Spotlight and the words step aside. While the bar or the
  * Spotlight has the focus the first row peeks in at the foot, as in Spotlight. Only the focused row writes the names
  * under its cards (the rows under it are a look ahead, and the last one's names would be cut by the screen's foot).
- * Peek stacks its rows the same way from [PEEK_ROWS_TOP], under its words, so the next row peeks in at the foot.
+ * Peek stacks its rows the same way from [stackTop] (its first row of wide cards lower than any other), under its
+ * words, so the next row peeks in at the foot.
  */
 @Composable
-private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean, stackTop: Dp) {
+private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean, stackTop: Dp, peek: Boolean = false) {
     val rows = model.rows
     if (rows.isEmpty()) return
     val at = if (inRows) model.rowAt.coerceIn(0, rows.size - 1) else 0
@@ -477,7 +492,7 @@ private fun MoreRows(model: HomeModel, inRows: Boolean, bigRow: Boolean, stackTo
         else -> stackTop
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val heights = rows.mapIndexed { i, row -> moreRowHeight(row.spec.shape, lit = inRows && i == at).value }
+        val heights = rows.mapIndexed { i, row -> moreRowHeight(row.spec.shape, lit = inRows && i == at, peek).value }
         val places = RowStack.places(heights, at, top.value, maxHeight.value)
         for ((r, y) in places) key(model.shownHub, r) {
             val row = rows[r]

@@ -568,6 +568,13 @@ shot "photos-view"
 again --es prism.keys back,up,up,right
 sleep 1
 shot "photos-albums"
+# the first photo in focus at the grid's top left corner, grown to 135 % (Kodi 0.99.139) and not cut by the grid's
+# edge, with Settings › Appearance › Focus border on (its white border)
+fresh --es prism.set.appearance dark --es prism.set.card_ring true --es prism.action photos
+sleep 2
+again --es prism.keys down
+sleep 1
+shot "photos-focus-edge"
 # Viewing stats (made-up numbers: CI has no watch history): its three pages, turned with Right
 fresh --es prism.action stats
 sleep 1.5
@@ -1042,6 +1049,21 @@ shot "search-page"
 again --es prism.keys right,down
 sleep 1.5
 shot "search-page-people"
+# a result opened from that page: the card stage with its neighbours, as a collection's (Kodi 0.99.139)
+fresh --es prism.sample on --es prism.set.kb_layout qwerty --es prism.action search
+again --es prism.type "or"
+sleep 2
+again --es prism.done on
+sleep 2
+again --es prism.keys ok
+sleep 2
+shot "search-page-stage"
+# a list of links (Settings › Sources and media › Add-ons): OK on one opens its moves over the list (Kodi 0.99.139)
+fresh --es prism.action links
+sleep 2
+again --es prism.keys ok
+sleep 1
+shot "links-moves-over"
 # Settings › Home › Home layout: More rows (his friend's ask, 21 Dec 2026): while the rows have the focus the bar steps
 # away, the words go to the top and two or three rows show under them. Watch Now's wide cards, the next row, the Spotlight
 # above them (as in Spotlight), then Discover's Top 10 posters

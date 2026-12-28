@@ -441,6 +441,8 @@ class MainActivity : ComponentActivity() {
             // album, nowplaying, lyrics, queue
             "music" -> if (BuildConfig.DEBUG) graph.openSampleMusic(extras.getString("prism.page") ?: "home")
             "ask" -> if (BuildConfig.DEBUG) graph.openSampleAsk()
+            // Settings' list of add-on links with two made-up ones (a pick opens its moves over the list)
+            "links" -> if (BuildConfig.DEBUG) graph.openSampleLinks()
             // the banner over Home (debug builds: its words from prism.page)
             "notice" -> if (BuildConfig.DEBUG) graph.show(extras.getString("prism.page") ?: "That source didn’t play. Trying the next one…")
             // the Live TV page with made-up channels and programmes (debug builds: CI has no live TV sources)
