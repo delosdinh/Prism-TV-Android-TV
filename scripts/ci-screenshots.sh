@@ -649,6 +649,15 @@ shot "notice-light"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page albums
 sleep 2.5
 shot "music-albums"
+# the same focus on every page (Trung, 28 Dec 2026): an album of the grid and a round artist, each with its glow
+again --es prism.keys right,right
+sleep 1.5
+shot "music-albums-focus"
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page artists
+sleep 2.5
+again --es prism.keys right,right
+sleep 1.5
+shot "music-artists-focus"
 # Playlists start with Import a Playlist (a Spotify, YouTube or Deezer link; Trung's music list, 21 Dec 2026),
 # in focus, then OK: the keyboard asks for the link
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page playlists

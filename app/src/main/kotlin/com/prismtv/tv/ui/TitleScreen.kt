@@ -591,12 +591,22 @@ private fun Episodes(model: TitleModel, lit: Boolean) {
     val first = model.first(TitlePart.EPISODES)
     val scroll by animateDpAsState(-(EP_STEP * first), tween(260, easing = Ease), label = "episodes")
     Box(Modifier.fillMaxWidth().offset { IntOffset((X + scroll).roundToPx(), 10.dp.roundToPx()) }) {
-        for (i in (first - 1).coerceAtLeast(0)..minOf(eps.size - 1, first + 5)) key(i) {
+        val range = (first - 1).coerceAtLeast(0)..minOf(eps.size - 1, first + 5)
+        // spoilers (windows.py): an episode not watched nor begun shows a blurred picture, and with Hide no name or plot
+        fun spoilOf(i: Int): String {
+            val mark = (eps[i].season ?: 0) to (eps[i].episode ?: 0)
+            return if (mark in model.marks.watched || (model.marks.part[mark] ?: 0) > 0) "show" else model.spoilers
+        }
+        // the focused episode's glow first, under the row (from the picture the card shows: a hidden one's is blurred)
+        for (i in range) key("glow", i) {
+            val (url, width) = episodePicture(eps[i], spoilOf(i).let { it == "blur" || it == "hide" })
+            GlowUnder(url, EP_GLOW, width, lit && i == at, EP_W, EP_H, EP_GROW, Modifier.offset(x = EP_STEP * i))
+        }
+        for (i in range) key(i) {
             val mark = (eps[i].season ?: 0) to (eps[i].episode ?: 0)
             val watched = mark in model.marks.watched
             val part = model.marks.part[mark] ?: 0
-            // spoilers (windows.py): an episode not watched nor begun shows a blurred picture, and with Hide no name or plot
-            val spoil = if (watched || part > 0) "show" else model.spoilers
+            val spoil = spoilOf(i)
             EpisodeCard(
                 if (spoil == "hide") eps[i].copy(title = "", plot = "") else eps[i], focused = lit && i == at, chosen = i == at, Modifier.offset(x = EP_STEP * i),
                 watched = watched, part = part, blur = spoil == "blur" || spoil == "hide",
@@ -605,18 +615,28 @@ private fun Episodes(model: TitleModel, lit: Boolean) {
     }
 }
 
+/** An episode's picture and the width it is asked at: a blurred still is TMDb's smallest one (the add-on's w92). */
+private fun episodePicture(e: Title, blur: Boolean): Pair<String, Int> {
+    val still = e.still.ifEmpty { e.landscape }
+    return if (blur) still.replace(Regex("/t/p/[a-z0-9]+/"), "/t/p/w92/") to 92 else still to 400
+}
+
+private const val EP_GROW = 1.10f
+private val EP_GLOW by lazy { glowKind(EP_W, EP_H, 10.dp, EP_GROW) }
+
 @Composable
 private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: Modifier, watched: Boolean = false, part: Int = 0, blur: Boolean = false) {
     val look = LocalLook.current
     val sway = look.focusSway && !look.lite
-    val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, sway), label = "epGrow")
-    val lift = ((grow - 1f) / 0.10f).coerceIn(0f, 1f)
+    val grow by animateFloatAsState(if (focused) EP_GROW else 1f, growSpec(focused, sway), label = "epGrow")
+    val lift = ((grow - 1f) / (EP_GROW - 1f)).coerceIn(0f, 1f)
     val w = rememberWobble(focused, sway)
     // the chosen episode's words: on their plate while the episodes have the focus, else in line (0.46.0)
     val raised by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "epWords")
     // a blurred still is TMDb's smallest one, stretched (the add-on's w92), softened further where Android can blur
-    val still = e.still.ifEmpty { e.landscape }
-    val picture = rememberPicture(if (blur) still.replace(Regex("/t/p/[a-z0-9]+/"), "/t/p/w92/") else still, if (blur) 92 else 400)
+    val (url, width) = episodePicture(e, blur)
+    val picture = rememberPicture(url, width)
+    val shade = glowShade(focused, url, EP_GLOW)
     val mins = Titles.runtimeText(e.runtime)
     Box(modifier.width(EP_W).height(240.dp).then(spotOf(focused, 233.dp))) {
         if (chosen && raised > 0.01f) {
@@ -634,6 +654,8 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
                     scaleX = grow
                     scaleY = grow
                     shadowElevation = (3f + 22f * lift).dp.toPx()
+                    ambientShadowColor = Color.Black.copy(alpha = shade)
+                    spotShadowColor = Color.Black.copy(alpha = shade)
                     translationY = -3.dp.toPx() * lift
                     shape = EP_ROUND
                     clip = false
@@ -689,13 +711,19 @@ private fun CardRow(name: String, titles: List<Title>, shape: Shape, at: Int, fi
     Box(Modifier.fillMaxWidth()) {
         if (name.isNotEmpty()) PText(name, 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
         Box(Modifier.offset { IntOffset((X + scroll).roundToPx(), (if (name.isEmpty()) 6.dp else 30.dp).roundToPx()) }) {
-            for (i in (first - 1).coerceAtLeast(0)..minOf(titles.size - 1, first + 11)) {
+            val range = (first - 1).coerceAtLeast(0)..minOf(titles.size - 1, first + 11)
+            // the focused card's glow first, under the row (as Home's)
+            for (i in range) key("glow", i) { CardGlowUnder(titles[i], shape, lit && i == at, size, Modifier.offset(x = size.step * i)) }
+            for (i in range) {
                 // keyed by place in the row, so a card keeps its own grow and tilt as the row scrolls
                 key(i) { Card(titles[i], shape, 0, lit && i == at, lit, Modifier.offset(x = size.step * i)) }
             }
         }
     }
 }
+
+private val CAST_FACE = 66.dp
+private const val CAST_GROW = 1.12f
 
 /** Cast and crew: a round picture (or the initials) with the name and the part under it. */
 @Composable
@@ -707,16 +735,30 @@ private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
     Box(Modifier.fillMaxWidth()) {
         PText("Cast & Crew", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
         Box(Modifier.offset { IntOffset((X + scroll).roundToPx(), 32.dp.roundToPx()) }) {
-            for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 11)) key(i) {
+            val range = (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 11)
+            // the focused face's glow first, under the row (the skin's person glow)
+            for (i in range) key("glow", i) { FaceGlow(people[i].thumb, 240, lit && i == at, CAST_FACE, CAST_GROW, Modifier.offset(x = step * i + (80.dp - CAST_FACE) / 2)) }
+            for (i in range) key(i) {
                 val c = people[i]
                 val focused = lit && i == at
-                val grow by animateFloatAsState(if (focused) 1.12f else 1f, growSpec(focused, sway), label = "face")
+                val grow by animateFloatAsState(if (focused) CAST_GROW else 1f, growSpec(focused, sway), label = "face")
+                val lift = ((grow - 1f) / (CAST_GROW - 1f)).coerceIn(0f, 1f)
                 val w = rememberWobble(focused, sway)
+                val shade = glowShade(focused, c.thumb, glowKind(CAST_FACE, CAST_FACE, CAST_FACE / 2, CAST_GROW))
                 val face = rememberPicture(c.thumb.takeIf { it.isNotEmpty() }, 240)
                 Column(Modifier.offset(x = step * i).width(80.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
-                        Modifier.wobble(w).graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 16.dp.toPx() else 0f; shape = CircleShape; clip = true }
-                            .size(66.dp).background(Color(0xFF3A3F4B)),
+                        Modifier.wobble(w).graphicsLayer {
+                            scaleX = grow
+                            scaleY = grow
+                            shadowElevation = (16f * lift).dp.toPx()
+                            ambientShadowColor = Color.Black.copy(alpha = shade)
+                            spotShadowColor = Color.Black.copy(alpha = shade)
+                            translationY = -3.dp.toPx() * lift
+                            shape = CircleShape
+                            clip = true
+                        }
+                            .size(CAST_FACE).background(Color(0xFF3A3F4B)),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (face != null) {

@@ -151,22 +151,47 @@ private fun PeopleRow(people: List<Title>, at: Int, first: Int, lit: Boolean) {
     val step = 115.dp
     val scroll by animateDpAsState(-(step * first), tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "people")
     Box(Modifier.fillMaxWidth().offset { IntOffset((HERO_X - 10.dp + scroll).roundToPx(), 372.dp.roundToPx()) }) {
-        for (i in (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)) key(i) {
+        val range = (first - 1).coerceAtLeast(0)..minOf(people.size - 1, first + 9)
+        // the focused face's glow first, under the row
+        for (i in range) key("glow", i) { PersonGlow(people[i], lit && i == at, Modifier.offset(x = step * i)) }
+        for (i in range) key(i) {
             PersonCard(people[i], lit && i == at, Modifier.offset(x = step * i))
         }
     }
 }
 
-/** A person's round picture (180 px), name and what they do; in focus it grows to 1.10 and leans with the move. */
+/** A person's face's glow (the skin's person glow, cardfx.page_glow), placed where [PersonCard] puts the face. */
+@Composable
+private fun PersonGlow(p: Title, focused: Boolean, modifier: Modifier) =
+    FaceGlow(p.poster, 240, focused, FACE, FACE_GROW, modifier.offset(x = (110.dp - FACE) / 2))
+
+private val FACE = 90.dp
+private const val FACE_GROW = 1.10f
+
+/**
+ * A person's round picture (180 px), name and what they do; in focus it grows to 1.10, leans with the move and rises
+ * a little, its shadow stepping back for its glow ([PersonGlow]) as Home's cards' do.
+ */
 @Composable
 private fun PersonCard(p: Title, focused: Boolean, modifier: Modifier) {
-    val grow by animateFloatAsState(if (focused) 1.10f else 1f, growSpec(focused, LocalLook.current.focusSway), label = "face")
+    val grow by animateFloatAsState(if (focused) FACE_GROW else 1f, growSpec(focused, LocalLook.current.focusSway), label = "face")
+    val lift = ((grow - 1f) / (FACE_GROW - 1f)).coerceIn(0f, 1f)
+    val shade = glowShade(focused, p.poster, glowKind(FACE, FACE, FACE / 2, FACE_GROW))
     val face = rememberPicture(p.poster.takeIf { it.isNotEmpty() }, 240)
     Column(modifier.width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.focusLean(focused, shift = 9f, tilt = 9f, bump = 11f)
-                .graphicsLayer { scaleX = grow; scaleY = grow; shadowElevation = if (focused) 18.dp.toPx() else 0f; shape = CircleShape; clip = true }
-                .size(90.dp).background(Color(0xFF1A2233))
+                .graphicsLayer {
+                    scaleX = grow
+                    scaleY = grow
+                    shadowElevation = (18f * lift).dp.toPx()
+                    ambientShadowColor = Color.Black.copy(alpha = shade)
+                    spotShadowColor = Color.Black.copy(alpha = shade)
+                    translationY = -3.dp.toPx() * lift
+                    shape = CircleShape
+                    clip = true
+                }
+                .size(FACE).background(Color(0xFF1A2233))
                 .then(if (focused && LocalLook.current.cardRing) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
@@ -208,6 +233,17 @@ private fun SpreadGrid(model: FolderModel, people: Boolean) {
     Box(Modifier.fillMaxSize().padding(top = 98.dp).clipToBounds()) {
         val from = (model.gridFirst - 1).coerceAtLeast(0) * across
         val to = minOf(shown.size, (model.gridFirst + 4) * across)
+        // the focused card's glow first, under the whole grid (the skin's page glow, gen_rows_xml: posters and people)
+        for (i in from until to) key("glow", i) {
+            val focused = lit && i == model.at
+            val col = i % across
+            val row = i / across
+            if (people) {
+                PersonGlow(shown[i], focused, Modifier.offset { IntOffset((55.dp - 10.dp + 115.dp * col).roundToPx(), (35.dp + rowH * row + scroll).roundToPx()) })
+            } else {
+                CardGlowUnder(shown[i], Shape.POSTER, focused, PAGE_POSTER, Modifier.offset(55.dp + 96.dp * col, 33.dp + rowH * row + scroll))
+            }
+        }
         for (i in from until to) key(i) {
             val t = shown[i]
             val focused = lit && i == model.at

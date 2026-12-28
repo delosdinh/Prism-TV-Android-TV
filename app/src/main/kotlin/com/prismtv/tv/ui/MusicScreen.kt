@@ -25,12 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Home
@@ -39,6 +33,13 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,10 +56,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.prismtv.core.looks.CardGlow
 import com.prismtv.core.music.MusicItem
 import com.prismtv.core.music.MusicKind
 import com.prismtv.core.music.MusicRow
@@ -226,9 +228,14 @@ private fun CardRow(model: MusicModel, r: Int, row: MusicRow, rowLit: Boolean) {
     val at = model.cardAt[r] ?: 0
     val shift by animateDpAsState(-SLOT * first, tween(260, easing = FastOutSlowInEasing), label = "musicRow")
     Box(Modifier.offset { IntOffset((LEFT + shift).roundToPx(), 23.dp.roundToPx()) }) {
-        row.items.forEachIndexed { i, m ->
-            if (i < first - 1 || i > first + model.cardsShown + 1) return@forEachIndexed
-            MusicCard(m, rowLit && at == i, CARD, Modifier.offset(x = SLOT * i + CARD_PAD, y = CARD_PAD))
+        val from = (first - 1).coerceAtLeast(0)
+        val to = minOf(row.items.size - 1, first + model.cardsShown + 1)
+        // the focused card's glow first, under every card of the row (as Home's rows)
+        for (i in from..to) key("glow", i) {
+            MusicGlow(row.items[i], rowLit && at == i, CARD, Modifier.offset(x = SLOT * i + CARD_PAD, y = CARD_PAD))
+        }
+        for (i in from..to) key(i) {
+            MusicCard(row.items[i], rowLit && at == i, CARD, Modifier.offset(x = SLOT * i + CARD_PAD, y = CARD_PAD))
         }
     }
 }
@@ -241,18 +248,37 @@ private fun Grid(model: MusicModel) {
     val cols = model.cols
     val scroll by animateDpAsState(-GRID_H * top, tween(260, easing = FastOutSlowInEasing), label = "musicGrid")
     Box(Modifier.offset { IntOffset(SEARCH_X.roundToPx(), (TOP + scroll).roundToPx()) }) {
-        model.grid.forEachIndexed { i, m ->
-            val r = i / cols
-            if (r < top - 1 || r > top + MusicModel.GRID_ROWS_SHOWN) return@forEachIndexed
-            val c = i % cols
-            MusicCard(m, lit && model.gridAt == i, GRID_CARD, Modifier.offset(x = GRID_ITEM * c + CARD_PAD, y = GRID_H * r + CARD_PAD))
+        val from = ((top - 1).coerceAtLeast(0) * cols).coerceAtMost(model.grid.size)
+        val to = minOf(model.grid.size, (top + MusicModel.GRID_ROWS_SHOWN + 1) * cols)
+        // the focused card's glow first, under the whole grid
+        for (i in from until to) key("glow", i) {
+            MusicGlow(model.grid[i], lit && model.gridAt == i, GRID_CARD, Modifier.offset(x = GRID_ITEM * (i % cols) + CARD_PAD, y = GRID_H * (i / cols) + CARD_PAD))
+        }
+        for (i in from until to) key(i) {
+            MusicCard(model.grid[i], lit && model.gridAt == i, GRID_CARD, Modifier.offset(x = GRID_ITEM * (i % cols) + CARD_PAD, y = GRID_H * (i / cols) + CARD_PAD))
         }
     }
 }
 
+/** A music card's picture size, height and corner (an artist's is round; a genre or mood is wide). */
+private fun musicArt(m: MusicItem, size: Dp): Triple<Int, Dp, Dp> {
+    val wide = m.kind == MusicKind.GENRE || m.kind == MusicKind.MOOD
+    val high = if (wide) size * 9 / 16 else size
+    val corner = if (m.kind == MusicKind.ARTIST) minOf(size, high) / 2 else size * 0.045f
+    return Triple(if (size > 130.dp) 400 else 300, high, corner)
+}
+
+/** The focused music card's glow in its own art's colours, shaped to the card (Home's, [GlowUnder]). */
+@Composable
+private fun MusicGlow(m: MusicItem, focused: Boolean, size: Dp, modifier: Modifier) {
+    val (width, high, corner) = musicArt(m, size)
+    GlowUnder(m.art, glowKind(size, high, corner, ZOOM), width, focused, size, high, ZOOM, modifier)
+}
+
 /**
  * A square card (an album, a playlist, a song; an artist's is round; a genre or mood is wide at the top of the
- * square), its name and the artist under it. Focused, it grows with Home's shadow, sheen and white ring.
+ * square), its name and the artist under it. Focused, it grows, leans and rises as Home's cards do, with their
+ * shadow, sheen and white ring; its glow ([MusicGlow]) is drawn under the row.
  */
 @Composable
 internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modifier = Modifier) {
@@ -262,11 +288,11 @@ internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modif
     val grow by animateFloatAsState(if (focused) ZOOM else 1f, growSpec(focused, sway), label = "musicGrow")
     val lift = ((grow - 1f) / (ZOOM - 1f)).coerceIn(0f, 1f)
     val w = rememberWobble(focused, sway)
-    val round = m.kind == MusicKind.ARTIST
-    val wide = m.kind == MusicKind.GENRE || m.kind == MusicKind.MOOD
-    val high = if (wide) size * 9 / 16 else size
-    val shape: Shape = if (round) CircleShape else RoundedCornerShape(size * 0.045f)
-    val picture = rememberPicture(m.art.takeIf { it.isNotEmpty() }, if (size > 130.dp) 400 else 300)
+    val (width, high, corner) = musicArt(m, size)
+    val shape: Shape = if (m.kind == MusicKind.ARTIST) CircleShape else RoundedCornerShape(corner)
+    val picture = rememberPicture(m.art.takeIf { it.isNotEmpty() }, width)
+    // the black shadow falls back while the card's glow shows under it (Home's Card)
+    val shade = glowShade(focused, m.art, glowKind(size, high, corner, ZOOM))
     Box(modifier.width(size).then(spotOf(focused, high))) {
         Box(
             Modifier
@@ -275,7 +301,11 @@ internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modif
                 .graphicsLayer {
                     scaleX = grow
                     scaleY = grow
-                    shadowElevation = (2f + 20f * lift).dp.toPx()
+                    shadowElevation = (3f + 22f * lift).dp.toPx()
+                    ambientShadowColor = Color.Black.copy(alpha = shade)
+                    spotShadowColor = Color.Black.copy(alpha = shade)
+                    // the launcher's lift: the focused card rises a little as it grows
+                    translationY = -3.dp.toPx() * lift
                     this.shape = shape
                     clip = false
                 }

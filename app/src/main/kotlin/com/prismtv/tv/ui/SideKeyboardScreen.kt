@@ -134,11 +134,20 @@ private fun Preview(kb: KeyboardModel, cards: List<PreviewCard>, ink: Color, sof
     Box(Modifier.offset { IntOffset((TEXT_X + slide).roundToPx(), PREVIEW_Y.roundToPx()) }) {
         val from = (kb.previewFirst - 1).coerceAtLeast(0)
         val to = minOf(cards.size - 1, kb.previewFirst + KeyboardModel.PREVIEW_IN_VIEW)
+        // the focused result's glow first, under the row (as Home's); not a channel's logo, kept whole on its tile
+        for (i in from..to) key("glow", i, cards[i].title) {
+            val c = cards[i]
+            if (!c.fit) GlowUnder(c.picture, previewGlow(c), 300, kb.inPreview && i == kb.previewAt, PREVIEW_SIZE, PREVIEW_SIZE, PREVIEW_ZOOM, Modifier.offset(PREVIEW_STEP * i, 0.dp))
+        }
         for (i in from..to) key(i, cards[i].title) {
             PreviewTile(cards[i], kb.inPreview && i == kb.previewAt, ink, Modifier.offset(PREVIEW_STEP * i, 0.dp))
         }
     }
 }
+
+/** A result's glow: square, or round for a person. */
+private fun previewGlow(card: PreviewCard) =
+    glowKind(PREVIEW_SIZE, PREVIEW_SIZE, if (card.round) PREVIEW_SIZE / 2 else PREVIEW_SIZE * 0.045f, PREVIEW_ZOOM)
 
 /** A result: its square picture (round for a person, a channel's logo kept whole), the name and a line under it; focused, it grows with Home's shadow, sheen and white ring. */
 @Composable
@@ -151,6 +160,7 @@ private fun PreviewTile(card: PreviewCard, focused: Boolean, ink: Color, modifie
     val size = PREVIEW_SIZE
     val shape: Shape = if (card.round) CircleShape else RoundedCornerShape(size * 0.045f)
     val picture = rememberPicture(card.picture.takeIf { it.isNotEmpty() }, 300)
+    val shade = if (card.fit) 1f else glowShade(focused, card.picture, previewGlow(card))
     Box(modifier.width(size).then(spotOf(focused, size))) {
         Box(
             Modifier
@@ -159,7 +169,11 @@ private fun PreviewTile(card: PreviewCard, focused: Boolean, ink: Color, modifie
                 .graphicsLayer {
                     scaleX = grow
                     scaleY = grow
-                    shadowElevation = (2f + 20f * lift).dp.toPx()
+                    shadowElevation = (3f + 22f * lift).dp.toPx()
+                    ambientShadowColor = Color.Black.copy(alpha = shade)
+                    spotShadowColor = Color.Black.copy(alpha = shade)
+                    // the launcher's lift: the focused card rises a little as it grows
+                    translationY = -3.dp.toPx() * lift
                     this.shape = shape
                     clip = false
                 }
