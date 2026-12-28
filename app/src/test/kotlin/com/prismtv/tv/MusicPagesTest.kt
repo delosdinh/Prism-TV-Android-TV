@@ -56,6 +56,42 @@ class MusicPagesTest {
     }
 
     @Test
+    fun theSideBarFoldsIntoAPillBesideSearchAndBack() {
+        // Trung, 28 Dec 2026 ("a button somewhere in the windowed now playing to hide/expand the panel"), as Kodi
+        // 0.99.139: Up from the cover is hide; folded, the cards have the whole width and a pill right of Search
+        // shows the song; OK on it opens the side bar again
+        graph.openSampleMusic("home")
+        val page = graph.music.page
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.OK)
+        assertTrue(page.side)
+        graph.onKey(Nav.UP)
+        graph.onKey(Nav.RIGHT)
+        assertEquals(MusicModel.Side.COVER, page.sideAt)
+        graph.onKey(Nav.UP)
+        assertEquals(MusicModel.Side.HIDE, page.sideAt)
+        graph.onKey(Nav.OK)
+        assertFalse(page.side)
+        assertTrue(page.pill)
+        assertEquals(MusicModel.Area.PILL, page.area)
+        assertEquals(5, page.cardsShown)
+        // Left to Search, Right back to the pill, Down to the cards (Right at a row's end no longer reaches a side bar)
+        graph.onKey(Nav.LEFT)
+        assertEquals(MusicModel.Area.SEARCH, page.area)
+        graph.onKey(Nav.RIGHT)
+        assertEquals(MusicModel.Area.PILL, page.area)
+        graph.onKey(Nav.OK)
+        assertTrue(page.side)
+        assertFalse(page.pill)
+        assertEquals(MusicModel.Area.SIDE, page.area)
+        assertEquals(MusicModel.Side.COVER, page.sideAt)
+        // the hide button: Down to the cover, Left to Search
+        graph.onKey(Nav.UP)
+        graph.onKey(Nav.LEFT)
+        assertEquals(MusicModel.Area.SEARCH, page.area)
+    }
+
+    @Test
     fun songsFromThePhoneOpenNowPlayingWithoutTheSideBarFlashing() {
         // Now Playing opens over the Music page; the side bar comes only once the page is in front again (music_window:
         // _side_check after _over), so it does not float in while Now Playing opens

@@ -58,10 +58,10 @@ class MusicModel(
     /** Music videos play, from one of them ([MusicVideoModel]). */
     private val playVideos: (List<MusicItem>, Int) -> Unit = { _, _ -> },
 ) {
-    enum class Area { RAIL, SEARCH, ROWS, GRID, SIDE }
+    enum class Area { RAIL, SEARCH, ROWS, GRID, SIDE, PILL }
 
-    /** The side bar's cover and its three buttons. */
-    enum class Side { COVER, PREV, PLAY, NEXT }
+    /** The side bar's hide button, its cover and its three buttons. */
+    enum class Side { HIDE, COVER, PREV, PLAY, NEXT }
 
     data class RailButton(val section: String, val label: String)
 
@@ -115,7 +115,21 @@ class MusicModel(
      * without the side bar floating in first; it comes once the page is in front again (music_window: `_side_check`
      * runs after `_over` returns).
      */
-    val side: Boolean get() = if (front()) player?.now != null else sideUnder ?: (player?.now != null)
+    val side: Boolean get() = !folded && playingHere
+
+    private val playingHere: Boolean get() = if (front()) player?.now != null else sideUnder ?: (player?.now != null)
+
+    /**
+     * (Kodi 0.99.139; Trung, 28 Dec 2026: "Maybe add a button somewhere in the windowed now playing to hide/expand the
+     * panel") The side bar folded away by its hide button: the cards have the whole width again, and the song that
+     * plays is a pill right of Search ([pill]); OK on it opens the side bar again. Kept while the app runs (Kodi keeps
+     * it on Home until Kodi starts again).
+     */
+    var folded by mutableStateOf(false)
+        private set
+
+    /** The folded side bar's pill right of Search: shown while a song plays and the side bar is folded. */
+    val pill: Boolean get() = folded && playingHere
 
     /** The side bar as it was when a song started here and a page opened over this one; null when none did. */
     private var sideUnder by mutableStateOf<Boolean?>(null)
@@ -255,12 +269,18 @@ class MusicModel(
     fun onKey(k: Nav): Boolean {
         sideUnder = null
         if (area == Area.SIDE && !side) leaveSide()
+        if (area == Area.PILL && !pill) {
+            // the song stopped: the pill went
+            area = Area.SEARCH
+            intoContent()
+        }
         when (area) {
             Area.RAIL -> rail(k)
             Area.SEARCH -> when (k) {
                 Nav.DOWN -> intoContent()
                 Nav.LEFT -> area = Area.RAIL
-                Nav.RIGHT -> if (side) toSide(Side.COVER)
+                // the side bar's cover, or the pill when the side bar is folded (gen_music SEARCH_SIDE)
+                Nav.RIGHT -> if (side) toSide(Side.COVER) else if (pill) area = Area.PILL
                 Nav.OK -> typeSearch()
                 Nav.BACK -> area = Area.RAIL
                 else -> Unit
@@ -268,8 +288,22 @@ class MusicModel(
             Area.ROWS -> rowsKey(k)
             Area.GRID -> gridKey(k)
             Area.SIDE -> sideKey(k)
+            // the folded side bar's pill: OK opens it again (Left to Search, Down to the cards)
+            Area.PILL -> when (k) {
+                Nav.OK -> fold(false)
+                Nav.LEFT -> area = Area.SEARCH
+                Nav.DOWN -> intoContent()
+                Nav.BACK -> area = Area.RAIL
+                else -> Unit
+            }
         }
         return true
+    }
+
+    /** The side bar folded into the pill right of Search, or opened out of it, the focus going with it. */
+    fun fold(away: Boolean) {
+        folded = away
+        if (away) area = Area.PILL else toSide(Side.COVER)
     }
 
     private fun toSide(at: Side) {
@@ -286,13 +320,15 @@ class MusicModel(
 
     /**
      * The side bar's keys (gen_music.side_bar): Down from the cover to Play; Left and Right along Previous, Play and
-     * Next (Left from Previous, or from the cover, back to the cards); Up from a button to the cover; OK on the cover
-     * opens Now Playing, on a button does what it says.
+     * Next (Left from Previous, or from the cover, back to the cards); Up from a button to the cover, from the cover to
+     * the hide button at the top right (Left from it to Search, Down to the cover); OK on the cover opens Now Playing,
+     * on hide folds the side bar into the pill, on a button does what it says.
      */
     private fun sideKey(k: Nav) {
         val p = player
         when (k) {
             Nav.LEFT -> when (sideAt) {
+                Side.HIDE -> area = Area.SEARCH
                 Side.COVER, Side.PREV -> leaveSide()
                 Side.PLAY -> sideAt = Side.PREV
                 Side.NEXT -> sideAt = Side.PLAY
@@ -302,9 +338,17 @@ class MusicModel(
                 Side.PLAY -> sideAt = Side.NEXT
                 else -> Unit
             }
-            Nav.UP -> if (sideAt != Side.COVER) sideAt = Side.COVER
-            Nav.DOWN -> if (sideAt == Side.COVER) sideAt = Side.PLAY
+            Nav.UP -> sideAt = when (sideAt) {
+                Side.HIDE, Side.COVER -> Side.HIDE
+                else -> Side.COVER
+            }
+            Nav.DOWN -> sideAt = when (sideAt) {
+                Side.HIDE -> Side.COVER
+                Side.COVER -> Side.PLAY
+                else -> sideAt
+            }
             Nav.OK -> when (sideAt) {
+                Side.HIDE -> fold(true)
                 Side.COVER -> openNowPlaying()
                 Side.PREV -> p?.previous()
                 Side.PLAY -> p?.toggle()
@@ -459,11 +503,8 @@ class MusicModel(
         when (m.kind) {
             MusicKind.ARTIST -> load("artist", about = m, into = true)
             MusicKind.GENRE, MusicKind.MOOD -> load("browse", about = m, into = true)
-            MusicKind.VIDEO -> {
-                // a video of a row plays with the rest of the row after it, a found one on its own; YouTube's picks follow
-                val videos = if (section == "search") listOf(m) else row.filter { it.kind == MusicKind.VIDEO }.ifEmpty { listOf(m) }
-                playVideos(videos, videos.indexOfFirst { it.key == m.key }.coerceAtLeast(0))
-            }
+            // the video plays, then YouTube's picks after it (music.start_videos)
+            MusicKind.VIDEO -> playVideos(listOf(m), 0)
             MusicKind.TRACK -> {
                 // a found song plays on its own and Up Next goes on with songs like it, as Apple Music does
                 val songs = if (section == "search") listOf(m) else row.filter { it.isTrack }

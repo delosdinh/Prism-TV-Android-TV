@@ -1,6 +1,7 @@
 package com.prismtv.tv.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -12,6 +13,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Movie
@@ -107,7 +110,13 @@ fun MusicScreen(model: MusicModel, home: Backdrop?) {
     Box(Modifier.fillMaxSize()) {
         SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
         SearchPill(model.area == MusicModel.Area.SEARCH)
-        PText(model.sub, 13.5.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(410.dp, 26.dp).width(320.dp).height(32.dp).wrapContentHeightCentre())
+        // shorter while the folded side bar's pill stands right of it (gen_music: the header's other width by PILL_ON)
+        PText(
+            model.sub, 13.5.sp, FontWeight.Normal, p.textSecondary,
+            Modifier.offset(410.dp, 26.dp).width(if (model.pill) PILL_X - 410.dp - 10.dp else 320.dp).height(32.dp).wrapContentHeightCentre(),
+            maxLines = 1,
+        )
+        FoldedPill(model)
         Clock(Modifier.offset(750.dp, 26.dp).width(100.dp))
         PText("Music", 15.5.sp, FontWeight.Medium, p.text, Modifier.offset(850.dp, 26.dp).width(80.dp).wrapContentHeightCentre(), align = TextAlign.End)
 
@@ -160,6 +169,40 @@ private fun SearchPill(focused: Boolean) {
         val ink = if (focused) Color(0xFF1C1C1E) else glassText()
         PIcon(glyphIcon("search"), ink, 16.dp, Modifier.offset(14.dp, 8.dp))
         PText("Search Music", 13.5.sp, FontWeight.Normal, ink, Modifier.offset(40.dp, 7.dp))
+    }
+}
+
+// (Kodi 0.99.139) the folded side bar's pill in the top line, right of Search (gen_music PILL_X, PILL_W: 1040, 430 px)
+private val PILL_X = 520.dp
+private val PILL_W = 215.dp
+
+/**
+ * The folded side bar (Kodi 0.99.139, MS_PILL): the song that plays as a pill right of Search, its cover, its title and
+ * artist, and the chevron pointing left, the way the panel comes back; glass at rest, white with dark words in focus.
+ * OK opens the side bar again. It floats in 24 dp from the right (260 ms) and fades out (180 ms), as the side bar.
+ */
+@Composable
+private fun FoldedPill(model: MusicModel) {
+    val t = model.player?.now
+    AnimatedVisibility(
+        model.pill,
+        enter = slideInHorizontally(tween(260, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f))) { (24 * it / 215f).toInt().coerceAtLeast(1) } +
+            fadeIn(tween(260)),
+        exit = fadeOut(tween(180)),
+        modifier = Modifier.offset(PILL_X, 26.dp),
+    ) {
+        val focused = model.area == MusicModel.Area.PILL
+        val pill = RoundedCornerShape(50)
+        val cover = rememberPicture(t?.art?.takeIf { it.isNotEmpty() }, 80)
+        Box(Modifier.size(PILL_W, 32.dp).then(if (focused) Modifier.clip(pill).background(Color.White) else Modifier.glass(pill))) {
+            val ink = if (focused) Color(0xFF1C1C1E) else glassText()
+            Box(Modifier.offset(6.dp, 5.dp).size(22.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
+                if (cover != null) Canvas(Modifier.fillMaxSize()) { drawCover(cover, size) }
+            }
+            val words = listOfNotNull(t?.title?.takeIf { it.isNotEmpty() }, t?.artist?.takeIf { it.isNotEmpty() }).joinToString("  ·  ")
+            PText(words, 13.5.sp, FontWeight.Normal, ink, Modifier.offset(38.dp, 7.dp).width(147.dp), maxLines = 1)
+            PIcon(Icons.Rounded.ChevronLeft, ink, 14.dp, Modifier.offset(189.dp, 9.dp))
+        }
     }
 }
 

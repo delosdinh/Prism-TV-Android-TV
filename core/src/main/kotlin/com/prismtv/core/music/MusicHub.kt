@@ -205,7 +205,9 @@ class MusicHub(
      */
     fun search(q: String): Found {
         val videos: () -> Found = { Found(videos = if (standIns.isNotEmpty()) SampleMusic.searchVideos(q) else youtube.searchVideos(q)) }
-        return parallel(sources().map { s -> { s.search(q) } } + listOf(videos)).fold(Found()) { acc, f -> acc + (f ?: Found()) }
+        val found = parallel(sources().map { s -> { s.search(q) } } + listOf(videos)).fold(Found()) { acc, f -> acc + (f ?: Found()) }
+        // the person's own videos first (their servers'), then YouTube's, at most a row's 24 (music.search, 0.99.139)
+        return found.copy(videos = found.videos.distinctBy { it.key }.take(MusicVideos.SEARCH_ROW))
     }
 
     // -- music videos ([MusicVideos]) ---------------------------------------------------------------------------------

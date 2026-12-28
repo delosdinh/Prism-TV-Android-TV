@@ -3534,7 +3534,7 @@ class AppGraph(
             }
             Screen.MUSIC -> when (music.page.area) {
                 MusicModel.Area.RAIL -> Cue.FocusApp
-                MusicModel.Area.SEARCH -> Cue.FocusSmall
+                MusicModel.Area.SEARCH, MusicModel.Area.PILL -> Cue.FocusSmall
                 MusicModel.Area.ROWS, MusicModel.Area.GRID -> Cue.FocusLarge
                 MusicModel.Area.SIDE -> if (music.page.sideAt == MusicModel.Side.COVER) Cue.FocusLarge else Cue.FocusSmall
             }

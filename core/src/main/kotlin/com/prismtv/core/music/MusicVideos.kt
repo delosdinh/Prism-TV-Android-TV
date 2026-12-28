@@ -22,8 +22,14 @@ object MusicVideos {
     /** YouTube Music's word for an official music video (a song's own video, not its audio or a fan's upload). */
     const val OFFICIAL = "MUSIC_VIDEO_TYPE_OMV"
 
-    /** How many videos Up Next keeps ahead (the add-on's autoplay: a screenful). */
-    const val AHEAD = 25
+    /** YouTube's picks added to Up Next at a time (the add-on's VIDEOS_MORE, 0.99.139). */
+    const val MORE = 10
+
+    /** Up Next's videos run one to twelve minutes, when the length is known: shorter is a Short or a teaser, longer a mix or a concert (VIDEOS_LENGTH). */
+    val LENGTH = 60..720
+
+    /** A music video's search row: the person's own first, then YouTube's (the add-on's 24). */
+    const val SEARCH_ROW = 24
 
     /** A YouTube video's picture as YouTube makes it for every video: 16:9, 320 x 180, no black bars. */
     fun youtubeArt(id: String): String = "https://i.ytimg.com/vi/$id/mqdefault.jpg"
@@ -37,6 +43,8 @@ object MusicVideos {
         "instrumental", "slowed", "sped up", "nightcore", "8d", "live", "remix", "tutorial", "piano", "acoustic", "concert",
         "tribute", "teaser", "trailer", "behind the scenes", "shorts",
     )
+
+    private val NOT_WORDS by lazy { NOT_THE_VIDEO.map { Regex("\\b" + Regex.escape(MusicWords.plain(it)) + "\\b") } }
 
     private val CUT = Regex("\\s[(\\[]|\\s-\\s")
 
@@ -101,13 +109,25 @@ object MusicVideos {
     }
 
     /**
-     * The videos that play after [played] (newest last): YouTube's picks [picks] in their order, without one already
-     * played or in the list, and none twice; at most [AHEAD].
+     * One of YouTube's picks as Up Next plays it after a video (music.official_video, 0.99.139): a song's official video
+     * (YouTube Music's picks are official ones already: [OFFICIAL]), none of [NOT_THE_VIDEO] as whole words ("live" is
+     * not in "Alive"), not a "Topic" channel's audio, one to twelve minutes long when the length is known.
+     */
+    fun pick(video: MusicItem): Boolean {
+        val title = MusicWords.plain(video.title)
+        if (MusicWords.plain(video.artist).endsWith(" topic")) return false
+        if (NOT_WORDS.any { it.containsMatchIn(title) }) return false
+        return video.duration <= 0 || video.duration in LENGTH
+    }
+
+    /**
+     * The videos that play after [played] (newest last): YouTube's picks [picks] in their order that pass [pick], without
+     * one already played or in the list, and none twice; at most [MORE] at a time.
      */
     fun upNext(picks: List<MusicItem>, played: List<MusicItem>, queued: List<MusicItem> = emptyList()): List<MusicItem> {
         val seen = HashSet<String>()
         (played + queued).forEach { seen += it.id; seen += songOf(it) }
-        return picks.filter { seen.add(it.id) && seen.add(songOf(it)) }.take(AHEAD)
+        return picks.filter { pick(it) && seen.add(it.id) && seen.add(songOf(it)) }.take(MORE)
     }
 
     /** The song a video is of, to keep the same song's other videos out of Up Next. */
