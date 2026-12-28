@@ -658,6 +658,27 @@ sleep 2.5
 again --es prism.keys right,right
 sleep 1.5
 shot "music-artists-focus"
+# music videos (Trung, 28 Dec 2026): the Music Videos tab (each video 16:9 at the top of its square), one in focus
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page videos
+sleep 2.5
+shot "music-videos"
+again --es prism.keys right
+sleep 1.5
+shot "music-videos-focus"
+# their Up Next: beside YouTube's player (stepped aside into a window at the left; nothing is played here), then over
+# Prism TV's player (a Jellyfin or Emby video's; the test picture stands in for the video), in Light
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page video-upnext
+sleep 2.5
+shot "music-video-upnext"
+fresh --es prism.set.appearance light --es prism.action music --es prism.page video-upnext-player
+sleep 3
+shot "music-video-upnext-player"
+# Now Playing's Music Video button, left of more (the made-up song has a video), in focus
+fresh --es prism.set.appearance dark --es prism.action music --es prism.page nowplaying
+sleep 6
+again --es prism.keys up,left
+sleep 0.8
+shot "music-nowplaying-video"
 # Playlists start with Import a Playlist (a Spotify, YouTube or Deezer link; Trung's music list, 21 Dec 2026),
 # in focus, then OK: the keyboard asks for the link
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page playlists

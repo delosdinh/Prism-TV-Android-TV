@@ -53,6 +53,10 @@ class MusicModel(
     private val front: () -> Boolean = { true },
     /** A card that does something rather than open (Import a Playlist at the start of Playlists). */
     private val action: (MusicItem) -> Unit = {},
+    /** The Music Videos tab's rows (music.video_rows). */
+    private val videoRows: suspend (Boolean) -> List<MusicRow> = { emptyList() },
+    /** Music videos play, from one of them ([MusicVideoModel]). */
+    private val playVideos: (List<MusicItem>, Int) -> Unit = { _, _ -> },
 ) {
     enum class Area { RAIL, SEARCH, ROWS, GRID, SIDE }
 
@@ -166,7 +170,13 @@ class MusicModel(
         load(first)
     }
 
-    fun load(what: String, q: String = "", about: MusicItem? = null, fresh: Boolean = false) {
+    /**
+     * Shows [what]. [into]: the focus goes to the first card once it comes (a search's results, an artist, genre or mood
+     * opened; Trung, 28 Dec 2026: "when I search for an artist and shows results, the focus is still on the search bar
+     * and not the first item"), unless it was moved meanwhile; with nothing found it stays where it is.
+     */
+    fun load(what: String, q: String = "", about: MusicItem? = null, fresh: Boolean = false, into: Boolean = false) {
+        val asked = area
         section = what
         query = q
         subject = about
@@ -189,6 +199,7 @@ class MusicModel(
                     "home" -> shownRows = homeRows(fresh)
                     "albums", "artists", "playlists" -> shownGrid = merged(what, fresh)
                     "recent" -> shownRows = history()
+                    "videos" -> shownRows = videoRows(fresh)
                     "artist" -> about?.let { a ->
                         val p = artistPage(a)
                         shownRows = listOfNotNull(
@@ -199,7 +210,10 @@ class MusicModel(
                     "browse" -> about?.let { shownRows = browse(it) }
                     "search" -> {
                         val f = search(q)
-                        shownRows = listOf(MusicRow("Songs", f.tracks), MusicRow("Albums", f.albums), MusicRow("Artists", f.artists), MusicRow("Playlists", f.playlists))
+                        shownRows = listOf(
+                            MusicRow("Songs", f.tracks), MusicRow("Albums", f.albums), MusicRow("Artists", f.artists),
+                            MusicRow("Music Videos", f.videos), MusicRow("Playlists", f.playlists),
+                        )
                     }
                 }
             }
@@ -211,8 +225,12 @@ class MusicModel(
                 "home" -> emptyHome()
                 else -> EMPTY[what].orEmpty()
             }
-            // the focus was in the old rows: it goes into the new ones (or back to the rail with nothing to show)
-            if (area == Area.ROWS || area == Area.GRID) area = if (isGrid) Area.GRID else if (rows.isNotEmpty()) Area.ROWS else Area.RAIL
+            if (into && area == asked && (isGrid || rows.isNotEmpty())) {
+                area = if (isGrid) Area.GRID else Area.ROWS
+            } else if (area == Area.ROWS || area == Area.GRID) {
+                // the focus was in the old rows: it goes into the new ones (or back to the rail with nothing to show)
+                area = if (isGrid) Area.GRID else if (rows.isNotEmpty()) Area.ROWS else Area.RAIL
+            }
         }
     }
 
@@ -223,13 +241,13 @@ class MusicModel(
         else -> null
     }
 
-    val canHold: Boolean get() = focused()?.first?.src.let { it != null && it != ACTION }
+    val canHold: Boolean get() = focused()?.first.let { it != null && it.src != ACTION && it.kind != MusicKind.VIDEO }
 
     /** Hold OK: the card's own menu. */
     fun hold() {
         sideUnder = null
         val (m, songs) = focused() ?: return
-        if (m.src == ACTION) return
+        if (m.src == ACTION || m.kind == MusicKind.VIDEO) return
         val here = if (section == "recent" || (section == "home" && rows.getOrNull(rowAt)?.title == "Recently Played")) "recent" else ""
         menu(m, songs, here)
     }
@@ -315,18 +333,19 @@ class MusicModel(
             "Search Music", if (section == "search") query else "", doneLabel = "Search",
             preview = { q -> previewOf(search(q)) },
             pick = { card, text ->
-                load("search", text)
+                load("search", text, into = true)
                 (card.item as? MusicItem)?.let { openItem(it, emptyList()) }
             },
         ) { text ->
-            if (text.isNotBlank()) load("search", text.trim())
+            if (text.isNotBlank()) load("search", text.trim(), into = true)
         },
     )
 
     private fun previewOf(f: Found): List<PreviewCard> =
-        (f.tracks.take(4) + f.albums.take(3) + f.artists.take(3) + f.playlists.take(2)).map { m ->
+        (f.tracks.take(4) + f.albums.take(3) + f.artists.take(3) + f.videos.take(2) + f.playlists.take(2)).map { m ->
             val line = when (m.kind) {
                 MusicKind.TRACK -> listOf("Song", m.artist).filter { it.isNotEmpty() }.joinToString(" · ")
+                MusicKind.VIDEO -> listOf("Music Video", m.artist).filter { it.isNotEmpty() }.joinToString(" · ")
                 MusicKind.ALBUM -> listOf("Album", m.artist).filter { it.isNotEmpty() }.joinToString(" · ")
                 MusicKind.ARTIST -> "Artist"
                 else -> m.line.ifEmpty { "Playlist" }
@@ -438,8 +457,13 @@ class MusicModel(
     private fun openItem(m: MusicItem, row: List<MusicItem>) {
         if (m.src == ACTION) return action(m)
         when (m.kind) {
-            MusicKind.ARTIST -> load("artist", about = m)
-            MusicKind.GENRE, MusicKind.MOOD -> load("browse", about = m)
+            MusicKind.ARTIST -> load("artist", about = m, into = true)
+            MusicKind.GENRE, MusicKind.MOOD -> load("browse", about = m, into = true)
+            MusicKind.VIDEO -> {
+                // a video of a row plays with the rest of the row after it, a found one on its own; YouTube's picks follow
+                val videos = if (section == "search") listOf(m) else row.filter { it.kind == MusicKind.VIDEO }.ifEmpty { listOf(m) }
+                playVideos(videos, videos.indexOfFirst { it.key == m.key }.coerceAtLeast(0))
+            }
             MusicKind.TRACK -> {
                 // a found song plays on its own and Up Next goes on with songs like it, as Apple Music does
                 val songs = if (section == "search") listOf(m) else row.filter { it.isTrack }
@@ -453,7 +477,7 @@ class MusicModel(
     fun showArtist(a: MusicItem) {
         railAt = RAIL.indexOfFirst { it.section == "artists" }
         area = Area.ROWS
-        load("artist", about = a)
+        load("artist", about = a, into = true)
     }
 
     /** After a card's menu changed the library: the section read again. */
@@ -462,14 +486,20 @@ class MusicModel(
     companion object {
         val RAIL = listOf(
             RailButton("home", "Listen Now"), RailButton("albums", "Albums"), RailButton("artists", "Artists"),
-            RailButton("playlists", "Playlists"), RailButton("recent", "Recently Played"), RailButton("nowplaying", "Now Playing"),
+            RailButton("playlists", "Playlists"), RailButton("recent", "Recently Played"),
+            // (the add-on's 416, his ask there: a tab of music videos only)
+            RailButton("videos", "Music Videos"), RailButton("nowplaying", "Now Playing"),
         )
-        val HEAD = mapOf("home" to "Listen Now", "albums" to "Albums", "artists" to "Artists", "playlists" to "Playlists", "recent" to "Recently Played")
+        val HEAD = mapOf(
+            "home" to "Listen Now", "albums" to "Albums", "artists" to "Artists", "playlists" to "Playlists", "recent" to "Recently Played",
+            "videos" to "Music Videos",
+        )
         val EMPTY = mapOf(
             "albums" to "No albums found in your music sources.",
             "artists" to "No artists found in your music sources.",
             "playlists" to "No playlists in your music sources.",
             "recent" to "Nothing played yet.",
+            "videos" to "No music videos yet: Jellyfin and Emby are read, and YouTube for the artist that plays.",
             "search" to "Nothing found.",
             "artist" to "Nothing found for this artist.",
             "browse" to "Nothing found.",

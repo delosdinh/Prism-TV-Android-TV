@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -202,6 +203,8 @@ private fun railIcon(section: String): ImageVector = when (section) {
     "artists" -> Icons.Rounded.Person
     "playlists" -> Icons.Rounded.FormatListBulleted
     "recent" -> Icons.Rounded.Schedule
+    // the skin's icon_trailer (the title page's Trailer button's)
+    "videos" -> Icons.Rounded.Movie
     else -> Icons.Rounded.PlayArrow
 }
 
@@ -262,7 +265,7 @@ private fun Grid(model: MusicModel) {
 
 /** A music card's picture size, height and corner (an artist's is round; a genre or mood is wide). */
 private fun musicArt(m: MusicItem, size: Dp): Triple<Int, Dp, Dp> {
-    val wide = m.kind == MusicKind.GENRE || m.kind == MusicKind.MOOD
+    val wide = m.kind == MusicKind.GENRE || m.kind == MusicKind.MOOD || m.kind == MusicKind.VIDEO
     val high = if (wide) size * 9 / 16 else size
     val corner = if (m.kind == MusicKind.ARTIST) minOf(size, high) / 2 else size * 0.045f
     return Triple(if (size > 130.dp) 400 else 300, high, corner)
@@ -323,6 +326,7 @@ internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modif
                 when {
                     m.src == MusicModel.ACTION -> Icons.Rounded.PlaylistAdd
                     m.kind == MusicKind.ARTIST -> Icons.Rounded.Person
+                    m.kind == MusicKind.VIDEO -> Icons.Rounded.Movie
                     else -> Icons.Rounded.MusicNote
                 },
                 Color.White.copy(alpha = if (m.src == MusicModel.ACTION) 0.8f else 0.4f), size / 3,

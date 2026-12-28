@@ -224,13 +224,15 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                 // hole the app's drawing leaves, which a layer would fill (no fade on it for the same reason)
                 if (graph.screen == Screen.PLAYER || graph.partyOverPlayer) {
                     PlayerScreen(graph.player, weather = graph.weatherNow, fahrenheit = graph.fahrenheit)
+                    // a server's music video: its Up Next over the video (the Episodes button, Trung's 28 Dec ask)
+                    if (graph.musicVideos.active) MusicVideoListView(graph.musicVideos)
                     // Watch Party's page opened from the player: over it, the video playing on underneath
                     if (graph.partyOverPlayer) PartyScreen(graph.party, home)
                     Notice(graph.notice, noticeShown, overFilm = true)
                 }
                 // a YouTube trailer: YouTube's own player (a WebView), also outside the glass's picture-taking, with
                 // nothing drawn over it (YouTube's rule)
-                if (graph.screen == Screen.YOUTUBE) YoutubeScreen(graph.youtube)
+                if (graph.screen == Screen.YOUTUBE) YoutubeScreen(graph.youtube, graph.musicVideos)
                 // the start-up screen over everything while Home loads under it (the skin's), asked a few times a
                 // second whether Watch Now is ready
                 StartUpScreen(graph.startingUp)

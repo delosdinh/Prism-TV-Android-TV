@@ -44,9 +44,15 @@ data class PlayItem(
     /** The episode's length (minutes) and the day it aired, when known (the end screen's next episode). */
     val episodeRuntime: Int = 0,
     val airDate: String = "",
+    /**
+     * A music video of a Jellyfin or Emby server's ([com.prismtv.tv.music.MusicVideoModel]): no place kept, nothing sent
+     * to an account or a party, no end screen; at its end the next music video plays, and the Episodes button is the
+     * list of the videos to come.
+     */
+    val musicVideo: Boolean = false,
 ) {
     /** A title of Prism TV's: its place is kept, accounts and the party hear of it, Up Next and Skip intro apply. */
-    val tracked: Boolean get() = !trailer && !live && !untracked && title.server == null
+    val tracked: Boolean get() = !trailer && !live && !untracked && !musicVideo && title.server == null
 
     val isEpisode: Boolean get() = season != null && episode != null
     val type: String get() = if (isEpisode || title.kind == Kind.TV) "series" else "movie"

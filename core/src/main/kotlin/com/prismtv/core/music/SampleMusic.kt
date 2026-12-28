@@ -61,6 +61,17 @@ object SampleMusic : MusicSource {
 
     override fun stream(track: MusicItem) = MusicStream(realUrl ?: SilentEngine.URL, quality = track.quality, via = "Sample")
 
+    /** A made-up music video (its picture drawn by the app; not a real YouTube video, so it is never played in CI). */
+    fun video(i: Int) = MusicItem(
+        MusicVideos.YOUTUBE, MusicKind.VIDEO, "sampleVid%02d".format(i % 100), title = SONGS[i % SONGS.size],
+        artist = ARTISTS[i % ARTISTS.size], art = "sample:landscape/${(i * 3 + 1) % 20}", duration = 200 + (i * 13) % 90,
+    )
+
+    fun videoRows() = listOf(MusicRow("Your Music Videos", (0 until 8).map(::video)), MusicRow("${ARTISTS[0]} on YouTube", (8 until 16).map(::video)))
+    override fun videoOf(track: MusicItem): MusicItem? = video(track.id.removePrefix("ss").toIntOrNull() ?: 0)
+    fun searchVideos(q: String) = (0 until 4).map(::video)
+    fun videosAfter(v: MusicItem) = (1..12).map { video((v.id.takeLast(2).toIntOrNull() ?: 0) + it) }
+
     /** Debug builds (CI): a real sound file the made-up songs play instead of silence, through the box's own player. */
     @Volatile var realUrl: String? = null
 

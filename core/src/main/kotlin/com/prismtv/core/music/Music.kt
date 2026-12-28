@@ -21,7 +21,10 @@ import kotlinx.serialization.json.JsonPrimitive
  * A link with a token in it (an Eclipse link, a server's address with its token) is never logged.
  */
 enum class MusicKind(val word: String) {
-    ALBUM("album"), ARTIST("artist"), PLAYLIST("playlist"), TRACK("track"), GENRE("genre"), MOOD("mood");
+    ALBUM("album"), ARTIST("artist"), PLAYLIST("playlist"), TRACK("track"), GENRE("genre"), MOOD("mood"),
+
+    /** A music video ([MusicVideos]): YouTube's, or a Jellyfin or Emby server's. */
+    VIDEO("video");
 
     companion object {
         fun of(word: String): MusicKind = entries.firstOrNull { it.word == word } ?: TRACK
@@ -115,10 +118,12 @@ data class Found(
     val artists: List<MusicItem> = emptyList(),
     val playlists: List<MusicItem> = emptyList(),
     val tracks: List<MusicItem> = emptyList(),
+    /** Music videos (Trung, 28 Dec 2026: found by the artist or the song). */
+    val videos: List<MusicItem> = emptyList(),
 ) {
-    val isEmpty: Boolean get() = albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() && tracks.isEmpty()
+    val isEmpty: Boolean get() = albums.isEmpty() && artists.isEmpty() && playlists.isEmpty() && tracks.isEmpty() && videos.isEmpty()
 
-    operator fun plus(o: Found) = Found(albums + o.albums, artists + o.artists, playlists + o.playlists, tracks + o.tracks)
+    operator fun plus(o: Found) = Found(albums + o.albums, artists + o.artists, playlists + o.playlists, tracks + o.tracks, videos + o.videos)
 }
 
 /** An artist's page: their top songs and their albums. */
