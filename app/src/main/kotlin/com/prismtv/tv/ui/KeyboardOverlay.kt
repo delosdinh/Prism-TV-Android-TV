@@ -112,9 +112,10 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
                 if (kb.text.isEmpty()) {
                     PText(ask.hint, 15.sp, FontWeight.Normal, c.fieldInk.copy(alpha = 0.5f))
                 } else {
-                    // the end of the text is what was just typed: a long key shows its last part
-                    val shown = if (ask.secret) "•".repeat(kb.text.length) else kb.text
-                    PText(shown.takeLast(80) + if (lit) "▏" else "", 16.sp, FontWeight.Medium, c.fieldInk)
+                    // the end of the text is what was just typed: a long key shows its last part; the caret where the
+                    // cursor is (‹ and › beside space move it)
+                    val (shown, after) = cursorWindow(if (ask.secret) "•".repeat(kb.text.length) else kb.text, kb.back, 80, 20, dots = false)
+                    PText(shown.dropLast(after) + (if (lit) "▏" else "") + shown.takeLast(after), 16.sp, FontWeight.Medium, c.fieldInk)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -173,6 +174,8 @@ private fun KeyCap(kb: KeyboardModel, k: Key, focused: Boolean, c: KeyColours, h
             KeyKind.SHIFT -> PIcon(Icons.Rounded.KeyboardCapslock, ink, 21.dp)
             KeyKind.SPACE -> PText("space", 14.sp, FontWeight.Medium, ink)
             KeyKind.DONE -> PText(doneLabel, 14.sp, FontWeight.SemiBold, ink, align = TextAlign.Center, scaled = false)
+            // the cursor keys in the letters' size
+            KeyKind.LEFT, KeyKind.RIGHT -> PText(k.label, 22.sp, FontWeight.Medium, ink, align = TextAlign.Center, scaled = false)
             else -> PText(kb.shown(k), if (k.kind == KeyKind.CHAR) 19.sp else 14.sp, if (k.kind == KeyKind.CHAR) FontWeight.Medium else FontWeight.SemiBold, ink, align = TextAlign.Center, scaled = false)
         }
     }

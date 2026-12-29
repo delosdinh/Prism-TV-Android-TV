@@ -23,7 +23,7 @@ data class PreviewCard(
 )
 
 /** What a key does. */
-enum class KeyKind { CHAR, SHIFT, DELETE, LAYER, SPACE, CLEAR, DONE }
+enum class KeyKind { CHAR, SHIFT, DELETE, LAYER, LEFT, SPACE, RIGHT, CLEAR, DONE }
 
 /** One key: what it types or does, and how wide it is in key widths (a row is ten). */
 data class Key(val label: String, val kind: KeyKind = KeyKind.CHAR, val units: Float = 1f, val inset: Float = 0f)
@@ -248,6 +248,14 @@ class KeyboardModel(
     var text by mutableStateOf("")
         private set
 
+    /**
+     * How many characters of [text] stand after the cursor: the ‹ and › keys either side of space move it (the Kodi
+     * skin's 0.99.141; Trung, 30 Dec 2026: "keyboard missing a move cursor right and left"). 0: at the end, where a
+     * whole new text (the phone, Android's keyboard, a recent search) always puts it.
+     */
+    var back by mutableIntStateOf(0)
+        private set
+
     var symbols by mutableStateOf(false)
         private set
 
@@ -282,6 +290,7 @@ class KeyboardModel(
             )
         }
         text = a.text
+        back = 0
         symbols = false
         shift = false
         capsLock = false
@@ -303,12 +312,66 @@ class KeyboardModel(
 
     /** Text typed some other way (debug builds' `prism.type`, for CI's pictures). */
     fun type(more: String) {
-        if (sideOn) side.typeKeys(more) else text += more
+        if (sideOn) side.typeKeys(more) else insert(more)
     }
 
     /** The text put in whole (Search's suggestion chosen, the phone). */
     fun replace(with: String) {
-        if (sideOn) side.replaceText(with) else text = with
+        if (sideOn) {
+            side.replaceText(with)
+        } else {
+            text = with
+            back = 0
+        }
+    }
+
+    /**
+     * A recent search picked: its text in the field and the focus on the blue key, so OK runs it or the text is edited
+     * first (the Kodi skin's 0.99.141; Trung, 30 Dec 2026: "pressing on a recent search it populates the current text
+     * field instead"). With Android's keyboard, that keyboard comes back with the text, its own Done to run it.
+     */
+    fun takeRecent(q: String) {
+        recent.leave()
+        if (sideOn) {
+            side.replaceText(q)
+            side.focusSearch()
+            return
+        }
+        replace(q)
+        if (system) {
+            showAgain++
+            return
+        }
+        row = rows.size - 1
+        col = rows[row].indexOfFirst { it.kind == KeyKind.DONE }.coerceAtLeast(0)
+        aim = middle(row, col)
+    }
+
+    /** [more] typed where the cursor stands. */
+    private fun insert(more: String) {
+        val at = text.length - back
+        text = text.substring(0, at) + more + text.substring(at)
+    }
+
+    /** The character before the cursor rubbed out (a pair of halves, an emoji, as one). */
+    private fun rubOut() {
+        val at = text.length - back
+        if (at <= 0) return
+        val n = if (at >= 2 && text[at - 1].isLowSurrogate() && text[at - 2].isHighSurrogate()) 2 else 1
+        text = text.substring(0, at - n) + text.substring(at)
+    }
+
+    /** The cursor one character left (-1) or right (1); false at an end. */
+    private fun moveCursor(step: Int): Boolean {
+        val at = text.length - back
+        if (step < 0) {
+            if (at <= 0) return false
+            back += if (at >= 2 && text[at - 1].isLowSurrogate() && text[at - 2].isHighSurrogate()) 2 else 1
+        } else {
+            if (back <= 0) return false
+            back -= if (back >= 2 && text[at].isHighSurrogate() && text[at + 1].isLowSurrogate()) 2 else 1
+        }
+        return true
     }
 
     /** OK held on the side keyboard: a letter's accents, Delete a word, abc caps lock. */
@@ -338,11 +401,8 @@ class KeyboardModel(
                 return true
             }
             if (recent.lit) {
-                // OK on a recent search runs it at once, as the blue key would with its text
-                recent.key(k)?.let { q ->
-                    side.replaceText(q)
-                    handOver(q)
-                }
+                // OK on a recent search puts it in the field, the focus on the blue key
+                recent.key(k)?.let(::takeRecent)
                 return true
             }
             when (k) {
@@ -363,10 +423,7 @@ class KeyboardModel(
                         recent.leave()
                         showAgain++
                     }
-                    else -> recent.key(k)?.let { q ->
-                        text = q
-                        handOver(q)
-                    }
+                    else -> recent.key(k)?.let(::takeRecent)
                 }
                 return true
             }
@@ -374,7 +431,7 @@ class KeyboardModel(
             // Android's keyboard has the arrows and OK; one that reaches here was not for it
             when (k) {
                 Nav.OK -> showAgain++
-                Nav.PLAY_PAUSE -> text = text.dropLast(1)
+                Nav.PLAY_PAUSE -> replace(text.dropLast(1))
                 Nav.BACK -> close()
                 else -> Unit
             }
@@ -382,10 +439,7 @@ class KeyboardModel(
         }
         // the recent searches' bar over the keys while nothing is typed (the Kodi skin's 0.99.140)
         if (recent.lit) {
-            recent.key(k)?.let { q ->
-                text = q
-                handOver(q)
-            }
+            recent.key(k)?.let(::takeRecent)
             return true
         }
         if (k == Nav.UP && row == 0 && text.isEmpty() && recent.enter()) return true
@@ -414,7 +468,7 @@ class KeyboardModel(
             }
             Nav.OK -> press(focused)
             // Play/Pause rubs out a letter wherever the focus is (the skin's remote has no delete key either)
-            Nav.PLAY_PAUSE -> text = text.dropLast(1)
+            Nav.PLAY_PAUSE -> rubOut()
             Nav.BACK -> close()
             else -> Unit
         }
@@ -424,7 +478,7 @@ class KeyboardModel(
     private fun press(k: Key) {
         sound(
             when (k.kind) {
-                KeyKind.CHAR, KeyKind.SPACE -> Cue.Key
+                KeyKind.CHAR, KeyKind.SPACE, KeyKind.LEFT, KeyKind.RIGHT -> Cue.Key
                 KeyKind.DELETE -> Cue.Delete
                 KeyKind.CLEAR -> Cue.Clear
                 KeyKind.SHIFT, KeyKind.LAYER -> Cue.Toggle
@@ -433,12 +487,13 @@ class KeyboardModel(
         )
         when (k.kind) {
             KeyKind.CHAR -> {
-                text += shown(k)
+                insert(shown(k))
                 if (shift && !capsLock) shift = false
             }
-            KeyKind.SPACE -> text += " "
-            KeyKind.DELETE -> text = text.dropLast(1)
-            KeyKind.CLEAR -> text = ""
+            KeyKind.SPACE -> insert(" ")
+            KeyKind.DELETE -> rubOut()
+            KeyKind.CLEAR -> replace("")
+            KeyKind.LEFT, KeyKind.RIGHT -> moveCursor(if (k.kind == KeyKind.LEFT) -1 else 1)
             KeyKind.SHIFT -> when {
                 capsLock -> {
                     capsLock = false
@@ -479,10 +534,12 @@ class KeyboardModel(
         private fun chars(s: String) = s.map { Key(it.toString()) }
 
         private val BOTTOM_LETTERS = listOf(
-            Key("123", KeyKind.LAYER, 1.5f), Key("space", KeyKind.SPACE, 5f), Key("Clear", KeyKind.CLEAR, 1.5f), Key("Done", KeyKind.DONE, 2f),
+            Key("123", KeyKind.LAYER, 1.5f), Key("‹", KeyKind.LEFT), Key("space", KeyKind.SPACE, 3f), Key("›", KeyKind.RIGHT),
+            Key("Clear", KeyKind.CLEAR, 1.5f), Key("Done", KeyKind.DONE, 2f),
         )
         private val BOTTOM_SYMBOLS = listOf(
-            Key("ABC", KeyKind.LAYER, 1.5f), Key("space", KeyKind.SPACE, 5f), Key("Clear", KeyKind.CLEAR, 1.5f), Key("Done", KeyKind.DONE, 2f),
+            Key("ABC", KeyKind.LAYER, 1.5f), Key("‹", KeyKind.LEFT), Key("space", KeyKind.SPACE, 3f), Key("›", KeyKind.RIGHT),
+            Key("Clear", KeyKind.CLEAR, 1.5f), Key("Done", KeyKind.DONE, 2f),
         )
         /** Twelve narrower keys across the same width (the skin's row of digits). */
         private val DIGITS = (chars("1234567890") + listOf(Key("-"), Key("."))).map { it.copy(units = 10f / 12f) }

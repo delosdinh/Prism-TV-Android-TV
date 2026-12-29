@@ -25,13 +25,20 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -83,7 +90,7 @@ fun CompactKeyboard(kb: KeyboardModel) {
             Box(Modifier.offset(CARD_X, FIELD_Y).size(CARD_W, FIELD_H).glass(RoundedCornerShape(50), material = MaterialDesign.FROSTED, tint = c.field))
             // what it is for (pt_small, 90 % white, shadowed), centred over the pill
             PText(ask.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), Modifier.offset(180.dp, FIELD_Y - 24.dp).width(600.dp), maxLines = 1, align = TextAlign.Center, shadow = true)
-            FieldText(if (ask.secret) "•".repeat(side.text.length) else side.text, ask.hint, c.fieldInk)
+            FieldText(if (ask.secret) "•".repeat(side.text.length) else side.text, side.back, ask.hint, c.fieldInk)
             Chips(side, c, lit = true, x = CARD_X + PAD, y = CARD_Y + PAD, width = CARD_W - PAD * 2)
             Box(Modifier.offset(x = KEYS_SHIFT_X)) {
                 Keys(side, c, lit = true, top = KEYS_TOP, done = Icons.Rounded.Check)
@@ -92,18 +99,36 @@ fun CompactKeyboard(kb: KeyboardModel) {
     }
 }
 
-/** The text on one line in the pill, its end in view (a long text slides along), the blue caret after it; "Type here". */
+/**
+ * The text on one line in the pill, the blue caret where the cursor is ([back] characters from the end), the caret in
+ * view (a long text slides along: its end, or the cursor with a little of what follows it); "Type here".
+ */
 @Composable
-private fun FieldText(text: String, hint: String, ink: Color) {
+private fun FieldText(text: String, back: Int, hint: String, ink: Color) {
     val caret = rememberInfiniteTransition(label = "cardCaret")
     val blink by caret.animateFloat(1f, 0f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "cardBlink")
     val scroll = rememberScrollState()
-    // the end of the text in view: follows the row's width as it is measured (a long name slides along)
-    LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
-    Box(Modifier.offset(CARD_X + 14.dp, FIELD_Y).size(CARD_W - 28.dp, FIELD_H), contentAlignment = Alignment.CenterStart) {
+    var caretEnd by remember { mutableFloatStateOf(0f) }
+    var room by remember { mutableIntStateOf(0) }
+    val ahead = with(LocalDensity.current) { 40.dp.toPx() }
+    // follows the row's width as it is measured, and the caret as it moves
+    LaunchedEffect(scroll) {
+        snapshotFlow { Triple(scroll.maxValue, caretEnd, room) }.collect { (max, end, w) ->
+            scroll.scrollTo(if (w <= 0) max else (end + ahead - w).toInt().coerceIn(0, max))
+        }
+    }
+    val cut = text.length - back.coerceIn(0, text.length)
+    Box(
+        Modifier.offset(CARD_X + 14.dp, FIELD_Y).size(CARD_W - 28.dp, FIELD_H).onSizeChanged { room = it.width },
+        contentAlignment = Alignment.CenterStart,
+    ) {
         Row(Modifier.horizontalScroll(scroll, enabled = false), verticalAlignment = Alignment.CenterVertically) {
-            if (text.isNotEmpty()) PText(text, 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1)
-            Box(Modifier.size(2.dp, 20.dp).background(SideMeasures.blue.copy(alpha = if (blink > 0.5f) 1f else 0f)))
+            if (cut > 0) PText(text.substring(0, cut), 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1)
+            Box(
+                Modifier.onGloballyPositioned { caretEnd = it.positionInParent().x + it.size.width }
+                    .size(2.dp, 20.dp).background(SideMeasures.blue.copy(alpha = if (blink > 0.5f) 1f else 0f)),
+            )
+            if (cut < text.length) PText(text.substring(cut), 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1)
             if (text.isEmpty()) {
                 Spacer(Modifier.width(5.dp))
                 PText(hint.ifBlank { "Type here" }, 15.5.sp, FontWeight.SemiBold, ink.copy(alpha = 0.5f), maxLines = 1)

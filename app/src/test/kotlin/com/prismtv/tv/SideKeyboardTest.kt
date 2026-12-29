@@ -1,6 +1,7 @@
 package com.prismtv.tv
 
 import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.keyboard.KeyKind
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.keyboard.TextAsk
 import com.prismtv.tv.keyboard.Words
@@ -29,6 +30,82 @@ class SideKeyboardTest {
         kb.submit()
         assertEquals("ab mix", got)
         assertFalse(kb.isOpen)
+    }
+
+    @Test
+    fun `the side keys' top row moves the cursor, and 123 turns to #+= and back`() {
+        kb.open(TextAsk("Name of the new playlist") {})
+        kb.type("dune")
+        val side = kb.side
+        fun goTo(kind: com.prismtv.core.keyboard.SideKind) {
+            val target = side.rows.flatten().first { it.kind == kind }
+            while (side.row != target.row) side.onKey(if (side.row < target.row) Nav.DOWN else Nav.UP)
+            while (side.focusedKey?.kind != kind) side.onKey(Nav.RIGHT)
+        }
+        // the Kodi skin's 0.99.141 (Trung, 30 Dec 2026: "keyboard missing a move cursor right and left")
+        goTo(com.prismtv.core.keyboard.SideKind.LEFT)
+        side.onKey(Nav.OK)
+        side.onKey(Nav.OK)
+        assertEquals(2, side.back)
+        kb.type("x")
+        assertEquals("duxne", kb.current)
+        // Delete rubs out the letter before the cursor
+        goTo(com.prismtv.core.keyboard.SideKind.DELETE)
+        side.onKey(Nav.OK)
+        assertEquals("dune", kb.current)
+        assertEquals(2, side.back)
+        goTo(com.prismtv.core.keyboard.SideKind.RIGHT)
+        repeat(4) { side.onKey(Nav.OK) }
+        assertEquals(0, side.back)
+        // one switch for numbers and symbols: 123, then #+= and 123 by turns; abc back to the letters
+        goTo(com.prismtv.core.keyboard.SideKind.NUMBERS)
+        assertEquals("123", side.focusedKey?.label)
+        side.onKey(Nav.OK)
+        assertEquals(com.prismtv.core.keyboard.SideGrid.NUMBERS, side.layer)
+        assertEquals("#+=", side.focusedKey?.label)
+        side.onKey(Nav.OK)
+        assertEquals(com.prismtv.core.keyboard.SideGrid.SYMBOLS, side.layer)
+        assertEquals("123", side.focusedKey?.label)
+        side.onKey(Nav.OK)
+        assertEquals(com.prismtv.core.keyboard.SideGrid.NUMBERS, side.layer)
+        goTo(com.prismtv.core.keyboard.SideKind.ABC)
+        side.onKey(Nav.OK)
+        assertEquals(com.prismtv.core.keyboard.SideGrid.LETTERS, side.layer)
+    }
+
+    @Test
+    fun `the bottom keys have the cursor keys either side of space`() {
+        val k = KeyboardModel(FocusMotion()).apply { sideWanted = { false } }
+        k.open(TextAsk("Name of the new playlist") {})
+        assertEquals(
+            listOf(KeyKind.LAYER, KeyKind.LEFT, KeyKind.SPACE, KeyKind.RIGHT, KeyKind.CLEAR, KeyKind.DONE),
+            k.rows.last().map { it.kind },
+        )
+        assertEquals(10f, k.rows.last().sumOf { it.units.toDouble() }.toFloat())
+        k.type("dune")
+        while (k.row < k.rows.size - 1) k.onKey(Nav.DOWN)
+        while (k.focused.kind != KeyKind.LEFT) k.onKey(Nav.RIGHT)
+        k.onKey(Nav.OK)
+        k.onKey(Nav.OK)
+        assertEquals(2, k.back)
+        k.type("x")
+        assertEquals("duxne", k.text)
+        k.onKey(Nav.RIGHT)
+        k.onKey(Nav.OK)
+        assertEquals("dux ne", k.text)
+        k.onKey(Nav.PLAY_PAUSE)
+        k.onKey(Nav.PLAY_PAUSE)
+        assertEquals("dune", k.text)
+        k.onKey(Nav.RIGHT)
+        repeat(5) { k.onKey(Nav.OK) }
+        assertEquals(0, k.back)
+        // a whole new text puts the cursor at its end
+        k.onKey(Nav.LEFT)
+        k.onKey(Nav.LEFT)
+        k.onKey(Nav.OK)
+        assertEquals(1, k.back)
+        k.replace("alien")
+        assertEquals(0, k.back)
     }
 
     @Test

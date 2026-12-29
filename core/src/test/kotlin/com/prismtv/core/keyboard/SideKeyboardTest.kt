@@ -89,6 +89,58 @@ class SideKeyboardTest {
     }
 
     @Test
+    fun theCursorKeysMoveThroughTheTextAndTypingGoesInWhereItStands() {
+        val v = typing()
+        v.typeAll("batman")
+        assertEquals(false, v.move(1))
+        repeat(3) { assertEquals(true, v.move(-1)) }
+        assertEquals("bat", v.text)
+        assertEquals("man", v.after)
+        assertEquals("batman", v.field)
+        v.typeAll("s")
+        assertEquals("batsman", v.field)
+        assertEquals("man", v.after)
+        v.delete()
+        assertEquals("batman", v.field)
+        repeat(9) { v.move(-1) }
+        assertEquals("", v.text)
+        assertEquals(false, v.move(-1))
+        repeat(9) { v.move(1) }
+        assertEquals("batman", v.text)
+        assertEquals("", v.after)
+    }
+
+    @Test
+    fun clearAndANewTextPutTheCursorBackAtTheEnd() {
+        val v = typing()
+        v.typeAll("dune")
+        v.move(-1)
+        v.move(-1)
+        assertEquals(true, v.clear())
+        assertEquals("", v.field)
+        // Delete straight after Clear brings the whole text back, the cursor at its end
+        v.delete()
+        assertEquals("dune", v.text)
+        assertEquals("", v.after)
+        v.move(-1)
+        v.setText("alien")
+        assertEquals("alien", v.text)
+        assertEquals("", v.after)
+    }
+
+    @Test
+    fun anEmojiIsOneStepForTheCursor() {
+        val v = typing()
+        v.setText("a\uD83D\uDE00b")
+        v.move(-1)
+        v.move(-1)
+        assertEquals("a", v.text)
+        assertEquals("\uD83D\uDE00b", v.after)
+        v.move(1)
+        assertEquals("a\uD83D\uDE00", v.text)
+    }
+
+    @Test
     fun theGridHasTheSkinsShape() {
         for (layer in 0..2) {
             val rows = SideGrid.rows(layer)
@@ -98,8 +150,12 @@ class SideKeyboardTest {
         }
         assertEquals("a", SideGrid.rows(SideGrid.LETTERS)[1][0].label)
         assertEquals(SideKind.SEARCH, SideGrid.rows(0)[0].last().kind)
-        // Search (two wide) over the last two columns: the nearest key below its middle is the fifth
-        assertEquals(4, SideGrid.nearest(0, 1, SideGrid.rows(0)[0][4].centre))
+        // the top row as the Kodi skin's 0.99.141: abc, 123 (#+= among the numbers), the cursor keys, the microphone, Search
+        assertEquals(listOf("abc", "123", "‹", "›", "mic", "Search"), SideGrid.rows(SideGrid.LETTERS)[0].map { it.label })
+        assertEquals("#+=", SideGrid.rows(SideGrid.NUMBERS)[0][1].label)
+        assertEquals("123", SideGrid.rows(SideGrid.SYMBOLS)[0][1].label)
+        // Search is one wide now, over the last column
+        assertEquals(5, SideGrid.nearest(0, 1, SideGrid.rows(0)[0][5].centre))
         assertEquals(listOf("à", "á", "â", "ä", "æ", "ã", "å", "ā"), Accents.of("a", false))
         assertEquals("É", Accents.of("e", true)!![1])
         assertNull(Accents.of("b", false))
