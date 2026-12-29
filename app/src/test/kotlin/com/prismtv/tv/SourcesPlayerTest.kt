@@ -239,7 +239,7 @@ class SourcesPlayerTest {
         assertFalse(p.buttonsOpen)
         assertEquals(Screen.PLAYER, graph.screen)
         // Streams: the panel from the right, on the source playing; the film plays on under it
-        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT)
+        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT)
         assertEquals(PlayerButton.STREAMS, p.buttons[p.buttonAt])
         keys(Nav.OK)
         assertEquals(1, p.sourcePanel)
@@ -260,7 +260,7 @@ class SourcesPlayerTest {
         assertEquals(Screen.PLAYER, graph.screen)
         // Up from the top goes round to All sources…: the source list on the source playing, its place kept
         assertFalse(p.buttonsOpen)
-        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.OK)
+        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.OK)
         assertEquals(2, p.sourcePanel)
         keys(Nav.UP, Nav.UP, Nav.UP)
         assertEquals(p.sourceRows.size, p.sourcePanel)
@@ -277,7 +277,7 @@ class SourcesPlayerTest {
         keys(Nav.DOWN, Nav.OK)
         val p = graph.player
         engine.positionMs = 600_000
-        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.OK)
+        keys(Nav.UP, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.RIGHT, Nav.OK)
         assertEquals(1, p.sourcePanel)
         val before = engine.opened.last().first
         engine.refuseUrl = "https://example.invalid/sample/2.mkv"

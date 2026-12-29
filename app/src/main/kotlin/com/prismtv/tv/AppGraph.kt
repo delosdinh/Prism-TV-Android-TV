@@ -2764,7 +2764,7 @@ class AppGraph(
         // a file named as another episode than the one asked for, or sent as one lately: last, and tagged
         val marked = Sources.markOtherEpisodes(
             known, p.season, p.episode, wrong = if (p.isEpisode) otherFiles(episodeMark(p)) else emptyMap(),
-            byName = com.prismtv.core.sources.EpisodeNames.judged(p.title),
+            byName = com.prismtv.core.sources.EpisodeNames.judged(p.title), badPacks = if (p.isEpisode) badPacks(p) else emptySet(),
         )
         // Fit sources to my connection: too big for the speed measured (or chosen) after those that fit
         val limit = com.prismtv.core.sources.SourceFit.limitMbit(store[com.prismtv.core.sources.SourceFit.ID], store[com.prismtv.core.sources.SourceFit.SPEED])
@@ -2792,6 +2792,11 @@ class AppGraph(
         .filter { (k, v) -> k.startsWith(of) && (v.str.substringBefore('|').toLongOrNull() ?: 0) > clockMs() }
         .map { (k, v) -> k.removePrefix(of) to v.str.substringAfter('|') }.toMap()
 
+    /** The show's season packs ([Sources.packMark]) that sent another episode's file lately, for any of its episodes. */
+    private fun badPacks(p: PlayItem): Set<String> = accountsData.keep.json(OTHER_PACKS_KEY)
+        .filter { (k, v) -> k.startsWith("${p.title.tmdb}:") && (v.str.toLongOrNull() ?: 0) > clockMs() }
+        .keys.map { it.substringAfter(':') }.toSet()
+
     /** [s]'s server sent another episode's file than [p]'s: last and tagged in that episode's list for 30 days. */
     fun sourceOtherEpisode(p: PlayItem, s: Source) {
         val now = clockMs()
@@ -2799,6 +2804,13 @@ class AppGraph(
         val mark = episodeMark(p) + Sources.linkMark(s)
         val all = (kept - mark).entries.toList().takeLast(OTHER_FILES - 1).associate { it.key to it.value } + (mark to "${now + 30 * 24 * 3_600_000L}|${s.otherEpisode}")
         accountsData.keep.putJson(OTHER_FILES_KEY, all)
+        // its season pack goes last for every episode of the show (as Kodi's 0.99.141)
+        val pack = Sources.packMark(s)
+        if (pack.isNotEmpty()) {
+            val packs = accountsData.keep.json(OTHER_PACKS_KEY).mapValues { it.value.str }.filterValues { (it.toLongOrNull() ?: 0) > now }
+            val own = "${p.title.tmdb}:$pack"
+            accountsData.keep.putJson(OTHER_PACKS_KEY, (packs - own).entries.toList().takeLast(OTHER_FILES - 1).associate { it.key to it.value } + (own to "${now + 30 * 24 * 3_600_000L}"))
+        }
         if (sources.item == p) sources.otherEpisode(s)
     }
 
@@ -4553,6 +4565,7 @@ class AppGraph(
     private companion object {
         /** Files whose server sent another episode ([otherFiles]): where they are kept, and how many. */
         const val OTHER_FILES_KEY = "other_episode_files"
+        const val OTHER_PACKS_KEY = "other_episode_packs"
         const val OTHER_FILES = 300
 
         /** The phone's remote buttons (Prism TV on the phone), as the remote's own keys. */

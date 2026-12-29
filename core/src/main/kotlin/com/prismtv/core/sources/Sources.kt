@@ -49,7 +49,10 @@ data class Source(
     val remembered: Boolean = false,
     /** Too big for the connection (Fit sources to my connection): after the sources that fit, and tagged so. */
     val heavy: Boolean = false,
-    /** Its file is another episode than the one asked for ([EpisodeNames]): which ("S01E01"); last, and tagged so. */
+    /**
+     * Its file is another episode than the one asked for ([EpisodeNames]): which ("S01E01"), or [Sources.ANOTHER] when its
+     * season pack sent another one before; last, and tagged so.
+     */
     val otherEpisode: String = "",
 ) {
     val quality: String get() = when {
@@ -111,7 +114,7 @@ data class Source(
                 "avc" to (codec == "AVC"), "tenbit" to tenBit, "multi" to multiAudio, "heavy" to heavy,
             )
             // another episode's file says which one first of all, in Too big's amber (as Kodi's 0.99.140)
-            val other = if (holdsOther) listOf(Chip(otherEpisode, Chip.STYLE.getValue("heavy").colour, false)) else emptyList()
+            val other = if (holdsOther) listOf(Chip(if (otherEpisode == Sources.ANOTHER) "OTHER EP" else otherEpisode, Chip.STYLE.getValue("heavy").colour, false)) else emptyList()
             return other + Chip.ORDER.filter { on[it] == true }.mapNotNull { Chip.STYLE[it] }
         }
 
@@ -398,11 +401,21 @@ object Sources {
     fun fileMark(s: Source): String = s.stream.filename.ifEmpty { s.stream.url.substringBefore('?').substringAfterLast('/') }
 
     /**
-     * One file of one add-on, the same between searches (its name and torrent; without a name, its link's path), as a
-     * short number: the link itself can hold a key.
+     * One file of one add-on, the same between searches (its name, torrent and pack; without a name, its link's path), as
+     * a short number: the link itself can hold a key. The pack too: two packs can both name a file "S01E05.mkv" (his box).
      */
     fun linkMark(s: Source): String =
-        (s.stream.addon + "|" + s.stream.filename.ifEmpty { s.stream.url.substringBefore('?') } + "|" + hashOf(s)).hashCode().toString(36)
+        (s.stream.addon + "|" + s.stream.filename.ifEmpty { s.stream.url.substringBefore('?') } + "|" + hashOf(s) + "|" + packName(s)).hashCode().toString(36)
+
+    /**
+     * One season pack, whoever lists it (sources.pack_id): its torrent, else its add-on and its name, as a short number;
+     * "" for a single episode's release.
+     */
+    fun packMark(s: Source): String =
+        hashOf(s).ifEmpty { packName(s).let { if (it.isEmpty()) "" else s.stream.addon + "|" + it } }.let { if (it.isEmpty()) "" else it.hashCode().toString(36) }
+
+    /** [Source.otherEpisode] of a source whose season pack sent another episode's file before, for any of the show's. */
+    const val ANOTHER = "another episode"
 
     /** Sources on a server that just failed to answer go to the end and say so (sources.mark_silent). */
     fun markSilent(all: List<Source>, hosts: Set<String>): List<Source> =
@@ -415,14 +428,19 @@ object Sources {
     /**
      * Sources whose file is another episode than [season] [episode] marked ([EpisodeNames]): [wrong] holds the links that
      * led to another episode a while ago ([linkMark]), and which. Going by the names alone, only when at least one of the
-     * sources names the episode asked for: a show numbered another way everywhere has no wrong ones.
+     * sources names the episode asked for: a show numbered another way everywhere has no wrong ones. [badPacks]: the
+     * show's season packs that sent another episode's file, whichever was asked for ([packMark]; his box, 29 Dec 2026:
+     * both packs first in Crazy Ex-Girlfriend's list sent S01E09 for S01E05, and only the file sent said so).
      */
-    fun markOtherEpisodes(all: List<Source>, season: Int?, episode: Int?, wrong: Map<String, String> = emptyMap(), byName: Boolean = true): List<Source> {
+    fun markOtherEpisodes(
+        all: List<Source>, season: Int?, episode: Int?, wrong: Map<String, String> = emptyMap(), byName: Boolean = true, badPacks: Set<String> = emptySet(),
+    ): List<Source> {
         if (season == null || episode == null || all.isEmpty()) return all
         val fits = all.map { if (byName) EpisodeNames.fit(it, season, episode) else EpisodeFit.UNKNOWN }
         val named = EpisodeFit.SAME in fits
         return all.mapIndexed { i, s ->
-            val other = if (named && fits[i] == EpisodeFit.OTHER) EpisodeNames.other(s, season, episode) else wrong[linkMark(s)].orEmpty()
+            val other = if (named && fits[i] == EpisodeFit.OTHER) EpisodeNames.other(s, season, episode) else wrong[linkMark(s)]
+                ?: if (badPacks.isNotEmpty() && packMark(s) in badPacks) ANOTHER else ""
             if (other != s.otherEpisode) s.copy(otherEpisode = other) else s
         }
     }

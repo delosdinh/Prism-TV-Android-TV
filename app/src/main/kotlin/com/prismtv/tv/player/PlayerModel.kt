@@ -531,7 +531,10 @@ class PlayerModel(
                 resumePercent = 0.0
             }
             // the server has answered: another episode's file is not opened at all
-            if (p != null) sentInstead(e, p, s)?.let { return@launch notThisEpisode(p, s, it) }
+            if (p != null) {
+                if (sentStandIn(e, p, s)) return@launch notReadyYet(p, s)
+                sentInstead(e, p, s)?.let { return@launch notThisEpisode(p, s, it) }
+            }
             if (shape != null && screenWould(shape)) {
                 status = "Matching the TV to the video…"
                 if (screen(shape)) {
@@ -594,6 +597,7 @@ class PlayerModel(
         if (isPlaying && !started) {
             val p = item
             val s = source
+            if (p != null && s != null && sentStandIn(e, p, s)) return notReadyYet(p, s)
             // far too short to be the title: the debrid service's "not cached yet, downloading" clip (0.51.0)
             if (p != null && s != null && p.tracked && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
                 notReady(s)
@@ -707,12 +711,12 @@ class PlayerModel(
     /**
      * The episode [s]'s server sent when it isn't [p]'s ("S01E18"), by the name it gives the file; null when it is the
      * right one or doesn't say. Not for a row that named another episode itself (chosen all the same), nor for one
-     * chosen again after this.
+     * chosen again after this; one whose pack only sent another before is looked at like any other.
      */
     private fun sentInstead(e: Engine, p: PlayItem, s: Source): String? {
         val season = p.season ?: return null
         val episode = p.episode ?: return null
-        if (!p.tracked || s.holdsOther || !EpisodeNames.judged(p.title) || EpisodeNames.fit(s, season, episode) == EpisodeFit.OTHER) return null
+        if (!p.tracked || (s.holdsOther && s.otherEpisode != Sources.ANOTHER) || !EpisodeNames.judged(p.title) || EpisodeNames.fit(s, season, episode) == EpisodeFit.OTHER) return null
         val named = EpisodeNames.named(e.fileName(s.stream.url))
         if (named.isEmpty() || (season to episode) in named) return null
         return named.first().let { (a, b) -> EpisodeNames.label(a, b) }
@@ -724,13 +728,29 @@ class PlayerModel(
      */
     private fun notThisEpisode(p: PlayItem, s: Source, sent: String) {
         val marked = s.copy(otherEpisode = sent)
+        otherEpisode(p, marked)
+        passOver(s, marked, "That source holds $sent, not this episode.")
+    }
+
+    /** The server sent the clip a debrid service puts in a file's place when it can't give it ("download_failed.mp4"). */
+    private fun sentStandIn(e: Engine, p: PlayItem, s: Source): Boolean = p.tracked && EpisodeNames.standIn(e.fileName(s.stream.url))
+
+    /** That clip is never played: the source counts as not cached for six hours, and the next one is tried as above. */
+    private fun notReadyYet(p: PlayItem, s: Source) {
+        if (item !== p) return
+        notReady(s)
+        passOver(s, s.copy(cached = false), "That source isn’t ready on your debrid service.")
+    }
+
+    /** [s], now [marked], isn't played: on to the next source where they are tried in turn, else back to the list. */
+    private fun passOver(s: Source, marked: Source, why: String) {
         list = list.map { if (it.stream == s.stream) marked else it }
         source = marked
-        otherEpisode(p, marked)
-        val why = "That source holds $sent, not this episode."
+        val pack = if (marked.holdsOther) Sources.packMark(s) else ""
         passed++
         if (tryNext && passed < MOST_PASSED) {
-            val next = (index + 1 until list.size).firstOrNull { !list[it].holdsOther }
+            // not another file of the pack that just sent the wrong one
+            val next = (index + 1 until list.size).firstOrNull { !list[it].holdsOther && (pack.isEmpty() || Sources.packMark(list[it]) != pack) }
             if (next != null) {
                 index = next
                 say("$why Trying the next one…")

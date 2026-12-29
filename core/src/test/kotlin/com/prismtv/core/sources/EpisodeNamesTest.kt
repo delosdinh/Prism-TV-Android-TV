@@ -150,4 +150,29 @@ class EpisodeNamesTest {
         assertEquals("", Sources.releaseOf(src("Film.2015.1080p.WEB-GRP.mkv")))
         assertEquals("", Sources.releaseOf(src("Show.S02E05.mkv")))
     }
+
+    @Test
+    fun aDebridServicesStandInClip() {
+        for (clip in listOf("download_failed.mp4", "downloading.mp4", "no_matching_file.mp4", "Not-Ready.mp4", "failed_opening_video.mp4", "limits_exceeded.mkv"))
+            assertTrue(clip, EpisodeNames.standIn(clip))
+        // a film's own name is never one, nor an episode's
+        for (film in listOf("", "Downloading.Nancy.2008.1080p.mkv", "The.Comedy.of.Errors.mp4", "Show.S02E05.Not.Found.mkv", "movie.mkv", "Trial.and.Error.1997.mkv"))
+            assertFalse(film, EpisodeNames.standIn(film))
+    }
+
+    @Test
+    fun aPackThatSentAnotherEpisodeGoesLastForTheWholeShow() {
+        fun of(pack: String, e: Int, addon: String = "One") =
+            src("S01E0$e.mkv", url = "https://a.invalid/$pack/$e", addon = addon, desc = "Crazy Ex-Girlfriend (2015) $pack [1080p WEB-DL x265 AAC 5.1]-CPT\nSeason 1/S01E0$e.mkv")
+        val bad = Sources.packMark(of("S01-S04", 5))
+        assertTrue(bad.isNotEmpty())
+        assertEquals("a single episode's release is no pack", "", Sources.packMark(src("Show.S02E05.1080p.WEB-GRP.mkv")))
+        val single = src("Crazy.Ex-Girlfriend.S01E06.1080p.WEB-GRP.mkv")
+        val marked = Sources.markOtherEpisodes(listOf(of("S01-S04", 6), of("S01-S02", 6), single), 1, 6, badPacks = setOf(bad))
+        assertEquals(listOf(Sources.ANOTHER, "", ""), marked.map { it.otherEpisode })
+        assertEquals("OTHER EP", marked[0].chips.first().label)
+        assertEquals(of("S01-S04", 6).stream, Sources.arrange(marked).last().stream)
+        // two packs that name their file alike are told apart
+        assertFalse(Sources.linkMark(of("S01-S04", 5).let { it.copy(stream = it.stream.copy(url = "")) }) == Sources.linkMark(of("S01-S02", 5).let { it.copy(stream = it.stream.copy(url = "")) }))
+    }
 }

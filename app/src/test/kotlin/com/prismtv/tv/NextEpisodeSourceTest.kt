@@ -62,11 +62,12 @@ class NextEpisodeSourceTest {
     private val said = mutableListOf<String>()
     private val kept = mutableListOf<Source>()
     private val wrong = mutableListOf<Source>()
+    private val waiting = mutableListOf<Source>()
     private var back: Triple<PlayItem, List<Source>, Source>? = null
 
     private fun model(v: Video) = PlayerModel(
         worker, engine = { v }, progress = { progress }, say = { said += it }, failed = { p, l, s -> back = Triple(p, l, s) }, close = {},
-        played = { _, s -> kept += s }, otherEpisode = { _, s -> wrong += s },
+        played = { _, s -> kept += s }, otherEpisode = { _, s -> wrong += s }, notReady = { waiting += it },
     )
 
     @Test
@@ -124,5 +125,36 @@ class NextEpisodeSourceTest {
         val v = Video(mapOf(url(1) to "Show.S01E30.mkv"))
         model(v).start(anime, list(2), 0, fallBack = true)
         assertEquals(listOf(url(1)), v.opened)
+    }
+
+    @Test
+    fun aStandInClipIsNeverPlayed() {
+        // TorBox's clip for a source marked cached (his box, 29 Dec 2026): the next one, and it counts as not cached
+        val v = Video(mapOf(url(1) to "download_failed.mp4", url(2) to "Show.S02E05.mkv"))
+        val m = model(v)
+        m.start(episode, list(3), 0, fallBack = true)
+        assertEquals(listOf(url(1), url(2)), v.opened)
+        assertEquals("That source isn’t ready on your debrid service. Trying the next one…", said.first())
+        assertEquals(listOf(url(1)), waiting.map { it.stream.url })
+        assertTrue(wrong.isEmpty())
+        assertEquals(listOf(false, null, null), m.sourceRows.map { it.cached.takeIf { c -> c == false } })
+        // chosen in the list: back there
+        val w = Video(mapOf(url(1) to "downloading.mp4"))
+        val n = model(w)
+        n.start(episode, list(3), 0, fallBack = false)
+        assertNull(n.item)
+        assertEquals("That source isn’t ready on your debrid service. Choose another source.", said.last())
+    }
+
+    @Test
+    fun thePackThatSentAnotherEpisodeIsNotAskedTwice() {
+        val pack = "Crazy Ex-Girlfriend (2015) S01-S04 Season 1-4 [1080p WEB-DL]-CPT"
+        fun row(n: Int, over: String) = Sources.describe(Stream(url(n), emptyMap(), "[TB+] One", over, "", "", 2_000_000_000, "One"), n)
+        val rows = listOf(row(1, pack), row(2, pack), row(3, "1080p WEB-DL"))
+        assertTrue(Sources.packMark(rows[0]).isNotEmpty() && Sources.packMark(rows[0]) == Sources.packMark(rows[1]))
+        val v = Video(mapOf(url(1) to "S01E09.mkv", url(2) to "S01E09.mkv", url(3) to "S02E05.mkv"))
+        val m = model(v)
+        m.start(episode, rows, 0, fallBack = true)
+        assertEquals(listOf(url(1), url(3)), v.opened)
     }
 }

@@ -107,6 +107,18 @@ object EpisodeNames {
             ?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }?.trim().orEmpty()
     }
 
+    // download_failed.mp4 (TorBox's, for a source marked cached), downloading.mp4, no_matching_file.mp4, not-ready.mp4…
+    private val STAND_IN = rx(
+        """(downloading|download[_ -]?failed|failed[_ -][a-z_ -]+|no[_ -]matching[_ -]file|[a-z_ -]*not[_ -]?(ready|cached|available|found)|""" +
+            """unavailable[a-z_ -]*|limits?[_ -]exceeded|[a-z_ -]*error)\.(mp4|mkv|webm|m4v)""",
+    )
+
+    /**
+     * [name] is the clip a debrid service or an add-on sends in place of a file it can't give now (sources.stand_in_clip,
+     * the add-on's 0.99.141; seen on his box, 29 Dec 2026): a word or two and no episode, never judged by its length.
+     */
+    fun standIn(name: String): Boolean = name.isNotBlank() && named(name).isEmpty() && STAND_IN.matches(name.trim())
+
     /**
      * Whether a title's episodes are looked at at all. Not Japanese animation: its files are numbered by broadcast
      * seasons, or straight through, where TMDb has one long season, so a right file often names another number.
