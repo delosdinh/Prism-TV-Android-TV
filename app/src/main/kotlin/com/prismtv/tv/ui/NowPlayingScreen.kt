@@ -305,17 +305,21 @@ private fun Queue(model: NowPlayingModel) {
     PText(if (songs.isEmpty()) "Nothing up next" else "Up Next", 15.sp, FontWeight.SemiBold, Color.White, Modifier.offset(X0, 233.dp))
     val lit = model.focus == Focus.LIST
     val scroll by animateDpAsState(-50.dp * model.listFirst, tween(200, easing = FastOutSlowInEasing), label = "npQueue")
-    Box(Modifier.offset(X0 - 7.dp, 260.dp).size(W + 14.dp, 200.dp).clipToBounds()) {
+    // (the Kodi skin's 0.99.140; Trung, 29 Dec 2026: "Focus of up next looks odd") the song in focus: a white rounded
+    // box the same distance round the square cover on every side (it was a pill from 7 dp left of the cover); the list
+    // starts that far left of the covers
+    Box(Modifier.offset(X0 - UP_INSET, 260.dp).size(W + UP_INSET * 2, 200.dp).clipToBounds()) {
         songs.forEachIndexed { i, s ->
             if (i < model.listFirst - 1 || i > model.listFirst + NowPlayingModel.LIST_SHOWN) return@forEachIndexed
             val on = lit && model.listAt == i
-            Box(Modifier.offset { IntOffset(0, (50.dp * i + scroll).roundToPx()) }.size(W + 14.dp, 50.dp).then(if (on) Modifier.clip(RoundedCornerShape(13.dp)).background(Color.White) else Modifier)) {
+            Box(Modifier.offset { IntOffset(0, (50.dp * i + scroll).roundToPx()) }.size(W + UP_INSET * 2, 50.dp)) {
+                if (on) Box(Modifier.offset(0.dp, 3.dp - UP_INSET).size(W + UP_INSET * 2, 44.dp + UP_INSET * 2).clip(RoundedCornerShape(UP_CORNER)).background(Color.White))
                 val art = rememberPicture(s.art.takeIf { it.isNotEmpty() }, 120)
-                Box(Modifier.offset(7.dp, 3.dp).size(44.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
+                Box(Modifier.offset(UP_INSET, 3.dp).size(44.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
                     if (art != null) Canvas(Modifier.fillMaxSize()) { drawCover(art, this.size) }
                 }
-                PText(s.title, 15.5.sp, FontWeight.Medium, if (on) INK else Color.White.copy(alpha = 0.95f), Modifier.offset(63.dp, 5.dp).width(370.dp), raw = true)
-                PText(s.artist, 13.5.sp, FontWeight.Normal, if (on) DIM_ON_WHITE else Color.White.copy(alpha = 0.6f), Modifier.offset(63.dp, 27.dp).width(370.dp), raw = true)
+                PText(s.title, 15.5.sp, FontWeight.Medium, if (on) INK else Color.White.copy(alpha = 0.95f), Modifier.offset(56.dp + UP_INSET, 5.dp).width(370.dp), raw = true)
+                PText(s.artist, 13.5.sp, FontWeight.Normal, if (on) DIM_ON_WHITE else Color.White.copy(alpha = 0.6f), Modifier.offset(56.dp + UP_INSET, 27.dp).width(370.dp), raw = true)
             }
         }
     }

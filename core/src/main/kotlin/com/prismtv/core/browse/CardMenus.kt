@@ -13,6 +13,7 @@ enum class MenuDo {
 data class MenuRow(val words: String, val does: MenuDo) {
     val symbol: String? get() = MenuWords.of(words).first
     val red: Boolean get() = MenuWords.of(words).second
+    val green: Boolean get() = MenuWords.green(words)
 }
 
 /** What a card's menu needs to know of its title beyond the card itself. */
@@ -149,12 +150,21 @@ object MenuWords {
         Triple("Mark as watched", "check_circle", false), Triple("Mark", "done_all", false),
         Triple("Add to Up Next", "queue_music", false), Triple("Up Next", "queue_music", false),
         Triple("Add to a Playlist", "playlist_add", false), Triple("Add to Library", "add_circle", false),
+        // a song (the Kodi skin's 0.99.140, his "Like" for songs; albums, artists and playlists keep Add to Library)
+        Triple("Like", "favorite", false),
         Triple("Remove from Library", MINUS, true), Triple("Delete", BIN, true),
         Triple("Go to the Album", "music_video", false), Triple("Go to show", "tv", false), Triple("Go to ", "mic_external_on", false),
         Triple("Start Radio", "sensors", false), Triple("Move Up", "arrow_upward", false), Triple("Move Down", "arrow_downward", false),
         Triple("Add to Favourites", "star", false), Triple("What’s On", "live_tv", false),
         Triple("Remove from ", MINUS, true), Triple("Clear ", BIN, true),
     )
+
+    /**
+     * A row that marks something watched (Mark as watched, Mark episode / season N / earlier episodes as watched): its
+     * symbol and words in the system green 30D158 (the Kodi skin's 0.99.140, his "make mark episode as watched and mark
+     * season as watching as green"; the film's and the earlier episodes' rows match).
+     */
+    fun green(words: String): Boolean = words.startsWith("Mark ") && words.endsWith(" as watched")
 
     /** (symbol, red) for a row's words; (null, false) when none fits. */
     fun of(words: String): Pair<String?, Boolean> =
@@ -172,7 +182,8 @@ data class MenuPlace(val mode: Mode, val x: Float, val y: Float) {
     companion object {
         const val SCREEN_W = 960f
         const val SCREEN_H = 540f
-        const val MENU_W = 228f
+        /** 276 dp (the Kodi skin's 552 px since 0.99.140, his pick: the longest rows, "Remove from Continue Watching", whole). */
+        const val MENU_W = 276f
         const val GAP = 11f
         const val EDGE = 20f
         const val ROW_H = 31f

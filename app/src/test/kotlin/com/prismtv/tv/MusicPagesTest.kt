@@ -92,6 +92,70 @@ class MusicPagesTest {
     }
 
     @Test
+    fun theSideBarsUpNextSongsPlayAndHaveTheirMenu() {
+        // Trung, 29 Dec 2026 ("In the side panel music, currently cannot dismiss or interact with the up next songs"),
+        // as the Kodi skin's 0.99.140: Down from the buttons to the first song, Down again to the second; OK plays one
+        // now; a hold opens Now Playing's Up Next menu (Play Now, Move, Remove from Up Next, Like)
+        graph.openSampleMusic("home")
+        val page = graph.music.page
+        val player = graph.music.player
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.OK)
+        graph.onKey(Nav.UP)
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.DOWN)
+        assertEquals(MusicModel.Side.PLAY, page.sideAt)
+        graph.onKey(Nav.DOWN)
+        assertEquals(MusicModel.Side.UP_1, page.sideAt)
+        graph.onKey(Nav.DOWN)
+        assertEquals(MusicModel.Side.UP_2, page.sideAt)
+        graph.onKey(Nav.DOWN)
+        assertEquals(MusicModel.Side.UP_2, page.sideAt)
+        val second = player.queue.upNext[1]
+        graph.onKey(Nav.OK)
+        assertEquals(second.key, player.now!!.key)
+        assertEquals(Screen.MUSIC, graph.screen)
+        // a hold on the first song: its menu, the song's own words (Like, not Add to Library)
+        graph.onKey(Nav.UP)
+        assertEquals(MusicModel.Side.UP_1, page.sideAt)
+        assertTrue(graph.canHold())
+        val first = player.queue.upNext[0]
+        graph.onHold()
+        val words = graph.pop.rows.map { it.words }
+        assertEquals(listOf("Play Now", "Move Down", "Remove from Up Next", "Like"), words.take(4))
+        // Remove from Up Next: gone, the focus on the song that took its place
+        graph.onKey(Nav.DOWN)
+        graph.onKey(Nav.DOWN)
+        graph.onKey(Nav.OK)
+        assertFalse(player.queue.upNext.any { it.key == first.key })
+        assertEquals(MusicModel.Side.UP_1, page.sideAt)
+        // Up to Play, Left from a song back to the cards
+        graph.onKey(Nav.UP)
+        assertEquals(MusicModel.Side.PLAY, page.sideAt)
+        graph.onKey(Nav.DOWN)
+        graph.onKey(Nav.LEFT)
+        assertEquals(MusicModel.Area.ROWS, page.area)
+    }
+
+    @Test
+    fun aSongIsLikedAndTheRestAddedToTheLibrary() {
+        // his "Like" for songs (the Kodi skin's 0.99.140): songs say Like / Remove from Liked Songs; albums, artists and
+        // playlists keep Add to Library
+        graph.openSampleMusic("home")
+        graph.onKey(Nav.RIGHT)
+        graph.onHold()
+        assertTrue("Like" in graph.pop.rows.map { it.words })
+        assertEquals("favorite", graph.pop.rows.first { it.words == "Like" }.symbol)
+        val at = graph.pop.rows.indexOfFirst { it.words == "Like" }
+        repeat(at) { graph.onKey(Nav.DOWN) }
+        graph.onKey(Nav.OK)
+        assertEquals("Added to Liked Songs", graph.notice)
+        graph.onHold()
+        assertTrue("Remove from Liked Songs" in graph.pop.rows.map { it.words })
+        assertTrue(graph.pop.rows.first { it.words == "Remove from Liked Songs" }.red)
+    }
+
+    @Test
     fun songsFromThePhoneOpenNowPlayingWithoutTheSideBarFlashing() {
         // Now Playing opens over the Music page; the side bar comes only once the page is in front again (music_window:
         // _side_check after _over), so it does not float in while Now Playing opens
@@ -157,6 +221,9 @@ class MusicPagesTest {
         graph.onKey(Nav.DOWN)
         graph.onKey(Nav.OK)
         assertEquals("ss3", player.now!!.id)
+        // Down from Up Next's last song: Stop, as from the controls (the Kodi skin's 0.99.140)
+        repeat(player.queue.upNext.size + 1) { graph.onKey(Nav.DOWN) }
+        assertEquals(NowPlayingModel.Focus.STOP, np.focus)
         // Back leaves Up Next, then the page
         graph.onKey(Nav.BACK)
         assertEquals("", np.mode)
@@ -179,11 +246,12 @@ class MusicPagesTest {
         assertEquals(Screen.MUSIC, graph.screen)
         graph.onKey(Nav.LEFT)
         assertEquals(MusicModel.Area.RAIL, page.area)
-        // Back while music plays: the side bar first, then out to Home (Trung, 29 Dec 2026)
+        // Back while music plays: the side bar's Play first, then out to Home (Trung, 29 Dec 2026; the Kodi skin's
+        // 0.99.140)
         graph.onKey(Nav.BACK)
         assertEquals(Screen.MUSIC, graph.screen)
         assertEquals(MusicModel.Area.SIDE, page.area)
-        assertEquals(MusicModel.Side.COVER, page.sideAt)
+        assertEquals(MusicModel.Side.PLAY, page.sideAt)
         graph.onKey(Nav.BACK)
         assertEquals(Screen.HOME, graph.screen)
         // the music plays on after Music closes; a film would stop it
@@ -215,9 +283,10 @@ class MusicPagesTest {
         graph.onKey(Nav.OK)
         val player = graph.music.player
         val before = player.queue.songs.size
-        // Back with the song playing: the side bar's cover (Trung, 29 Dec 2026); Left from it, the cards again
+        // Back with the song playing: the side bar's Play (Trung, 29 Dec 2026); Left twice, the cards again
         graph.onKey(Nav.BACK)
         assertEquals(MusicModel.Area.SIDE, graph.music.page.area)
+        graph.onKey(Nav.LEFT)
         graph.onKey(Nav.LEFT)
         graph.onHold()
         assertEquals("Play Next", graph.pop.rows.first().words)

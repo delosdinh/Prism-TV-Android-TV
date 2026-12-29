@@ -644,6 +644,24 @@ again --es prism.keys right,up,ok
 again --es prism.type "'the weeknd blin'"
 sleep 1
 shot "music-search-typed-light"
+# Search Music on the bottom (QWERTY) keyboard: a search kept, then Search Music again with nothing typed: the recent
+# searches in a bar over the title (Kodi 0.99.140's bar over its keys), then the bar in focus (the emulator has
+# Android's keyboard: Up that reaches the app goes to the bar)
+fresh --es prism.set.appearance dark --es prism.set.kb_layout qwerty --es prism.action music
+sleep 2.5
+again --es prism.keys right,up,ok
+sleep 1
+again --es prism.type "'daft punk'"
+again --es prism.done on
+sleep 2
+again --es prism.action music
+sleep 1.5
+again --es prism.keys right,up,ok
+sleep 1.5
+shot "music-search-recent-bar"
+again --es prism.keys up,up,up,up,up
+sleep 1
+shot "music-search-recent-bar-focus"
 # Compact keyboard outside Search (kb_card, the Kodi skin's PTKbCard): a name asked over Home on the launcher's small
 # ABC card at the bottom centre, then typed
 fresh --es prism.set.appearance dark --es prism.set.kb_card true --es prism.action ask
@@ -706,6 +724,18 @@ shot "music-side-hide"
 again --es prism.keys ok
 sleep 1.2
 shot "music-side-folded"
+# the side bar's Up Next songs (the Kodi skin's 0.99.140; Trung, 29 Dec 2026): Down from Play to the first, in Now
+# Playing's white box round its cover, then held: its menu (Play Now, Move Down, Remove from Up Next, Like)
+fresh --es prism.set.appearance dark --es prism.action music
+sleep 2.5
+again --es prism.keys right,ok
+sleep 2
+again --es prism.keys up,right,down,down
+sleep 0.8
+shot "music-side-upnext"
+again --es prism.keys hold
+sleep 0.8
+shot "music-side-upnext-menu"
 # Now Playing's Music Video button, left of more (the made-up song has a video), in focus
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page nowplaying
 sleep 6
@@ -1052,6 +1082,17 @@ sleep 2
 again --es prism.keys right,right,right,right,right,right
 sleep 1.5
 shot "search-side-results"
+# Recent searches (the Kodi skin's 0.99.140; Trung, 29 Dec 2026: "Search history somewhere for everywhere search is"):
+# that search run, then Search again with nothing typed: "Recent Searches" down the right half, then Right from the
+# keys' last column onto the list
+again --es prism.done on
+sleep 2
+again --es prism.action search
+sleep 1.5
+shot "search-side-recent"
+again --es prism.keys right,right,right,right,right,right
+sleep 1
+shot "search-side-recent-focus"
 # Search with the bottom keyboard (Keyboard in Search: Android's keyboard): the keyboard, then results for what was
 # typed, then the results focused
 fresh --es prism.sample on --es prism.set.kb_layout qwerty --es prism.action search
@@ -1075,6 +1116,10 @@ shot "search-page"
 again --es prism.keys right,down
 sleep 1.5
 shot "search-page-people"
+# Search again with nothing typed: the recent searches as the suggestions over the text, each with a clock
+again --es prism.action search
+sleep 1.5
+shot "search-recent"
 # a result opened from that page: the card stage with its neighbours, as a collection's (Kodi 0.99.139)
 fresh --es prism.sample on --es prism.set.kb_layout qwerty --es prism.action search
 again --es prism.type "or"

@@ -125,10 +125,12 @@ fun SideSearchScreen(model: SearchModel, home: Backdrop?) {
         SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = (1f - slide.value) * (-40).dp.toPx() }) {
             Field(kb, p.text)
-            Chips(kb, c, lit = !model.inResults)
-            Keys(kb, c, lit = !model.inResults)
+            Chips(kb, c, lit = !model.inResults && !model.recent.lit)
+            Keys(kb, c, lit = !model.inResults && !model.recent.lit)
         }
         Results(model, p.text, p.textSecondary)
+        // nothing typed: the recent searches down the right half where the results go (the Kodi skin's 0.99.140)
+        if (kb.text.isEmpty() && model.results.isEmpty()) RecentSearchesList(model.recent, c, p.text, p.textSecondary, RESULTS_X - 14.dp, 48.dp, 22.dp)
     }
 }
 

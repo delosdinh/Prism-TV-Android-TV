@@ -749,6 +749,21 @@ object AndroidCatalogue {
         true, Visible.All(listOf(Cond("hub_music", "true", false))), true,
     )
 
+    /**
+     * Recent searches (the Kodi skin's 0.99.140, gen_settings; Trung, 29 Dec 2026: "Search history somewhere for
+     * everywhere search is"), after the keyboard's rows until the catalogue is made from that release; the same ids.
+     */
+    val RECENT_SEARCHES_ROW = Row.Toggle(
+        com.prismtv.core.keyboard.RecentSearches.SETTING, "Recent searches",
+        "Your last searches, shown before you type in Search, Music, Live TV and Add a Row. Pick one to search again. Off hides them and keeps no new ones.",
+        true, null, true,
+    )
+    const val RECENT_SEARCHES_CLEAR = "search_history_clear"
+    val RECENT_SEARCHES_CLEAR_ROW = Row.Action(
+        RECENT_SEARCHES_CLEAR, "Clear recent searches…", "Forgets the recent searches of every search.",
+        Visible.All(listOf(Cond(com.prismtv.core.keyboard.RecentSearches.SETTING, "true", false))),
+    )
+
     val ROW_GUIDE_ROW = Row.Toggle(
         ROW_GUIDE, "Row guide",
         "While you move up and down a hub’s rows, a slim list of their names shows at the right edge with the row you are on lit. It fades away two seconds after you stop.",
@@ -821,6 +836,8 @@ object AndroidCatalogue {
                     // the phone app's own (the Kodi add-on's runs while Kodi does)
                     it is Row.Stored && it.id == "phone_app" -> listOf(it, PHONE_BEHIND_ROW)
                     it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW) + BAR_HIDE_ROWS + listOf(ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
+                    it is Row.Stored && it.id == "kb_card" && Catalogue.tabs.none { t -> t.groups.any { g -> g.rows.any { r -> r is Row.Stored && r.id == RECENT_SEARCHES_ROW.id } } } ->
+                        listOf(it, RECENT_SEARCHES_ROW, RECENT_SEARCHES_CLEAR_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -931,6 +948,7 @@ object AndroidCatalogue {
         put(PHONE_BEHIND, PHONE_BEHIND_ROW)
         put(ROW_GUIDE, ROW_GUIDE_ROW)
         put(MUSIC_YOUTUBE, MUSIC_YOUTUBE_ROW)
+        if (!containsKey(RECENT_SEARCHES_ROW.id)) put(RECENT_SEARCHES_ROW.id, RECENT_SEARCHES_ROW)
     }
 
     /** Tiles for the rows that exist only on Android. */
@@ -948,6 +966,8 @@ object AndroidCatalogue {
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
         ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
+        com.prismtv.core.keyboard.RecentSearches.SETTING to Glyph("history", 0x5AC8FA, 0x0A84FF),
+        "action:$RECENT_SEARCHES_CLEAR" to Glyph("delete_sweep", 0xFF6961, 0xD63A31),
         *BAR_HIDE_ROWS.map { it.id to Glyph("vertical_align_top", 0xFF9F0A, 0xE06A00) }.toTypedArray(),
         SourceFit.ID to Glyph("speed", 0x9C9CA3, 0x5E5E64),
         MUSIC_YOUTUBE to Glyph("smart_display", 0xFF6961, 0xD63A31),

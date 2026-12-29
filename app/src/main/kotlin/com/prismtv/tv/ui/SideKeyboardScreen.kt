@@ -122,10 +122,14 @@ fun SideKeyboardScreen(kb: KeyboardModel, home: Backdrop?) {
             if (cards.isNotEmpty()) Preview(kb, cards, p.text, p.textSecondary)
             else if (previewing && kb.previewFor.isNotEmpty() && kb.previewFor == side.text.trim()) {
                 PText("No results", 15.sp, FontWeight.Medium, p.text.copy(alpha = 0.8f), Modifier.offset(TEXT_X + 12.dp, PREVIEW_Y))
+            } else if (side.text.isEmpty()) {
+                // nothing typed: the search's recent searches where its results go (the Kodi skin's 0.99.140)
+                RecentSearchesList(kb.recent, c, p.text, p.textSecondary, TEXT_X + 2.dp - 12.dp, PREVIEW_Y - 6.dp, PREVIEW_HEAD_Y)
             }
             val lastRow = m.keysY + m.pitchY * 5
-            Chips(side, c, lit = !kb.inPreview, x = TEXT_X, y = lastRow + (m.keyH - m.chipH) / 2, width = TEXT_W)
-            Keys(side, c, lit = !kb.inPreview, done = if (ask.words == com.prismtv.tv.keyboard.Words.SEARCH) Icons.Rounded.Search else Icons.Rounded.Check)
+            val keysLit = !kb.inPreview && !kb.recent.lit
+            Chips(side, c, lit = keysLit, x = TEXT_X, y = lastRow + (m.keyH - m.chipH) / 2, width = TEXT_W)
+            Keys(side, c, lit = keysLit, done = if (ask.words == com.prismtv.tv.keyboard.Words.SEARCH) Icons.Rounded.Search else Icons.Rounded.Check)
         }
     }
 }

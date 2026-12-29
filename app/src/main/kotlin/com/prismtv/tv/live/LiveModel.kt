@@ -798,6 +798,7 @@ class LiveModel(
         type(TextAsk(
             "Search channels", doneLabel = "Search",
             preview = { q -> Matching.best(q, chans) { it.name }.map(::channelCard) },
+            recent = com.prismtv.core.keyboard.RecentSearches.LIVE_CHANNELS,
             pick = { card, text ->
                 showFound(text)
                 (card.item as? Channel)?.let(::playChannel)
@@ -1067,6 +1068,7 @@ class LiveModel(
         type(TextAsk(
             "Search series", doneLabel = "Search",
             preview = { q -> Matching.best(q, among) { it.name }.map { PreviewCard(it.name, it.year, it.poster.ifEmpty { it.art }, item = it) } },
+            recent = com.prismtv.core.keyboard.RecentSearches.LIVE_SERIES,
             pick = { card, _ ->
                 val show = card.item as? SeriesShow
                 val pos = shows.indexOfFirst { it.id == show?.id }

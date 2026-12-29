@@ -357,6 +357,24 @@ class HomeModel(
     val backdrop: String?
         get() = pinnedPicture?.let { "local:$it" } ?: pictured?.let { it.fanart.ifEmpty { it.landscape } }
 
+    /**
+     * The pictures Home may show next, to load ahead (the Kodi skin's 0.99.140, his "There's a delay in the blur effect
+     * of the bar when navigating from the spotlight to the rows"): in the rows the cards either side of the one in
+     * focus; above them the card Down lands on. The bar's glass blurs the picture on show live, so it never keeps an
+     * old one; this only lets the next picture (and its blur) come at once.
+     */
+    val backdropsAhead: List<String>
+        get() {
+            if (pinnedPicture != null) return emptyList()
+            fun art(t: Title?) = t?.takeUnless { Rows.isViewAll(it) }?.let { it.fanart.ifEmpty { it.landscape } }?.takeIf { it.isNotEmpty() }
+            val inRows = area == HomeArea.ROWS || rowsOnly
+            val row = if (inRows) rowAt else 0
+            val titles = rows.getOrNull(row)?.titles ?: return emptyList()
+            val at = cardAt(row)
+            return (if (inRows) listOf(titles.getOrNull(at - 1), titles.getOrNull(at + 1)) else listOf(titles.getOrNull(at)))
+                .mapNotNull(::art).distinct()
+        }
+
     private val pictured: Title?
         get() {
             val t = focused

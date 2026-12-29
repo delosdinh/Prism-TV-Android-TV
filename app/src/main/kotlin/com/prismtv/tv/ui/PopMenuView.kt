@@ -5,6 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.History
@@ -91,9 +93,9 @@ import com.prismtv.tv.menu.MenuFace
 import com.prismtv.tv.menu.PopMenuModel
 
 /**
- * Prism TV's own menu (the skin's DialogContextMenu.xml, 1080p px / 2): a glass panel 228 dp wide of the bar's glass,
+ * Prism TV's own menu (the skin's DialogContextMenu.xml, 1080p px / 2): a glass panel 276 dp wide of the bar's glass,
  * 6 dp of padding, rows 31 dp high with a symbol then the words, the focused row a pill of the menu's focus colour
- * a little larger, a removing row in red (FF453A). The screen behind dims by 38 %. Under, over or beside the card that
+ * a little larger, a removing row in red (FF453A), one marking something watched in green (30D158). The screen behind dims by 38 %. Under, over or beside the card that
  * opened it ([MenuPlace]), else in the middle. It fades in and out in place (160 ms).
  */
 @Composable
@@ -161,7 +163,7 @@ private fun MenuPanel(face: MenuFace) {
                 rows.drop(first).take(shown).forEachIndexed { j, r ->
                     val on = first + j == face.at
                     val grow by animateFloatAsState(if (on) 1.03f else 1f, tween(160), label = "menuRow")
-                    val colour = if (r.red) RED else ink
+                    val colour = if (r.red) RED else if (r.green) GREEN else ink
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -187,7 +189,11 @@ private fun MenuPanel(face: MenuFace) {
                             PIcon(icon, colour, 15.dp)
                             Spacer(Modifier.width(9.dp))
                         }
-                        PText(r.words, 12.5.sp, FontWeight.Medium, colour, Modifier.weight(1f), maxLines = 1)
+                        // a row longer than the menu (a language with longer words) scrolls while it has the focus
+                        PText(
+                            r.words, 12.5.sp, FontWeight.Medium, colour,
+                            Modifier.weight(1f).then(if (on) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier), maxLines = 1,
+                        )
                         if (r.note.isNotEmpty()) {
                             PText(r.note, 11.5.sp, FontWeight.Normal, colour.copy(alpha = 0.6f), Modifier.padding(start = 8.dp), maxLines = 1)
                         }
@@ -252,6 +258,7 @@ private const val NOTE_W = 440f
 /** A list of long lines (an Upcoming day's titles). */
 private const val LIST_W = 360f
 private val RED = Color(0xFFFF453A)
+private val GREEN = Color(0xFF30D158)
 
 /** The nearest of Google's Material Symbols that Compose ships, by the add-on's symbol names. */
 private fun symbolOf(name: String?): ImageVector? = when (name) {
@@ -277,6 +284,7 @@ private fun symbolOf(name: String?): ImageVector? = when (name) {
     "queue_music" -> Icons.Rounded.QueueMusic
     "playlist_add" -> Icons.Rounded.PlaylistAdd
     "add_circle" -> Icons.Rounded.AddCircle
+    "favorite" -> Icons.Rounded.FavoriteBorder
     "music_video" -> Icons.Rounded.Album
     "mic_external_on" -> Icons.Rounded.MicExternalOn
     "sensors" -> Icons.Rounded.Sensors

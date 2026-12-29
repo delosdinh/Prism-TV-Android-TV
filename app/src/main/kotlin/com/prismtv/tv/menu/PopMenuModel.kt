@@ -14,6 +14,8 @@ data class PopRow(
     val words: String,
     val symbol: String? = null,
     val red: Boolean = false,
+    /** A row that marks something watched: in the system green ([MenuWords.green]). */
+    val green: Boolean = false,
     /** Dim words at the row's right end (Kodi's second label in a list with details: "Current"). */
     val note: String = "",
     /** A profile's picture in the symbol's place ("preset:<n>"; empty: the plain picture). */
@@ -22,7 +24,8 @@ data class PopRow(
 ) {
     companion object {
         /** A row whose symbol and colour come from its words, as every menu of the add-on's ([MenuWords]). */
-        fun of(words: String, run: () -> Unit): PopRow = MenuWords.of(words).let { (symbol, red) -> PopRow(words, symbol, red, run = run) }
+        fun of(words: String, run: () -> Unit): PopRow =
+            MenuWords.of(words).let { (symbol, red) -> PopRow(words, symbol, red, green = MenuWords.green(words), run = run) }
     }
 }
 
