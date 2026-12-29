@@ -54,8 +54,8 @@ class SearchModel(
     /**
      * Recent searches while nothing is typed (Trung, 29 Dec 2026: "Search history somewhere for everywhere search
      * is"): down the side page's right half where the results go ([recent]); on the bottom page as the suggestions over
-     * the text, each with a clock, Clear Recent Searches last. OK on one runs it; a hold offers Remove from Recent
-     * Searches and Clear Recent Searches.
+     * the text, each with a clock, Clear Recent Searches last. OK on one runs it; a hold offers Remove from
+     * Recents and Clear Recent Searches.
      */
     val recent = RecentList(recentSearches, motion)
 
@@ -93,11 +93,35 @@ class SearchModel(
     /** The result in focus, for its long-press menu; null off the results. */
     fun held(): Title? = if (inResults) results.getOrNull(at) else null
 
-    var suggestions by mutableStateOf<List<Suggestion>>(emptyList())
-        private set
+    private var suggestionsState by mutableStateOf<List<Suggestion>>(emptyList())
+
+    var suggestions: List<Suggestion>
+        get() = suggestionsState
+        private set(v) {
+            if (v != suggestionsState) suggestFirst = 0
+            suggestionsState = v
+            // a shorter list (a search forgotten): the window ends at its last line
+            suggestFirst = suggestFirst.coerceAtMost((v.size - SUGGEST_LINES).coerceAtLeast(0))
+        }
 
     /** The focused suggestion, or -1 when the focus is elsewhere. */
-    var suggestAt by mutableIntStateOf(-1)
+    private var suggestAtState by mutableIntStateOf(-1)
+
+    /** The suggestion in focus (-1: the keys or the results); the capsule's lines follow it ([suggestFirst]). */
+    var suggestAt: Int
+        get() = suggestAtState
+        private set(v) {
+            suggestAtState = v
+            if (v < 0) return
+            if (v < suggestFirst) suggestFirst = v
+            if (v >= suggestFirst + SUGGEST_LINES) suggestFirst = v - SUGGEST_LINES + 1
+        }
+
+    /**
+     * The first of the suggestions the capsule shows: it holds [SUGGEST_LINES] lines and scrolls with the focus (eight
+     * recent searches and Clear Recent Searches: the Kodi skin's word bar scrolls the same way, 0.99.140).
+     */
+    var suggestFirst by mutableIntStateOf(0)
         private set
 
     /** What the last search found (the results page shows it whole). */
@@ -125,6 +149,12 @@ class SearchModel(
         searched = ""
         at = 0
         first = 0
+    }
+
+    /** Up from the keys: the lowest line the capsule shows, its first lines kept in view. */
+    private fun suggestEnter() {
+        suggestFirst = 0
+        suggestAt = minOf(suggestions.size, SUGGEST_LINES) - 1
     }
 
     /** The bottom page's suggestions while nothing is typed: the recent searches, then Clear Recent Searches. */
@@ -358,7 +388,7 @@ class SearchModel(
         if (!inResults && keys.system) {
             when {
                 (k == Nav.UP || k == Nav.BACK) && suggestions.isNotEmpty() -> {
-                    suggestAt = suggestions.size - 1
+                    suggestEnter()
                     motion.moved(0f, -1f)
                 }
                 (k == Nav.UP || k == Nav.BACK) && results.isNotEmpty() -> toResults()
@@ -371,7 +401,7 @@ class SearchModel(
         if (!inResults) {
             when {
                 k == Nav.UP && keys.row == 0 && suggestions.isNotEmpty() -> {
-                    suggestAt = suggestions.size - 1
+                    suggestEnter()
                     motion.moved(0f, -1f)
                 }
                 k == Nav.UP && keys.row == 0 && results.isNotEmpty() -> toResults()
@@ -414,15 +444,18 @@ class SearchModel(
         return true
     }
 
-    private companion object {
+    companion object {
+        /** The bottom page's suggestion capsule: four lines (the skin's), scrolling with the focus. */
+        const val SUGGEST_LINES = 4
+
         /** Wide cards wholly on the screen. */
-        const val FULL = 5
+        private const val FULL = 5
 
         /** The side keyboard's results: three across, three rows wholly on the screen. */
-        const val GRID = 3
-        const val GRID_ROWS = 3
+        private const val GRID = 3
+        private const val GRID_ROWS = 3
 
         /** A word of a title (letters only), as the skin reads them. */
-        val WORD = Regex("[\\p{L}']+")
+        private val WORD = Regex("[\\p{L}']+")
     }
 }

@@ -91,8 +91,8 @@ class RecentSearches(private val keep: Keep, private val clock: () -> Long = { S
         /** The side keyboard's list: six and the Clear row fill the right half over the keys' foot. */
         const val SIDE_ROWS = 6
 
-        /** Search's bottom keyboard: the suggestions over the text (four, as the titles found). */
-        const val BAR_ROWS = 4
+        /** Search's bottom keyboard: the suggestions over the text, eight and Clear (the capsule scrolls; Kodi's bar too). */
+        const val BAR_ROWS = 8
 
         /** Characters kept of one search. */
         const val LONGEST = 120
@@ -107,6 +107,6 @@ class RecentSearches(private val keep: Keep, private val clock: () -> Long = { S
 
         const val HEADING = "Recent Searches"
         const val CLEAR = "Clear Recent Searches"
-        const val REMOVE = "Remove from Recent Searches"
+        const val REMOVE = "Remove from Recents"          // (Kodi's words: a menu row, the longer ones were cut off)
     }
 }

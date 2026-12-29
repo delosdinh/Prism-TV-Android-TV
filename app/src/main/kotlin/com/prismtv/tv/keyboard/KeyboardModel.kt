@@ -196,8 +196,9 @@ class KeyboardModel(
                 val card = previewCards.getOrNull(previewAt) ?: return
                 val text = current.trim()
                 close()
-                // what was picked straight from the results counts as searched for (recent.py)
-                recent.add(card.title)
+                // the text the cards were found for is kept (the Kodi skin's kbpreview: only Search's own page keeps
+                // the name of what was picked)
+                recent.add(text)
                 a.pick(card, text)
             }
             Nav.BACK -> {
@@ -292,7 +293,7 @@ class KeyboardModel(
         inPreview = false
         previewAt = 0
         previewFirst = 0
-        recent.show(a.recent)
+        recent.show(a.recent, across = !sideOn)
     }
 
     fun close() {
@@ -353,6 +354,23 @@ class KeyboardModel(
             return true
         }
         if (system) {
+            // the recent searches' bar over the field (as Search's suggestions with Android's keyboard): Up or Back that
+            // reaches here goes to it; Back there closes, Down brings Android's keyboard back
+            if (recent.lit) {
+                when (k) {
+                    Nav.BACK -> close()
+                    Nav.DOWN -> {
+                        recent.leave()
+                        showAgain++
+                    }
+                    else -> recent.key(k)?.let { q ->
+                        text = q
+                        handOver(q)
+                    }
+                }
+                return true
+            }
+            if ((k == Nav.UP || k == Nav.BACK) && text.isEmpty() && recent.enter()) return true
             // Android's keyboard has the arrows and OK; one that reaches here was not for it
             when (k) {
                 Nav.OK -> showAgain++
@@ -362,6 +380,15 @@ class KeyboardModel(
             }
             return true
         }
+        // the recent searches' bar over the keys while nothing is typed (the Kodi skin's 0.99.140)
+        if (recent.lit) {
+            recent.key(k)?.let { q ->
+                text = q
+                handOver(q)
+            }
+            return true
+        }
+        if (k == Nav.UP && row == 0 && text.isEmpty() && recent.enter()) return true
         val keys = rows[row]
         when (k) {
             // each row of keys goes round (Trung, 13 Dec 2026: "Most menus should be a rail")

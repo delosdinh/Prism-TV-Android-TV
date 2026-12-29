@@ -89,6 +89,15 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
     val shade = if (dim) Color.Black.copy(alpha = 0.35f) else null
     Box(Modifier.fillMaxSize().then(if (shade != null) Modifier.background(shade) else Modifier)) {
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).width(PANEL_W)) {
+            // a search's recent searches while nothing is typed, in a bar over the title (the Kodi skin's 0.99.140:
+            // the bar over its keys); over it, so the field and the keys never move when it comes and goes
+            if (kb.text.isEmpty() && kb.recent.across && kb.recent.rows.isNotEmpty()) {
+                RecentSearchesBar(
+                    kb.recent, c, PANEL_W,
+                    Modifier.glass(RoundedCornerShape(50), material = MaterialDesign.FROSTED, tint = c.field, veil = shade),
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             // (the search page's keyboard has no title, as the skin's: its suggestions sit over the text)
             if (ask.title.isNotBlank()) {
                 PText(ask.title, 17.sp, FontWeight.Bold, Color.White, Modifier.padding(start = 6.dp), shadow = true)
@@ -124,7 +133,7 @@ fun KeyboardOverlay(kb: KeyboardModel, dim: Boolean = true, lit: Boolean = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(GAP)) {
                         keys.forEachIndexed { i, k ->
                             if (k.inset > 0f) Spacer(Modifier.width(UNIT * k.inset - GAP / 2))
-                            KeyCap(kb, k, lit && r == kb.row && i == kb.col, c, if (r == 0) DIGIT_H else KEY_H, ask.doneLabel)
+                            KeyCap(kb, k, lit && !kb.recent.lit && r == kb.row && i == kb.col, c, if (r == 0) DIGIT_H else KEY_H, ask.doneLabel)
                         }
                     }
                 }

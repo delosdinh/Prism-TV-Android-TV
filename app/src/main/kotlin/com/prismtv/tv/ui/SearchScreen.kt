@@ -95,18 +95,23 @@ fun SearchScreen(model: SearchModel, home: Backdrop?) {
     )
 }
 
-/** Up to four lines in a light glass capsule whose foot sits 15 dp over the text (the skin's), the focused line blue. */
+/**
+ * Up to four lines in a light glass capsule whose foot sits 15 dp over the text (the skin's), the focused line blue.
+ * More (eight recent searches and Clear) scroll through those four lines with the focus ([SearchModel.suggestFirst]).
+ */
 @Composable
 private fun Suggestions(model: SearchModel) {
-    val list = model.suggestions
+    val all = model.suggestions
+    val from = model.suggestFirst.coerceIn(0, (all.size - SearchModel.SUGGEST_LINES).coerceAtLeast(0))
+    val list = all.drop(from).take(SearchModel.SUGGEST_LINES)
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.align(Alignment.BottomStart).padding(start = 35.dp, bottom = 369.dp).width(360.dp)
                 .glass(RoundedCornerShape(19.dp), material = MaterialDesign.FROSTED, tint = Color.White.copy(alpha = 0.78f))
                 .padding(horizontal = 2.5.dp, vertical = 2.5.dp),
         ) {
-            list.forEachIndexed { i, s ->
-                val focused = i == model.suggestAt
+            list.forEachIndexed { n, s ->
+                val focused = from + n == model.suggestAt
                 Row(
                     Modifier.fillMaxWidth().height(33.dp)
                         .then(if (focused) Modifier.padding(1.5.dp).background(AppleBlue.Dark, RoundedCornerShape(15.dp)) else Modifier)

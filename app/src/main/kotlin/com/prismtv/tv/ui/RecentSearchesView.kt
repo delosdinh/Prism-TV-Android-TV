@@ -4,6 +4,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,6 +65,47 @@ internal fun RecentSearchesList(list: RecentList, c: KeyColours, ink: Color, sof
                 words, 15.sp, FontWeight.Medium, if (focused) c.focusInk else if (clear) soft else ink,
                 Modifier.offset(if (clear) CLOCK_X + 2.dp else WORDS_X).width(ROW_W - WORDS_X - CLOCK_X), maxLines = 1,
             )
+        }
+    }
+}
+
+// Over the bottom (QWERTY) keyboard: a bar as wide as the keys, four searches in view (the Kodi skin's word bar, 415 px
+// each), a clock 15 dp square 14 in, the words after it; Clear Recent Searches its words alone, soft, in the middle.
+private val BAR_H = 40.dp
+private val BAR_PAD = 4.dp
+
+/** The recent searches' bar ([RecentList.across]), [w] wide, in the field's glass. */
+@Composable
+internal fun RecentSearchesBar(list: RecentList, c: KeyColours, w: Dp, glassBox: Modifier) {
+    val rows = list.rows
+    if (rows.isEmpty()) return
+    val cell = (w - BAR_PAD * 2) / RecentList.IN_BAR
+    Row(glassBox.width(w).height(BAR_H).padding(horizontal = BAR_PAD), verticalAlignment = Alignment.CenterVertically) {
+        rows.drop(list.first).take(RecentList.IN_BAR).forEachIndexed { n, words ->
+            val i = list.first + n
+            val focused = list.lit && list.at == i
+            val clear = i == rows.size - 1
+            val grow by animateFloatAsState(if (focused) 1.04f else 1f, tween(200), label = "recentCell")
+            Box(
+                Modifier.size(cell, BAR_H).graphicsLayer {
+                    scaleX = grow
+                    scaleY = grow
+                },
+                contentAlignment = if (clear) Alignment.Center else Alignment.CenterStart,
+            ) {
+                if (focused) Box(Modifier.size(cell - 4.dp, BAR_H - 8.dp).align(Alignment.Center).background(c.focus, RoundedCornerShape(50)))
+                if (!clear) PIcon(Icons.Rounded.Schedule, if (focused) c.focusInk else c.fieldInk.copy(alpha = 0.6f), 15.dp, Modifier.offset(14.dp))
+                PText(
+                    words, 15.sp, FontWeight.Medium,
+                    if (focused) c.focusInk else c.fieldInk.copy(alpha = if (clear) 0.6f else 1f),
+                    if (clear) Modifier.padding(horizontal = 12.dp) else Modifier.offset(37.dp).width(cell - 37.dp - 12.dp),
+                    maxLines = 1,
+                )
+            }
+            // a thin line between two searches, as the skin's bar
+            if (n < RecentList.IN_BAR - 1 && i < rows.size - 1) {
+                Box(Modifier.size(1.dp, 15.dp).background(c.fieldInk.copy(alpha = 0.18f)))
+            }
         }
     }
 }

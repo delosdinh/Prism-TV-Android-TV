@@ -640,6 +640,24 @@ again --es prism.keys right,up,ok
 again --es prism.type "'the weeknd blin'"
 sleep 1
 shot "music-search-typed-light"
+# Search Music on the bottom (QWERTY) keyboard: a search kept, then Search Music again with nothing typed: the recent
+# searches in a bar over the title (Kodi 0.99.140's bar over its keys), then the bar in focus (the emulator has
+# Android's keyboard: Up that reaches the app goes to the bar)
+fresh --es prism.set.appearance dark --es prism.set.kb_layout qwerty --es prism.action music
+sleep 2.5
+again --es prism.keys right,up,ok
+sleep 1
+again --es prism.type "'daft punk'"
+again --es prism.done on
+sleep 2
+again --es prism.action music
+sleep 1.5
+again --es prism.keys right,up,ok
+sleep 1.5
+shot "music-search-recent-bar"
+again --es prism.keys up,up,up,up,up
+sleep 1
+shot "music-search-recent-bar-focus"
 # Compact keyboard outside Search (kb_card, the Kodi skin's PTKbCard): a name asked over Home on the launcher's small
 # ABC card at the bottom centre, then typed
 fresh --es prism.set.appearance dark --es prism.set.kb_card true --es prism.action ask

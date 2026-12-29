@@ -6,6 +6,7 @@ import com.prismtv.core.keyboard.RecentSearches
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.keyboard.PreviewCard
+import com.prismtv.tv.keyboard.RecentList
 import com.prismtv.tv.keyboard.TextAsk
 import com.prismtv.tv.search.SearchModel
 import kotlinx.coroutines.runBlocking
@@ -60,7 +61,7 @@ class RecentSearchesAppTest {
         runBlocking { m.search("or") }
         assertEquals(listOf("or", "or"), pages)
         assertEquals(listOf("or", "Northern Lights"), store.get(RecentSearches.SEARCH))
-        // a hold's Remove from Recent Searches takes one out; Left goes back to the keys
+        // a hold's Remove from Recents takes one out; Left goes back to the keys
         m.open()
         while (kb.col < kb.rows[kb.row].size - 1) m.onKey(Nav.RIGHT)
         m.onKey(Nav.RIGHT)
@@ -114,6 +115,84 @@ class RecentSearchesAppTest {
     }
 
     @Test
+    fun theBottomCapsuleHoldsEightAndClearFourLinesAtATime() {
+        for (i in 1..10) store.add(RecentSearches.SEARCH, "search $i")
+        val m = searchPage(side = false)
+        m.open()
+        assertEquals((10 downTo 3).map { "search $it" } + RecentSearches.CLEAR, m.suggestions.map { it.label })
+        assertEquals(0, m.suggestFirst)
+        // Up from the keys: the lowest line in view, the newest still at the top
+        while (m.keys.row > 0) m.onKey(Nav.UP)
+        m.onKey(Nav.UP)
+        assertEquals(SearchModel.SUGGEST_LINES - 1, m.suggestAt)
+        assertEquals(0, m.suggestFirst)
+        // Down scrolls the capsule down to Clear Recent Searches, then the keys
+        repeat(5) { m.onKey(Nav.DOWN) }
+        assertTrue(m.onRecentClear)
+        assertEquals(8 - SearchModel.SUGGEST_LINES + 1, m.suggestFirst)
+        m.onKey(Nav.DOWN)
+        assertEquals(-1, m.suggestAt)
+        // Up again starts from the top of the list
+        m.onKey(Nav.UP)
+        assertEquals(0, m.suggestFirst)
+        repeat(3) { m.onKey(Nav.UP) }
+        assertEquals("search 10", m.recentHeld())
+    }
+
+    @Test
+    fun theBottomKeyboardShowsThemInABarOverTheKeys() {
+        for (i in 1..10) store.add(RecentSearches.MUSIC, "song $i")
+        val got = mutableListOf<String>()
+        val k = KeyboardModel(FocusMotion(), recentSearches = { store }).apply { sideWanted = { false } }
+        k.open(TextAsk("Search Music", doneLabel = "Search", recent = RecentSearches.MUSIC) { got += it })
+        assertTrue(k.recent.across)
+        assertEquals((10 downTo 3).map { "song $it" } + RecentSearches.CLEAR, k.recent.rows)
+        // Up from the digits: the bar, its newest first; Right along it scrolls the view; Down back to the keys
+        while (k.row > 0) k.onKey(Nav.UP)
+        k.onKey(Nav.UP)
+        assertTrue(k.recent.lit)
+        assertEquals("song 10", k.recent.held)
+        repeat(8) { k.onKey(Nav.RIGHT) }
+        assertEquals(8, k.recent.at)
+        assertEquals(9 - RecentList.IN_BAR, k.recent.first)
+        k.onKey(Nav.DOWN)
+        assertFalse(k.recent.lit)
+        // OK on one runs it with the keyboard closed
+        k.onKey(Nav.UP)
+        k.onKey(Nav.RIGHT)
+        k.onKey(Nav.OK)
+        assertFalse(k.isOpen)
+        assertEquals(listOf("song 9"), got)
+        assertEquals("song 9", store.get(RecentSearches.MUSIC).first())
+        // typed text: no bar to go to
+        k.open(TextAsk("Search Music", doneLabel = "Search", recent = RecentSearches.MUSIC) { got += it })
+        k.type("a")
+        while (k.row > 0) k.onKey(Nav.UP)
+        k.onKey(Nav.UP)
+        assertFalse(k.recent.lit)
+        // Clear Recent Searches at the bar's end forgets them
+        k.open(TextAsk("Search Music", doneLabel = "Search", recent = RecentSearches.MUSIC) { got += it })
+        while (k.row > 0) k.onKey(Nav.UP)
+        k.onKey(Nav.UP)
+        repeat(8) { k.onKey(Nav.RIGHT) }
+        k.onKey(Nav.OK)
+        assertTrue(k.recent.rows.isEmpty())
+        assertFalse(k.recent.lit)
+        assertEquals(emptyList<String>(), store.get(RecentSearches.MUSIC))
+        // with Android's keyboard: Up that reaches the app goes to the bar, Down gives the keys back
+        store.add(RecentSearches.MUSIC, "abba")
+        k.system = true
+        k.open(TextAsk("Search Music", doneLabel = "Search", recent = RecentSearches.MUSIC) { got += it })
+        k.onKey(Nav.UP)
+        assertTrue(k.recent.lit)
+        k.onKey(Nav.DOWN)
+        assertFalse(k.recent.lit)
+        k.onKey(Nav.UP)
+        k.onKey(Nav.OK)
+        assertEquals("abba", got.last())
+    }
+
+    @Test
     fun everyOtherSearchOnTheSideKeyboardHasItsOwnList() {
         val got = mutableListOf<String>()
         val picked = mutableListOf<String>()
@@ -142,19 +221,19 @@ class RecentSearchesAppTest {
         k.onKey(Nav.OK)
         assertFalse(k.isOpen)
         assertEquals(listOf("daft", "daft"), got)
-        // a result picked from the preview counts as searched for
+        // a result picked from the preview keeps the text it was found for (Kodi's kbpreview: shown_for)
         music()
         k.side.typeKeys("da")
         runBlocking { k.lookAhead("da") }
         repeat(6) { if (!k.inPreview) k.onKey(Nav.RIGHT) }
         k.onKey(Nav.OK)
         assertEquals(listOf("Daft Punk"), picked)
-        assertEquals(listOf("Daft Punk", "daft"), store.get(RecentSearches.MUSIC))
+        assertEquals(listOf("da", "daft"), store.get(RecentSearches.MUSIC))
         // an ask that is no search keeps nothing
         k.open(TextAsk("Row name") {})
         k.side.typeKeys("My row")
         k.submit()
-        assertEquals(listOf("Daft Punk", "daft"), store.get(RecentSearches.MUSIC))
+        assertEquals(listOf("da", "daft"), store.get(RecentSearches.MUSIC))
         // Settings' Recent searches off: none shown
         kept[RecentSearches.SETTING] = "false"
         music()

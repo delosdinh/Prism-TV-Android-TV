@@ -1198,7 +1198,8 @@ class AppGraph(
      */
     val typing: KeyboardModel?
         get() = when {
-            keyboard.isOpen -> keyboard.takeIf { !it.isSide }
+            // (not while its recent searches' bar has the focus: Android's keyboard steps aside so the arrows reach it)
+            keyboard.isOpen -> keyboard.takeIf { !it.isSide && !it.recent.lit }
             screen == Screen.SEARCH && !search.sideMode && search.keys.isOpen && !search.inResults && search.suggestAt < 0 -> search.keys
             else -> null
         }
@@ -2179,7 +2180,7 @@ class AppGraph(
             music.nowPlaying.hold()
             return true
         }
-        // a recent search: Remove from Recent Searches, Clear Recent Searches (the Kodi skin's 0.99.140)
+        // a recent search: Remove from Recents, Clear Recent Searches (the Kodi skin's 0.99.140)
         if (screen == Screen.SEARCH && searchRecentHeld()) {
             val q = search.recentHeld()
             val rows = buildList {
