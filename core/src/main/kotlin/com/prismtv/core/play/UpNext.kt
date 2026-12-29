@@ -2,7 +2,8 @@ package com.prismtv.core.play
 
 /**
  * When the next-episode card comes up (the add-on's service_main.upnext_due; Settings › Playback › Next episode).
- * [whenSetting]: "credits" = when the credits start, if known, else once [percent] of the episode is watched;
+ * [whenSetting]: "credits" = when the credits start, if known (TheIntroDB's time, else [CreditsGuess]'s), else once
+ * [percent] of the episode is watched;
  * "percent" = once that share is watched; "seconds" = a set time before the end (the countdown plus ten seconds, or
  * 4 % of the episode if that is longer). Times in seconds.
  */

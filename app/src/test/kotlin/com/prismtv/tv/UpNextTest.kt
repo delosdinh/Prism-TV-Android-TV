@@ -53,6 +53,10 @@ class UpNextTest {
         override fun stop() {
             playing = false
         }
+        var chapterStarts: List<Long> = emptyList()
+        var chapterTitles: List<String> = emptyList()
+        override val chapters: List<Long> get() = chapterStarts
+        override val chapterNames: List<String> get() = chapterTitles
     }
 
     private val worker = object : Worker {
@@ -84,7 +88,11 @@ class UpNextTest {
         segmentsOf = { _, _ -> segments },
         moreLike = { if (it == film) more else emptyList() },
         endPick = { t, playIt -> picked += t to playIt },
+        creditsLine = { lines[it].orEmpty() },
+        creditsLearnt = { show, line -> lines[show] = line },
     )
+    // the shows' learnt credits lengths (CreditsGuess), as the box keeps them
+    private val lines = mutableMapOf<String, String>()
     // none known unless a test says so: Up Next then comes at the percentage
     private var segments: Map<String, List<Segments.Span>> = emptyMap()
     private val introAndCredits = mapOf("intro" to listOf(Segments.Span(60.0, 120.0)), "credits" to listOf(Segments.Span(2600.0, null)))
@@ -274,6 +282,43 @@ class UpNextTest {
         video.positionMs = 2_601_000
         model.tick()
         assertEquals("Next Episode in 20", model.endScreen!!.nextLabel(now))
+    }
+
+    @Test
+    fun withNoCreditsTimeAChapterNamedForThemBringsTheEndScreen() {
+        // (the Kodi add-on's 0.99.143; Trung, 29 Dec 2026: WandaVision 1x03's card came minutes into the credits)
+        video.chapterStarts = listOf(0L, 1_200_000L, 2_550_000L)
+        video.chapterTitles = listOf("Chapter 1", "Chapter 2", "End Credits")
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_540_000
+        model.tick()
+        assertNull(model.endScreen)
+        video.positionMs = 2_551_000
+        model.tick()
+        assertEquals("Next Episode in 20", model.endScreen!!.nextLabel(now))
+    }
+
+    @Test
+    fun anEpisodeWithACreditsTimeTeachesTheShowsCreditsLength() {
+        // 1x04 has TheIntroDB's credits at 2600 s of 2700: the show's credits last 100 s
+        segments = introAndCredits
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        model.tick()
+        assertEquals("1x4=100", lines[show.tmdb.toString()])
+    }
+
+    @Test
+    fun withNoCreditsTimeTheShowsOwnLengthBringsTheEndScreen() {
+        // the box learnt from 1x05 that the show's credits last 100 s; 1x04 has no time: its card comes 100 s before
+        // its end, not at 95 %
+        lines[show.tmdb.toString()] = "1x5=100"
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_590_000
+        model.tick()
+        assertNull(model.endScreen)
+        video.positionMs = 2_601_000
+        model.tick()
+        assertNotNull(model.endScreen)
     }
 
     @Test
