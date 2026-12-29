@@ -31,6 +31,54 @@ class PopMenuTest {
         assertEquals(listOf("10"), ran)
     }
 
+    @Test fun aSubMenuOpensOverItsListAndBackShowsTheListAgain() {
+        // a list asked again after every pick (the Kodi skin's 0.99.139 menus.Staying): what a pick opens stands over it
+        val pop = PopMenuModel(FocusMotion())
+        val moved = mutableListOf<String>()
+        fun list(at: Int = 0) {
+            pop.show(
+                listOf("1.  one", "2.  two").mapIndexed { n, words ->
+                    PopRow(words, "link") {
+                        pop.show(
+                            listOf(PopRow("Move up") { moved += words; list(n) }, PopRow("Remove", red = true) {}),
+                            heading = words, back = { list(n) }, over = true,
+                        )
+                    }
+                },
+                heading = "Links", at = at, wide = true,
+            )
+        }
+        list()
+        assertNull(pop.beneath)
+        pop.onKey(Nav.DOWN)
+        pop.onKey(Nav.OK)
+        // the moves over the list, the list under them as it stood (its second row in focus)
+        assertTrue(pop.isOpen)
+        assertEquals("2.  two", pop.heading)
+        assertEquals("Links", pop.beneath?.heading)
+        assertEquals(1, pop.beneath?.at)
+        // Back: the list again in its place, nothing under it
+        pop.onKey(Nav.BACK)
+        assertTrue(pop.isOpen)
+        assertEquals("Links", pop.heading)
+        assertEquals(1, pop.at)
+        assertNull(pop.beneath)
+        // a pick there: the list again as well
+        pop.onKey(Nav.OK)
+        assertEquals("Links", pop.beneath?.heading)
+        pop.onKey(Nav.OK)
+        assertEquals(listOf("2.  two"), moved)
+        assertEquals("Links", pop.heading)
+        assertNull(pop.beneath)
+        // a menu a row opens without over takes the first one's place (Rate from a card's menu)
+        pop.show(listOf(PopRow("Rate…") { pop.show(listOf(PopRow("10") {}), heading = "Rate") }))
+        pop.onKey(Nav.OK)
+        assertEquals("Rate", pop.heading)
+        assertNull(pop.beneath)
+        pop.close()
+        assertFalse(pop.isOpen)
+    }
+
     @Test fun aShortPlainListInTheMiddleIsAnActionSheet() {
         val pop = PopMenuModel(FocusMotion())
         pop.show(listOf(PopRow("Open") {}, PopRow("Later") {}), heading = "Prism TV", note = "Choose where your watch history comes from.")

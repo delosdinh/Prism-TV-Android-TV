@@ -110,7 +110,10 @@ class FolderModel(
 
     val focused: Title? get() = shown.getOrNull(if (onTabs) 0 else at)
 
-    /** A search's results: its titles open the whole page at once (the add-on's FULL_PAGE), no card stage. */
+    /**
+     * A search's results (the confirmed search's page). Its titles open as a card stage with their neighbours, as a
+     * collection's do (the Kodi skin's 0.99.139: that page is a browse page; FULL_PAGE is the Search page's own cards).
+     */
     var results by mutableStateOf(false)
         private set
 

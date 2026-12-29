@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -29,17 +30,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.prismtv.core.photos.Photo
 import com.prismtv.core.photos.Photos
 import com.prismtv.design.components.PText
@@ -56,7 +60,15 @@ private val GRID_X = 50.dp
 private val GRID_Y = 80.dp
 private val STEP = 107.dp
 private val SQUARE = 103.dp
-private const val ZOOM = 1.08f
+/** The focused photo's size: Home's grow and shrink to 135 % (Kodi 0.99.139 PHOTO_GROW, his "not very noticeable"). */
+private const val ZOOM = 1.35f
+
+/**
+ * Room round the squares (Kodi 0.99.139 PH_EDGE / PH_RIGHT, 56 px): the grid's box reaches this far past them left,
+ * above and right, so a grown photo at an edge is not cut. The row above the first one shown is still cut at the
+ * old line (it slides away under the tabs as the grid scrolls), so none of it shows in that room.
+ */
+private val EDGE = 28.dp
 
 /**
  * The focused photo's shadow: the Music page's cards' (25 dp of lift) at 60 % of their strength (Kodi 0.99.139
@@ -120,21 +132,35 @@ private fun Tab(label: String, index: Int, model: PhotosModel, modifier: Modifie
 private fun Grid(model: PhotosModel) {
     val scroll by animateDpAsState(-STEP * model.firstRow, tween(240, easing = FastOutSlowInEasing), label = "photoRows")
     val lit = model.area == PhotosModel.Area.GRID && !model.viewing
-    Box(Modifier.offset(GRID_X - 8.dp, GRID_Y - 8.dp).size(876.dp, 468.dp).clip(RoundedCornerShape(0.dp))) {
+    Box(Modifier.offset(GRID_X - 8.dp - EDGE, GRID_Y - 8.dp - EDGE).size(876.dp + EDGE * 2, 468.dp + EDGE).clip(RoundedCornerShape(0.dp))) {
         val first = (model.firstRow - 1).coerceAtLeast(0) * PhotosModel.COLUMNS
         val last = minOf(model.items.size, (model.firstRow + PhotosModel.ROWS + 1) * PhotosModel.COLUMNS)
-        for (i in first until last) {
+        for (i in first until last) key(i) {
             val p = model.items[i]
             val col = i % PhotosModel.COLUMNS
             val row = i / PhotosModel.COLUMNS
-            Square(p, lit && i == model.at, Modifier.offset { IntOffset((8.dp + STEP * col + 2.dp).roundToPx(), (8.dp + STEP * row + 2.dp + scroll).roundToPx()) })
+            val top = 8.dp + EDGE + STEP * row + 2.dp
+            val gone = row < model.firstRow
+            Square(
+                p, lit && i == model.at,
+                Modifier
+                    .offset { IntOffset((8.dp + EDGE + STEP * col + 2.dp).roundToPx(), (top + scroll).roundToPx()) }
+                    .then(
+                        // the row above the first one shown: cut where the grid used to end, never in the room above
+                        if (gone) Modifier.drawWithContent {
+                            clipRect(-size.width, (EDGE - top - scroll).toPx(), size.width * 2, size.height * 2) { this@drawWithContent.drawContent() }
+                        } else Modifier,
+                    ),
+            )
         }
     }
 }
 
 /**
  * A photo or an album. Focused it only grows, with a soft shadow round it, as Apple's Photos does (Trung, 28 Dec
- * 2026: "the photos app which should just expand if focus with a slight shadow around it"): no lean, ring or glow.
+ * 2026: "the photos app which should just expand if focus with a slight shadow around it"): no lean, shine or glow;
+ * a white border only with Settings › Appearance › Focus border, as Kodi 0.99.139. A grown one is drawn over its
+ * neighbours, also as it shrinks back.
  */
 @Composable
 private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
@@ -143,7 +169,7 @@ private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
     val lift = ((grow - 1f) / (ZOOM - 1f)).coerceIn(0f, 1f)
     val round = RoundedCornerShape(6.dp)
     Box(
-        modifier.size(SQUARE)
+        modifier.zIndex(if (focused) 2f else lift).size(SQUARE)
             .graphicsLayer {
                 scaleX = grow
                 scaleY = grow
@@ -153,7 +179,8 @@ private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
                 shape = round
                 clip = false
             }
-            .clip(round).background(TILE),
+            .clip(round).background(TILE)
+            .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), round) else Modifier),
     ) {
         SamplePicture(p.thumb, Modifier.fillMaxSize()) {
             val picture = rememberPicture(p.thumb.ifEmpty { null }, 300)

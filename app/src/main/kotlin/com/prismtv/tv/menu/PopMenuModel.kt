@@ -55,10 +55,19 @@ class CardSpot {
     fun place(n: Int): MenuPlace? = if (stamp == 0L || w <= 0f) null else MenuPlace.near(x, y, w, h, n)
 }
 
+/** A menu as it stood when a sub-menu opened over it: drawn under that one, as it was. */
+data class MenuFace(
+    val rows: List<PopRow>, val heading: String, val note: String, val place: MenuPlace?, val at: Int, val wide: Boolean,
+) {
+    val sheet: Boolean get() = PopMenuModel.sheetFits(rows, place, heading, note, wide)
+}
+
 /**
  * Prism TV's own menus (the add-on's menus.choose): the long-press menu of a card, and the short lists it leads to
  * (Rate). Over whatever page opened it, by what opened it (else in the middle); Up and Down move, OK runs the row
- * (the menu closes first, so a row can open another), Back closes.
+ * (the menu closes first, so a row can open another), Back closes. A list asked again after every pick (a list of
+ * links, Live TV's sources) opens what a pick leads to OVER it ([show] with over): the list stays drawn under it,
+ * and Back or a pick there shows the list again in its place (the Kodi skin's 0.99.139 menus.Staying).
  */
 class PopMenuModel(private val motion: FocusMotion) {
     var rows by mutableStateOf<List<PopRow>>(emptyList())
@@ -83,11 +92,26 @@ class PopMenuModel(private val motion: FocusMotion) {
     /** What Back does after closing (a page of a pop-up going back to its first page), or nothing more. */
     private var onBack: (() -> Unit)? = null
 
+    /** The menu this one was opened over (show with over), drawn under it; null: none. */
+    var beneath by mutableStateOf<MenuFace?>(null)
+        private set
+
+    /** The menu whose row is being run (OK closes it first): a menu that row opens over it stands on it. */
+    private var picking: MenuFace? = null
+
+    /** The menu on show, as a sub-menu opened over it keeps it. */
+    val face: MenuFace get() = MenuFace(rows, heading, note, place, at, wide)
+
+    /**
+     * [over]: a sub-menu of the menu on show (or of the one whose row opened it), drawn over it; Back (with [back]
+     * showing that menu again) or a pick shows the menu under it in its place.
+     */
     fun show(
         rows: List<PopRow>, place: MenuPlace? = null, heading: String = "", at: Int = 0, note: String = "", wide: Boolean = false,
-        back: (() -> Unit)? = null,
+        back: (() -> Unit)? = null, over: Boolean = false,
     ) {
         if (rows.isEmpty()) return
+        beneath = if (over) picking ?: face.takeIf { isOpen } else null
         onBack = back
         this.rows = rows
         this.heading = heading
@@ -100,6 +124,7 @@ class PopMenuModel(private val motion: FocusMotion) {
 
     fun close() {
         isOpen = false
+        beneath = null
     }
 
     /** A short pick list in the middle: the design page's action sheet (menus.pick), not a card's menu. */
@@ -131,8 +156,14 @@ class PopMenuModel(private val motion: FocusMotion) {
                 }
             }
             Nav.OK -> rows.getOrNull(at)?.let { r ->
+                val from = face
                 close()
-                r.run()
+                picking = from
+                try {
+                    r.run()
+                } finally {
+                    picking = null
+                }
             }
             Nav.BACK -> {
                 close()

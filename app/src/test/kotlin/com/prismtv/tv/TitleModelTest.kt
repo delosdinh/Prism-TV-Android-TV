@@ -155,6 +155,34 @@ class TitleModelTest {
     }
 
     @Test
+    fun aConfirmedSearchsResultOpensAsTheCardStageAsACollectionsDoes() {
+        // the Kodi skin's 0.99.139: the confirmed search's results page is a browse page, its cards a carousel
+        graph.store["kb_layout"] = "qwerty"     // Keyboard in Search: Android's (the bottom keys here)
+        graph.openSearch()
+        val search = graph.search
+        search.keys.type("or")
+        runBlocking { search.search("or") }
+        while (search.keys.row < 4) keys(Nav.DOWN)
+        while (search.keys.focused.label != "Done") keys(Nav.RIGHT)
+        keys(Nav.OK)
+        assertEquals(Screen.FOLDER, graph.screen)
+        assertTrue(graph.folder.results)
+        runBlocking { graph.folder.fill() }
+        val shown = graph.folder.shown
+        assertTrue(shown.size >= 2)
+        keys(Nav.OK)
+        assertEquals(Screen.TITLE, graph.screen)
+        assertTrue(model.staged && model.canStage)
+        assertEquals(shown[1].title, model.sides.second?.title)
+        keys(Nav.RIGHT)
+        assertEquals(1, graph.folder.at)
+        assertEquals(shown[1].title, model.title?.title)
+        keys(Nav.BACK)
+        assertEquals(Screen.FOLDER, graph.screen)
+        assertEquals(1, graph.folder.at)
+    }
+
+    @Test
     fun aCutSynopsisAboveTheButtonsOpensInFullOverThePage() {
         graph.openTitle(SampleFeed.title(1))
         runBlocking { model.load() }

@@ -905,7 +905,7 @@ class AppGraph(
                             }
                         },
                         heading = "$word  ·  $host",
-                        back = { liveSourcesMenu(n) },
+                        back = { liveSourcesMenu(n) }, over = true,
                     )
                 }
             }
@@ -1093,15 +1093,17 @@ class AppGraph(
             return
         }
         if (page == null) return
-        // a card in Home's rows opens as the card stage, its neighbours beside it (the skin's pt.zoom / pt.stage);
-        // the Spotlight, Search and the other pages open the whole page at once
+        // a card in Home's rows or a browse page's (a collection's, a confirmed search's results: the Kodi skin's
+        // 0.99.139) opens as the card stage, its neighbours beside it (the skin's pt.zoom / pt.stage); the Spotlight,
+        // the Search page's own cards and the other pages open the whole page at once
         stageFrom = when {
             screen == Screen.HOME && home.area == com.prismtv.tv.home.HomeArea.ROWS && home.focused?.key == t.key -> StageFrom.HOME
-            screen == Screen.FOLDER && !folder.results && folder.held()?.key == t.key -> StageFrom.FOLDER
+            screen == Screen.FOLDER && folder.held()?.key == t.key -> StageFrom.FOLDER
             else -> null
         }
         val sides = if (stageFrom != null) stageSides() else null
         leaving()
+        stageBack = if (stageFrom == StageFrom.FOLDER) trail.lastOrNull() else null
         if (sides != null) title.openStaged(page, sides) else title.open(page)
         screen = Screen.TITLE
     }
@@ -1128,10 +1130,26 @@ class AppGraph(
         if (next == null || pageOf(next) == null) return null
         val moved = when (stageFrom) {
             StageFrom.HOME -> home.slideCard(way)
-            StageFrom.FOLDER -> folder.slideCard(way)
+            StageFrom.FOLDER -> folder.slideCard(way)?.also { folderSlid() }
             null -> null
         }
         return moved?.let(::pageOf)?.let { it to stageSides() }
+    }
+
+    /**
+     * The way back to the browse page a card stage came from (the page as it was kept): Left / Right on the card moves
+     * its row along, so Back lands on the title the card shows, as on Home (the Kodi skin's 0.99.139: "Back shrank into
+     * the right poster with the page on that title").
+     */
+    private var stageBack: (() -> Unit)? = null
+
+    private fun folderSlid() {
+        val i = trail.indexOfFirst { it === stageBack }
+        if (i < 0) return
+        val k = folder.keep()
+        val back: () -> Unit = { folder.restore(k); screen = Screen.FOLDER }
+        trail[i] = back
+        stageBack = back
     }
 
     /** The page a card opens: a film's or a show's (an episode's is its show's); null for anything else. */
@@ -3137,6 +3155,18 @@ class AppGraph(
     }
 
     /** Debug builds (CI's pictures): the loading page, as while the add-ons are asked for a made-up film. */
+    /**
+     * Debug builds (CI's pictures): Settings' list of add-on links with two made-up ones (example.org, which answers
+     * nothing), over Settings, so a pick opens its moves over the list.
+     */
+    fun openSampleLinks() {
+        store[AddonLinks.TYPED] = com.prismtv.core.phone.LinkLists.add(
+            "", listOf("https://example.org/one/manifest.json", "https://example.org/two/manifest.json"), AddonLinks.TYPED,
+        )
+        openSettings(null, null)
+        addonLinksList()
+    }
+
     fun openSampleLoading() {
         playerFrom = screen
         player.finding(SampleSources.item)
@@ -3935,7 +3965,7 @@ class AppGraph(
                         }
                     },
                     heading = shown,
-                    back = { again(n) },
+                    back = { again(n) }, over = true,
                 )
             }
         }
