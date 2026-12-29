@@ -321,6 +321,9 @@ private fun MusicGlow(m: MusicItem, focused: Boolean, size: Dp, modifier: Modifi
     GlowUnder(m.art, glowKind(size, high, corner, ZOOM), width, focused, size, high, ZOOM, modifier)
 }
 
+/** Import a Playlist's tile (the Kodi skin's music_window tint FF37BA51). */
+private val ACTION_TINT = Color(0xFF37BA51)
+
 /**
  * A square card (an album, a playlist, a song; an artist's is round; a genre or mood is wide at the top of the
  * square), its name and the artist under it. Focused, it grows, leans and rises as Home's cards do, with their
@@ -357,7 +360,9 @@ internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modif
                 }
                 .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), shape) else Modifier)
                 .clip(shape)
-                .background(Color(0xFF262A35))
+                // a card of the page's own (Import a Playlist): a solid green tile in the card's own shape with a white
+                // symbol (the Kodi skin's 0.99.140; Trung, 29 Dec 2026: "Playlist icon looks weird")
+                .background(if (m.src == MusicModel.ACTION) ACTION_TINT else Color(0xFF262A35))
                 .drawWithContent {
                     drawContent()
                     if (lift > 0.01f && !look.lite) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
@@ -365,14 +370,14 @@ internal fun MusicCard(m: MusicItem, focused: Boolean, size: Dp, modifier: Modif
             contentAlignment = Alignment.Center,
         ) {
             if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
+            else if (m.src == MusicModel.ACTION) PIcon(Icons.Rounded.PlaylistAdd, Color.White, size * 2 / 5)
             else PIcon(
                 when {
-                    m.src == MusicModel.ACTION -> Icons.Rounded.PlaylistAdd
                     m.kind == MusicKind.ARTIST -> Icons.Rounded.Person
                     m.kind == MusicKind.VIDEO -> Icons.Rounded.Movie
                     else -> Icons.Rounded.MusicNote
                 },
-                Color.White.copy(alpha = if (m.src == MusicModel.ACTION) 0.8f else 0.4f), size / 3,
+                Color.White.copy(alpha = 0.4f), size / 3,
             )
         }
         val ride = high * (grow - 1f) / 2f

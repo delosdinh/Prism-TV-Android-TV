@@ -229,7 +229,8 @@ class NowPlayingModel(
                 val n = player.queue.upNext.size
                 when (k) {
                     Nav.UP -> if (listAt == 0) focus = Focus.SHUFFLE else moveList(listAt - 1)
-                    Nav.DOWN -> if (listAt + 1 < n) moveList(listAt + 1) else focus = Focus.QUEUE
+                    // Stop below the list's last song, as below the controls and the lyrics (the Kodi skin's 0.99.140)
+                    Nav.DOWN -> if (listAt + 1 < n) moveList(listAt + 1) else focus = Focus.STOP
                     Nav.OK -> if (listAt < n) { player.jump(listAt); listAt = 0; listFirst = 0 }
                     Nav.MENU -> hold()
                     else -> Unit
@@ -237,7 +238,7 @@ class NowPlayingModel(
             }
             Focus.SCROLL -> when (k) {
                 Nav.UP -> if (scroll > 0) scroll-- else focus = Focus.MORE
-                Nav.DOWN -> if (scroll < plainWords.lines().size - PLAIN_LINES) scroll++ else focus = Focus.LYRICS
+                Nav.DOWN -> if (scroll < plainWords.lines().size - PLAIN_LINES) scroll++ else focus = Focus.STOP
                 else -> Unit
             }
             else -> Unit

@@ -935,7 +935,7 @@ function drawNowPage() {
       ${music ? `<button data-np="next" aria-label="Next">${ic(I.next)}</button>`
         : `<button data-np="forward" aria-label="Forward 10 seconds" ${seek ? '' : 'disabled'}>${ten(I.fwd)}</button>`}</div>
     <div class="more">${!music && n.next ? `<button class="pill glass" data-np="next">${ic(I.next)}Next: ${esc(n.next)}</button>` : ''}
-      ${music ? `<button class="round" data-np="love" aria-label="Love">${ic(MI.heart)}</button>` : ''}
+      ${music ? `<button class="round" data-np="love" aria-label="Like">${ic(MI.heart)}</button>` : ''}
       <button class="pill glass" data-np="stop">${ic(I.stop)}Stop</button>
       ${music ? (n.phone ? `<button class="pill glass" data-np="totv">${ic(I.tv)}Play on the TV</button>`
         : `<button class="pill glass" data-np="tophone">${ic(I.phone)}Play on This Phone</button>`) : ''}
@@ -964,7 +964,7 @@ $('#npage').onclick = e => {
 // ================================================================================================================
 // Music on the phone (stage 2; Trung, 21 Dec 2026: "All three stages"): the TV's Music page. Listen Now's rows,
 // your playlists, albums and artists, search, an album's or a playlist's songs, an artist's page; a song tapped
-// plays on the TV. Now Playing shows Up Next: swipe a song right to love it, left to take it out, tap to play it now.
+// plays on the TV. Now Playing shows Up Next: swipe a song right to like it, left to take it out, tap to play it now.
 // A playlist comes in from a Spotify, YouTube or Deezer link, or a file on this phone.
 const MUSIC_TABS = [['listen', 'Listen Now'], ['playlists', 'Playlists'], ['albums', 'Albums'], ['artists', 'Artists']];
 const MI = {
@@ -1022,7 +1022,7 @@ async function renderMusic() {
   const imp = tab === 'playlists' ? `<button class="mtile action" data-import="1"><div class="img">${ic(MI.add)}</div>
     <div class="t">Import a Playlist</div><div class="s">Spotify, YouTube, Deezer, files</div></button>` : '';
   body.innerHTML = s.items.length || imp ? `<div class="mgrid">${mtiles('sh', s.items, imp)}</div>`
-    : `<p class="empty">No ${tab} yet. Add some on the TV, or love a song here.</p>`;
+    : `<p class="empty">No ${tab} yet. Add some on the TV, or like a song here.</p>`;
 }
 async function musicSearch(q) {
   state.mq = q.trim();
@@ -1076,7 +1076,7 @@ async function drawMusicList(p) {
     <div class="acts"><button class="pill white" data-mp="play">${ic(I.play)}Play</button>
       <button class="pill glass" data-mp="shuffle">${ic(MI.shuffle)}Shuffle</button>
       <button class="round" data-mp="phone" aria-label="Play on this phone">${ic(I.phone)}</button>
-      ${m.kind === 'album' ? `<button class="round ${m.liked ? 'loved' : ''}" data-mp="love" aria-label="Love">${ic(MI.heart)}</button>` : ''}</div></div>
+      ${m.kind === 'album' ? `<button class="round ${m.liked ? 'loved' : ''}" data-mp="love" aria-label="Add to Library">${ic(MI.heart)}</button>` : ''}</div></div>
     ${d.songs.length ? msongs(key, d.songs, m.kind === 'album') : '<p class="empty">No songs here.</p>'}<div style="height:24px"></div>`;
   p.el.onclick = e => {
     const b = e.target.closest('[data-mp]');
@@ -1097,7 +1097,7 @@ async function drawArtist(p) {
     <h2>${esc(m.title)}</h2>
     <div class="acts"><button class="pill white" data-mp="play">${ic(I.play)}Play</button>
       <button class="round" data-mp="phone" aria-label="Play on this phone">${ic(I.phone)}</button>
-      <button class="round ${m.liked ? 'loved' : ''}" data-mp="love" aria-label="Follow">${ic(MI.heart)}</button></div></div>
+      <button class="round ${m.liked ? 'loved' : ''}" data-mp="love" aria-label="Add to Library">${ic(MI.heart)}</button></div></div>
     ${d.songs.length ? `<h3 class="sec">Top Songs</h3>${msongs(key + 's', d.songs)}` : ''}
     ${d.albums.length ? `<h3 class="sec">Albums</h3><div class="strip">${mtiles(key + 'a', d.albums)}</div>` : ''}
     ${d.songs.length || d.albums.length ? '' : '<p class="empty">Nothing found for this artist.</p>'}<div style="height:24px"></div>`;
@@ -1123,16 +1123,19 @@ function loveItem(m, btn) {
   api('music/like', {item: m}).then(r => {
     if (!r.ok) return;
     m.liked = r.liked; if (btn) btn.classList.toggle('loved', r.liked);
-    toast(r.liked ? (m.kind === 'artist' ? 'Following' : m.kind === 'album' ? 'Added to your Library' : 'Loved') : 'Removed from your Library');
+    // (0.99.140, his "make it consistent": the TV's words) a song is liked (Liked Songs); an album, an artist or a
+    // playlist is added to the Library
+    const song = !m.kind || m.kind === 'track';
+    toast(r.liked ? (song ? 'Added to Liked Songs' : 'Added to your Library') : (song ? 'Removed from Liked Songs' : 'Removed from your Library'));
   }).catch(err => toast(err.message));
 }
-// a song's menu: as the TV's (Play Next, Add to Up Next, Love, Go to the artist or the album), with Play on This Phone
+// a song's menu: as the TV's (Play Next, Add to Up Next, Like, Go to the artist or the album), with Play on This Phone
 // and Open in Another App (Infuse plays Dolby Atmos). [list], [at]: the songs it was in (the phone plays on from it)
 function songSheet(t, list, at) {
   list = list && list.length ? list : [t]; at = at >= 0 ? at : 0;
   const rows = [['tv', 'Play on the TV'], ['phone', PH.on ? 'Play on This Phone Now' : 'Play on This Phone'],
     ['next', 'Play Next' + (PH.on ? ' on This Phone' : '')], ['end', 'Add to Up Next' + (PH.on ? ' on This Phone' : '')],
-    ['love', t.liked ? 'Remove from Loved' : 'Love'], ['app', 'Open in Another App', 'Infuse plays Dolby Atmos']];
+    ['love', t.liked ? 'Remove from Liked Songs' : 'Like'], ['app', 'Open in Another App', 'Infuse plays Dolby Atmos']];
   if (t.artist) rows.push(['artist', 'Go to ' + t.artist.split(',')[0].trim()]);
   if (t.album_id) rows.push(['album', 'Go to the Album']);
   openSheet(t.title, `<div class="list">${rows.map(([k, w, sub]) => `<button class="item" data-ss="${k}" style="width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left">
@@ -1155,7 +1158,7 @@ function songSheet(t, list, at) {
 function musicItemSheet(m) {
   const rows = m.kind === 'genre' || m.kind === 'mood' ? [['open', 'Open']]
     : [['tv', 'Play on the TV'], ['tvs', 'Shuffle on the TV'], ['phone', 'Play on This Phone'], ['phones', 'Shuffle on This Phone'],
-       ['love', m.liked ? (m.kind === 'artist' ? 'Stop Following' : 'Remove from Library') : (m.kind === 'artist' ? 'Follow' : 'Add to Library')], ['open', 'Open']];
+       ['love', m.liked ? 'Remove from Library' : 'Add to Library'], ['open', 'Open']];
   openSheet(m.title, `<div class="list">${rows.map(([k, w]) => `<button class="item" data-ms="${k}" style="width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left">
     <span class="grow name">${esc(w)}</span></button>`).join('')}</div>`);
   $('#sheetBody').onclick = async e => {
@@ -1340,7 +1343,7 @@ async function startImport(body) {
   };
   setTimeout(watch, 1500);
 }
-// -- Now Playing's Up Next (music): swipe right to love, left to take out, tap to play now -----------------------
+// -- Now Playing's Up Next (music): swipe right to like, left to take out, tap to play now -----------------------
 let upTimer = 0, upSig = '';
 async function loadUp() {
   clearTimeout(upTimer);
@@ -1363,9 +1366,9 @@ function drawUp(q, force) {
   if (sig === upSig && box.childElementCount) return;
   upSig = sig;
   M.up = q.up;
-  box.innerHTML = q.up.length ? `<h3>Up Next</h3><p class="uphint">Swipe right to love a song, left to take it out. Tap to play it now.</p>
+  box.innerHTML = q.up.length ? `<h3>Up Next</h3><p class="uphint">Swipe right to like a song, left to take it out. Tap to play it now.</p>
     <div class="uplist">${q.up.map((t, n) => `<div class="uprow" data-un="${n}">
-      <div class="act love"><span class="in"><span class="ico">${t.liked ? UNLOVE : ic(MI.heart)}</span><small>${t.liked ? 'Unlove' : 'Love'}</small></span></div>
+      <div class="act love"><span class="in"><span class="ico">${t.liked ? UNLOVE : ic(MI.heart)}</span><small>${t.liked ? 'Unlike' : 'Like'}</small></span></div>
       <div class="act drop"><span class="in"><span class="ico">${ic(MI.bin)}</span><small>Remove</small></span></div>
       <div class="song">
       <span class="art" style="background-image:url('${esc(t.art)}')"></span>
@@ -1392,7 +1395,7 @@ async function upDo(what, n, hold) {
     upSig = ''; drawUp(q, true);
   } catch (err) { toast(err.message); upSig = ''; M.upHold = 0; loadUp(); return; }
   if (what === 'jump') setTimeout(nowPoll, 600);
-  if (what === 'like') toast(t.liked ? 'Removed from Loved' : 'Loved');
+  if (what === 'like') toast(t.liked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
 }
 function wireSwipe(row) {
   const song = row.querySelector('.song'), love = row.querySelector('.act.love'), drop = row.querySelector('.act.drop'), n = +row.dataset.un;

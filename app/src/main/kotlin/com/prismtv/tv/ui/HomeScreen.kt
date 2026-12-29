@@ -160,6 +160,10 @@ private val MORE_ROWS_TOP = 193.dp
 /** Rows only: the focused row's top, under the hub bar; the picture asked for (it is blurred: a small one does). */
 private val ROWS_ONLY_TOP = 92.dp
 private const val ROWS_ONLY_PICTURE = 300
+
+/** How long the focus rests before the next pictures are loaded ahead. */
+private const val AHEAD_WAIT_MS = 400L
+
 private val MORE_LIT_GAP = 36.dp
 private val MORE_ROW_GAP = 14.dp
 
@@ -271,6 +275,14 @@ fun HomeScreen(
     var picture by remember { mutableStateOf<ImageBitmap?>(null) }
     if (wanted != null) picture = wanted else if (model.backdrop == null || (rowsOnly && model.rowsDark)) picture = null
     val blurred = remember(picture, rowsOnly) { if (rowsOnly) picture?.let { blurredSmall(it) } else null }
+    // the next pictures, loaded once the focus rests (the cards either side in the rows; above them the card Down lands
+    // on), so the picture and the bar's glass over it change at once (the Kodi skin's 0.99.140); not on a lite box
+    val ahead = if (active && !look.lite && !(rowsOnly && model.rowsDark)) model.backdropsAhead else emptyList()
+    LaunchedEffect(ahead) {
+        if (ahead.isEmpty()) return@LaunchedEffect
+        delay(AHEAD_WAIT_MS)
+        ahead.forEach { runCatching { env.pictures.load(it, if (rowsOnly) ROWS_ONLY_PICTURE else 1920) } }
+    }
     // the trailer (the skin's PTTrailerLive / PTTrailerIdle): the picture fades into it once it plays, and the page
     // fades away (1.2 s) when it goes full screen
     val pictureShown by animateFloatAsState(if (trailer?.live == true || filmBehind) 0f else 1f, tween(if (filmBehind) 1 else 600), label = "trailerLive")

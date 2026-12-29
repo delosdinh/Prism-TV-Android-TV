@@ -112,7 +112,7 @@ class MusicPages(
         return opened
     }
 
-    val page = MusicModel(
+    val page: MusicModel = MusicModel(
         homeRows = { fresh ->
             val (rows, empty, refused) = io {
                 val h = hub
@@ -152,6 +152,7 @@ class MusicPages(
             io { hub.videoRows(artist, fresh) }
         },
         playVideos = playVideos,
+        sideSongMenu = { i -> player.queue.upNext.getOrNull(i)?.let { upNextMenu(i, it) { to -> page.sideSongsChanged(to) } } },
     )
 
     val album = AlbumModel(
@@ -172,7 +173,7 @@ class MusicPages(
             player.autoplayChanged(it)
         },
         more = ::nowPlayingMenu,
-        queueMenu = ::upNextMenu,
+        queueMenu = { i, t -> upNextMenu(i, t) },
         close = ::back,
         background = background,
         saver = { saver() },
@@ -297,9 +298,24 @@ class MusicPages(
 
     // -- menus -----------------------------------------------------------------------------------------------------
 
-    private fun libraryRow(m: MusicItem) =
-        if (library.has(m)) PopRow.of("Remove from Library") { say(if (library.toggle(m)) "Added to your Library" else "Removed from your Library") }
-        else PopRow.of("Add to Library") { say(if (library.toggle(m)) "Added to your Library" else "Removed from your Library") }
+    /**
+     * A song: Like / Remove from Liked Songs; an album, an artist or a playlist: Add to Library / Remove from Library
+     * (the Kodi skin's 0.99.140; his "Like", the same words on the TV and the phone).
+     */
+    private fun libraryRow(m: MusicItem): PopRow {
+        val song = m.isTrack
+        val words = when {
+            library.has(m) -> if (song) "Remove from Liked Songs" else "Remove from Library"
+            else -> if (song) "Like" else "Add to Library"
+        }
+        return PopRow.of(words) {
+            val on = library.toggle(m)
+            say(
+                if (song) (if (on) "Added to Liked Songs" else "Removed from Liked Songs")
+                else if (on) "Added to your Library" else "Removed from your Library",
+            )
+        }
+    }
 
     private fun canPlayFrom(t: MusicItem) = t.src in setOf("eclipse", "catalog") ||
         (MusicHub.eclipseLinks(setting(MusicHub.ECLIPSE_LINKS)).isNotEmpty() && t.isrc.isNotEmpty())
@@ -393,19 +409,20 @@ class MusicPages(
 
     /**
      * A song of Now Playing's Up Next (hold OK or Menu; Trung, 21 Dec 2026): play it now, move it up or down, take it
-     * out, like it (the Library's Liked Songs), add it to a playlist, go to its artist.
+     * out, like it (the Library's Liked Songs), add it to a playlist, go to its artist. The side bar's two songs of Up
+     * Next have the same menu (the Kodi skin's 0.99.140); [moved] says where the focus goes after.
      */
-    private fun upNextMenu(i: Int, t: MusicItem) {
+    private fun upNextMenu(i: Int, t: MusicItem, moved: (Int) -> Unit = nowPlaying::moved) {
         val last = player.queue.upNext.size - 1
         val rows = arrayListOf(PopRow.of("Play Now") {
             player.jump(i)
-            nowPlaying.moved(0)
+            moved(0)
         })
-        if (i > 0) rows += PopRow.of("Move Up") { nowPlaying.moved(player.move(i, -1)) }
-        if (i < last) rows += PopRow.of("Move Down") { nowPlaying.moved(player.move(i, 1)) }
+        if (i > 0) rows += PopRow.of("Move Up") { moved(player.move(i, -1)) }
+        if (i < last) rows += PopRow.of("Move Down") { moved(player.move(i, 1)) }
         rows += PopRow.of("Remove from Up Next") {
             player.remove(i)
-            nowPlaying.moved(minOf(i, player.queue.upNext.size - 1))
+            moved(minOf(i, player.queue.upNext.size - 1))
         }
         if (t.src.isNotEmpty()) {
             rows += libraryRow(t)

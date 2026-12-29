@@ -472,7 +472,16 @@ class AppGraph(
         },
         predictor = { wordPredictor },
         dictate = { on -> platform.dictate(on) { h -> background { search.side.heard(h) } } },
+        recentSearches = { recentSearches },
     )
+
+    /**
+     * Recent searches, each search its own list (the Kodi skin's 0.99.140; Trung, 29 Dec 2026: "Search history
+     * somewhere for everywhere search is"), in the profile's settings.
+     */
+    val recentSearches: com.prismtv.core.keyboard.RecentSearches by lazy {
+        com.prismtv.core.keyboard.RecentSearches(com.prismtv.core.accounts.Keep({ store[it] }, { id, v -> store[id] = v }))
+    }
 
     /** The side keyboard's word lists (the launcher's), read once when Search first opens. */
     @Volatile private var wordPredictor: com.prismtv.core.keyboard.WordPredictor? = null
@@ -1169,6 +1178,7 @@ class AppGraph(
         motion,
         predictor = { wordPredictor },
         dictate = { on -> platform.dictate(on) { h -> background { keyboard.side.heard(h) } } },
+        recentSearches = { recentSearches },
     )
 
     /**
@@ -1188,7 +1198,8 @@ class AppGraph(
      */
     val typing: KeyboardModel?
         get() = when {
-            keyboard.isOpen -> keyboard.takeIf { !it.isSide }
+            // (not while its recent searches' bar has the focus: Android's keyboard steps aside so the arrows reach it)
+            keyboard.isOpen -> keyboard.takeIf { !it.isSide && !it.recent.lit }
             screen == Screen.SEARCH && !search.sideMode && search.keys.isOpen && !search.inResults && search.suggestAt < 0 -> search.keys
             else -> null
         }
@@ -2141,7 +2152,10 @@ class AppGraph(
     /** A long press of OK can open a menu here (MainActivity then waits to see whether OK is held). */
     fun canHold(): Boolean = !startingUp && offer == null && !pop.isOpen && (keyboard.isSide ||
         !keyboard.isOpen && (screen == Screen.EDIT_HOME || heldCard() != null || (screen == Screen.MUSIC && music.page.canHold) || (screen == Screen.LIVE && live.canHold) || (screen == Screen.ALBUM && music.album.canHold) || (screen == Screen.NOW_PLAYING && music.nowPlaying.canHold) ||
-            (screen == Screen.SEARCH && search.sideMode && !search.inResults)))
+            (screen == Screen.SEARCH && search.sideMode && !search.inResults) || (screen == Screen.SEARCH && searchRecentHeld())))
+
+    /** A recent search (or their Clear row) has the focus on Search's own page: a hold opens its menu. */
+    private fun searchRecentHeld(): Boolean = search.recentHeld() != null || search.onRecentClear
 
     /**
      * OK held (550 ms, the launcher's long press): the card's menu, as the add-on's (kodi_items.py on Home's and the
@@ -2166,6 +2180,16 @@ class AppGraph(
             music.nowPlaying.hold()
             return true
         }
+        // a recent search: Remove from Recents, Clear Recent Searches (the Kodi skin's 0.99.140)
+        if (screen == Screen.SEARCH && searchRecentHeld()) {
+            val q = search.recentHeld()
+            val rows = buildList {
+                if (q != null) add(PopRow.of(com.prismtv.core.keyboard.RecentSearches.REMOVE) { search.forget(q) })
+                add(PopRow.of(com.prismtv.core.keyboard.RecentSearches.CLEAR) { search.forget(null) })
+            }
+            pop.show(rows, heading = q ?: com.prismtv.core.keyboard.RecentSearches.HEADING)
+            return true
+        }
         if (screen == Screen.SEARCH && search.hold()) return true
         if (screen == Screen.LIVE && live.canHold) {
             live.onKey(Nav.MENU)
@@ -2180,7 +2204,7 @@ class AppGraph(
             CardMenus.home(t, state)
         }
         if (rows.isEmpty()) return false
-        pop.show(rows.map { r -> PopRow(r.words, r.symbol, r.red) { runCardRow(t, r, page) } }, cardSpot.place(rows.size))
+        pop.show(rows.map { r -> PopRow(r.words, r.symbol, r.red, green = r.green) { runCardRow(t, r, page) } }, cardSpot.place(rows.size))
         return true
     }
 
@@ -4141,6 +4165,10 @@ class AppGraph(
         }
         "music_clear_history" -> {
             music.askClearHistory()
+            true
+        }
+        AndroidCatalogue.RECENT_SEARCHES_CLEAR -> {
+            show(if (recentSearches.clear()) "Recent searches cleared" else "No recent searches")
             true
         }
         "stats" -> {

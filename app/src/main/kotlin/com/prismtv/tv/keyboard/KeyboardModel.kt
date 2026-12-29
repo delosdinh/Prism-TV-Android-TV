@@ -46,6 +46,11 @@ data class TextAsk(
     val preview: (suspend (String) -> List<PreviewCard>)? = null,
     /** OK on one of [preview]'s cards (the keyboard has closed). */
     val pick: (PreviewCard, String) -> Unit = { _, _ -> },
+    /**
+     * The search whose recent searches show while nothing is typed and keep what it searches for
+     * ([com.prismtv.core.keyboard.RecentSearches.KINDS]); empty: none (every ask but a search).
+     */
+    val recent: String = "",
     val done: (String) -> Unit,
 ) {
     /** What kind of text it wants, for the keyboard's help ([Words]). */
@@ -85,7 +90,12 @@ class KeyboardModel(
     predictor: () -> WordPredictor? = { null },
     /** Voice typing on or off for the side keyboard; what is heard comes back through [side]'s heard. */
     private val dictate: (Boolean) -> Unit = {},
+    /** The profile's recent searches ([TextAsk.recent]). */
+    recentSearches: () -> com.prismtv.core.keyboard.RecentSearches? = { null },
 ) {
+    /** The ask's recent searches down the side keyboard's right half while nothing is typed (the Kodi skin's 0.99.140). */
+    val recent = RecentList(recentSearches, motion)
+
     /** Android's keyboard types (shown by MainActivity's text box); Prism TV's own keys are not drawn. */
     var system by mutableStateOf(false)
 
@@ -160,6 +170,8 @@ class KeyboardModel(
     }
 
     private fun toPreview(): Boolean {
+        // nothing typed: the recent searches, when the ask keeps some
+        if (side.text.isBlank()) return recent.enter()
         if (previewCards.isEmpty() || previewFor != side.text.trim()) return false
         inPreview = true
         previewAt = 0
@@ -184,6 +196,9 @@ class KeyboardModel(
                 val card = previewCards.getOrNull(previewAt) ?: return
                 val text = current.trim()
                 close()
+                // the text the cards were found for is kept (the Kodi skin's kbpreview: only Search's own page keeps
+                // the name of what was picked)
+                recent.add(text)
                 a.pick(card, text)
             }
             Nav.BACK -> {
@@ -278,6 +293,7 @@ class KeyboardModel(
         inPreview = false
         previewAt = 0
         previewFirst = 0
+        recent.show(a.recent, across = !sideOn)
     }
 
     fun close() {
@@ -321,6 +337,14 @@ class KeyboardModel(
                 previewKey(k)
                 return true
             }
+            if (recent.lit) {
+                // OK on a recent search runs it at once, as the blue key would with its text
+                recent.key(k)?.let { q ->
+                    side.replaceText(q)
+                    handOver(q)
+                }
+                return true
+            }
             when (k) {
                 // Back closes a held key's accents first, then leaves without keeping the text
                 Nav.BACK -> if (!side.closeAccents()) close()
@@ -330,6 +354,23 @@ class KeyboardModel(
             return true
         }
         if (system) {
+            // the recent searches' bar over the field (as Search's suggestions with Android's keyboard): Up or Back that
+            // reaches here goes to it; Back there closes, Down brings Android's keyboard back
+            if (recent.lit) {
+                when (k) {
+                    Nav.BACK -> close()
+                    Nav.DOWN -> {
+                        recent.leave()
+                        showAgain++
+                    }
+                    else -> recent.key(k)?.let { q ->
+                        text = q
+                        handOver(q)
+                    }
+                }
+                return true
+            }
+            if ((k == Nav.UP || k == Nav.BACK) && text.isEmpty() && recent.enter()) return true
             // Android's keyboard has the arrows and OK; one that reaches here was not for it
             when (k) {
                 Nav.OK -> showAgain++
@@ -339,6 +380,15 @@ class KeyboardModel(
             }
             return true
         }
+        // the recent searches' bar over the keys while nothing is typed (the Kodi skin's 0.99.140)
+        if (recent.lit) {
+            recent.key(k)?.let { q ->
+                text = q
+                handOver(q)
+            }
+            return true
+        }
+        if (k == Nav.UP && row == 0 && text.isEmpty() && recent.enter()) return true
         val keys = rows[row]
         when (k) {
             // each row of keys goes round (Trung, 13 Dec 2026: "Most menus should be a rail")
@@ -414,6 +464,7 @@ class KeyboardModel(
     private fun handOver(typed: String) {
         val a = ask ?: return
         if (!a.stays) close()
+        recent.add(typed)
         a.done(typed.trim())
     }
 
