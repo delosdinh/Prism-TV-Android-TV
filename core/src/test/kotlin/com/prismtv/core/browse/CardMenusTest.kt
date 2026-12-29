@@ -59,6 +59,20 @@ class CardMenusTest {
         assertEquals(listOf(1, 2), CardMenus.aired(eps, "2026-12-09", before = 2).map { it.episode })
     }
 
+    @Test fun watchedRowsAreGreen() {
+        // the Kodi skin's 0.99.140, his "make mark episode as watched and mark season as watching as green"
+        for (w in listOf("Mark as watched", "Mark episode as watched", "Mark season 2 as watched", "Mark earlier episodes as watched")) {
+            assertTrue(w, MenuWords.green(w))
+            assertTrue(w, MenuRow(w, MenuDo.WATCHED).green)
+        }
+        for (w in listOf("Mark as unwatched", "Play", "Remove from Continue Watching")) assertFalse(w, MenuWords.green(w))
+        // a song is liked; the heart
+        assertEquals("favorite" to false, MenuWords.of("Like"))
+        assertEquals(MenuWords.MINUS to true, MenuWords.of("Remove from Liked Songs"))
+        // the menu fits its longest rows (Kodi's 552 px)
+        assertEquals(276f, MenuPlace.MENU_W)
+    }
+
     @Test fun placeUnderOverBeside() {
         // a poster in the second row: room under it
         assertEquals(MenuPlace.Mode.BELOW, MenuPlace.near(40f, 200f, 90f, 135f, 5).mode)

@@ -130,7 +130,10 @@ fun MusicSideView(model: MusicModel) {
             SideButton(Icons.Rounded.SkipNext, lit && model.sideAt == Side.NEXT, 40.dp, 150.dp, 301.dp)
             if (ahead.isNotEmpty()) {
                 PText("UP NEXT", 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(IN_X, 350.dp), letterSpacing = 0.6.sp)
-                ahead.forEachIndexed { i, m -> UpNextLine(m, Modifier.offset(IN_X, 368.dp + 34.dp * i)) }
+                ahead.forEachIndexed { i, m ->
+                    val on = lit && model.sideAt == (if (i == 0) Side.UP_1 else Side.UP_2)
+                    UpNextLine(m, on, Modifier.offset(IN_X, 368.dp + 34.dp * i))
+                }
             }
         }
     }
@@ -201,16 +204,30 @@ private fun SideButton(icon: ImageVector, focused: Boolean, d: Dp, x: Dp, y: Dp)
     }
 }
 
-/** One of the next two songs: its cover, its name and its artist. */
+/**
+ * One of the next two songs: its cover, its name and its artist. In focus (the Kodi skin's 0.99.140), Now Playing's
+ * Up Next highlight: a white rounded box [UP_INSET] round the cover on every side, the words dark on it.
+ */
 @Composable
-private fun UpNextLine(m: MusicItem, modifier: Modifier) {
+private fun UpNextLine(m: MusicItem, focused: Boolean, modifier: Modifier) {
     val p = LocalPalette.current
     val art = rememberPicture(m.art.takeIf { it.isNotEmpty() }, 120)
     Box(modifier.width(IN_W)) {
+        if (focused) {
+            Box(
+                Modifier.offset(-UP_INSET, -UP_INSET).size(IN_W + UP_INSET * 2, 28.dp + UP_INSET * 2)
+                    .clip(RoundedCornerShape(UP_CORNER)).background(Color.White),
+            )
+        }
         Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
             if (art != null) Canvas(Modifier.fillMaxSize()) { drawCover(art, size) }
         }
-        PText(m.title, 13.5.sp, FontWeight.Normal, p.text, Modifier.offset(36.dp, (-1).dp).width(IN_W - 36.dp), maxLines = 1)
-        PText(m.artist, 12.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(36.dp, 15.dp).width(IN_W - 36.dp), maxLines = 1)
+        val w = IN_W - 36.dp - UP_INSET
+        PText(m.title, 13.5.sp, FontWeight.Normal, if (focused) Color(0xFF111111) else p.text, Modifier.offset(36.dp, (-1).dp).width(w), maxLines = 1)
+        PText(m.artist, 12.sp, FontWeight.Normal, if (focused) Color(0xFF55585F) else p.textSecondary, Modifier.offset(36.dp, 15.dp).width(w), maxLines = 1)
     }
 }
+
+/** Up Next's focus box: this far round the cover on every side (gen_music UP_INSET 6 px), its corner (tv_row_focus 13 px). */
+internal val UP_INSET = 3.dp
+internal val UP_CORNER = 6.5.dp

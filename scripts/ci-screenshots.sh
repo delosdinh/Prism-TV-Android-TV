@@ -702,6 +702,18 @@ shot "music-side-hide"
 again --es prism.keys ok
 sleep 1.2
 shot "music-side-folded"
+# the side bar's Up Next songs (the Kodi skin's 0.99.140; Trung, 29 Dec 2026): Down from Play to the first, in Now
+# Playing's white box round its cover, then held: its menu (Play Now, Move Down, Remove from Up Next, Like)
+fresh --es prism.set.appearance dark --es prism.action music
+sleep 2.5
+again --es prism.keys right,ok
+sleep 2
+again --es prism.keys up,right,down,down
+sleep 0.8
+shot "music-side-upnext"
+again --es prism.keys hold
+sleep 0.8
+shot "music-side-upnext-menu"
 # Now Playing's Music Video button, left of more (the made-up song has a video), in focus
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page nowplaying
 sleep 6

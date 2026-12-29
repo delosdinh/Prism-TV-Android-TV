@@ -57,11 +57,17 @@ class MusicModel(
     private val videoRows: suspend (Boolean) -> List<MusicRow> = { emptyList() },
     /** Music videos play, from one of them ([MusicVideoModel]). */
     private val playVideos: (List<MusicItem>, Int) -> Unit = { _, _ -> },
+    /** A song of the side bar's Up Next held (or Menu): its menu, as Now Playing's Up Next has (by its place in Up Next). */
+    private val sideSongMenu: (Int) -> Unit = {},
 ) {
     enum class Area { RAIL, SEARCH, ROWS, GRID, SIDE, PILL }
 
-    /** The side bar's hide button, its cover and its three buttons. */
-    enum class Side { HIDE, COVER, PREV, PLAY, NEXT }
+    /**
+     * The side bar's hide button, its cover, its three buttons and the two songs of its Up Next (the Kodi skin's
+     * 0.99.140; Trung, 29 Dec 2026: "In the side panel music, currently cannot dismiss or interact with the up next
+     * songs": OK plays one now, a hold opens its menu).
+     */
+    enum class Side { HIDE, COVER, PREV, PLAY, NEXT, UP_1, UP_2 }
 
     data class RailButton(val section: String, val label: String)
 
@@ -255,11 +261,31 @@ class MusicModel(
         else -> null
     }
 
-    val canHold: Boolean get() = focused()?.first.let { it != null && it.src != ACTION && it.kind != MusicKind.VIDEO }
+    val canHold: Boolean get() = sideSong() != null || focused()?.first.let { it != null && it.src != ACTION && it.kind != MusicKind.VIDEO }
 
-    /** Hold OK: the card's own menu. */
+    /** The song of the side bar's Up Next in focus: its place in Up Next, or null. */
+    private fun sideSong(): Int? {
+        if (area != Area.SIDE || !side) return null
+        val i = when (sideAt) { Side.UP_1 -> 0; Side.UP_2 -> 1; else -> return null }
+        return i.takeIf { it < (player?.queue?.upNext?.size ?: 0) }
+    }
+
+    /**
+     * After a song of the side bar's Up Next played, moved or left (music_window._side_song_gone): the focus leaves a
+     * place that is empty now, for the last song shown, else Play. [to] is where a moved song went in Up Next.
+     */
+    fun sideSongsChanged(to: Int? = null) {
+        if (sideAt != Side.UP_1 && sideAt != Side.UP_2) return
+        if (to == 0) sideAt = Side.UP_1 else if (to == 1) sideAt = Side.UP_2
+        val n = player?.queue?.upNext?.size ?: 0
+        if (sideAt == Side.UP_2 && n < 2) sideAt = Side.UP_1
+        if (sideAt == Side.UP_1 && n < 1) sideAt = Side.PLAY
+    }
+
+    /** Hold OK: the card's own menu (a song of the side bar's Up Next: its own). */
     fun hold() {
         sideUnder = null
+        sideSong()?.let { sideSongMenu(it); return }
         val (m, songs) = focused() ?: return
         if (m.src == ACTION || m.kind == MusicKind.VIDEO) return
         val here = if (section == "recent" || (section == "home" && rows.getOrNull(rowAt)?.title == "Recently Played")) "recent" else ""
@@ -277,10 +303,11 @@ class MusicModel(
         // Back while music plays (Trung, 29 Dec 2026: "navigating back ... should first put focus to the now playing
         // panel if it's active (unless it's already at the panel ...). Back again will go back to the hub, keeping
         // whatever is playing"): the side bar's cover first (its pill when folded), then out to Home, the music on
+        // (as the Kodi skin's 0.99.140: the side bar's Play)
         if (k == Nav.BACK && (side || pill)) {
             when {
                 area == Area.SIDE || area == Area.PILL -> close()
-                side -> toSide(Side.COVER)
+                side -> toSide(Side.PLAY)
                 else -> area = Area.PILL
             }
             return true
@@ -333,14 +360,18 @@ class MusicModel(
      * The side bar's keys (gen_music.side_bar): Down from the cover to Play; Left and Right along Previous, Play and
      * Next (Left from Previous, or from the cover, back to the cards); Up from a button to the cover, from the cover to
      * the hide button at the top right (Left from it to Search, Down to the cover); OK on the cover opens Now Playing,
-     * on hide folds the side bar into the pill, on a button does what it says.
+     * on hide folds the side bar into the pill, on a button does what it says. Down from a button to the first song of
+     * Up Next, Down again to the second (Up back); OK on one plays it now, a hold or Menu opens its menu, Left goes
+     * back to the cards (gen_music MS_UP, 0.99.140).
      */
     private fun sideKey(k: Nav) {
         val p = player
+        sideSongsChanged()
+        val ahead = p?.queue?.upNext?.size ?: 0
         when (k) {
             Nav.LEFT -> when (sideAt) {
                 Side.HIDE -> area = Area.SEARCH
-                Side.COVER, Side.PREV -> leaveSide()
+                Side.COVER, Side.PREV, Side.UP_1, Side.UP_2 -> leaveSide()
                 Side.PLAY -> sideAt = Side.PREV
                 Side.NEXT -> sideAt = Side.PLAY
             }
@@ -351,11 +382,15 @@ class MusicModel(
             }
             Nav.UP -> sideAt = when (sideAt) {
                 Side.HIDE, Side.COVER -> Side.HIDE
+                Side.UP_1 -> Side.PLAY
+                Side.UP_2 -> Side.UP_1
                 else -> Side.COVER
             }
             Nav.DOWN -> sideAt = when (sideAt) {
                 Side.HIDE -> Side.COVER
                 Side.COVER -> Side.PLAY
+                Side.PREV, Side.PLAY, Side.NEXT -> if (ahead > 0) Side.UP_1 else sideAt
+                Side.UP_1 -> if (ahead > 1) Side.UP_2 else sideAt
                 else -> sideAt
             }
             Nav.OK -> when (sideAt) {
@@ -364,7 +399,12 @@ class MusicModel(
                 Side.PREV -> p?.previous()
                 Side.PLAY -> p?.toggle()
                 Side.NEXT -> p?.next()
+                Side.UP_1, Side.UP_2 -> sideSong()?.let { i ->
+                    p?.jump(i)
+                    sideSongsChanged()
+                }
             }
+            Nav.MENU -> sideSong()?.let(sideSongMenu)
             Nav.BACK -> leaveSide()
             else -> Unit
         }
