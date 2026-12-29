@@ -940,6 +940,8 @@ shot "sources-list-light"
 fresh --es prism.sample on --es prism.action loading
 sleep 2
 shot "loading"
+# (the glass panel's row, the default: Episodes, Streams, Audio, Subtitles, Start over, Back 10, Play, Forward 10, Skip, Stop,
+# Stream info, Watch Party; it opens on Play and goes round)
 # the player on a made-up episode (CI has no video: the test picture behind): the buttons, the bar, the Subtitles
 # list, Stream info, Skip Intro (at 1:10, in the made-up intro), Up Next (at 43:10, in the credits)
 player() { fresh --es prism.sample on --es prism.set.osd_hide_secs 0 --es prism.action player "$@"; sleep 2; }
@@ -953,15 +955,15 @@ player --es prism.at 600
 again --es prism.keys ok
 shot "player-ok"
 player --es prism.at 600
-again --es prism.keys up,right,right,right,right,ok
+again --es prism.keys up,left,left,left,ok
 shot "player-subtitles"
 player --es prism.at 600
-again --es prism.keys up,right,right,right,right,right,right,ok
+again --es prism.keys up,right,right,right,right,ok
 shot "player-info"
 # Episodes (the add-on's 0.99.116): the seasons side bar over the video on the episode playing (green "Playing now"),
 # the flat panel filled as Kodi's pop-ups over a film (95 %)
 player --es prism.at 600
-again --es prism.keys up,right,right,right,right,right,right,right,ok
+again --es prism.keys up,right,right,right,right,right,right,ok
 sleep 1
 shot "player-episodes"
 again --es prism.keys left
@@ -975,17 +977,17 @@ again --es prism.keys up,up,right,down
 sleep 0.5
 shot "player-continue"
 player --es prism.set.appearance light --es prism.at 600
-again --es prism.keys up,right,right,right,right,right,right,right,ok
+again --es prism.keys up,right,right,right,right,right,right,ok
 sleep 1
 shot "player-episodes-light"
 # Streams: the sources panel from the right, the one playing tagged (his ask of 13 Dec 2026); then the next one
 player --es prism.at 600
-again --es prism.keys up,right,right,right,right,right,right,right,right,ok
+again --es prism.keys up,right,right,right,right,right,right,right,ok
 shot "player-sources"
 again --es prism.keys down,down
 shot "player-sources-down"
 player --es prism.set.appearance light --es prism.at 600
-again --es prism.keys up,right,right,right,right,right,right,right,right,ok
+again --es prism.keys up,right,right,right,right,right,right,right,ok
 shot "player-sources-light"
 # Back during a film (his ask of 13 Dec 2026): Home with the film playing on behind it (CI has no video: black under
 # Home's shades), then the Control Centre's Now Playing card for the film (Back 10 / Play / Stop / Forward 10)
@@ -1058,7 +1060,7 @@ again --es prism.keys down,down,down,down
 shot "cc-party"
 again --es prism.sample on --es prism.set.osd_hide_secs 0 --es prism.action player --es prism.at 600
 sleep 2
-again --es prism.keys up,right,right,right,right,right,right,right,right,right
+again --es prism.keys up,right,right,right,right,right
 shot "player-party"
 fresh --es prism.action party --es prism.party relay
 sleep 1
