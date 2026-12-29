@@ -22,6 +22,25 @@ class YoutubeEmbedTest {
     }
 
     @Test
+    fun `subtitles tracks are read from the page and only language codes reach its script`() {
+        val c = YoutubeEmbed.Captions.parse(
+            """{"list":[{"code":"en","name":"English","kind":""},{"code":"pt-BR","name":"Portuguese (Brazil)","kind":"asr"},""" +
+                """{"code":"x');alert(1);('","name":"bad","kind":""}],"now":"pt-BR"}""",
+        )
+        assertEquals(listOf("en", "pt-BR"), c.tracks.map { it.code })
+        assertTrue(c.tracks[1].auto)
+        assertEquals("Portuguese (Brazil)", c.words)
+        assertEquals("", c.next())                           // after the last track: off
+        assertEquals("en", c.copy(on = "").next())
+        assertEquals("Off", c.copy(on = "").words)
+        assertEquals(YoutubeEmbed.Captions.NONE, YoutubeEmbed.Captions.parse("not json"))
+        assertEquals("captionsOn('zh-Hans')", YoutubeEmbed.captions("zh-Hans"))
+        assertEquals("captionsOff()", YoutubeEmbed.captions(""))
+        assertNull(YoutubeEmbed.captions("en');x('"))
+        assertTrue(YoutubeEmbed.page("M7lc1UVf-VE", "com.prismtv.tv")!!.contains("onApiChange"))
+    }
+
+    @Test
     fun `only a YouTube id makes a page`() {
         assertNull(YoutubeEmbed.page("abc'; alert(1); '", "com.prismtv.tv"))
         assertNull(YoutubeEmbed.page("", "com.prismtv.tv"))

@@ -135,7 +135,9 @@ class MusicPagesTest {
         // Up Next from the bottom row, then a song of it
         val np = graph.music.nowPlaying
         graph.onKey(Nav.DOWN)
-        graph.onKey(Nav.RIGHT)
+        // Down from the controls lands on Stop (Trung, 29 Dec 2026)
+        assertEquals(NowPlayingModel.Focus.STOP, np.focus)
+        graph.onKey(Nav.LEFT)
         // the screensaver button (between Lyrics and Stop, as the skin's): the music screensaver lies over everything;
         // any key closes it and does nothing else
         assertEquals(NowPlayingModel.Focus.SAVER, np.focus)
@@ -177,6 +179,11 @@ class MusicPagesTest {
         assertEquals(Screen.MUSIC, graph.screen)
         graph.onKey(Nav.LEFT)
         assertEquals(MusicModel.Area.RAIL, page.area)
+        // Back while music plays: the side bar first, then out to Home (Trung, 29 Dec 2026)
+        graph.onKey(Nav.BACK)
+        assertEquals(Screen.MUSIC, graph.screen)
+        assertEquals(MusicModel.Area.SIDE, page.area)
+        assertEquals(MusicModel.Side.COVER, page.sideAt)
         graph.onKey(Nav.BACK)
         assertEquals(Screen.HOME, graph.screen)
         // the music plays on after Music closes; a film would stop it
@@ -208,8 +215,10 @@ class MusicPagesTest {
         graph.onKey(Nav.OK)
         val player = graph.music.player
         val before = player.queue.songs.size
+        // Back with the song playing: the side bar's cover (Trung, 29 Dec 2026); Left from it, the cards again
         graph.onKey(Nav.BACK)
-        graph.onKey(Nav.RIGHT)
+        assertEquals(MusicModel.Area.SIDE, graph.music.page.area)
+        graph.onKey(Nav.LEFT)
         graph.onHold()
         assertEquals("Play Next", graph.pop.rows.first().words)
         graph.onKey(Nav.OK)

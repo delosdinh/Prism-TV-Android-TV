@@ -103,6 +103,12 @@ private class YoutubeWeb(context: Context, private val m: YoutubeModel) : WebVie
         }
 
         @JavascriptInterface
+        fun tracks(json: String) {
+            note("tracks")
+            main.post { m.onTracks(json) }
+        }
+
+        @JavascriptInterface
         fun time(a: String, b: String) {
             val at = a.toDoubleOrNull() ?: return
             val total = b.toDoubleOrNull() ?: 0.0

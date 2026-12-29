@@ -274,6 +274,17 @@ class MusicModel(
             area = Area.SEARCH
             intoContent()
         }
+        // Back while music plays (Trung, 29 Dec 2026: "navigating back ... should first put focus to the now playing
+        // panel if it's active (unless it's already at the panel ...). Back again will go back to the hub, keeping
+        // whatever is playing"): the side bar's cover first (its pill when folded), then out to Home, the music on
+        if (k == Nav.BACK && (side || pill)) {
+            when {
+                area == Area.SIDE || area == Area.PILL -> close()
+                side -> toSide(Side.COVER)
+                else -> area = Area.PILL
+            }
+            return true
+        }
         when (area) {
             Area.RAIL -> rail(k)
             Area.SEARCH -> when (k) {

@@ -40,6 +40,12 @@ class MusicVideoModel(
     private val done: () -> Unit,
     private val say: (String) -> Unit,
     private val background: (suspend () -> Unit) -> Unit,
+    /**
+     * YouTube's subtitles (its player's own CC button can't be reached with a remote): the button's words, and the next
+     * choice (Off, each track in turn). Only beside YouTube's player.
+     */
+    private val subtitleWords: () -> String = { "" },
+    private val nextSubtitles: () -> Unit = {},
 ) {
     /** Videos are playing (one of them, or the next being opened). */
     var active by mutableStateOf(false)
@@ -184,10 +190,19 @@ class MusicVideoModel(
         closed()
     }
 
+    /** The subtitles button heads Up Next (a YouTube video: Prism TV's own player has its own subtitles button). */
+    val subtitlesShown: Boolean get() = now?.src == MusicVideos.YOUTUBE
+
+    /** Its words ("Subtitles · English", "Subtitles · Off", "No subtitles"). */
+    val subtitlesWords: String get() = subtitleWords()
+
+    /** The subtitles button has the focus (above the first video). */
+    val onSubtitles: Boolean get() = listAt == SUBTITLES
+
     fun openList() {
         if (!active) return
         listOpen = true
-        listAt = 0
+        listAt = if (upNext.isEmpty() && subtitlesShown) SUBTITLES else 0
         listFirst = 0
     }
 
@@ -216,9 +231,9 @@ class MusicVideoModel(
     fun listKey(k: Nav) {
         val n = upNext.size
         when (k) {
-            Nav.UP -> if (listAt > 0) move(listAt - 1)
+            Nav.UP -> if (listAt > 0) move(listAt - 1) else if (listAt == 0 && subtitlesShown) listAt = SUBTITLES
             Nav.DOWN -> if (listAt + 1 < n) move(listAt + 1)
-            Nav.OK -> if (listAt < n) pick(listAt)
+            Nav.OK -> if (listAt == SUBTITLES) nextSubtitles() else if (listAt in 0 until n) pick(listAt)
             Nav.BACK, Nav.LEFT, Nav.RIGHT, Nav.MENU -> closeList()
             Nav.PLAY_PAUSE -> Unit
         }
@@ -250,6 +265,9 @@ class MusicVideoModel(
     }
 
     companion object {
+        /** [listAt] on the subtitles button. */
+        const val SUBTITLES = -1
+
         /** YouTube's picks are looked for again when fewer than this are left. */
         const val LOW = 3
 

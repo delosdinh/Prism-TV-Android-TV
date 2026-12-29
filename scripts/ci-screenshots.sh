@@ -629,6 +629,11 @@ shot "music-search-keyboard"
 again --es prism.type "'daft pun'"
 sleep 1
 shot "music-search-typed"
+# its results, the focus moved along them: the cards before the first in view are gone, none under the keys (Trung's
+# photo, 28 Dec 2026)
+again --es prism.keys right,right,right,right,right,right,right,right,right,right,right
+sleep 1
+shot "music-search-results-moved"
 fresh --es prism.set.appearance light --es prism.action music
 sleep 2.5
 again --es prism.keys right,up,ok
@@ -677,6 +682,11 @@ shot "music-videos-focus"
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page video-upnext
 sleep 2.5
 shot "music-video-upnext"
+# Up from the first video: the Subtitles button at the panel's top right (YouTube's own CC button takes no remote;
+# Trung, 29 Dec 2026)
+again --es prism.keys up
+sleep 0.8
+shot "music-video-subtitles"
 fresh --es prism.set.appearance light --es prism.action music --es prism.page video-upnext-player
 sleep 3
 shot "music-video-upnext-player"
@@ -698,6 +708,10 @@ sleep 6
 again --es prism.keys up,left
 sleep 0.8
 shot "music-nowplaying-video"
+# Down from the controls: Stop first (Trung, 29 Dec 2026)
+again --es prism.keys down,down
+sleep 0.8
+shot "music-nowplaying-stop"
 # Playlists start with Import a Playlist (a Spotify, YouTube or Deezer link; Trung's music list, 21 Dec 2026),
 # in focus, then OK: the keyboard asks for the link
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page playlists
