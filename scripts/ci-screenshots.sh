@@ -774,6 +774,18 @@ for page in nowplaying lyrics queue; do
   sleep 6
   shot "music-$page"
 done
+# Settings › Music › Translate lyrics in Vietnamese (Trung, 29 Dec 2026): the made-up song's words with their own
+# translation under each line, then Now Playing's more menu's list of languages
+fresh --es prism.set.appearance dark --es prism.set.lyrics_translate vi --es prism.action music --es prism.page lyrics
+sleep 6
+shot "music-lyrics-vi"
+again --es prism.keys up,ok
+sleep 0.8
+again --es prism.keys down,down,down,ok
+sleep 0.8
+shot "music-lyrics-languages"
+fresh --es prism.set.appearance dark --es prism.set.lyrics_translate off --es prism.action music --es prism.page queue
+sleep 6
 # Up Next's own menu on a song (hold OK; Trung, 21 Dec 2026), then Move Down: the song and the focus go down one;
 # autoplay has filled the list (the made-up artist's songs) past the 8 songs the queue started with
 again --es prism.keys down,hold

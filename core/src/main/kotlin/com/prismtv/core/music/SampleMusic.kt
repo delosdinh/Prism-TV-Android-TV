@@ -82,6 +82,19 @@ object SampleMusic : MusicSource {
             "Golden hour on the water", "Holding on a little longer", "♪", "And the radio kept playing", "All the words we weren’t saying",
         ).mapIndexed { i, w -> LyricLine(i * 4.0, w) },
     )
+
+    /** The made-up lyrics in Vietnamese (the pictures of Now Playing with Translate lyrics on; no other language). */
+    fun said(lines: List<String>, to: String): List<String> = if (to != "vi") emptyList() else lines.map { VIETNAMESE[it].orEmpty() }
+
+    private val VIETNAMESE = mapOf(
+        "Out where the city lights fade" to "Ngoài kia, nơi ánh đèn thành phố nhạt dần",
+        "We drove until the morning came" to "Ta lái xe cho đến khi trời sáng",
+        "Every road was ours to take" to "Con đường nào cũng là của chúng ta",
+        "Golden hour on the water" to "Hoàng hôn vàng trên mặt nước",
+        "Holding on a little longer" to "Níu giữ thêm một chút nữa",
+        "And the radio kept playing" to "Và chiếc radio vẫn cứ hát",
+        "All the words we weren’t saying" to "Mọi lời mà ta chưa nói ra",
+    )
 }
 
 /**

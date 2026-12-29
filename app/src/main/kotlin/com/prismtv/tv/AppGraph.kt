@@ -2006,6 +2006,7 @@ class AppGraph(
     val music = com.prismtv.tv.music.MusicPages(
         hubOf = { if (sampleMusic) sampleHub else musicHub },
         lyrics = web?.let { com.prismtv.core.music.Lyrics(it.http, it.cache, platform.versionName) },
+        translation = web?.let { com.prismtv.core.music.LyricsTranslation(com.prismtv.core.music.GoogleWebTranslator(it.http), it.cache) },
         engine = { if (sampleMusic && com.prismtv.core.music.SampleMusic.realUrl == null) silentEngine else platform.musicEngine },
         setting = { store[it] },
         setSetting = { id, v -> store[id] = v },

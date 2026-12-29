@@ -1,5 +1,6 @@
 package com.prismtv.core.settings
 
+import com.prismtv.core.music.LyricsTranslation
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.LEAN_SIZE
@@ -789,6 +790,14 @@ object AndroidCatalogue {
         Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
     )
 
+    /** Translate lyrics (the Kodi add-on's lyrics_translate, 0.99.141; [LyricsTranslation]); also in Now Playing's more menu. */
+    val LYRICS_TRANSLATE_ROW = Row.Pick(
+        LyricsTranslation.ID, "Translate lyrics",
+        "As Apple Music does: a translation under each line of the lyrics on Now Playing, in the language chosen. A song already in that language shows none. The words are sent to Google’s translator (nothing else) and the answer is kept for a month. Also in Now Playing’s More menu.",
+        LyricsTranslation.OFF, LyricsTranslation.CHOICES,
+        Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
+    )
+
     /**
      * Accounts › Phone app › Keep it on behind other apps (Android only: the Kodi add-on dropped the row in 0.99.131;
      * its phone page runs as long as Kodi does).
@@ -825,7 +834,7 @@ object AndroidCatalogue {
             val rows = g.rows.mapNotNull(::adapt).flatMap {
                 when {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
-                    it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
+                    it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW, LYRICS_TRANSLATE_ROW)
                     it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
                     // the app's own (the Kodi add-on took them from here)
                     it is Row.Stored && it.id == SourceFit.ID -> listOf(SOURCE_FIT_ROW)
@@ -885,6 +894,7 @@ object AndroidCatalogue {
         put(BACK_BROWSE, BACK_ROW.defaultText)
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
+        put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW.defaultText)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
         BAR_HIDE_ROWS.forEach { put(it.id, it.defaultText) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW.defaultText)
@@ -940,6 +950,7 @@ object AndroidCatalogue {
         put(BACK_BROWSE, BACK_ROW)
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
+        put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
         BAR_HIDE_ROWS.forEach { put(it.id, it) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
@@ -963,6 +974,7 @@ object AndroidCatalogue {
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
+        LyricsTranslation.ID to Glyph("translate", 0x7D7AFF, 0x5856D6),
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
         ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
