@@ -69,6 +69,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.prismtv.design.theme.Inter
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -145,6 +148,11 @@ private val BUTTONS_TOP = 383.dp
 private val BUTTON_H = 30.dp
 private val ROWS_TOP = 354.dp
 private val PEEK = 116.dp
+
+// Spotlight in the rows (the Kodi skin's text_anchor, gen_skin TEXT_GAP 36 px): the title's words sit just over the
+// row, the synopsis's last line TEXT_GAP above the row's name, lower by what a shorter synopsis leaves free (three lines:
+// 94 px, two: 126, one: 158, none: 190). Not while the bar or the Spotlight has the focus (its buttons sit under them).
+private val TEXT_GAP = 18.dp
 private val BIG_UP = 240.dp
 private val WIDE_DOWN = 35.5.dp
 private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
@@ -329,12 +337,13 @@ fun HomeScreen(
         )
         if (pageShown > 0.01f) CompositionLocalProvider(LocalBackdrop provides backdrop) {
             Box(Modifier.fillMaxSize().then(if (pageShown < 1f) Modifier.alpha(pageShown) else Modifier)) {
+                val textDown = plotDown(model.focused, !model.hidePlot)
                 val drop by animateDpAsState(
                     when {
                         !inRows -> SPOT_DROP
                         more || peek -> 0.dp
-                        wideRow -> WIDE_DOWN
-                        else -> 0.dp
+                        wideRow -> WIDE_DOWN + textDown
+                        else -> textDown
                     },
                     tween(if (inRows) 320 else 360, easing = Drop), label = "drop",
                 )
@@ -423,6 +432,29 @@ internal fun Hero(
         } else if (onCut != null) {
             LaunchedEffect(t.key) { onCut(false) }
         }
+    }
+}
+
+/**
+ * How much lower Spotlight's words sit over the rows: what the focused title's synopsis (three lines at most, as the
+ * [Hero] draws it at the chosen text size) leaves free between its foot and [TEXT_GAP] over the row's name.
+ */
+@Composable
+private fun plotDown(t: Title?, plot: Boolean): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val k = LocalLook.current.textSize.scale
+    val text = if (plot && t != null && !Rows.isViewAll(t)) t.plot else ""
+    return remember(text, k, density) {
+        val high = if (text.isEmpty()) 0 else measurer.measure(
+            text,
+            TextStyle(fontFamily = Inter, fontSize = 11.5.sp * k, fontWeight = FontWeight.Normal, lineHeight = 16.sp * k),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = 3,
+            constraints = Constraints(maxWidth = with(density) { PLOT_W.roundToPx() }),
+            density = density,
+        ).size.height
+        (ROWS_TOP - TEXT_GAP - PLOT_TOP - with(density) { high.toDp() }).coerceAtLeast(0.dp)
     }
 }
 
