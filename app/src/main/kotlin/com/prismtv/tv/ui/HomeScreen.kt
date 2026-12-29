@@ -152,9 +152,11 @@ private val PEEK = 116.dp
 // Spotlight in the rows (the Kodi skin's text_anchor): the title's words sit just over the row, the synopsis's last
 // line TEXT_GAP above the row's name, lower by what a shorter synopsis leaves free. Not while the bar or the Spotlight
 // has the focus (its buttons sit under them). The gap: his pick of 29 Dec 2026, 23:57 Brisbane, from the Kodi project's
-// samples, "b for both spotlight and peek" ("Roomier", 52 px; Kodi's had 32). The words' own places may still change
-// (the Kodi project sends them once settled).
-private val TEXT_GAP = 26.dp
+// samples, "b for both spotlight and peek" ("Roomier": 52 px from the synopsis's last letters to the row name's, Kodi's
+// final numbers of 29 Dec measured on its test Kodi). Measured on the app's own picture (CI's home-rows-dark, 1080p):
+// a synopsis line's letters stand on a baseline 21 px under its line box's top, a row name's letters start 6 px under
+// its top, so 52 px between the letters is 35 px between the boxes (TEXT_GAP), in Spotlight and in Peek alike.
+private val TEXT_GAP = 17.5.dp
 private val BIG_UP = 240.dp
 private val WIDE_DOWN = 35.5.dp
 private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
