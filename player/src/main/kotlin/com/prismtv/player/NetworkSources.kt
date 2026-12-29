@@ -139,6 +139,7 @@ internal class ParallelDataSource(
         val landed = uri?.toString()
         if (pin == null && landed != null && landed != asked && landed.startsWith("http")) pinFor(asked, landed)
         headers = up.responseHeaders
+        nameFor(asked, landed ?: asked, headers.entries.firstOrNull { it.key.equals("Content-Disposition", ignoreCase = true) }?.value?.firstOrNull().orEmpty())
         host = dataSpec.uri.host.orEmpty()
         val n = connections()
         // a film's own read (not a small piece such as a subtitle or Matroska's index)
@@ -398,6 +399,7 @@ internal class ParallelDataSource(
             }
             val landed = head.landed
             if (pin == null && landed != link && landed.startsWith("http")) pinFor(link, landed)
+            nameFor(link, landed, head.disposition)
             // the player's own opens of the film's start are answered from these bytes
             if (head.total > 0 && head.length > 0) kept.keep(link, KeptBytes.Part(0, head.bytes, head.length, head.total))
             val rate = com.prismtv.core.play.MatroskaRate.read(head.bytes, head.length) as? com.prismtv.core.play.MatroskaRate.Read.Rate
@@ -435,6 +437,25 @@ internal class ParallelDataSource(
         private fun pinFor(link: String, landed: String) {
             pins[link] = landed
         }
+
+        /**
+         * The names of the files the links led to (this run of Prism TV; never logged): what the server calls the file
+         * (Content-Disposition), else the end of the address the link ended at. For [com.prismtv.core.play.Engine.fileName].
+         */
+        private val names: MutableMap<String, String> = java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, String>(PINS, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > PINS
+            },
+        )
+
+        private fun nameFor(link: String, landed: String, disposition: String) {
+            val name = com.prismtv.core.sources.EpisodeNames.dispositionName(disposition)
+                .ifEmpty { if (landed != link) com.prismtv.core.sources.EpisodeNames.linkName(landed) else "" }
+            if (name.isNotEmpty()) names[link] = name
+        }
+
+        /** The name of the file [link] led to, once its server has answered; "" before, or when it didn't say. */
+        fun fileName(link: String): String = names[link].orEmpty()
 
         /** Connections the last film read opened with (Stream info's Loading line); 0 before any. */
         @Volatile var lastWay = 0

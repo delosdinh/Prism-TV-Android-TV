@@ -35,6 +35,13 @@ interface Engine {
     /** The length (ms) the header read by [probeShape] gave for the video at [url]; 0 when it didn't say. */
     fun probedLengthMs(url: String): Long = 0
 
+    /**
+     * The name of the file the link at [url] led to, as its server gave it once it answered; "" when not known. It can
+     * be another file than the add-on's row said (a season pack's wrong episode: [com.prismtv.core.sources.EpisodeNames]).
+     * Never logged.
+     */
+    fun fileName(url: String): String = ""
+
     val positionMs: Long
     val durationMs: Long
     val bufferedMs: Long

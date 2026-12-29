@@ -1187,6 +1187,8 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
 
     override fun probedLengthMs(url: String): Long = probed?.takeIf { it.first == url }?.second ?: 0L
 
+    override fun fileName(url: String): String = ParallelDataSource.fileName(url)
+
     /** The label of the subtitle just added from an add-on: chosen once the player lists it. */
     private var wanted: String? = null
 

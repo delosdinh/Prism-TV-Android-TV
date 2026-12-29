@@ -15,6 +15,8 @@ import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.Segments
 import com.prismtv.core.play.UpNext
 import com.prismtv.core.play.Progress
+import com.prismtv.core.sources.EpisodeFit
+import com.prismtv.core.sources.EpisodeNames
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sources.Sources
 import com.prismtv.tv.MediaKey
@@ -80,6 +82,8 @@ class PlayerModel(
     private val notReady: (Source) -> Unit = {},
     /** The source's server didn't answer. */
     private val silent: (Source) -> Unit = {},
+    /** The source's server sent another episode's file than the one asked for ([EpisodeNames]). */
+    private val otherEpisode: (PlayItem, Source) -> Unit = { _, _ -> },
     /** The Playback settings for [PlayItem] as they are now (read again for every video). */
     private val setup: (PlayItem) -> PlayerSetup = { PlayerSetup() },
     /**
@@ -212,6 +216,9 @@ class PlayerModel(
      */
     private var switchedFrom: Pair<Int, Long>? = null
     private var tried = 0
+
+    /** How many sources were passed over for sending another episode ([notThisEpisode]). */
+    private var passed = 0
     private var started = false
 
     /**
@@ -392,6 +399,7 @@ class PlayerModel(
         index = at
         tryNext = fallBack
         tried = 0
+        passed = 0
         switchedFrom = null
         endScreen = null
         endAsked = false
@@ -500,8 +508,12 @@ class PlayerModel(
             val length = if (at == 0L && resumePercent > 0) runCatching { e.probedLengthMs(s.stream.url) }.getOrDefault(0L) else 0L
             if (length > 0) {
                 at = (length * resumePercent / 100).toLong()
+                // kept for the next source too, should this one not play
+                positionMs = at
                 resumePercent = 0.0
             }
+            // the server has answered: another episode's file is not opened at all
+            if (p != null) sentInstead(e, p, s)?.let { return@launch notThisEpisode(p, s, it) }
             if (shape != null && screenWould(shape)) {
                 status = "Matching the TV to the video…"
                 if (screen(shape)) {
@@ -569,6 +581,10 @@ class PlayerModel(
                 notReady(s)
                 didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
                 return
+            }
+            if (p != null && s != null) {
+                val sent = sentInstead(e, p, s)
+                if (sent != null) return notThisEpisode(p, s, sent)
             }
             if (resumePercent > 0 && durationMs > 0 && positionMs < 5_000) {
                 val to = (durationMs * resumePercent / 100).toLong()
@@ -670,7 +686,44 @@ class PlayerModel(
     private fun endsWithScreen(p: PlayItem): Boolean =
         p.tracked && (p.isEpisode || (p.title.kind == com.prismtv.core.browse.Kind.MOVIE && setting("morelike_end") != "false"))
 
-    private fun didNotPlay(why: String) {
+    /**
+     * The episode [s]'s server sent when it isn't [p]'s ("S1 E18"), by the name it gives the file; null when it is the
+     * right one or doesn't say. Not for a row that named another episode itself (chosen all the same), nor for one
+     * chosen again after this.
+     */
+    private fun sentInstead(e: Engine, p: PlayItem, s: Source): String? {
+        val season = p.season ?: return null
+        val episode = p.episode ?: return null
+        if (!p.tracked || s.otherEpisode || !EpisodeNames.judged(p.title) || EpisodeNames.fit(s, season, episode) == EpisodeFit.OTHER) return null
+        val named = EpisodeNames.named(e.fileName(s.stream.url))
+        if (named.isEmpty() || (season to episode) in named) return null
+        return named.first().let { (a, b) -> "S$a E$b" }
+    }
+
+    /**
+     * The server sent another episode's file (a season pack's largest, most often): the next source is tried when
+     * sources are tried in turn, else the list comes back with this one tagged and last. Chosen again, it plays.
+     */
+    private fun notThisEpisode(p: PlayItem, s: Source, sent: String) {
+        val marked = s.copy(otherEpisode = true)
+        list = list.map { if (it.stream == s.stream) marked else it }
+        source = marked
+        otherEpisode(p, marked)
+        val why = "That source sent $sent instead of S${p.season} E${p.episode}."
+        if (tryNext && passed < MOST_PASSED) {
+            val next = (index + 1 until list.size).firstOrNull { !list[it].otherEpisode }
+            if (next != null) {
+                passed++
+                index = next
+                say("$why Trying the next one…")
+                openCurrent(positionMs)
+                return
+            }
+        }
+        didNotPlay("$why Choose another source.", inTurn = false)
+    }
+
+    private fun didNotPlay(why: String, inTurn: Boolean = true) {
         val p = item ?: return
         val s = source ?: return
         if (p.trailer) {
@@ -691,10 +744,10 @@ class PlayerModel(
             switchedFrom = null
             index = back.first
             openCurrent(back.second)
-            say("That source didn’t play: back to the one before.")
+            say(if (inTurn) "That source didn’t play: back to the one before." else why.substringBefore(" Choose") + " Back to the one before.")
             return
         }
-        if (!started && tryNext && tried < 2 && index + 1 < list.size) {
+        if (inTurn && !started && tryNext && tried < 2 && index + 1 < list.size) {
             tried++
             index++
             say("That source didn’t play. Trying the next one…")
@@ -1627,6 +1680,9 @@ class PlayerModel(
 
         /** "Hide controls after 0": they stay (a day). */
         const val STAY_MS = 86_400_000L
+
+        /** Sources passed over at most, one after another, for sending another episode. */
+        const val MOST_PASSED = 6
 
         /** The Subtitles list's "Off". */
         const val OFF = "off"

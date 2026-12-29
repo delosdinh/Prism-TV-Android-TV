@@ -216,8 +216,9 @@ internal fun SourceRow(s: Source, focused: Boolean, modifier: Modifier, playing:
                     PText("PLAYING", 8.sp, FontWeight.Bold, Color.White, scaled = false)
                 }
             }
-            s.chips.take(if (playing) 4 else 5).forEach { c ->
-                Box(Modifier.padding(end = 4.dp).size(42.dp, 15.dp).background(Color(c.colour), RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+            // Other episode is as wide as its words, in place of one of the others
+            s.chips.take((if (playing) 4 else 5) - if (s.otherEpisode) 1 else 0).forEach { c ->
+                Box(Modifier.padding(end = 4.dp).size(if (c.label.length > 8) 70.dp else 42.dp, 15.dp).background(Color(c.colour), RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
                     PText(c.label, 8.sp, FontWeight.SemiBold, if (c.dark) Color(0xFF111111) else Color(0xFFFEFEFE), scaled = false)
                 }
             }

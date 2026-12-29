@@ -19,9 +19,10 @@ object RangeRequest {
 
     /**
      * The first bytes of a file ([bytes] of it at most), the address its link led to after any redirects, and the
-     * file's whole size ([total], from the answer's Content-Range; -1 when it didn't say).
+     * file's whole size ([total], from the answer's Content-Range; -1 when it didn't say). [disposition]: the answer's
+     * Content-Disposition (the name the server gives the file), "" when there was none.
      */
-    class Head(val bytes: ByteArray, val length: Int, val landed: String, val total: Long = -1)
+    class Head(val bytes: ByteArray, val length: Int, val landed: String, val total: Long = -1, val disposition: String = "")
 
     /**
      * Up to [size] bytes from the start of [url] (a range request: a server that answers with anything else gives
@@ -30,7 +31,8 @@ object RangeRequest {
     fun head(url: String, headers: Map<String, String>, size: Int, agent: String, connectMs: Int, readMs: Int): Head {
         var landed = url
         var total = -1L
-        val stream = open(url, headers, 0, size - 1L, agent, connectMs, readMs, landed = { landed = it }, sized = { total = it })
+        var named = ""
+        val stream = open(url, headers, 0, size - 1L, agent, connectMs, readMs, landed = { landed = it }, sized = { total = it }, named = { named = it })
         stream.use { s ->
             val out = ByteArray(size)
             var n = 0
@@ -39,13 +41,14 @@ object RangeRequest {
                 if (got < 0) break
                 n += got
             }
-            return Head(out, n, landed, total)
+            return Head(out, n, landed, total, named)
         }
     }
 
     fun open(
         url: String, headers: Map<String, String>, from: Long, to: Long, agent: String,
         connectMs: Int = CONNECT_MS, readMs: Int = READ_MS, landed: (String) -> Unit = {}, sized: (Long) -> Unit = {},
+        named: (String) -> Unit = {},
     ): InputStream {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = connectMs
@@ -69,6 +72,7 @@ object RangeRequest {
             throw IOException(if (code == HttpURLConnection.HTTP_PARTIAL) "the server sent another range" else "the server answered $code to a range")
         }
         landed(c.url.toString())
+        c.getHeaderField("Content-Disposition")?.let(named)
         Regex("""/(\d+)\s*$""").find(range)?.groupValues?.get(1)?.toLongOrNull()?.let(sized)
         val length = to - from + 1
         return object : FilterInputStream(c.inputStream) {

@@ -2667,13 +2667,16 @@ class AppGraph(
         val o = accountsData.keep.json(rememberKey(p))
         if (o.isEmpty()) return null
         val profile = o.filterKeys { it.startsWith("p_") }.map { (k, v) -> k.removePrefix("p_") to v.str }.toMap()
-        return Sources.Remembered(o["filename"].str, o["binge_group"].str, profile)
+        return Sources.Remembered(o["filename"].str, o["binge_group"].str, profile, pack = o["pack"].str, release = o["release"].str)
     }
 
     /** Kept after a source starts playing: the next episode (or the film again) prefers it. */
     fun rememberSource(p: PlayItem, s: Source) {
         val r = Sources.remember(s)
-        accountsData.keep.putJson(rememberKey(p), mapOf("filename" to r.filename, "binge_group" to r.bingeGroup) + r.profile.mapKeys { "p_" + it.key })
+        accountsData.keep.putJson(
+            rememberKey(p),
+            mapOf("filename" to r.filename, "binge_group" to r.bingeGroup, "pack" to r.pack, "release" to r.release) + r.profile.mapKeys { "p_" + it.key },
+        )
     }
 
     /** The second language when its sources come straight after the top pick (Settings › Languages), else null. */
@@ -2687,11 +2690,18 @@ class AppGraph(
         val now = clockMs()
         silentHosts.values.removeAll { it < now }
         notReady.values.removeAll { it < now }
-        val marked = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
+        val known = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
+        // a file named as another episode than the one asked for, or sent as one lately: last, and tagged
+        otherFiles.values.removeAll { it < now }
+        val mark = episodeMark(p)
+        val marked = Sources.markOtherEpisodes(
+            known, p.season, p.episode, wrong = otherFiles.keys.filter { it.startsWith(mark) }.map { it.removePrefix(mark) }.toSet(),
+            byName = com.prismtv.core.sources.EpisodeNames.judged(p.title),
+        )
         // Fit sources to my connection: too big for the speed measured (or chosen) after those that fit
         val limit = com.prismtv.core.sources.SourceFit.limitMbit(store[com.prismtv.core.sources.SourceFit.ID], store[com.prismtv.core.sources.SourceFit.SPEED])
         val sized = Sources.markHeavy(marked, com.prismtv.core.sources.SourceFit.runtime(p.title.runtime, p.isEpisode), limit)
-        return Sources.arrange(Sources.preferRemembered(sized, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
+        return Sources.arrange(Sources.carryOn(sized, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
     }
 
     /** A source whose server didn't answer: last in the list for 15 minutes. */
@@ -2702,6 +2712,17 @@ class AppGraph(
     /** A source the debrid service hasn't got yet (its "downloading" clip played): not cached for 6 hours. */
     fun sourceNotReady(s: Source) {
         Sources.fileMark(s).takeIf { it.isNotEmpty() }?.let { notReady[it] = clockMs() + 6 * 3_600_000L }
+    }
+
+    /** Links that led to another episode ([sourceOtherEpisode]): the episode asked for and the link's mark -> until. */
+    private val otherFiles = HashMap<String, Long>()
+
+    private fun episodeMark(p: PlayItem) = "${p.title.tmdb}:${p.season}:${p.episode}:"
+
+    /** [s]'s server sent another episode's file than [p]'s: last and tagged in that episode's list for a day. */
+    fun sourceOtherEpisode(p: PlayItem, s: Source) {
+        otherFiles[episodeMark(p) + Sources.linkMark(s)] = clockMs() + 24 * 3_600_000L
+        if (sources.item == p) sources.otherEpisode(s)
     }
 
     /** The source list, over the title's page. */
@@ -2844,6 +2865,7 @@ class AppGraph(
             }
         },
         silent = ::sourceSilent,
+        otherEpisode = ::sourceOtherEpisode,
         events = { party.event(it) },
         party = { party.people },
         watchParty = { party.start() },
@@ -3048,7 +3070,9 @@ class AppGraph(
         worker.launch {
             val found = io {
                 val l = addonLinks.forStreams()
-                if (l.isEmpty()) emptyList() else orderSources(p, findSources(l, p).flatMap { it.sources })
+                // the same season pack, or the source most like it, before the suggestion: an episode carries on from the
+                // one before it (the add-on's player._play)
+                if (l.isEmpty()) emptyList() else Sources.carriedFirst(orderSources(p, findSources(l, p).flatMap { it.sources }))
             }
             if (ask != playAsk || screen != Screen.PLAYER || player.item != p || player.source != null) return@launch
             if (found.isEmpty()) {

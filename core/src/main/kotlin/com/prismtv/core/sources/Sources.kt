@@ -49,6 +49,8 @@ data class Source(
     val remembered: Boolean = false,
     /** Too big for the connection (Fit sources to my connection): after the sources that fit, and tagged so. */
     val heavy: Boolean = false,
+    /** Its file is another episode than the one asked for ([EpisodeNames]): last, and tagged so. */
+    val otherEpisode: Boolean = false,
 ) {
     val quality: String get() = when {
         resolution >= 2160 -> "4K"
@@ -103,7 +105,7 @@ data class Source(
                 "web" to (source == "web-dl" || source == "webrip"), "imax" to imax, "atmos" to ("Atmos" in sound),
                 "truehd" to ("TrueHD" in sound), "dtsx" to ("DTS:X" in sound), "dtshd" to ("DTS-HD" in sound), "ddp" to ("DD+" in sound),
                 "ch71" to (channels == "7.1"), "ch51" to (channels == "5.1"), "hevc" to (codec == "HEVC"), "av1" to (codec == "AV1"),
-                "avc" to (codec == "AVC"), "tenbit" to tenBit, "multi" to multiAudio, "heavy" to heavy,
+                "avc" to (codec == "AVC"), "tenbit" to tenBit, "multi" to multiAudio, "heavy" to heavy, "other" to otherEpisode,
             )
             return Chip.ORDER.filter { on[it] == true }.mapNotNull { Chip.STYLE[it] }
         }
@@ -163,9 +165,10 @@ data class Chip(val label: String, val colour: Long, val dark: Boolean) {
             "ddp" to Chip("DD+", 0xFFAEB4BE, true), "ch71" to Chip("7.1", 0xFF374151, false), "ch51" to Chip("5.1", 0xFF374151, false),
             "multi" to Chip("MULTI", 0xFF374151, false), "dv7" to Chip("DV P7", 0xFF8E44EC, false), "imax" to Chip("IMAX", 0xFF0F766E, false),
             "usenet" to Chip("USENET", 0xFF4B5563, false), "heavy" to Chip("TOO BIG", 0xFFB45309, false),
+            "other" to Chip("OTHER EPISODE", 0xFFB91C1C, false),
         )
         val ORDER = listOf(
-            "heavy", "usenet", "dv7", "dv", "hdr10p", "hdr10", "hdr", "remux", "bluray", "web", "imax", "atmos", "truehd", "dtsx",
+            "other", "heavy", "usenet", "dv7", "dv", "hdr10p", "hdr10", "hdr", "remux", "bluray", "web", "imax", "atmos", "truehd", "dtsx",
             "dtshd", "ddp", "ch71", "ch51", "hevc", "av1", "avc", "tenbit", "multi",
         )
     }
@@ -351,6 +354,11 @@ object Sources {
      */
     fun arrange(all: List<Source>, filter: String = "all", sort: String = "recommended", second: String? = null): List<Source> {
         val shown = all.filter { matches(it, filter) }
+        // another episode's file: after every other source, however they are sorted
+        val others = shown.filter { it.otherEpisode }
+        if (others.isNotEmpty() && others.size < shown.size) {
+            return arrange(shown - others.toSet(), "all", sort, second) + arrange(others, "all", sort, second)
+        }
         when (sort) {
             "size" -> return shown.sortedByDescending { it.bytes }
             "quality" -> return shown.sortedWith(BY_QUALITY)
@@ -385,6 +393,9 @@ object Sources {
     /** What a source's file is known by between searches: its file name, else the end of its link. */
     fun fileMark(s: Source): String = s.stream.filename.ifEmpty { s.stream.url.substringBefore('?').substringAfterLast('/') }
 
+    /** One link of one add-on, the same between searches, without the link itself (it can hold a key). */
+    fun linkMark(s: Source): String = (s.stream.addon + s.stream.url.substringBefore('?')).hashCode().toString(36)
+
     /** Sources on a server that just failed to answer go to the end and say so (sources.mark_silent). */
     fun markSilent(all: List<Source>, hosts: Set<String>): List<Source> =
         all.map { s -> (hostOf(s.stream.url) in hosts).let { if (it != s.silent) s.copy(silent = it) else s } }
@@ -392,6 +403,21 @@ object Sources {
     /** Sources the debrid service answered with its "downloading" clip lately are not cached (sources.mark_not_ready). */
     fun markNotReady(all: List<Source>, marks: Set<String>): List<Source> =
         if (marks.isEmpty()) all else all.map { s -> if (fileMark(s) in marks && s.cached != false) s.copy(cached = false) else s }
+
+    /**
+     * Sources whose file is another episode than [season] [episode] marked ([EpisodeNames]): [wrong] holds the links that
+     * led to another episode a while ago ([linkMark]). Going by the names alone, only when at least one of the
+     * sources names the episode asked for: a show numbered another way everywhere has no wrong ones.
+     */
+    fun markOtherEpisodes(all: List<Source>, season: Int?, episode: Int?, wrong: Set<String> = emptySet(), byName: Boolean = true): List<Source> {
+        if (season == null || episode == null || all.isEmpty()) return all
+        val fits = all.map { if (byName) EpisodeNames.fit(it, season, episode) else EpisodeFit.UNKNOWN }
+        val named = EpisodeFit.SAME in fits
+        return all.mapIndexed { i, s ->
+            val other = linkMark(s) in wrong || (named && fits[i] == EpisodeFit.OTHER)
+            if (other != s.otherEpisode) s.copy(otherEpisode = other) else s
+        }
+    }
 
     /**
      * True when what started playing is far too short to be the title: the debrid service's "not cached yet,
@@ -416,12 +442,78 @@ object Sources {
         "lead_audio" to s.audio.firstOrNull().orEmpty(),
     )
 
-    /** What is kept about the source that played (sources.remember): its file, its binge group and its kind. */
-    data class Remembered(val filename: String, val bingeGroup: String, val profile: Map<String, String>)
+    /**
+     * What is kept about the source that played (sources.remember): its file, its binge group and its kind; and since 29
+     * Dec 2026 its [pack] (the torrent it came from, [packOf]) and its [release] (its name but for the episode,
+     * [releaseOf]), so the next episode plays from the very same season pack, or the same release.
+     */
+    data class Remembered(
+        val filename: String, val bingeGroup: String, val profile: Map<String, String>, val pack: String = "", val release: String = "",
+    )
 
-    fun remember(s: Source) = Remembered(s.stream.filename, s.stream.bingeGroup, profile(s))
+    fun remember(s: Source) = Remembered(s.stream.filename, s.stream.bingeGroup, profile(s), packOf(s), releaseOf(s))
+
+    private val HASH = Regex("(?<![0-9a-zA-Z])[0-9a-fA-F]{40}(?![0-9a-zA-Z])")
+
+    /**
+     * The torrent a source's file is in: its info hash, which add-ons put in a debrid link's path (the last one there:
+     * an earlier part of the path can be a key) or, for a season pack, in its binge group. "" when neither has one.
+     */
+    fun packOf(s: Source): String =
+        (HASH.findAll(s.stream.url.substringBefore('?')).lastOrNull() ?: HASH.find(s.stream.bingeGroup))?.value?.lowercase().orEmpty()
+
+    private val EPISODE_MARK = Regex("""(?i)(?<![a-z0-9])(?:s\d{1,4}[ .-]{0,3}e\d{1,4}(?:[ .-]?e?\d{1,3}(?![\dpi]))*|\d{1,2}x\d{2,3})(?![0-9])""")
+    private val RELEASE_TAIL = Regex("""(?i)\b(?:2160p|1440p|1080[pi]|720p|576p|480p|4k|uhd|amzn|nf|dsnp|hmax|max|atvp|hulu|blu-?ray|b[dr]rip|web-?dl|web-?rip|web|hdtv|remux)\b""")
+
+    /**
+     * An episode file's name without its episode: "Show.S02E05.The.Title.1080p.WEB-DL.H264-GRP.mkv" gives the show and
+     * "1080p web-dl h264-grp", the same for every episode of that release. "" for a name with no episode, or none of
+     * the release's own words after it.
+     */
+    fun releaseOf(s: Source): String {
+        val name = s.stream.filename.ifEmpty { EpisodeNames.linkName(s.stream.url) }.replace('_', ' ').replace(Regex("\\.(mkv|mp4|avi|m4v|ts|webm)$", RegexOption.IGNORE_CASE), "")
+        val at = EPISODE_MARK.find(name) ?: return ""
+        val after = name.substring(at.range.last + 1)
+        val tail = RELEASE_TAIL.find(after) ?: return ""
+        fun plain(t: String) = t.lowercase().replace(Regex("[ .\\[\\]()]+"), " ").trim(' ', '-')
+        return plain(name.substring(0, at.range.first)) + "|" + plain(after.substring(tail.range.first))
+    }
+
+    /**
+     * The source to carry on from, marked and first: the list shows it straight after the suggestion ([arrange]), and
+     * Next Episode (and Play the first source) plays it ([carriedFirst]), so an episode carries on from the one before. Trung, 29 Dec 2026: "can it already detect the same source origin of the
+     * playing episode and just continue from there? Like when sources have multiple files of different episodes". In
+     * turn: the same season pack, the same file, the add-on's own binge group, the same release, then the source most
+     * like it (the same resolution and most of the rest: [likeness], as the add-on's sources.prefer_remembered);
+     * of several, the one most like it. Never one that isn't ready, is on a server that doesn't answer or is another
+     * episode's file.
+     */
+    fun carryOn(all: List<Source>, kept: Remembered?): List<Source> {
+        if (kept == null || all.isEmpty()) return all
+        fun ready(s: Source) = s.cached != false && !s.silent && !s.otherEpisode && !s.cam
+        val ways = listOf<Pair<String, (Source) -> String>>(
+            kept.pack to ::packOf, kept.filename to { it.stream.filename }, kept.bingeGroup to { it.stream.bingeGroup }, kept.release to ::releaseOf,
+        )
+        var pick = -1
+        for ((value, of) in ways) {
+            if (value.isEmpty()) continue
+            pick = all.indices.filter { ready(all[it]) && of(all[it]) == value }.maxByOrNull { likeness(all[it], kept.profile) } ?: -1
+            if (pick >= 0) break
+        }
+        if (pick < 0) {
+            pick = all.indices.filter { ready(all[it]) }.maxByOrNull { likeness(all[it], kept.profile) } ?: -1
+            if (pick < 0 || kept.profile.isEmpty() || likeness(all[pick], kept.profile) < 6) return all
+        }
+        return listOf(all[pick].copy(remembered = true)) + all.filterIndexed { j, _ -> j != pick }.map { if (it.remembered) it.copy(remembered = false) else it }
+    }
 
     private val WEIGHTS = mapOf("addon" to 2, "service" to 2, "source" to 3, "dv" to 2, "hdr" to 1, "codec" to 1, "group" to 4, "lead_audio" to 1)
+
+    /** The source marked as the one to carry on from ([carryOn]) before the suggestion, for playing without the list. */
+    fun carriedFirst(all: List<Source>): List<Source> {
+        val i = all.indexOfFirst { it.remembered }
+        return if (i <= 0) all else listOf(all[i]) + all.filterIndexed { j, _ -> j != i }
+    }
 
     /** How alike a source is to the remembered kind; 0 when it isn't the same resolution or can't play now. */
     private fun likeness(s: Source, wanted: Map<String, String>): Int {
@@ -429,32 +521,6 @@ object Sources {
         if (mine["resolution"] != wanted["resolution"] || s.cached == false || s.cam) return 0
         return 1 + WEIGHTS.entries.sumOf { (k, w) -> if (!mine[k].isNullOrEmpty() && mine[k] == wanted[k]) w else 0 } +
             listOf("dv", "hdr").count { mine[it].isNullOrEmpty() && wanted[it].isNullOrEmpty() }
-    }
-
-    /**
-     * The version played last time first: the same file, else the same binge group, else the source most like it (the
-     * same resolution and most of the rest) (sources.prefer_remembered).
-     */
-    fun preferRemembered(all: List<Source>, kept: Remembered?): List<Source> {
-        if (kept == null || all.isEmpty()) return all
-        for (value in listOf(kept.filename to { s: Source -> s.stream.filename }, kept.bingeGroup to { s: Source -> s.stream.bingeGroup })) {
-            if (value.first.isEmpty()) continue
-            val i = all.indexOfFirst { value.second(it) == value.first }
-            if (i >= 0) return listOf(all[i].copy(remembered = true)) + all.filterIndexed { j, _ -> j != i }
-        }
-        if (kept.profile.isEmpty()) return all
-        // the best likeness, the earliest on a tie
-        var best = -1
-        var bestScore = 0
-        all.forEachIndexed { i, s ->
-            val l = likeness(s, kept.profile)
-            if (l > bestScore) {
-                best = i
-                bestScore = l
-            }
-        }
-        if (best < 0 || bestScore < 6) return all
-        return listOf(all[best].copy(remembered = true)) + all.filterIndexed { j, _ -> j != best }
     }
 
     /** One add-on's answer: its name, its streams, and whether it answered at all. */
