@@ -341,8 +341,13 @@ jobs:
       - name: Build and try it
         if: steps.out.outputs.go == 'true'
         run: |
+          exec > >(tee program-log.txt) 2>&1
           set -euo pipefail
-          sudo apt-get update -q && sudo apt-get install -yq g++-aarch64-linux-gnu qemu-user-static
+          sudo apt-get update -q || true
+          sudo apt-get install -yq g++-aarch64-linux-gnu zstd unzip
+          # the emulator's package changed its name in newer Ubuntus
+          sudo apt-get install -yq qemu-user-static || sudo apt-get install -yq qemu-user
+          QEMU="$(command -v qemu-aarch64-static || command -v qemu-aarch64)"
           bash scripts/build-translate-program.sh out
           mkdir -p models
           for m in en-vi-3.0 ko-en-3.1; do
@@ -350,7 +355,14 @@ jobs:
             unzip -q "models/$m.zip" -d "models/$m" && rm "models/$m.zip"
           done
           bash scripts/try-translate-program.sh models out/prism-translate-x86_64
-          bash scripts/try-translate-program.sh models qemu-aarch64-static -cpu cortex-a53 out/prism-translate-aarch64
+          bash scripts/try-translate-program.sh models "$QEMU" -cpu cortex-a53 out/prism-translate-aarch64
+      - name: Publish its log
+        if: always() && steps.out.outputs.go == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p program-out && cp program-log.txt program-out/ || true
+          bash scripts/publish-ci-results.sh program-out "build/${GITHUB_REF_NAME}/translate-program" || true
       - name: Put it on its release
         if: steps.out.outputs.go == 'true'
         run: |
