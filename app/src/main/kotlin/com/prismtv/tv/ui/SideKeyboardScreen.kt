@@ -1,10 +1,10 @@
 package com.prismtv.tv.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -52,13 +53,13 @@ import com.prismtv.core.looks.glassLook
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.SettingsBackdrop
 import com.prismtv.design.glass.Backdrop
+import com.prismtv.design.motion.growSpec
+import com.prismtv.design.motion.rememberWobble
+import com.prismtv.design.motion.wobble
 import com.prismtv.design.theme.Inter
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.design.theme.Palettes
-import com.prismtv.design.motion.growSpec
-import com.prismtv.design.motion.rememberWobble
-import com.prismtv.design.motion.wobble
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.keyboard.PreviewCard
 import com.prismtv.tv.pictures.rememberPicture
@@ -82,6 +83,9 @@ private val PREVIEW_Y = 166.dp
 private val PREVIEW_SIZE = 100.dp
 private val PREVIEW_STEP = 127.dp
 private const val PREVIEW_ZOOM = 1.12f
+
+/** Room left of the results row for the first card's grow and glow; the keys end 48 dp left of the row. */
+private val PREVIEW_ROOM = 26.dp
 private const val PREVIEW_REST_MS = 450L
 private const val TWO_LINES = 48
 
@@ -126,21 +130,36 @@ fun SideKeyboardScreen(kb: KeyboardModel, home: Backdrop?) {
     }
 }
 
-/** A search's results beside the keys: "Top Results" and a row of square cards, four in view, sliding with the focus. */
+/**
+ * A search's results beside the keys: "Top Results" and a row of square cards, four in view, sliding with the focus.
+ * The cards before the first one in view fade as they slide away and are cut [PREVIEW_ROOM] left of the row, so none
+ * stays under the keys (Trung's photo of 28 Dec 2026: a result sat behind the letters once the row had moved on).
+ */
 @Composable
 private fun Preview(kb: KeyboardModel, cards: List<PreviewCard>, ink: Color, soft: Color) {
     PText("Top Results", 13.5.sp, FontWeight.Medium, soft, Modifier.offset(TEXT_X + 2.dp, PREVIEW_HEAD_Y).width(TEXT_W))
     val slide by animateDpAsState(-(PREVIEW_STEP * kb.previewFirst), tween(220, easing = androidx.compose.animation.core.CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "previewSlide")
-    Box(Modifier.offset { IntOffset((TEXT_X + slide).roundToPx(), PREVIEW_Y.roundToPx()) }) {
-        val from = (kb.previewFirst - 1).coerceAtLeast(0)
-        val to = minOf(cards.size - 1, kb.previewFirst + KeyboardModel.PREVIEW_IN_VIEW)
-        // the focused result's glow first, under the row (as Home's); not a channel's logo, kept whole on its tile
-        for (i in from..to) key("glow", i, cards[i].title) {
-            val c = cards[i]
-            if (!c.fit) GlowUnder(c.picture, previewGlow(c), 300, kb.inPreview && i == kb.previewAt, PREVIEW_SIZE, PREVIEW_SIZE, PREVIEW_ZOOM, Modifier.offset(PREVIEW_STEP * i, 0.dp))
-        }
-        for (i in from..to) key(i, cards[i].title) {
-            PreviewTile(cards[i], kb.inPreview && i == kb.previewAt, ink, Modifier.offset(PREVIEW_STEP * i, 0.dp))
+    Box(
+        Modifier.fillMaxSize().drawWithContent {
+            clipRect(left = (TEXT_X - PREVIEW_ROOM).toPx(), top = 0f, right = size.width, bottom = size.height) { this@drawWithContent.drawContent() }
+        },
+    ) {
+        Box(Modifier.offset { IntOffset((TEXT_X + slide).roundToPx(), PREVIEW_Y.roundToPx()) }) {
+            val from = (kb.previewFirst - 1).coerceAtLeast(0)
+            val to = minOf(cards.size - 1, kb.previewFirst + KeyboardModel.PREVIEW_IN_VIEW)
+            // the focused result's glow first, under the row (as Home's); not a channel's logo, kept whole on its tile
+            for (i in from..to) key("glow", i, cards[i].title) {
+                val c = cards[i]
+                val kept by animateFloatAsState(if (i < kb.previewFirst) 0f else 1f, tween(160), label = "previewGlowKept")
+                if (!c.fit) GlowUnder(
+                    c.picture, previewGlow(c), 300, kb.inPreview && i == kb.previewAt, PREVIEW_SIZE, PREVIEW_SIZE, PREVIEW_ZOOM,
+                    Modifier.offset(PREVIEW_STEP * i, 0.dp).graphicsLayer { alpha = kept },
+                )
+            }
+            for (i in from..to) key(i, cards[i].title) {
+                val kept by animateFloatAsState(if (i < kb.previewFirst) 0f else 1f, tween(160), label = "previewKept")
+                PreviewTile(cards[i], kb.inPreview && i == kb.previewAt, ink, Modifier.offset(PREVIEW_STEP * i, 0.dp).graphicsLayer { alpha = kept })
+            }
         }
     }
 }

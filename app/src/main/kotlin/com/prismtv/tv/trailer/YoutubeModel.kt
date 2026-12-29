@@ -43,6 +43,28 @@ class YoutubeModel(
     var length by mutableDoubleStateOf(0.0)
         private set
 
+    /**
+     * The video's subtitles as YouTube's player told them (its captions module): the tracks and the one on show. The
+     * remote can't reach the player's own CC button, so the Up Next panel beside it has one ([nextCaptions]).
+     */
+    var captions by mutableStateOf(YoutubeEmbed.Captions.NONE)
+        private set
+
+    /** The player has been asked for its tracks and has not answered yet. */
+    var captionsAsked by mutableStateOf(false)
+        private set
+
+    /** The player has told its tracks at least once (none told: the video has no subtitles). */
+    private var captionsTold by mutableStateOf(false)
+
+    /** The subtitles button's words. */
+    val captionsWords: String get() = when {
+        captionsAsked -> "Subtitles…"
+        captions.tracks.isNotEmpty() -> "Subtitles · " + captions.words
+        captionsTold -> "No subtitles"
+        else -> "Subtitles"
+    }
+
     /** Counts opens, so the view starts a new page and the timeout belongs to one trailer. */
     var opened by mutableIntStateOf(0)
         private set
@@ -72,8 +94,25 @@ class YoutubeModel(
         ready = false
         position = 0.0
         length = 0.0
+        captions = YoutubeEmbed.Captions.NONE
+        captionsAsked = false
+        captionsTold = false
         opened++
         return true
+    }
+
+    /**
+     * The subtitles button: the next choice (Off, then each of the video's tracks in turn, then Off). Before the player
+     * has said which tracks the video has, it is asked first and the first track is shown once it answers.
+     */
+    fun nextCaptions() {
+        if (key == null || !ready) return
+        if (captions.tracks.isEmpty()) {
+            captionsAsked = true
+            run?.invoke(YoutubeEmbed.CAPTIONS_ASK)
+            return
+        }
+        YoutubeEmbed.captions(captions.next())?.let { run?.invoke(it) }
     }
 
     fun onKey(k: Nav): Boolean {
@@ -122,6 +161,19 @@ class YoutubeModel(
         if (song) return say("YouTube won’t play “$name” here: skipped.")
         if (f.tryApp && openApp(k)) return
         say(f.words)
+    }
+
+    /** The page told its tracks ([YoutubeEmbed.Captions.parse]); a list asked for by the button shows its first track. */
+    fun onTracks(json: String) {
+        if (key == null) return
+        val told = YoutubeEmbed.Captions.parse(json)
+        captionsTold = true
+        // a track turned off can leave the module with nothing to list: the tracks known stay
+        captions = if (told.tracks.isEmpty() && captions.tracks.isNotEmpty()) captions.copy(on = told.on) else told
+        if (captionsAsked) {
+            captionsAsked = false
+            if (told.on.isEmpty()) told.tracks.firstOrNull()?.let { t -> YoutubeEmbed.captions(t.code)?.let { run?.invoke(it) } }
+        }
     }
 
     fun onTime(seconds: Double, total: Double) {

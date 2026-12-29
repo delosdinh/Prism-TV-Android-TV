@@ -39,7 +39,9 @@ import com.prismtv.core.looks.GlassRole
 import com.prismtv.core.looks.MaterialDesign
 import com.prismtv.core.music.MusicItem
 import com.prismtv.core.music.MusicVideos
+import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
+import com.prismtv.design.components.PlayerGlyphs
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.music.MusicVideoModel
@@ -107,9 +109,11 @@ private fun Panel(m: MusicVideoModel) {
             .glass(PanelShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
             .background(Brush.verticalGradient(listOf(p.panelTop, p.panelBottom)), PanelShape, alpha = FILM_FILL),
     ) {
-        Line("Up Next", 24.dp, 30.dp, 330.dp, 15.5.sp, p.text, weight = FontWeight.SemiBold)
+        val cc = m.subtitlesShown
+        Line("Up Next", 24.dp, 30.dp, if (cc) 160.dp else 330.dp, 15.5.sp, p.text, weight = FontWeight.SemiBold)
         val now = m.now
         Line(now?.let { "Playing: " + words(it) }.orEmpty(), 24.dp, 51.dp, 330.dp, 12.sp, p.textSecondary)
+        if (cc) SubtitlesButton(m.subtitlesWords, m.onSubtitles)
         Line("MUSIC VIDEOS", 30.dp, 69.5.dp, 320.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
         val list = m.upNext
         if (list.isEmpty()) {
@@ -124,6 +128,34 @@ private fun Panel(m: MusicVideoModel) {
         if (m.finding) Line("Finding more…", 24.dp, 478.dp, 330.dp, 11.sp, p.textSecondary)
     }
 }
+
+/**
+ * YouTube's subtitles, at the panel's top right (Trung, 29 Dec 2026: "I can't seem to navigate to the cc and other
+ * options here"): the player's own CC button can't be reached with a remote and nothing may be drawn over it, so the
+ * panel beside it has one. Up from the first video; OK turns them on, through each track, and off. A pill as the side
+ * bar's rows: the bright surface in focus.
+ */
+@Composable
+private fun SubtitlesButton(words: String, focused: Boolean) {
+    val p = LocalPalette.current
+    val grow by animateFloatAsState(if (focused) 1.05f else 1f, tween(180, easing = CubicOut), label = "subtitlesButton")
+    val ink = if (focused) INK else p.text
+    Box(
+        Modifier.offset(PANEL_W - 16.dp - SUB_W, 16.dp).size(SUB_W, 28.dp)
+            .graphicsLayer { scaleX = grow; scaleY = grow }
+            .background(
+                if (focused) Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)) else Brush.verticalGradient(listOf(p.rowIdle, p.rowIdle)),
+                RoundedCornerShape(50),
+            ),
+    ) {
+        PIcon(PlayerGlyphs.Subtitles, ink, 15.dp, Modifier.offset(10.dp, 6.5.dp))
+        Box(Modifier.offset(31.dp, 0.dp).size(SUB_W - 40.dp, 28.dp), contentAlignment = Alignment.CenterStart) {
+            PText(words, 11.5.sp, FontWeight.Medium, ink, if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier, maxLines = 1)
+        }
+    }
+}
+
+private val SUB_W = 176.dp
 
 private fun words(v: MusicItem): String = if (v.artist.isEmpty()) v.title else "${v.title} · ${v.artist}"
 

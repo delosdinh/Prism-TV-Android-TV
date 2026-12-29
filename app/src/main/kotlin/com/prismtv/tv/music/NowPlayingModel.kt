@@ -189,7 +189,8 @@ class NowPlayingModel(
                 Nav.LEFT -> focus = transport[(transport.indexOf(focus) + transport.size - 1) % transport.size]
                 Nav.RIGHT -> focus = transport[(transport.indexOf(focus) + 1) % transport.size]
                 Nav.UP -> focus = Focus.MORE
-                Nav.DOWN -> focus = Focus.LYRICS
+                // Stop first (Trung, 29 Dec 2026: "Navigating down from the control should be the stop as the first focus")
+                Nav.DOWN -> focus = Focus.STOP
                 Nav.OK -> when (focus) {
                     Focus.PREV -> player.previous()
                     Focus.NEXT -> player.next()

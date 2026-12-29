@@ -2371,6 +2371,8 @@ class AppGraph(
         },
         say = ::show,
         background = background,
+        subtitleWords = { youtube.captionsWords },
+        nextSubtitles = { youtube.nextCaptions() },
     )
 
     /** A music video in YouTube's own player; the page it was started from stays where Back goes. */

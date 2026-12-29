@@ -27,6 +27,7 @@ class MusicVideoModelTest {
     private var done = 0
     private val said = mutableListOf<String>()
     private var picks: (MusicItem) -> List<MusicItem> = { emptyList() }
+    private var subtitles = 0
 
     private val m = MusicVideoModel(
         picks = { picks(it) },
@@ -37,6 +38,8 @@ class MusicVideoModelTest {
         done = { done++ },
         say = { said += it },
         background = { runBlocking { it() } },
+        subtitleWords = { "Subtitles · Off" },
+        nextSubtitles = { subtitles++ },
     )
 
     @Test
@@ -51,6 +54,27 @@ class MusicVideoModelTest {
         assertEquals(listOf("b", "c"), onYoutube)
         told!!(YoutubeEnd.REFUSED)
         assertEquals("p1", m.now?.id)
+    }
+
+    @Test
+    fun upNextBesideYoutubesPlayerHasASubtitlesButtonAboveTheVideos() {
+        // Trung, 29 Dec 2026: "I can't seem to navigate to the cc and other options here"
+        m.play(listOf(yt("a"), yt("b"), yt("c")), 0)
+        assertTrue(m.subtitlesShown)
+        assertTrue(m.onYoutubeKey(Nav.DOWN))
+        assertTrue(m.listOpen)
+        assertEquals(0, m.listAt)
+        m.listKey(Nav.UP)
+        assertTrue(m.onSubtitles)
+        assertEquals("Subtitles · Off", m.subtitlesWords)
+        m.listKey(Nav.OK)
+        assertEquals(1, subtitles)
+        assertTrue(m.listOpen)
+        m.listKey(Nav.DOWN)
+        assertEquals(0, m.listAt)
+        // a server's video plays in Prism TV's player, which has its own subtitles button
+        m.play(listOf(serverVideo), 0)
+        assertFalse(m.subtitlesShown)
     }
 
     @Test
