@@ -12,15 +12,19 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +55,7 @@ import com.prismtv.design.components.PText
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.pictures.rememberPicture
+import com.prismtv.tv.title.BarTab
 import com.prismtv.tv.title.SeasonsBar
 import kotlinx.coroutines.delay
 
@@ -75,7 +80,6 @@ private val SEASONS_W = 188.dp
 private val EPISODES_X = 214.dp
 private val EPISODES_W = 362.dp
 private val PILL_W = 180.dp
-private val ROW_W = 354.dp
 private val ROW_IN = 4.dp
 private val ROW_DOWN = 2.5.dp
 private val PIC = RoundedCornerShape(4.dp)
@@ -83,6 +87,8 @@ private val PIC = RoundedCornerShape(4.dp)
 private val CHAPTERS_W = 560.dp
 private val CHAPTER_ROW_W = 552.dp
 private val TAB = RoundedCornerShape(50)
+/** The pills' row under the title's name (29 Dec 2026): how far down it puts the lists. */
+private val PILLS_H = 36.dp
 
 /**
  * The seasons side bar (the add-on's prismtv-seasons.xml): the screen dims, the panel slides in 48 dp from the right
@@ -158,36 +164,73 @@ private fun PanelBody(bar: SeasonsBar, show: com.prismtv.core.browse.Title, menu
             ),
     ) {
         // the skin's labels, each centred in its height: the show (48, 36, 48 px high), its count (86, 32 high), the
-        // two lists' headings (124, 30 high); short of the pills while they are there (0.99.120)
-        val head = if (bar.tabs) 340.dp else 544.dp
-        Line(show.title, 24.dp, 30.dp, head, 15.5.sp, p.text, weight = FontWeight.SemiBold)
-        Line(bar.sub, 24.dp, 51.dp, head, 12.sp, p.textSecondary)
-        if (bar.tabs) {
-            // Episodes / Chapters: the Settings pages' pills at the panel's top right (gen_dialogs SB_TAB_*: 200 x 70 px)
-            TabPill("Episodes", 376.dp, chosen = !bar.chapterMode, focused = bar.onTabs && !bar.chapterMode)
-            TabPill("Chapters", 476.dp, chosen = bar.chapterMode, focused = bar.onTabs && bar.chapterMode)
+        // two lists' headings (124, 30 high)
+        val pills = bar.tabs
+        Line(show.title, 24.dp, 30.dp, 544.dp, 15.5.sp, p.text, weight = FontWeight.SemiBold, raw = true)
+        Line(bar.sub, 24.dp, 51.dp, 544.dp, 12.sp, p.textSecondary)
+        // the pills' own row under the name (up to four of them, one as long as Continue Watching): the lists start
+        // lower by it
+        if (pills) {
+            Row(Modifier.offset(16.dp, 63.dp).height(35.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                for (t in bar.tabList) TabPill(t.label, chosen = bar.tab == t, focused = bar.onTabs && bar.tab == t)
+            }
         }
-        if (bar.chapterMode) {
-            // (0.99.120) the chapters: one list the width of both columns, the one that plays in focus
-            Line(bar.chaptersTitle, 30.dp, 69.5.dp, 540.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
-            Column(bar.chapters.size, bar.chapterAt, EPISODE_STEP, Modifier.offset(SEASONS_X, 81.dp).size(CHAPTERS_W, LIST_H)) { i ->
-                ChapterRowView(bar.chapters[i], i + 1, bar.chapterPicture, focused = !bar.onTabs && i == bar.chapterAt)
+        val down = if (pills) PILLS_H else 0.dp
+        val top = 81.dp + down
+        val listH = LIST_H - down
+        val heading = 69.5.dp + down
+        if (bar.tab != BarTab.EPISODES) {
+            // (0.99.120) one list the width of both columns: the chapters (the one that plays in focus), who is in it,
+            // or what else to carry on with
+            val words = when (bar.tab) {
+                BarTab.CHAPTERS -> bar.chaptersTitle
+                BarTab.CAST -> bar.castTitle
+                else -> bar.goingTitle
+            }
+            Line(words, 30.dp, heading, 540.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
+            val place = Modifier.offset(SEASONS_X, top).size(CHAPTERS_W, listH)
+            when (bar.tab) {
+                BarTab.CHAPTERS -> Column(bar.chapters.size, bar.chapterAt, EPISODE_STEP, listH, place) { i ->
+                    ChapterRowView(bar.chapters[i], i + 1, bar.chapterPicture, focused = !bar.onTabs && i == bar.chapterAt)
+                }
+                BarTab.CAST -> {
+                    val people = bar.people.orEmpty()
+                    Column(people.size, bar.personAt, EPISODE_STEP, listH, place) { i ->
+                        PersonRow(people[i].name, bar.personLine(i), people[i].thumb, focused = !bar.onTabs && i == bar.personAt)
+                    }
+                }
+                else -> {
+                    val going = bar.going.orEmpty()
+                    Column(going.size, bar.goingAt, EPISODE_STEP, listH, place) { i ->
+                        val t = going[i]
+                        EpisodeRow(
+                            bar.goingPicture(t), false, t.progress.takeIf { it > 0 }, bar.goingTop(t), bar.goingName(t), bar.goingLine(t),
+                            focused = !bar.onTabs && i == bar.goingAt, playing = false, watched = false, width = CHAPTERS_W,
+                        )
+                    }
+                }
+            }
+            val note = if (bar.tab == BarTab.CAST) bar.castNote else if (bar.tab == BarTab.CONTINUE) bar.goingNote else ""
+            if (note.isNotEmpty()) {
+                Box(Modifier.offset(SEASONS_X, top).size(CHAPTERS_W, EPISODE_STEP), contentAlignment = Alignment.Center) {
+                    PText(note, 13.5.sp, FontWeight.Medium, p.textSecondary, align = TextAlign.Center)
+                }
             }
             return@Box
         }
-        Line("SEASONS", 30.dp, 69.5.dp, 180.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
-        Line(bar.episodesTitle, 228.dp, 69.5.dp, 354.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
+        Line("SEASONS", 30.dp, heading, 180.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
+        Line(bar.episodesTitle, 228.dp, heading, 354.dp, 10.5.sp, p.textSecondary, weight = FontWeight.SemiBold, spacing = 0.6.sp)
         // the seasons
         val three = bar.names
         val seasonStep = if (three) SEASON_STEP3 else SEASON_STEP
-        Column(bar.seasons.size, bar.seasonAt, seasonStep, Modifier.offset(SEASONS_X, 81.dp).size(SEASONS_W, LIST_H)) { i ->
+        Column(bar.seasons.size, bar.seasonAt, seasonStep, listH, Modifier.offset(SEASONS_X, top).size(SEASONS_W, listH)) { i ->
             val s = bar.seasons[i]
             val chosen = i == bar.seasonAt
             SeasonRow(bar.seasonName(s), bar.seasonOwn(s), bar.seasonCount(s), three, seasonStep, focused = chosen && !bar.onEpisodes && !bar.onTabs, marked = chosen && (bar.onEpisodes || bar.onTabs))
         }
         // the episodes of the season shown
         if (bar.episodes.isNotEmpty()) {
-            Column(bar.episodes.size, bar.episodeAt, EPISODE_STEP, Modifier.offset(EPISODES_X, 81.dp).size(EPISODES_W, LIST_H)) { i ->
+            Column(bar.episodes.size, bar.episodeAt, EPISODE_STEP, listH, Modifier.offset(EPISODES_X, top).size(EPISODES_W, listH)) { i ->
                 val e = bar.episodes[i]
                 EpisodeRow(
                     bar.picture(e), bar.blurred(e), bar.progress(e), bar.episodeTop(e), bar.episodeName(e), bar.episodeLine(e),
@@ -195,7 +238,7 @@ private fun PanelBody(bar: SeasonsBar, show: com.prismtv.core.browse.Title, menu
                 )
             }
         } else if (bar.note.isNotEmpty()) {
-            Box(Modifier.offset(EPISODES_X, 81.dp).size(EPISODES_W, EPISODE_STEP), contentAlignment = Alignment.Center) {
+            Box(Modifier.offset(EPISODES_X, top).size(EPISODES_W, EPISODE_STEP), contentAlignment = Alignment.Center) {
                 PText(bar.note, 13.5.sp, FontWeight.Medium, p.textSecondary, align = TextAlign.Center)
             }
         }
@@ -204,8 +247,8 @@ private fun PanelBody(bar: SeasonsBar, show: com.prismtv.core.browse.Title, menu
 
 /** A column of rows [step] apart, scrolled (200 ms, cubic out) so the row at [at] stays in view with one after it. */
 @Composable
-private fun Column(n: Int, at: Int, step: Dp, modifier: Modifier, row: @Composable (Int) -> Unit) {
-    val shown = (LIST_H / step).toInt()
+private fun Column(n: Int, at: Int, step: Dp, height: Dp, modifier: Modifier, row: @Composable (Int) -> Unit) {
+    val shown = (height / step).toInt()
     val first = (at - shown + 2).coerceAtLeast(0).coerceAtMost((n - shown).coerceAtLeast(0))
     val scroll by animateDpAsState(-(step * first), tween(200, easing = CubicOut), label = "barScroll")
     // cut off above and below only (rows scroll out there): the focused row grows past the list's sides, as on Kodi
@@ -228,14 +271,14 @@ private fun Column(n: Int, at: Int, step: Dp, modifier: Modifier, row: @Composab
 @Composable
 private fun Line(
     text: String, x: Dp, middle: Dp, width: Dp, size: TextUnit, colour: Color, scroll: Boolean = false,
-    weight: FontWeight = FontWeight.Medium, spacing: TextUnit = TextUnit.Unspecified,
+    weight: FontWeight = FontWeight.Medium, spacing: TextUnit = TextUnit.Unspecified, raw: Boolean = false,
 ) {
     if (text.isEmpty()) return
     val tall = 24.dp
     Box(Modifier.offset(x, middle - tall / 2).size(width, tall), contentAlignment = Alignment.CenterStart) {
         PText(
             text, size, weight, colour, if (scroll) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier, maxLines = 1,
-            letterSpacing = spacing,
+            letterSpacing = spacing, raw = raw,
         )
     }
 }
@@ -266,7 +309,7 @@ private fun SeasonRow(name: String, own: String, count: String, three: Boolean, 
         when {
             three && own.isNotEmpty() -> {
                 Line(name, 14.dp, 16.5.dp, 152.dp, 14.5.sp, ink, weight = FontWeight.Normal)
-                Line(own, 14.dp, 32.5.dp, 152.dp, 12.sp, second, scroll = focused)
+                Line(own, 14.dp, 32.5.dp, 152.dp, 12.sp, second, scroll = focused, raw = true)
                 Line(count, 14.dp, 46.5.dp, 152.dp, 12.sp, second)
             }
             three -> {
@@ -281,6 +324,9 @@ private fun SeasonRow(name: String, own: String, count: String, three: Boolean, 
     }
 }
 
+/** "Episode 3": an episode with no name of its own, or one kept back (Spoilers), in Prism TV's own words. */
+private val UNNAMED = Regex("""(Episode|Special) \d+""")
+
 /**
  * An episode's row (0.99.118): its picture at the left (blurred by the Spoilers setting, as on the show page; a
  * part-watched one with the cards' bar at its foot), and beside it "Episode 3 · 30 Sep 1984" over the title, under that
@@ -290,16 +336,17 @@ private fun SeasonRow(name: String, own: String, count: String, three: Boolean, 
 @Composable
 private fun EpisodeRow(
     url: String, blur: Boolean, progress: Int?, top: String, name: String, line: String,
-    focused: Boolean, playing: Boolean, watched: Boolean,
+    focused: Boolean, playing: Boolean, watched: Boolean, width: Dp = EPISODES_W,
 ) {
     val p = LocalPalette.current
     val grow by animateFloatAsState(if (focused) 1.035f else 1f, tween(180, easing = CubicOut), label = "barEpisode")
     val green = if (focused || p.appearance == com.prismtv.core.looks.Appearance.LIGHT) Color(0xFF248A3D) else Color(0xFF30D158)
     val second = if (focused) Color(0xFF6E6E73) else p.textSecondary
     val picture = rememberPicture(url, if (blur) 92 else 300)
-    Box(Modifier.size(EPISODES_W, EPISODE_STEP).graphicsLayer { scaleX = grow; scaleY = grow }) {
+    val words = width - 152.5.dp
+    Box(Modifier.size(width, EPISODE_STEP).graphicsLayer { scaleX = grow; scaleY = grow }) {
         Box(
-            Modifier.offset(ROW_IN, ROW_DOWN).size(ROW_W, 60.dp).background(
+            Modifier.offset(ROW_IN, ROW_DOWN).size(width - 8.dp, 60.dp).background(
                 if (focused) Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)) else Brush.verticalGradient(listOf(p.rowIdle, p.rowIdle)),
                 BarRow,
             ),
@@ -315,35 +362,62 @@ private fun EpisodeRow(
                 drawRoundRect(Color.White, size = Size(size.width * progress / 100f, size.height), cornerRadius = r)
             }
         }
-        Line(top, 110.5.dp, 17.5.dp, 209.5.dp, 12.sp, second)
-        Line(name, 110.5.dp, 32.5.dp, 209.5.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal)
-        Line(line, 110.5.dp, 47.5.dp, 209.5.dp, 12.sp, if (playing) green else second)
+        Line(top, 110.5.dp, 17.5.dp, words, 12.sp, second)
+        Line(name, 110.5.dp, 32.5.dp, words, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal, raw = !UNNAMED.matches(name))
+        Line(line, 110.5.dp, 47.5.dp, words, 12.sp, if (playing) green else second)
         if (watched) PIcon(Icons.Rounded.Check, if (focused) INK else p.textSecondary, 18.dp, Modifier.offset(326.dp, 23.5.dp).height(18.dp))
     }
 }
 
 /**
- * (0.99.120) Episodes or Chapters at the side bar's top right (gen_dialogs.seasons_bar: the Settings pages' pills,
- * 200 x 70 px, pt_small): the one shown rests on glass, the focused one is the bright pill with dark words.
+ * (0.99.120; under the name since 29 Dec 2026, when Cast and Continue Watching joined Episodes and Chapters) A pill of
+ * the side bar (the Settings pages' pills, 70 px high, pt_small; as wide as its words, 184 px at least): the one shown
+ * rests on glass, the focused one is the bright pill with dark words.
  */
 @Composable
-private fun TabPill(words: String, x: Dp, chosen: Boolean, focused: Boolean) {
+private fun TabPill(words: String, chosen: Boolean, focused: Boolean) {
     val p = LocalPalette.current
     val grow by animateFloatAsState(if (focused) 1.05f else 1f, tween(180, easing = CubicOut), label = "barTab")
-    Box(Modifier.offset(x, 14.dp).size(100.dp, 35.dp), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.height(27.dp).graphicsLayer { scaleX = grow; scaleY = grow }
+            .then(
+                when {
+                    focused -> Modifier.clip(TAB).background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)))
+                    chosen -> Modifier.glass(TAB, role = GlassRole.CONTROL, material = MaterialDesign.FROSTED)
+                    else -> Modifier
+                },
+            )
+            .widthIn(min = 92.dp).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        PText(words, 13.5.sp, FontWeight.Medium, if (focused) INK else p.text.copy(alpha = 0.85f), align = TextAlign.Center, maxLines = 1)
+    }
+}
+
+/**
+ * Who is in it (his ask of 29 Dec 2026): an episode row's shape the width of both columns, the person's picture in a
+ * circle (a plain figure when TMDb has none), their name (scrolling while in focus) over who they play.
+ */
+@Composable
+private fun PersonRow(name: String, line: String, url: String, focused: Boolean) {
+    val p = LocalPalette.current
+    val grow by animateFloatAsState(if (focused) 1.035f else 1f, tween(180, easing = CubicOut), label = "barPerson")
+    val second = if (focused) Color(0xFF6E6E73) else p.textSecondary
+    val picture = rememberPicture(url.ifEmpty { null }, 185)
+    Box(Modifier.size(CHAPTERS_W, EPISODE_STEP).graphicsLayer { scaleX = grow; scaleY = grow }) {
         Box(
-            Modifier.size(92.dp, 27.dp).graphicsLayer { scaleX = grow; scaleY = grow }
-                .then(
-                    when {
-                        focused -> Modifier.clip(TAB).background(Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)))
-                        chosen -> Modifier.glass(TAB, role = GlassRole.CONTROL, material = MaterialDesign.FROSTED)
-                        else -> Modifier
-                    },
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            PText(words, 13.5.sp, FontWeight.Medium, if (focused) INK else p.text.copy(alpha = 0.85f), align = TextAlign.Center)
+            Modifier.offset(ROW_IN, ROW_DOWN).size(CHAPTER_ROW_W, 60.dp).background(
+                if (focused) Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)) else Brush.verticalGradient(listOf(p.rowIdle, p.rowIdle)),
+                BarRow,
+            ),
+        )
+        Box(Modifier.offset(14.dp, 8.5.dp).size(48.dp).clip(TAB).background(Color(0x33808080)), contentAlignment = Alignment.Center) {
+            if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, size) }
+            else PIcon(Icons.Rounded.Person, second, 26.dp, Modifier.size(26.dp))
         }
+        val alone = line.isEmpty()
+        Line(name, 76.dp, if (alone) 32.5.dp else 24.5.dp, 466.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal, raw = true)
+        Line(line, 76.dp, 42.5.dp, 466.dp, 12.sp, second)
     }
 }
 

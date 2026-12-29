@@ -40,6 +40,14 @@ class PlayerSubtitlesTest {
             positionMs = ms
         }
         override fun stop() = Unit
+        var lent: String? = null
+        override fun lendSubtitles(id: String): Boolean {
+            lent = id
+            return true
+        }
+        override fun takeBackSubtitles() {
+            lent = null
+        }
         override fun addSubtitleNow(sub: Engine.OutsideSubtitle): Boolean {
             if (refuse) return false
             added += sub
@@ -65,9 +73,12 @@ class PlayerSubtitlesTest {
         Engine.OutsideSubtitle("u2", "fr", "French · Subs one"),
     )
     private val asked = mutableListOf<String>()
+    private var muted = false
     private val model = PlayerModel(
         worker, engine = { video }, progress = { progress }, say = { said += it }, failed = { _, _, _ -> }, close = {},
         subtitleOffers = { offers },
+        setting = { if (it == "subs_auto") store[it] else "" },
+        soundOff = { muted },
         fetchSubtitle = { o -> asked += o.url; if (o.url == "bad") null else o.copy(text = "1\n00:00:01,000 --> 00:00:02,000\nHi\n") },
     )
 
@@ -95,6 +106,39 @@ class PlayerSubtitlesTest {
         assertEquals("fr", video.added.single().language)
         assertTrue(video.added.single().text!!.contains("Hi"))
         assertEquals("Subtitles: French · Subs one", said.last())
+    }
+
+    @Test
+    fun theyComeOnByThemselvesAfterSkippingBackAndWhileMuted() {
+        model.start(SampleSources.item, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 600_000
+        model.tick()
+        assertNull(video.lent)
+        // Left: ten seconds back, and what was said there is read as it is heard again
+        model.onKey(Nav.LEFT)
+        assertEquals(590_000L, video.positionMs)
+        assertEquals("0:0", video.lent)
+        video.positionMs = 601_000
+        model.tick()
+        assertNull(video.lent)
+        // on, Right doesn't bring them; muted does, until the sound is back
+        model.onKey(Nav.RIGHT)
+        model.tick()
+        assertNull(video.lent)
+        muted = true
+        model.tick()
+        assertEquals("0:0", video.lent)
+        muted = false
+        model.tick()
+        assertNull(video.lent)
+        // Settings › Playback › Subtitles by themselves, off: read as the next video starts
+        store["subs_auto"] = "off"
+        model.start(SampleSources.item, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 600_000
+        muted = true
+        model.onKey(Nav.LEFT)
+        model.tick()
+        assertNull(video.lent)
     }
 
     @Test

@@ -63,7 +63,7 @@ import kotlin.math.min
 @Composable
 fun PrismRoot(graph: AppGraph) = DesignCanvas {
     val look = graph.looks.look
-    PrismTheme(look) {
+    PrismTheme(look, graph.words) {
         CompositionLocalProvider(LocalFocusMotion provides graph.motion, LocalCardSpot provides graph.cardSpot) {
             val home = rememberBackdrop(look.blurLevel)
             // the whole Home screen, for the launcher's Settings background (Settings › System › Design choices)

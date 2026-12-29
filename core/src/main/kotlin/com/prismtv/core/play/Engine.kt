@@ -35,6 +35,13 @@ interface Engine {
     /** The length (ms) the header read by [probeShape] gave for the video at [url]; 0 when it didn't say. */
     fun probedLengthMs(url: String): Long = 0
 
+    /**
+     * The name of the file the link at [url] led to, as its server gave it once it answered; "" when not known. It can
+     * be another file than the add-on's row said (a season pack's wrong episode: [com.prismtv.core.sources.EpisodeNames]).
+     * Never logged.
+     */
+    fun fileName(url: String): String = ""
+
     val positionMs: Long
     val durationMs: Long
     val bufferedMs: Long
@@ -51,6 +58,15 @@ interface Engine {
     /** One of [subtitleTracks], or null for none. */
     fun chooseSubtitles(id: String?) = Unit
 
+    /**
+     * One of [subtitleTracks] shown for a while ([AutoSubs]), until [takeBackSubtitles] or a choice made with
+     * [chooseSubtitles]. False when it can't be shown.
+     */
+    fun lendSubtitles(id: String): Boolean = false
+
+    /** The subtitles as they were before [lendSubtitles]; nothing when others were chosen meanwhile. */
+    fun takeBackSubtitles() = Unit
+
     /** The video's chapters: their starts in ms, in order (empty: none, or not read yet). See [Chapters]. */
     val chapters: List<Long> get() = emptyList()
 
@@ -60,8 +76,14 @@ interface Engine {
     /** Stream info: what plays and how, line by line (name, value). */
     val details: List<Pair<String, String>> get() = emptyList()
 
-    /** A sound track or subtitles: [name] in words ("English · Dolby Digital Plus 5.1"), [chosen] when playing. */
-    data class Track(val id: String, val name: String, val chosen: Boolean)
+    /**
+     * A sound track or subtitles: [name] in words ("English · Dolby Digital Plus 5.1"), [chosen] when playing;
+     * its [language] as the file has it ("en", "eng"; "" when it doesn't say), and for subtitles whether they are only
+     * the parts in another language ([forced]) or for the hard of hearing ([described]).
+     */
+    data class Track(
+        val id: String, val name: String, val chosen: Boolean, val language: String = "", val forced: Boolean = false, val described: Boolean = false,
+    )
 
     var listener: Listener?
 

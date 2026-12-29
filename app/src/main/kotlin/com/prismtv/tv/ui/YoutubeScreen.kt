@@ -43,7 +43,7 @@ fun YoutubeScreen(m: YoutubeModel, videos: MusicVideoModel? = null) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            PText(m.name, 22.sp, FontWeight.SemiBold, Color.White, maxLines = 1)
+            PText(m.name, 22.sp, FontWeight.SemiBold, Color.White, maxLines = 1, raw = true)
             val what = if (videos?.active == true) "music video" else "trailer"
             PText("Loading the $what from YouTube…", 14.sp, FontWeight.Medium, Color.White.copy(alpha = 0.6f), maxLines = 1)
         }

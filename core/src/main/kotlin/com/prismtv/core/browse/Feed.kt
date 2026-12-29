@@ -23,6 +23,9 @@ data class Found(val movies: List<Title>, val shows: List<Title>, val people: Li
 /** A person's page: their name, what they are known for (and the year they were born), their films and shows. */
 data class PersonPage(val name: String, val line: String, val movies: List<Title>, val shows: List<Title>)
 
+/** Who is in a film or an episode, and who made it; [guests]: those who are only in that episode, by their ids. */
+data class Cast(val people: List<Credit>, val guests: Set<Int> = emptySet())
+
 /** Where Home's titles come from: TMDb ([TmdbFeed]), or made-up titles for the debug build's pictures ([SampleFeed]). */
 interface Feed {
     suspend fun hub(id: String): HubFeed
@@ -35,6 +38,9 @@ interface Feed {
 
     /** A season of a show, its episodes. */
     suspend fun episodes(show: Title, season: Int): List<Title> = emptyList()
+
+    /** Who is in a film, or in one episode of a show (the player's side panel). */
+    suspend fun cast(t: Title, season: Int? = null, episode: Int? = null): Cast = Cast(details(t)?.cast.orEmpty())
 
     /**
      * What a search finds: films and shows whose names match [text], the best first, films and shows taking turns
@@ -102,6 +108,8 @@ class TmdbFeed(
     }
 
     override suspend fun details(t: Title): Title? = if (t.tmdb > 0) browse.details(t.kind, t.tmdb) else null
+
+    override suspend fun cast(t: Title, season: Int?, episode: Int?): Cast = if (t.tmdb > 0) browse.cast(t, season, episode) else Cast(emptyList())
 
     /** One row's titles, as Home would show them (Add a Row's preview). */
     suspend fun row(spec: RowSpec): List<Title> = Rows.load(browse, spec, own, sources)

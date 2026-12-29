@@ -1,11 +1,14 @@
 package com.prismtv.tv
 
+import com.prismtv.core.browse.Credit
 import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.SampleFeed
 import com.prismtv.core.browse.SeasonInfo
 import com.prismtv.core.browse.Title
+import com.prismtv.core.play.ChapterRow
 import com.prismtv.core.sync.EpisodeMarks
 import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.title.BarTab
 import com.prismtv.tv.title.SeasonsBar
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -107,5 +110,84 @@ class SeasonsBarTest {
         b.load(0)
         assertEquals("Special 2", b.episodeName(b.episodes[0]))
         assertEquals("", b.episodeTop(b.episodes[0]))
+    }
+
+    private fun person(n: Int, role: String = "Role $n") = Credit(n, "Person $n", role, "")
+    private val row = ChapterRow(start = 0, progress = null, playing = true, label = "One", label2 = "Chapter 1", info = "")
+
+    /** His 29 Dec 2026 ask: "Continue Watching and Cast in the player's side panel". */
+    @Test
+    fun anEpisodeHasFourPillsAndEachShowsItsList() = runTest {
+        val b = SeasonsBar(FocusMotion()) { SampleFeed }
+        val people = mutableListOf<Credit>()
+        val titles = mutableListOf<Title>()
+        fun open() = b.openFor(
+            show, 4, playing = 4 to 1, known = 4 to episodes, chapters = listOf(row), more = true,
+            pickPerson = { people += it }, pickGoing = { titles += it },
+        ) { _, _ -> }
+        open()
+        assertEquals(listOf(BarTab.EPISODES, BarTab.CHAPTERS, BarTab.CAST, BarTab.CONTINUE), b.tabList)
+        // on the episode that plays; Up from the first is the pills
+        assertTrue(b.onEpisodes)
+        b.onKey(Nav.UP)
+        assertTrue(b.onTabs)
+        repeat(2) { b.onKey(Nav.RIGHT) }
+        assertEquals(BarTab.CAST, b.tab)
+        // still being fetched: nothing to go down into
+        assertEquals("Loading…", b.castNote)
+        b.onKey(Nav.DOWN)
+        assertTrue(b.onTabs)
+        b.givePeople(show, listOf(person(1), person(2, ""), person(3)), guests = setOf(3))
+        assertEquals("S4 E1  ·  3 PEOPLE  ·  1 GUEST STAR", b.castTitle)
+        assertEquals(listOf("Role 1", "", "Role 3  ·  Guest star"), (0..2).map { b.personLine(it) })
+        b.onKey(Nav.DOWN)
+        assertFalse(b.onTabs)
+        b.onKey(Nav.DOWN)
+        b.onKey(Nav.OK)
+        assertEquals(listOf(2), people.map { it.id })
+        assertFalse(b.open)
+
+        open()
+        // a new look: the lists are asked for again
+        assertNull(b.people)
+        val film = SampleFeed.title(5, Kind.MOVIE).copy(progress = 40, runtime = 100, year = 2021)
+        val other = episode(5, "The Long Way").copy(showTitle = "Another Show", progress = 50, runtime = 40)
+        b.giveGoing(show, listOf(film, other))
+        b.onKey(Nav.UP)
+        repeat(4) { b.onKey(Nav.RIGHT) }
+        assertEquals(BarTab.CONTINUE, b.tab)
+        assertEquals("2 TITLES", b.goingTitle)
+        assertEquals("2021", b.goingTop(film))
+        assertEquals("S4 E5  ·  The Long Way", b.goingTop(other))
+        assertEquals("Another Show", b.goingName(other))
+        assertTrue(b.goingLine(film).contains("left"))
+        b.onKey(Nav.DOWN)
+        b.onKey(Nav.DOWN)
+        b.onKey(Nav.OK)
+        assertEquals(listOf(other), titles)
+    }
+
+    @Test
+    fun aFilmWithoutChaptersOpensOnItsCast() = runTest {
+        val b = SeasonsBar(FocusMotion()) { SampleFeed }
+        val film = SampleFeed.title(5, Kind.MOVIE)
+        b.openFilm(film, "2021", emptyList(), "", more = true) {}
+        assertEquals(listOf(BarTab.CAST, BarTab.CONTINUE), b.tabList)
+        assertEquals(BarTab.CAST, b.tab)
+        // no list for another title is taken
+        b.givePeople(show, listOf(person(9)))
+        assertNull(b.people)
+        b.givePeople(film, listOf(person(1), person(2)))
+        assertFalse(b.onTabs)
+        assertEquals("2 PEOPLE", b.castTitle)
+        // nothing listed at all: the focus is on the pill, and the list says so
+        b.openFilm(film, "2021", emptyList(), "", more = true) {}
+        b.givePeople(film, emptyList())
+        assertTrue(b.onTabs)
+        assertEquals("No cast listed", b.castNote)
+        // a video of no title of Prism TV's: its chapters alone, no pills
+        b.openFilm(film, "", listOf(row), "") {}
+        assertFalse(b.tabs)
+        assertTrue(b.chapterMode)
     }
 }

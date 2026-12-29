@@ -82,8 +82,8 @@ fun MusicSaverScreen(model: MusicSaverModel) {
             val bob by moves.pulse(25f, -25f, 41_000, "saverBob")
             Box(Modifier.fillMaxSize().graphicsLayer { translationX = x.dp.toPx(); translationY = (y + bob).dp.toPx() }) {
                 SaverCover(cover, 345.dp, 95.dp, 270.dp)
-                PText(title, 15.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f), Modifier.offset(230.dp, 382.dp).width(500.dp), align = TextAlign.Center)
-                PText(artist, 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.6f), Modifier.offset(230.dp, 409.dp).width(500.dp), align = TextAlign.Center)
+                PText(title, 15.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f), Modifier.offset(230.dp, 382.dp).width(500.dp), align = TextAlign.Center, raw = true)
+                PText(artist, 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.6f), Modifier.offset(230.dp, 409.dp).width(500.dp), align = TextAlign.Center, raw = true)
                 PText(time, 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.4f), Modifier.offset(230.dp, 433.dp).width(500.dp), align = TextAlign.Center)
             }
         }
@@ -107,7 +107,7 @@ fun MusicSaverScreen(model: MusicSaverModel) {
             val rise by moves.pulse(0f, -18f, 43_000, "cornerY")
             Box(Modifier.fillMaxSize().graphicsLayer { translationX = along.dp.toPx(); translationY = rise.dp.toPx() }) {
                 SaverCover(cover, 35.dp, 470.dp, 42.dp)
-                PText(title, 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.94f), Modifier.offset(87.dp, 474.dp).width(310.dp), shadow = true)
+                PText(title, 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.94f), Modifier.offset(87.dp, 474.dp).width(310.dp), shadow = true, raw = true)
                 PText(listOf(artist, time).filter { it.isNotEmpty() }.joinToString("  ·  "), 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(87.dp, 494.dp).width(310.dp), shadow = true)
             }
         }

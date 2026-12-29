@@ -784,6 +784,15 @@ class MainActivity : ComponentActivity() {
             }.isSuccess
         }
 
+        private val audio by lazy { getSystemService(android.media.AudioManager::class.java) }
+
+        // a box whose volume is fixed (sent whole over HDMI) has only its mute to go by
+        override fun soundOff(): Boolean = runCatching {
+            val am = audio ?: return false
+            am.isStreamMute(android.media.AudioManager.STREAM_MUSIC) ||
+                (!am.isVolumeFixed && am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0)
+        }.getOrDefault(false)
+
         override fun homeAddress(): java.net.InetAddress? {
             val cm = getSystemService(ConnectivityManager::class.java) ?: return null
             @Suppress("DEPRECATION")
@@ -903,6 +912,7 @@ class MainActivity : ComponentActivity() {
             Build.FINGERPRINT.startsWith("generic")
 
         override val versionName: String get() = BuildConfig.VERSION_NAME
+        override val deviceLanguage: String get() = resources.configuration.locales.takeIf { !it.isEmpty }?.get(0)?.toLanguageTag() ?: "en"
 
         /** Your own font files: the app's own folder, which nothing else reads and no backup copies. */
         override val fontsDir: java.io.File get() = java.io.File(filesDir, "fonts")

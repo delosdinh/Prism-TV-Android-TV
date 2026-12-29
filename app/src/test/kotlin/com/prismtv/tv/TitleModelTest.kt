@@ -67,6 +67,30 @@ class TitleModelTest {
     }
 
     @Test
+    fun trailersAndExtrasComeUnderTheFacts() {
+        graph.openTitle(SampleFeed.title(0))
+        // not before the details are in (IMDb's id comes with them)
+        runBlocking { model.loadExtras() }
+        assertTrue(model.extras.isEmpty())
+        runBlocking { model.load(); model.loadExtras() }
+        assertEquals(listOf(TitlePart.BUTTONS, TitlePart.FACTS, TitlePart.EXTRAS, TitlePart.CAST, TitlePart.MORE), model.parts)
+        assertEquals(5, model.size(TitlePart.EXTRAS))
+        keys(Nav.DOWN, Nav.DOWN, Nav.RIGHT)
+        assertEquals(TitlePart.EXTRAS, model.part)
+        assertEquals(1, model.at(TitlePart.EXTRAS))
+        // the row goes round, four to a screen
+        keys(Nav.LEFT, Nav.LEFT)
+        assertEquals(4, model.at(TitlePart.EXTRAS))
+        assertEquals(1, model.first(TitlePart.EXTRAS))
+        // a person's page and back: the row is still there; the next title starts without it
+        val kept = model.keep()
+        graph.openTitle(SampleFeed.title(2))
+        assertTrue(model.extras.isEmpty())
+        model.restore(kept)
+        assertEquals(5, model.extras.size)
+    }
+
+    @Test
     fun aFilmHasNoSeasonsAndPlayOpensItsSourceList() {
         graph.openTitle(SampleFeed.title(0))
         runBlocking { model.load() }

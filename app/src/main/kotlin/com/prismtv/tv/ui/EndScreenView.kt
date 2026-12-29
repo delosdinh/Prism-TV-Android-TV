@@ -146,7 +146,7 @@ private fun Words(card: EndCard, now: Long) {
             if (logo != null) {
                 Canvas(Modifier.fillMaxSize()) { drawLogo(logo, size) }
             } else {
-                PText(title.title, 32.sp, FontWeight.Bold, Color.White, maxLines = 2, lineHeight = 36.sp, shadow = true)
+                PText(title.title, 32.sp, FontWeight.Bold, Color.White, maxLines = 2, lineHeight = 36.sp, shadow = true, raw = true)
             }
         }
         if (next != null) {
@@ -155,7 +155,7 @@ private fun Words(card: EndCard, now: Long) {
             val facts = if (card.spoilers == "hide") "" else EndScreens.episodeFacts(next.episodeRuntime, next.airDate)
             if (facts.isNotEmpty()) PText(facts, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.78f), Modifier.padding(top = 6.dp), shadow = true)
             if (plot.isNotEmpty()) {
-                PText(plot, 13.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.9f), Modifier.padding(top = 8.dp).width(420.dp), maxLines = 3, lineHeight = 19.sp, shadow = true)
+                PText(plot, 13.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.9f), Modifier.padding(top = 8.dp).width(420.dp), maxLines = 3, lineHeight = 19.sp, shadow = true, raw = true)
             }
             Spacer(Modifier.height(14.dp))
             GlassButton(card.nextLabel(now), PlayerGlyphs.Next, card.area == EndArea.TOP, Modifier.widthIn(min = 85.dp), height = 30.dp, textSize = 13.5.sp)
@@ -163,7 +163,7 @@ private fun Words(card: EndCard, now: Long) {
             PText(chosen.meta, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.78f), Modifier.padding(top = 8.dp), shadow = true)
             // three lines' room always, so the buttons under it stay put as the row is browsed
             Box(Modifier.padding(top = 8.dp).width(420.dp).height(58.dp)) {
-                PText(chosen.plot, 13.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.9f), maxLines = 3, lineHeight = 19.sp, shadow = true)
+                PText(chosen.plot, 13.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.9f), maxLines = 3, lineHeight = 19.sp, shadow = true, raw = true)
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,7 +213,7 @@ private fun MoreCard(t: Title, focused: Boolean, modifier: Modifier) {
         if (logo != null) {
             Canvas(Modifier.padding(start = 9.dp, bottom = 8.dp).size(95.dp, 32.dp).align(Alignment.BottomStart)) { drawLogo(logo, size) }
         } else {
-            PText(t.title, 12.sp, FontWeight.Bold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 7.dp), shadow = true)
+            PText(t.title, 12.sp, FontWeight.Bold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 7.dp), shadow = true, raw = t.kind != com.prismtv.core.browse.Kind.FOLDER)
         }
         if (focused) Box(Modifier.fillMaxSize().border(1.5.dp, Color.White.copy(alpha = 0.85f), shape))
     }

@@ -188,7 +188,7 @@ private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
         }
         if (p.album) {
             Box(Modifier.offset(y = 58.dp).size(SQUARE, 45.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))))
-            PText(p.title, 11.sp, FontWeight.Medium, Color.White, Modifier.offset(7.dp, 82.dp).width(89.dp))
+            PText(p.title, 11.sp, FontWeight.Medium, Color.White, Modifier.offset(7.dp, 82.dp).width(89.dp), raw = true)
         }
     }
 }

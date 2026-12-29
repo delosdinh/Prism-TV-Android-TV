@@ -240,7 +240,7 @@ private fun AccentStrip(list: List<String>, at: Int, c: KeyColours, x: Dp = X0, 
                     .then(if (focused) Modifier.background(c.focus, RoundedCornerShape(10.dp)) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
-                PText(v, 21.sp, FontWeight.Normal, if (focused) c.focusInk else if (c.clear) Color.White else c.ink, align = TextAlign.Center, scaled = false)
+                PText(v, 21.sp, FontWeight.Normal, if (focused) c.focusInk else if (c.clear) Color.White else c.ink, align = TextAlign.Center, scaled = false, raw = true)
             }
         }
     }
@@ -309,7 +309,7 @@ private fun SideCap(k: SideKey, focused: Boolean, on: Boolean, kb: SideKeyboardM
                 if (kb.layer == SideGrid.LETTERS && (kb.shift || kb.capsLock)) "ABC" else "abc", 16.sp,
                 if (kb.capsLock) FontWeight.Bold else FontWeight.Medium, ink, scaled = false,
             )
-            SideKind.NUMBERS, SideKind.SYMBOLS -> PText(k.label, 16.sp, FontWeight.Medium, ink, scaled = false)
+            SideKind.NUMBERS, SideKind.SYMBOLS -> PText(k.label, 16.sp, FontWeight.Medium, ink, scaled = false, raw = true)
             SideKind.MIC -> PIcon(Icons.Rounded.Mic, ink, 22.dp)
             SideKind.SEARCH -> PIcon(done, ink, if (done == Icons.Rounded.Search) 20.dp else 23.dp)
             SideKind.SPACE -> PText("space", 13.sp, FontWeight.Medium, ink.copy(alpha = 0.75f), scaled = false)
@@ -343,7 +343,7 @@ private fun Results(model: SearchModel, ink: Color, soft: Color) {
                     val y = RESULT_STEP_Y * (i / 3)
                     Card(t, Shape.LANDSCAPE, 0, focused, model.inResults, Modifier.offset(x, y), caption = false)
                     val drop by animateDpAsState(if (focused) 5.dp else 0.dp, tween(200), label = "resultName")
-                    PText(t.title, 12.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.85f), Modifier.offset { IntOffset(x.roundToPx(), (y + 91.dp + drop).roundToPx()) }.width(150.dp))
+                    PText(t.title, 12.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.85f), Modifier.offset { IntOffset(x.roundToPx(), (y + 91.dp + drop).roundToPx()) }.width(150.dp), raw = t.kind != com.prismtv.core.browse.Kind.FOLDER)
                     val kind = if (t.kind == Kind.TV) "TV Show" else "Movie"
                     PText(listOfNotNull(t.year?.toString(), kind).joinToString("  ·  "), 9.sp, FontWeight.SemiBold, soft, Modifier.offset { IntOffset(x.roundToPx(), (y + 107.dp + drop).roundToPx()) }.width(150.dp))
                 }

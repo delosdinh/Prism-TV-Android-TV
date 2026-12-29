@@ -72,7 +72,7 @@ fun AlbumScreen(model: AlbumModel) {
         PText(model.info, 11.sp, FontWeight.Medium, Color.White.copy(alpha = 0.8f), Modifier.offset(COVER_X, 368.dp).width(COVER))
         if (model.extra.isNotEmpty()) PText(model.extra, 11.5.sp, FontWeight.Normal, Color.White.copy(alpha = 0.6f), Modifier.offset(COVER_X, 387.dp).width(COVER), maxLines = 3)
 
-        PText(m.title, 23.sp, FontWeight.Bold, Color.White, Modifier.offset(TEXT_X, 73.dp).width(530.dp))
+        PText(m.title, 23.sp, FontWeight.Bold, Color.White, Modifier.offset(TEXT_X, 73.dp).width(530.dp), raw = true)
         PText(model.artistLine, 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(TEXT_X, 106.dp).width(530.dp))
         Tags(model.meta, model.tags, Modifier.offset(TEXT_X, 129.dp))
 

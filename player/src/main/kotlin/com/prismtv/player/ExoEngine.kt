@@ -18,6 +18,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
@@ -1187,6 +1188,8 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
 
     override fun probedLengthMs(url: String): Long = probed?.takeIf { it.first == url }?.second ?: 0L
 
+    override fun fileName(url: String): String = ParallelDataSource.fileName(url)
+
     /** The label of the subtitle just added from an add-on: chosen once the player lists it. */
     private var wanted: String? = null
 
@@ -1357,6 +1360,7 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         converted = Converted.NONE
         toneMapped = false
         subtitlesChecked = false
+        lent = null
         audioDecoder = ""
         soundIn = null
         dropped = 0
@@ -1514,10 +1518,16 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         }
 
     override val audioTracks: List<Engine.Track>
-        get() = refs(C.TRACK_TYPE_AUDIO).map { (id, g, i) -> Engine.Track(id, trackName(g.getTrackFormat(i), sound = true), g.isTrackSelected(i)) }
+        get() = refs(C.TRACK_TYPE_AUDIO).map { (id, g, i) -> Engine.Track(id, trackName(g.getTrackFormat(i), sound = true), g.isTrackSelected(i), g.getTrackFormat(i).language.orEmpty()) }
 
     override val subtitleTracks: List<Engine.Track>
-        get() = refs(C.TRACK_TYPE_TEXT).map { (id, g, i) -> Engine.Track(id, trackName(g.getTrackFormat(i), sound = false), g.isTrackSelected(i)) }
+        get() = refs(C.TRACK_TYPE_TEXT).map { (id, g, i) ->
+            val f = g.getTrackFormat(i)
+            Engine.Track(
+                id, trackName(f, sound = false), g.isTrackSelected(i), f.language.orEmpty(),
+                forced = f.selectionFlags and C.SELECTION_FLAG_FORCED != 0, described = f.roleFlags and C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND != 0,
+            )
+        }
 
     override fun chooseAudio(id: String) {
         val (_, g, i) = refs(C.TRACK_TYPE_AUDIO).firstOrNull { it.first == id } ?: return
@@ -1526,7 +1536,32 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
             .build()
     }
 
+    /** What chose the subtitles before [lendSubtitles]; null: nothing lent. */
+    private var lent: TrackSelectionParameters? = null
+
+    override fun lendSubtitles(id: String): Boolean {
+        val (_, g, i) = refs(C.TRACK_TYPE_TEXT).firstOrNull { it.first == id } ?: return false
+        if (lent == null) lent = player.trackSelectionParameters
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+            .build()
+        return true
+    }
+
+    override fun takeBackSubtitles() {
+        val was = lent ?: return
+        lent = null
+        // the subtitles' part alone: a sound track chosen meanwhile stays
+        val b = player.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, C.TRACK_TYPE_TEXT in was.disabledTrackTypes)
+        was.overrides.values.filter { it.type == C.TRACK_TYPE_TEXT }.forEach { b.addOverride(it) }
+        player.trackSelectionParameters = b.build()
+    }
+
     override fun chooseSubtitles(id: String?) {
+        lent = null
         val b = player.trackSelectionParameters.buildUpon()
         if (id == null) {
             b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)

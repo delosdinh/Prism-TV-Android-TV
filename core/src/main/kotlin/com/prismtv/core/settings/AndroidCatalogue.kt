@@ -1,5 +1,6 @@
 package com.prismtv.core.settings
 
+import com.prismtv.core.music.LyricsTranslation
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.DesignChoice
 import com.prismtv.core.looks.LEAN_SIZE
@@ -12,6 +13,7 @@ import com.prismtv.core.looks.MaterialColour
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
+import com.prismtv.core.words.WordLanguage
 import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.CapsCheck
@@ -226,6 +228,11 @@ object AndroidCatalogue {
             "subs_mine_only", "Only my languages",
             "The player’s subtitle list gets what your add-ons have in your language and your second language only. Off: other languages too, yours first (each is fetched as the film starts).",
             true, Visible.All(listOf(Cond("addon_subtitles", "true", false))), true,
+        ),
+        Row.Pick(
+            "subs_auto", "Subtitles by themselves",
+            "As on Apple TV: subtitles come on while this box’s sound is muted (a TV or amplifier muted with its own remote is not something the box hears), and after you skip back up to a minute, until the video is past where you were. They go off again by themselves.",
+            "both", listOf(Choice("both", "While muted and after skipping back"), Choice("muted", "While muted"), Choice("skipback", "After skipping back"), Choice("off", "Off")), null, true,
         ),
         Row.Text(
             "aiometa_config", "AIOMetadata config link",
@@ -783,6 +790,14 @@ object AndroidCatalogue {
         Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
     )
 
+    /** Translate lyrics (the Kodi add-on's lyrics_translate, 0.99.141; [LyricsTranslation]); also in Now Playing's more menu. */
+    val LYRICS_TRANSLATE_ROW = Row.Pick(
+        LyricsTranslation.ID, "Translate lyrics",
+        "As Apple Music does: a translation under each line of the lyrics on Now Playing, in the language chosen. A song already in that language shows none. The words are sent to Google’s translator (nothing else) and the answer is kept for a month. Also in Now Playing’s More menu.",
+        LyricsTranslation.OFF, LyricsTranslation.CHOICES,
+        Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
+    )
+
     /**
      * Accounts › Phone app › Keep it on behind other apps (Android only: the Kodi add-on dropped the row in 0.99.131;
      * its phone page runs as long as Kodi does).
@@ -793,6 +808,13 @@ object AndroidCatalogue {
         PHONE_BEHIND, "Keep it on behind other apps",
         "Your phone keeps working while the screensaver or another app is on the TV. Prism TV stays running for it, and Prism TV Launcher brings it back and ends the screensaver when your phone needs the TV.",
         true, Visible.All(listOf(Cond("phone_app", "true", false))), true,
+    )
+
+    /** The language of the app's own words (his ask of 29 Dec 2026), before Text size. */
+    val LANGUAGE_ROW = Row.Pick(
+        WordLanguage.ID, "Language",
+        "The language of Prism TV’s own words: menus, buttons, settings and messages. Automatic: this box’s language when Prism TV has it, else English. Titles and descriptions of films and shows come from TMDb in English.",
+        WordLanguage.AUTO, listOf(Choice(WordLanguage.AUTO, "Automatic")) + WordLanguage.entries.map { Choice(it.code, it.own) }, null, true,
     )
 
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
@@ -812,12 +834,13 @@ object AndroidCatalogue {
             val rows = g.rows.mapNotNull(::adapt).flatMap {
                 when {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
-                    it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW)
+                    it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW, LYRICS_TRANSLATE_ROW)
                     it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
                     // the app's own (the Kodi add-on took them from here)
                     it is Row.Stored && it.id == SourceFit.ID -> listOf(SOURCE_FIT_ROW)
                     it is Row.Stored && it.id == SourceFilters.MAX_QUALITY -> listOf(MAX_QUALITY_ROW)
                     it is Row.Action && it.action == "caps_check" -> listOf(CAPS_ROW)
+                    it is Row.Action && it.action == "textsize" -> listOf(LANGUAGE_ROW, it)
                     it is Row.Action && it.action == CAPS_UNDO -> listOf(CAPS_UNDO_ROW)
                     // the phone app's own (the Kodi add-on's runs while Kodi does)
                     it is Row.Stored && it.id == "phone_app" -> listOf(it, PHONE_BEHIND_ROW)
@@ -862,6 +885,7 @@ object AndroidCatalogue {
         }
         ANDROID_ROWS.values.forEach { put(it.id, it.defaultText) }
         put(TEXT_SIZE.id, TEXT_SIZE.default)
+        put(WordLanguage.ID, LANGUAGE_ROW.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
         put(UPDATE_PREVIEWS, UPDATE_PREVIEWS_ROW.defaultText)
         put(WeatherWords.PLACE, "")
@@ -870,6 +894,7 @@ object AndroidCatalogue {
         put(BACK_BROWSE, BACK_ROW.defaultText)
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
+        put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW.defaultText)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
         BAR_HIDE_ROWS.forEach { put(it.id, it.defaultText) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW.defaultText)
@@ -917,6 +942,7 @@ object AndroidCatalogue {
         Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, ownSteps(hisDefault(it))) } } }
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
+        put(WordLanguage.ID, LANGUAGE_ROW)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
         put(UPDATE_PREVIEWS, UPDATE_PREVIEWS_ROW)
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
@@ -924,6 +950,7 @@ object AndroidCatalogue {
         put(BACK_BROWSE, BACK_ROW)
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
+        put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
         BAR_HIDE_ROWS.forEach { put(it.id, it) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
@@ -947,6 +974,7 @@ object AndroidCatalogue {
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
+        LyricsTranslation.ID to Glyph("translate", 0x7D7AFF, 0x5856D6),
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
         ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),
@@ -958,6 +986,7 @@ object AndroidCatalogue {
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
+        WordLanguage.ID to Glyph("translate", 0x3D9BFF, 0x0A5FE0),
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),

@@ -77,6 +77,7 @@ import com.prismtv.core.looks.ModuleFocus
 import com.prismtv.design.components.GlassButton
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
+import com.prismtv.design.components.ownWords
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
@@ -96,6 +97,7 @@ import com.prismtv.design.components.glassText
 import androidx.compose.foundation.basicMarquee
 import com.prismtv.tv.home.CardTrailer
 import com.prismtv.tv.title.TitlePart
+import com.prismtv.core.play.Extra
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.remember
@@ -132,6 +134,7 @@ private fun heightOf(p: TitlePart): Dp = when (p) {
     TitlePart.BUTTONS -> 0.dp
     TitlePart.SEASONS -> 40.dp
     TitlePart.EPISODES -> 250.dp
+    TitlePart.EXTRAS -> 190.dp
     TitlePart.CAST -> 150.dp
     TitlePart.MORE -> 200.dp
     TitlePart.FACTS -> 135.dp
@@ -142,6 +145,7 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
     val t = model.title ?: return
     val look = LocalLook.current
     LaunchedEffect(model.opened) { model.load() }
+    LaunchedEffect(model.opened, model.full) { model.loadExtras() }
     LaunchedEffect(model.wantedSeason) { model.wantedSeason?.let { model.loadSeason(it) } }
     val backdrop = rememberBackdrop(look.blurLevel)
     // the picture the title came with (the card's, the one Home showed) stays while its page is open: the details
@@ -417,7 +421,7 @@ private fun TitleWords(t: Title, model: TitleModel) {
         if (logo != null) {
             Canvas(Modifier.offset(y = LOGO_TOP).size(300.dp, 85.dp)) { drawLogo(logo, size) }
         } else {
-            PText(t.title, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = NAME_TOP).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
+            PText(t.title, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = NAME_TOP).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp, raw = true)
         }
         Row(Modifier.offset(y = FACTS_TOP).height(20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xF0E6EBF5), shadow = true)
@@ -431,7 +435,7 @@ private fun TitleWords(t: Title, model: TitleModel) {
         if (t.plot.isNotEmpty()) {
             // a cut synopsis ends in "… MORE" and can take the focus (the skin's 105); OK shows all of it
             if (model.staged) {
-                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xE6E1E7F0), Modifier.offset(y = PLOT_TOP).width(400.dp), maxLines = 4, lineHeight = 16.5.sp, shadow = true)
+                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xE6E1E7F0), Modifier.offset(y = PLOT_TOP).width(400.dp), maxLines = 4, lineHeight = 16.5.sp, shadow = true, raw = true)
             } else MorePlot(t.plot, PLOT_TOP, 400.dp, 4, 11.5.sp, 16.5.sp, Color(0xE6E1E7F0), model.plotFocused, model::cut, plate = DpRect(-9, -6, 18, 90))
         }
         val crew = Titles.crewLine(t)
@@ -490,6 +494,7 @@ private fun Part(model: TitleModel, t: Title, p: TitlePart) {
     when (p) {
         TitlePart.SEASONS -> Seasons(model, t, lit)
         TitlePart.EPISODES -> Episodes(model, lit)
+        TitlePart.EXTRAS -> ExtrasRow(model.extras, t.fanart.ifEmpty { t.landscape }, model.at(p), model.first(p), lit)
         TitlePart.CAST -> People(t.castAndCrew, model.at(p), model.first(p), lit)
         TitlePart.MORE -> CardRow("More Like This", t.recommendations, Shape.POSTER, model.at(p), model.first(p), lit)
         TitlePart.FACTS -> Facts(t.facts, lit)
@@ -507,7 +512,7 @@ private fun Part(model: TitleModel, t: Title, p: TitlePart) {
 @Composable
 private fun Seasons(model: TitleModel, t: Title, lit: Boolean) {
     val look = LocalLook.current
-    val labels = t.seasonList.map { seasonTitle(it.number, it.name) }
+    val labels = t.seasonList.map { ownWords(seasonTitle(it.number, it.name)) }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val k = look.textSize.scale
@@ -695,8 +700,8 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
         ) {
             val number = e.episode?.let { (if ((e.season ?: 1) == 0) "Special $it" else "Episode $it") } ?: ""
             PText(number.uppercase(), 10.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = if (focused) 0.65f else 0.55f), letterSpacing = 0.4.sp, shadow = !focused)
-            PText(e.title, 11.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = if (focused) 1f else 0.9f), Modifier.padding(top = 2.dp), shadow = !focused)
-            PText(e.plot, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 0.85f else 0.55f), Modifier.padding(top = 3.dp).height(46.dp), maxLines = 3, lineHeight = 15.sp, shadow = !focused)
+            PText(e.title, 11.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = if (focused) 1f else 0.9f), Modifier.padding(top = 2.dp), shadow = !focused, raw = true)
+            PText(e.plot, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 0.85f else 0.55f), Modifier.padding(top = 3.dp).height(46.dp), maxLines = 3, lineHeight = 15.sp, shadow = !focused, raw = true)
             PText(Titles.episodeLine(e), 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 0.65f else 0.45f), Modifier.padding(top = 2.dp), shadow = !focused)
         }
     }
@@ -717,6 +722,69 @@ private fun CardRow(name: String, titles: List<Title>, shape: Shape, at: Int, fi
             for (i in range) {
                 // keyed by place in the row, so a card keeps its own grow and tilt as the row scrolls
                 key(i) { Card(titles[i], shape, 0, lit && i == at, lit, Modifier.offset(x = size.step * i)) }
+            }
+        }
+    }
+}
+
+// Trailers & Extras (prismtv-title.xml list 450, 0.99.141): 384 x 216 px pictures 414 px apart, the video's name and
+// "Trailer · 2:27" under each; the one in focus at 106 %, its words 8 px lower
+private val EXTRA_W = 192.dp
+private val EXTRA_H = 108.dp
+private val EXTRA_STEP = 207.dp
+private const val EXTRA_GROW = 1.06f
+private val EXTRA_GLOW by lazy { glowKind(EXTRA_W, EXTRA_H, 8.dp, EXTRA_GROW) }
+
+/** Every trailer, featurette and clip of the title; one with no picture of its own shows the title's ([stand]). */
+@Composable
+private fun ExtrasRow(extras: List<Extra>, stand: String, at: Int, first: Int, lit: Boolean) {
+    val look = LocalLook.current
+    val sway = look.focusSway && !look.lite
+    val scroll by animateDpAsState(-(EXTRA_STEP * first), tween(260, easing = Ease), label = "extras")
+    Box(Modifier.fillMaxWidth()) {
+        PText("Trailers & Extras", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
+        Box(Modifier.offset { IntOffset((X + scroll).roundToPx(), 32.dp.roundToPx()) }) {
+            val range = (first - 1).coerceAtLeast(0)..minOf(extras.size - 1, first + 5)
+            for (i in range) key("glow", i) {
+                GlowUnder(extras[i].picture.ifEmpty { stand }, EXTRA_GLOW, 400, lit && i == at, EXTRA_W, EXTRA_H, EXTRA_GROW, Modifier.offset(x = EXTRA_STEP * i))
+            }
+            for (i in range) key(i) {
+                val focused = lit && i == at
+                val url = extras[i].picture.ifEmpty { stand }
+                val grow by animateFloatAsState(if (focused) EXTRA_GROW else 1f, growSpec(focused, sway), label = "extra")
+                val lift = ((grow - 1f) / (EXTRA_GROW - 1f)).coerceIn(0f, 1f)
+                val w = rememberWobble(focused, sway)
+                val shade = glowShade(focused, url, EXTRA_GLOW)
+                val picture = rememberPicture(url, 400)
+                val round = RoundedCornerShape(8.dp)
+                Box(Modifier.offset(x = EXTRA_STEP * i).width(EXTRA_W)) {
+                    Box(
+                        Modifier.size(EXTRA_W, EXTRA_H).wobble(w)
+                            .graphicsLayer {
+                                scaleX = grow
+                                scaleY = grow
+                                shadowElevation = (3f + 22f * lift).dp.toPx()
+                                ambientShadowColor = Color.Black.copy(alpha = shade)
+                                spotShadowColor = Color.Black.copy(alpha = shade)
+                                translationY = -3.dp.toPx() * lift
+                                shape = round
+                                clip = false
+                            }
+                            .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), round) else Modifier)
+                            .clip(round)
+                            .background(Color(0xFF1A2233))
+                            .drawWithContent {
+                                drawContent()
+                                if (lift > 0.01f && !look.lite) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
+                            },
+                    ) {
+                        if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
+                    }
+                    Column(Modifier.offset { IntOffset(0, (113.dp + 4.dp * lift).roundToPx()) }.width(EXTRA_W)) {
+                        PText(extras[i].name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), maxLines = 1, shadow = true, raw = true)
+                        PText(extras[i].line, 12.sp, FontWeight.Normal, Color.White.copy(alpha = if (focused) 0.7f else 0.5f), Modifier.padding(top = 1.dp), maxLines = 1, shadow = true)
+                    }
+                }
             }
         }
     }
@@ -767,7 +835,7 @@ private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
                             PText(c.name.split(' ').mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), 20.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
                         }
                     }
-                    PText(c.name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.85f), Modifier.padding(top = 8.dp), align = TextAlign.Center, shadow = true)
+                    PText(c.name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.85f), Modifier.padding(top = 8.dp), align = TextAlign.Center, shadow = true, raw = true)
                     PText(c.role, 11.sp, FontWeight.Normal, Color.White.copy(alpha = 0.6f), align = TextAlign.Center, shadow = true)
                 }
             }

@@ -350,6 +350,13 @@ class SourcesModel(
         zone = SourcesZone.LIST
     }
 
+    /** [s]'s server sent another episode's file: tagged so in the list, and after the others. */
+    fun otherEpisode(s: Source) {
+        if (all.none { it.stream == s.stream }) return
+        val at = all.indexOfFirst { it.stream == s.stream }
+        all = all.filterIndexed { i, _ -> i != at } + s
+    }
+
     fun reopenAfter(failed: Source) {
         val i = shown.indexOf(failed)
         if (i >= 0 && i + 1 < shown.size) move(i + 1, 1f)

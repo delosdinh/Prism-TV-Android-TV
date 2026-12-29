@@ -130,6 +130,9 @@ interface Platform : ControlCentreModel.Asks {
     /** The version installed (Settings › System › Check for updates shows it). */
     val versionName: String
 
+    /** The box's own language ("vi", "pt-BR"): Prism TV's with Language on Automatic. */
+    val deviceLanguage: String get() = "en"
+
     /**
      * Looks for a newer Prism TV (GitHub edition); the answer comes back through [AppGraph.updateFound]. False when it
      * does not look: the Play edition, or [automatic] on a test emulator (an offer would cover CI's pictures).
@@ -217,6 +220,9 @@ interface Platform : ControlCentreModel.Asks {
      * where it can't.
      */
     fun volume(step: Int): Boolean = false
+
+    /** The box's sound is muted, or its volume at nothing: subtitles come on by themselves. Asked twice a second. */
+    fun soundOff(): Boolean = false
 
     /** Where your own font files are kept (the app's own folder on the box); null where there is none (tests). */
     val fontsDir: java.io.File? get() = null
@@ -554,6 +560,8 @@ class AppGraph(
         // Left / Right on a card stage: Home's row moves one card along under it
         swipe = { way -> stageSwipe(way) },
         fullText = { t -> fullText = com.prismtv.tv.home.FullText(t.title, t.meta, t.plot) },
+        findExtras = ::extrasOf,
+        playExtra = ::playExtra,
     )
 
     /** The Upcoming calendar (the bar's Upcoming tab): Back returns to Home, Back from a title's page to the calendar. */
@@ -1998,6 +2006,7 @@ class AppGraph(
     val music = com.prismtv.tv.music.MusicPages(
         hubOf = { if (sampleMusic) sampleHub else musicHub },
         lyrics = web?.let { com.prismtv.core.music.Lyrics(it.http, it.cache, platform.versionName) },
+        translation = web?.let { com.prismtv.core.music.LyricsTranslation(com.prismtv.core.music.GoogleWebTranslator(it.http), it.cache) },
         engine = { if (sampleMusic && com.prismtv.core.music.SampleMusic.realUrl == null) silentEngine else platform.musicEngine },
         setting = { store[it] },
         setSetting = { id, v -> store[id] = v },
@@ -2352,6 +2361,42 @@ class AppGraph(
         }
     }
 
+    /** A title's Trailers & Extras, from where Settings › Playback › Trailers from says. */
+    private suspend fun extrasOf(t: Title): List<com.prismtv.core.play.Extra> {
+        if (sampleTitles) return SampleFeed.extras(t)
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (com.prismtv.core.play.Trailers.fromYoutube(store["trailer_from"])) com.prismtv.core.play.Extras.fromTmdb(tmdb?.videos(t.kind, t.tmdb), t.title)
+            else trailers.extras(t.imdb, t.title)
+        }
+    }
+
+    /** One of them, full screen, as the Trailer button plays the trailer. */
+    private fun playExtra(t: Title, x: com.prismtv.core.play.Extra) {
+        val ask = ++trailerAsk
+        val from = store["trailer_from"]
+        if (x.youtube) {
+            when {
+                from != com.prismtv.core.play.Trailers.YOUTUBE_APP -> playYoutube(x.id, "${t.title} · ${x.name}")
+                !platform.openYoutube(x.id) -> show("Trailers from YouTube need the YouTube app on this box.")
+            }
+            return
+        }
+        background {
+            val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { trailers.link(x.id, com.prismtv.core.play.Trailers.maxHeight(from)) }.getOrNull()
+            }
+            if (ask != trailerAsk) return@background
+            if (url == null) {
+                show("This video can’t be played.")
+                return@background
+            }
+            playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
+            screen = Screen.PLAYER
+            quietForVideo()
+            player.startTrailer(PlayItem(t.copy(title = "${t.title} · ${x.name}", progress = 0, subtitle = "", hide = null)), url)
+        }
+    }
+
     /** Where Back from a YouTube trailer goes. */
     private var youtubeFrom = Screen.TITLE
 
@@ -2691,13 +2736,18 @@ class AppGraph(
         val o = accountsData.keep.json(rememberKey(p))
         if (o.isEmpty()) return null
         val profile = o.filterKeys { it.startsWith("p_") }.map { (k, v) -> k.removePrefix("p_") to v.str }.toMap()
-        return Sources.Remembered(o["filename"].str, o["binge_group"].str, profile)
+        return Sources.Remembered(o["filename"].str, o["binge_group"].str, profile, hash = o["hash"].str, pack = o["pack"].str, addon = o["addon"].str, release = o["release"].str)
     }
 
     /** Kept after a source starts playing: the next episode (or the film again) prefers it. */
     fun rememberSource(p: PlayItem, s: Source) {
         val r = Sources.remember(s)
-        accountsData.keep.putJson(rememberKey(p), mapOf("filename" to r.filename, "binge_group" to r.bingeGroup) + r.profile.mapKeys { "p_" + it.key })
+        accountsData.keep.putJson(
+            rememberKey(p),
+            mapOf(
+                "filename" to r.filename, "binge_group" to r.bingeGroup, "hash" to r.hash, "pack" to r.pack, "addon" to r.addon, "release" to r.release,
+            ) + r.profile.mapKeys { "p_" + it.key },
+        )
     }
 
     /** The second language when its sources come straight after the top pick (Settings › Languages), else null. */
@@ -2711,11 +2761,16 @@ class AppGraph(
         val now = clockMs()
         silentHosts.values.removeAll { it < now }
         notReady.values.removeAll { it < now }
-        val marked = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
+        val known = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
+        // a file named as another episode than the one asked for, or sent as one lately: last, and tagged
+        val marked = Sources.markOtherEpisodes(
+            known, p.season, p.episode, wrong = if (p.isEpisode) otherFiles(episodeMark(p)) else emptyMap(),
+            byName = com.prismtv.core.sources.EpisodeNames.judged(p.title), badPacks = if (p.isEpisode) badPacks(p) else emptySet(),
+        )
         // Fit sources to my connection: too big for the speed measured (or chosen) after those that fit
         val limit = com.prismtv.core.sources.SourceFit.limitMbit(store[com.prismtv.core.sources.SourceFit.ID], store[com.prismtv.core.sources.SourceFit.SPEED])
         val sized = Sources.markHeavy(marked, com.prismtv.core.sources.SourceFit.runtime(p.title.runtime, p.isEpisode), limit)
-        return Sources.arrange(Sources.preferRemembered(sized, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
+        return Sources.arrange(Sources.carryOn(sized, remembered(p)), sort = store["source_sort"].ifEmpty { "recommended" }, second = secondFirst())
     }
 
     /** A source whose server didn't answer: last in the list for 15 minutes. */
@@ -2726,6 +2781,38 @@ class AppGraph(
     /** A source the debrid service hasn't got yet (its "downloading" clip played): not cached for 6 hours. */
     fun sourceNotReady(s: Source) {
         Sources.fileMark(s).takeIf { it.isNotEmpty() }?.let { notReady[it] = clockMs() + 6 * 3_600_000L }
+    }
+
+    private fun episodeMark(p: PlayItem) = "${p.title.tmdb}:${p.season}:${p.episode}:"
+
+    /**
+     * The files whose server sent another episode than [of]'s ([sourceOtherEpisode]): each one's mark -> the episode it
+     * holds. Kept for 30 days, the newest [OTHER_FILES] (as Kodi's 0.99.140): "until|S01E01" by "show:season:episode:mark".
+     */
+    private fun otherFiles(of: String): Map<String, String> = accountsData.keep.json(OTHER_FILES_KEY)
+        .filter { (k, v) -> k.startsWith(of) && (v.str.substringBefore('|').toLongOrNull() ?: 0) > clockMs() }
+        .map { (k, v) -> k.removePrefix(of) to v.str.substringAfter('|') }.toMap()
+
+    /** The show's season packs ([Sources.packMark]) that sent another episode's file lately, for any of its episodes. */
+    private fun badPacks(p: PlayItem): Set<String> = accountsData.keep.json(OTHER_PACKS_KEY)
+        .filter { (k, v) -> k.startsWith("${p.title.tmdb}:") && (v.str.toLongOrNull() ?: 0) > clockMs() }
+        .keys.map { it.substringAfter(':') }.toSet()
+
+    /** [s]'s server sent another episode's file than [p]'s: last and tagged in that episode's list for 30 days. */
+    fun sourceOtherEpisode(p: PlayItem, s: Source) {
+        val now = clockMs()
+        val kept = accountsData.keep.json(OTHER_FILES_KEY).mapValues { it.value.str }.filterValues { (it.substringBefore('|').toLongOrNull() ?: 0) > now }
+        val mark = episodeMark(p) + Sources.linkMark(s)
+        val all = (kept - mark).entries.toList().takeLast(OTHER_FILES - 1).associate { it.key to it.value } + (mark to "${now + 30 * 24 * 3_600_000L}|${s.otherEpisode}")
+        accountsData.keep.putJson(OTHER_FILES_KEY, all)
+        // its season pack goes last for every episode of the show (as Kodi's 0.99.141)
+        val pack = Sources.packMark(s)
+        if (pack.isNotEmpty()) {
+            val packs = accountsData.keep.json(OTHER_PACKS_KEY).mapValues { it.value.str }.filterValues { (it.toLongOrNull() ?: 0) > now }
+            val own = "${p.title.tmdb}:$pack"
+            accountsData.keep.putJson(OTHER_PACKS_KEY, (packs - own).entries.toList().takeLast(OTHER_FILES - 1).associate { it.key to it.value } + (own to "${now + 30 * 24 * 3_600_000L}"))
+        }
+        if (sources.item == p) sources.otherEpisode(s)
     }
 
     /** The source list, over the title's page. */
@@ -2868,12 +2955,14 @@ class AppGraph(
             }
         },
         silent = ::sourceSilent,
+        otherEpisode = ::sourceOtherEpisode,
         events = { party.event(it) },
         party = { party.people },
         watchParty = { party.start() },
         browse = ::browseWhilePlaying,
         musicVideoEnded = { musicVideos.serverEnded() },
         musicList = { musicVideos.openList() },
+        soundOff = platform::soundOff,
         toServer = { ref, what, at, length, paused ->
             val took = mediaServers.report(ref, what, at, length, paused)
             if (what == "stop") {
@@ -2893,7 +2982,47 @@ class AppGraph(
             }
         },
         playPicked = { p -> play(p, list = false) },
+        castOf = { p ->
+            if (sampleEngine != null) SampleFeed.cast(p.title, p.season, p.episode) else feed().cast(p.title, p.season, p.episode)
+        },
+        alsoStopped = {
+            if (sampleEngine != null) {
+                SampleFeed.going()
+            } else {
+                val all = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { watchRows?.continueTogether(30).orEmpty() }
+                siftedTmdb?.sifted(all) ?: all
+            }
+        },
+        openPerson = ::personFromFilm,
+        carryOnWith = { t ->
+            sampleEngine = null
+            behind = false
+            if (!playCard(t)) openTitle(t)
+        },
     )
+
+    /**
+     * A person picked in the player's Cast (his ask of 29 Dec 2026): their page over the video, which waits paused
+     * behind it; Back from the page is the video again, playing on. In a Watch Party it plays on (a pause would be
+     * everyone's). With an age limit set there are no people's pages.
+     */
+    private fun personFromFilm(c: com.prismtv.core.browse.Credit) {
+        if (lock.limits.limit != null) return show("Not in this profile")
+        val held = player.playing && party.people == null
+        if (held) player.togglePlay()
+        behind = true
+        leaving()
+        trail += {
+            if (player.item == null) {
+                screen = browseFrom
+            } else {
+                backToFilm()
+                if (held && !player.playing) player.togglePlay()
+            }
+        }
+        folder.open(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, role = c.role, poster = c.thumb))
+        screen = Screen.FOLDER
+    }
 
     /**
      * Watch Party (the add-on's party.py): friends watch one title together, each on their own TV, kept in step by a
@@ -3072,7 +3201,9 @@ class AppGraph(
         worker.launch {
             val found = io {
                 val l = addonLinks.forStreams()
-                if (l.isEmpty()) emptyList() else orderSources(p, findSources(l, p).flatMap { it.sources })
+                // the same season pack, or the source most like it, before the suggestion: an episode carries on from the
+                // one before it (the add-on's player._play)
+                if (l.isEmpty()) emptyList() else Sources.carriedFirst(orderSources(p, findSources(l, p).flatMap { it.sources }))
             }
             if (ask != playAsk || screen != Screen.PLAYER || player.item != p || player.source != null) return@launch
             if (found.isEmpty()) {
@@ -3879,8 +4010,29 @@ class AppGraph(
     }
 
     /** After settings change (a key, the look, what Home shows): everything that depends on them follows. */
+    /** Prism TV's own words in the language chosen; read off the main thread, English until then. */
+    var words by mutableStateOf(com.prismtv.core.words.Words.NONE)
+        private set
+    private var wordsIn = com.prismtv.core.words.WordLanguage.ENGLISH
+
+    private fun applyLanguage() {
+        val want = com.prismtv.core.words.WordLanguage.of(store[com.prismtv.core.words.WordLanguage.ID], platform.deviceLanguage)
+        if (want == wordsIn) return
+        wordsIn = want
+        background {
+            val read = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.prismtv.core.words.Words.load(want) }
+            if (wordsIn == want) words = read
+        }
+    }
+
+    init {
+        // the start-up screen and Home come up in it
+        applyLanguage()
+    }
+
     fun settingsChanged() {
         looks.changed()
+        applyLanguage()
         applyFont()
         // the welcome says what has been saved, from the phone or the remote
         if (screen == Screen.PHONE && phone.welcome) phone.refresh()
@@ -4412,6 +4564,11 @@ class AppGraph(
     }
 
     private companion object {
+        /** Files whose server sent another episode ([otherFiles]): where they are kept, and how many. */
+        const val OTHER_FILES_KEY = "other_episode_files"
+        const val OTHER_PACKS_KEY = "other_episode_packs"
+        const val OTHER_FILES = 300
+
         /** The phone's remote buttons (Prism TV on the phone), as the remote's own keys. */
         val PHONE_KEYS = mapOf(
             "up" to Nav.UP, "down" to Nav.DOWN, "left" to Nav.LEFT, "right" to Nav.RIGHT, "ok" to Nav.OK, "back" to Nav.BACK,

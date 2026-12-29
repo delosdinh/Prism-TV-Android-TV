@@ -243,7 +243,7 @@ private fun Controls(model: PlayerModel) {
                 if (logo != null) {
                     Canvas(Modifier.offset(x = 48.dp, y = 345.dp).size(230.dp, 56.dp)) { drawLogo(logo, size) }
                 } else {
-                    PText(item.heading, 23.sp, FontWeight.Bold, Color.White, Modifier.offset(x = 48.dp, y = 367.dp).width(550.dp), shadow = true)
+                    PText(item.heading, 23.sp, FontWeight.Bold, Color.White, Modifier.offset(x = 48.dp, y = 367.dp).width(550.dp), shadow = true, raw = true)
                 }
                 PText(item.line, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f), Modifier.offset(x = 48.dp, y = 426.dp).width(320.dp), shadow = true)
                 // what is playing (resolution, codec, HDR, sound) on the right while the row of buttons is closed: its
@@ -322,7 +322,7 @@ private fun GlassPanel(model: PlayerModel) {
             }
             Row(Modifier.offset(x = 56.dp, y = 404.dp).width(560.dp).height(22.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (logo == null) {
-                    PText(item.heading, 17.sp, FontWeight.Bold, ink, Modifier.widthIn(max = 380.dp), maxLines = 1)
+                    PText(item.heading, 17.sp, FontWeight.Bold, ink, Modifier.widthIn(max = 380.dp), maxLines = 1, raw = true)
                     Spacer(Modifier.width(9.dp))
                 }
                 PText(item.line, 13.sp, FontWeight.Medium, soft, maxLines = 1)
@@ -657,7 +657,7 @@ private fun PausedScreen(model: PlayerModel, item: PlayItem, weather: Weather?, 
             Canvas(Modifier.offset(x = 48.dp, y = 125.dp).size(320.dp, 90.dp)) { drawLogo(logo, size) }
         } else {
             Box(Modifier.offset(x = 48.dp, y = 135.dp).size(500.dp, 80.dp), contentAlignment = Alignment.BottomStart) {
-                PText(item.heading, 48.sp, FontWeight.Bold, Color.White, shadow = true)
+                PText(item.heading, 48.sp, FontWeight.Bold, Color.White, shadow = true, raw = true)
             }
         }
         Column(Modifier.offset(x = 48.dp, y = 228.dp).width(460.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -669,7 +669,7 @@ private fun PausedScreen(model: PlayerModel, item: PlayItem, weather: Weather?, 
                 .filter { it.isNotEmpty() }.joinToString("  ·  ")
             if (meta.isNotEmpty()) PText(meta, 11.sp, FontWeight.Medium, Color(0xB3FFFFFF), Modifier.height(16.dp))
             if (item.plot.isNotEmpty()) {
-                PText(item.plot, 11.5.sp, FontWeight.Normal, Color(0xE6FFFFFF), Modifier.width(440.dp).heightIn(min = 15.dp, max = 102.dp), maxLines = 6, lineHeight = 16.5.sp)
+                PText(item.plot, 11.5.sp, FontWeight.Normal, Color(0xE6FFFFFF), Modifier.width(440.dp).heightIn(min = 15.dp, max = 102.dp), maxLines = 6, lineHeight = 16.5.sp, raw = true)
             }
             AnimatedVisibility(model.durationMs > 0 && !model.live && (!model.panel || !model.buttonsOpen), enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
                 val left = (model.durationMs - model.positionMs).coerceAtLeast(0)

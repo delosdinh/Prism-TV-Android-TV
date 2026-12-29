@@ -94,13 +94,13 @@ class SourceOrderTest {
             st("Show.S04E07.1080p.WEB.H264-FRQC.mkv", "1080p WEB-DL AVC TorBox"),
             st("Show.S04E07.2160p.DV.HDR.WEB.EAC3.5.1.H265-FRQC.mkv", "2160p WEB-DL DV HDR DDP HEVC TorBox"),
         )
-        val out = Sources.preferRemembered(next, kept)
+        val out = Sources.carryOn(next, kept)
         assertTrue(out[0].stream.filename.endsWith("H265-FRQC.mkv") && out[0].remembered && out.size == 3)
         // nothing like it (another resolution only): the order stays as it was
-        assertFalse(Sources.preferRemembered(listOf(next[1]), kept)[0].remembered)
+        assertFalse(Sources.carryOn(listOf(next[1]), kept)[0].remembered)
         // the binge group wins over the kind
         val grouped = st("Show.S04E07.2160p.BluRay.REMUX.TrueHD-FGT.mkv", "2160p BluRay REMUX TrueHD TorBox", binge = "g1")
-        assertEquals("g1", Sources.preferRemembered(listOf(next[2], grouped), kept.copy(bingeGroup = "g1"))[0].stream.bingeGroup)
+        assertEquals("g1", Sources.carryOn(listOf(next[2], grouped), kept.copy(bingeGroup = "g1"))[0].stream.bingeGroup)
     }
 
     @Test

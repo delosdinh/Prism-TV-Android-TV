@@ -93,6 +93,7 @@ import com.prismtv.core.weather.Weather
 import com.prismtv.core.weather.WeatherWords
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
+import com.prismtv.design.components.ownWords
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.components.glassText
 import com.prismtv.design.glass.Backdrop
@@ -399,7 +400,7 @@ internal fun Hero(
         if (logo != null) {
             Canvas(Modifier.offset(y = p.logoTop).size(p.logoW, p.logoH).alpha(logoIn.value)) { drawLogo(logo, size) }
         } else if (fetched.done) {
-            PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = p.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
+            PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = p.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp, raw = t.kind != com.prismtv.core.browse.Kind.FOLDER)
         }
         val line = t.subtitle.ifEmpty { if (t.kind == Kind.EPISODE) t.showTitle else "" }
         if (line.isNotEmpty()) PText(line, 15.5.sp, FontWeight.Medium, Color.White, Modifier.offset(y = p.lineTop), shadow = true)
@@ -415,7 +416,7 @@ internal fun Hero(
         }
         if (plot && t.plot.isNotEmpty()) {
             if (onCut == null) {
-                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = p.plotTop).width(p.plotW), maxLines = p.plotLines, lineHeight = 16.sp, shadow = true)
+                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = p.plotTop).width(p.plotW), maxLines = p.plotLines, lineHeight = 16.sp, shadow = true, raw = true)
             } else MorePlot(
                 t.plot, PLOT_TOP, PLOT_W, 3, 11.5.sp, 16.sp, Color(0xCCE1E7F0), plotFocused, onCut,
                 plate = DpRect(-8, -5, 16, 57),
@@ -814,9 +815,9 @@ private fun Tab(
                 style != "text" && icon != null -> Row(Modifier.padding(start = 9.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon(icon, SPECTRUM[0], 13.dp)
                     Spacer(Modifier.width(4.dp))
-                    BasicText(title, style = words, maxLines = 1)
+                    BasicText(ownWords(title), style = words, maxLines = 1)
                 }
-                else -> BasicText(title, Modifier.padding(horizontal = 14.dp), style = words, maxLines = 1)
+                else -> BasicText(ownWords(title), Modifier.padding(horizontal = 14.dp), style = words, maxLines = 1)
             }
         }
         return
@@ -910,7 +911,7 @@ private fun SideMenu(model: HomeModel, focused: Boolean, avatar: String, who: St
                     icon?.let { PIcon(it, if (prism) SPECTRUM[0] else rowInk, 16.dp, Modifier.offset(x = 11.dp)) }
                     if (prism) {
                         BasicText(
-                            hub.title, Modifier.offset(x = 38.dp), maxLines = 1,
+                            ownWords(hub.title), Modifier.offset(x = 38.dp), maxLines = 1,
                             style = TextStyle(fontFamily = Inter, fontSize = 13.5.sp * look.textSize.scale, fontWeight = FontWeight.Medium, brush = Brush.horizontalGradient(SPECTRUM)),
                         )
                     } else {

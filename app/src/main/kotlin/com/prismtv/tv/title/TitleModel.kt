@@ -9,6 +9,7 @@ import com.prismtv.core.browse.Feed
 import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.Titles
+import com.prismtv.core.play.Extra
 import com.prismtv.core.sync.EpisodeMarks
 import com.prismtv.core.sync.PlayTarget
 import com.prismtv.design.motion.FocusMotion
@@ -18,7 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** The parts of a title's page, top to bottom. */
-enum class TitlePart { BUTTONS, SEASONS, EPISODES, CAST, MORE, FACTS }
+enum class TitlePart { BUTTONS, SEASONS, EPISODES, EXTRAS, CAST, MORE, FACTS }
 
 /** The page's round buttons beside Play (the skin's: sources, trailer, watchlist, rate, watched, Watch Party). */
 enum class TitleButton(val label: String) {
@@ -58,7 +59,7 @@ interface TitleActions {
 
 /**
  * A title's page (the add-on's TitleWindow): its picture, words and buttons, then for a show its seasons and
- * episodes, the cast and crew, More Like This and the facts. Down goes part by part, Left and Right along a row;
+ * episodes, the facts, its trailers and extras, the cast and crew and More Like This. Down goes part by part, Left and Right along a row;
  * Left and Right on the seasons change the season. OK on More Like This opens that title's page over this one; Back
  * from a row goes to the buttons, from the buttons to the title before or out of the page.
  */
@@ -84,6 +85,10 @@ class TitleModel(
     private val swipe: (Int) -> Pair<Title, Pair<Title?, Title?>>? = { null },
     /** OK on the cut synopsis: all of it over the dimmed page (the add-on's _full_text). */
     private val fullText: (Title) -> Unit = {},
+    /** The title's trailers, featurettes and clips (blocking: asked off the main thread). */
+    private val findExtras: suspend (Title) -> List<Extra> = { emptyList() },
+    /** One of them, full screen as the Trailer button plays. */
+    private val playExtra: (Title, Extra) -> Unit = { _, _ -> },
 ) {
     /** The synopsis was cut to its four lines ("… MORE"): it can take the focus (the skin's 105). */
     var plotCut by mutableStateOf(false)
@@ -288,6 +293,20 @@ class TitleModel(
     var episodes by mutableStateOf<List<Title>>(emptyList())
         private set
 
+    /** Trailers & Extras: every video of the title, not only its first trailer (Trung, 29 Dec 2026). */
+    var extras by mutableStateOf<List<Extra>>(emptyList())
+        private set
+    private var extrasOf = ""
+
+    /** Once the details are in: the row comes when its videos are found, between Information and Cast & Crew. */
+    suspend fun loadExtras() {
+        val t = title ?: return
+        if (!full || extrasOf == t.key) return
+        extrasOf = t.key
+        val found = runCatching { findExtras(t) }.getOrDefault(emptyList())
+        if (title?.key == t.key) extras = found
+    }
+
     /** Changes with every title opened, so the page loads it. */
     var opened by mutableIntStateOf(0)
         private set
@@ -318,6 +337,8 @@ class TitleModel(
         at.clear()
         first.clear()
         episodes = emptyList()
+        extras = emptyList()
+        extrasOf = ""
         season = 1
         wantedSeason = null
         bar.close()
@@ -411,9 +432,10 @@ class TitleModel(
         val stack: List<Title>, val title: Title?, val full: Boolean, val part: TitlePart, val buttonAt: Int,
         val at: Map<TitlePart, Int>, val first: Map<TitlePart, Int>, val season: Int, val episodes: List<Title>, val wantedSeason: Int?,
         val staged: Boolean = false, val canStage: Boolean = false, val sides: Pair<Title?, Title?> = null to null,
+        val extras: List<Extra> = emptyList(),
     )
 
-    fun keep() = Kept(stack.toList(), title, full, part, buttonAt, at.toMap(), first.toMap(), season, episodes, wantedSeason, staged, canStage, sides)
+    fun keep() = Kept(stack.toList(), title, full, part, buttonAt, at.toMap(), first.toMap(), season, episodes, wantedSeason, staged, canStage, sides, extras)
 
     fun restore(k: Kept) {
         stack.clear()
@@ -428,6 +450,8 @@ class TitleModel(
         first.putAll(k.first)
         season = k.season
         episodes = k.episodes
+        extras = k.extras
+        extrasOf = if (k.extras.isEmpty()) "" else k.title?.key.orEmpty()
         wantedSeason = k.wantedSeason
         // a page that opened as a card comes back as it was left
         staged = k.staged
@@ -499,6 +523,7 @@ class TitleModel(
                     add(TitlePart.EPISODES)
                 }
                 if (t.facts.isNotEmpty()) add(TitlePart.FACTS)
+                if (extras.isNotEmpty()) add(TitlePart.EXTRAS)
                 if (t.cast.isNotEmpty() || t.crew.isNotEmpty()) add(TitlePart.CAST)
                 if (t.recommendations.isNotEmpty()) add(TitlePart.MORE)
             }
@@ -511,6 +536,7 @@ class TitleModel(
             TitlePart.BUTTONS -> buttons.size
             TitlePart.SEASONS -> t.seasonList.size
             TitlePart.EPISODES -> episodes.size
+            TitlePart.EXTRAS -> extras.size
             TitlePart.CAST -> t.castAndCrew.size
             TitlePart.MORE -> t.recommendations.size
             TitlePart.FACTS -> 1
@@ -519,7 +545,7 @@ class TitleModel(
 
     private fun full(p: TitlePart): Int = when (p) {
         TitlePart.SEASONS -> 8
-        TitlePart.EPISODES -> 4
+        TitlePart.EPISODES, TitlePart.EXTRAS -> 4
         TitlePart.CAST -> 9
         TitlePart.MORE -> 9
         else -> 99
@@ -653,6 +679,7 @@ class TitleModel(
                     known = if (episodes.isNotEmpty()) season to episodes else null, pick = ::fromBar,
                 )
             }
+            TitlePart.EXTRAS -> extras.getOrNull(at(TitlePart.EXTRAS))?.let { playExtra(t, it) }
             TitlePart.CAST -> t.castAndCrew.getOrNull(at(TitlePart.CAST))?.let { c ->
                 openPerson(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, poster = c.thumb))
             }
