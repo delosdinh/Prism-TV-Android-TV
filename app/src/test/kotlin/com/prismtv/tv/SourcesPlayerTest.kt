@@ -115,6 +115,56 @@ class SourcesPlayerTest {
     }
 
     @Test
+    fun theListSaysWhyTheSourcePickedDidNotPlayAndKeepsIt() {
+        graph.openSampleSources()
+        val m = graph.sources
+        val picked = m.shown[1].stream
+        val after = m.shown[2].stream
+        engine.refuseUrl = picked.url
+        keys(Nav.DOWN, Nav.OK)
+        assertEquals(Screen.SOURCES, graph.screen)
+        assertEquals("This source didn’t play.", m.note)
+        assertTrue(m.shown.any { it.stream == picked })
+        assertEquals(after, m.focused?.stream)
+        // it stays while looking round, and goes with the next pick
+        keys(Nav.DOWN)
+        assertEquals("This source didn’t play.", m.note)
+        keys(Nav.OK)
+        assertEquals(Screen.PLAYER, graph.screen)
+        assertEquals("", m.note)
+        // another title's list starts without one
+        engine.refuse = true
+        graph.openSampleSources()
+        keys(Nav.OK)
+        assertEquals("This source didn’t play.", m.note)
+        graph.openSampleSources()
+        assertEquals("", m.note)
+    }
+
+    @Test
+    fun aSourceWhoseServerDidNotAnswerOrThatIsNotReadyGoesLastAtOnce() {
+        graph.openSampleSources()
+        val m = graph.sources
+        val n = m.shown.size
+        val (first, second) = m.shown.map { it.stream }
+        // not cached after all: still listed, further down, tagged
+        graph.sourceNotReady(m.shown[0])
+        m.reopenAfter(m.shown[0], "Not ready.")
+        assertEquals(n, m.shown.size)
+        assertFalse(m.shown[0].stream == first)
+        assertEquals(false, m.shown.first { it.stream == first }.cached)
+        assertEquals(second, m.focused?.stream)
+        // another episode's file: last, and the one that took its place in focus
+        val wrong = m.focused!!.copy(otherEpisode = "S01E09")
+        val next = m.shown[m.at + 1].stream
+        m.otherEpisode(wrong)
+        m.reopenAfter(wrong, "That source holds S01E09, not this episode. Choose another source.")
+        assertEquals(n, m.shown.size)
+        assertEquals(next, m.focused?.stream)
+        assertEquals("That source holds S01E09, not this episode. Choose another source.", m.note)
+    }
+
+    @Test
     fun okPlaysTheSourceAndBackKeepsThePlace() {
         graph.openSampleSources()
         keys(Nav.DOWN, Nav.OK)

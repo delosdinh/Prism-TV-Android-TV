@@ -2886,7 +2886,7 @@ class AppGraph(
         say = ::show,
         failed = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
-            sources.reopenAfter(s)
+            sources.reopenAfter(s, player.whyNot)
             screen = Screen.SOURCES
         },
         close = {
