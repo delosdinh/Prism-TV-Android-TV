@@ -1,0 +1,118 @@
+package com.prismtv.tv.keyboard
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.prismtv.core.keyboard.RecentSearches
+import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.Nav
+
+/**
+ * A search's recent searches while nothing is typed (the Kodi skin's 0.99.140; Trung, 29 Dec 2026: "Search history
+ * somewhere for everywhere search is"): down the side keyboard's empty right half, a clock and the search on each row,
+ * "Clear Recent Searches" as the last. Right from the keys' last column goes to them; Up and Down along; Left or Back
+ * to the keys again; OK on one runs that search at once, on Clear forgets them all and gives the focus back to the keys.
+ */
+class RecentList(
+    private val store: () -> RecentSearches?,
+    private val motion: FocusMotion,
+    /** How many searches show (the Clear row comes after them). */
+    private val most: Int = RecentSearches.SIDE_ROWS,
+) {
+    /** The search whose list this is ([RecentSearches.KINDS]); empty: none. */
+    var kind by mutableStateOf("")
+        private set
+
+    var items by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /** The row in focus while [lit]; [items]'s size is the Clear row. */
+    var at by mutableIntStateOf(0)
+        private set
+
+    /** The list has the focus. */
+    var lit by mutableStateOf(false)
+        private set
+
+    /** The searches, then the Clear row; none when nothing is kept. */
+    val rows: List<String> get() = if (items.isEmpty()) emptyList() else items + RecentSearches.CLEAR
+
+    /** The search in focus (not the Clear row), for its menu. */
+    val held: String? get() = if (lit) items.getOrNull(at) else null
+
+    /** The list for [kind] (an ask opening); empty for an ask that keeps none. */
+    fun show(kind: String) {
+        this.kind = kind
+        lit = false
+        at = 0
+        reload()
+    }
+
+    fun reload() {
+        items = if (kind.isEmpty()) emptyList() else runCatching { store()?.get(kind, most) }.getOrNull().orEmpty()
+        if (items.isEmpty()) lit = false
+        at = at.coerceIn(0, (rows.size - 1).coerceAtLeast(0))
+    }
+
+    /** Right from the keys: the list takes the focus on its first row (true), when it has one. */
+    fun enter(): Boolean {
+        if (items.isEmpty()) return false
+        lit = true
+        at = 0
+        motion.moved(1f, 0f)
+        return true
+    }
+
+    fun leave() {
+        lit = false
+    }
+
+    /** [text] searched for (a search that ran, or what was picked from its results). */
+    fun add(text: String) {
+        if (kind.isEmpty() || text.isBlank()) return
+        runCatching { store()?.add(kind, text) }
+        reload()
+    }
+
+    fun remove(text: String) {
+        runCatching { store()?.remove(kind, text) }
+        reload()
+    }
+
+    /** Every search of this list forgotten; the focus back on the keys. */
+    fun clear() {
+        runCatching { store()?.clear(kind) }
+        reload()
+        lit = false
+    }
+
+    /** A key while the list has the focus: the search to run when OK chose one, else null. */
+    fun key(k: Nav): String? {
+        val n = rows.size
+        when (k) {
+            Nav.UP -> if (at > 0) {
+                at--
+                motion.moved(0f, -1f)
+            } else {
+                motion.bumped(0f, -1f)
+            }
+            Nav.DOWN -> if (at < n - 1) {
+                at++
+                motion.moved(0f, 1f)
+            } else {
+                motion.bumped(0f, 1f)
+            }
+            Nav.LEFT, Nav.BACK -> {
+                lit = false
+                motion.moved(-1f, 0f)
+            }
+            Nav.RIGHT -> motion.bumped(1f, 0f)
+            Nav.OK, Nav.PLAY_PAUSE -> {
+                if (at >= items.size) clear() else return items.getOrNull(at)
+            }
+            else -> Unit
+        }
+        return null
+    }
+}

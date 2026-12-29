@@ -215,7 +215,10 @@ class RowBuilder(
 
     /** A person or a studio: typed, found on TMDb, picked from a list. */
     private fun find(person: Boolean) {
-        ask(TextAsk(if (person) "Search for a person" else "Search for a studio", doneLabel = "Search") { typed ->
+        ask(TextAsk(
+            if (person) "Search for a person" else "Search for a studio", doneLabel = "Search",
+            recent = if (person) com.prismtv.core.keyboard.RecentSearches.PERSON else com.prismtv.core.keyboard.RecentSearches.STUDIO,
+        ) { typed ->
             val text = typed.trim()
             if (text.isEmpty()) {
                 show(1)

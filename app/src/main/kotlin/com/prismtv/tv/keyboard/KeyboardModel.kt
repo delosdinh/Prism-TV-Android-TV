@@ -46,6 +46,11 @@ data class TextAsk(
     val preview: (suspend (String) -> List<PreviewCard>)? = null,
     /** OK on one of [preview]'s cards (the keyboard has closed). */
     val pick: (PreviewCard, String) -> Unit = { _, _ -> },
+    /**
+     * The search whose recent searches show while nothing is typed and keep what it searches for
+     * ([com.prismtv.core.keyboard.RecentSearches.KINDS]); empty: none (every ask but a search).
+     */
+    val recent: String = "",
     val done: (String) -> Unit,
 ) {
     /** What kind of text it wants, for the keyboard's help ([Words]). */
@@ -85,7 +90,12 @@ class KeyboardModel(
     predictor: () -> WordPredictor? = { null },
     /** Voice typing on or off for the side keyboard; what is heard comes back through [side]'s heard. */
     private val dictate: (Boolean) -> Unit = {},
+    /** The profile's recent searches ([TextAsk.recent]). */
+    recentSearches: () -> com.prismtv.core.keyboard.RecentSearches? = { null },
 ) {
+    /** The ask's recent searches down the side keyboard's right half while nothing is typed (the Kodi skin's 0.99.140). */
+    val recent = RecentList(recentSearches, motion)
+
     /** Android's keyboard types (shown by MainActivity's text box); Prism TV's own keys are not drawn. */
     var system by mutableStateOf(false)
 
@@ -160,6 +170,8 @@ class KeyboardModel(
     }
 
     private fun toPreview(): Boolean {
+        // nothing typed: the recent searches, when the ask keeps some
+        if (side.text.isBlank()) return recent.enter()
         if (previewCards.isEmpty() || previewFor != side.text.trim()) return false
         inPreview = true
         previewAt = 0
@@ -184,6 +196,8 @@ class KeyboardModel(
                 val card = previewCards.getOrNull(previewAt) ?: return
                 val text = current.trim()
                 close()
+                // what was picked straight from the results counts as searched for (recent.py)
+                recent.add(card.title)
                 a.pick(card, text)
             }
             Nav.BACK -> {
@@ -278,6 +292,7 @@ class KeyboardModel(
         inPreview = false
         previewAt = 0
         previewFirst = 0
+        recent.show(a.recent)
     }
 
     fun close() {
@@ -319,6 +334,14 @@ class KeyboardModel(
         if (sideOn) {
             if (inPreview) {
                 previewKey(k)
+                return true
+            }
+            if (recent.lit) {
+                // OK on a recent search runs it at once, as the blue key would with its text
+                recent.key(k)?.let { q ->
+                    side.replaceText(q)
+                    handOver(q)
+                }
                 return true
             }
             when (k) {
@@ -414,6 +437,7 @@ class KeyboardModel(
     private fun handOver(typed: String) {
         val a = ask ?: return
         if (!a.stays) close()
+        recent.add(typed)
         a.done(typed.trim())
     }
 

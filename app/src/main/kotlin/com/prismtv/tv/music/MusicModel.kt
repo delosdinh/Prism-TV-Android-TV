@@ -427,6 +427,7 @@ class MusicModel(
         TextAsk(
             "Search Music", if (section == "search") query else "", doneLabel = "Search",
             preview = { q -> previewOf(search(q)) },
+            recent = com.prismtv.core.keyboard.RecentSearches.MUSIC,
             pick = { card, text ->
                 load("search", text, into = true)
                 (card.item as? MusicItem)?.let { openItem(it, emptyList()) }

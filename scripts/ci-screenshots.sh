@@ -1052,6 +1052,17 @@ sleep 2
 again --es prism.keys right,right,right,right,right,right
 sleep 1.5
 shot "search-side-results"
+# Recent searches (the Kodi skin's 0.99.140; Trung, 29 Dec 2026: "Search history somewhere for everywhere search is"):
+# that search run, then Search again with nothing typed: "Recent Searches" down the right half, then Right from the
+# keys' last column onto the list
+again --es prism.done on
+sleep 2
+again --es prism.action search
+sleep 1.5
+shot "search-side-recent"
+again --es prism.keys right,right,right,right,right,right
+sleep 1
+shot "search-side-recent-focus"
 # Search with the bottom keyboard (Keyboard in Search: Android's keyboard): the keyboard, then results for what was
 # typed, then the results focused
 fresh --es prism.sample on --es prism.set.kb_layout qwerty --es prism.action search
@@ -1075,6 +1086,10 @@ shot "search-page"
 again --es prism.keys right,down
 sleep 1.5
 shot "search-page-people"
+# Search again with nothing typed: the recent searches as the suggestions over the text, each with a clock
+again --es prism.action search
+sleep 1.5
+shot "search-recent"
 # a result opened from that page: the card stage with its neighbours, as a collection's (Kodi 0.99.139)
 fresh --es prism.sample on --es prism.set.kb_layout qwerty --es prism.action search
 again --es prism.type "or"

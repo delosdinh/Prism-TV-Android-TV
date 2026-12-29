@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -111,9 +113,15 @@ private fun Suggestions(model: SearchModel) {
                         .padding(start = if (focused) 6.5.dp else 8.dp, end = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PIcon(glyphIcon("search"), if (focused) Color.White else Color(0xCC3A3A3C), 16.dp)
-                    Spacer(Modifier.width(9.dp))
-                    PText(s.label, 15.sp, FontWeight.Medium, if (focused) Color.White else Color(0xFF1C1C1E), Modifier.weight(1f), maxLines = 1)
+                    // a recent search has a clock; Clear Recent Searches its words alone, soft (the Kodi skin's 0.99.140)
+                    if (!s.clear) {
+                        PIcon(if (s.recent) Icons.Rounded.Schedule else glyphIcon("search"), if (focused) Color.White else Color(0xCC3A3A3C), 16.dp)
+                        Spacer(Modifier.width(9.dp))
+                    }
+                    PText(
+                        s.label, 15.sp, FontWeight.Medium, if (focused) Color.White else if (s.clear) Color(0xFF6E6E73) else Color(0xFF1C1C1E),
+                        Modifier.weight(1f), maxLines = 1,
+                    )
                     PText(s.extra, 13.5.sp, FontWeight.Medium, if (focused) Color.White.copy(alpha = 0.85f) else Color(0xFF6E6E73), maxLines = 1)
                 }
             }

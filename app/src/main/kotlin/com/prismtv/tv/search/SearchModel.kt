@@ -11,15 +11,20 @@ import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.TmdbTrouble
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
+import com.prismtv.core.keyboard.RecentSearches
 import com.prismtv.core.keyboard.WordPredictor
 import com.prismtv.tv.keyboard.KeyboardModel
+import com.prismtv.tv.keyboard.RecentList
 import com.prismtv.tv.keyboard.SideKeyboardModel
 import com.prismtv.tv.keyboard.TextAsk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** A line of the suggestions over the text: a title's name ("Movie · 2020") or a person ("Person"). */
-data class Suggestion(val label: String, val extra: String, val person: Title? = null)
+/**
+ * A line of the suggestions over the text: a title's name ("Movie · 2020") or a person ("Person"); while nothing is
+ * typed a recent search ([recent], a clock), the last line Clear Recent Searches ([clear]).
+ */
+data class Suggestion(val label: String, val extra: String, val person: Title? = null, val recent: Boolean = false, val clear: Boolean = false)
 
 /**
  * Search (the add-on's search_ui): the keyboard at the foot, the top results above it as you type, and over the
@@ -43,7 +48,17 @@ class SearchModel(
     predictor: () -> WordPredictor? = { null },
     /** Voice typing on or off (the side keyboard's microphone). */
     dictate: (Boolean) -> Unit = {},
+    /** The profile's recent searches (the Kodi skin's 0.99.140). */
+    private val recentSearches: () -> RecentSearches? = { null },
 ) {
+    /**
+     * Recent searches while nothing is typed (Trung, 29 Dec 2026: "Search history somewhere for everywhere search
+     * is"): down the side page's right half where the results go ([recent]); on the bottom page as the suggestions over
+     * the text, each with a clock, Clear Recent Searches last. OK on one runs it; a hold offers Remove from Recent
+     * Searches and Clear Recent Searches.
+     */
+    val recent = RecentList(recentSearches, motion)
+
     /** The page's own keyboard (not the one over other pages). */
     val keys = KeyboardModel(motion)
 
@@ -102,7 +117,8 @@ class SearchModel(
         knownWords = emptySet()
         inResults = false
         results = emptyList()
-        suggestions = emptyList()
+        recent.show(RecentSearches.SEARCH)
+        suggestions = recentSuggestions()
         suggestAt = -1
         pageOnFind = false
         found = Found.NONE
@@ -111,8 +127,64 @@ class SearchModel(
         first = 0
     }
 
+    /** The bottom page's suggestions while nothing is typed: the recent searches, then Clear Recent Searches. */
+    private fun recentSuggestions(): List<Suggestion> {
+        if (sideMode || text.isNotBlank()) return emptyList()
+        val found = runCatching { recentSearches()?.get(RecentSearches.SEARCH, RecentSearches.BAR_ROWS) }.getOrNull().orEmpty()
+        if (found.isEmpty()) return emptyList()
+        return found.map { Suggestion(it, "", recent = true) } + Suggestion(RecentSearches.CLEAR, "", clear = true)
+    }
+
+    /** A recent search taken out ([q]), or all of them forgotten (null): the list again, the focus on the keys if it went. */
+    fun forget(q: String?) {
+        if (q == null) recent.clear() else recent.remove(q)
+        if (!sideMode) {
+            suggestions = recentSuggestions()
+            suggestAt = suggestAt.coerceAtMost(suggestions.size - 1)
+        }
+    }
+
+    /** The recent search a hold would offer to remove: on the side page's list, or a line of the bottom page's. */
+    fun recentHeld(): String? = when {
+        sideMode -> recent.held
+        else -> suggestions.getOrNull(suggestAt)?.takeIf { it.recent }?.label
+    }
+
+    /** The recent searches' Clear row has the focus (a hold offers Clear only). */
+    val onRecentClear: Boolean
+        get() = if (sideMode) recent.lit && recent.held == null else suggestions.getOrNull(suggestAt)?.clear == true
+
+    /** A search that ran: its results page, and the search kept among the recent ones. */
+    private fun showResults(text: String, got: Found) {
+        recent.add(text)
+        openResults(text, got)
+    }
+
+    /** A title or a person opened from the results: its name counts as searched for (recent.py). */
+    private fun open(t: Title) {
+        recent.add(t.title)
+        openTitle(t)
+    }
+
+    /** A recent search runs: its text in the field, its results page once its search is done. */
+    private fun runRecent(q: String) {
+        if (sideMode) side.replaceText(q) else keys.replace(q)
+        suggestAt = -1
+        pageOnFind = true
+    }
+
     /** Looks for [text] (the page asks a moment after the typing stops). */
     suspend fun search(text: String) {
+        if (text.isBlank()) {
+            // nothing typed: no results; the bottom page's suggestions are the recent searches again
+            found = Found.NONE
+            results = emptyList()
+            searched = ""
+            inResults = false
+            suggestions = recentSuggestions()
+            if (suggestAt >= suggestions.size) suggestAt = -1
+            return
+        }
         val source = feed()
         val got = withContext(Dispatchers.IO) { runCatching { source.search(text) }.getOrNull() } ?: Found.NONE
         if (this.text.trim() != text.trim()) return
@@ -133,7 +205,7 @@ class SearchModel(
         if (pageOnFind) {
             pageOnFind = false
             suggestAt = -1
-            openResults(text, got)
+            showResults(text, got)
         }
     }
 
@@ -141,7 +213,7 @@ class SearchModel(
     private fun page() {
         val text = this.text
         if (text.isBlank()) return
-        if (searched.isNotEmpty() && searched.trim() == text.trim()) openResults(text, found) else pageOnFind = true
+        if (searched.isNotEmpty() && searched.trim() == text.trim()) showResults(text, found) else pageOnFind = true
     }
 
     /** The add-on's: the first three titles, each name once ("Movie · 2020", "TV Show · 2021"), then the first person. */
@@ -166,6 +238,8 @@ class SearchModel(
 
     /** Right from the side keyboard's last key: the results take the focus (true), where they were last. */
     private fun sideToResults(): Boolean {
+        // nothing typed: the recent searches
+        if (side.text.isBlank()) return recent.enter()
         if (results.isEmpty()) return false
         inResults = true
         at = at.coerceIn(0, results.size - 1)
@@ -175,6 +249,10 @@ class SearchModel(
 
     /** The side keyboard's page: the keys, or the results' grid (three across, Left from the first column to the keys). */
     private fun sideKey(k: Nav): Boolean {
+        if (recent.lit) {
+            recent.key(k)?.let(::runRecent)
+            return true
+        }
         if (!inResults) {
             if (k == Nav.BACK) {
                 if (!side.closeAccents()) close()
@@ -222,7 +300,7 @@ class SearchModel(
                 inResults = false
                 motion.moved(-1f, 0f)
             }
-            Nav.OK -> results.getOrNull(at)?.let(openTitle)
+            Nav.OK -> results.getOrNull(at)?.let(::open)
             else -> Unit
         }
         val row = at / GRID
@@ -234,8 +312,8 @@ class SearchModel(
         return true
     }
 
-    /** OK held: a result's menu on the results, the side keyboard's accents on its keys. */
-    fun hold(): Boolean = sideMode && !inResults && side.hold()
+    /** OK held: a result's menu on the results, the side keyboard's accents on its keys (not on the recent searches). */
+    fun hold(): Boolean = sideMode && !inResults && !recent.lit && side.hold()
 
     fun onKey(k: Nav): Boolean {
         if (sideMode) return sideKey(k)
@@ -261,8 +339,13 @@ class SearchModel(
                 }
                 Nav.LEFT, Nav.RIGHT -> motion.bumped(if (k == Nav.LEFT) -1f else 1f, 0f)
                 Nav.OK -> suggestions.getOrNull(suggestAt)?.let { s ->
-                    if (s.person != null) {
-                        openTitle(s.person)
+                    if (s.clear) {
+                        forget(null)
+                        suggestAt = -1
+                    } else if (s.recent) {
+                        runRecent(s.label)
+                    } else if (s.person != null) {
+                        open(s.person)
                     } else {
                         keys.replace(s.label)
                         pageOnFind = true
@@ -325,7 +408,7 @@ class SearchModel(
                 motion.moved(0f, 1f)
             }
             Nav.UP -> motion.bumped(0f, -1f)
-            Nav.OK -> results.getOrNull(at)?.let(openTitle)
+            Nav.OK -> results.getOrNull(at)?.let(::open)
             else -> Unit
         }
         return true
