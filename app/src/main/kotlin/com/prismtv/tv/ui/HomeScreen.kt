@@ -154,10 +154,11 @@ private val PEEK = 116.dp
 // line TEXT_GAP above the row's name, lower by what a shorter synopsis leaves free. Not while the bar or the Spotlight
 // has the focus (its buttons sit under them). The gap: his pick of 29 Dec 2026, 23:57 Brisbane, from the Kodi project's
 // samples, "b for both spotlight and peek" ("Roomier": 52 px from the synopsis's last letters to the row name's, Kodi's
-// final numbers of 29 Dec measured on its test Kodi). Measured on the app's own picture (CI's home-rows-dark, 1080p):
-// a synopsis line's letters stand on a baseline 21 px under its line box's top, a row name's letters start 6 px under
-// its top, so 52 px between the letters is 35 px between the boxes (TEXT_GAP), in Spotlight and in Peek alike.
-private val TEXT_GAP = 17.5.dp
+// final numbers of 29 Dec measured on its test Kodi). Measured on the app's own pictures (CI's home-rows-dark and
+// home-peek-rows, 1080p, PR 26's f8ac273): with a 35 px box gap the synopsis's last baseline stood 48 px over the row
+// name's first letters in both layouts, whatever the lines (the measured synopsis is 4 px shorter than its lines: its
+// first line's top and last line's foot are trimmed). So 39 px between the boxes gives the 52 px between the letters.
+private val TEXT_GAP = 19.5.dp
 private val BIG_UP = 240.dp
 private val WIDE_DOWN = 35.5.dp
 private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
