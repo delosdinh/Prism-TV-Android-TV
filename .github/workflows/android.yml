@@ -317,6 +317,50 @@ jobs:
             rm -f "out/$name"
           done
 
+  # The lyrics translator as a program of its own, for Prism TV's Kodi add-on (Trung's card of 30 Dec 2026: "Translate on
+  # the box itself", for both): built and tried here, and put once on a release of its version. A new version: raise it in
+  # native/translate/Cargo.toml. No version of the app either: a pre-release, never "latest".
+  translate-program:
+    name: Lyrics translator for Kodi
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write   # to put the program on its release
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is this version out already?
+        id: out
+        run: |
+          V="$(sed -n 's/^version = "\(.*\)"$/\1/p' native/translate/Cargo.toml | head -1)"
+          echo "tag=prism-translate-$V" >> "$GITHUB_OUTPUT"
+          if gh release view "prism-translate-$V" >/dev/null 2>&1; then echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Build and try it
+        if: steps.out.outputs.go == 'true'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q && sudo apt-get install -yq g++-aarch64-linux-gnu qemu-user-static
+          bash scripts/build-translate-program.sh out
+          mkdir -p models
+          for m in en-vi-3.0 ko-en-3.1; do
+            python3 -I scripts/lyrics-models.py make "$m.zip" models
+            unzip -q "models/$m.zip" -d "models/$m" && rm "models/$m.zip"
+          done
+          bash scripts/try-translate-program.sh models out/prism-translate-x86_64
+          bash scripts/try-translate-program.sh models qemu-aarch64-static -cpu cortex-a53 out/prism-translate-aarch64
+      - name: Put it on its release
+        if: steps.out.outputs.go == 'true'
+        run: |
+          printf '%s\n' \
+            "Prism TV's lyrics translator as a program for Linux, for the Kodi add-on. It translates on the box itself with Firefox's translation models (the lyrics-models release). There is nothing here to install by hand." "" \
+            "Built from native/translate at ${GITHUB_SHA}. Its engine, fxtranslate, and the models are under the Mozilla Public License 2.0; see licences/native-translate.md for the source and the other parts." "" \
+            '```' "$(cat out/SHA256SUMS)" '```' > notes.md
+          gh release create "${{ steps.out.outputs.tag }}" --prerelease --latest=false --target "$GITHUB_SHA" --title "Lyrics translator for Linux (${{ steps.out.outputs.tag }})" --notes-file notes.md \
+            out/prism-translate-aarch64 out/prism-translate-x86_64 out/SHA256SUMS
+
   # Puts the build up for download and Software update (the repository is public, so boxes read it without signing
   # in). Pushes only, and only a build signed with the permanent key. main: the "stable" release that every box
   # follows, plus a release of its own per version ("v1.0.0") so an older version stays downloadable; other

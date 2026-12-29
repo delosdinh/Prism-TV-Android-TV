@@ -25,13 +25,18 @@
          // AVX2 baseline: runs on every x86-64-v2+ CPU. The exact VNNI kernels
          // behind CPUID dispatch are a possible follow-up.
          "x86_64" => ("FXT_GEMM_AVX2", "-mavx2"),
-@@ -103,6 +105,10 @@
+@@ -103,6 +105,15 @@
          .include(&gemmology)
          .include(&xsimd)
          .file("src/gemmology_shim.cpp");
-+    // Prism TV: the shim takes only new and delete from the C++ library and brings its own, so none travels in the APK
-+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
-+        build.cpp_link_stdlib(None).flag("-fno-exceptions").flag("-fno-rtti");
++    // Prism TV: the shim takes only new and delete from the C++ library and brings its own, so none travels in the APK,
++    // nor in the program for Linux (musl), which is built with a compiler made for another C library
++    let musl = std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("musl");
++    if musl || std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
++        build.cpp_link_stdlib(None).flag("-fno-exceptions").flag("-fno-rtti").define("FXT_OWN_NEW", None);
++    }
++    if musl {
++        build.flag("-U_FORTIFY_SOURCE").flag("-fno-stack-protector").flag_if_supported("-mno-outline-atomics");
 +    }
      // Intra-op GEMM parallelism (feature `gemm-threads`): compile the persistent
      // pool in the shim. Off otherwise, so the shim has no threading code at all.
@@ -42,8 +47,8 @@
  
  #include "gemmology.h"
  
-+// Prism TV: the C++ library is left out on Android (build.rs), and these are all the shim would take from it.
-+#if defined(__ANDROID__)
++// Prism TV: the C++ library is left out (build.rs), and these are all the shim would take from it.
++#if defined(FXT_OWN_NEW)
 +void *operator new(std::size_t n) {
 +  void *p = std::malloc(n ? n : 1);
 +  if (!p) std::abort();

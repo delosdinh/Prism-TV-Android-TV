@@ -9,6 +9,11 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# the same translator as a program of its own, for Prism TV's Kodi add-on (scripts/build-translate-program.sh)
+[[bin]]
+name = "prism-translate"
+path = "src/main.rs"
+
 [dependencies]
 # which language the words are in (MIT)
 whatlang = { version = "=0.16.4", default-features = false }
@@ -18,10 +23,10 @@ jni = { version = "0.21", default-features = false }
 # here. Its fast arithmetic is C++ (NEON); on an x86 box (the emulator) it would need AVX2, which not every one has, so
 # there the plain arithmetic does.
 [target.'cfg(any(target_arch = "aarch64", target_arch = "arm"))'.dependencies]
-fxtranslate = { path = "fxtranslate", default-features = false, features = ["fast"] }
+fxtranslate = { path = "fxtranslate", default-features = false, features = ["fast", "threads"] }
 
 [target.'cfg(not(any(target_arch = "aarch64", target_arch = "arm")))'.dependencies]
-fxtranslate = { path = "fxtranslate", default-features = false, features = ["mmap", "lean-embed"] }
+fxtranslate = { path = "fxtranslate", default-features = false, features = ["mmap", "lean-embed", "threads"] }
 
 [profile.release]
 opt-level = 3

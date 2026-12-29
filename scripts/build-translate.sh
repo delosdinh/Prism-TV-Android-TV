@@ -17,7 +17,7 @@ cd native/translate
 # half a build is none: a library that failed for one processor leaves none behind
 trap 'rm -f "$OUT"/*/libprismtranslate.so "$DEBUG"/*/libprismtranslate.so' ERR
 # the fast arithmetic must really be there on a TV box's processors, or a song takes ten times as long
-ANDROID_NDK_HOME="$NDK" FXTRANSLATE_REQUIRE_SIMD=1 cargo ndk -t arm64-v8a -t armeabi-v7a -P 30 -o "$OUT" build --release --locked
-ANDROID_NDK_HOME="$NDK" cargo ndk -t x86_64 -P 30 -o "$OUT" build --release --locked
-ANDROID_NDK_HOME="$NDK" cargo ndk -t x86 -P 30 -o "$DEBUG" build --release --locked
+ANDROID_NDK_HOME="$NDK" FXTRANSLATE_REQUIRE_SIMD=1 cargo ndk -t arm64-v8a -t armeabi-v7a -P 30 -o "$OUT" build --lib --release --locked
+ANDROID_NDK_HOME="$NDK" cargo ndk -t x86_64 -P 30 -o "$OUT" build --lib --release --locked
+ANDROID_NDK_HOME="$NDK" cargo ndk -t x86 -P 30 -o "$DEBUG" build --lib --release --locked
 ls -l "$OUT"/*/libprismtranslate.so "$DEBUG"/*/libprismtranslate.so

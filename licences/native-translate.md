@@ -1,7 +1,7 @@
 # Prism TV's lyrics translator (native/translate)
 
 Settings › Music › Translate lyrics works on the box itself. `libprismtranslate.so` (built by CI from
-`native/translate`, MIT) is built from:
+`native/translate`, MIT), and the program `prism-translate` for the Kodi add-on, are built from:
 
 - **fxtranslate** 0.5.1 by Greg Tatum (https://crates.io/crates/fxtranslate), **Mozilla Public License 2.0**:
   `MPL-2.0.txt`. Its source is on crates.io; `scripts/fetch-fxtranslate.sh` fetches it (its checksum pinned) and puts

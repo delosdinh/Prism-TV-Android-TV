@@ -23,7 +23,7 @@ const LANGUAGES: &[(Lang, &str)] = &[
     (Lang::Urd, "ur"),
 ];
 
-/// Lines translated together, and the letters above which a line is taken in sentences.
+/// Lines translated together on each processor core, and the letters above which a line is taken in sentences.
 const TOGETHER: usize = 8;
 const LONG: usize = 240;
 
@@ -46,13 +46,21 @@ fn chinese(text: &str) -> &'static str {
     if count(TRADITIONAL) > count(SIMPLIFIED) { "zh-Hant" } else { "zh-Hans" }
 }
 
-/// Each of `lines` by the model in `dir` ("model", and "vocab" or "srcvocab" and "trgvocab"), one out for each in. A
-/// line the model makes nonsense of comes back as it was. The model is let go again before this returns.
-pub fn translate(dir: &Path, lines: &[String]) -> Result<Vec<String>, String> {
+/// The model in the folder `dir` ("model", and "vocab" or "srcvocab" and "trgvocab"), made ready for `threads` cores.
+pub fn load(dir: &Path, threads: usize) -> Result<Engine, String> {
     let one = dir.join("vocab");
     let (source, target): (PathBuf, PathBuf) =
         if one.exists() { (one.clone(), one) } else { (dir.join("srcvocab"), dir.join("trgvocab")) };
-    let engine = Engine::load_mmapped(dir.join("model"), source, target)?;
+    Ok(Engine::load_mmapped(dir.join("model"), source, target)?.with_threads(threads.clamp(1, 8)))
+}
+
+/// Each of `lines` by the model in `dir`. The model is let go again before this returns.
+pub fn translate(dir: &Path, lines: &[String], threads: usize) -> Result<Vec<String>, String> {
+    Ok(translate_with(&load(dir, threads)?, lines, threads))
+}
+
+/// Each of `lines` by `engine`, one out for each in. A line the model makes nonsense of comes back as it was.
+pub fn translate_with(engine: &Engine, lines: &[String], threads: usize) -> Vec<String> {
 
     // a chorus is translated once
     let mut place: HashMap<&str, usize> = HashMap::new();
@@ -69,7 +77,7 @@ pub fn translate(dir: &Path, lines: &[String]) -> Result<Vec<String>, String> {
     let mut order: Vec<usize> = (0..once.len()).collect();
     order.sort_by_key(|&i| once[i].len());
     let (long, short): (Vec<usize>, Vec<usize>) = order.into_iter().partition(|&i| once[i].chars().count() > LONG);
-    for some in short.chunks(TOGETHER) {
+    for some in short.chunks(TOGETHER * threads.clamp(1, 8)) {
         let words: Vec<&str> = some.iter().map(|&i| once[i]).collect();
         for (&i, out) in some.iter().zip(engine.translate_batch(&words)) {
             said[i] = tidy(once[i], &out);
@@ -78,7 +86,47 @@ pub fn translate(dir: &Path, lines: &[String]) -> Result<Vec<String>, String> {
     for i in long {
         said[i] = tidy(once[i], &engine.translate_long(once[i]));
     }
-    Ok(lines.iter().map(|l| place.get(l.trim()).map(|&i| said[i].clone()).unwrap_or_default()).collect())
+    lines.iter().map(|l| place.get(l.trim()).map(|&i| said[i].clone()).unwrap_or_default()).collect()
+}
+
+/// Whether most of a line's letters are the Latin alphabet's (a line with none counts as one).
+pub fn latin(line: &str) -> bool {
+    let letters = line.chars().filter(|c| c.is_alphabetic());
+    let (mut all, mut plain) = (0, 0);
+    for c in letters {
+        all += 1;
+        // Latin and its accents, up to Vietnamese's
+        if (c as u32) < 0x250 || (0x1E00..0x1F00).contains(&(c as u32)) {
+            plain += 1;
+        }
+    }
+    plain * 2 >= all
+}
+
+/// The languages not written in the Latin alphabet.
+const OTHER_SCRIPTS: &[&str] = &[
+    "ru", "be", "bg", "uk", "sr", "zh-Hans", "zh-Hant", "ja", "ko", "ar", "bn", "el", "fa", "gu", "he", "hi", "kn", "ml", "mr", "ta",
+    "te", "th", "ur",
+];
+
+/// The lines in the Latin alphabet, or the others, as one text.
+fn written(lines: &[String], plain: bool) -> String {
+    lines.iter().filter(|l| latin(l) == plain).map(String::as_str).collect::<Vec<_>>().join("\n")
+}
+
+/// The language most of a song is in; "" when it can't be told.
+pub fn song_language(lines: &[String]) -> &'static str {
+    let letters = |s: &str| s.chars().filter(|c| c.is_alphabetic()).count();
+    let (plain, other) = (written(lines, true), written(lines, false));
+    // a Korean, Japanese or Chinese sign says as much as two or three letters
+    language(if letters(&plain) >= letters(&other) * 2 { &plain } else { &other })
+}
+
+/// The language of each line of a song in `song`: English lines in a Korean song are English; "" where it can't be told.
+pub fn languages(lines: &[String], song: &str) -> Vec<String> {
+    let plain = !OTHER_SCRIPTS.contains(&song);
+    let aside = if plain { language(&written(lines, false)) } else { "en" };
+    lines.iter().map(|l| if latin(l) == plain { song } else { aside }.to_string()).collect()
 }
 
 /// What the model said of `line`, its spelt-out bytes ("<0xE1><0xBB><0x92>", a letter it has no piece for) put
@@ -119,6 +167,9 @@ mod android {
     use jni::JNIEnv;
     use std::panic::{catch_unwind, AssertUnwindSafe};
 
+    /// Two of a TV box's four cores: the page goes on moving and the music goes on playing.
+    const CORES: usize = 2;
+
     #[no_mangle]
     pub extern "system" fn Java_com_prismtv_player_LyricsNative_language(mut env: JNIEnv, _class: JClass, text: JString) -> jstring {
         let Ok(text) = env.get_string(&text).map(String::from) else { return std::ptr::null_mut() };
@@ -147,7 +198,7 @@ mod android {
             words.push(String::from(env.get_string(&line).ok()?));
             env.delete_local_ref(line).ok()?;
         }
-        let said = catch_unwind(AssertUnwindSafe(|| super::translate(dir.as_ref(), &words))).ok()?.ok()?;
+        let said = catch_unwind(AssertUnwindSafe(|| super::translate(dir.as_ref(), &words, CORES))).ok()?.ok()?;
         let empty = env.new_string("").ok()?;
         let out = env.new_object_array(n, "java/lang/String", &empty).ok()?;
         for (i, s) in said.iter().enumerate() {
@@ -164,7 +215,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn languages() {
+    fn told_apart() {
         assert_eq!("en", language("Baby, don't let go of my hand tonight, we drive until the morning light"));
         assert_eq!("vi", language("Em yêu, đừng buông tay anh ra tối nay, chúng ta lái xe đến sáng"));
         assert_eq!("es", language("No sueltes mi mano esta noche, conducimos hasta la mañana y la radio sigue sonando"));
@@ -195,8 +246,19 @@ mod tests {
     }
 
     #[test]
+    fn english_lines_in_a_korean_song() {
+        let song = ["오늘 밤 내 손을 놓지 마", "Baby hold on", "", "우리는 아침까지 달려"].map(String::from);
+        assert_eq!("ko", song_language(&song));
+        assert_eq!(["ko", "en", "en", "ko"].map(String::from).to_vec(), languages(&song, "ko"));
+        let song = ["Em yêu, đừng buông tay anh ra tối nay", "Ồ"].map(String::from);
+        assert_eq!("vi", song_language(&song));
+        assert_eq!(["fr", "fr"].map(String::from).to_vec(), languages(&song, "fr"));
+        assert!(latin("Mỗi con đường") && latin("♪") && !latin("Не отпускай"));
+    }
+
+    #[test]
     fn no_model() {
-        assert!(translate(Path::new("/nowhere"), &["Hello".to_string()]).is_err());
+        assert!(translate(Path::new("/nowhere"), &["Hello".to_string()], 1).is_err());
     }
 
     /// For real, when PRISM_MODEL names a folder with an English to Vietnamese model (CI fetches one).
@@ -204,7 +266,8 @@ mod tests {
     fn for_real() {
         let Some(dir) = std::env::var_os("PRISM_MODEL") else { return };
         let lines: Vec<String> = ["We drive until the morning", "", "Hold on a little longer", "We drive until the morning"].map(String::from).to_vec();
-        let said = translate(Path::new(&dir), &lines).unwrap();
+        let said = translate(Path::new(&dir), &lines, 1).unwrap();
+        assert_eq!(said, translate(Path::new(&dir), &lines, 3).unwrap());
         assert_eq!(4, said.len());
         assert_eq!("vi", language(&said.join(". ")));
         assert_eq!("", said[1]);
