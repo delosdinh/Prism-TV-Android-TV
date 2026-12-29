@@ -3,7 +3,9 @@ package com.prismtv.tv
 import com.prismtv.core.accounts.Keep
 import com.prismtv.core.browse.SampleFeed
 import com.prismtv.core.keyboard.RecentSearches
+import com.prismtv.core.keyboard.SideKind
 import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.keyboard.KeyKind
 import com.prismtv.tv.keyboard.KeyboardModel
 import com.prismtv.tv.keyboard.PreviewCard
 import com.prismtv.tv.keyboard.RecentList
@@ -55,10 +57,15 @@ class RecentSearchesAppTest {
         assertTrue(m.recent.lit)
         m.onKey(Nav.DOWN)
         assertEquals("or", m.recentHeld())
-        // OK runs it: the text in the field, its results page once its search is done
+        // OK puts it in the field, the focus on the blue Search key (Kodi 0.99.141; Trung, 30 Dec 2026: "pressing on a
+        // recent search it populates the current text field instead"); OK there runs it
         m.onKey(Nav.OK)
         assertEquals("or", m.text)
+        assertFalse(m.recent.lit)
+        assertEquals(SideKind.SEARCH, kb.rows[kb.row][kb.col].kind)
         runBlocking { m.search("or") }
+        assertEquals(listOf("or"), pages)
+        m.onKey(Nav.OK)
         assertEquals(listOf("or", "or"), pages)
         assertEquals(listOf("or", "Northern Lights"), store.get(RecentSearches.SEARCH))
         // a hold's Remove from Recents takes one out; Left goes back to the keys
@@ -93,7 +100,7 @@ class RecentSearchesAppTest {
         // a blank search keeps them; typed, the titles' suggestions take their place
         runBlocking { m.search("") }
         assertEquals(3, m.suggestions.size)
-        // Up from the digits: Clear first, then the searches; OK on one runs it
+        // Up from the digits: Clear first, then the searches; OK on one puts it in the field, the focus on the blue key
         while (m.keys.row > 0) m.onKey(Nav.UP)
         m.onKey(Nav.UP)
         assertTrue(m.onRecentClear)
@@ -102,9 +109,14 @@ class RecentSearchesAppTest {
         assertEquals("or", m.recentHeld())
         m.onKey(Nav.OK)
         assertEquals("or", m.keys.text)
+        assertEquals(-1, m.suggestAt)
+        assertEquals(KeyKind.DONE, m.keys.focused.kind)
         runBlocking { m.search("or") }
-        assertEquals(listOf("or"), pages)
+        assertEquals(emptyList<String>(), pages)
         assertFalse(m.suggestions.any { it.recent })
+        // OK on it runs the search
+        m.onKey(Nav.OK)
+        assertEquals(listOf("or"), pages)
         // Clear Recent Searches forgets them
         m.open()
         while (m.keys.row > 0) m.onKey(Nav.UP)
@@ -157,9 +169,15 @@ class RecentSearchesAppTest {
         assertEquals(9 - RecentList.IN_BAR, k.recent.first)
         k.onKey(Nav.DOWN)
         assertFalse(k.recent.lit)
-        // OK on one runs it with the keyboard closed
+        // OK on one puts it in the field, the focus on Search; OK there runs it with the keyboard closed
         k.onKey(Nav.UP)
         k.onKey(Nav.RIGHT)
+        k.onKey(Nav.OK)
+        assertTrue(k.isOpen)
+        assertFalse(k.recent.lit)
+        assertEquals("song 9", k.text)
+        assertEquals(KeyKind.DONE, k.focused.kind)
+        assertTrue(got.isEmpty())
         k.onKey(Nav.OK)
         assertFalse(k.isOpen)
         assertEquals(listOf("song 9"), got)
@@ -188,7 +206,14 @@ class RecentSearchesAppTest {
         k.onKey(Nav.DOWN)
         assertFalse(k.recent.lit)
         k.onKey(Nav.UP)
+        val again = k.showAgain
         k.onKey(Nav.OK)
+        // the text in Android's keyboard, which comes back; its own Done runs it
+        assertEquals("abba", k.text)
+        assertFalse(k.recent.lit)
+        assertEquals(again + 1, k.showAgain)
+        assertEquals("song 9", got.last())
+        k.submit()
         assertEquals("abba", got.last())
     }
 
@@ -213,11 +238,16 @@ class RecentSearchesAppTest {
         k.open(TextAsk("Search channels", doneLabel = "Search", recent = RecentSearches.LIVE_CHANNELS) {})
         assertTrue(k.recent.rows.isEmpty())
         k.close()
-        // nothing typed: Right from the keys' last column to the list; OK runs it with the keyboard closed
+        // nothing typed: Right from the keys' last column to the list; OK puts it in the field, the focus on Search,
+        // and OK there runs it with the keyboard closed
         music()
         assertEquals(listOf("daft", RecentSearches.CLEAR), k.recent.rows)
         repeat(6) { if (!k.recent.lit) k.onKey(Nav.RIGHT) }
         assertTrue(k.recent.lit)
+        k.onKey(Nav.OK)
+        assertTrue(k.isOpen)
+        assertEquals("daft", k.current)
+        assertEquals(SideKind.SEARCH, k.side.rows[k.side.row][k.side.col].kind)
         k.onKey(Nav.OK)
         assertFalse(k.isOpen)
         assertEquals(listOf("daft", "daft"), got)

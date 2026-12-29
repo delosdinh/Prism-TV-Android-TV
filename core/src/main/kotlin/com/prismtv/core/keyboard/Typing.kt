@@ -11,8 +11,10 @@ data class Chip(val text: String, val kind: Kind) {
 
 /**
  * A text field typed into the launcher's way (its KeyboardController's typing rules, as the Kodi skin's side keyboard
- * has them): what a space, a mark, Delete, Clear and a picked suggestion do to the text. [text] is the field; the
- * cursor is always at its end.
+ * has them): what a space, a mark, Delete, Clear and a picked suggestion do to the text. [text] is the field up to the
+ * cursor and [after] what stands after it (the cursor keys, the Kodi skin's 0.99.141: Trung, 30 Dec 2026, "keyboard
+ * missing a move cursor right and left"); [field] is the whole text. Every rule works on the text before the cursor,
+ * as on iOS: the word being typed is the one the cursor ends.
  *
  * A slip is fixed at a space or a mark; Delete straight after puts it back, and the word is then left alone and learnt;
  * two spaces are a full stop; Delete straight after Clear puts the text back. A word of a title on show ([known]) is
@@ -30,6 +32,13 @@ class Typing(
 ) {
     var text: String = text
         private set
+
+    /** What stands after the cursor (empty: the cursor is at the end). */
+    var after: String = ""
+        private set
+
+    /** The whole text. */
+    val field: String get() = text + after
 
     /** At most three; while a word is typed they show only when there are two or more. */
     var chips: List<Chip> = emptyList()
@@ -144,6 +153,7 @@ class Typing(
     fun delete(): Boolean {
         lastCleared?.let { gone ->
             text = gone
+            after = ""
             lastCleared = null
             refresh()
             return true
@@ -179,22 +189,46 @@ class Typing(
 
     /** The Clear key: empties the field. True when there was something. */
     fun clear(): Boolean {
-        if (text.isEmpty()) return false
-        lastCleared = text
+        if (field.isEmpty()) return false
+        lastCleared = field
         text = ""
+        after = ""
         lastCorrection = null
         keepWord = null
         refresh()
         return true
     }
 
-    /** The field's text from somewhere else (a suggestion, voice). */
+    /** The field's text from somewhere else (a suggestion, voice); the cursor at its end. */
     fun setText(t: String) {
         text = t
+        after = ""
         lastCorrection = null
         keepWord = null
         lastCleared = null
         refresh()
+    }
+
+    /** The cursor keys: one character left ([step] < 0) or right. True when it moved. */
+    fun move(step: Int): Boolean {
+        when {
+            step < 0 && text.isNotEmpty() -> {
+                val n = lastCharLength(text)
+                after = text.takeLast(n) + after
+                text = text.dropLast(n)
+            }
+            step > 0 && after.isNotEmpty() -> {
+                val n = if (after.length > 1 && after[0].isHighSurrogate()) 2 else 1
+                text += after.take(n)
+                after = after.drop(n)
+            }
+            else -> return false
+        }
+        lastCorrection = null
+        keepWord = null
+        lastCleared = null
+        refresh()
+        return true
     }
 
     /** Words heard by voice typing, typed as iOS does: a space before them if needed, a space after. */

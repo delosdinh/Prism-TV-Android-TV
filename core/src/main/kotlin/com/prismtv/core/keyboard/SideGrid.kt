@@ -3,7 +3,7 @@ package com.prismtv.core.keyboard
 import kotlin.math.abs
 
 /** What a key of the side keyboard does. */
-enum class SideKind { CHAR, ABC, NUMBERS, SYMBOLS, MIC, SEARCH, SPACE, DELETE, CLEAR }
+enum class SideKind { CHAR, ABC, NUMBERS, LEFT, RIGHT, MIC, SEARCH, SPACE, DELETE, CLEAR }
 
 /** A key: its row, the column it starts at and how many it spans (six to a row). */
 data class SideKey(val label: String, val kind: SideKind, val row: Int, val col: Int, val span: Int = 1) {
@@ -13,9 +13,12 @@ data class SideKey(val label: String, val kind: SideKind, val row: Int, val col:
 
 /**
  * The side keyboard of Search (the launcher's ABC grid, the Kodi skin's prismtv-search-side.xml): a row of switches
- * (abc, 123, #+=, the microphone, the blue Search key two wide), the characters six across in reading order, then the
- * last two with space (two wide), delete and clear. One shape for every layer: 26 characters each. Where the skin's
- * box had no microphone its fourth switch closed Search; here it is the microphone (the launcher's), and Back leaves.
+ * and keys (abc, 123, the cursor keys ‹ and ›, the microphone, the blue Search key), the characters six across in
+ * reading order, then the last two with space (two wide), delete and clear. One shape for every layer: 26 characters
+ * each. The top row as the Kodi skin's 0.99.141 (Trung, 30 Dec 2026: "keyboard missing a move cursor right and left
+ * maybe move the last rows or add a new row?"): 123 and #+= share one switch (it reads #+= among the numbers and 123
+ * among the symbols), Search is one key wide. Where the skin has a key that closes Search, here it is the microphone
+ * (the launcher's), and Back leaves.
  */
 object SideGrid {
     const val LETTERS = 0
@@ -31,19 +34,23 @@ object SideGrid {
 
     private val made = arrayOfNulls<List<List<SideKey>>>(3)
 
+    /** The numbers' switch reads what it turns to: #+= among the numbers, 123 elsewhere. */
+    fun numbersLabel(layer: Int): String = if (layer == NUMBERS) "#+=" else "123"
+
     /** The rows of [layer]: six, the switches first. */
     fun rows(layer: Int): List<List<SideKey>> {
         val l = layer.coerceIn(0, 2)
-        return made[l] ?: build(CHARS[l]).also { made[l] = it }
+        return made[l] ?: build(CHARS[l], numbersLabel(l)).also { made[l] = it }
     }
 
-    private fun build(chars: String): List<List<SideKey>> {
+    private fun build(chars: String, numbers: String): List<List<SideKey>> {
         val top = listOf(
             SideKey("abc", SideKind.ABC, 0, 0),
-            SideKey("123", SideKind.NUMBERS, 0, 1),
-            SideKey("#+=", SideKind.SYMBOLS, 0, 2),
-            SideKey("mic", SideKind.MIC, 0, 3),
-            SideKey("Search", SideKind.SEARCH, 0, 4, 2),
+            SideKey(numbers, SideKind.NUMBERS, 0, 1),
+            SideKey("‹", SideKind.LEFT, 0, 2),
+            SideKey("›", SideKind.RIGHT, 0, 3),
+            SideKey("mic", SideKind.MIC, 0, 4),
+            SideKey("Search", SideKind.SEARCH, 0, 5),
         )
         val middle = (0 until 4).map { r ->
             (0 until COLS).map { c -> SideKey(chars[r * COLS + c].toString(), SideKind.CHAR, r + 1, c) }

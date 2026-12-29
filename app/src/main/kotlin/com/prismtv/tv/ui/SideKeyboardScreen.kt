@@ -117,8 +117,9 @@ fun SideKeyboardScreen(kb: KeyboardModel, home: Backdrop?) {
                 PText(ask.title, 15.5.sp, FontWeight.SemiBold, p.text, maxLines = 3)
             }
             val typed = if (ask.secret) "•".repeat(side.text.length) else side.text
-            // with results to show, the text keeps to two lines over them (its end in view)
-            TypedText(if (cards.isNotEmpty() && typed.length > TWO_LINES) "…" + typed.takeLast(TWO_LINES) else typed, ask.hint, p.text)
+            // with results to show, the text keeps to two lines over them (its end, or the cursor, in view)
+            val (shown, after) = if (cards.isNotEmpty()) cursorWindow(typed, side.back, TWO_LINES, 12, dots = true) else typed to side.back
+            TypedText(shown, after, ask.hint, p.text)
             if (cards.isNotEmpty()) Preview(kb, cards, p.text, p.textSecondary)
             else if (previewing && kb.previewFor.isNotEmpty() && kb.previewFor == side.text.trim()) {
                 PText("No results", 15.sp, FontWeight.Medium, p.text.copy(alpha = 0.8f), Modifier.offset(TEXT_X + 12.dp, PREVIEW_Y))
@@ -232,9 +233,12 @@ private fun PreviewTile(card: PreviewCard, focused: Boolean, ink: Color, modifie
     }
 }
 
-/** The text, large, wrapping, ending in the blue caret (blinking, as the skin's); "Type here" (or the ask's hint) when empty. */
+/**
+ * The text, large, wrapping, the blue caret (blinking, as the skin's) where the cursor is: [after] characters from the
+ * end; "Type here" (or the ask's hint) when empty.
+ */
 @Composable
-private fun TypedText(text: String, hint: String, ink: Color) {
+private fun TypedText(text: String, after: Int, hint: String, ink: Color) {
     val caret = rememberInfiniteTransition(label = "caret")
     val blink by caret.animateFloat(1f, 0f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "blink")
     val k = LocalLook.current.textSize.scale
@@ -248,8 +252,9 @@ private fun TypedText(text: String, hint: String, ink: Color) {
         }
         BasicText(
             buildAnnotatedString {
-                append(text)
+                append(text.dropLast(after))
                 withStyle(SpanStyle(color = blue.copy(alpha = if (blink > 0.5f) 1f else 0f), fontWeight = FontWeight.Normal)) { append("|") }
+                append(text.takeLast(after))
             },
             style = TextStyle(fontFamily = Inter, fontSize = 26.sp * k, fontWeight = FontWeight.SemiBold, color = ink, lineHeight = 34.sp * k),
         )

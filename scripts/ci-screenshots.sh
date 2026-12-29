@@ -1107,6 +1107,18 @@ shot "search-side-recent"
 again --es prism.keys right,right,right,right,right,right
 sleep 1
 shot "search-side-recent-focus"
+# OK on a recent search puts it in the field, the focus on the blue Search key (Kodi 0.99.141; Trung, 30 Dec 2026)
+again --es prism.keys ok
+sleep 2
+shot "search-side-recent-picked"
+# the cursor keys in the top row (abc, 123, ‹, ›, mic, Search): typed, then ‹ three times
+fresh --es prism.sample on --es prism.action search
+sleep 1
+again --es prism.type "'the dar'"
+sleep 1.5
+again --es prism.keys up,right,right,ok,ok,ok
+sleep 1
+shot "search-side-cursor"
 # Search with the bottom keyboard (Keyboard in Search: Android's keyboard): the keyboard, then results for what was
 # typed, then the results focused
 fresh --es prism.sample on --es prism.set.kb_layout qwerty --es prism.action search
