@@ -283,7 +283,11 @@ again --es prism.keys right
 sleep 1.2
 shot "title-season-episodes"
 again --es prism.keys back,back
-again --es prism.keys down,down
+# Information, then every trailer and extra of the title (29 Dec 2026), then the cast
+again --es prism.keys down,down,down,right
+sleep 1.2
+shot "title-extras"
+again --es prism.keys down
 sleep 1
 shot "title-cast"
 # OK on the cast: the person's page (their films and shows)

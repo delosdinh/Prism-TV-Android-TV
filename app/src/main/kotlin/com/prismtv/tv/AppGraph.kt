@@ -548,6 +548,8 @@ class AppGraph(
         // Left / Right on a card stage: Home's row moves one card along under it
         swipe = { way -> stageSwipe(way) },
         fullText = { t -> fullText = com.prismtv.tv.home.FullText(t.title, t.meta, t.plot) },
+        findExtras = ::extrasOf,
+        playExtra = ::playExtra,
     )
 
     /** The Upcoming calendar (the bar's Upcoming tab): Back returns to Home, Back from a title's page to the calendar. */
@@ -2328,6 +2330,42 @@ class AppGraph(
             screen = Screen.PLAYER
             quietForVideo()
             player.startTrailer(PlayItem(title.copy(progress = 0, subtitle = "", hide = null)), url)
+        }
+    }
+
+    /** A title's Trailers & Extras, from where Settings › Playback › Trailers from says. */
+    private suspend fun extrasOf(t: Title): List<com.prismtv.core.play.Extra> {
+        if (sampleTitles) return SampleFeed.extras(t)
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (com.prismtv.core.play.Trailers.fromYoutube(store["trailer_from"])) com.prismtv.core.play.Extras.fromTmdb(tmdb?.videos(t.kind, t.tmdb), t.title)
+            else trailers.extras(t.imdb, t.title)
+        }
+    }
+
+    /** One of them, full screen, as the Trailer button plays the trailer. */
+    private fun playExtra(t: Title, x: com.prismtv.core.play.Extra) {
+        val ask = ++trailerAsk
+        val from = store["trailer_from"]
+        if (x.youtube) {
+            when {
+                from != com.prismtv.core.play.Trailers.YOUTUBE_APP -> playYoutube(x.id, "${t.title} · ${x.name}")
+                !platform.openYoutube(x.id) -> show("Trailers from YouTube need the YouTube app on this box.")
+            }
+            return
+        }
+        background {
+            val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { trailers.link(x.id, com.prismtv.core.play.Trailers.maxHeight(from)) }.getOrNull()
+            }
+            if (ask != trailerAsk) return@background
+            if (url == null) {
+                show("This video can’t be played.")
+                return@background
+            }
+            playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
+            screen = Screen.PLAYER
+            quietForVideo()
+            player.startTrailer(PlayItem(t.copy(title = "${t.title} · ${x.name}", progress = 0, subtitle = "", hide = null)), url)
         }
     }
 

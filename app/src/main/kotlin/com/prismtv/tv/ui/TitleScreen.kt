@@ -96,6 +96,7 @@ import com.prismtv.design.components.glassText
 import androidx.compose.foundation.basicMarquee
 import com.prismtv.tv.home.CardTrailer
 import com.prismtv.tv.title.TitlePart
+import com.prismtv.core.play.Extra
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.remember
@@ -132,6 +133,7 @@ private fun heightOf(p: TitlePart): Dp = when (p) {
     TitlePart.BUTTONS -> 0.dp
     TitlePart.SEASONS -> 40.dp
     TitlePart.EPISODES -> 250.dp
+    TitlePart.EXTRAS -> 190.dp
     TitlePart.CAST -> 150.dp
     TitlePart.MORE -> 200.dp
     TitlePart.FACTS -> 135.dp
@@ -142,6 +144,7 @@ fun TitleScreen(model: TitleModel, trailer: CardTrailer? = null) {
     val t = model.title ?: return
     val look = LocalLook.current
     LaunchedEffect(model.opened) { model.load() }
+    LaunchedEffect(model.opened, model.full) { model.loadExtras() }
     LaunchedEffect(model.wantedSeason) { model.wantedSeason?.let { model.loadSeason(it) } }
     val backdrop = rememberBackdrop(look.blurLevel)
     // the picture the title came with (the card's, the one Home showed) stays while its page is open: the details
@@ -490,6 +493,7 @@ private fun Part(model: TitleModel, t: Title, p: TitlePart) {
     when (p) {
         TitlePart.SEASONS -> Seasons(model, t, lit)
         TitlePart.EPISODES -> Episodes(model, lit)
+        TitlePart.EXTRAS -> ExtrasRow(model.extras, t.fanart.ifEmpty { t.landscape }, model.at(p), model.first(p), lit)
         TitlePart.CAST -> People(t.castAndCrew, model.at(p), model.first(p), lit)
         TitlePart.MORE -> CardRow("More Like This", t.recommendations, Shape.POSTER, model.at(p), model.first(p), lit)
         TitlePart.FACTS -> Facts(t.facts, lit)
@@ -717,6 +721,69 @@ private fun CardRow(name: String, titles: List<Title>, shape: Shape, at: Int, fi
             for (i in range) {
                 // keyed by place in the row, so a card keeps its own grow and tilt as the row scrolls
                 key(i) { Card(titles[i], shape, 0, lit && i == at, lit, Modifier.offset(x = size.step * i)) }
+            }
+        }
+    }
+}
+
+// Trailers & Extras (prismtv-title.xml list 450, 0.99.141): 384 x 216 px pictures 414 px apart, the video's name and
+// "Trailer · 2:27" under each; the one in focus at 106 %, its words 8 px lower
+private val EXTRA_W = 192.dp
+private val EXTRA_H = 108.dp
+private val EXTRA_STEP = 207.dp
+private const val EXTRA_GROW = 1.06f
+private val EXTRA_GLOW by lazy { glowKind(EXTRA_W, EXTRA_H, 8.dp, EXTRA_GROW) }
+
+/** Every trailer, featurette and clip of the title; one with no picture of its own shows the title's ([stand]). */
+@Composable
+private fun ExtrasRow(extras: List<Extra>, stand: String, at: Int, first: Int, lit: Boolean) {
+    val look = LocalLook.current
+    val sway = look.focusSway && !look.lite
+    val scroll by animateDpAsState(-(EXTRA_STEP * first), tween(260, easing = Ease), label = "extras")
+    Box(Modifier.fillMaxWidth()) {
+        PText("Trailers & Extras", 15.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.95f), Modifier.padding(start = X), shadow = true)
+        Box(Modifier.offset { IntOffset((X + scroll).roundToPx(), 32.dp.roundToPx()) }) {
+            val range = (first - 1).coerceAtLeast(0)..minOf(extras.size - 1, first + 5)
+            for (i in range) key("glow", i) {
+                GlowUnder(extras[i].picture.ifEmpty { stand }, EXTRA_GLOW, 400, lit && i == at, EXTRA_W, EXTRA_H, EXTRA_GROW, Modifier.offset(x = EXTRA_STEP * i))
+            }
+            for (i in range) key(i) {
+                val focused = lit && i == at
+                val url = extras[i].picture.ifEmpty { stand }
+                val grow by animateFloatAsState(if (focused) EXTRA_GROW else 1f, growSpec(focused, sway), label = "extra")
+                val lift = ((grow - 1f) / (EXTRA_GROW - 1f)).coerceIn(0f, 1f)
+                val w = rememberWobble(focused, sway)
+                val shade = glowShade(focused, url, EXTRA_GLOW)
+                val picture = rememberPicture(url, 400)
+                val round = RoundedCornerShape(8.dp)
+                Box(Modifier.offset(x = EXTRA_STEP * i).width(EXTRA_W)) {
+                    Box(
+                        Modifier.size(EXTRA_W, EXTRA_H).wobble(w)
+                            .graphicsLayer {
+                                scaleX = grow
+                                scaleY = grow
+                                shadowElevation = (3f + 22f * lift).dp.toPx()
+                                ambientShadowColor = Color.Black.copy(alpha = shade)
+                                spotShadowColor = Color.Black.copy(alpha = shade)
+                                translationY = -3.dp.toPx() * lift
+                                shape = round
+                                clip = false
+                            }
+                            .then(if (focused && look.cardRing && !look.lite) Modifier.border(1.5.dp, Color.White.copy(alpha = 0.9f * lift), round) else Modifier)
+                            .clip(round)
+                            .background(Color(0xFF1A2233))
+                            .drawWithContent {
+                                drawContent()
+                                if (lift > 0.01f && !look.lite) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.18f * lift), 0.45f to Color.Transparent))
+                            },
+                    ) {
+                        if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
+                    }
+                    Column(Modifier.offset { IntOffset(0, (113.dp + 4.dp * lift).roundToPx()) }.width(EXTRA_W)) {
+                        PText(extras[i].name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), maxLines = 1, shadow = true)
+                        PText(extras[i].line, 12.sp, FontWeight.Normal, Color.White.copy(alpha = if (focused) 0.7f else 0.5f), Modifier.padding(top = 1.dp), maxLines = 1, shadow = true)
+                    }
+                }
             }
         }
     }

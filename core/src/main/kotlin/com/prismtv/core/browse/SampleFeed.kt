@@ -163,6 +163,15 @@ object SampleFeed : Feed {
 
     private val PEOPLE = listOf("Ada North", "Sam Reyes", "June Park", "Theo Hale", "Mira Stone", "Oli Grant", "Bea Lowe", "Kit Moran")
 
+    /** Made-up trailers and extras (CI's pictures). */
+    fun extras(t: Title): List<com.prismtv.core.play.Extra> = listOf(
+        com.prismtv.core.play.Extras.Kind.TRAILER to "Official Trailer", com.prismtv.core.play.Extras.Kind.TEASER to "First Look",
+        com.prismtv.core.play.Extras.Kind.FEATURETTE to "The Making of a World", com.prismtv.core.play.Extras.Kind.BEHIND to "On Set With the Cast",
+        com.prismtv.core.play.Extras.Kind.CLIP to "The Long Way Home",
+    ).mapIndexed { i, (kind, name) ->
+        com.prismtv.core.play.Extra("vi10000$i", youtube = false, kind, name, 74 + i * 41, title(t.tmdb - 900_000 + i).let { it.landscape.ifEmpty { it.fanart } })
+    }
+
     override suspend fun details(t: Title): Title {
         val i = t.tmdb - 900_000
         val tv = t.kind == Kind.TV
