@@ -123,7 +123,7 @@ fun MusicSideView(model: MusicModel) {
                 t?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, p.text,
                 Modifier.offset(IN_X, 216.dp).width(IN_W).basicMarquee(iterations = Int.MAX_VALUE), maxLines = 1,
             )
-            PText(t?.let { it.artist.ifEmpty { it.album } }.orEmpty(), 13.5.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(IN_X, 239.dp).width(IN_W), maxLines = 1)
+            PText(t?.let { it.artist.ifEmpty { it.album } }.orEmpty(), 13.5.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(IN_X, 239.dp).width(IN_W), maxLines = 1, raw = true)
             SideBar(pos, player.durationMs, player.loading)
             SideButton(Icons.Rounded.SkipPrevious, lit && model.sideAt == Side.PREV, 40.dp, 30.dp, 301.dp)
             SideButton(if (player.playing || player.loading) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, lit && model.sideAt == Side.PLAY, 48.dp, 86.dp, 293.dp)
@@ -210,7 +210,7 @@ private fun UpNextLine(m: MusicItem, modifier: Modifier) {
         Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
             if (art != null) Canvas(Modifier.fillMaxSize()) { drawCover(art, size) }
         }
-        PText(m.title, 13.5.sp, FontWeight.Normal, p.text, Modifier.offset(36.dp, (-1).dp).width(IN_W - 36.dp), maxLines = 1)
-        PText(m.artist, 12.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(36.dp, 15.dp).width(IN_W - 36.dp), maxLines = 1)
+        PText(m.title, 13.5.sp, FontWeight.Normal, p.text, Modifier.offset(36.dp, (-1).dp).width(IN_W - 36.dp), maxLines = 1, raw = true)
+        PText(m.artist, 12.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(36.dp, 15.dp).width(IN_W - 36.dp), maxLines = 1, raw = true)
     }
 }

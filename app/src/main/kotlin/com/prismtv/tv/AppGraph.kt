@@ -130,6 +130,9 @@ interface Platform : ControlCentreModel.Asks {
     /** The version installed (Settings › System › Check for updates shows it). */
     val versionName: String
 
+    /** The box's own language ("vi", "pt-BR"): Prism TV's with Language on Automatic. */
+    val deviceLanguage: String get() = "en"
+
     /**
      * Looks for a newer Prism TV (GitHub edition); the answer comes back through [AppGraph.updateFound]. False when it
      * does not look: the Play edition, or [automatic] on a test emulator (an offer would cover CI's pictures).
@@ -3970,8 +3973,29 @@ class AppGraph(
     }
 
     /** After settings change (a key, the look, what Home shows): everything that depends on them follows. */
+    /** Prism TV's own words in the language chosen; read off the main thread, English until then. */
+    var words by mutableStateOf(com.prismtv.core.words.Words.NONE)
+        private set
+    private var wordsIn = com.prismtv.core.words.WordLanguage.ENGLISH
+
+    private fun applyLanguage() {
+        val want = com.prismtv.core.words.WordLanguage.of(store[com.prismtv.core.words.WordLanguage.ID], platform.deviceLanguage)
+        if (want == wordsIn) return
+        wordsIn = want
+        background {
+            val read = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.prismtv.core.words.Words.load(want) }
+            if (wordsIn == want) words = read
+        }
+    }
+
+    init {
+        // the start-up screen and Home come up in it
+        applyLanguage()
+    }
+
     fun settingsChanged() {
         looks.changed()
+        applyLanguage()
         applyFont()
         // the welcome says what has been saved, from the phone or the remote
         if (screen == Screen.PHONE && phone.welcome) phone.refresh()

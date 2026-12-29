@@ -77,6 +77,7 @@ import com.prismtv.core.looks.ModuleFocus
 import com.prismtv.design.components.GlassButton
 import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
+import com.prismtv.design.components.ownWords
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.glass.LocalBackdrop
 import com.prismtv.design.glass.glass
@@ -420,7 +421,7 @@ private fun TitleWords(t: Title, model: TitleModel) {
         if (logo != null) {
             Canvas(Modifier.offset(y = LOGO_TOP).size(300.dp, 85.dp)) { drawLogo(logo, size) }
         } else {
-            PText(t.title, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = NAME_TOP).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp)
+            PText(t.title, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = NAME_TOP).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp, raw = true)
         }
         Row(Modifier.offset(y = FACTS_TOP).height(20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xF0E6EBF5), shadow = true)
@@ -434,7 +435,7 @@ private fun TitleWords(t: Title, model: TitleModel) {
         if (t.plot.isNotEmpty()) {
             // a cut synopsis ends in "… MORE" and can take the focus (the skin's 105); OK shows all of it
             if (model.staged) {
-                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xE6E1E7F0), Modifier.offset(y = PLOT_TOP).width(400.dp), maxLines = 4, lineHeight = 16.5.sp, shadow = true)
+                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xE6E1E7F0), Modifier.offset(y = PLOT_TOP).width(400.dp), maxLines = 4, lineHeight = 16.5.sp, shadow = true, raw = true)
             } else MorePlot(t.plot, PLOT_TOP, 400.dp, 4, 11.5.sp, 16.5.sp, Color(0xE6E1E7F0), model.plotFocused, model::cut, plate = DpRect(-9, -6, 18, 90))
         }
         val crew = Titles.crewLine(t)
@@ -511,7 +512,7 @@ private fun Part(model: TitleModel, t: Title, p: TitlePart) {
 @Composable
 private fun Seasons(model: TitleModel, t: Title, lit: Boolean) {
     val look = LocalLook.current
-    val labels = t.seasonList.map { seasonTitle(it.number, it.name) }
+    val labels = t.seasonList.map { ownWords(seasonTitle(it.number, it.name)) }
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val density = androidx.compose.ui.platform.LocalDensity.current
     val k = look.textSize.scale
@@ -699,8 +700,8 @@ private fun EpisodeCard(e: Title, focused: Boolean, chosen: Boolean, modifier: M
         ) {
             val number = e.episode?.let { (if ((e.season ?: 1) == 0) "Special $it" else "Episode $it") } ?: ""
             PText(number.uppercase(), 10.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = if (focused) 0.65f else 0.55f), letterSpacing = 0.4.sp, shadow = !focused)
-            PText(e.title, 11.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = if (focused) 1f else 0.9f), Modifier.padding(top = 2.dp), shadow = !focused)
-            PText(e.plot, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 0.85f else 0.55f), Modifier.padding(top = 3.dp).height(46.dp), maxLines = 3, lineHeight = 15.sp, shadow = !focused)
+            PText(e.title, 11.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = if (focused) 1f else 0.9f), Modifier.padding(top = 2.dp), shadow = !focused, raw = true)
+            PText(e.plot, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 0.85f else 0.55f), Modifier.padding(top = 3.dp).height(46.dp), maxLines = 3, lineHeight = 15.sp, shadow = !focused, raw = true)
             PText(Titles.episodeLine(e), 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 0.65f else 0.45f), Modifier.padding(top = 2.dp), shadow = !focused)
         }
     }
@@ -780,7 +781,7 @@ private fun ExtrasRow(extras: List<Extra>, stand: String, at: Int, first: Int, l
                         if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
                     }
                     Column(Modifier.offset { IntOffset(0, (113.dp + 4.dp * lift).roundToPx()) }.width(EXTRA_W)) {
-                        PText(extras[i].name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), maxLines = 1, shadow = true)
+                        PText(extras[i].name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), maxLines = 1, shadow = true, raw = true)
                         PText(extras[i].line, 12.sp, FontWeight.Normal, Color.White.copy(alpha = if (focused) 0.7f else 0.5f), Modifier.padding(top = 1.dp), maxLines = 1, shadow = true)
                     }
                 }
@@ -834,7 +835,7 @@ private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
                             PText(c.name.split(' ').mapNotNull { it.firstOrNull()?.toString() }.take(2).joinToString(""), 20.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.85f))
                         }
                     }
-                    PText(c.name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.85f), Modifier.padding(top = 8.dp), align = TextAlign.Center, shadow = true)
+                    PText(c.name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.85f), Modifier.padding(top = 8.dp), align = TextAlign.Center, shadow = true, raw = true)
                     PText(c.role, 11.sp, FontWeight.Normal, Color.White.copy(alpha = 0.6f), align = TextAlign.Center, shadow = true)
                 }
             }

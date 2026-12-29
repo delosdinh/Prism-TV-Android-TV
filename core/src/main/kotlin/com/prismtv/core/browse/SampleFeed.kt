@@ -189,7 +189,7 @@ object SampleFeed : Feed {
 
     override suspend fun cast(t: Title, season: Int?, episode: Int?): Cast {
         val guests = if (episode == null) emptyList() else listOf("Ada Quill", "Tom Farrow").mapIndexed { n, name -> Credit(820_000 + n, name, "Guest ${n + 1}", "") }
-        return Cast(details(t).cast + guests, guests.size)
+        return Cast(details(t).cast + guests + details(t).crew, guests.map { it.id }.toSet())
     }
 
     /** Made-up titles stopped part-way (the player's side panel in CI's pictures). */

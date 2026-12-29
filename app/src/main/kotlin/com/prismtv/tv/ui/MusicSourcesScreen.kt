@@ -48,7 +48,7 @@ fun MusicSourcesScreen(model: MusicSourcesModel, home: Backdrop?) {
     Box(Modifier.fillMaxSize()) {
         SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
         // the song's name (pt_tvtitle at 120, 40, 1680 x 60 px) and "2 of 5" (pt_small, 50 %, right at 1820)
-        PText(song.title, 19.sp, FontWeight.SemiBold, p.text.copy(alpha = 0.9f), Modifier.offset(x = 60.dp, y = 20.dp).width(840.dp).height(30.dp).padding(top = 4.dp), align = TextAlign.Center)
+        PText(song.title, 19.sp, FontWeight.SemiBold, p.text.copy(alpha = 0.9f), Modifier.offset(x = 60.dp, y = 20.dp).width(840.dp).height(30.dp).padding(top = 4.dp), align = TextAlign.Center, raw = true)
         PText(model.counter, 13.5.sp, FontWeight.Medium, p.text.copy(alpha = 0.5f), Modifier.offset(x = 750.dp, y = 20.dp).width(160.dp).height(30.dp).padding(top = 7.dp), align = TextAlign.End)
         // left: the cover (380 px, centred on 460), the artist and album, the focused source, the count
         CoverPicture(rememberPicture(song.art.takeIf { it.isNotEmpty() }, 400), 135.dp, 103.dp, 190.dp)
@@ -86,7 +86,7 @@ private fun MusicSourceRow(row: MusicSourcesModel.Row, focused: Boolean, modifie
                 },
             ),
     ) {
-        PText(row.name, 14.5.sp, if (focused) FontWeight.SemiBold else FontWeight.Normal, ink, Modifier.offset(x = 13.dp, y = 6.dp).width(320.dp), maxLines = 1)
+        PText(row.name, 14.5.sp, if (focused) FontWeight.SemiBold else FontWeight.Normal, ink, Modifier.offset(x = 13.dp, y = 6.dp).width(320.dp), maxLines = 1, raw = true)
         if (row.playing) {
             val ok = if (focused || light) Color(0xFF248A3D) else Color(0xFF8FE3A5)
             PText("Playing", 14.5.sp, FontWeight.Normal, ok, Modifier.offset(x = 340.dp, y = 6.dp).width(85.dp), align = TextAlign.End)

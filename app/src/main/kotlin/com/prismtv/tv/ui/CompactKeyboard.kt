@@ -102,7 +102,7 @@ private fun FieldText(text: String, hint: String, ink: Color) {
     LaunchedEffect(scroll) { snapshotFlow { scroll.maxValue }.collect { scroll.scrollTo(it) } }
     Box(Modifier.offset(CARD_X + 14.dp, FIELD_Y).size(CARD_W - 28.dp, FIELD_H), contentAlignment = Alignment.CenterStart) {
         Row(Modifier.horizontalScroll(scroll, enabled = false), verticalAlignment = Alignment.CenterVertically) {
-            if (text.isNotEmpty()) PText(text, 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1)
+            if (text.isNotEmpty()) PText(text, 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1, raw = true)
             Box(Modifier.size(2.dp, 20.dp).background(SideMeasures.blue.copy(alpha = if (blink > 0.5f) 1f else 0f)))
             if (text.isEmpty()) {
                 Spacer(Modifier.width(5.dp))

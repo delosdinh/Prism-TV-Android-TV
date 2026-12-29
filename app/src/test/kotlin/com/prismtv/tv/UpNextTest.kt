@@ -651,7 +651,7 @@ class UpNextTest {
         m.onKey(Nav.OK)
         assertTrue(bar.open)
         assertEquals(com.prismtv.tv.title.BarTab.CAST, bar.tab)
-        assertEquals(0, bar.guests)
+        assertTrue(bar.guests.isEmpty())
         m.onKey(Nav.OK)
         assertEquals(listOf(bar.people!!.first().id), opened)
         // the video is still there, behind the person's page

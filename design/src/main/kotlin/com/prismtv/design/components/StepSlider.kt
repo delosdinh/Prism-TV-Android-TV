@@ -36,7 +36,7 @@ fun StepSlider(step: Int, steps: Int, first: String, last: String, modifier: Mod
     val at by animateFloatAsState(k, spring(dampingRatio = 0.8f, stiffness = 420f), label = "knob")
     Row(modifier, verticalAlignment = Alignment.Top) {
         Box(Modifier.size(ends, 40.dp), contentAlignment = Alignment.CenterEnd) {
-            PText(first, 13.5.sp, FontWeight.Medium, p.text, align = TextAlign.End)
+            PText(first, 13.5.sp, FontWeight.Medium, p.text, align = TextAlign.End, sense = "glass")
         }
         Spacer(Modifier.width(22.dp))
         Box(Modifier.size(track, 44.dp)) {

@@ -912,6 +912,7 @@ class MainActivity : ComponentActivity() {
             Build.FINGERPRINT.startsWith("generic")
 
         override val versionName: String get() = BuildConfig.VERSION_NAME
+        override val deviceLanguage: String get() = resources.configuration.locales.takeIf { !it.isEmpty }?.get(0)?.toLanguageTag() ?: "en"
 
         /** Your own font files: the app's own folder, which nothing else reads and no backup copies. */
         override val fontsDir: java.io.File get() = java.io.File(filesDir, "fonts")

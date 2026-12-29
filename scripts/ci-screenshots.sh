@@ -1320,6 +1320,20 @@ timeout 30 adb logcat -d -s PrismYT:I > "$OUT/youtube.txt" 2>&1 || true
 again --es prism.keys back
 shot "youtube-closed"
 
+# Prism TV's words in other languages (29 Dec 2026, Settings › Appearance › Language): a section of Settings and a
+# show's page, in a long one (German), one with marks (Vietnamese) and one with its own signs (Japanese)
+for l in de vi ja; do
+  fresh --es prism.set.app_language "$l" --es prism.sample on --es prism.action settings --es prism.tab Playback
+  shot "words-$l-settings"
+  again --es prism.action home
+  again --es prism.keys down,right,right,ok
+  sleep 1.5
+  shot "words-$l-title"
+done
+fresh --es prism.set.app_language ru --es prism.sample on --es prism.action cc
+sleep 1.5
+shot "words-ru-control-centre"
+
 # How Home moves under the remote (the debug build with the made-up titles: slower than the release build, so compare
 # runs, not numbers): keys sent one by one through Android's input, as a remote's are. Frame times over the moves, the
 # app's memory before and after, and after opening and closing the title page 8 times.

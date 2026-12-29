@@ -158,12 +158,12 @@ private fun Glow(colour: Color, cx: Float, cy: Float, reach: Float, strength: Fl
 private fun Head(w: Weather, f: Boolean) {
     val shadow = true
     Box(Modifier.offset(45.dp, 35.dp).width(280.dp)) {
-        PText(w.place, 23.sp, FontWeight.Bold, Color.White, Modifier.fillMaxWidth().height(30.dp), align = TextAlign.Center, shadow = shadow)
+        PText(w.place, 23.sp, FontWeight.Bold, Color.White, Modifier.fillMaxWidth().height(30.dp), align = TextAlign.Center, shadow = shadow, raw = true)
         PText(
             WeatherWords.degrees(w.tempC, f), 75.sp, FontWeight.Light, Color.White,
             Modifier.offset(5.dp, 31.dp).fillMaxWidth().height(100.dp).wrapContentHeight(Alignment.CenterVertically), align = TextAlign.Center, shadow = shadow,
         )
-        PText(w.conditions, 15.5.sp, FontWeight.SemiBold, Color.White, Modifier.offset(0.dp, 134.dp).fillMaxWidth().height(23.dp), align = TextAlign.Center, shadow = shadow)
+        PText(w.conditions, 15.5.sp, FontWeight.SemiBold, Color.White, Modifier.offset(0.dp, 134.dp).fillMaxWidth().height(23.dp), align = TextAlign.Center, shadow = shadow, sense = "weather")
         PText(WeatherPage.lowHigh(w, f), 15.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.9f), Modifier.offset(0.dp, 157.dp).fillMaxWidth().height(22.dp), align = TextAlign.Center, shadow = shadow)
     }
 }
@@ -380,7 +380,7 @@ private fun Hours(w: Weather, f: Boolean, h24: Boolean) {
     Box(Modifier.fillMaxSize().background(Color(4, 6, 12, 0xCC)), contentAlignment = Alignment.Center) {
         Box(Modifier.size(width, 178.dp).clip(CARD_SHAPE).background(Color(16, 22, 40, 246))) {
             PText("HOURLY FORECAST", 10.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.65f), Modifier.offset(pad, 13.dp).height(16.dp), letterSpacing = 0.6.sp)
-            PText(w.place.uppercase(), 10.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.65f), Modifier.offset(width - pad - 350.dp, 13.dp).width(350.dp).height(16.dp), align = TextAlign.End, letterSpacing = 0.6.sp)
+            PText(w.place.uppercase(), 10.5.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.65f), Modifier.offset(width - pad - 350.dp, 13.dp).width(350.dp).height(16.dp), align = TextAlign.End, letterSpacing = 0.6.sp, raw = true)
             Box(Modifier.offset(pad, 38.dp).size(width - pad * 2, 1.dp).background(Color.White.copy(alpha = 0.2f)))
             w.hours.take(8).forEachIndexed { n, h ->
                 Box(Modifier.offset(pad + col * n, 52.dp).width(col).fillMaxHeight()) {

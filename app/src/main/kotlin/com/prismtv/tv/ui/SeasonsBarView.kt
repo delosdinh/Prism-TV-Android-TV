@@ -166,7 +166,7 @@ private fun PanelBody(bar: SeasonsBar, show: com.prismtv.core.browse.Title, menu
         // the skin's labels, each centred in its height: the show (48, 36, 48 px high), its count (86, 32 high), the
         // two lists' headings (124, 30 high)
         val pills = bar.tabs
-        Line(show.title, 24.dp, 30.dp, 544.dp, 15.5.sp, p.text, weight = FontWeight.SemiBold)
+        Line(show.title, 24.dp, 30.dp, 544.dp, 15.5.sp, p.text, weight = FontWeight.SemiBold, raw = true)
         Line(bar.sub, 24.dp, 51.dp, 544.dp, 12.sp, p.textSecondary)
         // the pills' own row under the name (up to four of them, one as long as Continue Watching): the lists start
         // lower by it
@@ -271,14 +271,14 @@ private fun Column(n: Int, at: Int, step: Dp, height: Dp, modifier: Modifier, ro
 @Composable
 private fun Line(
     text: String, x: Dp, middle: Dp, width: Dp, size: TextUnit, colour: Color, scroll: Boolean = false,
-    weight: FontWeight = FontWeight.Medium, spacing: TextUnit = TextUnit.Unspecified,
+    weight: FontWeight = FontWeight.Medium, spacing: TextUnit = TextUnit.Unspecified, raw: Boolean = false,
 ) {
     if (text.isEmpty()) return
     val tall = 24.dp
     Box(Modifier.offset(x, middle - tall / 2).size(width, tall), contentAlignment = Alignment.CenterStart) {
         PText(
             text, size, weight, colour, if (scroll) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier, maxLines = 1,
-            letterSpacing = spacing,
+            letterSpacing = spacing, raw = raw,
         )
     }
 }
@@ -309,7 +309,7 @@ private fun SeasonRow(name: String, own: String, count: String, three: Boolean, 
         when {
             three && own.isNotEmpty() -> {
                 Line(name, 14.dp, 16.5.dp, 152.dp, 14.5.sp, ink, weight = FontWeight.Normal)
-                Line(own, 14.dp, 32.5.dp, 152.dp, 12.sp, second, scroll = focused)
+                Line(own, 14.dp, 32.5.dp, 152.dp, 12.sp, second, scroll = focused, raw = true)
                 Line(count, 14.dp, 46.5.dp, 152.dp, 12.sp, second)
             }
             three -> {
@@ -323,6 +323,9 @@ private fun SeasonRow(name: String, own: String, count: String, three: Boolean, 
         }
     }
 }
+
+/** "Episode 3": an episode with no name of its own, or one kept back (Spoilers), in Prism TV's own words. */
+private val UNNAMED = Regex("""(Episode|Special) \d+""")
 
 /**
  * An episode's row (0.99.118): its picture at the left (blurred by the Spoilers setting, as on the show page; a
@@ -360,7 +363,7 @@ private fun EpisodeRow(
             }
         }
         Line(top, 110.5.dp, 17.5.dp, words, 12.sp, second)
-        Line(name, 110.5.dp, 32.5.dp, words, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal)
+        Line(name, 110.5.dp, 32.5.dp, words, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal, raw = !UNNAMED.matches(name))
         Line(line, 110.5.dp, 47.5.dp, words, 12.sp, if (playing) green else second)
         if (watched) PIcon(Icons.Rounded.Check, if (focused) INK else p.textSecondary, 18.dp, Modifier.offset(326.dp, 23.5.dp).height(18.dp))
     }
@@ -413,7 +416,7 @@ private fun PersonRow(name: String, line: String, url: String, focused: Boolean)
             else PIcon(Icons.Rounded.Person, second, 26.dp, Modifier.size(26.dp))
         }
         val alone = line.isEmpty()
-        Line(name, 76.dp, if (alone) 32.5.dp else 24.5.dp, 466.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal)
+        Line(name, 76.dp, if (alone) 32.5.dp else 24.5.dp, 466.dp, 14.5.sp, if (focused) INK else p.text, scroll = focused, weight = FontWeight.Normal, raw = true)
         Line(line, 76.dp, 42.5.dp, 466.dp, 12.sp, second)
     }
 }

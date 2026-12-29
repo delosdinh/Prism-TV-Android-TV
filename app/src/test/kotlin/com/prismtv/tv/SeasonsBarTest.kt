@@ -137,7 +137,7 @@ class SeasonsBarTest {
         assertEquals("Loading…", b.castNote)
         b.onKey(Nav.DOWN)
         assertTrue(b.onTabs)
-        b.givePeople(show, listOf(person(1), person(2, ""), person(3)), guests = 1)
+        b.givePeople(show, listOf(person(1), person(2, ""), person(3)), guests = setOf(3))
         assertEquals("S4 E1  ·  3 PEOPLE  ·  1 GUEST STAR", b.castTitle)
         assertEquals(listOf("Role 1", "", "Role 3  ·  Guest star"), (0..2).map { b.personLine(it) })
         b.onKey(Nav.DOWN)

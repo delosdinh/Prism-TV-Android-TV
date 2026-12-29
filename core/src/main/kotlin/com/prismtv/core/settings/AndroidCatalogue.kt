@@ -12,6 +12,7 @@ import com.prismtv.core.looks.MaterialColour
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.core.looks.Side
 import com.prismtv.core.looks.TextSize
+import com.prismtv.core.words.WordLanguage
 import com.prismtv.core.play.AudioConvert
 import com.prismtv.core.play.BoxCaps
 import com.prismtv.core.play.CapsCheck
@@ -785,6 +786,13 @@ object AndroidCatalogue {
         true, Visible.All(listOf(Cond("phone_app", "true", false))), true,
     )
 
+    /** The language of the app's own words (his ask of 29 Dec 2026), before Text size. */
+    val LANGUAGE_ROW = Row.Pick(
+        WordLanguage.ID, "Language",
+        "The language of Prism TV’s own words: menus, buttons, settings and messages. Automatic: this box’s language when Prism TV has it, else English. Titles and descriptions of films and shows come from TMDb in English.",
+        WordLanguage.AUTO, listOf(Choice(WordLanguage.AUTO, "Automatic")) + WordLanguage.entries.map { Choice(it.code, it.own) }, null, true,
+    )
+
     /** The Android TV group that takes the place of the add-on's Kodi group under System. */
     private val ANDROID_GROUP = Group(
         "Android TV", listOf(
@@ -808,6 +816,7 @@ object AndroidCatalogue {
                     it is Row.Stored && it.id == SourceFit.ID -> listOf(SOURCE_FIT_ROW)
                     it is Row.Stored && it.id == SourceFilters.MAX_QUALITY -> listOf(MAX_QUALITY_ROW)
                     it is Row.Action && it.action == "caps_check" -> listOf(CAPS_ROW)
+                    it is Row.Action && it.action == "textsize" -> listOf(LANGUAGE_ROW, it)
                     it is Row.Action && it.action == CAPS_UNDO -> listOf(CAPS_UNDO_ROW)
                     // the phone app's own (the Kodi add-on's runs while Kodi does)
                     it is Row.Stored && it.id == "phone_app" -> listOf(it, PHONE_BEHIND_ROW)
@@ -850,6 +859,7 @@ object AndroidCatalogue {
         }
         ANDROID_ROWS.values.forEach { put(it.id, it.defaultText) }
         put(TEXT_SIZE.id, TEXT_SIZE.default)
+        put(WordLanguage.ID, LANGUAGE_ROW.default)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW.defaultText)
         put(UPDATE_PREVIEWS, UPDATE_PREVIEWS_ROW.defaultText)
         put(WeatherWords.PLACE, "")
@@ -905,6 +915,7 @@ object AndroidCatalogue {
         Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, ownSteps(hisDefault(it))) } } }
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
+        put(WordLanguage.ID, LANGUAGE_ROW)
         put(UPDATE_AUTO, UPDATE_AUTO_ROW)
         put(UPDATE_PREVIEWS, UPDATE_PREVIEWS_ROW)
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
@@ -943,6 +954,7 @@ object AndroidCatalogue {
         "action:$DESIGN_SAMPLES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "menu:$DESIGN_CHOICES" to Glyph("palette", 0xFF9F0A, 0xE0700A),
         "action:profiles" to Glyph("badge", 0x3D9BFF, 0x0A5FE0),
+        WordLanguage.ID to Glyph("translate", 0x3D9BFF, 0x0A5FE0),
         "action:textsize" to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         TextSize.ID to Glyph("format_size", 0x3D9BFF, 0x0A5FE0),
         "action:$DISPLAY_CAPS" to Glyph("tv", 0x5AC8FA, 0x0A6CFF),

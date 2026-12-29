@@ -109,10 +109,10 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     var film by mutableStateOf(false)
         private set
 
-    /** Who is in it (null while it is being fetched); [guests] of them, the last ones, are only in this episode. */
+    /** Who is in it (null while it is being fetched); [guests]: the ids of those who are only in this episode. */
     var people by mutableStateOf<List<Credit>?>(null)
         private set
-    var guests by mutableIntStateOf(0)
+    var guests by mutableStateOf(emptySet<Int>())
         private set
     var personAt by mutableIntStateOf(0)
         private set
@@ -223,7 +223,7 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
 
     private fun setMore(person: (Credit) -> Unit, title: (Title) -> Unit) {
         people = null
-        guests = 0
+        guests = emptySet()
         personAt = 0
         going = null
         goingAt = 0
@@ -231,11 +231,11 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
         pickGoing = title
     }
 
-    /** Who is in what [of] is (the title the bar was opened on), the last [guests] of them its guests. */
-    fun givePeople(of: Title, list: List<Credit>, guests: Int = 0) {
+    /** Who is in what [of] is (the title the bar was opened on), and which of them are its guests. */
+    fun givePeople(of: Title, list: List<Credit>, guests: Set<Int> = emptySet()) {
         if (show?.key != of.key) return
         people = list
-        this.guests = guests.coerceIn(0, list.size)
+        this.guests = guests
         came(BarTab.CAST, list.isEmpty())
     }
 
@@ -343,7 +343,7 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
             val all = people?.size?.takeIf { it > 0 } ?: return ""
             return listOfNotNull(
                 playing?.let { (s, e) -> "S$s E$e" }, "$all ${if (all == 1) "PERSON" else "PEOPLE"}",
-                if (guests > 0) "$guests GUEST STAR${if (guests == 1) "" else "S"}" else null,
+                if (guests.isEmpty()) null else "${guests.size} GUEST STAR${if (guests.size == 1) "" else "S"}",
             ).joinToString("  ·  ")
         }
 
@@ -357,8 +357,7 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     /** Under a person's name: who they play, and that they are only in this episode. */
     fun personLine(i: Int): String {
         val c = people?.getOrNull(i) ?: return ""
-        val guest = i >= people!!.size - guests
-        return listOf(c.role, if (guest) "Guest star" else "").filter { it.isNotEmpty() }.joinToString("  ·  ")
+        return listOf(c.role, if (c.id in guests) "Guest star" else "").filter { it.isNotEmpty() }.joinToString("  ·  ")
     }
 
     /** Over a stopped title's name: which episode ("S2 E5 · The Long Way Home"), or a film's year. */

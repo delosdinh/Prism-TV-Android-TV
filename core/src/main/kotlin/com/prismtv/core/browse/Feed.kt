@@ -23,8 +23,8 @@ data class Found(val movies: List<Title>, val shows: List<Title>, val people: Li
 /** A person's page: their name, what they are known for (and the year they were born), their films and shows. */
 data class PersonPage(val name: String, val line: String, val movies: List<Title>, val shows: List<Title>)
 
-/** Who is in a film or an episode; the last [guests] of them are only in that episode. */
-data class Cast(val people: List<Credit>, val guests: Int = 0)
+/** Who is in a film or an episode, and who made it; [guests]: those who are only in that episode, by their ids. */
+data class Cast(val people: List<Credit>, val guests: Set<Int> = emptySet())
 
 /** Where Home's titles come from: TMDb ([TmdbFeed]), or made-up titles for the debug build's pictures ([SampleFeed]). */
 interface Feed {

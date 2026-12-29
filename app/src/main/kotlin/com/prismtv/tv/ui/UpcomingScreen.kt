@@ -150,7 +150,7 @@ private fun Slot(c: UpcomingCard, focused: Boolean, modifier: Modifier) {
         ) {
             if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
         }
-        PText(t.title, 14.sp, FontWeight.Medium, p.text, Modifier.offset(y = PIC_H + 5.dp).width(COL_W))
+        PText(t.title, 14.sp, FontWeight.Medium, p.text, Modifier.offset(y = PIC_H + 5.dp).width(COL_W), raw = true)
         PText(c.airs, 12.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(y = PIC_H + 21.dp).width(COL_W))
     }
 }

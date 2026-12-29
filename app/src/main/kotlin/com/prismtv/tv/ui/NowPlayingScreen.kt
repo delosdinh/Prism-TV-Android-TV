@@ -118,8 +118,8 @@ fun NowPlayingScreen(model: NowPlayingModel) {
     Box(Modifier.fillMaxSize()) {
         CoverColour(cover)
         CoverPicture(cover, 75.dp, 100.dp, 320.dp)
-        PText(t?.title.orEmpty(), 23.sp, FontWeight.Bold, Color.White, Modifier.offset(X0, 100.dp).width(390.dp))
-        PText(t?.let { it.artist.ifEmpty { it.album } }.orEmpty(), 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(X0, 131.dp).width(390.dp))
+        PText(t?.title.orEmpty(), 23.sp, FontWeight.Bold, Color.White, Modifier.offset(X0, 100.dp).width(390.dp), raw = true)
+        PText(t?.let { it.artist.ifEmpty { it.album } }.orEmpty(), 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(X0, 131.dp).width(390.dp), raw = true)
         MusicRound(Icons.Rounded.MoreHoriz, f == Focus.MORE, 38.dp, Modifier.offset(X0 + W - 38.dp, 103.dp))
         // the song's music video, when it has one (gen_music: NP_VIDEO, icon_trailer, left of more)
         if (model.video != null) MusicRound(Icons.Rounded.Movie, f == Focus.VIDEO, 38.dp, Modifier.offset(X0 + W - 88.dp, 103.dp))
@@ -196,7 +196,7 @@ private fun Lyrics(model: NowPlayingModel, pos: LongState) {
                 when {
                     line.words.isEmpty() -> if (i == now) PauseDots(at) { pauseGone(lines, i, sec()) }
                     i == now -> SungLine(line.words, at) { Lrc.sung(lines, i, sec()).toFloat() }
-                    else -> PText(line.words, LYRIC_SIZE, FontWeight.Bold, Color.White.copy(alpha = UNSUNG), at, maxLines = 2)
+                    else -> PText(line.words, LYRIC_SIZE, FontWeight.Bold, Color.White.copy(alpha = UNSUNG), at, maxLines = 2, raw = true)
                 }
             }
         }
@@ -314,8 +314,8 @@ private fun Queue(model: NowPlayingModel) {
                 Box(Modifier.offset(7.dp, 3.dp).size(44.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
                     if (art != null) Canvas(Modifier.fillMaxSize()) { drawCover(art, this.size) }
                 }
-                PText(s.title, 15.5.sp, FontWeight.Medium, if (on) INK else Color.White.copy(alpha = 0.95f), Modifier.offset(63.dp, 5.dp).width(370.dp))
-                PText(s.artist, 13.5.sp, FontWeight.Normal, if (on) DIM_ON_WHITE else Color.White.copy(alpha = 0.6f), Modifier.offset(63.dp, 27.dp).width(370.dp))
+                PText(s.title, 15.5.sp, FontWeight.Medium, if (on) INK else Color.White.copy(alpha = 0.95f), Modifier.offset(63.dp, 5.dp).width(370.dp), raw = true)
+                PText(s.artist, 13.5.sp, FontWeight.Normal, if (on) DIM_ON_WHITE else Color.White.copy(alpha = 0.6f), Modifier.offset(63.dp, 27.dp).width(370.dp), raw = true)
             }
         }
     }

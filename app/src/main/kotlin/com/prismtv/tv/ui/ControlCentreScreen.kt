@@ -479,7 +479,7 @@ private fun WeatherCard(focused: Boolean, y: Dp, dim: Color, weather: Weather?, 
                 WeatherWords.degrees(weather.tempC, fahrenheit), 19.sp, FontWeight.SemiBold, ink,
                 Modifier.offset(46.dp, 8.dp).width(WX_DAYS_X - 50.dp).height(30.dp).wrapContentHeight(Alignment.CenterVertically),
             )
-            PText(weather.conditions, 12.sp, FontWeight.Medium, ink, Modifier.offset(12.dp, 41.dp).width(words).height(15.dp))
+            PText(weather.conditions, 12.sp, FontWeight.Medium, ink, Modifier.offset(12.dp, 41.dp).width(words).height(15.dp), sense = "weather")
             PText(weather.place, 11.sp, FontWeight.Medium, soft, Modifier.offset(12.dp, 56.dp).width(words).height(15.dp))
             weather.ahead.take(2).forEachIndexed { k, d ->
                 val x = WX_DAYS_X + WX_DAY * k
@@ -520,8 +520,8 @@ private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: 
                 }
             }
             PText("NOW PLAYING", 12.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 8.dp).width(NP_W).height(14.dp))
-            PText(song?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, ink, Modifier.offset(NP_TEXT, 22.dp).width(NP_W).height(18.dp))
-            PText(song?.artist.orEmpty(), 13.5.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 40.dp).width(NP_W).height(15.dp))
+            PText(song?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, ink, Modifier.offset(NP_TEXT, 22.dp).width(NP_W).height(18.dp), raw = true)
+            PText(song?.artist.orEmpty(), 13.5.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 40.dp).width(NP_W).height(15.dp), raw = true)
             val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
             val bar = RoundedCornerShape(50)
             Box(Modifier.offset(NP_TEXT, 59.dp).size(NP_W, 3.dp).clip(bar).background(ink.copy(alpha = 0.25f))) {
