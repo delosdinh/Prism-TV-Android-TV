@@ -21,3 +21,8 @@ player/src/debug/jniLibs/
 
 # Kotlin compiler caches of the local check builds (tools/jvmcheck, tools/composecheck)
 .kotlin/
+
+# The lyrics translator's engine, fetched by scripts/fetch-fxtranslate.sh
+native/translate/fxtranslate/
+
+native/*/target/

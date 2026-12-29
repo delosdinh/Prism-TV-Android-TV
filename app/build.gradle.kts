@@ -16,6 +16,8 @@ android {
         // CI passes a version per build so Software Update can tell builds apart.
         versionCode = (project.findProperty("prismVersionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("prismVersionName") as String?) ?: "0.1.0"
+        // the lyrics translator's models, on this repository's own release page (scripts/lyrics-models.py)
+        buildConfigField("String", "MODELS_URL", "\"https://github.com/delosdinh/Prism-TV-Android-TV/releases/download/lyrics-models\"")
     }
 
     // Two editions from one codebase (docs/editions.md), as the launcher has them:

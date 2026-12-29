@@ -1,8 +1,6 @@
 package com.prismtv.core.music
 
 import com.prismtv.core.net.Cache
-import com.prismtv.core.net.Http
-import com.prismtv.core.net.HttpAnswer
 import com.prismtv.core.net.Kept
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -19,38 +17,11 @@ class LyricsTranslationTest {
 
     private class Asked(private val from: String = "en", private val answer: (List<String>) -> List<String>?) : Translator {
         val asked = ArrayList<List<String>>()
+        override val most = 1500
         override fun translate(lines: List<String>, to: String): Translator.Said? {
             asked += lines
             return answer(lines)?.let { Translator.Said(it, from) }
         }
-    }
-
-    @Test
-    fun theAnswerIsReadLineByLineAlsoWhereALineComesInPieces() {
-        val said = GoogleWebTranslator.read(
-            """[[["Xin chào. ","Hello. ",null,null,10],["Bạn khoẻ không?\n","How are you?\n",null],["Tạm biệt","Goodbye"],[null,null,"x"]],null,"en",null]""",
-        )!!
-        assertEquals(listOf("Xin chào. Bạn khoẻ không?", "Tạm biệt"), said.lines)
-        assertEquals("en", said.from)
-        // a refusal page, nothing, or something else altogether is no answer
-        assertNull(GoogleWebTranslator.read("<html>Sorry...</html>"))
-        assertNull(GoogleWebTranslator.read(""))
-        assertNull(GoogleWebTranslator.read("""{"error":1}"""))
-        assertNull(GoogleWebTranslator.read("""[null,null,"en"]"""))
-    }
-
-    @Test
-    fun onlyTheWordsAndTheLanguageAreSent() {
-        var asked = ""
-        val http = object : Http {
-            override fun get(url: String, headers: Map<String, String>): HttpAnswer {
-                asked = url
-                assertTrue(headers.isEmpty())
-                return HttpAnswer(200, """[[["Một\n","One\n"],["Hai","Two"]],null,"en"]""")
-            }
-        }
-        assertEquals(listOf("Một", "Hai"), GoogleWebTranslator(http).translate(listOf("One", "Two"), "vi")!!.lines)
-        assertEquals("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q=One%0ATwo", asked)
     }
 
     @Test

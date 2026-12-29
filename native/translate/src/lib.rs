@@ -1,0 +1,214 @@
+//! Prism TV's lyrics translator, on the box itself (Trung, 29 Dec 2026: "Lyrics translation ... Handy with Vietnamese
+//! as your second language"): no account, no key, and the words go nowhere. The models are the ones Firefox translates
+//! pages with (Mozilla, MPL-2.0), the engine is Greg Tatum's fxtranslate (MPL-2.0; neon.patch adds the processors TV
+//! boxes have). Each model goes to or from English, so the app asks twice for a Korean song in Vietnamese.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use fxtranslate::engine::Engine;
+use whatlang::{Detector, Lang};
+
+/// The languages told apart (whatlang's, of those Firefox has a model for) and the models' names for them. Chinese is
+/// told as Simplified or Traditional by its characters ([`chinese`]).
+const LANGUAGES: &[(Lang, &str)] = &[
+    (Lang::Eng, "en"), (Lang::Vie, "vi"), (Lang::Deu, "de"), (Lang::Spa, "es"), (Lang::Fra, "fr"), (Lang::Ita, "it"),
+    (Lang::Por, "pt"), (Lang::Rus, "ru"), (Lang::Cmn, "zh"), (Lang::Jpn, "ja"), (Lang::Kor, "ko"), (Lang::Ara, "ar"),
+    (Lang::Aze, "az"), (Lang::Bel, "be"), (Lang::Bul, "bg"), (Lang::Ben, "bn"), (Lang::Cat, "ca"), (Lang::Ces, "cs"),
+    (Lang::Dan, "da"), (Lang::Ell, "el"), (Lang::Est, "et"), (Lang::Pes, "fa"), (Lang::Fin, "fi"), (Lang::Guj, "gu"),
+    (Lang::Heb, "he"), (Lang::Hin, "hi"), (Lang::Hrv, "hr"), (Lang::Hun, "hu"), (Lang::Ind, "id"), (Lang::Kan, "kn"),
+    (Lang::Lit, "lt"), (Lang::Lav, "lv"), (Lang::Mal, "ml"), (Lang::Mar, "mr"), (Lang::Nob, "nb"), (Lang::Nld, "nl"),
+    (Lang::Pol, "pl"), (Lang::Ron, "ro"), (Lang::Slk, "sk"), (Lang::Slv, "sl"), (Lang::Srp, "sr"), (Lang::Swe, "sv"),
+    (Lang::Tam, "ta"), (Lang::Tel, "te"), (Lang::Tha, "th"), (Lang::Tgl, "tl"), (Lang::Tur, "tr"), (Lang::Ukr, "uk"),
+    (Lang::Urd, "ur"),
+];
+
+/// Lines translated together, and the letters above which a line is taken in sentences.
+const TOGETHER: usize = 8;
+const LONG: usize = 240;
+
+/// Which language `text` is in, by the models' names ("en", "zh-Hans"); "" when it can't be told.
+pub fn language(text: &str) -> &'static str {
+    let known = LANGUAGES.iter().map(|(l, _)| *l).collect();
+    let Some(found) = Detector::with_allowlist(known).detect_lang(text) else { return "" };
+    match LANGUAGES.iter().find(|(l, _)| *l == found) {
+        Some((_, "zh")) => chinese(text),
+        Some((_, code)) => code,
+        None => "",
+    }
+}
+
+/// Traditional or Simplified Chinese, by common characters only one of the two writes.
+fn chinese(text: &str) -> &'static str {
+    const TRADITIONAL: &str = "這個們說時來對會愛見後開過還沒讓國學長話聽寫車門風飛馬鳥魚紅綠藍聲願淚夢憶歲離難邊點樣";
+    const SIMPLIFIED: &str = "这个们说时来对会爱见后开过还没让国学长话听写车门风飞马鸟鱼红绿蓝声愿泪梦忆岁离难边点样";
+    let count = |set: &str| text.chars().filter(|c| set.contains(*c)).count();
+    if count(TRADITIONAL) > count(SIMPLIFIED) { "zh-Hant" } else { "zh-Hans" }
+}
+
+/// Each of `lines` by the model in `dir` ("model", and "vocab" or "srcvocab" and "trgvocab"), one out for each in. A
+/// line the model makes nonsense of comes back as it was. The model is let go again before this returns.
+pub fn translate(dir: &Path, lines: &[String]) -> Result<Vec<String>, String> {
+    let one = dir.join("vocab");
+    let (source, target): (PathBuf, PathBuf) =
+        if one.exists() { (one.clone(), one) } else { (dir.join("srcvocab"), dir.join("trgvocab")) };
+    let engine = Engine::load_mmapped(dir.join("model"), source, target)?;
+
+    // a chorus is translated once
+    let mut place: HashMap<&str, usize> = HashMap::new();
+    let mut once: Vec<&str> = Vec::new();
+    for l in lines {
+        let l = l.trim();
+        if !l.is_empty() && !place.contains_key(l) {
+            place.insert(l, once.len());
+            once.push(l);
+        }
+    }
+    let mut said = vec![String::new(); once.len()];
+    // lines of one length together: a short one waits for the longest beside it
+    let mut order: Vec<usize> = (0..once.len()).collect();
+    order.sort_by_key(|&i| once[i].len());
+    let (long, short): (Vec<usize>, Vec<usize>) = order.into_iter().partition(|&i| once[i].chars().count() > LONG);
+    for some in short.chunks(TOGETHER) {
+        let words: Vec<&str> = some.iter().map(|&i| once[i]).collect();
+        for (&i, out) in some.iter().zip(engine.translate_batch(&words)) {
+            said[i] = tidy(once[i], &out);
+        }
+    }
+    for i in long {
+        said[i] = tidy(once[i], &engine.translate_long(once[i]));
+    }
+    Ok(lines.iter().map(|l| place.get(l.trim()).map(|&i| said[i].clone()).unwrap_or_default()).collect())
+}
+
+/// What the model said of `line`, its spelt-out bytes ("<0xE1><0xBB><0x92>", a letter it has no piece for) put
+/// together; `line` itself when that is no letter, or when the model ran on far past the line's own length.
+fn tidy(line: &str, said: &str) -> String {
+    let mut bytes = Vec::with_capacity(said.len());
+    let mut rest = said;
+    while let Some(at) = rest.find("<0x") {
+        let (before, from) = rest.split_at(at);
+        bytes.extend_from_slice(before.as_bytes());
+        match from.get(3..5).and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            Some(b) if from.as_bytes().get(5) == Some(&b'>') => {
+                bytes.push(b);
+                rest = &from[6..];
+            }
+            _ => {
+                bytes.extend_from_slice(b"<0x");
+                rest = &from[3..];
+            }
+        }
+    }
+    bytes.extend_from_slice(rest.as_bytes());
+    match String::from_utf8(bytes) {
+        Ok(s) if !s.trim().is_empty() && s.chars().count() <= line.chars().count() * 5 + 40 => {
+            // a full stop the singer's line hasn't
+            let s = s.trim();
+            let plain = if line.ends_with(['.', '。', '…']) || s.ends_with("..") { s } else { s.trim_end_matches(['.', '。']) };
+            if plain.is_empty() { line.to_string() } else { plain.to_string() }
+        }
+        _ => line.to_string(),
+    }
+}
+
+/// The app's side: `com.prismtv.player.LyricsNative`.
+mod android {
+    use jni::objects::{JClass, JObjectArray, JString};
+    use jni::sys::{jobjectArray, jstring};
+    use jni::JNIEnv;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_prismtv_player_LyricsNative_language(mut env: JNIEnv, _class: JClass, text: JString) -> jstring {
+        let Ok(text) = env.get_string(&text).map(String::from) else { return std::ptr::null_mut() };
+        let code = catch_unwind(|| super::language(&text)).unwrap_or("");
+        env.new_string(code).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+    }
+
+    /// The lines translated by the model in the folder `dir`; null when that failed.
+    #[no_mangle]
+    pub extern "system" fn Java_com_prismtv_player_LyricsNative_translate(
+        mut env: JNIEnv,
+        _class: JClass,
+        dir: JString,
+        lines: JObjectArray,
+    ) -> jobjectArray {
+        run(&mut env, &dir, &lines).unwrap_or(std::ptr::null_mut())
+    }
+
+    fn run(env: &mut JNIEnv, dir: &JString, lines: &JObjectArray) -> Option<jobjectArray> {
+        let dir: String = env.get_string(dir).ok()?.into();
+        let n = env.get_array_length(lines).ok()?;
+        let mut words = Vec::with_capacity(n as usize);
+        for i in 0..n {
+            // each reference let go at once: a song has more lines than Android 7 has room for
+            let line = JString::from(env.get_object_array_element(lines, i).ok()?);
+            words.push(String::from(env.get_string(&line).ok()?));
+            env.delete_local_ref(line).ok()?;
+        }
+        let said = catch_unwind(AssertUnwindSafe(|| super::translate(dir.as_ref(), &words))).ok()?.ok()?;
+        let empty = env.new_string("").ok()?;
+        let out = env.new_object_array(n, "java/lang/String", &empty).ok()?;
+        for (i, s) in said.iter().enumerate() {
+            let s = env.new_string(s).ok()?;
+            env.set_object_array_element(&out, i as i32, &s).ok()?;
+            env.delete_local_ref(s).ok()?;
+        }
+        Some(out.into_raw())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn languages() {
+        assert_eq!("en", language("Baby, don't let go of my hand tonight, we drive until the morning light"));
+        assert_eq!("vi", language("Em yêu, đừng buông tay anh ra tối nay, chúng ta lái xe đến sáng"));
+        assert_eq!("es", language("No sueltes mi mano esta noche, conducimos hasta la mañana y la radio sigue sonando"));
+        assert_eq!("de", language("Lass meine Hand heute Nacht nicht los, wir fahren bis zum Morgen und das Radio spielt weiter"));
+        assert_eq!("fr", language("Ne lâche pas ma main ce soir, nous roulons jusqu'au matin et la radio joue encore"));
+        assert_eq!("it", language("Non lasciare la mia mano stanotte, guidiamo fino al mattino e la radio suona ancora"));
+        assert_eq!("pt", language("Não solte a minha mão esta noite, dirigimos até de manhã e o rádio continua tocando"));
+        assert_eq!("ru", language("Не отпускай мою руку этой ночью, мы едем до утра"));
+        assert_eq!("ko", language("오늘 밤 내 손을 놓지 마, 우리는 아침까지 달려"));
+        assert_eq!("ja", language("今夜は私の手を離さないで、朝まで走ろう"));
+        assert_eq!("zh-Hans", language("今晚不要放开我的手，我们开车到天亮"));
+        assert_eq!("zh-Hant", language("今晚不要放開我的手，我們開車到天亮"));
+        assert_eq!("", language("♪ 1234"));
+    }
+
+    #[test]
+    fn spelt_out_bytes() {
+        assert_eq!("Ồ, oh, oh", tidy("Oh, oh, oh", "<0xE1><0xBB><0x92>, oh, oh"));
+        // half a letter is none, and neither is a line run on for ever
+        assert_eq!("Oh", tidy("Oh", "<0xE1><0xBB>, oh"));
+        assert_eq!("Na", tidy("Na", &"na ".repeat(60)));
+        assert_eq!("Na", tidy("Na", " "));
+        assert_eq!("a <0xZZ> b <0x", tidy("a b", "a <0xZZ> b <0x"));
+        // no full stop of the model's own
+        assert_eq!("The radio plays on", tidy("라디오는 계속 노래하고", "The radio plays on."));
+        assert_eq!("It rained.", tidy("비가 왔다.", "It rained."));
+        assert_eq!("And then...", tidy("그리고", "And then..."));
+    }
+
+    #[test]
+    fn no_model() {
+        assert!(translate(Path::new("/nowhere"), &["Hello".to_string()]).is_err());
+    }
+
+    /// For real, when PRISM_MODEL names a folder with an English to Vietnamese model (CI fetches one).
+    #[test]
+    fn for_real() {
+        let Some(dir) = std::env::var_os("PRISM_MODEL") else { return };
+        let lines: Vec<String> = ["We drive until the morning", "", "Hold on a little longer", "We drive until the morning"].map(String::from).to_vec();
+        let said = translate(Path::new(&dir), &lines).unwrap();
+        assert_eq!(4, said.len());
+        assert_eq!("vi", language(&said.join(". ")));
+        assert_eq!("", said[1]);
+        assert_eq!(said[0], said[3]);
+        println!("{said:?}");
+    }
+}

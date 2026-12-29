@@ -99,6 +99,25 @@ jobs:
           echo "${{ steps.dovi.outcome }}" > dovi-out/outcome.txt
           bash scripts/publish-ci-results.sh dovi-out "build/${GITHUB_REF_NAME}/dovi" || true
 
+      # The lyrics translator (native/translate: Firefox's translation engine, Rust) for each processor. If it fails the
+      # APKs are still built without it (lyrics then show no translation); its log goes to ci-results either way.
+      - name: Lyrics translator
+        id: translate
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash scripts/build-translate.sh 2>&1 | tee translate-log.txt
+
+      - name: Publish the lyrics translator's log
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p translate-out
+          cp translate-log.txt translate-out/ 2>/dev/null || echo "no log" > translate-out/translate-log.txt
+          echo "${{ steps.translate.outcome }}" > translate-out/outcome.txt
+          bash scripts/publish-ci-results.sh translate-out "build/${GITHUB_REF_NAME}/translate" || true
+
       # Surround AAC for soundbars (native/ac3 on FFmpeg's LGPL AC-3 and E-AC-3 encoders, shared libraries) for each
       # processor. If it fails the APKs are still built without it (surround sound then goes out as plain sound); its
       # log goes to ci-results either way.
@@ -174,6 +193,7 @@ jobs:
         run: |
           MISSING=""
           [ "${{ steps.dovi.outcome }}" = "failure" ] && MISSING="$MISSING dovi"
+          [ "${{ steps.translate.outcome }}" = "failure" ] && MISSING="$MISSING translate"
           [ "${{ steps.ac3.outcome }}" = "failure" ] && MISSING="$MISSING ac3"
           [ "${{ steps.mpv.outcome }}" = "failure" ] && MISSING="$MISSING mpv"
           [ "${{ steps.mpv-glue.outcome }}" = "failure" ] && MISSING="$MISSING mpv-glue"
@@ -261,6 +281,42 @@ jobs:
           df -h / > out/disk.txt || true
           bash scripts/publish-ci-results.sh out "build/${GITHUB_REF_NAME}"
 
+  # The lyrics translator's models (Firefox's, by Mozilla, MPL-2.0) on this repository's "lyrics-models" release, where
+  # the app fetches one when a song first needs it. Only those the app's list names and the release hasn't yet are made:
+  # nothing to do on most pushes. The release is no version of the app: marked a pre-release, never "latest".
+  lyrics-models:
+    name: Lyrics models
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write   # to add files to the "lyrics-models" release
+    concurrency:
+      group: lyrics-models
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add the missing models
+        run: |
+          set -euo pipefail
+          TAG=lyrics-models
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            printf '%s\n' \
+              "The models Prism TV translates lyrics with, on the box itself. The app fetches one when a song first needs it: there is nothing here to install." "" \
+              "They are Mozilla's Firefox translation models, unchanged, one ZIP for each pair of languages, under the Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/). Source and training: https://github.com/mozilla/translations" > notes.md
+            gh release create "$TAG" --prerelease --latest=false --title "Lyrics translation models" --notes-file notes.md
+          fi
+          gh release view "$TAG" --json assets --jq '.assets[].name' > have.txt
+          mkdir -p out
+          for name in $(python3 -I scripts/lyrics-models.py missing have.txt); do
+            python3 -I scripts/lyrics-models.py make "$name" out
+            gh release upload "$TAG" "out/$name" --clobber
+            echo "$name $(stat -c %s "out/$name")"
+            rm -f "out/$name"
+          done
+
   # Puts the build up for download and Software update (the repository is public, so boxes read it without signing
   # in). Pushes only, and only a build signed with the permanent key. main: the "stable" release that every box
   # follows, plus a release of its own per version ("v1.0.0") so an older version stays downloadable; other
@@ -295,7 +351,7 @@ jobs:
           PREVIEW_BRANCHES: ${{ vars.PREVIEW_BRANCHES }}
           # test branches go to their own "test" release instead: their builds are installed on a box by hand for
           # measuring, and the preview the boxes update from isn't switched between two branches
-          TEST_BRANCHES: claude/project-thread-fer11r claude/project-thread-0ht4s9
+          TEST_BRANCHES: claude/project-thread-fer11r claude/project-thread-0ht4s9 claude/project-thread-c7g860
         run: |
           go=false
           tag=preview
@@ -424,6 +480,17 @@ jobs:
         run: |
           set -o pipefail
           (cd native/dovi && cargo test --locked 2>&1) | tee -a checks-log.txt
+
+      # With a real English to Vietnamese model, made as the lyrics-models job makes it
+      - name: Lyrics translator tests
+        if: always()
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          M="$RUNNER_TEMP/lyrics-model"
+          mkdir -p "$M"
+          python3 -I scripts/lyrics-models.py make en-vi-3.0.zip "$M" && unzip -q -o "$M/en-vi-3.0.zip" -d "$M" && export PRISM_MODEL="$M"
+          (bash scripts/fetch-fxtranslate.sh && cd native/translate && cargo test --locked -- --nocapture 2>&1) | tee -a checks-log.txt
 
       - name: Lint
         if: always()

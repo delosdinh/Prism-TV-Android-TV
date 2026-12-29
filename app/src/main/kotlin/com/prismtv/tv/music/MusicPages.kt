@@ -191,7 +191,7 @@ class MusicPages(
     private fun lyricsLanguage() = setting(LyricsTranslation.ID).ifEmpty { LyricsTranslation.OFF }
 
     private suspend fun lyricsSaid(lines: List<String>, to: String): List<String>? {
-        if (sample()) return SampleMusic.said(lines, to)
+        if (sample() && !SampleMusic.realTranslation) return SampleMusic.said(lines, to)
         val t = translation ?: return emptyList()
         return io { t.of(lines, to) }
     }
@@ -223,7 +223,7 @@ class MusicPages(
         val rows = LyricsTranslation.CHOICES.map { c ->
             PopRow(c.name, if (c.value == now) "check_circle" else "radio_button_unchecked") {
                 setSetting(LyricsTranslation.ID, c.value)
-                nowPlaying.languageChanged { say("The translator didn’t answer. The lyrics stay as they are.") }
+                nowPlaying.languageChanged { say("The lyrics couldn’t be translated. Check the internet connection and the room left on the box.") }
             }
         }
         pop.show(

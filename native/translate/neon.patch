@@ -1,0 +1,51 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -65,10 +65,7 @@
+ 
+ [lib]
+ name = "fxtranslate"
+-crate-type = [
+-    "rlib",
+-    "cdylib",
+-]
++crate-type = ["rlib"]
+ path = "src/lib.rs"
+ 
+ [[example]]
+--- a/build.rs
++++ b/build.rs
+@@ -61,7 +61,9 @@
+     // listed here have no wired kernel and fall back to the scalar path.
+     let (arch_define, arch_flag) = match arch.as_str() {
+         // -march=armv8.4-a+i8mm enables __ARM_FEATURE_MATMUL_INT8 (usdot).
+-        "aarch64" => ("FXT_GEMM_I8MM", "-march=armv8.4-a+i8mm"),
++        "aarch64" => ("FXT_GEMM_NEON64", "-march=armv8-a"),
++        // Prism TV: any 64-bit ARM (a TV box's Cortex-A53/A55/A57 has no i8mm), and 32-bit ARM with NEON
++        "arm" => ("FXT_GEMM_NEON", "-mfpu=neon"),
+         // AVX2 baseline: runs on every x86-64-v2+ CPU. The exact VNNI kernels
+         // behind CPUID dispatch are a possible follow-up.
+         "x86_64" => ("FXT_GEMM_AVX2", "-mavx2"),
+@@ -103,6 +105,10 @@
+         .include(&gemmology)
+         .include(&xsimd)
+         .file("src/gemmology_shim.cpp");
++    // Prism TV: the shim uses nothing of the C++ library itself, so none has to travel in the APK
++    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
++        build.cpp_link_stdlib(None).flag("-fno-exceptions").flag("-fno-rtti");
++    }
+     // Intra-op GEMM parallelism (feature `gemm-threads`): compile the persistent
+     // pool in the shim. Off otherwise, so the shim has no threading code at all.
+     if std::env::var_os("CARGO_FEATURE_GEMM_THREADS").is_some() {
+--- a/src/gemmology_shim.cpp
++++ b/src/gemmology_shim.cpp
+@@ -49,6 +49,10 @@
+ // to the scalar kernel), so the #error only fires on a build.rs/arch mismatch.
+ #if defined(FXT_GEMM_I8MM)
+ using Arch = xsimd::i8mm<xsimd::neon64>;
++#elif defined(FXT_GEMM_NEON64)
++using Arch = xsimd::neon64;
++#elif defined(FXT_GEMM_NEON)
++using Arch = xsimd::neon;
+ #elif defined(FXT_GEMM_AVX2)
+ using Arch = xsimd::avx2;
+ #else
