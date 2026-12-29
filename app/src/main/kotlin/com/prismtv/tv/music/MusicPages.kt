@@ -1,6 +1,7 @@
 package com.prismtv.tv.music
 
 import com.prismtv.core.music.Lyrics
+import com.prismtv.core.music.LyricsTranslation
 import com.prismtv.core.music.LyricsFound
 import com.prismtv.core.music.MusicEngine
 import com.prismtv.core.music.MusicHub
@@ -28,6 +29,8 @@ class MusicPages(
     /** Every music source together (the made-up music's in debug pictures). */
     private val hubOf: () -> MusicHub,
     private val lyrics: Lyrics?,
+    /** Settings › Music › Translate lyrics; null: nothing translates. */
+    private val translation: LyricsTranslation? = null,
     engine: () -> MusicEngine?,
     private val setting: (String) -> String,
     private val setSetting: (String, String) -> Unit,
@@ -181,7 +184,17 @@ class MusicPages(
         pause = pause,
         videoOf = { t -> io { hub.videoOf(t) } },
         playVideo = { v -> playVideos(listOf(v), 0) },
+        languageOf = ::lyricsLanguage,
+        saidOf = ::lyricsSaid,
     )
+
+    private fun lyricsLanguage() = setting(LyricsTranslation.ID).ifEmpty { LyricsTranslation.OFF }
+
+    private suspend fun lyricsSaid(lines: List<String>, to: String): List<String>? {
+        if (sample()) return SampleMusic.said(lines, to)
+        val t = translation ?: return emptyList()
+        return io { t.of(lines, to) }
+    }
 
     private fun autoplayOn() = setting("music_autoplay") != "false"
 
@@ -202,6 +215,21 @@ class MusicPages(
             }
         }
         pop.show(rows, heading = "Lyrics Timing", note = "If the words come too late, show them earlier.", at = rows.indices.firstOrNull { AndroidCatalogue.LYRICS_TIMING_ROW.choices[it].value == now } ?: 0)
+    }
+
+    /** Now Playing's more › Translate Lyrics…: the same choices as Settings › Music › Translate lyrics. */
+    private fun lyricsLanguages() {
+        val now = lyricsLanguage()
+        val rows = LyricsTranslation.CHOICES.map { c ->
+            PopRow(c.name, if (c.value == now) "check_circle" else "radio_button_unchecked") {
+                setSetting(LyricsTranslation.ID, c.value)
+                nowPlaying.languageChanged { say("The translator didn’t answer. The lyrics stay as they are.") }
+            }
+        }
+        pop.show(
+            rows, heading = "Translate Lyrics", note = "A translation under each line. A song already in that language shows none.",
+            at = LyricsTranslation.CHOICES.indexOfFirst { it.value == now }.coerceAtLeast(0),
+        )
     }
 
     // -- the pages -------------------------------------------------------------------------------------------------
@@ -393,7 +421,10 @@ class MusicPages(
             PopRow.of("Lyrics") { nowPlaying.show("lyrics") },
             PopRow.of("Up Next") { nowPlaying.show("queue") },
         )
-        if (setting("lyrics") != "off") rows += PopRow.of("Lyrics Timing…") { lyricsTiming() }
+        if (setting("lyrics") != "off") {
+            rows += PopRow.of("Lyrics Timing…") { lyricsTiming() }
+            rows += PopRow.of("Translate Lyrics…") { lyricsLanguages() }
+        }
         if (t.src.isNotEmpty()) {
             rows += libraryRow(t)
             rows += PopRow.of("Add to a Playlist…") { choosePlaylist(listOf(t)) }

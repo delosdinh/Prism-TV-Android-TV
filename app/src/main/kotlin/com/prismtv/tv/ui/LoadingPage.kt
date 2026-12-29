@@ -58,7 +58,7 @@ fun LoadingPage(item: PlayItem, status: String, modifier: Modifier = Modifier) {
             if (logo != null) {
                 Canvas(Modifier.offset(x = 280.dp, y = 195.dp).size(400.dp, 130.dp)) { drawLogoCentred(logo, size) }
             } else {
-                PText(item.heading, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = 230.dp).fillMaxWidth().padding(horizontal = 80.dp), align = TextAlign.Center, maxLines = 1)
+                PText(item.heading, 48.sp, FontWeight.Bold, Color.White, Modifier.offset(y = 230.dp).fillMaxWidth().padding(horizontal = 80.dp), align = TextAlign.Center, maxLines = 1, raw = true)
             }
         }
         if (item.isEpisode) {

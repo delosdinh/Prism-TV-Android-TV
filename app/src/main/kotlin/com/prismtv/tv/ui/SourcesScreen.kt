@@ -73,7 +73,7 @@ fun SourcesScreen(model: SourcesModel, home: Backdrop?) {
             SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize()) {
                 // the heading: the film's or the show's name (pt_tvtitle at 120, 40, 1680 x 60 px)
-                PText(item.heading, 19.sp, FontWeight.SemiBold, p.text.copy(alpha = 0.9f), Modifier.offset(x = 60.dp, y = 20.dp).width(840.dp).height(30.dp).padding(top = 4.dp), align = TextAlign.Center)
+                PText(item.heading, 19.sp, FontWeight.SemiBold, p.text.copy(alpha = 0.9f), Modifier.offset(x = 60.dp, y = 20.dp).width(840.dp).height(30.dp).padding(top = 4.dp), align = TextAlign.Center, raw = true)
                 Tabs(model)
                 Left(model)
                 SourceList(model)

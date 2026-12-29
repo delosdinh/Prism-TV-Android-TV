@@ -9,12 +9,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -86,6 +88,12 @@ private val DIM_ON_WHITE = Color(0xFF55585F)
 private val LYRIC_ROW = 75.dp
 private val LYRIC_SIZE = 27.sp
 
+/** Lines with a translation under them stand further apart (the skin's TR_ROW, 0.99.141), the translation its pt_body. */
+private val SAID_ROW = 116.dp
+private val SAID_SIZE = 14.5.sp
+private const val SAID_SUNG = 0.784f
+private const val SAID_DIM = 0.25f
+
 /** A lyric line not being sung, and the words of the sung line still to come. */
 private const val UNSUNG = 0.32f
 
@@ -118,8 +126,8 @@ fun NowPlayingScreen(model: NowPlayingModel) {
     Box(Modifier.fillMaxSize()) {
         CoverColour(cover)
         CoverPicture(cover, 75.dp, 100.dp, 320.dp)
-        PText(t?.title.orEmpty(), 23.sp, FontWeight.Bold, Color.White, Modifier.offset(X0, 100.dp).width(390.dp))
-        PText(t?.let { it.artist.ifEmpty { it.album } }.orEmpty(), 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(X0, 131.dp).width(390.dp))
+        PText(t?.title.orEmpty(), 23.sp, FontWeight.Bold, Color.White, Modifier.offset(X0, 100.dp).width(390.dp), raw = true)
+        PText(t?.let { it.artist.ifEmpty { it.album } }.orEmpty(), 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.7f), Modifier.offset(X0, 131.dp).width(390.dp), raw = true)
         MusicRound(Icons.Rounded.MoreHoriz, f == Focus.MORE, 38.dp, Modifier.offset(X0 + W - 38.dp, 103.dp))
         // the song's music video, when it has one (gen_music: NP_VIDEO, icon_trailer, left of more)
         if (model.video != null) MusicRound(Icons.Rounded.Movie, f == Focus.VIDEO, 38.dp, Modifier.offset(X0 + W - 88.dp, 103.dp))
@@ -188,27 +196,41 @@ private fun Lyrics(model: NowPlayingModel, pos: LongState) {
         fun sec() = pos.longValue / 1000.0 + lead
         // the page is drawn again only when the line changes; the light within a line follows in the drawing
         val now by remember(lines, lead) { derivedStateOf { Lrc.lineAt(lines, sec()).coerceAtLeast(0) } }
-        val scroll by animateDpAsState(-LYRIC_ROW * (now - 1), tween(450, easing = FastOutSlowInEasing), label = "npLyrics")
+        val said = model.said
+        val row = if (said.isEmpty()) LYRIC_ROW else SAID_ROW
+        val scroll by animateDpAsState(-row * (now - 1), tween(450, easing = FastOutSlowInEasing), label = "npLyrics")
         Box(Modifier.offset(X0, 175.dp).size(W, 290.dp).clipToBounds()) {
             lines.forEachIndexed { i, line ->
                 if (i < now - 2 || i > now + 4) return@forEachIndexed
-                val at = Modifier.offset { IntOffset(0, (LYRIC_ROW * i + scroll).roundToPx()) }.width(W)
-                when {
-                    line.words.isEmpty() -> if (i == now) PauseDots(at) { pauseGone(lines, i, sec()) }
-                    i == now -> SungLine(line.words, at) { Lrc.sung(lines, i, sec()).toFloat() }
-                    else -> PText(line.words, LYRIC_SIZE, FontWeight.Bold, Color.White.copy(alpha = UNSUNG), at, maxLines = 2)
+                val at = Modifier.offset { IntOffset(0, (row * i + scroll).roundToPx()) }.width(W)
+                if (line.words.isEmpty()) {
+                    if (i == now) PauseDots(at) { pauseGone(lines, i, sec()) }
+                    return@forEachIndexed
+                }
+                Column(at) {
+                    if (i == now) SungLine(line.words, Modifier.width(W)) { Lrc.sung(lines, i, sec()).toFloat() }
+                    else PText(line.words, LYRIC_SIZE, FontWeight.Bold, Color.White.copy(alpha = UNSUNG), Modifier.width(W), maxLines = 2, raw = true)
+                    said.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let {
+                        PText(it, SAID_SIZE, FontWeight.Normal, Color.White.copy(alpha = if (i == now) SAID_SUNG else SAID_DIM), Modifier.width(W), maxLines = 2, raw = true)
+                    }
                 }
             }
         }
         return
     }
-    val words = model.plainWords
-    val total = words.lines().size
+    val words = model.plainLines
+    val total = words.size
     Box(Modifier.offset(X0, 180.dp).size(W - 20.dp, 280.dp).clipToBounds()) {
-        PText(
-            words, 15.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.85f),
-            Modifier.offset(y = -PLAIN_LINE * model.scroll).width(W - 20.dp), maxLines = Int.MAX_VALUE, lineHeight = 20.sp,
-        )
+        Column(Modifier.offset(y = -PLAIN_LINE * model.scroll).width(W - 20.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+            // the words in one piece while there is no translation, else each line and its translation, dimmer
+            val parts = if (words.none { it.second }) listOf(words.joinToString("\n") { it.first } to false) else words
+            parts.forEach { (text, said) ->
+                PText(
+                    text, 15.5.sp, if (said) FontWeight.Normal else FontWeight.Medium, Color.White.copy(alpha = if (said) 0.5f else 0.85f),
+                    Modifier.width(W - 20.dp), maxLines = Int.MAX_VALUE, lineHeight = 20.sp, raw = model.ownWords,
+                )
+            }
+        }
     }
     if (total > NowPlayingModel.PLAIN_LINES) {
         val on = model.focus == Focus.SCROLL
@@ -318,8 +340,8 @@ private fun Queue(model: NowPlayingModel) {
                 Box(Modifier.offset(UP_INSET, 3.dp).size(44.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF262A35))) {
                     if (art != null) Canvas(Modifier.fillMaxSize()) { drawCover(art, this.size) }
                 }
-                PText(s.title, 15.5.sp, FontWeight.Medium, if (on) INK else Color.White.copy(alpha = 0.95f), Modifier.offset(56.dp + UP_INSET, 5.dp).width(370.dp))
-                PText(s.artist, 13.5.sp, FontWeight.Normal, if (on) DIM_ON_WHITE else Color.White.copy(alpha = 0.6f), Modifier.offset(56.dp + UP_INSET, 27.dp).width(370.dp))
+                PText(s.title, 15.5.sp, FontWeight.Medium, if (on) INK else Color.White.copy(alpha = 0.95f), Modifier.offset(56.dp + UP_INSET, 5.dp).width(370.dp), raw = true)
+                PText(s.artist, 13.5.sp, FontWeight.Normal, if (on) DIM_ON_WHITE else Color.White.copy(alpha = 0.6f), Modifier.offset(56.dp + UP_INSET, 27.dp).width(370.dp), raw = true)
             }
         }
     }

@@ -4,7 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.prismtv.core.browse.Credit
 import com.prismtv.core.browse.Feed
+import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.SeasonInfo
 import com.prismtv.core.browse.Title
 import com.prismtv.core.browse.Titles
@@ -14,6 +16,9 @@ import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** The side bar's pills, in their order (his 29 Dec 2026 ask: "Continue Watching and Cast in the player's side panel"). */
+enum class BarTab(val label: String) { EPISODES("Episodes"), CHAPTERS("Chapters"), CAST("Cast"), CONTINUE("Continue Watching") }
 
 /**
  * A show's seasons and episodes in a floating side bar (the add-on's windows.SeasonsBar, prismtv-seasons.xml, 0.99.115
@@ -26,9 +31,15 @@ import kotlinx.coroutines.withContext
  *
  * (0.99.120, Trung: "Also in film, the show episode panel should be chapters?", then "Don't episodes have chapters
  * too? How should we do this?", agreeing to one button) Over a film whose file has chapters the bar is its chapters
- * alone ([openChapters]); over an episode whose file has them it has two pills at its top, Episodes and Chapters
+ * alone ([openFilm]); over an episode whose file has them it has two pills at its top, Episodes and Chapters
  * ([tabs]): moving onto one shows its list, Down goes into it, and Up from the top of a list goes back to them. A
  * chapter picked: the video goes to its start.
+ *
+ * (29 Dec 2026, Trung: "Continue Watching and Cast in the player's side panel ... Cast would list who is in the film or
+ * episode, not scene by scene") Over a film or an episode of Prism TV's own it has two pills more ([more]): Cast (who
+ * is in this film or this very episode, its guests after the season's own; OK opens the person's page) and Continue
+ * Watching (what else was stopped part-way; OK leaves this one where it is and carries on with that). Their lists come
+ * a moment after the bar ([givePeople], [giveGoing]).
  */
 class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) {
     var open by mutableStateOf(false)
@@ -80,20 +91,36 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     var episodesOnly by mutableStateOf(false)
         private set
 
+    /** The pills there are, in their order (one alone is not drawn), and the one whose list shows. */
+    var tabList by mutableStateOf(listOf(BarTab.EPISODES))
+        private set
+    var tab by mutableStateOf(BarTab.EPISODES)
+        private set
+    val tabs: Boolean get() = tabList.size > 1
+
     /** (0.99.120) The chapters are shown (Kodi's Window.Property(mode) = chapters): a film's, or the Chapters pill's. */
-    var chapterMode by mutableStateOf(false)
-        private set
+    val chapterMode: Boolean get() = tab == BarTab.CHAPTERS
 
-    /** An episode whose file has chapters: the Episodes and Chapters pills at the top. */
-    var tabs by mutableStateOf(false)
-        private set
-
-    /** The focus is on the pills (on Chapters while [chapterMode], else Episodes). */
+    /** The focus is on the pills (on [tab]'s). */
     var onTabs by mutableStateOf(false)
         private set
 
-    /** A film: its chapters alone ([heading] and [sub] are its own). */
-    var chaptersOnly by mutableStateOf(false)
+    /** A film: no seasons nor episodes ([sub] is its own). */
+    var film by mutableStateOf(false)
+        private set
+
+    /** Who is in it (null while it is being fetched); [guests]: the ids of those who are only in this episode. */
+    var people by mutableStateOf<List<Credit>?>(null)
+        private set
+    var guests by mutableStateOf(emptySet<Int>())
+        private set
+    var personAt by mutableIntStateOf(0)
+        private set
+
+    /** What else was stopped part-way (null while it is being fetched). */
+    var going by mutableStateOf<List<Title>?>(null)
+        private set
+    var goingAt by mutableIntStateOf(0)
         private set
 
     var chapters by mutableStateOf<List<ChapterRow>>(emptyList())
@@ -109,6 +136,8 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     private val cache = HashMap<Int, List<Title>>()
     private var pick: (Int, Title?) -> Unit = { _, _ -> }
     private var pickChapter: (Long) -> Unit = {}
+    private var pickPerson: (Credit) -> Unit = {}
+    private var pickGoing: (Title) -> Unit = {}
     private var pageSeason: Int? = null
     private var pageEpisode: Int? = null
 
@@ -121,12 +150,15 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
         playing: Pair<Int, Int>? = null, upNext: Pair<Int, Int>? = null, spoilers: String = "show",
         episodesOnly: Boolean = false, known: Pair<Int, List<Title>>? = null,
         chapters: List<ChapterRow> = emptyList(), chapterPicture: String = "", pickChapter: (Long) -> Unit = {},
+        more: Boolean = false, pickPerson: (Credit) -> Unit = {}, pickGoing: (Title) -> Unit = {},
         pick: (Int, Title?) -> Unit,
     ) {
         if (show.seasonList.isEmpty()) return
         setChapters(chapters, chapterPicture, pickChapter)
-        chaptersOnly = false
-        tabs = chapters.isNotEmpty()
+        setMore(pickPerson, pickGoing)
+        film = false
+        tabList = listOf(BarTab.EPISODES) + pills(chapters, more)
+        tab = BarTab.EPISODES
         if (this.show?.key != show.key) cache.clear()
         known?.let { (n, list) -> if (list.isNotEmpty()) cache[n] = list }
         this.show = show
@@ -150,11 +182,16 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     }
 
     /**
-     * (0.99.120) Over a film whose file has chapters: its chapters alone, the one that plays in focus. [sub]: under its
-     * name ("2024 · 8 chapters"). [pick]: a chapter's start, ms.
+     * (0.99.120) Over a film: its file's chapters, the one that plays in focus, and with [more] who is in it and what
+     * else there is to carry on with (without chapters, Cast comes first). [sub]: under its name ("2024 · 8 chapters").
+     * [pick]: a chapter's start, ms.
      */
-    fun openChapters(film: Title, sub: String, chapters: List<ChapterRow>, picture: String, pick: (Long) -> Unit) {
-        if (chapters.isEmpty()) return
+    fun openFilm(
+        film: Title, sub: String, chapters: List<ChapterRow>, picture: String, more: Boolean = false,
+        pickPerson: (Credit) -> Unit = {}, pickGoing: (Title) -> Unit = {}, pick: (Long) -> Unit,
+    ) {
+        val list = pills(chapters, more)
+        if (list.isEmpty()) return
         if (show?.key != film.key) cache.clear()
         show = film
         filmSub = sub
@@ -166,19 +203,52 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
         onEpisodes = false
         wanted = null
         setChapters(chapters, picture, pick)
-        chaptersOnly = true
-        tabs = false
-        chapterMode = true
+        setMore(pickPerson, pickGoing)
+        this.film = true
+        tabList = list
+        tab = list.first()
         open = true
     }
+
+    private fun pills(chapters: List<ChapterRow>, more: Boolean): List<BarTab> =
+        (if (chapters.isNotEmpty()) listOf(BarTab.CHAPTERS) else emptyList()) + (if (more) listOf(BarTab.CAST, BarTab.CONTINUE) else emptyList())
 
     private fun setChapters(rows: List<ChapterRow>, picture: String, pick: (Long) -> Unit) {
         chapters = rows
         chapterAt = rows.indexOfFirst { it.playing }.coerceAtLeast(0)
         chapterPicture = picture
         pickChapter = pick
-        chapterMode = false
         onTabs = false
+    }
+
+    private fun setMore(person: (Credit) -> Unit, title: (Title) -> Unit) {
+        people = null
+        guests = emptySet()
+        personAt = 0
+        going = null
+        goingAt = 0
+        pickPerson = person
+        pickGoing = title
+    }
+
+    /** Who is in what [of] is (the title the bar was opened on), and which of them are its guests. */
+    fun givePeople(of: Title, list: List<Credit>, guests: Set<Int> = emptySet()) {
+        if (show?.key != of.key) return
+        people = list
+        this.guests = guests
+        came(BarTab.CAST, list.isEmpty())
+    }
+
+    /** What else was stopped part-way. */
+    fun giveGoing(of: Title, list: List<Title>) {
+        if (show?.key != of.key) return
+        going = list
+        came(BarTab.CONTINUE, list.isEmpty())
+    }
+
+    /** A list that was waited for came, and there is nothing in it to stand on: the focus goes to its pill. */
+    private fun came(t: BarTab, empty: Boolean) {
+        if (empty && tab == t && tabs) onTabs = true
     }
 
     fun close() {
@@ -244,7 +314,7 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     /** Under the show's name: how many seasons and episodes (a film's: its year and how many chapters). */
     val sub: String
         get() {
-            if (chaptersOnly) return filmSub
+            if (film) return filmSub
             val regular = seasons.count { it.number > 0 }.takeIf { it > 0 } ?: seasons.size
             val total = seasons.sumOf { it.episodes }
             return listOfNotNull(
@@ -266,6 +336,46 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
             val count = "${chapters.size} CHAPTER${if (chapters.size == 1) "" else "S"}"
             return playing?.let { (s, e) -> "S$s E$e  ·  $count" } ?: count
         }
+
+    /** Over the people: "S1 E3 · 8 PEOPLE · 3 GUEST STARS" over an episode, "20 PEOPLE" over a film. */
+    val castTitle: String
+        get() {
+            val all = people?.size?.takeIf { it > 0 } ?: return ""
+            return listOfNotNull(
+                playing?.let { (s, e) -> "S$s E$e" }, "$all ${if (all == 1) "PERSON" else "PEOPLE"}",
+                if (guests.isEmpty()) null else "${guests.size} GUEST STAR${if (guests.size == 1) "" else "S"}",
+            ).joinToString("  ·  ")
+        }
+
+    /** Over what was stopped part-way: how many. */
+    val goingTitle: String get() = going?.size?.takeIf { it > 0 }?.let { "$it TITLE${if (it == 1) "" else "S"}" }.orEmpty()
+
+    /** What a list with nothing in it says (yet, or at all). */
+    val castNote: String get() = if (people == null) "Loading…" else if (people!!.isEmpty()) "No cast listed" else ""
+    val goingNote: String get() = if (going == null) "Loading…" else if (going!!.isEmpty()) "Nothing else to continue" else ""
+
+    /** Under a person's name: who they play, and that they are only in this episode. */
+    fun personLine(i: Int): String {
+        val c = people?.getOrNull(i) ?: return ""
+        return listOf(c.role, if (c.id in guests) "Guest star" else "").filter { it.isNotEmpty() }.joinToString("  ·  ")
+    }
+
+    /** Over a stopped title's name: which episode ("S2 E5 · The Long Way Home"), or a film's year. */
+    fun goingTop(t: Title): String =
+        if (t.kind == Kind.EPISODE) listOf("S${t.season} E${t.episode}", t.title).filter { it.isNotEmpty() }.joinToString("  ·  ")
+        else t.year?.toString().orEmpty()
+
+    /** Its name (an episode's show). */
+    fun goingName(t: Title): String = if (t.kind == Kind.EPISODE) t.showTitle.ifEmpty { t.title } else t.title
+
+    /** Under it: what is left ("42 min left"). */
+    fun goingLine(t: Title): String = Titles.remainingText(t.runtime, t.progress).ifEmpty { "Resume" }
+
+    /** Its picture, at the size the row draws it. */
+    fun goingPicture(t: Title): String {
+        val url = t.landscape.ifEmpty { t.still }.ifEmpty { t.fanart }.ifEmpty { t.poster }
+        return if ("/t/p/" in url) url.replaceFirst(Regex("/t/p/[a-z0-9]+/"), "/t/p/w300/") else url
+    }
 
     /** What the episodes column says when it has none. */
     val note: String get() = if (loading && shown == null) "Loading…" else if (shown != null && episodes.isEmpty()) "No episodes yet" else ""
@@ -332,7 +442,27 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
     fun onKey(k: Nav): Boolean {
         if (!open) return false
         if (onTabs) return tabsKey(k)
-        if (chapterMode) return chaptersKey(k)
+        when (tab) {
+            BarTab.EPISODES -> Unit
+            BarTab.CHAPTERS -> return listKey(k, chapterAt, chapters.size, { chapterAt = it }) {
+                chapters.getOrNull(chapterAt)?.let { c ->
+                    close()
+                    pickChapter(c.start)
+                }
+            }
+            BarTab.CAST -> return listKey(k, personAt, people.orEmpty().size, { personAt = it }) {
+                people?.getOrNull(personAt)?.let { c ->
+                    close()
+                    pickPerson(c)
+                }
+            }
+            BarTab.CONTINUE -> return listKey(k, goingAt, going.orEmpty().size, { goingAt = it }) {
+                going?.getOrNull(goingAt)?.let { t ->
+                    close()
+                    pickGoing(t)
+                }
+            }
+        }
         if (onEpisodes) {
             when (k) {
                 Nav.UP -> if (episodeAt > 0) {
@@ -413,28 +543,35 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
             motion.moved(0f, -1f)
             return
         }
-        val before = Triple(seasonAt, episodeAt, chapterAt)
+        val before = listOf(seasonAt, episodeAt, chapterAt, personAt, goingAt)
         wrap()
-        if (Triple(seasonAt, episodeAt, chapterAt) != before) motion.moved(0f, -1f) else motion.bumped(0f, -1f)
+        if (listOf(seasonAt, episodeAt, chapterAt, personAt, goingAt) != before) motion.moved(0f, -1f) else motion.bumped(0f, -1f)
     }
 
     /** The pills (gen_dialogs.seasons_bar SB_TAB_*): Left / Right move between them and show their list; Down goes in. */
     private fun tabsKey(k: Nav): Boolean {
         when (k) {
-            Nav.LEFT -> if (chapterMode) {
-                chapterMode = false
-                motion.moved(-1f, 0f)
-            } else motion.bumped(-1f, 0f)
-            Nav.RIGHT -> if (!chapterMode) {
-                chapterMode = true
-                motion.moved(1f, 0f)
-            } else motion.bumped(1f, 0f)
+            Nav.LEFT, Nav.RIGHT -> {
+                val by = if (k == Nav.LEFT) -1 else 1
+                val to = tabList.getOrNull(tabList.indexOf(tab) + by)
+                if (to != null) {
+                    tab = to
+                    motion.moved(by.toFloat(), 0f)
+                } else motion.bumped(by.toFloat(), 0f)
+            }
             Nav.UP -> motion.bumped(0f, -1f)
             // Down (and OK): into the list shown; from Episodes, to the episodes, or the seasons while it has none
             Nav.DOWN, Nav.OK -> {
-                onTabs = false
-                if (!chapterMode) onEpisodes = shown != null && episodes.isNotEmpty()
-                motion.moved(0f, 1f)
+                val empty = when (tab) {
+                    BarTab.CAST -> people.isNullOrEmpty()
+                    BarTab.CONTINUE -> going.isNullOrEmpty()
+                    else -> false
+                }
+                if (empty) motion.bumped(0f, 1f) else {
+                    onTabs = false
+                    if (tab == BarTab.EPISODES) onEpisodes = shown != null && episodes.isNotEmpty()
+                    motion.moved(0f, 1f)
+                }
             }
             Nav.BACK -> close()
             else -> Unit
@@ -442,27 +579,23 @@ class SeasonsBar(private val motion: FocusMotion, private val feed: () -> Feed) 
         return true
     }
 
-    /** The chapters' list: Up and Down go round it (Up from its top to the pills), OK goes to the chapter. */
-    private fun chaptersKey(k: Nav): Boolean {
-        val n = chapters.size
+    /** A list the width of the bar (chapters, people, titles): Up and Down go round it (Up from its top to the pills), OK picks. */
+    private fun listKey(k: Nav, at: Int, n: Int, to: (Int) -> Unit, ok: () -> Unit): Boolean {
         when (k) {
-            Nav.UP -> if (chapterAt > 0) {
-                chapterAt--
+            Nav.UP -> if (at > 0) {
+                to(at - 1)
                 motion.moved(0f, -1f)
-            } else toTabsOr { if (n > 1) chapterAt = n - 1 }
-            Nav.DOWN -> if (chapterAt < n - 1) {
-                chapterAt++
+            } else toTabsOr { if (n > 1) to(n - 1) }
+            Nav.DOWN -> if (at < n - 1) {
+                to(at + 1)
                 motion.moved(0f, 1f)
             } else if (n > 1) {
-                chapterAt = 0
+                to(0)
                 motion.moved(0f, 1f)
             } else motion.bumped(0f, 1f)
             Nav.LEFT -> motion.bumped(-1f, 0f)
             Nav.RIGHT -> motion.bumped(1f, 0f)
-            Nav.OK -> chapters.getOrNull(chapterAt)?.let { c ->
-                close()
-                pickChapter(c.start)
-            }
+            Nav.OK -> ok()
             Nav.BACK -> close()
             else -> Unit
         }

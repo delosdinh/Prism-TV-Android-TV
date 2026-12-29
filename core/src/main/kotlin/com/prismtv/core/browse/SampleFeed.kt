@@ -163,6 +163,15 @@ object SampleFeed : Feed {
 
     private val PEOPLE = listOf("Ada North", "Sam Reyes", "June Park", "Theo Hale", "Mira Stone", "Oli Grant", "Bea Lowe", "Kit Moran")
 
+    /** Made-up trailers and extras (CI's pictures). */
+    fun extras(t: Title): List<com.prismtv.core.play.Extra> = listOf(
+        com.prismtv.core.play.Extras.Kind.TRAILER to "Official Trailer", com.prismtv.core.play.Extras.Kind.TEASER to "First Look",
+        com.prismtv.core.play.Extras.Kind.FEATURETTE to "The Making of a World", com.prismtv.core.play.Extras.Kind.BEHIND to "On Set With the Cast",
+        com.prismtv.core.play.Extras.Kind.CLIP to "The Long Way Home",
+    ).mapIndexed { i, (kind, name) ->
+        com.prismtv.core.play.Extra("vi10000$i", youtube = false, kind, name, 74 + i * 41, title(t.tmdb - 900_000 + i).let { it.landscape.ifEmpty { it.fanart } })
+    }
+
     override suspend fun details(t: Title): Title {
         val i = t.tmdb - 900_000
         val tv = t.kind == Kind.TV
@@ -176,6 +185,18 @@ object SampleFeed : Feed {
             seasonList = if (tv) (1..maxOf(1, t.seasons)).map { SeasonInfo(it, if (it == 2) "The Long Way Home" else "Season $it", 8, "", "") } else emptyList(),
             recommendations = (1..10).map { title(i + it * 3) },
         )
+    }
+
+    override suspend fun cast(t: Title, season: Int?, episode: Int?): Cast {
+        val guests = if (episode == null) emptyList() else listOf("Ada Quill", "Tom Farrow").mapIndexed { n, name -> Credit(820_000 + n, name, "Guest ${n + 1}", "") }
+        return Cast(details(t).cast + guests + details(t).crew, guests.map { it.id }.toSet())
+    }
+
+    /** Made-up titles stopped part-way (the player's side panel in CI's pictures). */
+    fun going(): List<Title> = (3..8).map { i ->
+        val t = title(i)
+        val shown = t.copy(progress = 18 + i * 9, runtime = 96 + i)
+        if (i % 2 == 0) shown else shown.copy(kind = Kind.EPISODE, title = "Episode $i", showTitle = t.title, season = 1 + i % 3, episode = i, runtime = 44)
     }
 
     override suspend fun episodes(show: Title, season: Int): List<Title> = (1..8).map { e ->

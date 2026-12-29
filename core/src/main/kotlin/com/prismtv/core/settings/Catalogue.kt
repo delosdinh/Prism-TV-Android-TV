@@ -113,6 +113,7 @@ object Catalogue {
                 Row.Pick("subtitle_mode", "Subtitles", "Auto: subtitles show for the parts spoken in another language (forced subtitles), and for everything when the audio isn’t one of your languages. Forced subtitles only: just the parts in another language, never the whole film. Always on: subtitles in your language all the time. Off: none.", "auto", listOf(Choice("auto", "Auto"), Choice("forced", "Forced subtitles only"), Choice("always", "Always on"), Choice("off", "Off")), null, true),
                 Row.Toggle("addon_subtitles", "Subtitles from my add-ons", "When the video has no subtitles in your language, they come from your add-ons (OpenSubtitles in Nuvio, for one).", true, null, true),
                 Row.Toggle("subs_mine_only", "Only my languages", "Kodi’s subtitle list shows what your add-ons have in your language and your second language only. Off: every language they have, yours first.", true, Visible.All(listOf(Cond("addon_subtitles", "true", false))), true),
+                Row.Pick("subs_auto", "Subtitles by themselves", "As on Apple TV: subtitles come on while Kodi’s sound is muted (a TV or amplifier muted with its own remote is not something Kodi hears), and after you skip back up to a minute, until the video is past where you were. They go off again by themselves.", "both", listOf(Choice("both", "While muted and after skipping back"), Choice("muted", "While muted"), Choice("skipback", "After skipping back"), Choice("off", "Off")), null, true),
             )),
             Group("Trailers", listOf(
                 Row.Pick("trailer_mode", "Trailers on Home", "On Home: what happens when you rest on a title. In the background plays its trailer behind the rows; Full screen takes over the screen; Off never starts one.", "off", listOf(Choice("background", "In the background"), Choice("fullscreen", "Full screen"), Choice("off", "Off")), null, true),
@@ -516,6 +517,7 @@ object Catalogue {
         "spotlight_row" to Glyph("panorama", 0x5AC8FA, 0x0A6CFF),
         "spotlight_tv" to Glyph("tv", 0x4CD0DF, 0x1C8AA6),
         "stremio_addons" to Glyph("vpn_key", 0x9C9CA3, 0x5E5E64),
+        "subs_auto" to Glyph("replay_10", 0x5E5CE6, 0x3634A3),
         "subs_mine_only" to Glyph("filter_list", 0x9C9CA3, 0x5E5E64),
         "subtitle_mode" to Glyph("subtitles", 0x5AC8FA, 0x0A6CFF),
         "sync_main" to Glyph("vpn_key", 0x9C9CA3, 0x5E5E64),

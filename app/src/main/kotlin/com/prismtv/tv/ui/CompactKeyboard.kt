@@ -123,12 +123,12 @@ private fun FieldText(text: String, back: Int, hint: String, ink: Color) {
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(Modifier.horizontalScroll(scroll, enabled = false), verticalAlignment = Alignment.CenterVertically) {
-            if (cut > 0) PText(text.substring(0, cut), 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1)
+            if (cut > 0) PText(text.substring(0, cut), 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1, raw = true)
             Box(
                 Modifier.onGloballyPositioned { caretEnd = it.positionInParent().x + it.size.width }
                     .size(2.dp, 20.dp).background(SideMeasures.blue.copy(alpha = if (blink > 0.5f) 1f else 0f)),
             )
-            if (cut < text.length) PText(text.substring(cut), 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1)
+            if (cut < text.length) PText(text.substring(cut), 15.5.sp, FontWeight.SemiBold, ink, Modifier.padding(start = 1.dp), maxLines = 1, raw = true)
             if (text.isEmpty()) {
                 Spacer(Modifier.width(5.dp))
                 PText(hint.ifBlank { "Type here" }, 15.5.sp, FontWeight.SemiBold, ink.copy(alpha = 0.5f), maxLines = 1)

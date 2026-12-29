@@ -134,4 +134,29 @@ class FeedTest {
         val hub = runBlocking { f.hub("watch") }
         assertTrue(hub.rows.isEmpty())
     }
+
+    @Test
+    fun anEpisodesCastIsTheSeasonsThenItsOwnGuests() {
+        fun people(part: String, vararg ids: Int) = ids.joinToString(",", "\"$part\": [", "]") { """{"id": $it, "name": "P$it", "character": "R$it", "profile_path": "/f$it.jpg"}""" }
+        val web = FakeWeb { url ->
+            when {
+                "/season/2/episode/3/credits" in url -> HttpAnswer(200, "{${people("cast", 1, 2)}, ${people("guest_stars", 2, 7, 8, 7)}, \"crew\": [{\"id\": 30, \"name\": \"D\", \"job\": \"Director\"}, {\"id\": 31, \"name\": \"C\", \"job\": \"Director of Photography\"}]}")
+                "/episode/" in url -> HttpAnswer(404, "{}")
+                "/tv/50" in url -> HttpAnswer(200, """{"id": 50, "name": "Show", "aggregate_credits": {"cast": [{"id": 9, "name": "P9", "roles": [{"character": "R9"}]}]}}""")
+                "/movie/60" in url -> HttpAnswer(200, """{"id": 60, "title": "Film", "credits": {${people("cast", *(1..45).toList().toIntArray())}, "crew": [{"id": 90, "name": "D", "job": "Director"}, {"id": 91, "name": "W", "job": "Writer"}]}}""")
+                else -> HttpAnswer(200, """{"results": []}""")
+            }
+        }
+        val f = TmdbFeed(Browse(Tmdb(web, { TmdbKey(apiKey = "k") }))) { "" }
+        val show = Title(kind = Kind.TV, tmdb = 50, title = "Show")
+        val here = runBlocking { f.cast(show, 2, 3) }
+        // someone in both lists is one of the season's own; a guest named twice is there once
+        assertEquals(listOf(1, 2, 7, 8, 30), here.people.map { it.id })
+        assertEquals(setOf(7, 8), here.guests)
+        assertEquals("R7", here.people[2].role)
+        // no list for this episode: the show's cast
+        assertEquals(Cast(listOf(Credit(9, "P9", "R9", ""))), runBlocking { f.cast(show, 2, 4) })
+        // a film: who directed it, the cast, who wrote it
+        assertEquals(listOf(90) + (1..Browse.CAST_MOST) + 91, runBlocking { f.cast(Title(kind = Kind.MOVIE, tmdb = 60, title = "Film")) }.people.map { it.id })
+    }
 }

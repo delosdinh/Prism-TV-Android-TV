@@ -125,7 +125,7 @@ private fun Suggestions(model: SearchModel) {
                     }
                     PText(
                         s.label, 15.sp, FontWeight.Medium, if (focused) Color.White else if (s.clear) Color(0xFF6E6E73) else Color(0xFF1C1C1E),
-                        Modifier.weight(1f), maxLines = 1,
+                        Modifier.weight(1f), maxLines = 1, raw = !s.clear,
                     )
                     PText(s.extra, 13.5.sp, FontWeight.Medium, if (focused) Color.White.copy(alpha = 0.85f) else Color(0xFF6E6E73), maxLines = 1)
                 }

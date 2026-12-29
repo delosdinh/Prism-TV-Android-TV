@@ -226,7 +226,7 @@ private fun PreviewTile(card: PreviewCard, focused: Boolean, ink: Color, modifie
             }
         }
         val ride = size * (grow - 1f) / 2f
-        PText(card.title, 11.5.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.9f), Modifier.offset(y = size + 8.dp + ride).width(size))
+        PText(card.title, 11.5.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.9f), Modifier.offset(y = size + 8.dp + ride).width(size), raw = true)
         if (card.line.isNotEmpty()) {
             PText(card.line, 11.sp, FontWeight.Normal, ink.copy(alpha = if (focused) 0.7f else 0.55f), Modifier.offset(y = size + 26.dp + ride).width(size))
         }

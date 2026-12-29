@@ -268,7 +268,7 @@ private fun Preview(model: LiveModel, fold: Float, preview: LivePreview?) {
             Box(Modifier.size(150.dp * f, 2.dp).background(NOW_BLUE))
         }
     }
-    PText(panel.title, 23.sp, FontWeight.Bold, p.text, Modifier.offset(497.dp, 60.dp).width(433.dp))
+    PText(panel.title, 23.sp, FontWeight.Bold, p.text, Modifier.offset(497.dp, 60.dp).width(433.dp), raw = true)
     if (panel.sub.isNotEmpty()) PText(panel.sub, 11.sp, FontWeight.Normal, p.text.copy(alpha = 0.7f), Modifier.offset(498.dp, 93.dp).width(432.dp))
     val info = panel.after.joinToString("\n") { e ->
         "${env.timeAt(e.start * 1000)}   ${e.title}" + if (e.line.isNotEmpty()) "  ·  ${e.line}" else ""
@@ -339,7 +339,7 @@ private fun SeriesRowView(r: com.prismtv.tv.live.SeriesRow, focused: Boolean, mo
                 .background(if (focused) Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)) else Brush.verticalGradient(listOf(p.rowIdle, p.rowIdle))),
         )
         val ink = if (focused) p.focusText else p.text
-        PText(r.title, 12.5.sp, FontWeight.Medium, ink, Modifier.offset(124.dp, 11.dp).width(240.dp))
+        PText(r.title, 12.5.sp, FontWeight.Medium, ink, Modifier.offset(124.dp, 11.dp).width(240.dp), raw = true)
         PText(r.line, 11.sp, FontWeight.Normal, ink.copy(alpha = if (focused) 0.75f else 0.6f), Modifier.offset(372.dp, 12.dp).width(260.dp), align = TextAlign.End)
     }
 }
@@ -384,7 +384,7 @@ private fun ChannelRow(model: LiveModel, ch: Channel, index: Int, focused: Boole
         }
         val (now, _) = model.nowNext(ch)
         if (grid) {
-            PText(ch.name, 12.5.sp, FontWeight.Medium, if (focused) FOCUS_BLUE else p.text, Modifier.offset(124.dp, 11.dp).width(125.dp))
+            PText(ch.name, 12.5.sp, FontWeight.Medium, if (focused) FOCUS_BLUE else p.text, Modifier.offset(124.dp, 11.dp).width(125.dp), raw = true)
             GridRow(model, ch, focused, Modifier.offset(GRID_X - LIST_X, 0.dp))
             return@Box
         }
@@ -395,7 +395,7 @@ private fun ChannelRow(model: LiveModel, ch: Channel, index: Int, focused: Boole
                 .background(if (focused) Brush.verticalGradient(listOf(p.focusTop, p.focusBottom)) else Brush.verticalGradient(listOf(p.rowIdle, p.rowIdle))),
         )
         val ink = if (focused) p.focusText else p.text
-        PText(ch.name, 12.5.sp, FontWeight.Medium, ink, Modifier.offset(124.dp, 11.dp).width(190.dp))
+        PText(ch.name, 12.5.sp, FontWeight.Medium, ink, Modifier.offset(124.dp, 11.dp).width(190.dp), raw = true)
         val words = now?.let { it.title + if (it.line.isNotEmpty()) "  ·  ${it.line}" else "" } ?: ch.description.lineSequence().firstOrNull().orEmpty().take(90).ifEmpty { "Live" }
         PText(words, 11.sp, FontWeight.Normal, ink.copy(alpha = if (focused) 0.75f else 0.6f), Modifier.offset(320.dp, 12.dp).width(200.dp))
         now?.let { e ->

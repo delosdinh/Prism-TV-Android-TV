@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.ServerRef
 import com.prismtv.core.browse.Title
 import com.prismtv.core.looks.TextSize
+import com.prismtv.core.play.AutoSubs
 import com.prismtv.core.play.EndScreens
 import com.prismtv.core.play.Chapters
 import com.prismtv.core.play.Engine
@@ -15,6 +16,8 @@ import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.Segments
 import com.prismtv.core.play.UpNext
 import com.prismtv.core.play.Progress
+import com.prismtv.core.sources.EpisodeFit
+import com.prismtv.core.sources.EpisodeNames
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sources.Sources
 import com.prismtv.tv.MediaKey
@@ -80,6 +83,8 @@ class PlayerModel(
     private val notReady: (Source) -> Unit = {},
     /** The source's server didn't answer. */
     private val silent: (Source) -> Unit = {},
+    /** The source's server sent another episode's file than the one asked for ([EpisodeNames]). */
+    private val otherEpisode: (PlayItem, Source) -> Unit = { _, _ -> },
     /** The Playback settings for [PlayItem] as they are now (read again for every video). */
     private val setup: (PlayItem) -> PlayerSetup = { PlayerSetup() },
     /**
@@ -155,10 +160,20 @@ class PlayerModel(
     private val showOf: suspend (PlayItem) -> Triple<com.prismtv.core.browse.Title, com.prismtv.core.sync.EpisodeMarks, Pair<Int, Int>?>? = { null },
     /** An episode picked in the side bar: played as Play plays it. */
     private val playPicked: (PlayItem) -> Unit = {},
+    /** Who is in what plays (its page's cast, or this episode's with its guests), for the side bar. */
+    private val castOf: suspend (PlayItem) -> com.prismtv.core.browse.Cast = { com.prismtv.core.browse.Cast(emptyList()) },
+    /** What else was stopped part-way (Continue Watching), for the side bar. */
+    private val alsoStopped: suspend () -> List<Title> = { emptyList() },
+    /** A person of the side bar's Cast: their page opens, this video waiting behind it. */
+    private val openPerson: (com.prismtv.core.browse.Credit) -> Unit = {},
+    /** A title of the side bar's Continue Watching: it plays from where it stopped (this video has stopped, its place kept). */
+    private val carryOnWith: (Title) -> Unit = {},
     /** A music video came to its end: true when the next one takes over (the player is not closed then). */
     private val musicVideoEnded: () -> Boolean = { false },
     /** A music video's Episodes button: the list of the music videos to come. */
     private val musicList: () -> Unit = {},
+    /** The box's sound is muted, or its volume at nothing (subtitles then come on by themselves: [AutoSubs]). */
+    private val soundOff: () -> Boolean = { false },
 ) {
     /** Settings › Playback › True black bars for the video playing: the screen leaves the bars undrawn. */
     var trueBlack by mutableStateOf(false)
@@ -212,6 +227,9 @@ class PlayerModel(
      */
     private var switchedFrom: Pair<Int, Long>? = null
     private var tried = 0
+
+    /** How many sources were passed over for sending another episode ([notThisEpisode]). */
+    private var passed = 0
     private var started = false
 
     /**
@@ -338,7 +356,8 @@ class PlayerModel(
                 // (0.99.120) or any other video whose file has two chapters or more (a trailer or a channel: never):
                 // its chapters
                 PlayerButton.EPISODES -> item?.musicVideo == true || episodesBar != null && (
-                    (item?.tracked == true && item?.isEpisode == true && (item?.title?.tmdb ?: 0) > 0) ||
+                    // (29 Dec 2026) a film of Prism TV's too: who is in it, and what else there is to continue
+                    (item?.tracked == true && (item?.title?.tmdb ?: 0) > 0) ||
                         (!isTrailer && !isLive && Chapters.listed(chapters))
                     )
                 PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
@@ -361,7 +380,12 @@ class PlayerModel(
                     else -> b.label
                 }
                 PlayerButton.PARTY -> party()?.let { "Watch Party  ·  $it" } ?: "Start a Watch Party"
-                PlayerButton.EPISODES -> if (item?.musicVideo == true) "Up Next" else if (item?.isEpisode == true) "Episodes" else "Chapters"
+                PlayerButton.EPISODES -> when {
+                    item?.musicVideo == true -> "Up Next"
+                    item?.isEpisode == true -> "Episodes"
+                    Chapters.listed(chapters) -> "Chapters"
+                    else -> "Cast"
+                }
                 null -> ""
                 else -> b.label
             }
@@ -392,6 +416,7 @@ class PlayerModel(
         index = at
         tryNext = fallBack
         tried = 0
+        passed = 0
         switchedFrom = null
         endScreen = null
         endAsked = false
@@ -400,6 +425,7 @@ class PlayerModel(
         endNone = false
         afterEnd = false
         sourcePanel = null
+        autoSubs.reset(if (p.trailer) "off" else setting(AutoSubs.ID))
         skip = null
         segments = emptyMap()
         handled.clear()
@@ -500,7 +526,14 @@ class PlayerModel(
             val length = if (at == 0L && resumePercent > 0) runCatching { e.probedLengthMs(s.stream.url) }.getOrDefault(0L) else 0L
             if (length > 0) {
                 at = (length * resumePercent / 100).toLong()
+                // kept for the next source too, should this one not play
+                positionMs = at
                 resumePercent = 0.0
+            }
+            // the server has answered: another episode's file is not opened at all
+            if (p != null) {
+                if (sentStandIn(e, p, s)) return@launch notReadyYet(p, s)
+                sentInstead(e, p, s)?.let { return@launch notThisEpisode(p, s, it) }
             }
             if (shape != null && screenWould(shape)) {
                 status = "Matching the TV to the video…"
@@ -564,11 +597,16 @@ class PlayerModel(
         if (isPlaying && !started) {
             val p = item
             val s = source
+            if (p != null && s != null && sentStandIn(e, p, s)) return notReadyYet(p, s)
             // far too short to be the title: the debrid service's "not cached yet, downloading" clip (0.51.0)
             if (p != null && s != null && p.tracked && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
                 notReady(s)
                 didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
                 return
+            }
+            if (p != null && s != null) {
+                val sent = sentInstead(e, p, s)
+                if (sent != null) return notThisEpisode(p, s, sent)
             }
             if (resumePercent > 0 && durationMs > 0 && positionMs < 5_000) {
                 val to = (durationMs * resumePercent / 100).toLong()
@@ -670,7 +708,60 @@ class PlayerModel(
     private fun endsWithScreen(p: PlayItem): Boolean =
         p.tracked && (p.isEpisode || (p.title.kind == com.prismtv.core.browse.Kind.MOVIE && setting("morelike_end") != "false"))
 
-    private fun didNotPlay(why: String) {
+    /**
+     * The episode [s]'s server sent when it isn't [p]'s ("S01E18"), by the name it gives the file; null when it is the
+     * right one or doesn't say. Not for a row that named another episode itself (chosen all the same), nor for one
+     * chosen again after this; one whose pack only sent another before is looked at like any other.
+     */
+    private fun sentInstead(e: Engine, p: PlayItem, s: Source): String? {
+        val season = p.season ?: return null
+        val episode = p.episode ?: return null
+        if (!p.tracked || (s.holdsOther && s.otherEpisode != Sources.ANOTHER) || !EpisodeNames.judged(p.title) || EpisodeNames.fit(s, season, episode) == EpisodeFit.OTHER) return null
+        val named = EpisodeNames.named(e.fileName(s.stream.url))
+        if (named.isEmpty() || (season to episode) in named) return null
+        return named.first().let { (a, b) -> EpisodeNames.label(a, b) }
+    }
+
+    /**
+     * The server sent another episode's file (a season pack's largest, most often): the next source is tried when
+     * sources are tried in turn, else the list comes back with this one tagged and last. Chosen again, it plays.
+     */
+    private fun notThisEpisode(p: PlayItem, s: Source, sent: String) {
+        val marked = s.copy(otherEpisode = sent)
+        otherEpisode(p, marked)
+        passOver(s, marked, "That source holds $sent, not this episode.")
+    }
+
+    /** The server sent the clip a debrid service puts in a file's place when it can't give it ("download_failed.mp4"). */
+    private fun sentStandIn(e: Engine, p: PlayItem, s: Source): Boolean = p.tracked && EpisodeNames.standIn(e.fileName(s.stream.url))
+
+    /** That clip is never played: the source counts as not cached for six hours, and the next one is tried as above. */
+    private fun notReadyYet(p: PlayItem, s: Source) {
+        if (item !== p) return
+        notReady(s)
+        passOver(s, s.copy(cached = false), "That source isn’t ready on your debrid service.")
+    }
+
+    /** [s], now [marked], isn't played: on to the next source where they are tried in turn, else back to the list. */
+    private fun passOver(s: Source, marked: Source, why: String) {
+        list = list.map { if (it.stream == s.stream) marked else it }
+        source = marked
+        val pack = if (marked.holdsOther) Sources.packMark(s) else ""
+        passed++
+        if (tryNext && passed < MOST_PASSED) {
+            // not another file of the pack that just sent the wrong one
+            val next = (index + 1 until list.size).firstOrNull { !list[it].holdsOther && (pack.isEmpty() || Sources.packMark(list[it]) != pack) }
+            if (next != null) {
+                index = next
+                say("$why Trying the next one…")
+                openCurrent(positionMs)
+                return
+            }
+        }
+        didNotPlay("$why Choose another source.", inTurn = false)
+    }
+
+    private fun didNotPlay(why: String, inTurn: Boolean = true) {
         val p = item ?: return
         val s = source ?: return
         if (p.trailer) {
@@ -691,10 +782,10 @@ class PlayerModel(
             switchedFrom = null
             index = back.first
             openCurrent(back.second)
-            say("That source didn’t play: back to the one before.")
+            say(if (inTurn) "That source didn’t play: back to the one before." else why.substringBefore(" Choose") + " Back to the one before.")
             return
         }
-        if (!started && tryNext && tried < 2 && index + 1 < list.size) {
+        if (inTurn && !started && tryNext && tried < 2 && index + 1 < list.size) {
             tried++
             index++
             say("That source didn’t play. Trying the next one…")
@@ -725,10 +816,20 @@ class PlayerModel(
             return
         }
         read(e)
+        subtitlesByThemselves(e)
         keep(force = false)
         // (the add-on's 0.99.128) the end screen's moment first: a film's Skip Credits button then knows to give way to it
         endTick()
         segmentTick(e)
+    }
+
+    /** Subtitles on while the sound is muted, and for the stretch just skipped back over. */
+    private val autoSubs = AutoSubs()
+
+    private fun subtitlesByThemselves(e: Engine) {
+        if (!started || item == null) return
+        val mine = listOf(setting("lang_main").ifEmpty { "en" }, setting("lang_second")).filter { it.isNotEmpty() && it != "none" }
+        autoSubs.tick(e, positionMs, soundOff, mine)
     }
 
     /** Once a video plays: its intro and credits times (unless Skip intros is off), and an episode's next one. */
@@ -1178,7 +1279,16 @@ class PlayerModel(
         }
     }
 
-    private fun seekBy(e: Engine?, by: Long) = seekTo(e, (e?.positionMs ?: positionMs) + by)
+    private fun seekBy(e: Engine?, by: Long) = moveTo(e, (e?.positionMs ?: positionMs) + by)
+
+    /** The viewer goes to [ms] themselves: skipped back a little, subtitles come on for what they hear again. */
+    private fun moveTo(e: Engine?, ms: Long) {
+        val from = e?.positionMs ?: positionMs
+        seekTo(e, ms)
+        if (e == null || durationMs <= 0) return
+        autoSubs.moved(from, positionMs)
+        subtitlesByThemselves(e)
+    }
 
     private fun seekTo(e: Engine?, ms: Long) {
         if (e == null || durationMs <= 0) return
@@ -1269,22 +1379,31 @@ class PlayerModel(
         val e0 = engine()
         val rows = Chapters.rows(chapters, e0?.chapterNames.orEmpty(), durationMs, e0?.positionMs ?: positionMs)
         val seek = { ms: Long -> seekTo(engine(), ms) }
+        // a title of Prism TV's own: Cast and Continue Watching beside the rest
+        val titled = p.tracked && p.title.tmdb > 0
+        val person = { c: com.prismtv.core.browse.Credit -> openPerson(c) }
+        val other = { t: Title ->
+            stopAndClose(keepPlace = true, leave = false)
+            carryOnWith(t)
+        }
         fun film() {
             controlsUntil = 0L
             buttonsOpen = false
-            val sub = listOf(p.title.year?.toString().orEmpty(), "${rows.size} chapters").filter { it.isNotEmpty() }.joinToString("  ·  ")
-            bar.openChapters(p.title, sub, rows, p.title.fanart.ifEmpty { p.title.landscape }, seek)
+            val count = if (rows.isEmpty()) "" else "${rows.size} chapters"
+            val sub = listOf(p.title.year?.toString().orEmpty(), count).filter { it.isNotEmpty() }.joinToString("  ·  ")
+            bar.openFilm(p.title, sub, rows, p.title.fanart.ifEmpty { p.title.landscape }, titled, person, other, seek)
+            if (titled) fillBar(bar, p, p.title)
         }
-        if (!p.tracked || !p.isEpisode || p.title.tmdb <= 0) {
-            if (rows.isEmpty()) say("This video has no chapters.") else film()
+        if (!titled || !p.isEpisode) {
+            if (rows.isEmpty() && !titled) say("This video has no chapters.") else film()
             return
         }
         worker.launch {
             val found = runCatching { showOf(p) }.getOrNull()
             if (item !== p) return@launch
             val (show, marks, next) = found?.takeIf { it.first.seasonList.isNotEmpty() } ?: run {
-                // the seasons could not be read: the file's chapters alone, if it has any
-                if (rows.isNotEmpty()) film() else say("This show’s seasons couldn’t be found.")
+                // the seasons could not be read: the file's chapters, if it has any, and who is in it
+                film()
                 return@launch
             }
             val now = (p.season ?: 1) to (p.episode ?: 1)
@@ -1294,12 +1413,25 @@ class PlayerModel(
             bar.openFor(
                 show, p.season, marks = marks, playing = now, upNext = next, spoilers = setting("spoilers").ifEmpty { "show" },
                 episodesOnly = true, chapters = rows, chapterPicture = p.still.ifEmpty { p.title.landscape }.ifEmpty { p.title.fanart },
-                pickChapter = seek,
+                pickChapter = seek, more = true, pickPerson = person, pickGoing = other,
             ) { n, e ->
                 if (e == null || (n to (e.episode ?: 0)) == now) return@openFor
                 stopAndClose(keepPlace = true, leave = false)
                 playPicked(PlayItem(p.title, n, e.episode ?: 1, e.title, e.still, episodePlot = e.plot))
             }
+            fillBar(bar, p, show)
+        }
+    }
+
+    /** The side bar's Cast and Continue Watching, fetched as it opens; what plays now is not in the second. */
+    private fun fillBar(bar: com.prismtv.tv.title.SeasonsBar, p: PlayItem, opened: Title) {
+        worker.launch {
+            val cast = runCatching { castOf(p) }.getOrNull() ?: com.prismtv.core.browse.Cast(emptyList())
+            bar.givePeople(opened, cast.people, cast.guests)
+        }
+        worker.launch {
+            val all = runCatching { alsoStopped() }.getOrDefault(emptyList())
+            bar.giveGoing(opened, all.filterNot { it.tmdb == p.title.tmdb && (it.kind == com.prismtv.core.browse.Kind.MOVIE) == !p.isEpisode })
         }
     }
 
@@ -1371,7 +1503,10 @@ class PlayerModel(
             val e = engine()
             when {
                 full == null -> say("That subtitle couldn’t be downloaded: try another.")
-                e?.addSubtitleNow(full) == true -> say("Subtitles: ${o.label}")
+                e?.addSubtitleNow(full) == true -> {
+                    autoSubs.chosen()
+                    say("Subtitles: ${o.label}")
+                }
                 else -> say("Subtitles can’t be added to this video.")
             }
         }
@@ -1399,7 +1534,10 @@ class PlayerModel(
                 when {
                     t.id == MORE -> lookForSubtitles()
                     t.id.startsWith(OFFER) -> offers.getOrNull(t.id.removePrefix(OFFER).toIntOrNull() ?: -1)?.let(::addOffer)
-                    m.subtitles -> e?.chooseSubtitles(t.id.takeIf { it != OFF })
+                    m.subtitles -> {
+                        autoSubs.chosen()
+                        e?.chooseSubtitles(t.id.takeIf { it != OFF })
+                    }
                     else -> e?.chooseAudio(t.id)
                 }
             }
@@ -1480,7 +1618,7 @@ class PlayerModel(
     /** The phone's Now Playing bar (Prism TV on the phone): a place on the bar, in seconds. */
     fun seekFromPhone(seconds: Double) {
         if (!running || isLive) return
-        seekTo(engine(), (seconds * 1000).toLong())
+        moveTo(engine(), (seconds * 1000).toLong())
         show()
     }
 
@@ -1627,6 +1765,9 @@ class PlayerModel(
 
         /** "Hide controls after 0": they stay (a day). */
         const val STAY_MS = 86_400_000L
+
+        /** Sources that sent another episode before the list is shown instead of trying one more (Kodi's three). */
+        const val MOST_PASSED = 3
 
         /** The Subtitles list's "Off". */
         const val OFF = "off"

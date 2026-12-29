@@ -114,6 +114,29 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
         tmdb.season(show.tmdb, season)?.get("episodes").objs.map { Titles.episode(show, it) }
     }
 
+    /**
+     * Who is in a film (its director first, then the cast, then the rest of the key crew: the Cast & Crew row's order,
+     * as Kodi), or in one episode of a show: the season's main cast, that episode's guests, then who directed and wrote
+     * it. An episode TMDb has no list for: the show's cast and crew.
+     */
+    suspend fun cast(t: Title, season: Int?, episode: Int?): Cast = withContext(Dispatchers.IO) {
+        if (t.kind == Kind.MOVIE) {
+            val credits = tmdb.movie(t.tmdb)?.get("credits").obj
+            val (first, rest) = Titles.crewPeople(credits).partition { it.role == "Director" }
+            return@withContext Cast((first + Titles.people(credits, CAST_MOST) + rest).distinctBy { it.id })
+        }
+        val here = if (season != null && episode != null) tmdb.episodeCredits(t.tmdb, season, episode) else null
+        val main = Titles.people(here, CAST_MOST)
+        val guests = Titles.people(here, CAST_MOST, "guest_stars").filter { g -> main.none { it.id == g.id } }.distinctBy { it.id }
+        if (main.isNotEmpty() || guests.isNotEmpty()) {
+            val made = Titles.crewPeople(here).filter { it.role in EPISODE_CREW }
+            return@withContext Cast((main + guests + made).distinctBy { it.id }, guests.map { it.id }.toSet())
+        }
+        val show = tmdb.tv(t.tmdb)
+        val credits = show?.get("aggregate_credits").obj ?: show?.get("credits").obj
+        Cast((Titles.people(credits, CAST_MOST) + Titles.crewPeople(credits, show?.get("created_by").objs)).distinctBy { it.id })
+    }
+
     // -------------------------------------------------------------------------------------------------- lists
 
     private fun iso(d: LocalDate) = d.toString()
@@ -265,6 +288,12 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
     private suspend fun <T> io(f: () -> T): T = withContext(Dispatchers.IO) { f() }
 
     companion object {
+        /** As many people as the player's Cast list holds. */
+        const val CAST_MOST = 40
+
+        /** Who made one episode, in its Cast list: who directed and who wrote it. */
+        private val EPISODE_CREW = setOf("Director", "Screenplay", "Writer", "Story")
+
         val COLLECTIONS = listOf(
             Collection("action", "Action", Kind.MOVIE, mapOf("with_genres" to "28", "vote_count.gte" to 500)),
             Collection("comedy", "Comedy", Kind.MOVIE, mapOf("with_genres" to "35", "vote_count.gte" to 500)),

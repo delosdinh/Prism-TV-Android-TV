@@ -1,0 +1,112 @@
+After {0} s#0
+{0} s earlier#0
+{0} s later#0
+{0} of {1}#0
+{0} of {1}#1
+{0} of {1} rows shown#0
+{0} of {1} rows shown#1
+{0} off#0
+{0} in the bar#0
+{0} in the {1} menu#0
+{0} watched#0
+{0} watching#0
+{0} finished#0
+{0} this month#0
+{0} in the last 30 days#0
+{0} and {1} more#1
++{0} more#0
+{0}h#0
+{0}m#0
+{0}h left#0
+{0}h {1}m#0
+{0}h {1}m#1
+{0}h {1}m left#0
+{0}h {1}m left#1
+{0} min#0
+{0} min left#0
+{0} hrs#0
+The {0}s#0
+from the {0}s#0
+Chapter {0}#0
+Special {0}#0
+Play S{0} E{1}#0
+Play S{0} E{1}#1
+Resume S{0} E{1}#0
+Resume S{0} E{1}#1
+Row {0} of the {1} menu#0
+Tab {0} after Watch Now#0
+{0} and up#0
+{0}% chance#0
+{0} song, {1} minutes#0
+{0} song, {1} minutes#1
+{0} songs, {1} minutes#0
+{0} songs, {1} minutes#1
+{0} season#0
+{0} Season#0
+{0} episode#0
+{0} chapter#0
+{0} person#0
+{0} guest star#0
+{0} title#0
+{0} source#0
+{0} add-on#0
+{0} setting#0
+{0} setting put back#0
+{0} movie#0
+{0} channel#0
+{0} channels with programmes#0
+{0} live TV list#0
+{0} photo#0
+{0} photos#0
+{0} link added#0
+{0} link typed#0
+{0} song#0
+{0} song added#0
+{0} source has this song#0
+{0} sources have this song#0
+{0} sport channel from your guide#0
+{0} sport channels from your guide#0
+Read {0} add-on.#0
+Read {0} add-ons.#0
+UV index {0} ({1}): sun protection recommended.#0
+longest run {0} days in a row#0
+Speed: {0} Mbit/s down#0
+Season {0}#0
+Speed: {0} Mbit/s down.#0
+At {0} Mbit/s, more loaded ahead rides out slow moments.#0
+Speed: {0} Mbit/s down, {1} ms to answer.#1
+Connection: {0}, signal {1} dBm (good).#1
+Connection: {0}, signal {1} dBm (fair).#1
+Connection: {0}, signal {1} dBm (weak).#1
+{0} MB for Prism TV#0
+{0} GB free#0
+{0} MB free#0
+{0} Mbit/s down#0
+sources up to {0} Mbit/s first#0
+{0} guest stars#0
+Restored {0} settings from the Kodi add-on.#0
+Restored {0} settings from the Kodi add-on and Home’s rows.#0
+{0} episodes#0
+{0} seasons#0
+{0} Seasons#0
+{0} chapters#0
+{0} people#0
+{0} titles#0
+Out in {0} days#0
+Airs in {0} days#0
+{0} sources#0
+{0} add-ons#0
+{0} settings put back#0
+{0} settings would fit better:#0
+{0} settings#0
+{0} hours#0
+{0} live TV lists#0
+{0} channels#0
+{0} days in a row#0
+{0} movies#0
+{0} days#0
+{0} links added#0
+{0} links typed#0
+{0} songs#0
+{0} songs added#0
+{0} seconds#0

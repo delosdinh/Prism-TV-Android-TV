@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.prismtv.design.components.ownWords
 import com.prismtv.design.theme.Inter
 import com.prismtv.design.theme.LocalLook
 
@@ -63,7 +64,8 @@ fun MorePlot(
     )
     val measurer = rememberTextMeasurer()
     val px = with(LocalDensity.current) { width.roundToPx() }
-    val (shown, cut) = remember(text, scale, px, lines) {
+    val more = ownWords("MORE")
+    val (shown, cut) = remember(text, scale, px, lines, more) {
         fun fits(s: AnnotatedString) = !measurer.measure(s, style, maxLines = lines, constraints = Constraints(maxWidth = px)).hasVisualOverflow
         val whole = AnnotatedString(text)
         if (fits(whole)) whole to false else {
@@ -72,9 +74,9 @@ fun MorePlot(
             var hi = words.size
             while (lo < hi) {
                 val mid = (lo + hi + 1) / 2
-                if (fits(withMore(words.take(mid)))) lo = mid else hi = mid - 1
+                if (fits(withMore(words.take(mid), more))) lo = mid else hi = mid - 1
             }
-            withMore(words.take(lo)) to true
+            withMore(words.take(lo), more) to true
         }
     }
     LaunchedEffect(cut) { onCut(cut) }
@@ -91,10 +93,10 @@ fun MorePlot(
 }
 
 /** The words that fit, then "… MORE" in bold. */
-private fun withMore(words: List<String>) = buildAnnotatedString {
+private fun withMore(words: List<String>, more: String) = buildAnnotatedString {
     append(words.joinToString(" ").trimEnd(',', ';', ':', '.', ' ', '-'))
     append("… ")
     pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-    append("MORE")
+    append(more)
     pop()
 }

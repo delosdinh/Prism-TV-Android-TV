@@ -134,6 +134,23 @@ class TrailerFinder(private val http: Http, private val clock: () -> Long = Syst
         return url
     }
 
+    private val strips = HashMap<String, Pair<Long, List<JsonObject>>>()
+
+    /** The videos IMDb lists for the title with id [imdb], as the Trailers & Extras row shows them (asked once a day). */
+    fun extras(imdb: String, title: String): List<Extra> {
+        if (!Trailers.isImdbId(imdb)) return emptyList()
+        val now = clock()
+        synchronized(strips) { strips[imdb]?.takeIf { it.first > now }?.let { return Extras.fromImdb(it.second, title) } }
+        val data = ask(Extras.STRIP_ALL, imdb) ?: return emptyList()
+        val edges = data("title").obj("videoStrip").obj("edges").objs
+        synchronized(strips) { strips[imdb] = (now + Trailers.MISS_TTL_MS) to edges }
+        return Extras.fromImdb(edges, title)
+    }
+
+    /** A direct link to one of IMDb's videos, or null (signed and short-lived: asked for as it is played). */
+    fun link(video: String, maxHeight: Int = 1080): String? =
+        if (!Extras.isImdbVideo(video)) null else Trailers.pickStream(ask(Trailers.VIDEO, video)("video").obj("playbackURLs").objs, maxHeight)
+
     private fun lookup(imdb: String, maxHeight: Int): String? {
         val latest = ask(Trailers.LATEST, imdb)("title").obj("latestTrailer").obj
         Trailers.pickStream(latest("playbackURLs").objs, maxHeight)?.let { return it }

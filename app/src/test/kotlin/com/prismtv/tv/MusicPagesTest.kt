@@ -56,6 +56,56 @@ class MusicPagesTest {
     }
 
     @Test
+    fun theLyricsAreTranslatedInTheLanguagePickedInNowPlayingsMore() {
+        // Trung, 29 Dec 2026 ("Lyrics translation"), as the Kodi add-on's 0.99.141: off to start, picked in more ›
+        // Translate Lyrics… or in Settings › Music
+        graph.openSampleMusic("lyrics")
+        val np = graph.music.nowPlaying
+        assertTrue(np.lyrics!!.lines.isNotEmpty())
+        assertEquals(emptyList<String>(), np.said)
+        fun pick(row: String) = graph.pop.rows.first { it.words == row }.also { r -> while (graph.pop.rows[graph.pop.at] != r) graph.onKey(Nav.DOWN); graph.onKey(Nav.OK) }
+        while (np.focus != com.prismtv.tv.music.NowPlayingModel.Focus.MORE) graph.onKey(Nav.UP)
+        graph.onKey(Nav.OK)
+        pick("Translate Lyrics…")
+        assertEquals(0, graph.pop.at)
+        pick("Vietnamese")
+        assertEquals("vi", graph.store["lyrics_translate"])
+        assertEquals(np.lyrics!!.lines.size, np.said.size)
+        assertEquals("Ngoài kia, nơi ánh đèn thành phố nhạt dần", np.said[0])
+        // a pause has none
+        assertEquals("", np.said[2])
+        // no answer for that language here: none is shown, and Off takes them away
+        graph.store["lyrics_translate"] = "off"
+        np.languageChanged()
+        assertEquals(emptyList<String>(), np.said)
+    }
+
+    @Test
+    fun lyricsWithNoTimesShowEachLineAndItsTranslationUnderIt() {
+        graph.openSampleMusic("nowplaying")
+        var language = "vi"
+        var answers = true
+        var told = 0
+        val np = com.prismtv.tv.music.NowPlayingModel(
+            graph.music.player, lyricsOf = { _, _ -> com.prismtv.core.music.LyricsFound(plain = "One\n\nOh, oh\nTwo") }, autoplay = { false }, setAutoplay = {}, more = {}, close = {},
+            background = { kotlinx.coroutines.runBlocking { it() } }, pause = {}, languageOf = { language },
+            saidOf = { l, to -> if (answers) l.map { if (it == "One" || it == "Two") "$to $it" else "" } else null },
+        )
+        np.open("lyrics")
+        assertEquals(listOf("One" to false, "vi One" to true, "" to false, "Oh, oh" to false, "Two" to false, "vi Two" to true), np.plainLines)
+        assertTrue(np.ownWords)
+        // another language, and one the translator does not answer for: the words alone, and it says so
+        language = "de"
+        np.languageChanged { told++ }
+        assertEquals("de One" to true, np.plainLines[1])
+        answers = false
+        language = "fr"
+        np.languageChanged { told++ }
+        assertEquals(listOf("One", "", "Oh, oh", "Two"), np.plainLines.map { it.first })
+        assertEquals(1, told)
+    }
+
+    @Test
     fun theSideBarFoldsIntoAPillBesideSearchAndBack() {
         // Trung, 28 Dec 2026 ("a button somewhere in the windowed now playing to hide/expand the panel"), as Kodi
         // 0.99.139: Up from the cover is hide; folded, the cards have the whole width and a pill right of Search

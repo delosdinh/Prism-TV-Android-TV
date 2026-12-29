@@ -211,7 +211,7 @@ private fun SideOf(s: Side, centre: Dp, ink: Color, sub: Color) {
             PText(s.short.take(3).ifEmpty { initials(s.name) }, 12.sp, FontWeight.Bold, sub, Modifier.offset(0.dp, 13.dp).width(44.dp), align = TextAlign.Center)
         }
     }
-    PText(s.name, SMALL, FontWeight.Medium, ink, Modifier.offset(centre - 67.dp, 69.dp).width(134.dp), align = TextAlign.Center)
+    PText(s.name, SMALL, FontWeight.Medium, ink, Modifier.offset(centre - 67.dp, 69.dp).width(134.dp), align = TextAlign.Center, raw = true)
 }
 
 /** A sport channel (gen_sport.channel_pieces): its logo, its name, and what is on now (else its group). */
@@ -223,7 +223,7 @@ private fun ChannelCard(r: GuideRow, line: String, focused: Boolean, modifier: M
             if (logo != null) Canvas(Modifier.fillMaxSize()) { drawFit(logo, size) }
             else PText(initials(r.channel.name), 15.sp, FontWeight.Bold, sub, Modifier.offset(0.dp, 15.dp).width(75.dp), align = TextAlign.Center)
         }
-        PText(r.channel.name, BODY, FontWeight.Medium, ink, Modifier.offset(97.dp, 15.dp).width(165.dp))
+        PText(r.channel.name, BODY, FontWeight.Medium, ink, Modifier.offset(97.dp, 15.dp).width(165.dp), raw = true)
         PText(line, TINY, FontWeight.Normal, sub, Modifier.offset(97.dp, 37.dp).width(165.dp), maxLines = 2)
     }
 }

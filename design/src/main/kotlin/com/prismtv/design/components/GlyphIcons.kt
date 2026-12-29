@@ -82,6 +82,7 @@ fun glyphIcon(name: String): ImageVector = when (name) {
     "queue_play_next" -> Icons.Rounded.QueuePlayNext
     "refresh" -> Icons.Rounded.Refresh
     "replay" -> Icons.Rounded.Replay
+    "replay_10" -> Icons.Rounded.Replay10
     "restore" -> Icons.Rounded.Restore
     "save" -> Icons.Rounded.Save
     "search" -> Icons.Rounded.Search

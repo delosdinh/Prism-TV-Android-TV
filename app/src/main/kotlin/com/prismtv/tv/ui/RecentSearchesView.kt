@@ -63,7 +63,7 @@ internal fun RecentSearchesList(list: RecentList, c: KeyColours, ink: Color, sof
             if (!clear) PIcon(Icons.Rounded.Schedule, if (focused) c.focusInk else soft, CLOCK, Modifier.offset(CLOCK_X))
             PText(
                 words, 15.sp, FontWeight.Medium, if (focused) c.focusInk else if (clear) soft else ink,
-                Modifier.offset(if (clear) CLOCK_X + 2.dp else WORDS_X).width(ROW_W - WORDS_X - CLOCK_X), maxLines = 1,
+                Modifier.offset(if (clear) CLOCK_X + 2.dp else WORDS_X).width(ROW_W - WORDS_X - CLOCK_X), maxLines = 1, raw = !clear,
             )
         }
     }
@@ -99,7 +99,7 @@ internal fun RecentSearchesBar(list: RecentList, c: KeyColours, w: Dp, glassBox:
                     words, 15.sp, FontWeight.Medium,
                     if (focused) c.focusInk else c.fieldInk.copy(alpha = if (clear) 0.6f else 1f),
                     if (clear) Modifier.padding(horizontal = 12.dp) else Modifier.offset(37.dp).width(cell - 37.dp - 12.dp),
-                    maxLines = 1,
+                    maxLines = 1, raw = !clear,
                 )
             }
             // a thin line between two searches, as the skin's bar

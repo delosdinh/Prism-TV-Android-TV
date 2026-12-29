@@ -95,6 +95,7 @@ class TwoEngines(private val first: Engine, private val second: () -> Engine?) :
     override fun wake() = current.wake()
     override fun probeShape(url: String, headers: Map<String, String>): Engine.Shape? = first.probeShape(url, headers)
     override fun probedLengthMs(url: String): Long = first.probedLengthMs(url)
+    override fun fileName(url: String): String = first.fileName(url)
 
     override val positionMs: Long get() = current.positionMs
     override val durationMs: Long get() = current.durationMs
@@ -104,6 +105,8 @@ class TwoEngines(private val first: Engine, private val second: () -> Engine?) :
     override val subtitleTracks: List<Engine.Track> get() = current.subtitleTracks
     override fun chooseAudio(id: String) = current.chooseAudio(id)
     override fun chooseSubtitles(id: String?) = current.chooseSubtitles(id)
+    override fun lendSubtitles(id: String): Boolean = current.lendSubtitles(id)
+    override fun takeBackSubtitles() = current.takeBackSubtitles()
     override val chapters: List<Long> get() = current.chapters
     override val chapterNames: List<String> get() = current.chapterNames
     override val details: List<Pair<String, String>> get() = current.details
