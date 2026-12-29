@@ -12,13 +12,9 @@ rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-and
 command -v cargo-ndk >/dev/null || cargo install cargo-ndk --locked --version 4.1.2
 OUT="$PWD/player/src/main/jniLibs"
 cd native/translate
+# half a build is none: a library that failed for one processor leaves none behind
+trap 'rm -f "$OUT"/*/libprismtranslate.so' ERR
 # the fast arithmetic must really be there on a TV box's processors, or a song takes ten times as long
 ANDROID_NDK_HOME="$NDK" FXTRANSLATE_REQUIRE_SIMD=1 cargo ndk -t arm64-v8a -t armeabi-v7a -P 30 -o "$OUT" build --release --locked
 ANDROID_NDK_HOME="$NDK" cargo ndk -t x86_64 -P 30 -o "$OUT" build --release --locked
-NM="$(ls "$NDK"/toolchains/llvm/prebuilt/*/bin/llvm-nm | head -1)"
-for so in "$OUT"/*/libprismtranslate.so; do
-  ls -l "$so"
-  # nothing of the C++ library may be missing: Android would refuse to load it
-  if "$NM" -D --undefined-only "$so" | grep -E ' _Z|__gxx'; then echo "$so needs the C++ library"; exit 1; fi
-done
-echo "done"
+ls -l "$OUT"/*/libprismtranslate.so

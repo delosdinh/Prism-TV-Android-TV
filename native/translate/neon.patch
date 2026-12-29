@@ -29,7 +29,7 @@
          .include(&gemmology)
          .include(&xsimd)
          .file("src/gemmology_shim.cpp");
-+    // Prism TV: the shim uses nothing of the C++ library itself, so none has to travel in the APK
++    // Prism TV: the shim takes only new and delete from the C++ library and brings its own, so none travels in the APK
 +    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
 +        build.cpp_link_stdlib(None).flag("-fno-exceptions").flag("-fno-rtti");
 +    }
@@ -38,7 +38,25 @@
      if std::env::var_os("CARGO_FEATURE_GEMM_THREADS").is_some() {
 --- a/src/gemmology_shim.cpp
 +++ b/src/gemmology_shim.cpp
-@@ -49,6 +49,10 @@
+@@ -40,6 +40,17 @@
+ 
+ #include "gemmology.h"
+ 
++// Prism TV: the C++ library is left out on Android (build.rs), and these are all the shim would take from it.
++#if defined(__ANDROID__)
++void *operator new(std::size_t n) {
++  void *p = std::malloc(n ? n : 1);
++  if (!p) std::abort();
++  return p;
++}
++void operator delete(void *p) noexcept { std::free(p); }
++void operator delete(void *p, std::size_t) noexcept { std::free(p); }
++#endif
++
+ namespace {
+ 
+ // The compiled kernel arch. build.rs defines exactly one of these per target and
+@@ -49,6 +60,10 @@
  // to the scalar kernel), so the #error only fires on a build.rs/arch mismatch.
  #if defined(FXT_GEMM_I8MM)
  using Arch = xsimd::i8mm<xsimd::neon64>;
