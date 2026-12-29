@@ -626,4 +626,48 @@ class UpNextTest {
         // still loading at 45 s: it waits on, up to two minutes in all
         assertEquals(120_000L, after)
     }
+
+    /** His 29 Dec 2026 ask: Cast and Continue Watching in the player's side panel, for films as for episodes. */
+    @Test
+    fun aFilmsPanelHasItsCastAndCarriesOnWithAnotherTitle() {
+        val bar = com.prismtv.tv.title.SeasonsBar(com.prismtv.design.motion.FocusMotion()) { SampleFeed }
+        val opened = mutableListOf<Int>()
+        val with = mutableListOf<com.prismtv.core.browse.Title>()
+        val m = PlayerModel(
+            worker, engine = { video }, progress = { progress }, say = {}, failed = { _, _, _ -> }, close = { closed++ },
+            clock = { now }, setting = { settings[it].orEmpty() }, episodesBar = bar,
+            castOf = { SampleFeed.cast(it.title, it.season, it.episode) },
+            // the film that plays was stopped once too: it is not offered
+            alsoStopped = { listOf(film.title, more[0]) },
+            openPerson = { opened += it.id }, carryOnWith = { with += it },
+        )
+        m.start(film, SampleSources.sources(), 0, fallBack = false)
+        m.onKey(Nav.UP)
+        val at = m.buttons.indexOf(PlayerButton.EPISODES)
+        assertTrue(at >= 0)
+        repeat(at - m.buttonAt) { m.onKey(Nav.RIGHT) }
+        repeat(m.buttonAt - at) { m.onKey(Nav.LEFT) }
+        assertEquals("Cast", m.hint)
+        m.onKey(Nav.OK)
+        assertTrue(bar.open)
+        assertEquals(com.prismtv.tv.title.BarTab.CAST, bar.tab)
+        assertEquals(0, bar.guests)
+        m.onKey(Nav.OK)
+        assertEquals(listOf(bar.people!!.first().id), opened)
+        // the video is still there, behind the person's page
+        assertEquals(film, m.item)
+
+        m.onKey(Nav.UP)
+        repeat(m.buttons.size) { if (m.buttons[m.buttonAt] != PlayerButton.EPISODES) m.onKey(Nav.RIGHT) }
+        m.onKey(Nav.OK)
+        m.onKey(Nav.UP)
+        m.onKey(Nav.RIGHT)
+        assertEquals(listOf(more[0]), bar.going)
+        m.onKey(Nav.DOWN)
+        m.onKey(Nav.OK)
+        assertEquals(listOf(more[0]), with)
+        // this one stopped, and the player did not close to the page it came from
+        assertNull(m.item)
+        assertEquals(0, closed)
+    }
 }

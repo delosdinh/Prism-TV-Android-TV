@@ -187,6 +187,18 @@ object SampleFeed : Feed {
         )
     }
 
+    override suspend fun cast(t: Title, season: Int?, episode: Int?): Cast {
+        val guests = if (episode == null) emptyList() else listOf("Ada Quill", "Tom Farrow").mapIndexed { n, name -> Credit(820_000 + n, name, "Guest ${n + 1}", "") }
+        return Cast(details(t).cast + guests, guests.size)
+    }
+
+    /** Made-up titles stopped part-way (the player's side panel in CI's pictures). */
+    fun going(): List<Title> = (3..8).map { i ->
+        val t = title(i)
+        val shown = t.copy(progress = 18 + i * 9, runtime = 96 + i)
+        if (i % 2 == 0) shown else shown.copy(kind = Kind.EPISODE, title = "Episode $i", showTitle = t.title, season = 1 + i % 3, episode = i, runtime = 44)
+    }
+
     override suspend fun episodes(show: Title, season: Int): List<Title> = (1..8).map { e ->
         Title(
             kind = Kind.EPISODE, tmdb = show.tmdb, title = "Episode $e", showTitle = show.title, season = season, episode = e,

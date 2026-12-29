@@ -82,16 +82,22 @@ class WatchRows(
     }
 
     /** Films and episodes together (the newest of each show), most recently stopped first: the launcher's Continue Watching. */
-    fun continueAll(limit: Int = 20): List<Title> {
+    fun continueAll(limit: Int = 20): List<Title> = stopped(limit).mapNotNull(::stoppedTitle)
+
+    /** The same for the player's side panel: every title looked up at once, not one after another. */
+    suspend fun continueTogether(limit: Int = 20): List<Title> = parallel(stopped(limit)) { stoppedTitle(it) }.filterNotNull()
+
+    private fun stopped(limit: Int): List<Position> {
         val seen = HashSet<String>()
         val gone = hidden()
-        val picked = data.playback().filter { it.percent >= 2 && it.percent < 95 }.sortedByDescending { it.pausedAt }
+        return data.playback().filter { it.percent >= 2 && it.percent < 95 }.sortedByDescending { it.pausedAt }
             .filter { it.ref.film || seen.add(it.ref.showKey().orEmpty()) }
             .filterNot { HiddenRows.isHidden(gone, "continue", if (it.ref.film) filmKey(it) else showKey(it), it.pausedAt) }.take(limit)
-        return picked.mapNotNull { p ->
-            val t = runCatching { if (p.ref.film) film(p.ref.ids) else episode(p.ref.showIds, p.ref.season!!, p.ref.episode!!) }.getOrNull() ?: return@mapNotNull null
-            t.copy(progress = p.percent.toInt())
-        }
+    }
+
+    private fun stoppedTitle(p: Position): Title? {
+        val t = runCatching { if (p.ref.film) film(p.ref.ids) else episode(p.ref.showIds, p.ref.season!!, p.ref.episode!!) }.getOrNull()
+        return t?.copy(progress = p.percent.toInt())
     }
 
     /**

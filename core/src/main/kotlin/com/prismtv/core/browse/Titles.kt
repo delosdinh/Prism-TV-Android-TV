@@ -231,7 +231,7 @@ object Titles {
         return out
     }
 
-    fun people(credits: JsonObject?, limit: Int = 20): List<Credit> = credits?.get("cast").objs.take(limit).mapNotNull { p ->
+    fun people(credits: JsonObject?, limit: Int = 20, part: String = "cast"): List<Credit> = credits?.get(part).objs.take(limit).mapNotNull { p ->
         val id = p["id"].int ?: return@mapNotNull null
         val role = p["character"].str.ifEmpty { p["roles"].objs.firstOrNull()?.get("character").str }
         Credit(id, p["name"].str, role, TmdbImages.url(p["profile_path"].str, "w185"))

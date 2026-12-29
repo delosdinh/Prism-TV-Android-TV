@@ -118,6 +118,10 @@ class Tmdb(
 
     fun season(id: Int, number: Int): JsonObject? = get("/tv/$id/season/$number", ttlMs = DAY)
 
+    /** Who is in one episode: the season's main cast ("cast") and that episode's guests ("guest_stars"). */
+    fun episodeCredits(id: Int, season: Int, episode: Int): JsonObject? =
+        get("/tv/$id/season/$season/episode/$episode/credits", ttlMs = 3 * DAY)
+
     fun videos(kind: Kind, id: Int): JsonObject? = get("/${kind.path}/$id/videos", ttlMs = 3 * DAY)
 
     fun images(kind: Kind, id: Int): JsonObject? = get("/${kind.path}/$id/images", mapOf("include_image_language" to "en,null"), 30 * DAY)

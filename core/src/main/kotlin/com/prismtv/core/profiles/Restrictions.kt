@@ -203,6 +203,11 @@ class RestrictedFeed(
         return titles.filterIndexed { i, t -> Restrictions.allowed(t, certOf[i], limit) }
     }
 
+    /** [titles] without those over this profile's age limit. */
+    suspend fun sifted(titles: List<Title>): List<Title> = sift(titles, limits().limit)
+
+    override suspend fun cast(t: Title, season: Int?, episode: Int?): com.prismtv.core.browse.Cast = inner.cast(t, season, episode)
+
     override suspend fun hub(id: String): HubFeed {
         val l = limits()
         val feed = inner.hub(id)

@@ -924,6 +924,14 @@ sleep 1
 shot "player-episodes"
 again --es prism.keys left
 shot "player-episodes-seasons"
+# Cast (this episode's people, its guests after them) and Continue Watching (his ask of 29 Dec 2026): Right to the
+# episodes again, Up to the pills (the fourth episode plays), then along them
+again --es prism.keys right,up,up,up,up,right,down,down
+sleep 0.5
+shot "player-cast"
+again --es prism.keys up,up,right,down
+sleep 0.5
+shot "player-continue"
 player --es prism.set.appearance light --es prism.at 600
 again --es prism.keys up,right,right,right,right,right,right,right,ok
 sleep 1

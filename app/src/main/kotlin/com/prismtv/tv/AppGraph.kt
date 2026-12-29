@@ -2942,7 +2942,47 @@ class AppGraph(
             }
         },
         playPicked = { p -> play(p, list = false) },
+        castOf = { p ->
+            if (sampleEngine != null) SampleFeed.cast(p.title, p.season, p.episode) else feed().cast(p.title, p.season, p.episode)
+        },
+        alsoStopped = {
+            if (sampleEngine != null) {
+                SampleFeed.going()
+            } else {
+                val all = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { watchRows?.continueTogether(30).orEmpty() }
+                siftedTmdb?.sifted(all) ?: all
+            }
+        },
+        openPerson = ::personFromFilm,
+        carryOnWith = { t ->
+            sampleEngine = null
+            behind = false
+            if (!playCard(t)) openTitle(t)
+        },
     )
+
+    /**
+     * A person picked in the player's Cast (his ask of 29 Dec 2026): their page over the video, which waits paused
+     * behind it; Back from the page is the video again, playing on. In a Watch Party it plays on (a pause would be
+     * everyone's). With an age limit set there are no people's pages.
+     */
+    private fun personFromFilm(c: com.prismtv.core.browse.Credit) {
+        if (lock.limits.limit != null) return show("Not in this profile")
+        val held = player.playing && party.people == null
+        if (held) player.togglePlay()
+        behind = true
+        leaving()
+        trail += {
+            if (player.item == null) {
+                screen = browseFrom
+            } else {
+                backToFilm()
+                if (held && !player.playing) player.togglePlay()
+            }
+        }
+        folder.open(Title(kind = Kind.PERSON, tmdb = c.id, title = c.name, role = c.role, poster = c.thumb))
+        screen = Screen.FOLDER
+    }
 
     /**
      * Watch Party (the add-on's party.py): friends watch one title together, each on their own TV, kept in step by a

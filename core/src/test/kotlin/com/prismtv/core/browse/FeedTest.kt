@@ -134,4 +134,28 @@ class FeedTest {
         val hub = runBlocking { f.hub("watch") }
         assertTrue(hub.rows.isEmpty())
     }
+
+    @Test
+    fun anEpisodesCastIsTheSeasonsThenItsOwnGuests() {
+        fun people(part: String, vararg ids: Int) = ids.joinToString(",", "\"$part\": [", "]") { """{"id": $it, "name": "P$it", "character": "R$it", "profile_path": "/f$it.jpg"}""" }
+        val web = FakeWeb { url ->
+            when {
+                "/season/2/episode/3/credits" in url -> HttpAnswer(200, "{${people("cast", 1, 2)}, ${people("guest_stars", 2, 7, 8, 7)}}")
+                "/episode/" in url -> HttpAnswer(404, "{}")
+                "/tv/50" in url -> HttpAnswer(200, """{"id": 50, "name": "Show", "aggregate_credits": {"cast": [{"id": 9, "name": "P9", "roles": [{"character": "R9"}]}]}}""")
+                "/movie/60" in url -> HttpAnswer(200, """{"id": 60, "title": "Film", "credits": {${people("cast", *(1..45).toList().toIntArray())}}}""")
+                else -> HttpAnswer(200, """{"results": []}""")
+            }
+        }
+        val f = TmdbFeed(Browse(Tmdb(web, { TmdbKey(apiKey = "k") }))) { "" }
+        val show = Title(kind = Kind.TV, tmdb = 50, title = "Show")
+        val here = runBlocking { f.cast(show, 2, 3) }
+        // someone in both lists is one of the season's own; a guest named twice is there once
+        assertEquals(listOf(1, 2, 7, 8), here.people.map { it.id })
+        assertEquals(2, here.guests)
+        assertEquals("R7", here.people[2].role)
+        // no list for this episode: the show's cast
+        assertEquals(Cast(listOf(Credit(9, "P9", "R9", ""))), runBlocking { f.cast(show, 2, 4) })
+        assertEquals(Browse.CAST_MOST, runBlocking { f.cast(Title(kind = Kind.MOVIE, tmdb = 60, title = "Film")) }.people.size)
+    }
 }

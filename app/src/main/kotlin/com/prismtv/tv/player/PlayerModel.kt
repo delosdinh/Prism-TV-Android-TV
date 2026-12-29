@@ -160,6 +160,14 @@ class PlayerModel(
     private val showOf: suspend (PlayItem) -> Triple<com.prismtv.core.browse.Title, com.prismtv.core.sync.EpisodeMarks, Pair<Int, Int>?>? = { null },
     /** An episode picked in the side bar: played as Play plays it. */
     private val playPicked: (PlayItem) -> Unit = {},
+    /** Who is in what plays (its page's cast, or this episode's with its guests), for the side bar. */
+    private val castOf: suspend (PlayItem) -> com.prismtv.core.browse.Cast = { com.prismtv.core.browse.Cast(emptyList()) },
+    /** What else was stopped part-way (Continue Watching), for the side bar. */
+    private val alsoStopped: suspend () -> List<Title> = { emptyList() },
+    /** A person of the side bar's Cast: their page opens, this video waiting behind it. */
+    private val openPerson: (com.prismtv.core.browse.Credit) -> Unit = {},
+    /** A title of the side bar's Continue Watching: it plays from where it stopped (this video has stopped, its place kept). */
+    private val carryOnWith: (Title) -> Unit = {},
     /** A music video came to its end: true when the next one takes over (the player is not closed then). */
     private val musicVideoEnded: () -> Boolean = { false },
     /** A music video's Episodes button: the list of the music videos to come. */
@@ -348,7 +356,8 @@ class PlayerModel(
                 // (0.99.120) or any other video whose file has two chapters or more (a trailer or a channel: never):
                 // its chapters
                 PlayerButton.EPISODES -> item?.musicVideo == true || episodesBar != null && (
-                    (item?.tracked == true && item?.isEpisode == true && (item?.title?.tmdb ?: 0) > 0) ||
+                    // (29 Dec 2026) a film of Prism TV's too: who is in it, and what else there is to continue
+                    (item?.tracked == true && (item?.title?.tmdb ?: 0) > 0) ||
                         (!isTrailer && !isLive && Chapters.listed(chapters))
                     )
                 PlayerButton.SUBTITLES, PlayerButton.AUDIO -> !isTrailer
@@ -371,7 +380,12 @@ class PlayerModel(
                     else -> b.label
                 }
                 PlayerButton.PARTY -> party()?.let { "Watch Party  ·  $it" } ?: "Start a Watch Party"
-                PlayerButton.EPISODES -> if (item?.musicVideo == true) "Up Next" else if (item?.isEpisode == true) "Episodes" else "Chapters"
+                PlayerButton.EPISODES -> when {
+                    item?.musicVideo == true -> "Up Next"
+                    item?.isEpisode == true -> "Episodes"
+                    Chapters.listed(chapters) -> "Chapters"
+                    else -> "Cast"
+                }
                 null -> ""
                 else -> b.label
             }
@@ -1345,22 +1359,31 @@ class PlayerModel(
         val e0 = engine()
         val rows = Chapters.rows(chapters, e0?.chapterNames.orEmpty(), durationMs, e0?.positionMs ?: positionMs)
         val seek = { ms: Long -> seekTo(engine(), ms) }
+        // a title of Prism TV's own: Cast and Continue Watching beside the rest
+        val titled = p.tracked && p.title.tmdb > 0
+        val person = { c: com.prismtv.core.browse.Credit -> openPerson(c) }
+        val other = { t: Title ->
+            stopAndClose(keepPlace = true, leave = false)
+            carryOnWith(t)
+        }
         fun film() {
             controlsUntil = 0L
             buttonsOpen = false
-            val sub = listOf(p.title.year?.toString().orEmpty(), "${rows.size} chapters").filter { it.isNotEmpty() }.joinToString("  ·  ")
-            bar.openChapters(p.title, sub, rows, p.title.fanart.ifEmpty { p.title.landscape }, seek)
+            val count = if (rows.isEmpty()) "" else "${rows.size} chapters"
+            val sub = listOf(p.title.year?.toString().orEmpty(), count).filter { it.isNotEmpty() }.joinToString("  ·  ")
+            bar.openFilm(p.title, sub, rows, p.title.fanart.ifEmpty { p.title.landscape }, titled, person, other, seek)
+            if (titled) fillBar(bar, p, p.title)
         }
-        if (!p.tracked || !p.isEpisode || p.title.tmdb <= 0) {
-            if (rows.isEmpty()) say("This video has no chapters.") else film()
+        if (!titled || !p.isEpisode) {
+            if (rows.isEmpty() && !titled) say("This video has no chapters.") else film()
             return
         }
         worker.launch {
             val found = runCatching { showOf(p) }.getOrNull()
             if (item !== p) return@launch
             val (show, marks, next) = found?.takeIf { it.first.seasonList.isNotEmpty() } ?: run {
-                // the seasons could not be read: the file's chapters alone, if it has any
-                if (rows.isNotEmpty()) film() else say("This show’s seasons couldn’t be found.")
+                // the seasons could not be read: the file's chapters, if it has any, and who is in it
+                film()
                 return@launch
             }
             val now = (p.season ?: 1) to (p.episode ?: 1)
@@ -1370,12 +1393,25 @@ class PlayerModel(
             bar.openFor(
                 show, p.season, marks = marks, playing = now, upNext = next, spoilers = setting("spoilers").ifEmpty { "show" },
                 episodesOnly = true, chapters = rows, chapterPicture = p.still.ifEmpty { p.title.landscape }.ifEmpty { p.title.fanart },
-                pickChapter = seek,
+                pickChapter = seek, more = true, pickPerson = person, pickGoing = other,
             ) { n, e ->
                 if (e == null || (n to (e.episode ?: 0)) == now) return@openFor
                 stopAndClose(keepPlace = true, leave = false)
                 playPicked(PlayItem(p.title, n, e.episode ?: 1, e.title, e.still, episodePlot = e.plot))
             }
+            fillBar(bar, p, show)
+        }
+    }
+
+    /** The side bar's Cast and Continue Watching, fetched as it opens; what plays now is not in the second. */
+    private fun fillBar(bar: com.prismtv.tv.title.SeasonsBar, p: PlayItem, opened: Title) {
+        worker.launch {
+            val cast = runCatching { castOf(p) }.getOrNull() ?: com.prismtv.core.browse.Cast(emptyList())
+            bar.givePeople(opened, cast.people, cast.guests)
+        }
+        worker.launch {
+            val all = runCatching { alsoStopped() }.getOrDefault(emptyList())
+            bar.giveGoing(opened, all.filterNot { it.tmdb == p.title.tmdb && (it.kind == com.prismtv.core.browse.Kind.MOVIE) == !p.isEpisode })
         }
     }
 

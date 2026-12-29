@@ -114,6 +114,20 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
         tmdb.season(show.tmdb, season)?.get("episodes").objs.map { Titles.episode(show, it) }
     }
 
+    /**
+     * Who is in a film, or in one episode of a show: the season's main cast, then that episode's guests ([Cast.guests]
+     * of them). An episode TMDb has no list for: the show's cast.
+     */
+    suspend fun cast(t: Title, season: Int?, episode: Int?): Cast = withContext(Dispatchers.IO) {
+        if (t.kind == Kind.MOVIE) return@withContext Cast(Titles.people(tmdb.movie(t.tmdb)?.get("credits").obj, CAST_MOST))
+        val here = if (season != null && episode != null) tmdb.episodeCredits(t.tmdb, season, episode) else null
+        val main = Titles.people(here, CAST_MOST)
+        val guests = Titles.people(here, CAST_MOST, "guest_stars").filter { g -> main.none { it.id == g.id } }.distinctBy { it.id }
+        if (main.isNotEmpty() || guests.isNotEmpty()) return@withContext Cast(main + guests, guests.size)
+        val show = tmdb.tv(t.tmdb)
+        Cast(Titles.people(show?.get("aggregate_credits").obj ?: show?.get("credits").obj, CAST_MOST))
+    }
+
     // -------------------------------------------------------------------------------------------------- lists
 
     private fun iso(d: LocalDate) = d.toString()
@@ -265,6 +279,9 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
     private suspend fun <T> io(f: () -> T): T = withContext(Dispatchers.IO) { f() }
 
     companion object {
+        /** As many people as the player's Cast list holds. */
+        const val CAST_MOST = 40
+
         val COLLECTIONS = listOf(
             Collection("action", "Action", Kind.MOVIE, mapOf("with_genres" to "28", "vote_count.gte" to 500)),
             Collection("comedy", "Comedy", Kind.MOVIE, mapOf("with_genres" to "35", "vote_count.gte" to 500)),
