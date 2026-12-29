@@ -56,8 +56,12 @@ class SideKeyboardModel(
 ) {
     val typing = Typing()
 
-    /** The field's text (Compose state, copied from [typing] after every change). */
+    /** The field's text (Compose state, copied from [typing] after every change): the whole of it. */
     var text by mutableStateOf("")
+        private set
+
+    /** How many characters stand after the cursor (the cursor keys; 0: at the end). */
+    var back by mutableIntStateOf(0)
         private set
     var chips by mutableStateOf<List<Chip>>(emptyList())
         private set
@@ -138,10 +142,22 @@ class SideKeyboardModel(
         copy()
     }
 
+    /**
+     * The focus on the blue Search key: a recent search picked into the field (the Kodi skin's 0.99.141; Trung, 30 Dec
+     * 2026: "pressing on a recent search it populates the current text field instead"). OK runs it, or the text is
+     * edited first.
+     */
+    fun focusSearch() {
+        accents = null
+        row = 0
+        col = rows[0].indexOfFirst { it.kind == SideKind.SEARCH }.coerceAtLeast(0)
+    }
+
     private fun copy() {
-        text = typing.text
+        text = typing.field
+        back = typing.after.length
         chips = merged()
-        val asked = typing.text.trim()
+        val asked = typing.field.trim()
         if (online && asked != askedFor) {
             askedFor = asked
             askOnline?.invoke(asked)
@@ -311,7 +327,7 @@ class SideKeyboardModel(
 
     /** The service's completions of [forText]; dropped when the text has moved on since. */
     fun heardOnline(forText: String, words: List<String>) {
-        if (!online || !forText.equals(typing.text.trim(), ignoreCase = true)) return
+        if (!online || !forText.equals(typing.field.trim(), ignoreCase = true)) return
         onlineFor = forText
         onlineWords = words
         copy()
@@ -323,7 +339,7 @@ class SideKeyboardModel(
      * Dropped when the text has moved on since.
      */
     fun heardFound(forText: String, names: List<String>) {
-        if (!forText.trim().equals(typing.text.trim(), ignoreCase = true)) return
+        if (!forText.trim().equals(typing.field.trim(), ignoreCase = true)) return
         foundFor = forText.trim()
         foundNames = names
         copy()
@@ -338,6 +354,8 @@ class SideKeyboardModel(
      */
     private fun merged(): List<Chip> {
         val own = typing.chips
+        // (whole names complete the whole text: not while the cursor stands inside it)
+        if (typing.after.isNotEmpty()) return own
         val t = typing.text.trim()
         val whole = ArrayList<String>()
         if (foundNames.isNotEmpty() && foundFor.equals(t, ignoreCase = true)) {
@@ -371,7 +389,8 @@ class SideKeyboardModel(
                 SideKind.CHAR, SideKind.SPACE -> Cue.Key
                 SideKind.DELETE -> Cue.Delete
                 SideKind.CLEAR -> Cue.Clear
-                SideKind.ABC, SideKind.NUMBERS, SideKind.SYMBOLS -> Cue.Toggle
+                SideKind.ABC, SideKind.NUMBERS -> Cue.Toggle
+                SideKind.LEFT, SideKind.RIGHT -> Cue.Key
                 SideKind.MIC, SideKind.SEARCH -> Cue.Click
             },
         )
@@ -388,8 +407,12 @@ class SideKeyboardModel(
                 }
                 lastAbcAt = now
             }
-            SideKind.NUMBERS -> layer = if (layer == SideGrid.NUMBERS) SideGrid.LETTERS else SideGrid.NUMBERS
-            SideKind.SYMBOLS -> layer = if (layer == SideGrid.SYMBOLS) SideGrid.LETTERS else SideGrid.SYMBOLS
+            // one switch for numbers and symbols (the Kodi skin's 0.99.141): 123 from the letters, then #+= and 123 by turns
+            SideKind.NUMBERS -> layer = if (layer == SideGrid.NUMBERS) SideGrid.SYMBOLS else SideGrid.NUMBERS
+            SideKind.LEFT, SideKind.RIGHT -> {
+                typing.move(if (key.kind == SideKind.LEFT) -1 else 1)
+                copy()
+            }
             SideKind.MIC -> if (listening) dictate(false) else {
                 notice = null
                 dictate(true)

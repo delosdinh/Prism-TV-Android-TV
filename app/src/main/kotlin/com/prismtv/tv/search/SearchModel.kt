@@ -54,8 +54,8 @@ class SearchModel(
     /**
      * Recent searches while nothing is typed (Trung, 29 Dec 2026: "Search history somewhere for everywhere search
      * is"): down the side page's right half where the results go ([recent]); on the bottom page as the suggestions over
-     * the text, each with a clock, Clear Recent Searches last. OK on one runs it; a hold offers Remove from
-     * Recents and Clear Recent Searches.
+     * the text, each with a clock, Clear Recent Searches last. OK on one puts it in the field with the focus on the
+     * blue Search key (Trung, 30 Dec 2026); a hold offers Remove from Recents and Clear Recent Searches.
      */
     val recent = RecentList(recentSearches, motion)
 
@@ -196,11 +196,21 @@ class SearchModel(
         openTitle(t)
     }
 
-    /** A recent search runs: its text in the field, its results page once its search is done. */
+    /**
+     * A recent search picked: its text in the field and the focus on the blue Search key; OK there runs it, or the text
+     * is edited first (the Kodi skin's 0.99.141; Trung, 30 Dec 2026: "pressing on a recent search it populates the
+     * current text field instead"). Until then its search's results show as for typed text.
+     */
     private fun runRecent(q: String) {
-        if (sideMode) side.replaceText(q) else keys.replace(q)
+        if (sideMode) {
+            recent.leave()
+            side.replaceText(q)
+            side.focusSearch()
+        } else {
+            keys.takeRecent(q)
+        }
         suggestAt = -1
-        pageOnFind = true
+        pageOnFind = false
     }
 
     /** Looks for [text] (the page asks a moment after the typing stops). */

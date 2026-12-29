@@ -134,24 +134,41 @@ fun SideSearchScreen(model: SearchModel, home: Backdrop?) {
     }
 }
 
-/** The text in large type: the magnifier, the end of a long search in view, a blinking blue caret. */
+/**
+ * At most [most] characters of [text] that keep the cursor ([back] characters from the end) in view, with up to [ahead]
+ * of the characters after it, "…" where the text goes on when [dots]; and how many of those shown stand after the
+ * cursor. With the cursor at the end: the end of the text, as before the cursor keys.
+ */
+internal fun cursorWindow(text: String, back: Int, most: Int, ahead: Int, dots: Boolean): Pair<String, Int> {
+    if (text.length <= most) return text to back.coerceIn(0, text.length)
+    val cut = text.length - back.coerceIn(0, text.length)
+    val start = (cut + minOf(text.length - cut, ahead) - most).coerceIn(0, text.length - most)
+    val end = start + most
+    val more = dots && end < text.length
+    val shown = (if (dots && start > 0) "…" else "") + text.substring(start, end) + (if (more) "…" else "")
+    return shown to (end - cut + if (more) 1 else 0)
+}
+
+/** The text in large type: the magnifier, the end of a long search in view, a blinking blue caret where the cursor is. */
 @Composable
 private fun Field(kb: SideKeyboardModel, ink: Color) {
     val caret = rememberInfiniteTransition(label = "caret")
     val blink by caret.animateFloat(1f, 0f, infiniteRepeatable(tween(530), RepeatMode.Reverse), label = "blink")
+    val (shown, after) = cursorWindow(kb.text, kb.back, 18, 6, dots = false)
     Row(Modifier.offset(X0, FIELD_Y).width(GRID_W).height(FIELD_H), verticalAlignment = Alignment.CenterVertically) {
         PIcon(Icons.Rounded.Search, ink.copy(alpha = 0.85f), 28.dp)
         Box(Modifier.width(10.dp))
         if (kb.text.isEmpty()) {
             PText("Search", 21.sp, FontWeight.Normal, ink.copy(alpha = 0.4f), Modifier.weight(1f, fill = false))
-        } else {
-            PText(kb.text.takeLast(18), 26.sp, FontWeight.SemiBold, ink, Modifier.weight(1f, fill = false), scaled = false)
+        } else if (after < shown.length) {
+            PText(shown.dropLast(after), 26.sp, FontWeight.SemiBold, ink, Modifier.weight(1f, fill = false), scaled = false, maxLines = 1, raw = true)
         }
         Box(
-            Modifier.padding(start = 2.dp).size(2.dp, 26.dp)
+            Modifier.padding(start = 2.dp, end = if (after > 0) 2.dp else 0.dp).size(2.dp, 26.dp)
                 .graphicsLayer { alpha = if (blink > 0.5f) 1f else 0f }
                 .background(BLUE, RoundedCornerShape(1.dp)),
         )
+        if (after > 0) PText(shown.takeLast(after), 26.sp, FontWeight.SemiBold, ink, scaled = false, maxLines = 1, raw = true)
     }
 }
 
@@ -257,8 +274,7 @@ internal fun Keys(kb: SideKeyboardModel, c: KeyColours, lit: Boolean, top: Dp = 
                     val focused = lit && kb.row == k.row && kb.col == i && kb.accents == null
                     val on = when (k.kind) {
                         SideKind.ABC -> kb.layer == SideGrid.LETTERS
-                        SideKind.NUMBERS -> kb.layer == SideGrid.NUMBERS
-                        SideKind.SYMBOLS -> kb.layer == SideGrid.SYMBOLS
+                        SideKind.NUMBERS -> kb.layer != SideGrid.LETTERS
                         else -> false
                     }
                     SideCap(k, focused, on, kb, c, done)
@@ -309,7 +325,9 @@ private fun SideCap(k: SideKey, focused: Boolean, on: Boolean, kb: SideKeyboardM
                 if (kb.layer == SideGrid.LETTERS && (kb.shift || kb.capsLock)) "ABC" else "abc", 16.sp,
                 if (kb.capsLock) FontWeight.Bold else FontWeight.Medium, ink, scaled = false,
             )
-            SideKind.NUMBERS, SideKind.SYMBOLS -> PText(k.label, 16.sp, FontWeight.Medium, ink, scaled = false, raw = true)
+            SideKind.NUMBERS -> PText(k.label, 16.sp, FontWeight.Medium, ink, scaled = false, raw = true)
+            // the cursor keys (the Kodi skin's ‹ and ›, in the letters' size)
+            SideKind.LEFT, SideKind.RIGHT -> PText(k.label, 24.sp, FontWeight.Normal, ink, scaled = false, raw = true)
             SideKind.MIC -> PIcon(Icons.Rounded.Mic, ink, 22.dp)
             SideKind.SEARCH -> PIcon(done, ink, if (done == Icons.Rounded.Search) 20.dp else 23.dp)
             SideKind.SPACE -> PText("space", 13.sp, FontWeight.Medium, ink.copy(alpha = 0.75f), scaled = false)

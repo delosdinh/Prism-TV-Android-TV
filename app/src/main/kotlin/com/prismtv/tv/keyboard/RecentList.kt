@@ -12,7 +12,8 @@ import com.prismtv.tv.Nav
  * A search's recent searches while nothing is typed (the Kodi skin's 0.99.140; Trung, 29 Dec 2026: "Search history
  * somewhere for everywhere search is"): down the side keyboard's empty right half, a clock and the search on each row,
  * "Clear Recent Searches" as the last. Right from the keys' last column goes to them; Up and Down along; Left or Back
- * to the keys again; OK on one runs that search at once, on Clear forgets them all and gives the focus back to the keys.
+ * to the keys again; OK on one hands that search to the keyboard (which puts it in the field, the focus on its blue key:
+ * Trung, 30 Dec 2026), on Clear forgets them all and gives the focus back to the keys.
  * Over the bottom (QWERTY) keyboard they stand [across] in a bar instead, eight and Clear, [IN_BAR] in view: Up from
  * the digits reaches it, Left and Right along, Down or Back to the keys.
  */
@@ -110,7 +111,7 @@ class RecentList(
         lit = false
     }
 
-    /** A key while the list has the focus: the search to run when OK chose one, else null. */
+    /** A key while the list has the focus: the search OK chose, else null. */
     fun key(k: Nav): String? {
         val n = rows.size
         if (across) {
