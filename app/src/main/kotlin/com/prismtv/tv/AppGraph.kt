@@ -218,6 +218,9 @@ interface Platform : ControlCentreModel.Asks {
      */
     fun volume(step: Int): Boolean = false
 
+    /** The box's sound is muted, or its volume at nothing: subtitles come on by themselves. Asked twice a second. */
+    fun soundOff(): Boolean = false
+
     /** Where your own font files are kept (the app's own folder on the box); null where there is none (tests). */
     val fontsDir: java.io.File? get() = null
 
@@ -2667,7 +2670,7 @@ class AppGraph(
         val o = accountsData.keep.json(rememberKey(p))
         if (o.isEmpty()) return null
         val profile = o.filterKeys { it.startsWith("p_") }.map { (k, v) -> k.removePrefix("p_") to v.str }.toMap()
-        return Sources.Remembered(o["filename"].str, o["binge_group"].str, profile, pack = o["pack"].str, release = o["release"].str)
+        return Sources.Remembered(o["filename"].str, o["binge_group"].str, profile, hash = o["hash"].str, pack = o["pack"].str, addon = o["addon"].str, release = o["release"].str)
     }
 
     /** Kept after a source starts playing: the next episode (or the film again) prefers it. */
@@ -2675,7 +2678,9 @@ class AppGraph(
         val r = Sources.remember(s)
         accountsData.keep.putJson(
             rememberKey(p),
-            mapOf("filename" to r.filename, "binge_group" to r.bingeGroup, "pack" to r.pack, "release" to r.release) + r.profile.mapKeys { "p_" + it.key },
+            mapOf(
+                "filename" to r.filename, "binge_group" to r.bingeGroup, "hash" to r.hash, "pack" to r.pack, "addon" to r.addon, "release" to r.release,
+            ) + r.profile.mapKeys { "p_" + it.key },
         )
     }
 
@@ -2692,10 +2697,8 @@ class AppGraph(
         notReady.values.removeAll { it < now }
         val known = Sources.markNotReady(Sources.markSilent(list.map { it.copy(remembered = false) }, silentHosts.keys), notReady.keys)
         // a file named as another episode than the one asked for, or sent as one lately: last, and tagged
-        otherFiles.values.removeAll { it < now }
-        val mark = episodeMark(p)
         val marked = Sources.markOtherEpisodes(
-            known, p.season, p.episode, wrong = otherFiles.keys.filter { it.startsWith(mark) }.map { it.removePrefix(mark) }.toSet(),
+            known, p.season, p.episode, wrong = if (p.isEpisode) otherFiles(episodeMark(p)) else emptyMap(),
             byName = com.prismtv.core.sources.EpisodeNames.judged(p.title),
         )
         // Fit sources to my connection: too big for the speed measured (or chosen) after those that fit
@@ -2714,14 +2717,23 @@ class AppGraph(
         Sources.fileMark(s).takeIf { it.isNotEmpty() }?.let { notReady[it] = clockMs() + 6 * 3_600_000L }
     }
 
-    /** Links that led to another episode ([sourceOtherEpisode]): the episode asked for and the link's mark -> until. */
-    private val otherFiles = HashMap<String, Long>()
-
     private fun episodeMark(p: PlayItem) = "${p.title.tmdb}:${p.season}:${p.episode}:"
 
-    /** [s]'s server sent another episode's file than [p]'s: last and tagged in that episode's list for a day. */
+    /**
+     * The files whose server sent another episode than [of]'s ([sourceOtherEpisode]): each one's mark -> the episode it
+     * holds. Kept for 30 days, the newest [OTHER_FILES] (as Kodi's 0.99.140): "until|S01E01" by "show:season:episode:mark".
+     */
+    private fun otherFiles(of: String): Map<String, String> = accountsData.keep.json(OTHER_FILES_KEY)
+        .filter { (k, v) -> k.startsWith(of) && (v.str.substringBefore('|').toLongOrNull() ?: 0) > clockMs() }
+        .map { (k, v) -> k.removePrefix(of) to v.str.substringAfter('|') }.toMap()
+
+    /** [s]'s server sent another episode's file than [p]'s: last and tagged in that episode's list for 30 days. */
     fun sourceOtherEpisode(p: PlayItem, s: Source) {
-        otherFiles[episodeMark(p) + Sources.linkMark(s)] = clockMs() + 24 * 3_600_000L
+        val now = clockMs()
+        val kept = accountsData.keep.json(OTHER_FILES_KEY).mapValues { it.value.str }.filterValues { (it.substringBefore('|').toLongOrNull() ?: 0) > now }
+        val mark = episodeMark(p) + Sources.linkMark(s)
+        val all = (kept - mark).entries.toList().takeLast(OTHER_FILES - 1).associate { it.key to it.value } + (mark to "${now + 30 * 24 * 3_600_000L}|${s.otherEpisode}")
+        accountsData.keep.putJson(OTHER_FILES_KEY, all)
         if (sources.item == p) sources.otherEpisode(s)
     }
 
@@ -2872,6 +2884,7 @@ class AppGraph(
         browse = ::browseWhilePlaying,
         musicVideoEnded = { musicVideos.serverEnded() },
         musicList = { musicVideos.openList() },
+        soundOff = platform::soundOff,
         toServer = { ref, what, at, length, paused ->
             val took = mediaServers.report(ref, what, at, length, paused)
             if (what == "stop") {
@@ -4408,6 +4421,10 @@ class AppGraph(
     }
 
     private companion object {
+        /** Files whose server sent another episode ([otherFiles]): where they are kept, and how many. */
+        const val OTHER_FILES_KEY = "other_episode_files"
+        const val OTHER_FILES = 300
+
         /** The phone's remote buttons (Prism TV on the phone), as the remote's own keys. */
         val PHONE_KEYS = mapOf(
             "up" to Nav.UP, "down" to Nav.DOWN, "left" to Nav.LEFT, "right" to Nav.RIGHT, "ok" to Nav.OK, "back" to Nav.BACK,

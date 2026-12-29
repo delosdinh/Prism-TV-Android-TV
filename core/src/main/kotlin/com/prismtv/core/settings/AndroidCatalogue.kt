@@ -227,6 +227,11 @@ object AndroidCatalogue {
             "The player’s subtitle list gets what your add-ons have in your language and your second language only. Off: other languages too, yours first (each is fetched as the film starts).",
             true, Visible.All(listOf(Cond("addon_subtitles", "true", false))), true,
         ),
+        Row.Pick(
+            "subs_auto", "Subtitles by themselves",
+            "As on Apple TV: subtitles come on while this box’s sound is muted (a TV or amplifier muted with its own remote is not something the box hears), and after you skip back up to a minute, until the video is past where you were. They go off again by themselves.",
+            "both", listOf(Choice("both", "While muted and after skipping back"), Choice("muted", "While muted"), Choice("skipback", "After skipping back"), Choice("off", "Off")), null, true,
+        ),
         Row.Text(
             "aiometa_config", "AIOMetadata config link",
             "Optional: a link to the file AIOMetadata’s export gives you; collection tabs that use its catalogues are then read straight from TMDb and Trakt.",

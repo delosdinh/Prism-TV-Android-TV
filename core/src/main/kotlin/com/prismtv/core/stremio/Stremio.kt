@@ -38,6 +38,8 @@ data class Stream(
     val filename: String,
     val size: Long,
     val addon: String,
+    /** The torrent the link's file comes from, when the add-on names it beside the link; "" when not. */
+    val infoHash: String = "",
 )
 
 /**
@@ -160,7 +162,7 @@ class Addon(link: String, val manifest: JsonObject) {
                 url = url, headers = headers, name = o["name"].str.ifEmpty { addonName }.trim(),
                 description = o["description"].str.ifEmpty { o["title"].str }.trim(),
                 bingeGroup = hints?.get("bingeGroup").str, filename = hints?.get("filename").str,
-                size = hints?.get("videoSize").long ?: 0, addon = addonName,
+                size = hints?.get("videoSize").long ?: 0, addon = addonName, infoHash = o["infoHash"].str.trim(),
             )
         }
 

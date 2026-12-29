@@ -16,6 +16,9 @@ class EpisodeNamesTest {
     fun episodesAreReadFromFileNames() {
         assertEquals(listOf(2 to 5), named("Crazy.Ex-Girlfriend.S02E05.1080p.WEB-DL.DD5.1.H264-GRP.mkv"))
         assertEquals(listOf(2 to 5), named("Crazy Ex-Girlfriend - 2x05 - A Title (1920x1080 x264).mkv"))
+        assertEquals(listOf(2 to 5), named("Show.2x05.DD5.1x264-GRP.mkv"))
+        assertEquals(listOf(1 to 5), named("T01E05 - Josh e eu somos boas pessoas!.mp4"))
+        for (none in listOf("crazy.ex-girlfriend.105.hdtv-lol.mp4", "Cap.105_106", "Show.DD5.1x264-GRP")) assertEquals(none, emptyList<Pair<Int, Int>>(), named(none))
         assertEquals(listOf(2 to 5), named("crazy_ex-girlfriend_s02_e05_720p.mkv"))
         assertEquals(listOf(2 to 5), named("Show S2 E5 - 720p"))
         assertEquals(listOf(2 to 5), named("Show.S02E05-720p.WEB-GRP"))
@@ -73,13 +76,14 @@ class EpisodeNamesTest {
         val wrong = src("Show.S01E18.2160p.WEB.mkv", gb = 20)
         val silent = src("", url = "https://a.invalid/p/1", desc = "2160p 30 GB", gb = 30)
         val all = Sources.markOtherEpisodes(listOf(wrong, right, silent), 2, 5)
-        assertEquals(listOf(true, false, false), all.map { it.otherEpisode })
-        assertEquals("OTHER EPISODE", all[0].chips.first().label)
+        assertEquals(listOf("S01E18", "", ""), all.map { it.otherEpisode })
+        assertEquals("S01E18", all[0].chips.first().label)
+        assertEquals("Holds S01E18", all[0].status)
         for (sort in listOf("recommended", "size", "quality", "addon")) assertEquals(wrong.stream, Sources.arrange(all, sort = sort).last().stream)
         // no source names the episode asked for (a show numbered another way): none is called wrong
-        assertFalse(Sources.markOtherEpisodes(listOf(wrong, silent), 2, 5).any { it.otherEpisode })
+        assertFalse(Sources.markOtherEpisodes(listOf(wrong, silent), 2, 5).any { it.holdsOther })
         // unless its server sent another episode before
-        assertEquals(listOf(false, true), Sources.markOtherEpisodes(listOf(wrong, silent), 2, 5, setOf(Sources.linkMark(silent)), byName = false).map { it.otherEpisode })
+        assertEquals(listOf("", "S01E01"), Sources.markOtherEpisodes(listOf(wrong, silent), 2, 5, mapOf(Sources.linkMark(silent) to "S01E01"), byName = false).map { it.otherEpisode })
         // a film has none
         assertEquals(listOf(wrong), Sources.markOtherEpisodes(listOf(wrong), null, null))
     }
@@ -90,7 +94,7 @@ class EpisodeNamesTest {
         fun inPack(e: String, addon: String = "One") = src("Show.$e.Name.$e.1080p.BluRay.x265-PACK.mkv", url = "https://a.invalid/tb/KEY/$pack/null/3/Show.$e.mkv", addon = addon)
         val played = inPack("S02E05")
         val kept = Sources.remember(played)
-        assertEquals(pack, kept.pack)
+        assertEquals(pack, kept.hash)
         val best = src("Show.S02E06.2160p.REMUX.DV-BIG.mkv", gb = 40)
         val same = inPack("S02E06")
         val alike = src("Show.S02E06.1080p.BluRay.x265-OTHER.mkv")
@@ -104,8 +108,34 @@ class EpisodeNamesTest {
         assertEquals(best.stream, Sources.carryOn(marked, kept)[0].stream)
         assertEquals(best.stream, Sources.carryOn(listOf(best, same.copy(cached = false)), kept)[0].stream)
         // a season pack named in the binge group alone
-        assertEquals(pack, Sources.packOf(src("a.mkv", url = "https://a.invalid/play/1", binge = pack.uppercase())))
-        assertEquals("", Sources.packOf(src("a.mkv", binge = "one|1080p|web")))
+        assertEquals(pack, Sources.hashOf(src("a.mkv", url = "https://a.invalid/play/1", binge = "one|" + pack.uppercase())))
+        assertEquals("", Sources.hashOf(src("a.mkv", binge = "one|1080p|web")))
+        // beside the link; the server's own name is no torrent
+        assertEquals(pack, Sources.hashOf(src("a.mkv").let { it.copy(stream = it.stream.copy(infoHash = pack)) }))
+        assertEquals("", Sources.hashOf(src("a.mkv", url = "https://$pack.invalid/x.mkv")))
+    }
+
+    @Test
+    fun aPacksOwnNameWhereNoTorrentIsNamed() {
+        fun name(desc: String) = Sources.packName(src("a.mkv", desc = desc))
+        // the Kodi add-on's own cases (test_v099140_episodes.py)
+        assertEquals(
+            "crazyexgirlfriends01s04completeseries1080pwebripx265hiqve",
+            name("Crazy.Ex-Girlfriend.S01-S04.COMPLETE.SERIES.1080p.WEBRip.x265-HiQVE\nCrazy.Ex-Girlfriend.S01.1080p.WEBRip.x265-HiQVE/Crazy.Ex-Girlfriend.S01E05.mkv"),
+        )
+        assertEquals("crazyexgirlfriends011080pamznwebdlteamhd", name("1080p WEB-DL\nCrazy.Ex-Girlfriend.S01.1080p.AMZN.WEB-DL-TeamHD/S01E05.mkv"))
+        assertTrue(name("Чокнутая бывшая / Crazy Ex-Girlfriend / Сезон: 1 / Серии: 1-18 из 18 [WEB-DL]").isNotEmpty())
+        assertEquals("shows01e01e181080pwebdlgrp", name("Show.S01E01-E18.1080p.WEB-DL-GRP\nShow.S01E05.mkv"))
+        for (none in listOf("Crazy.Ex-Girlfriend.S01E05.1080p.WEB-DL-MOLY", "Season 1\nS01E05.mkv", "4K · Dolby Vision · Atmos")) assertEquals(none, "", name(none))
+
+        fun of(seasons: String, e: Int, addon: String = "One") =
+            src("S01E0$e.mkv", url = "https://a.invalid/$seasons/$e", addon = addon, desc = "Crazy Ex-Girlfriend (2015) $seasons [1080p WEB-DL x265 AAC 5.1]-CPT\nSeason 1/S01E0$e.mkv")
+        val kept = Sources.remember(of("S01-S04", 5))
+        val best = src("Crazy.Ex-Girlfriend.S01E06.2160p.REMUX.mkv", gb = 40)
+        val same = of("S01-S04", 6)
+        assertEquals(same.stream, Sources.carryOn(listOf(best, of("S01-S02", 6), same), kept)[0].stream)
+        // another add-on's pack of that name is not the same source: the kind most like it, the first of two alike
+        assertEquals(of("S01-S02", 6).stream, Sources.carryOn(listOf(best, of("S01-S02", 6), of("S01-S04", 6, "Two")), kept)[0].stream)
     }
 
     @Test

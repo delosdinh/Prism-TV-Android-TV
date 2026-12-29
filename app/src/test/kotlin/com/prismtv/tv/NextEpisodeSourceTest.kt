@@ -71,18 +71,29 @@ class NextEpisodeSourceTest {
 
     @Test
     fun theNextSourceIsTriedUntilOneSendsTheEpisode() {
-        // four packs hand over their largest file, the season's first episode; the fifth has the right one
-        val v = Video((1..4).associate { url(it) to "Show.S01E01.1080p.mkv" } + (url(5) to "Show.S02E05.1080p.mkv"))
+        // two packs hand over their largest file, the season's first episode; the third has the right one
+        val v = Video((1..2).associate { url(it) to "Show.S01E01.1080p.mkv" } + (url(3) to "Show.S02E05.1080p.mkv"))
         val m = model(v)
         m.start(episode, list(5), 0, fallBack = true)
-        assertEquals((1..5).map(::url), v.opened)
-        assertEquals(url(5), m.source?.stream?.url)
+        assertEquals((1..3).map(::url), v.opened)
+        assertEquals(url(3), m.source?.stream?.url)
         assertEquals("", m.status)
-        assertEquals("That source sent S1 E1 instead of S2 E5. Trying the next one…", said.first())
-        assertEquals(4, wrong.size)
+        assertEquals("That source holds S01E01, not this episode. Trying the next one…", said.first())
+        assertEquals(2, wrong.size)
         // only the one that played is kept for the next episode
-        assertEquals(listOf(url(5)), kept.map { it.stream.url })
-        assertEquals(listOf(true, true, true, true, false), m.sourceRows.map { it.otherEpisode })
+        assertEquals(listOf(url(3)), kept.map { it.stream.url })
+        assertEquals(listOf("S01E01", "S01E01", "", "", ""), m.sourceRows.map { it.otherEpisode })
+    }
+
+    @Test
+    fun threeWrongOnesBringTheList() {
+        val v = Video((1..5).associate { url(it) to "Show.S01E01.1080p.mkv" })
+        val m = model(v)
+        m.start(episode, list(5), 0, fallBack = true)
+        assertEquals((1..3).map(::url), v.opened)
+        assertNull(m.item)
+        assertEquals(3, back!!.second.count { it.holdsOther })
+        assertEquals("That source holds S01E01, not this episode. Choose another source.", said.last())
     }
 
     @Test
@@ -91,10 +102,10 @@ class NextEpisodeSourceTest {
         val m = model(v)
         m.start(episode, list(3), 0, fallBack = false)
         assertNull(m.item)
-        assertEquals(listOf("That source sent S1 E1 instead of S2 E5. Choose another source."), said)
+        assertEquals(listOf("That source holds S01E01, not this episode. Choose another source."), said)
         val (p, l, s) = back!!
         assertEquals(episode, p)
-        assertTrue(s.otherEpisode && s in l)
+        assertTrue(s.holdsOther && s in l)
         // chosen again all the same: it plays
         m.start(episode, l, 0, fallBack = false)
         assertEquals(episode, m.item)

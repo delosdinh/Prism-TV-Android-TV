@@ -16,12 +16,12 @@ enum class EpisodeFit { SAME, OTHER, UNKNOWN }
 object EpisodeNames {
     private fun rx(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
-    // S02E05, S02.E05, s2 e5, S02E05E06, S02E05-E06, S02E05-06 (not S02E05-720p)
-    private val SE = rx("""(?<![a-z0-9])s(\d{1,4})[ ._-]{0,3}e(?:p[ .]?)?(\d{1,4})((?:(?:[ ._]?-[ ._]?e?|[ ._]?[&+][ ._]?e?|[ ._]?e)\d{1,4}(?![\dpi]))*)(?![0-9])""")
+    // S02E05, T02E05 (Spanish and Portuguese), S02.E05, s2 e5, S02E05E06, S02E05-E06, S02E05-06 (not S02E05-720p)
+    private val SE = rx("""(?<![a-z0-9])[st](\d{1,4})[ ._-]{0,3}e(?:p[ .]?)?(\d{1,4})((?:(?:[ ._]?-[ ._]?e?|[ ._]?[&+][ ._]?e?|[ ._]?e)\d{1,4}(?![\dpi]))*)(?![0-9])""")
     private val MORE = rx("""(-)?[ ._]?(?:[&+e][ ._]?e?)?(\d{1,4})""")
 
-    // 2x05, 02x05-06 (not 1920x1080)
-    private val X = rx("""(?<![\da-z.])(\d{1,2})x(\d{2,3})(?:-(?:\d{1,2}x)?(\d{2,3}))?(?![\da-z])""")
+    // 2x05, 02x05-06 (not 1920x1080, nor DD5.1x264)
+    private val X = rx("""(?<![\da-z])(\d{1,2})x(?!26[456](?!\d))(\d{2,3})(?:-(?:\d{1,2}x)?(\d{2,3}))?(?![\da-z])""")
 
     // Season 2 Episode 5, Season 2, Ep. 5
     private val WORDS = rx("""\bseason[ ._]?(\d{1,2})\b[ ._,:·|-]{0,4}\b(?:episode|ep)\b[ ._]{0,2}(\d{1,3})\b""")
@@ -56,6 +56,21 @@ object EpisodeNames {
         if (out.isEmpty()) for (m in DASH.findAll(text)) out += m.groupValues[1].toInt() to m.groupValues[2].toInt()
         return out
     }
+
+    /** "S01E05", as the lists and messages write an episode's file. */
+    fun label(season: Int, episode: Int): String = String.format(java.util.Locale.ROOT, "S%02dE%02d", season, episode)
+
+    /** [name] names episodes only as runs of them ("S01E01-E18"): a season's pack, not one episode's release. */
+    fun onlyRuns(name: String): Boolean {
+        val marks = SE.findAll(name.replace('_', ' ')).toList()
+        return marks.isNotEmpty() && marks.all { m -> MORE.findAll(m.groupValues[3]).any { it.groupValues[1].isNotEmpty() } }
+    }
+
+    /** The first episode [s]'s row names (its file, its link's end, its description), "S01E01"; "" when none. */
+    fun other(s: Source, season: Int, episode: Int): String =
+        listOf(s.stream.filename, linkName(s.stream.url), s.stream.description + "\n" + s.stream.name).firstNotNullOfOrNull { n ->
+            named(n).takeIf { it.isNotEmpty() && (season to episode) !in it }?.first()?.let { label(it.first, it.second) }
+        }.orEmpty()
 
     /** [name] against the episode asked for: it names it, names only others, or names none. */
     fun fit(name: String, season: Int, episode: Int): EpisodeFit {

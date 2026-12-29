@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.prismtv.core.browse.ServerRef
 import com.prismtv.core.browse.Title
 import com.prismtv.core.looks.TextSize
+import com.prismtv.core.play.AutoSubs
 import com.prismtv.core.play.EndScreens
 import com.prismtv.core.play.Chapters
 import com.prismtv.core.play.Engine
@@ -163,6 +164,8 @@ class PlayerModel(
     private val musicVideoEnded: () -> Boolean = { false },
     /** A music video's Episodes button: the list of the music videos to come. */
     private val musicList: () -> Unit = {},
+    /** The box's sound is muted, or its volume at nothing (subtitles then come on by themselves: [AutoSubs]). */
+    private val soundOff: () -> Boolean = { false },
 ) {
     /** Settings › Playback › True black bars for the video playing: the screen leaves the bars undrawn. */
     var trueBlack by mutableStateOf(false)
@@ -408,6 +411,7 @@ class PlayerModel(
         endNone = false
         afterEnd = false
         sourcePanel = null
+        autoSubs.reset(if (p.trailer) "off" else setting(AutoSubs.ID))
         skip = null
         segments = emptyMap()
         handled.clear()
@@ -687,17 +691,17 @@ class PlayerModel(
         p.tracked && (p.isEpisode || (p.title.kind == com.prismtv.core.browse.Kind.MOVIE && setting("morelike_end") != "false"))
 
     /**
-     * The episode [s]'s server sent when it isn't [p]'s ("S1 E18"), by the name it gives the file; null when it is the
+     * The episode [s]'s server sent when it isn't [p]'s ("S01E18"), by the name it gives the file; null when it is the
      * right one or doesn't say. Not for a row that named another episode itself (chosen all the same), nor for one
      * chosen again after this.
      */
     private fun sentInstead(e: Engine, p: PlayItem, s: Source): String? {
         val season = p.season ?: return null
         val episode = p.episode ?: return null
-        if (!p.tracked || s.otherEpisode || !EpisodeNames.judged(p.title) || EpisodeNames.fit(s, season, episode) == EpisodeFit.OTHER) return null
+        if (!p.tracked || s.holdsOther || !EpisodeNames.judged(p.title) || EpisodeNames.fit(s, season, episode) == EpisodeFit.OTHER) return null
         val named = EpisodeNames.named(e.fileName(s.stream.url))
         if (named.isEmpty() || (season to episode) in named) return null
-        return named.first().let { (a, b) -> "S$a E$b" }
+        return named.first().let { (a, b) -> EpisodeNames.label(a, b) }
     }
 
     /**
@@ -705,15 +709,15 @@ class PlayerModel(
      * sources are tried in turn, else the list comes back with this one tagged and last. Chosen again, it plays.
      */
     private fun notThisEpisode(p: PlayItem, s: Source, sent: String) {
-        val marked = s.copy(otherEpisode = true)
+        val marked = s.copy(otherEpisode = sent)
         list = list.map { if (it.stream == s.stream) marked else it }
         source = marked
         otherEpisode(p, marked)
-        val why = "That source sent $sent instead of S${p.season} E${p.episode}."
+        val why = "That source holds $sent, not this episode."
+        passed++
         if (tryNext && passed < MOST_PASSED) {
-            val next = (index + 1 until list.size).firstOrNull { !list[it].otherEpisode }
+            val next = (index + 1 until list.size).firstOrNull { !list[it].holdsOther }
             if (next != null) {
-                passed++
                 index = next
                 say("$why Trying the next one…")
                 openCurrent(positionMs)
@@ -778,10 +782,20 @@ class PlayerModel(
             return
         }
         read(e)
+        subtitlesByThemselves(e)
         keep(force = false)
         // (the add-on's 0.99.128) the end screen's moment first: a film's Skip Credits button then knows to give way to it
         endTick()
         segmentTick(e)
+    }
+
+    /** Subtitles on while the sound is muted, and for the stretch just skipped back over. */
+    private val autoSubs = AutoSubs()
+
+    private fun subtitlesByThemselves(e: Engine) {
+        if (!started || item == null) return
+        val mine = listOf(setting("lang_main").ifEmpty { "en" }, setting("lang_second")).filter { it.isNotEmpty() && it != "none" }
+        autoSubs.tick(e, positionMs, soundOff, mine)
     }
 
     /** Once a video plays: its intro and credits times (unless Skip intros is off), and an episode's next one. */
@@ -1231,7 +1245,16 @@ class PlayerModel(
         }
     }
 
-    private fun seekBy(e: Engine?, by: Long) = seekTo(e, (e?.positionMs ?: positionMs) + by)
+    private fun seekBy(e: Engine?, by: Long) = moveTo(e, (e?.positionMs ?: positionMs) + by)
+
+    /** The viewer goes to [ms] themselves: skipped back a little, subtitles come on for what they hear again. */
+    private fun moveTo(e: Engine?, ms: Long) {
+        val from = e?.positionMs ?: positionMs
+        seekTo(e, ms)
+        if (e == null || durationMs <= 0) return
+        autoSubs.moved(from, positionMs)
+        subtitlesByThemselves(e)
+    }
 
     private fun seekTo(e: Engine?, ms: Long) {
         if (e == null || durationMs <= 0) return
@@ -1424,7 +1447,10 @@ class PlayerModel(
             val e = engine()
             when {
                 full == null -> say("That subtitle couldn’t be downloaded: try another.")
-                e?.addSubtitleNow(full) == true -> say("Subtitles: ${o.label}")
+                e?.addSubtitleNow(full) == true -> {
+                    autoSubs.chosen()
+                    say("Subtitles: ${o.label}")
+                }
                 else -> say("Subtitles can’t be added to this video.")
             }
         }
@@ -1452,7 +1478,10 @@ class PlayerModel(
                 when {
                     t.id == MORE -> lookForSubtitles()
                     t.id.startsWith(OFFER) -> offers.getOrNull(t.id.removePrefix(OFFER).toIntOrNull() ?: -1)?.let(::addOffer)
-                    m.subtitles -> e?.chooseSubtitles(t.id.takeIf { it != OFF })
+                    m.subtitles -> {
+                        autoSubs.chosen()
+                        e?.chooseSubtitles(t.id.takeIf { it != OFF })
+                    }
                     else -> e?.chooseAudio(t.id)
                 }
             }
@@ -1533,7 +1562,7 @@ class PlayerModel(
     /** The phone's Now Playing bar (Prism TV on the phone): a place on the bar, in seconds. */
     fun seekFromPhone(seconds: Double) {
         if (!running || isLive) return
-        seekTo(engine(), (seconds * 1000).toLong())
+        moveTo(engine(), (seconds * 1000).toLong())
         show()
     }
 
@@ -1681,8 +1710,8 @@ class PlayerModel(
         /** "Hide controls after 0": they stay (a day). */
         const val STAY_MS = 86_400_000L
 
-        /** Sources passed over at most, one after another, for sending another episode. */
-        const val MOST_PASSED = 6
+        /** Sources that sent another episode before the list is shown instead of trying one more (Kodi's three). */
+        const val MOST_PASSED = 3
 
         /** The Subtitles list's "Off". */
         const val OFF = "off"

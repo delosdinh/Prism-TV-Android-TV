@@ -784,6 +784,15 @@ class MainActivity : ComponentActivity() {
             }.isSuccess
         }
 
+        private val audio by lazy { getSystemService(android.media.AudioManager::class.java) }
+
+        // a box whose volume is fixed (sent whole over HDMI) has only its mute to go by
+        override fun soundOff(): Boolean = runCatching {
+            val am = audio ?: return false
+            am.isStreamMute(android.media.AudioManager.STREAM_MUSIC) ||
+                (!am.isVolumeFixed && am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) == 0)
+        }.getOrDefault(false)
+
         override fun homeAddress(): java.net.InetAddress? {
             val cm = getSystemService(ConnectivityManager::class.java) ?: return null
             @Suppress("DEPRECATION")

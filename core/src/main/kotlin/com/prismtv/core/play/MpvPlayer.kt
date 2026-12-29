@@ -220,17 +220,34 @@ class MpvPlayer(
     val handle: Long get() = h
 
     override val audioTracks: List<Engine.Track>
-        get() = tracks.filter { it.type == "audio" }.map { Engine.Track(it.id, trackName(it), it.selected) }
+        get() = tracks.filter { it.type == "audio" }.map { Engine.Track(it.id, trackName(it), it.selected, it.lang) }
 
     override val subtitleTracks: List<Engine.Track>
-        get() = tracks.filter { it.type == "sub" }.map { Engine.Track(it.id, trackName(it), it.selected) }
+        get() = tracks.filter { it.type == "sub" }.map { Engine.Track(it.id, trackName(it), it.selected, it.lang, it.forced, it.hearingImpaired) }
 
     override fun chooseAudio(id: String) {
         if (h != 0L) link.setProperty(h, "aid", id)
     }
 
     override fun chooseSubtitles(id: String?) {
+        lentSid = null
         if (h != 0L) link.setProperty(h, "sid", id ?: "no")
+    }
+
+    /** The subtitles before [lendSubtitles] ("no": none); null: nothing lent. */
+    private var lentSid: String? = null
+
+    override fun lendSubtitles(id: String): Boolean {
+        if (h == 0L) return false
+        if (lentSid == null) lentSid = tracks.firstOrNull { it.type == "sub" && it.selected }?.id ?: "no"
+        link.setProperty(h, "sid", id)
+        return true
+    }
+
+    override fun takeBackSubtitles() {
+        val was = lentSid ?: return
+        lentSid = null
+        if (h != 0L) link.setProperty(h, "sid", was)
     }
 
     override val chapters: List<Long> get() = chapterList.map { it.first }
