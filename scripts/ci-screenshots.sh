@@ -798,7 +798,19 @@ sleep 0.8
 again --es prism.keys down,down,down,ok
 sleep 0.8
 shot "music-lyrics-languages"
-fresh --es prism.set.appearance dark --es prism.set.lyrics_translate off --es prism.action music --es prism.page queue
+# the same words translated for real by the box's own translator (native/translate): its library, the model fetched
+# from the lyrics-models release, and what the log says of it
+fresh --es prism.set.appearance dark --es prism.translate real --es prism.set.lyrics_translate vi --es prism.action music --es prism.page lyrics
+sleep 4
+shot "music-lyrics-fetching"
+for _ in $(seq 1 20); do
+  timeout 20 adb logcat -d -s PrismTV:V 2>/dev/null | grep "Lyrics translation" > "$OUT/lyrics-translation.txt" || true
+  grep -qE "lines,|failed|not fetched|no room|no library" "$OUT/lyrics-translation.txt" && break
+  sleep 3
+done
+sleep 2
+shot "music-lyrics-real"
+fresh --es prism.set.appearance dark --es prism.translate off --es prism.set.lyrics_translate off --es prism.action music --es prism.page queue
 sleep 6
 # Up Next's own menu on a song (hold OK; Trung, 21 Dec 2026), then Move Down: the song and the focus go down one;
 # autoplay has filled the list (the made-up artist's songs) past the 8 songs the queue started with

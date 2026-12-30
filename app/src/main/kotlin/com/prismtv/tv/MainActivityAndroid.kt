@@ -384,6 +384,8 @@ class MainActivity : ComponentActivity() {
             }
             // prism.musicurl: the made-up songs play this sound file through the box's own player (CI)
             extras.getString("prism.musicurl")?.let { com.prismtv.core.music.SampleMusic.realUrl = it.ifEmpty { null } }
+            // prism.translate: the made-up songs' words translated for real, by the box's own translator (CI)
+            if (extras.containsKey("prism.translate")) com.prismtv.core.music.SampleMusic.realTranslation = extras.getString("prism.translate") == "real"
             // prism.sample: Home's made-up titles (CI has no TMDb key)
             if (extras.containsKey("prism.sample")) graph.sampleTitles = extras.getString("prism.sample") != "off"
             graph.settingsChanged()
@@ -728,6 +730,9 @@ class MainActivity : ComponentActivity() {
         override val appId: String get() = packageName
 
         override val musicEngine: com.prismtv.core.music.MusicEngine get() = this@MainActivity.musicEngine
+        override val lyricsEngine: com.prismtv.core.music.LyricsEngine? get() = com.prismtv.player.BoxLyrics.orNull()
+        override val lyricsModels: java.io.File get() = java.io.File(noBackupFilesDir, "lyrics-models")
+        override val lyricsModelsAddress: String get() = BuildConfig.MODELS_URL
 
         /**
          * The box's profiles. A switch opens this page again on the new profile's settings (Android's own way to start

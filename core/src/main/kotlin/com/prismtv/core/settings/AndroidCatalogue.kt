@@ -793,7 +793,7 @@ object AndroidCatalogue {
     /** Translate lyrics (the Kodi add-on's lyrics_translate, 0.99.141; [LyricsTranslation]); also in Now Playing's more menu. */
     val LYRICS_TRANSLATE_ROW = Row.Pick(
         LyricsTranslation.ID, "Translate lyrics",
-        "As Apple Music does: a translation under each line of the lyrics on Now Playing, in the language chosen. A song already in that language shows none. The words are sent to Google’s translator (nothing else) and the answer is kept for a month. Also in Now Playing’s More menu.",
+        "As Apple Music does: a translation under each line of the lyrics on Now Playing, in the language chosen. A song already in that language shows none. The words are translated on the box itself and sent to no one. Each language is fetched once, the first time it’s needed (about 25 MB). Also in Now Playing’s More menu.",
         LyricsTranslation.OFF, LyricsTranslation.CHOICES,
         Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
     )

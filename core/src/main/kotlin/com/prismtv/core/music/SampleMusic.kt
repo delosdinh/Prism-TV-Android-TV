@@ -75,6 +75,9 @@ object SampleMusic : MusicSource {
     /** Debug builds (CI): a real sound file the made-up songs play instead of silence, through the box's own player. */
     @Volatile var realUrl: String? = null
 
+    /** Debug builds (CI): the made-up lyrics translated by the box's own translator instead of [said]. */
+    @Volatile var realTranslation = false
+
     /** Made-up timed lyrics: a line every four seconds. */
     fun lyrics(t: MusicItem): LyricsFound = LyricsFound(
         listOf(

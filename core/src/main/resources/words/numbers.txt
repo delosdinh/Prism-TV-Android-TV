@@ -36,6 +36,7 @@ Resume S{0} E{1}#1
 Row {0} of the {1} menu#0
 Tab {0} after Watch Now#0
 {0} and up#0
+Getting the translation ({0} MB, once)…#0
 {0}% chance#0
 {0} song, {1} minutes#0
 {0} song, {1} minutes#1

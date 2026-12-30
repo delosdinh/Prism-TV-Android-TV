@@ -186,6 +186,13 @@ interface Platform : ControlCentreModel.Asks {
     /** The box's music player (plays on with the screen elsewhere; none in tests). */
     val musicEngine: com.prismtv.core.music.MusicEngine? get() = null
 
+    /** What translates lyrics on the box (none in tests, or in a build without its library). */
+    val lyricsEngine: com.prismtv.core.music.LyricsEngine? get() = null
+
+    /** Where its models are kept (in no backup), and where they come from (Prism TV's own releases). */
+    val lyricsModels: java.io.File? get() = null
+    val lyricsModelsAddress: String get() = ""
+
     /** Where the side keyboard keeps what it learns (its own file on the box, in no backup; in memory in tests). */
     val keyboardStore: com.prismtv.core.keyboard.WordPredictor.Store get() = com.prismtv.core.keyboard.WordPredictor.MemoryStore()
 
@@ -2007,7 +2014,18 @@ class AppGraph(
     val music = com.prismtv.tv.music.MusicPages(
         hubOf = { if (sampleMusic) sampleHub else musicHub },
         lyrics = web?.let { com.prismtv.core.music.Lyrics(it.http, it.cache, platform.versionName) },
-        translation = web?.let { com.prismtv.core.music.LyricsTranslation(com.prismtv.core.music.GoogleWebTranslator(it.http), it.cache) },
+        translation = web?.let { w ->
+            platform.lyricsModels?.let { folder ->
+                com.prismtv.core.music.LyricsTranslation(
+                    com.prismtv.core.music.BoxTranslator(
+                        w.http, { platform.lyricsEngine }, folder, platform.lyricsModelsAddress,
+                        fetching = { mb -> background { show("Getting the translation ($mb MB, once)…") } },
+                        log = { platform.logLine(it) },
+                    ),
+                    w.cache,
+                )
+            }
+        },
         engine = { if (sampleMusic && com.prismtv.core.music.SampleMusic.realUrl == null) silentEngine else platform.musicEngine },
         setting = { store[it] },
         setSetting = { id, v -> store[id] = v },
