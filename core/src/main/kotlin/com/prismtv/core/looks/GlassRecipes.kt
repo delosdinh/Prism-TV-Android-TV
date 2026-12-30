@@ -341,6 +341,64 @@ object MenuGlass {
         return out
     }
 
+    /**
+     * (Kodi 0.99.148, menus.lift; his pick on the Kodi project's card of 31 Dec 2026, "0.99.148 as built", over iOS 27's
+     * exact recipe; his words before it: "Even still the preview pics are better than actual") The Menu colour page's
+     * previews lie over a bright sunset, his films are dark: under white words the real menu came out far darker than
+     * its preview (Dark #241D17 against #4D3831). So a dark picture under the glass is first brightened towards
+     * [LIFT_MID], at most [LIFT_GAIN] times, each colour at most 255, its colours kept; one still darker than that (a
+     * very dark film) is filled the rest of the way with neutral grey [LIFT_GREY], as iOS's dark menu over black is a
+     * grey, never black (his iPhone's menus). A bright picture is left as it is. Then the dim and the tint as before.
+     */
+    const val LIFT_MID = 150f
+    const val LIFT_GAIN = 3f
+    const val LIFT_GREY = 200f
+
+    /** How a picture is lifted under white words: [gain] times (each colour at most 255), then [grey] of the way to [LIFT_GREY]. */
+    class Lift(val gain: Float, val grey: Float) {
+        /** A mean brightness after the lift (colours clipped at 255 left aside). */
+        fun of(mean: Float): Float = minOf(255f, mean.coerceAtLeast(0f) * gain) * (1f - grey) + LIFT_GREY * grey
+    }
+
+    /** The lift for a picture whose mean brightness under the glass is [mean] (0..255, Rec. 601 luma). */
+    fun lift(mean: Float): Lift {
+        val m0 = mean.coerceIn(0f, 255f)
+        if (m0 >= LIFT_MID) return Lift(1f, 0f)
+        val gain = minOf(LIFT_GAIN, LIFT_MID / maxOf(m0, 1f))
+        val m1 = minOf(255f, m0 * gain)
+        if (m1 >= LIFT_MID - 1f) return Lift(gain, 0f)
+        return Lift(gain, (LIFT_MID - m1) / (LIFT_GREY - m1))
+    }
+
+    /** The lift's first step as a colour matrix (row-major 4 x 5): each colour [gain] times; clipped as its layer is drawn. */
+    fun gainMatrix(gain: Float): FloatArray = FloatArray(20).also {
+        for (i in 0..2) it[i * 6] = gain
+        it[18] = 1f
+    }
+
+    /**
+     * White words' glass over the picture brightened by [gainMatrix], as one colour matrix: [grey] of the way to
+     * [LIFT_GREY], dimmed as the screen round the menu is ([DIM]), the cell's tint at [alpha] over it, then everything
+     * kept at [keep] (readable_under_white). With no lift (grey 0) it is the veil and the tint exactly as before.
+     */
+    fun whiteMatrix(tintRgb: Int, alpha: Float, grey: Float, keep: Float): FloatArray {
+        val k = (1f - grey) * (1f - DIM) * (1f - alpha) * keep
+        val t = floatArrayOf((tintRgb shr 16 and 0xFF).toFloat(), (tintRgb shr 8 and 0xFF).toFloat(), (tintRgb and 0xFF).toFloat())
+        val out = FloatArray(20)
+        for (i in 0..2) {
+            out[i * 6] = k
+            out[i * 5 + 4] = (LIFT_GREY * grey * (1f - DIM) * (1f - alpha) + alpha * t[i]) * keep
+        }
+        out[18] = 1f
+        return out
+    }
+
+    /**
+     * (Kodi 0.99.148) The removing row's red on glass with white words: iOS's red with Increase Contrast (#FF6961), as
+     * the brighter glass above left the system red (#FF453A) at 2.3 : 1 on Clear Glass (menus.RED).
+     */
+    const val RED_ON_GLASS = 0xFFFF6961L
+
     /** (Kodi 0.99.146, menus.py) Light's glass: the picture's colour lift, the brightness it is raised to, the gain at most, the least mean. */
     const val LIGHT_SATURATE = 1.3f
     const val LIGHT_MID = 128f

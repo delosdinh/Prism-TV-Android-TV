@@ -95,7 +95,7 @@ import com.prismtv.tv.menu.PopMenuModel
 /**
  * Prism TV's own menu (the skin's DialogContextMenu.xml, 1080p px / 2): a glass panel 276 dp wide of the bar's glass,
  * 6 dp of padding, rows 31 dp high with a symbol then the words, the focused row a pill of the menu's focus colour
- * a little larger, a removing row in red (FF453A), one marking something watched in green (30D158); on Light's pale glass darker ones (Kodi 0.99.146). The screen behind dims by 38 %. Under, over or beside the card that
+ * a little larger, a removing row in red (FF6961 on glass with white words, Kodi 0.99.148; it was FF453A), one marking something watched in green (30D158); on Light's pale glass darker ones (Kodi 0.99.146). The screen behind dims by 38 %. Under, over or beside the card that
  * opened it ([MenuPlace]), else in the middle. It fades in and out in place (160 ms).
  */
 @Composable
@@ -145,7 +145,7 @@ private fun MenuPanel(face: MenuFace) {
                 Modifier
                     .width(wide.dp)
                     .then(menu.place)
-                    .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true, tint = menu.tint, veil = menu.veil, pictureFilter = menu.picture)
+                    .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true, tint = menu.tint, veil = menu.veil, pictureFilter = menu.picture, pictureFirst = menu.lift)
                     .padding(MenuPlace.PAD.dp),
             ) {
                 if (head > 0f) {

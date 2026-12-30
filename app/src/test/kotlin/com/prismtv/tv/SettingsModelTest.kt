@@ -107,13 +107,20 @@ class SettingsModelTest {
     }
 
     @Test
-    fun menuColourOpensOnTheStepOfTheMaterialColour() {
+    fun menuColourFollowingTheMaterialColourOpensOnItsOwnFirstStep() {
+        // (Kodi 0.99.148, his "just clarify that in the settings") it used to open on the Material colour's step, so a
+        // menu that followed the bar looked like one of its own
         store[MaterialColour.ID] = "dark"
         model.openSteps(StepsKind.MENUCOLOUR)
-        assertEquals(MenuColour.STEPS.indexOf(MenuColour.DARK), model.stepAt)
-        assertEquals("bar", store[MenuColour.ID])                 // nothing stored until the knob moves
+        assertEquals(0, model.stepAt)
+        assertEquals(MenuColour.MATERIAL, MenuColour.STEPS[0])
         model.onKey(Nav.RIGHT)
-        assertEquals("clear", store[MenuColour.ID])
+        assertEquals("look", store[MenuColour.ID])
+        model.onKey(Nav.LEFT)
+        assertEquals("bar", store[MenuColour.ID])
+        store[MenuColour.ID] = "dark"
+        model.openSteps(StepsKind.MENUCOLOUR)
+        assertEquals(MenuColour.STEPS.indexOf(MenuColour.DARK), model.stepAt)
     }
 
     @Test

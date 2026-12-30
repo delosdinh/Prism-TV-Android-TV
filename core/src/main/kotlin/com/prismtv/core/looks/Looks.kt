@@ -54,7 +54,10 @@ enum class MaterialColour(val stored: String, val title: String, val note: Strin
     LIGHT("light", "Light", "Pale glass with dark words."),
     BALANCED("bal", "Balanced", "Indigo glass with white words."),
     DARK("dark", "Dark", "Dark glass with white words."),
-    CLEAR("clear", "Clear Glass", "No colour of its own: only the picture behind it.");
+    CLEAR("clear", "Clear Glass", "The least colour: mostly the picture behind it.");
+
+    /** (Kodi 0.99.148) The colour this gives now: its own, or for [SYSTEM] the System colour's ([appearance]). */
+    fun now(appearance: Appearance): String = if (this == SYSTEM) appearance.colourName() else title
 
     companion object {
         const val ID = "nav_classic_bar"
@@ -65,8 +68,11 @@ enum class MaterialColour(val stored: String, val title: String, val note: Strin
 
 /**
  * Settings › Appearance › Menu colour (stored in `menu_colour`, 0.99.111): the long-press menu's own colour. Stored
- * "bar" (the default, never a step of its own) = the menu takes the Material colour; the page then opens on the step
- * that colour is, and the menu has a colour of its own once the knob is moved. Material design stays the menu's glass.
+ * "bar" (the default) = the menu takes the Material colour. Material design stays the menu's glass. (Kodi 0.99.148, his
+ * questions of 30 Dec 2026: "If I change the system colours in settings, that also seems to change the values of the
+ * menu colour"; "Ahh okay yeah just clarify that in the settings") "bar" was never a step: the page opened on the step
+ * the Material colour was, so a menu that followed it looked like one of its own. Now it is the first step, and the
+ * first two steps name the colour they give now ("Same as Material Colour (Clear Glass)").
  */
 enum class MenuColour(val stored: String, val title: String, val note: String) {
     MATERIAL("bar", "Same as Material Colour", "The menu takes the Material colour."),
@@ -80,19 +86,17 @@ enum class MenuColour(val stored: String, val title: String, val note: String) {
         const val ID = "menu_colour"
         val DEFAULT = MATERIAL
 
-        /** The slider's steps (MATERIAL is never one). */
-        val STEPS = listOf(SYSTEM, LIGHT, BALANCED, DARK, CLEAR)
+        /** The slider's steps: every one, Same as Material Colour first (Kodi 0.99.148). */
+        val STEPS = entries.toList()
         fun of(stored: String?): MenuColour = entries.firstOrNull { it.stored == stored } ?: DEFAULT
-
-        /** The step the slider opens on: its own, or while it follows the Material colour, that colour's. */
-        fun stepFor(menu: MenuColour, material: MaterialColour): MenuColour = if (menu != MATERIAL) menu else when (material) {
-            MaterialColour.SYSTEM -> SYSTEM
-            MaterialColour.LIGHT -> LIGHT
-            MaterialColour.BALANCED -> BALANCED
-            MaterialColour.DARK -> DARK
-            MaterialColour.CLEAR -> CLEAR
-        }
     }
+}
+
+/** The name of an appearance's colour, as the colour pages name it (Light, Balanced, Dark). */
+fun Appearance.colourName(): String = when (this) {
+    Appearance.LIGHT -> "Light"
+    Appearance.BALANCED -> "Balanced"
+    Appearance.DARK -> "Dark"
 }
 
 /**

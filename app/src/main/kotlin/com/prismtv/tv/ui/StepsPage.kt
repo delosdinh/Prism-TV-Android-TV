@@ -18,10 +18,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.prismtv.core.looks.MaterialColour
+import com.prismtv.core.looks.MenuColour
 import com.prismtv.core.looks.TextSize
+import com.prismtv.core.looks.colourName
 import com.prismtv.design.components.NamedSlider
 import com.prismtv.design.components.PText
+import com.prismtv.design.components.ownWords
 import com.prismtv.design.glass.Backdrop
+import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.settings.StepsKind
 
@@ -57,7 +62,25 @@ fun StepsPage(kind: StepsKind, step: Int, home: Backdrop?) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        NamedSlider(at, items.map { it.title })
+        val now = colourNow(kind)
+        if (now == null) NamedSlider(at, items.map { it.title })
+        else NamedSlider(at, items.map { item -> now[item.stored]?.let { "${ownWords(item.title)}\n(${ownWords(it)})" } ?: ownWords(item.title) }, lines = 3, raw = true)
+    }
+}
+
+/**
+ * (Kodi 0.99.148, his "just clarify that in the settings") Material colour's and Menu colour's first steps say the colour
+ * they give now, on a line of their own: "Same as Material Colour (Clear Glass)", "Same as System Colour (Dark)". By
+ * stored step; null on the other pages.
+ */
+@Composable
+private fun colourNow(kind: StepsKind): Map<String, String>? {
+    val look = LocalLook.current
+    val system = look.appearance.colourName()
+    return when (kind) {
+        StepsKind.MATCOLOUR -> mapOf(MaterialColour.SYSTEM.stored to system)
+        StepsKind.MENUCOLOUR -> mapOf(MenuColour.MATERIAL.stored to look.materialColour.now(look.appearance), MenuColour.SYSTEM.stored to system)
+        else -> null
     }
 }
 
