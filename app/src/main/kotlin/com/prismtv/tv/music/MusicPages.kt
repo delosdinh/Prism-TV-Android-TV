@@ -227,7 +227,7 @@ class MusicPages(
             }
         }
         pop.show(
-            rows, heading = "Translate Lyrics", note = "A translation under each line. A song already in that language shows none.",
+            rows, heading = "Translate Lyrics", note = "Choose the language you want to read. The song’s own language is found by itself.",
             at = LyricsTranslation.CHOICES.indexOfFirst { it.value == now }.coerceAtLeast(0),
         )
     }
