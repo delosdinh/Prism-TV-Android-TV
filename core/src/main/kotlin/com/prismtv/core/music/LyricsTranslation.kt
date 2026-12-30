@@ -1,68 +1,29 @@
 package com.prismtv.core.music
 
 import com.prismtv.core.net.Cache
-import com.prismtv.core.net.Http
 import com.prismtv.core.net.Kept
 import com.prismtv.core.net.arr
 import com.prismtv.core.net.parseJson
 import com.prismtv.core.net.str
-import com.prismtv.core.net.withQuery
 import com.prismtv.core.settings.Choice
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * Who translates the lyrics. One small face, so another service can take its place (Google Cloud Translation, Microsoft's
- * or DeepL's with a key of the user's own) with nothing else changed. ML Kit's translation on the box itself can't be
- * one: Google's terms for it leave TVs out.
+ * Who translates the lyrics ([BoxTranslator]). One small face, so another can take its place (Google Cloud Translation,
+ * Microsoft's or DeepL's with a key of the user's own) with nothing else changed. ML Kit's translation can't be one
+ * (Google's terms for it leave TVs out), and the free one behind Google's own web page refuses everyone since September
+ * 2026 (HTTP 429).
  */
 interface Translator {
+    /** The letters asked for at once (a longer line alone): a service has its limit, the box none. */
+    val most: Int get() = Int.MAX_VALUE
+
     /** [lines] in the language [to] ("vi", "zh-CN"), as many as were asked; null when nothing answered. Blocking. */
     fun translate(lines: List<String>, to: String): Said?
 
     /** [from]: the language the words were found to be in ("" when not said). */
     data class Said(val lines: List<String>, val from: String)
-}
-
-/**
- * Google's translator as its own web page asks it (the Kodi add-on's service, 0.99.141): no key and no sign-in, and only
- * the words and the language are sent. It is not an official service: it may change or stop without a word, and it
- * refuses (HTTP 429) who asks a lot. No answer simply means no translation.
- */
-class GoogleWebTranslator(private val http: Http) : Translator {
-    override fun translate(lines: List<String>, to: String): Translator.Said? {
-        val a = http.get(withQuery(ADDRESS, mapOf("client" to "gtx", "sl" to "auto", "tl" to to, "dt" to "t", "q" to lines.joinToString("\n"))), emptyMap(), WAIT_MS)
-        return if (a.ok) read(a.body) else null
-    }
-
-    companion object {
-        const val ADDRESS = "https://translate.googleapis.com/translate_a/single"
-        const val WAIT_MS = 8_000
-
-        /**
-         * Its answer, one line for each asked: [[[translation, original], ...], null, "en", ...]. A line can come back in
-         * pieces (one for each sentence); a piece whose original ends with a line break ends the line.
-         */
-        fun read(body: String): Translator.Said? {
-            val answer = runCatching { parseJson(body) as? JsonArray }.getOrNull() ?: return null
-            val out = ArrayList<String>()
-            val now = StringBuilder()
-            var open = false
-            for (piece in answer.getOrNull(0).arr) {
-                val p = piece as? JsonArray ?: continue
-                if (p.size < 2 || (p[0] as? JsonPrimitive)?.isString != true) continue
-                now.append(p[0].str)
-                open = true
-                if (p[1].str.endsWith("\n")) {
-                    out += now.toString().trim()
-                    now.clear()
-                    open = false
-                }
-            }
-            if (open) out += now.toString().trim()
-            return if (out.isEmpty()) null else Translator.Said(out, (answer.getOrNull(2) as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty())
-        }
-    }
 }
 
 /**
@@ -97,12 +58,12 @@ class LyricsTranslation(private val by: Translator, private val cache: Cache, pr
         return found
     }
 
-    /** The lines in groups of at most [GROUP] letters (a longer line alone): a GET's address has a limit. */
+    /** The lines in groups of at most the translator's [Translator.most] letters (a longer line alone). */
     private fun groups(lines: List<Pair<Int, String>>): List<List<Pair<Int, String>>> {
         val out = ArrayList<MutableList<Pair<Int, String>>>()
         var size = 0
         for (l in lines) {
-            if (out.isEmpty() || size + l.second.length + 1 > GROUP) {
+            if (out.isEmpty() || size + l.second.length + 1L > by.most) {
                 out += ArrayList<Pair<Int, String>>()
                 size = 0
             }
@@ -118,7 +79,6 @@ class LyricsTranslation(private val by: Translator, private val cache: Cache, pr
         /** Settings › Music › Translate lyrics: [OFF] or a language of [CHOICES]. */
         const val ID = "lyrics_translate"
         const val OFF = "off"
-        const val GROUP = 1500
 
         val CHOICES = listOf(
             Choice(OFF, "Off"), Choice("en", "English"), Choice("vi", "Vietnamese"), Choice("de", "German"), Choice("es", "Spanish"), Choice("fr", "French"),

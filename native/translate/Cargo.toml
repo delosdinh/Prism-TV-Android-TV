@@ -1,0 +1,39 @@
+[package]
+name = "prismtranslate"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Prism TV: lyrics translated on the box itself, with Mozilla's Firefox translation models and the fxtranslate engine"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# the same translator as a program of its own, for Prism TV's Kodi add-on (scripts/build-translate-program.sh)
+[[bin]]
+name = "prism-translate"
+path = "src/main.rs"
+
+[dependencies]
+# which language the words are in (MIT)
+whatlang = { version = "=0.16.4", default-features = false }
+jni = { version = "0.21", default-features = false }
+
+# Greg Tatum's engine for Firefox's translation models (MPL-2.0), with neon.patch: scripts/fetch-fxtranslate.sh puts it
+# here. Its fast arithmetic is C++ (NEON); on an x86 box (the emulator) it would need AVX2, which not every one has, so
+# there the plain arithmetic does.
+[target.'cfg(any(target_arch = "aarch64", target_arch = "arm"))'.dependencies]
+fxtranslate = { path = "fxtranslate", default-features = false, features = ["fast", "threads"] }
+
+[target.'cfg(not(any(target_arch = "aarch64", target_arch = "arm")))'.dependencies]
+fxtranslate = { path = "fxtranslate", default-features = false, features = ["mmap", "lean-embed", "threads"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+# the tests translate for real: far too slow unoptimised
+[profile.dev]
+opt-level = 3
