@@ -394,10 +394,13 @@ object MenuGlass {
     }
 
     /**
-     * (Kodi 0.99.148) The removing row's red on glass with white words: iOS's red with Increase Contrast (#FF6961), as
-     * the brighter glass above left the system red (#FF453A) at 2.3 : 1 on Clear Glass (menus.RED).
+     * The removing row's red and the marking-watched row's green on glass with white words (Clear Glass, Dark,
+     * Balanced). (Kodi 0.99.150, his pick C on its card: "Pinker red I think and maybe a lighter green too like more
+     * towards pastel but still clear?") Pastel pink and mint (menus.RED, GREEN): on his box's Clear Glass 3.4 and 4.3 : 1
+     * where the system red and green read about 2 : 1 once 0.99.148 brightened the glass. Light keeps its darker ones.
      */
-    const val RED_ON_GLASS = 0xFFFF6961L
+    const val RED_ON_GLASS = 0xFFFFB8BEL
+    const val GREEN_ON_GLASS = 0xFFA8F3C4L
 
     /** (Kodi 0.99.146, menus.py) Light's glass: the picture's colour lift, the brightness it is raised to, the gain at most, the least mean. */
     const val LIGHT_SATURATE = 1.3f

@@ -58,7 +58,7 @@ class MenuGlassLook(
     val lift: ColorFilter? = null,
     /** Light's glass over a picture (the picture lifted and washed white under dark words). */
     val light: Boolean = false,
-    /** The green and red rows' colours on this glass (darker ones on Light's pale glass, a lighter red on the others). */
+    /** The green and red rows' colours on this glass (darker ones on Light's pale glass, pastel ones on the others). */
     val green: Color = Color(0xFF30D158),
     val red: Color = Color(0xFFFF453A),
 )
@@ -121,7 +121,7 @@ fun rememberMenuGlass(follow: Boolean = false): MenuGlassLook {
     return MenuGlassLook(
         cell, tinted, veil, tint(cell.ink, 1f), words.text, words.textSecondary,
         Color(cell.focus), Color(cell.focusInk), place, picture, lift, light,
-        green = if (cell.darkInk) Color(MenuGlass.GREEN_ON_LIGHT) else Color(0xFF30D158),
+        green = if (cell.darkInk) Color(MenuGlass.GREEN_ON_LIGHT) else Color(MenuGlass.GREEN_ON_GLASS),
         red = if (cell.darkInk) Color(MenuGlass.RED_ON_LIGHT) else Color(MenuGlass.RED_ON_GLASS),
     )
 }

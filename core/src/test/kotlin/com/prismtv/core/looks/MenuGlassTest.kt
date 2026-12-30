@@ -111,6 +111,8 @@ class MenuGlassTest {
         val plain = MenuGlass.whiteMatrix(cell.glass.rgb, cell.glass.alpha, 0f, 1f).on(200f, 100f, 50f)
         assertEquals(200f * (1f - MenuGlass.DIM) * (1f - cell.glass.alpha) + 0x1C * cell.glass.alpha, plain[0], 0.01f)
         assertEquals(3f, MenuGlass.gainMatrix(3f)[12], 0f)
-        assertEquals(0xFF6961, (MenuGlass.RED_ON_GLASS and 0xFFFFFF).toInt())
+        // (Kodi 0.99.150, his pick) pastel rows on glass with white words; Light keeps its darker ones
+        assertEquals(0xFFB8BE, (MenuGlass.RED_ON_GLASS and 0xFFFFFF).toInt())
+        assertEquals(0xA8F3C4, (MenuGlass.GREEN_ON_GLASS and 0xFFFFFF).toInt())
     }
 }
