@@ -601,7 +601,7 @@ private fun StreamInfo(lines: List<Pair<String, String>>, foot: Dp, onGlass: Boo
  */
 private fun Modifier.panelGlass(shape: androidx.compose.ui.graphics.Shape, menu: MenuGlassLook?): Modifier =
     if (menu != null) {
-        this.then(menu.place).glass(shape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true, tint = menu.tint, veil = menu.veil)
+        this.then(menu.place).glass(shape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true, tint = menu.tint, veil = menu.veil, pictureFilter = menu.picture)
     } else {
         this.glass(shape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true)
     }

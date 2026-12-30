@@ -95,7 +95,7 @@ import com.prismtv.tv.menu.PopMenuModel
 /**
  * Prism TV's own menu (the skin's DialogContextMenu.xml, 1080p px / 2): a glass panel 276 dp wide of the bar's glass,
  * 6 dp of padding, rows 31 dp high with a symbol then the words, the focused row a pill of the menu's focus colour
- * a little larger, a removing row in red (FF453A), one marking something watched in green (30D158). The screen behind dims by 38 %. Under, over or beside the card that
+ * a little larger, a removing row in red (FF453A), one marking something watched in green (30D158); on Light's pale glass darker ones (Kodi 0.99.146). The screen behind dims by 38 %. Under, over or beside the card that
  * opened it ([MenuPlace]), else in the middle. It fades in and out in place (160 ms).
  */
 @Composable
@@ -145,7 +145,7 @@ private fun MenuPanel(face: MenuFace) {
                 Modifier
                     .width(wide.dp)
                     .then(menu.place)
-                    .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true, tint = menu.tint, veil = menu.veil)
+                    .glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true, tint = menu.tint, veil = menu.veil, pictureFilter = menu.picture)
                     .padding(MenuPlace.PAD.dp),
             ) {
                 if (head > 0f) {
@@ -163,7 +163,7 @@ private fun MenuPanel(face: MenuFace) {
                 rows.drop(first).take(shown).forEachIndexed { j, r ->
                     val on = first + j == face.at
                     val grow by animateFloatAsState(if (on) 1.03f else 1f, tween(160), label = "menuRow")
-                    val colour = if (r.red) RED else if (r.green) GREEN else ink
+                    val colour = if (r.red) menu.red else if (r.green) menu.green else ink
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -257,8 +257,6 @@ private const val NOTE_W = 440f
 
 /** A list of long lines (an Upcoming day's titles). */
 private const val LIST_W = 360f
-private val RED = Color(0xFFFF453A)
-private val GREEN = Color(0xFF30D158)
 
 /** The nearest of Google's Material Symbols that Compose ships, by the add-on's symbol names. */
 private fun symbolOf(name: String?): ImageVector? = when (name) {

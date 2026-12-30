@@ -369,10 +369,14 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCover(picture:
     drawPicture(picture, coverRect(IntSize(picture.width, picture.height), box))
 }
 
-/** A logo kept whole inside the box, at its bottom left (Kodi's "keep", aligned left and bottom). */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(logo: ImageBitmap, box: Size) {
+/**
+ * A logo kept whole inside the box, at its bottom left (Kodi's "keep", aligned left and bottom); [right]: at its right,
+ * in the middle of its height (More rows with the bar kept: the title art set against a line, as the skin's 0.99.146).
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawLogo(logo: ImageBitmap, box: Size, right: Boolean = false) {
     val k = minOf(box.width / logo.width, box.height / logo.height)
     val w = logo.width * k
     val h = logo.height * k
-    drawPicture(logo, androidx.compose.ui.geometry.Rect(0f, box.height - h, w, box.height))
+    if (right) drawPicture(logo, androidx.compose.ui.geometry.Rect(box.width - w, (box.height - h) / 2f, box.width, (box.height + h) / 2f))
+    else drawPicture(logo, androidx.compose.ui.geometry.Rect(0f, box.height - h, w, box.height))
 }

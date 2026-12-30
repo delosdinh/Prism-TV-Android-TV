@@ -164,4 +164,21 @@ class MpvPlayerTest {
         assertEquals("English · Forced", MpvPlayer.trackName(t("sub", "en", "", forced = true)))
         assertEquals("Unknown language", MpvPlayer.trackName(t("sub", "und", "")))
     }
+
+    private fun track(id: String, type: String, lang: String, selected: Boolean = false, forced: Boolean = false) =
+        MpvPlayer.MpvTrack(id, type, lang, "", "", "", 0, selected, forced, false, false, false)
+
+    @Test
+    fun audioWithNoLanguageIsNotForeignForTheSubtitles() {
+        // (Kodi 0.99.146) mpv's "subtitles when the audio isn't yours" counted audio tagged "und" as foreign
+        val forcedEn = track("3", "sub", "eng", forced = true)
+        val tracks = listOf(track("1", "audio", "und", selected = true), track("2", "sub", "eng", selected = true), forcedEn)
+        assertEquals("3", MpvPlayer.noLanguageSubs(tracks, listOf("en")))
+        assertEquals("no", MpvPlayer.noLanguageSubs(tracks - forcedEn, listOf("en")))
+        assertEquals("no", MpvPlayer.noLanguageSubs(tracks, listOf("vi")))
+        // audio in a language of its own, or a forced track chosen already: mpv's choice stands
+        assertEquals(null, MpvPlayer.noLanguageSubs(listOf(track("1", "audio", "jpn", selected = true), track("2", "sub", "eng", selected = true)), listOf("en")))
+        assertEquals(null, MpvPlayer.noLanguageSubs(listOf(track("1", "audio", "", selected = true), forcedEn.copy(selected = true)), listOf("en")))
+        assertEquals(null, MpvPlayer.noLanguageSubs(listOf(track("1", "audio", "mul", selected = true)), listOf("en")))
+    }
 }

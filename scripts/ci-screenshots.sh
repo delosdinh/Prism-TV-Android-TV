@@ -1293,6 +1293,12 @@ again --es prism.keys down
 again --es prism.keys down,down
 quick --es prism.keys down
 shot "home-row-guide"
+# (Kodi 0.99.146) in Light on the context menu's glass: the picture not dimmed, lifted and whitened under dark words
+fresh --es prism.sample on --es prism.set.appearance light --es prism.set.row_guide true --es prism.action home
+again --es prism.keys down
+again --es prism.keys down,down
+quick --es prism.keys down
+shot "home-row-guide-light"
 # Home before a TMDb key is added (what a friend sees first), and Discover's Top 10 posters (made-up titles)
 fresh --es prism.action home
 shot "home-nokey"

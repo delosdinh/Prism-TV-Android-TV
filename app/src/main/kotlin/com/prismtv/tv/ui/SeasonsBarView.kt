@@ -154,7 +154,7 @@ private fun PanelBody(bar: SeasonsBar, show: com.prismtv.core.browse.Title, menu
                 if (menu != null) {
                     Modifier.then(menu.place).glass(
                         BarShape, role = GlassRole.BAR, material = MaterialDesign.FROSTED, shadow = true,
-                        tint = menu.tint, veil = menu.veil,
+                        tint = menu.tint, veil = menu.veil, pictureFilter = menu.picture,
                     )
                 } else {
                     Modifier

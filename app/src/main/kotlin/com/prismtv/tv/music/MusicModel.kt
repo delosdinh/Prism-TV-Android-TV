@@ -573,6 +573,8 @@ class MusicModel(
             to > firstRow + ROWS_SHOWN - 1 -> to - ROWS_SHOWN + 1
             else -> firstRow
         }
+        // a short row (one page of YouTube's) is near its end as soon as it has the focus
+        rows.getOrNull(to)?.let { moreNear(to, cardAt[to] ?: 0, it.items.size) }
     }
 
     private fun gridKey(k: Nav) {

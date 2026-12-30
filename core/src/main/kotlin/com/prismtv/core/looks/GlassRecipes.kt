@@ -227,6 +227,8 @@ object GlassRecipes {
 data class MenuCell(
     val glass: Tint, val ink: Int, val focus: Long, val focusInk: Long,
     val row: Appearance = Appearance.DARK, val clear: Boolean = false,
+    /** The table's own alpha (Kodi 0.99.146: Light's glass over a picture takes it, [MenuGlass.lightMatrix]). */
+    val tableAlpha: Float = glass.alpha,
 ) {
     /** Dark words on pale glass. */
     val darkInk: Boolean get() = ink == 0x111114
@@ -307,6 +309,48 @@ object MenuGlass {
         } else 1f - (1f - alpha) * FLAT_LIFT
         // dark words on white glass take Light's darkened focused row: a white one would not show
         val (focus, focusInk) = FOCUS.getValue(if (ink == 0x111114) Appearance.LIGHT else row)
-        return MenuCell(Tint(rgb, a), ink, focus, focusInk, row, column == Column.CLEAR)
+        return MenuCell(Tint(rgb, a), ink, focus, focusInk, row, column == Column.CLEAR, alpha)
     }
+
+    /**
+     * (Kodi 0.99.146, his look check: "Hmm should still have some of the background blur in the context menu in light
+     * mode") Light's glass (dark words) was the blurred picture dimmed as the screen round the menu is, then white at 62 %
+     * or more: over Home's usual dark picture a flat mid grey. iOS's light menu is the blur itself, its colour lifted,
+     * washed with white. So under dark words (menus.glaze: lighten, the tint, readable_under_dark): the picture not
+     * dimmed, its colour lifted [LIGHT_SATURATE] times, a dark one brightened towards [LIGHT_MID] (at most [LIGHT_GAIN]
+     * times), the cell's tint at the table's alpha over it, then everything whitened evenly until its mean is at least
+     * [LIGHT_LEAST] (dark words at 9:1 or more). As one colour matrix over the picture ([mean]: its mean brightness under
+     * the glass, 0..255, Rec. 601 luma): row-major 4 x 5, offsets 0..255 (Compose's ColorMatrix).
+     */
+    fun lightMatrix(tintRgb: Int, alpha: Float, mean: Float): FloatArray {
+        val m0 = mean.coerceIn(0f, 255f)
+        val gain = if (m0 < LIGHT_MID) minOf(LIGHT_GAIN, LIGHT_MID / maxOf(m0, 1f)) else 1f
+        val m1 = minOf(255f, m0 * gain)
+        val m2 = m1 * (1f - alpha) + luma(tintRgb) * alpha
+        val white = if (m2 < LIGHT_LEAST) (LIGHT_LEAST - m2) / (255f - m2) else 0f
+        val k = gain * (1f - alpha) * (1f - white)
+        val w = floatArrayOf(0.299f, 0.587f, 0.114f)
+        val t = floatArrayOf((tintRgb shr 16 and 0xFF).toFloat(), (tintRgb shr 8 and 0xFF).toFloat(), (tintRgb and 0xFF).toFloat())
+        val out = FloatArray(20)
+        for (i in 0..2) {
+            // Pillow's ImageEnhance.Color: grey + s x (colour - grey), the grey its luma
+            for (j in 0..2) out[i * 5 + j] = k * ((if (i == j) LIGHT_SATURATE else 0f) + (1f - LIGHT_SATURATE) * w[j])
+            out[i * 5 + 4] = alpha * t[i] * (1f - white) + 255f * white
+        }
+        out[18] = 1f
+        return out
+    }
+
+    /** (Kodi 0.99.146, menus.py) Light's glass: the picture's colour lift, the brightness it is raised to, the gain at most, the least mean. */
+    const val LIGHT_SATURATE = 1.3f
+    const val LIGHT_MID = 128f
+    const val LIGHT_GAIN = 1.6f
+    const val LIGHT_LEAST = 195f
+
+    /**
+     * (Kodi 0.99.146) The green and red rows (mark watched, remove) on Light's pale glass: the system ones read at 1.1:1
+     * and 1.5:1 there on his box; these about 4:1 on the palest Light glass (menus.GREEN_ON_LIGHT / RED_ON_LIGHT).
+     */
+    const val GREEN_ON_LIGHT = 0xFF13652BL
+    const val RED_ON_LIGHT = 0xFFAD111CL
 }

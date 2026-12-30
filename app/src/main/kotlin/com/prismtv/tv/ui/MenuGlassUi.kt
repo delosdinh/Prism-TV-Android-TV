@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.prismtv.core.looks.MenuCell
@@ -45,6 +47,14 @@ class MenuGlassLook(
     val focusInk: Color,
     /** Where the glass is (put it on the panel): its brightness under it is read from there. */
     val place: Modifier,
+    /**
+     * (Kodi 0.99.146) Light's glass over a picture: the picture drawn through it in place of [veil] and [tint]
+     * (MenuGlass.lightMatrix); null otherwise.
+     */
+    val picture: ColorFilter? = null,
+    /** The green and red rows' colours on this glass (darker ones on Light's pale glass). */
+    val green: Color = Color(0xFF30D158),
+    val red: Color = Color(0xFFFF453A),
 )
 
 /** How often the glass over a playing video reads the picture's brightness under it again. */
@@ -65,11 +75,12 @@ fun rememberMenuGlass(follow: Boolean = false): MenuGlassLook {
     val cell = look.menuCell(blurredUnder = blurred)
     // where the panel is, kept without redrawing it each frame while it slides in
     val bounds = remember { arrayOfNulls<Rect>(1) }
-    var under by remember { mutableFloatStateOf(0f) }
-    val measure = blurred && cell.clear && !cell.darkInk
+    // (Light: a mid picture until it is read, so the glass shows at once)
+    var under by remember { mutableFloatStateOf(if (cell.darkInk) MenuGlass.LIGHT_MID else 0f) }
+    val measure = blurred && (cell.darkInk || cell.clear)
     LaunchedEffect(measure, backdrop) {
         if (!measure || backdrop == null) {
-            under = 0f
+            under = if (cell.darkInk) MenuGlass.LIGHT_MID else 0f
             return@LaunchedEffect
         }
         // once the panel has stopped moving (it slides in 260 ms)
@@ -88,8 +99,14 @@ fun rememberMenuGlass(follow: Boolean = false): MenuGlassLook {
     val veil = Color.Black.copy(alpha = 1f - (1f - MenuGlass.DIM) * keep)
     val words = Palettes.of(cell.row)
     val place = Modifier.onGloballyPositioned { bounds[0] = it.boundsInRoot() }
+    // (Kodi 0.99.146) Light's glass over a picture: the picture itself, lifted and washed white, not dimmed
+    val light = blurred && cell.darkInk
+    val mean = animateFloatAsState(under, tween(300), label = "menuGlassLight").value
+    val picture = if (light) ColorFilter.colorMatrix(ColorMatrix(MenuGlass.lightMatrix(cell.glass.rgb, cell.tableAlpha, mean))) else null
     return MenuGlassLook(
         cell, tinted, veil, tint(cell.ink, 1f), words.text, words.textSecondary,
-        Color(cell.focus), Color(cell.focusInk), place,
+        Color(cell.focus), Color(cell.focusInk), place, picture,
+        green = if (cell.darkInk) Color(MenuGlass.GREEN_ON_LIGHT) else Color(0xFF30D158),
+        red = if (cell.darkInk) Color(MenuGlass.RED_ON_LIGHT) else Color(0xFFFF453A),
     )
 }

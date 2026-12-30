@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -193,17 +194,25 @@ private val PEEK_CARDS_FOOT = 450.5.dp
 // More rows with its bar kept (Hide the bar in the rows off). His pick of 30 Dec 2026 on the Kodi skin's samples ("B but
 // swap it. Synopsis to the right. Title to the left. Have decent amount of space in between but don't have the synopsis
 // too much on the right"; the skin's 0.99.143, gen_skin MORE_BAR): the rows keep their place, the title art (its logo,
-// or its name) stays at the left and comes MORE_BAR_DOWN lower, its foot by the synopsis's last line, and the line, the
-// facts and the synopsis move MORE_BAR_RIGHT right of it (x 380 to 790 dp), 65 dp after the logo's box. Before this the
-// words and the rows stood 56 dp lower, under the bar.
+// or its name) stays at the left and comes MORE_BAR_DOWN lower, and the line, the facts and the synopsis stand right of
+// it. Before this the words and the rows stood 56 dp lower, under the bar.
+// His next word (the skin's 0.99.146, on 0.99.145 on his box: "maybe close the gap from the title and synopsis, like
+// really no gap only a slight one. Remember to add the fade or shadow for readability but only in the area of texts"):
+// a logo is only as wide as it is, so a fixed column left a gap as wide as the logo was narrow. Now the title art stands
+// against a line at MORE_BAR_GUTTER (its box x 55 to 285 dp, 54 high: a logo set right and in the middle of its height,
+// a name set right), and the line, facts and synopsis start MORE_BAR_GAP after it (x 305 to 715 dp); the soft pool
+// lies under those words only.
 private val MORE_BAR_DOWN = 83.dp
-private val MORE_BAR_RIGHT = 325.dp
+private val MORE_BAR_GUTTER = 285.dp
+private val MORE_BAR_GAP = 20.dp
+private val MORE_BAR_RIGHT = MORE_BAR_GUTTER + MORE_BAR_GAP - 55.dp
 
 /**
- * The name with no logo beside the words (More rows with the bar kept): one line at its size when it fits this width,
- * else two lines at MORE_BAR_NAME_TWO, from its foot (two lines at 40 sp reached the bar on CI, 30 Dec 2026).
+ * The name with no logo beside the words (More rows with the bar kept), set right against MORE_BAR_GUTTER: one line at
+ * its size when it fits the title art's box, else two lines at MORE_BAR_NAME_TWO, from its foot (two lines at 40 sp
+ * reached the bar on CI, 30 Dec 2026).
  */
-private val MORE_BAR_NAME_W = 300.dp
+private val MORE_BAR_NAME_W = MORE_BAR_GUTTER - 55.dp
 private val MORE_BAR_NAME_TWO = 30.sp
 
 /** Rows only with its bar hidden: the rows rise this much into the bar's room. */
@@ -220,12 +229,15 @@ private class HeroPlaces(
     val factsTop: Dp, val plotTop: Dp, val plotW: Dp = PLOT_W, val plotLines: Int = 3,
     /** How far right the line, the facts and the synopsis stand of the title art (More rows with the bar kept). */
     val wordsX: Dp = 0.dp,
-    /** The name with no logo: its widest; set, it takes up to two lines and keeps its foot where one line's is. */
+    /**
+     * The name with no logo: its widest; set, it takes up to two lines and keeps its foot where one line's is, and the
+     * title art (a logo or the name) is set right in its box of this width.
+     */
     val nameW: Dp? = null,
 ) {
-    /** The title art [by] lower, the line, facts and synopsis [right] of it. */
+    /** The title art [by] lower in a box [nameW] wide, set right; the line, facts and synopsis [right] of it. */
     fun beside(by: Dp, right: Dp, nameW: Dp) =
-        HeroPlaces(logoTop + by, logoW, logoH, nameTop + by, nameSize, lineTop, factsTop, plotTop, plotW, plotLines, right, nameW)
+        HeroPlaces(logoTop + by, nameW, logoH, nameTop + by, nameSize, lineTop, factsTop, plotTop, plotW, plotLines, right, nameW)
 }
 
 private val SPOT_PLACES = HeroPlaces(LOGO_TOP, 320.dp, 67.dp, NAME_TOP, 48.sp, LINE_TOP, FACTS_TOP, PLOT_TOP)
@@ -434,7 +446,7 @@ internal fun Hero(
     LaunchedEffect(t.key, logo != null) { if (logo != null) logoIn.animateTo(1f, tween(150)) }
     Box(modifier.fillMaxSize().padding(start = HERO_X).alpha(shown.value)) {
         if (logo != null) {
-            Canvas(Modifier.offset(y = p.logoTop).size(p.logoW, p.logoH).alpha(logoIn.value)) { drawLogo(logo, size) }
+            Canvas(Modifier.offset(y = p.logoTop).size(p.logoW, p.logoH).alpha(logoIn.value)) { drawLogo(logo, size, right = p.nameW != null) }
         } else if (fetched.done) {
             val raw = t.kind != com.prismtv.core.browse.Kind.FOLDER
             val nameW = p.nameW
@@ -442,7 +454,7 @@ internal fun Hero(
                 PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = p.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp, raw = raw)
             } else {
                 // beside the words: a name that fits stays one line at its size; a longer one takes two smaller lines
-                // upwards (two at the full size would reach the bar), its foot where one line's is
+                // upwards (two at the full size would reach the bar), its foot where one line's is; set right
                 val k = LocalLook.current.textSize.scale
                 val density = LocalDensity.current
                 val measurer = rememberTextMeasurer()
@@ -455,8 +467,8 @@ internal fun Hero(
                 val size = if (fits) p.nameSize else MORE_BAR_NAME_TWO
                 val foot = p.nameTop + with(density) { (p.nameSize * 1.2f * k).toDp() }
                 val tall = with(density) { (size * 1.2f * k).toDp() } * 2
-                Box(Modifier.offset(y = foot - tall).size(nameW, tall), contentAlignment = Alignment.BottomStart) {
-                    PText(t.title, size, FontWeight.Bold, Color.White, Modifier.widthIn(max = nameW), maxLines = if (fits) 1 else 2, shadow = true, letterSpacing = (-0.5).sp, raw = raw)
+                Box(Modifier.offset(y = foot - tall).size(nameW, tall), contentAlignment = Alignment.BottomEnd) {
+                    PText(t.title, size, FontWeight.Bold, Color.White, Modifier.widthIn(max = nameW), maxLines = if (fits) 1 else 2, shadow = true, letterSpacing = (-0.5).sp, raw = raw, align = TextAlign.End)
                 }
             }
         }
@@ -668,13 +680,14 @@ private fun DrawScope.rowsOnlyShade(page: Size) {
 
 /**
  * More rows with the bar kept: a soft dark pool under the words right of the title art ([k]: 0 none, 1 all of it), as
- * Home's left-side shade is faint that far right. An oval round the line, facts and synopsis (x 380 to 790 dp).
+ * Home's left-side shade is faint that far right. An oval round the line, facts and synopsis only (x 305 to 715 dp;
+ * the skin's 0.99.146: the pools go with the synopsis, the left shade stays under the title).
  */
 private fun DrawScope.besidePool(page: Size, k: Float) {
     if (k <= 0.01f) return
     val dp = page.width / 960f
     val centre = Offset((HERO_X.value + MORE_BAR_RIGHT.value + PLOT_W.value / 2f) * dp, 140f * dp)
-    val rx = 330f * dp
+    val rx = (PLOT_W.value / 2f + 75f) * dp
     val ry = 120f * dp
     withTransform({ scale(1f, ry / rx, centre) }) {
         drawCircle(
@@ -708,7 +721,11 @@ private fun DrawScope.rowsShade(page: Size, k: Float) {
 private fun RowGuide(model: HomeModel, shown: Boolean) {
     val rows = model.rows
     val look = LocalLook.current
-    val ink = glassText(GlassRole.BAR)
+    // (Kodi 0.99.146, his "With the row guide, can it use the same blur as the context menu?") in Light it stands on the
+    // long-press menu's Light glass (the picture lifted and washed white); elsewhere the bar's glass, blurred as the menu's
+    val menu = rememberMenuGlass()
+    val onMenuGlass = menu.picture != null
+    val ink = if (onMenuGlass) menu.ink else glassText(GlassRole.BAR)
     val blue = if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
     val slide = with(LocalDensity.current) { 10.dp.roundToPx() }
     Box(Modifier.fillMaxSize().padding(end = CAPSULE_RIGHT), contentAlignment = Alignment.CenterEnd) {
@@ -727,7 +744,10 @@ private fun RowGuide(model: HomeModel, shown: Boolean) {
             Column(
                 Modifier
                     .width(IntrinsicSize.Max)
-                    .glass(RoundedCornerShape(18.dp), role = GlassRole.BAR, shadow = true)
+                    .then(
+                        if (onMenuGlass) menu.place.glass(RoundedCornerShape(18.dp), role = GlassRole.BAR, shadow = true, tint = menu.tint, pictureFilter = menu.picture)
+                        else Modifier.glass(RoundedCornerShape(18.dp), role = GlassRole.BAR, shadow = true),
+                    )
                     .padding(horizontal = 6.dp, vertical = 8.dp),
             ) {
                 if (hub.isNotEmpty()) {

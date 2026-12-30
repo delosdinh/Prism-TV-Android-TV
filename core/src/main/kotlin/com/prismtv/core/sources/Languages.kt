@@ -80,6 +80,18 @@ object Languages {
         return (if (withNone) listOf("none" to "None") else emptyList()) + first + rest
     }
 
+    /**
+     * (Kodi 0.99.146, languages.spoken) A tag that names no language of its own: none, "und" (undetermined), "mul"
+     * (several), "zxx" (no words), "mis", the private qaa..qtz, "unknown". Audio tagged so is no foreign language (his
+     * test: "subtitles seems to be on by default when watching WandaVision even though it's not forced subtitles").
+     */
+    fun noLanguage(tag: String?): Boolean {
+        val t = tag.orEmpty().trim().lowercase().split('-', '_').first()
+        return t.isEmpty() || t in NO_LANGUAGE || (t.length == 3 && t[0] == 'q' && t[1] in 'a'..'t')
+    }
+
+    private val NO_LANGUAGE = setOf("und", "mul", "zxx", "mis", "unknown", "unk", "none")
+
     /** "en", "eng", "en-AU", "English" -> "en"; unknown: the tag's first part, lower-case (or ""). */
     fun code(tag: String?): String {
         val t = tag.orEmpty().trim().lowercase()

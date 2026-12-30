@@ -65,4 +65,24 @@ class MenuGlassTest {
         val cell = MenuGlass.cell(Appearance.DARK, MenuGlass.Column.LIQUID, blurredUnder = false)
         assertEquals(0.748f, cell.glass.alpha, 0.001f)
     }
+
+    private fun FloatArray.on(r: Float, g: Float, b: Float) = FloatArray(3) { this[it * 5] * r + this[it * 5 + 1] * g + this[it * 5 + 2] * b + this[it * 5 + 4] }
+
+    @Test
+    fun lightGlassIsTheBlurLiftedAndWhitenedNotAFlatGrey() {
+        // (Kodi 0.99.146) a dark picture (mean 60): brightened 1.6 times at most, white at 62 % over it, then whitened
+        // evenly until its mean is 195
+        val dark = MenuGlass.lightMatrix(0xFFFFFF, 0.62f, 60f)
+        assertEquals(195f, dark.on(60f, 60f, 60f)[0], 0.05f)
+        // a bright one (mean 200): not brightened, not whitened: 200 x 0.38 + 255 x 0.62
+        val bright = MenuGlass.lightMatrix(0xFFFFFF, 0.62f, 200f)
+        assertEquals(234.1f, bright.on(200f, 200f, 200f)[0], 0.05f)
+        // its colours lifted, not washed flat: a blue part stays bluer than a grey one of the same brightness
+        val blue = dark.on(40f, 60f, 140f)
+        assertTrue(blue[2] - blue[0] > (140f - 40f) * 0.38f * 1.6f * 0.99f * 1.2f)
+        assertEquals(1f, dark[18], 0f)
+        // the dark words' green and red are darker than the system ones
+        assertTrue(MenuGlass.luma((MenuGlass.GREEN_ON_LIGHT and 0xFFFFFF).toInt()) < 80f)
+        assertTrue(MenuGlass.luma((MenuGlass.RED_ON_LIGHT and 0xFFFFFF).toInt()) < 80f)
+    }
 }
