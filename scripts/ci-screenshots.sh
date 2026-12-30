@@ -705,6 +705,14 @@ shot "music-videos"
 again --es prism.keys right
 sleep 1.5
 shot "music-videos-focus"
+# (Kodi 0.99.144) its rows: the playing artist's, a server's, the artists played most, New and Top Music Videos; rows of
+# wide cards as close to the next row as album rows; the first row's next videos loaded within 8 of its end
+again --es prism.keys down,down,down
+sleep 1.5
+shot "music-videos-rows"
+again --es prism.keys up,up,up,right,right,right,right,right,right,right,right,right,right,right,right,right,right,right,right
+sleep 1.5
+shot "music-videos-more"
 # their Up Next: beside YouTube's player (stepped aside into a window at the left; nothing is played here), then over
 # Prism TV's player (a Jellyfin or Emby video's; the test picture stands in for the video), in Light
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page video-upnext

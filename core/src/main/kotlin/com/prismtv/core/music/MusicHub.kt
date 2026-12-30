@@ -213,19 +213,125 @@ class MusicHub(
     // -- music videos ([MusicVideos]) ---------------------------------------------------------------------------------
 
     /**
-     * The Music Videos tab (music.video_rows): each Jellyfin and Emby server's music videos, newest first, then the
-     * own videos on YouTube of [artist] (the one playing, or played last). Kept as Listen Now's rows are.
+     * The Music Videos tab (Kodi 0.99.144, music.video_rows; his test of Kodi 0.99.143: "the music video page seems to be
+     * locked at 9 titles. Also can flesh out the music video page a little? Right now it only populates if you're
+     * playing something [...] can it show more than that even if nothing is playing?"). Rows, each left out when it has
+     * nothing:
+     *  - "<[artist]> on YouTube": the artist playing (or played last), their own videos, YouTube's pages read until
+     *    [VIDEO_ROW] are kept (at most [VIDEO_PAGES] pages);
+     *  - Recently Watched: the music videos played ([MusicLibrary.watchedVideos]; never kept here);
+     *  - his own: Jellyfin and Emby;
+     *  - the [VIDEO_ARTISTS] artists he listens to most ([MusicLibrary.topArtists]), [VIDEO_FEW] of their own videos each;
+     *  - New Music Videos: YouTube Music's New releases page, its music video shelf (Kodi asks the YouTube add-on for
+     *    official videos of the last week: Android has no such add-on);
+     *  - Top Music Videos: YouTube Music's charts for the box's country, its video chart, none of New's.
+     * An artist's row takes its next videos near its end ([rowMore]). YouTube's pages are kept [VIDEO_KEEP_MS]. Network.
      */
     fun videoRows(artist: String, fresh: Boolean = false): List<MusicRow> {
-        if (standIns.isNotEmpty()) return SampleMusic.videoRows()
         val a = MusicWords.plainTitle(artist.split(',')[0]).trim()
-        return rowsOf(keptText("music:videos:${MusicWords.plain(a)}", fresh) {
-            val servers = sources().filter { it.kind == "jellyfin" || it.kind == "emby" }
-            val own = parallel(servers.map { s -> { MusicRow("Music Videos on ${if (s.kind == "emby") "Emby" else "Jellyfin"}", s.videos(VIDEOS)) } })
-                .filterNotNull()
-            val yt = if (a.isEmpty()) null else runCatching { youtube.artistVideos(a) }.getOrNull()?.let { MusicRow("$a on YouTube", it) }
-            rowsText((own + listOfNotNull(yt)).filter { it.items.isNotEmpty() })
-        })
+        nextPages.clear()
+        if (standIns.isNotEmpty()) return SampleMusic.videoRows(a, library.watchedVideos()).also { rows ->
+            rows.firstOrNull { it.title.endsWith(ON_YOUTUBE) }?.let { nextPages[it.title] = "sample:${it.items.size}" to "" }
+        }
+        val others = library.topArtists(VIDEO_ARTISTS + 1).map { MusicWords.plainTitle(it).trim() }
+            .filter { it.isNotEmpty() && MusicWords.plain(it) != MusicWords.plain(a) }.take(VIDEO_ARTISTS)
+        val playing = { if (a.isEmpty()) null else tubePages(a, "", a, VIDEO_ROW, fresh = fresh) }
+        val own = {
+            rowsOf(keptText("music:videos:own", fresh) {
+                val servers = sources().filter { it.kind == "jellyfin" || it.kind == "emby" }
+                rowsText(parallel(servers.map { s -> { MusicRow("Music Videos on ${if (s.kind == "emby") "Emby" else "Jellyfin"}", s.videos(VIDEOS)) } })
+                    .filterNotNull().filter { it.items.isNotEmpty() })
+            })
+        }
+        val theirs = others.map { o -> { tubePages(o, "", o, VIDEO_FEW, fresh = fresh) } }
+        val new = { keptFor("music:videos:new", fresh) { youtube.newVideos() } }
+        val top = { keptFor("music:videos:top", fresh) { youtube.topVideos() } }
+        val got = parallel(listOf(playing, own, new, top) + theirs)
+        val out = ArrayList<MusicRow>()
+        fun tubeRow(who: String, page: Any?) {
+            @Suppress("UNCHECKED_CAST") val got = page as? Pair<List<MusicItem>, String> ?: return
+            val (items, next) = got
+            if (items.isEmpty()) return
+            val title = "$who$ON_YOUTUBE"
+            out += MusicRow(title, items)
+            if (next.isNotEmpty()) nextPages[title] = next to who
+        }
+        tubeRow(a, got[0])
+        library.watchedVideos().takeIf { it.isNotEmpty() }?.let { out += MusicRow(RECENTLY_WATCHED, it) }
+        @Suppress("UNCHECKED_CAST") (got[1] as? List<MusicRow>)?.let { out += it }
+        others.forEachIndexed { i, o -> tubeRow(o, got[4 + i]) }
+        @Suppress("UNCHECKED_CAST") val newOnes = (got[2] as? List<MusicItem>).orEmpty()
+        if (newOnes.isNotEmpty()) out += MusicRow(NEW_VIDEOS, newOnes)
+        @Suppress("UNCHECKED_CAST") val topOnes = (got[3] as? List<MusicItem>).orEmpty().filter { t -> newOnes.none { it.id == t.id } }
+        if (topOnes.isNotEmpty()) out += MusicRow(TOP_VIDEOS, topOnes)
+        return out
+    }
+
+    /** A YouTube row of the Music Videos tab's next page, by its title: (the page's token, the artist whose videos it keeps). */
+    private val nextPages = ConcurrentHashMap<String, Pair<String, String>>()
+
+    /** (Kodi 0.99.144, music.row_has_more) The row [title] has more videos to load. */
+    fun rowHasMore(title: String): Boolean = nextPages.containsKey(title)
+
+    /** (Kodi 0.99.144, music.row_more) The next videos of the row [title], none it [have]s already (none at its end). Network. */
+    fun rowMore(title: String, have: List<MusicItem>): List<MusicItem> {
+        val (token, who) = nextPages.remove(title) ?: return emptyList()
+        if (token.startsWith("sample:")) {
+            val from = token.removePrefix("sample:").toInt()
+            if (from + VIDEO_MORE < SAMPLE_VIDEOS_MAX) nextPages[title] = "sample:${from + VIDEO_MORE}" to who
+            return (from until from + VIDEO_MORE).map(SampleMusic::video).filter { v -> have.none { it.id == v.id } }
+        }
+        val (items, next) = tubePages(who, token, who, VIDEO_MORE, have.mapTo(HashSet()) { it.id })
+        if (next.isNotEmpty()) nextPages[title] = next to who
+        return items
+    }
+
+    /**
+     * Videos of YouTube's search for [query] from the page [token] on, at most [VIDEO_PAGES] pages until [want] are
+     * found: [artist]'s own ([MusicVideos.ofArtist]), none [have] holds. (videos, the next page's token or "").
+     */
+    private fun tubePages(query: String, token: String, artist: String, want: Int, have: Set<String> = emptySet(), fresh: Boolean = false): Pair<List<MusicItem>, String> {
+        val out = ArrayList<MusicItem>()
+        val seen = HashSet(have)
+        var t = token
+        for (n in 0 until VIDEO_PAGES) {
+            val (found, next) = keptPage(query, t, fresh) ?: return out to ""
+            for ((v, official) in found) if (v.id !in seen && MusicVideos.ofArtist(v, official, artist)) {
+                seen += v.id
+                out += v
+            }
+            t = next
+            if (out.size >= want || t.isEmpty()) break
+        }
+        return out to t
+    }
+
+    /** One page of YouTube's videos for [query] (and whether each is official), kept [VIDEO_KEEP_MS]; null: no answer. */
+    private fun keptPage(query: String, token: String, fresh: Boolean): Pair<List<Pair<MusicItem, Boolean>>, String>? {
+        val key = "music:ytpage:${MusicWords.plain(query)}|$token"
+        val now = clock()
+        if (!fresh) cache.read(key)?.takeIf { it.until >= now }?.let { k ->
+            runCatching {
+                val o = parseJson(k.body) as JsonObject
+                o("items").arr.mapNotNull { e -> MusicItem.of(e)?.let { it to ((e as? JsonObject)("official").str == "true") } } to o("next").str
+            }.getOrNull()?.let { return it }
+        }
+        val page = runCatching { youtube.videoPage(query, token) }.getOrNull() ?: return null
+        val text = JsonObject(mapOf(
+            "next" to JsonPrimitive(page.second),
+            "items" to JsonArray(page.first.map { (v, official) -> JsonObject(v.toJson() + ("official" to JsonPrimitive(official.toString()))) }),
+        )).toString()
+        cache.write(key, Kept(text, now + if (page.first.isEmpty()) 120_000L else VIDEO_KEEP_MS))
+        return page
+    }
+
+    /** Videos kept [VIDEO_KEEP_MS] (none found: asked again in two minutes). */
+    private fun keptFor(key: String, fresh: Boolean, produce: () -> List<MusicItem>): List<MusicItem> {
+        val now = clock()
+        if (!fresh) cache.read(key)?.takeIf { it.until >= now }?.let { k -> runCatching { itemsOf(k.body) }.getOrNull()?.let { return it } }
+        val items = runCatching(produce).getOrDefault(emptyList())
+        cache.write(key, Kept(itemsText(items), now + if (items.isEmpty()) 120_000L else VIDEO_KEEP_MS))
+        return items
     }
 
     /**
@@ -482,6 +588,22 @@ class MusicHub(
 
         /** A server's music videos on the Music Videos tab (music.video_rows: 60). */
         const val VIDEOS = 60
+
+        /** The Music Videos tab (Kodi 0.99.144): the playing artist's row, the other artists' rows, how many artists. */
+        const val VIDEO_ROW = 24
+        const val VIDEO_FEW = 12
+        const val VIDEO_ARTISTS = 3
+        /** At most this many of YouTube's pages for one row, or for one "more"; a "more" brings this many. */
+        const val VIDEO_PAGES = 3
+        const val VIDEO_MORE = 12
+        /** A page of YouTube's videos is kept six hours. */
+        const val VIDEO_KEEP_MS = 6 * 3_600_000L
+        const val ON_YOUTUBE = " on YouTube"
+        const val RECENTLY_WATCHED = "Recently Watched"
+        const val NEW_VIDEOS = "New Music Videos"
+        const val TOP_VIDEOS = "Top Music Videos"
+        /** The made-up "… on YouTube" row stops loading more here (tests, CI). */
+        const val SAMPLE_VIDEOS_MAX = 48
         /** Songs looked for together while importing a playlist (progress is said after each batch). */
         const val IMPORT_BATCH = 25
         /** What a browser sends: Spotify's and the short links' pages are for browsers. */

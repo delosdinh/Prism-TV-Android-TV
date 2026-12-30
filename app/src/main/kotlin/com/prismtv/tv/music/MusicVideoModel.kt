@@ -46,6 +46,8 @@ class MusicVideoModel(
      */
     private val subtitleWords: () -> String = { "" },
     private val nextSubtitles: () -> Unit = {},
+    /** (Kodi 0.99.144) A video that starts (each of Up Next's too): the Music Videos tab's Recently Watched. */
+    private val watched: (MusicItem) -> Unit = {},
 ) {
     /** Videos are playing (one of them, or the next being opened). */
     var active by mutableStateOf(false)
@@ -97,6 +99,8 @@ class MusicVideoModel(
             if (!youtube(v) { how -> ended(mine, how) }) {
                 say("YouTube won’t play “${v.title}” here: skipped.")
                 next()
+            } else {
+                watched(v)
             }
             return
         }
@@ -108,6 +112,7 @@ class MusicVideoModel(
                 next()
             } else {
                 server(v, s)
+                watched(v)
             }
         }
     }

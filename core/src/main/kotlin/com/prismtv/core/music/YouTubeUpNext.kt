@@ -105,6 +105,49 @@ class YouTubeUpNext(
             ?: found.firstOrNull { (v, official) -> !official && MusicVideos.legit(v, false, clean) })?.first
     }
 
+    /**
+     * (Kodi 0.99.144) One page of YouTube Music's videos for [query] ([token]: the page after one already read, as
+     * [nextToken] gives it), each with whether it is an official music video, and the next page's token ("" at the
+     * end). Null when YouTube did not answer.
+     */
+    fun videoPage(query: String, token: String = ""): Pair<List<Pair<MusicItem, Boolean>>, String>? {
+        if (query.isBlank()) return emptyList<Pair<MusicItem, Boolean>>() to ""
+        val search = mapOf("query" to JsonPrimitive(query.trim()), "params" to JsonPrimitive(VIDEOS_ONLY))
+        val body = when {
+            token.isEmpty() -> ask("search", JsonObject(search))
+            // a newer answer's own way: the token in the body
+            token.startsWith(COMMAND) -> ask("search", JsonObject(mapOf("continuation" to JsonPrimitive(token.removePrefix(COMMAND)))))
+            // YouTube Music's search pages as its web player asks them (ytmusicapi's get_continuations)
+            else -> ask("search", JsonObject(search), "&ctoken=$token&continuation=$token")
+        } ?: return null
+        return videoResults(body) to nextToken(body)
+    }
+
+    /**
+     * (Kodi 0.99.144) New music videos: the "New music videos" shelf of YouTube Music's New releases page (for the box's
+     * country), newest first. Empty when YouTube did not answer or its page has no such shelf.
+     */
+    fun newVideos(): List<MusicItem> {
+        val body = ask("browse", JsonObject(mapOf("browseId" to JsonPrimitive(NEW_RELEASES)))) ?: return emptyList()
+        return shelfVideos(body)
+    }
+
+    /**
+     * (Kodi 0.99.144) Top music videos: YouTube Music's charts for the box's country, its music video chart (videos on
+     * the shelf itself, or the chart's playlist read), at most [max].
+     */
+    fun topVideos(max: Int = 50): List<MusicItem> {
+        val gl = country().take(2).uppercase().ifEmpty { "AU" }
+        val body = ask("browse", JsonObject(mapOf(
+            "browseId" to JsonPrimitive(CHARTS),
+            "formData" to JsonObject(mapOf("selectedValues" to JsonArray(listOf(JsonPrimitive(gl))))),
+        ))) ?: return emptyList()
+        shelfVideos(body).takeIf { it.isNotEmpty() }?.let { return it.take(max) }
+        val list = chartPlaylist(body) ?: return emptyList()
+        val page = ask("browse", JsonObject(mapOf("browseId" to JsonPrimitive(list)))) ?: return emptyList()
+        return videoResults(page).map { it.first }.distinctBy { it.id }.take(max)
+    }
+
     /** The artist's own music videos (music.video_rows' "… on YouTube"). */
     fun artistVideos(artist: String): List<MusicItem> =
         videos(MusicWords.plainTitle(artist.split(',')[0])).filter { (v, official) -> MusicVideos.ofArtist(v, official, artist) }.map { it.first }
@@ -126,13 +169,13 @@ class YouTubeUpNext(
         return videoQueue(body).filter { it.id != id }
     }
 
-    private fun ask(what: String, extra: JsonObject): JsonElement? {
+    private fun ask(what: String, extra: JsonObject, params: String = ""): JsonElement? {
         val client = JsonObject(mapOf(
             "clientName" to JsonPrimitive("WEB_REMIX"), "clientVersion" to JsonPrimitive(clientVersion()),
             "hl" to JsonPrimitive("en"), "gl" to JsonPrimitive(country().take(2).uppercase().ifEmpty { "AU" }),
         ))
         val body = JsonObject(mapOf("context" to JsonObject(mapOf("client" to client))) + extra)
-        val a = http.post("$BASE/$what?prettyPrint=false", body.toString(), HEADERS)
+        val a = http.post("$BASE/$what?prettyPrint=false$params", body.toString(), HEADERS)
         return if (a.ok) parseJson(a.body) else null
     }
 
@@ -148,6 +191,43 @@ class YouTubeUpNext(
 
         /** A search of videos only (the same filter's videos: "IQ" for songs' "II"). */
         const val VIDEOS_ONLY = "EgWKAQIQAWoMEA4QChADEAQQCRAF"
+
+        /** YouTube Music's New releases and Charts pages (their browse ids, as its web player and ytmusicapi use them). */
+        const val NEW_RELEASES = "FEmusic_new_releases"
+        const val CHARTS = "FEmusic_charts"
+
+        /** [nextToken]'s mark on a token the newer way (a continuationCommand, sent in the body). */
+        const val COMMAND = "cmd:"
+
+        /**
+         * The next page's token of a search answer: its shelf's nextContinuationData (sent as ctoken), else a newer
+         * answer's continuationCommand (marked [COMMAND]); "" at the end.
+         */
+        fun nextToken(body: JsonElement?): String =
+            under(body, "nextContinuationData").lastOrNull()?.let { it("continuation").str }?.ifEmpty { null }
+                ?: under(body, "continuationCommand").lastOrNull()?.let { it("token").str }?.ifEmpty { null }?.let { COMMAND + it }
+                ?: ""
+
+        /** The shelves (carousels) whose heading names videos ("New music videos", "Top music videos", "Video charts"). */
+        private fun videoShelves(body: JsonElement?): List<JsonObject> = under(body, "musicCarouselShelfRenderer").filter { shelf ->
+            val head = under(shelf("header"), "musicCarouselShelfBasicHeaderRenderer").firstOrNull()
+            runs(head?.get("title")).joinToString("").contains("video", ignoreCase = true)
+        }
+
+        /** The videos on those shelves (each card's watchEndpoint), none twice. */
+        fun shelfVideos(body: JsonElement?): List<MusicItem> = videoShelves(body).flatMap { shelf ->
+            under(shelf, "musicTwoRowItemRenderer").mapNotNull { r ->
+                val id = under(r("navigationEndpoint"), "watchEndpoint").firstOrNull()?.let { it("videoId").str }.orEmpty()
+                val title = runs(r("title")).joinToString("")
+                val sub = runs(r("subtitle"))
+                val line = if (sub.firstOrNull()?.trim() in KINDS && sub.size > 2) sub.drop(2) else sub
+                if (id.isEmpty() || title.isEmpty()) null else MusicVideos.youtube(id, title, artistOf(line))
+            }
+        }.distinctBy { it.id }
+
+        /** The charts page's music video chart, as a playlist to browse ("VL…"), or null. */
+        fun chartPlaylist(body: JsonElement?): String? = videoShelves(body).flatMap { under(it, "musicTwoRowItemRenderer") }
+            .firstNotNullOfOrNull { r -> under(r("navigationEndpoint"), "browseEndpoint").firstOrNull()?.let { it("browseId").str }?.takeIf { it.startsWith("VL") } }
 
         private val HEADERS = mapOf(
             "Origin" to "https://music.youtube.com",

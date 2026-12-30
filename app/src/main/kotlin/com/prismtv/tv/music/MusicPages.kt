@@ -155,6 +155,8 @@ class MusicPages(
             io { hub.videoRows(artist, fresh) }
         },
         playVideos = playVideos,
+        rowHasMore = { title -> hub.rowHasMore(title) },
+        rowMore = { title, have -> io { hub.rowMore(title, have) } },
         sideSongMenu = { i -> player.queue.upNext.getOrNull(i)?.let { upNextMenu(i, it) { to -> page.sideSongsChanged(to) } } },
     )
 

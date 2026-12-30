@@ -91,8 +91,7 @@ private val TOP = 88.dp
 
 /** How far above the rows' top a row scrolled past it still shows (the focused card's glow stays whole). */
 private val ROWS_CUT_ABOVE = 8.dp
-private val ROW_H = 216.dp
-private val ROW_GAP = 4.dp
+private val ROW_H = MusicModel.ROW_H.dp
 private val SLOT = 155.dp
 private val CARD = 135.dp
 private val CARD_PAD = 10.dp
@@ -261,11 +260,15 @@ private fun railIcon(section: String): ImageVector = when (section) {
 private fun Rows(model: MusicModel) {
     val p = LocalPalette.current
     val lit = model.area == MusicModel.Area.ROWS
-    val scroll by animateDpAsState(-(ROW_H + ROW_GAP) * model.firstRow, tween(320, easing = FastOutSlowInEasing), label = "musicRows")
+    // (Kodi 0.99.144) a row of wide cards only stands closer to the next: each row at its own top
+    val tops = remember(model.rows) { MusicModel.rowTops(model.rows) }
+    val at = MusicModel.rowsScroll(tops, model.firstRow)
+    val scroll by animateDpAsState(-at.dp, tween(320, easing = FastOutSlowInEasing), label = "musicRows")
     Box(Modifier.offset { IntOffset(0, (TOP + scroll).roundToPx()) }) {
         model.rows.forEachIndexed { r, row ->
-            if (r < model.firstRow - 1 || r > model.firstRow + MusicModel.ROWS_SHOWN) return@forEachIndexed
-            Box(Modifier.offset(y = (ROW_H + ROW_GAP) * r)) {
+            // the rows in the window, and one each side of it for the scroll
+            if (tops[r + 1] < at - ROW_H.value || tops[r] > at + MusicModel.ROWS_VIEW + ROW_H.value) return@forEachIndexed
+            Box(Modifier.offset(y = tops[r].dp)) {
                 PText(row.title, 15.sp, FontWeight.SemiBold, p.text.copy(alpha = 0.95f), Modifier.offset(x = SEARCH_X))
                 CardRow(model, r, row, lit && model.rowAt == r)
             }

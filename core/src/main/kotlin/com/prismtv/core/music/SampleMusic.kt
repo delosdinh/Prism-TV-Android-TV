@@ -67,7 +67,19 @@ object SampleMusic : MusicSource {
         artist = ARTISTS[i % ARTISTS.size], art = "sample:landscape/${(i * 3 + 1) % 20}", duration = 200 + (i * 13) % 90,
     )
 
-    fun videoRows() = listOf(MusicRow("Your Music Videos", (0 until 8).map(::video)), MusicRow("${ARTISTS[0]} on YouTube", (8 until 16).map(::video)))
+    /**
+     * The Music Videos tab's rows, made up (Kodi 0.99.144's: the playing artist's 24, Recently Watched, a server's, two
+     * more artists' 12, New and Top Music Videos).
+     */
+    fun videoRows(artist: String = "", watched: List<MusicItem> = emptyList()) = listOfNotNull(
+        MusicRow("${artist.ifEmpty { ARTISTS[0] }} on YouTube", (0 until 24).map(::video)),
+        watched.takeIf { it.isNotEmpty() }?.let { MusicRow("Recently Watched", it) },
+        MusicRow("Music Videos on Jellyfin", (50 until 58).map(::video)),
+        MusicRow("${ARTISTS[1]} on YouTube", (60 until 72).map(::video)),
+        MusicRow("${ARTISTS[2]} on YouTube", (72 until 84).map(::video)),
+        MusicRow("New Music Videos", (84 until 96).map(::video)),
+        MusicRow("Top Music Videos", (96 until 108).map(::video)),
+    )
     override fun videoOf(track: MusicItem): MusicItem? = video(track.id.removePrefix("ss").toIntOrNull() ?: 0)
     fun searchVideos(q: String) = (0 until 4).map(::video)
     fun videosAfter(v: MusicItem) = (1..12).map { video((v.id.takeLast(2).toIntOrNull() ?: 0) + it) }
