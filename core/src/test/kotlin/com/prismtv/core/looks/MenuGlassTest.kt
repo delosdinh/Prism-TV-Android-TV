@@ -55,8 +55,10 @@ class MenuGlassTest {
         assertEquals(0x8F8FB5, clear.menuCell().glass.rgb)         // Clear column on the System colour's row
         val own = liquid.copy(menuColour = MenuColour.LIGHT)
         assertEquals(0xFFFFFF, own.menuCell().glass.rgb)           // its own colour once the knob moved
-        assertEquals(MenuColour.DARK, MenuColour.stepFor(MenuColour.MATERIAL, MaterialColour.DARK))
-        assertEquals(MenuColour.CLEAR, MenuColour.stepFor(MenuColour.CLEAR, MaterialColour.DARK))
+        // (Kodi 0.99.148) following the Material colour is a step of its own, the first, and says what it gives now
+        assertEquals(MenuColour.MATERIAL, MenuColour.STEPS.first())
+        assertEquals("Dark", MaterialColour.DARK.now(Appearance.LIGHT))
+        assertEquals("Light", MaterialColour.SYSTEM.now(Appearance.LIGHT))
     }
 
     @Test
@@ -84,5 +86,33 @@ class MenuGlassTest {
         // the dark words' green and red are darker than the system ones
         assertTrue(MenuGlass.luma((MenuGlass.GREEN_ON_LIGHT and 0xFFFFFF).toInt()) < 80f)
         assertTrue(MenuGlass.luma((MenuGlass.RED_ON_LIGHT and 0xFFFFFF).toInt()) < 80f)
+    }
+
+    @Test
+    fun underWhiteWordsADarkPictureIsBrightenedAndBlackBecomesGrey() {
+        // (Kodi 0.99.148, menus.lift) bright: as it is; mid-dark: up to 150 by gain alone; very dark: gain 3, then grey
+        val bright = MenuGlass.lift(200f)
+        assertEquals(1f, bright.gain, 0f)
+        assertEquals(0f, bright.grey, 0f)
+        val mid = MenuGlass.lift(60f)
+        assertEquals(2.5f, mid.gain, 0.0001f)
+        assertEquals(0f, mid.grey, 0f)
+        val dark = MenuGlass.lift(40f)
+        assertEquals(3f, dark.gain, 0f)
+        assertEquals(150f, dark.of(40f), 0.01f)
+        // over black the Dark menu is a neutral grey, about #37373B as in Kodi (iOS's dark menu over black, never black)
+        val cell = MenuGlass.cell(Appearance.DARK, MenuGlass.Column.LIQUID, blurredUnder = true)
+        val m = MenuGlass.whiteMatrix(cell.glass.rgb, cell.glass.alpha, MenuGlass.lift(0f).grey, 1f)
+        val black = m.on(0f, 0f, 0f)
+        assertEquals(0x37.toFloat(), black[0], 1f)
+        assertEquals(0x37.toFloat(), black[1], 1f)
+        assertEquals(0x3B.toFloat(), black[2], 1f)
+        // with no lift it is the screen's dim and the tint exactly, as the veil and the fill drew it
+        val plain = MenuGlass.whiteMatrix(cell.glass.rgb, cell.glass.alpha, 0f, 1f).on(200f, 100f, 50f)
+        assertEquals(200f * (1f - MenuGlass.DIM) * (1f - cell.glass.alpha) + 0x1C * cell.glass.alpha, plain[0], 0.01f)
+        assertEquals(3f, MenuGlass.gainMatrix(3f)[12], 0f)
+        // (Kodi 0.99.150, his pick) pastel rows on glass with white words; Light keeps its darker ones
+        assertEquals(0xFFB8BE, (MenuGlass.RED_ON_GLASS and 0xFFFFFF).toInt())
+        assertEquals(0xA8F3C4, (MenuGlass.GREEN_ON_GLASS and 0xFFFFFF).toInt())
     }
 }

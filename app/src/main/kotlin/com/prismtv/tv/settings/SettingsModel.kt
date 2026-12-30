@@ -32,9 +32,10 @@ data class StepItem(val stored: String, val title: String, val note: String)
 enum class StepsKind(val title: String, val blurb: String, val first: String, val last: String) {
     COLOUR("System colour", "The colour of Settings, pop-ups, the source list and the keyboard.", "Light", "Automatic"),
     MATERIAL("Material design", "How see-through the bar, the buttons and the pills are.", "Clear", "Opaque"),
-    MATCOLOUR("Material colour", "The colour of the bar, the buttons and the pills.", "System", "Clear"),
+    // (Kodi 0.99.148, his "just clarify that in the settings": which steps change with the System colour)
+    MATCOLOUR("Material colour", "The tint of the bar, the buttons and the pills. Light, Balanced and Dark never change; Clear Glass takes a tint from the System colour, except with Frosted Glass.", "System", "Clear"),
     BACKDROP("Settings background", "What Settings and the pages like it stand on.", "Plain", "See-through"),
-    MENUCOLOUR("Menu colour", "The colour of the menu a long press opens.", "System", "Clear"),
+    MENUCOLOUR("Menu colour", "The colour of the menu a long press opens. Light, Balanced and Dark never change; Clear Glass takes a tint from the System colour.", "Material", "Clear"),
     TEXTSIZE("Text size", "Prism TV will adjust its text to the size you choose below.", "A", "A"),
     HOMEVIEW("Home layout", "Spotlight: one row at a time under the title. Peek: the row under the title, the next one peeking in below. More rows: the title moves up and two or three rows show under it. Rows only: rows fill the screen under the bar.", "Spotlight", "Rows only");
 
@@ -319,7 +320,7 @@ class SettingsModel(
             StepsKind.MATERIAL -> value(MaterialDesign.ID)
             StepsKind.MATCOLOUR -> value(MaterialColour.ID)
             StepsKind.BACKDROP -> value(SettingsBackground.ID)
-            StepsKind.MENUCOLOUR -> MenuColour.stepFor(MenuColour.of(value(MenuColour.ID)), MaterialColour.of(value(MaterialColour.ID))).stored
+            StepsKind.MENUCOLOUR -> MenuColour.of(value(MenuColour.ID)).stored
             StepsKind.TEXTSIZE -> value(TextSize.ID)
             StepsKind.HOMEVIEW -> value(AndroidCatalogue.HOME_LAYOUT)
         }

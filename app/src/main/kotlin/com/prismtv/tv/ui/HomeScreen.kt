@@ -724,7 +724,7 @@ private fun RowGuide(model: HomeModel, shown: Boolean) {
     // (Kodi 0.99.146, his "With the row guide, can it use the same blur as the context menu?") in Light it stands on the
     // long-press menu's Light glass (the picture lifted and washed white); elsewhere the bar's glass, blurred as the menu's
     val menu = rememberMenuGlass()
-    val onMenuGlass = menu.picture != null
+    val onMenuGlass = menu.light
     val ink = if (onMenuGlass) menu.ink else glassText(GlassRole.BAR)
     val blue = if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
     val slide = with(LocalDensity.current) { 10.dp.roundToPx() }

@@ -89,6 +89,11 @@ fun Modifier.glass(
      * before.
      */
     pictureFilter: ColorFilter? = null,
+    /**
+     * (Kodi 0.99.148) A colour filter the picture goes through first, each colour clipped at 255 before [pictureFilter]
+     * (white words' menu glass: a dark picture brightened, [com.prismtv.core.looks.MenuGlass.gainMatrix]).
+     */
+    pictureFirst: ColorFilter? = null,
 ): Modifier = composed {
     val look = LocalLook.current
     val backdrop = LocalBackdrop.current
@@ -199,8 +204,12 @@ fun Modifier.glass(
                     }
                 }
                 val filtered = see && pictureFilter != null
+                val first = filtered && pictureFirst != null
                 if (filtered) {
                     drawIntoCanvas { c -> c.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = pictureFilter }) }
+                }
+                if (first) {
+                    drawIntoCanvas { c -> c.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = pictureFirst }) }
                 }
                 if (see) {
                     val blurredInside = !liquid || insideNow == LiquidInside.BLURRED
@@ -225,6 +234,7 @@ fun Modifier.glass(
                         clipPath(frostClip) { under(0f, blurred = true, forLiquid = false) }
                     }
                 }
+                if (first) drawIntoCanvas { it.restore() }
                 if (filtered) {
                     drawIntoCanvas { it.restore() }
                 } else {

@@ -30,7 +30,15 @@ import com.prismtv.design.theme.LocalPalette
  * step, and each step's name under its dot, the one in use standing out.
  */
 @Composable
-fun NamedSlider(step: Int, names: List<String>, modifier: Modifier = Modifier, track: Dp = 520.dp) {
+fun NamedSlider(
+    step: Int, names: List<String>, modifier: Modifier = Modifier, track: Dp = 520.dp,
+    /** Lines a name may take (Material colour's and Menu colour's first steps take more: the colour they give now). */
+    lines: Int = 2,
+    /** The names are already in the language chosen (made of words looked up one by one). */
+    raw: Boolean = false,
+    /** How wide each name may be, centred under its dot. */
+    nameW: Dp = 120.dp,
+) {
     val p = LocalPalette.current
     val steps = names.size
     val span = (steps - 1).coerceAtLeast(1)
@@ -56,14 +64,14 @@ fun NamedSlider(step: Int, names: List<String>, modifier: Modifier = Modifier, t
                     .border(1.dp, Color.White.copy(alpha = 0.9f), capsule),
             )
         }
-        Box(Modifier.size(track + 120.dp, 40.dp)) {
+        Box(Modifier.size(track + nameW, 8.dp + 16.dp * lines)) {
             names.forEachIndexed { i, name ->
                 val on = i == step
                 PText(
                     name, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal,
                     if (on) p.text else p.textSecondary.copy(alpha = 0.8f),
-                    Modifier.offset(track * (i.toFloat() / span), 0.dp).width(120.dp),
-                    maxLines = 2, align = TextAlign.Center, lineHeight = 16.sp,
+                    Modifier.offset(track * (i.toFloat() / span), 0.dp).width(nameW),
+                    maxLines = lines, align = TextAlign.Center, lineHeight = 16.sp, raw = raw,
                 )
             }
         }
