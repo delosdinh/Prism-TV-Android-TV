@@ -234,10 +234,10 @@ internal fun SourceRow(s: Source, focused: Boolean, modifier: Modifier, playing:
                 }
             }
         }
-        val status = when (s.cached) {
-            true -> if (focused || light) Color(0xFF248A3D) else Color(0xFF8FE3A5)
-            false -> if (focused || light) Color(0xFFB25000) else Color(0xFFE8C07A)
-            null -> if (focused) Color(0xFF6E6E73) else p.text.copy(alpha = 0.6f)
+        val status = when {
+            s.warns -> if (focused || light) Color(0xFFB25000) else Color(0xFFE8C07A)
+            s.cached == true -> if (focused || light) Color(0xFF248A3D) else Color(0xFF8FE3A5)
+            else -> if (focused) Color(0xFF6E6E73) else p.text.copy(alpha = 0.6f)
         }
         PText(s.status, 12.sp, FontWeight.Medium, status, Modifier.offset(x = 300.dp, y = 29.dp).width(125.dp), align = TextAlign.End)
     }

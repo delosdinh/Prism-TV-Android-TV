@@ -2077,6 +2077,7 @@
   "The song’s own language is found by itself.": "曲の言語は自動で判別されます。",
   "Translated on the box itself and sent to no one; each new language downloads once (up to 70 MB).": "翻訳は本体で行われ、どこにも送信されません。新しい言語は一度だけダウンロードされます（最大70 MB）。",
   "Choose the language you want to read.": "読みたい言語を選んでください。",
+  "Server not answering": "サーバーが応答しません",
   "The hub bar, rows and cards, the featured banner and spoilers.": "ページバー、行とカード、注目のバナー、ネタバレ。",
   "Move the pages around: which sit in the bar and in which order, which sit in the menu tab at its end (Prism), and which are off.": "ページを移動します。バーに置くページと順序、末尾のメニュータブ（Prism）に置くページ、オフにするページを決めます。",
   "Watch Now is always first.": "「今すぐ見る」は常に先頭です。",
