@@ -134,6 +134,7 @@ fun MusicScreen(model: MusicModel, home: Backdrop?) {
             if (model.isGrid) Grid(model) else Rows(model)
         }
 
+        RailDim(model.area == MusicModel.Area.RAIL)
         Rail(model)
         MusicSideView(model)
 
@@ -209,6 +210,36 @@ private fun FoldedPill(model: MusicModel) {
         }
     }
 }
+
+/**
+ * (Kodi 0.99.146, his pick on two samples: "Dim the left side", then "make it very minimal") While a rail button has
+ * the focus the left of the page dims a little, under the rail and its name pill and over the cards, so the name pill
+ * reads over a card's title. The skin's left shade (black 92 % at the edge, 55 % at 0.55 of the way, none at its end)
+ * 550 dp wide at a fifth of its strength: 18 % at the edge, about 15 % under the name pill, 11 % halfway; in Light two
+ * thirds of that. In and out in 300 ms (sine), as Home's side menu dims Home. The cards stay where they are.
+ */
+@Composable
+private fun RailDim(shown: Boolean) {
+    val light = LocalPalette.current.appearance == com.prismtv.core.looks.Appearance.LIGHT
+    val k by animateFloatAsState(if (shown) 1f else 0f, tween(RAIL_DIM_MS, easing = RailDimEasing), label = "railDim")
+    if (k <= 0.001f) return
+    val strength = RAIL_DIM * (if (light) RAIL_DIM_LIGHT else 1f) * k
+    Canvas(Modifier.size(RAIL_DIM_W, 540.dp)) {
+        drawRect(
+            Brush.horizontalGradient(
+                0f to Color.Black.copy(alpha = 235 / 255f * strength),
+                0.55f to Color.Black.copy(alpha = 140 / 255f * strength),
+                1f to Color.Transparent,
+            ),
+        )
+    }
+}
+
+private val RAIL_DIM_W = 550.dp
+private const val RAIL_DIM = 0.2f
+private const val RAIL_DIM_LIGHT = 2f / 3f
+private const val RAIL_DIM_MS = 300
+private val RailDimEasing = CubicBezierEasing(0.37f, 0f, 0.63f, 1f)
 
 /** The glass rail: the section you are in on a faint disc, the focused button white with its name beside it. */
 @Composable

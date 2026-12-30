@@ -231,8 +231,8 @@ object AndroidCatalogue {
         ),
         Row.Pick(
             "subs_auto", "Subtitles by themselves",
-            "As on Apple TV: subtitles come on while this box’s sound is muted (a TV or amplifier muted with its own remote is not something the box hears), and after you skip back up to a minute, until the video is past where you were. They go off again by themselves.",
-            "both", listOf(Choice("both", "While muted and after skipping back"), Choice("muted", "While muted"), Choice("skipback", "After skipping back"), Choice("off", "Off")), null, true,
+            "As on Apple TV: subtitles come on while this box’s sound is muted (a TV or amplifier muted with its own remote is not something the box hears), and after you skip back up to 30 seconds, until the video is past where you were. They go off again by themselves.",
+            "both", listOf(Choice("both", "Muted and skipping back"), Choice("muted", "While muted"), Choice("skipback", "After skipping back"), Choice("off", "Off")), null, true,
         ),
         Row.Text(
             "aiometa_config", "AIOMetadata config link",

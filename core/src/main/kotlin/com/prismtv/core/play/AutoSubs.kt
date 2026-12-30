@@ -81,8 +81,11 @@ class AutoSubs {
     companion object {
         const val ID = "subs_auto"
 
-        /** A jump back further than this goes somewhere else; a smaller one than the least is a nudge. */
-        const val SKIP_MAX_MS = 60_000L
+        /**
+         * A jump back further than this goes somewhere else; a smaller one than the least is a nudge. (Kodi 0.99.146: 30 s,
+         * was 60; three presses or a scrub of 60 s back had left full subtitles on.)
+         */
+        const val SKIP_MAX_MS = 30_000L
         const val SKIP_MIN_MS = 2_500L
 
         /** This far past the place it jumped from, the stretch is over. */

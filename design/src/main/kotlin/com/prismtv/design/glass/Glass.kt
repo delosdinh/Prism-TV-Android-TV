@@ -10,6 +10,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -80,6 +83,12 @@ fun Modifier.glass(
      * glass on that page sees too (the Control Centre's: the skin darkens its pieces as it darkens the screen).
      */
     veil: Color? = null,
+    /**
+     * (Kodi 0.99.146) The picture seen through it drawn through this colour filter, in place of [veil] and [tint] (the
+     * long-press menu's Light glass, [com.prismtv.core.looks.MenuGlass.lightMatrix]); where no picture shows, the tint as
+     * before.
+     */
+    pictureFilter: ColorFilter? = null,
 ): Modifier = composed {
     val look = LocalLook.current
     val backdrop = LocalBackdrop.current
@@ -189,6 +198,10 @@ fun Modifier.glass(
                         shadowRings.forEach { (path, alpha) -> drawPath(path, Color.Black.copy(alpha = alpha)) }
                     }
                 }
+                val filtered = see && pictureFilter != null
+                if (filtered) {
+                    drawIntoCanvas { c -> c.saveLayer(Rect(Offset.Zero, size), Paint().apply { colorFilter = pictureFilter }) }
+                }
                 if (see) {
                     val blurredInside = !liquid || insideNow == LiquidInside.BLURRED
                     if (liquid && lens != null) {
@@ -212,8 +225,12 @@ fun Modifier.glass(
                         clipPath(frostClip) { under(0f, blurred = true, forLiquid = false) }
                     }
                 }
-                if (see && veil != null) drawPath(clip, veil)
-                drawPath(clip, fill)
+                if (filtered) {
+                    drawIntoCanvas { it.restore() }
+                } else {
+                    if (see && veil != null) drawPath(clip, veil)
+                    drawPath(clip, fill)
+                }
                 if (liquid && launcherRim) {
                     clipPath(clip) { drawRect(specular) }
                     drawOutline(outline, liquidEdge, style = Stroke(1.3.dp.toPx()))

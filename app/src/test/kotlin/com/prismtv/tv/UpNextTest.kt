@@ -98,8 +98,29 @@ class UpNextTest {
     private val introAndCredits = mapOf("intro" to listOf(Segments.Span(60.0, 120.0)), "credits" to listOf(Segments.Span(2600.0, null)))
 
     @Test
+    fun theEndScreenWaitsForTheControlsAndThePauseToGo() {
+        // (the Kodi add-on's 0.99.146) it comes once they are gone, rather than closing them under his hands
+        model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        video.positionMs = 2_570_000
+        model.tick()
+        assertNull(model.endScreen)          // the controls the start brought up are still there
+        now += PlayerModel.CONTROLS_MS
+        model.onKey(Nav.PLAY_PAUSE)
+        assertEquals(false, model.playing)
+        model.tick()
+        assertNull(model.endScreen)          // paused: the controls stay
+        model.onKey(Nav.PLAY_PAUSE)
+        model.tick()
+        assertNull(model.endScreen)
+        now += PlayerModel.CONTROLS_MS
+        model.tick()
+        assertEquals("Next Episode in 20", model.endScreen!!.nextLabel(now))
+    }
+
+    @Test
     fun theEndScreenComesNearTheEndAndCountsDownToTheNextEpisode() {
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 2_500_000
         model.tick()
         assertNull(model.endScreen)
@@ -124,6 +145,7 @@ class UpNextTest {
     @Test
     fun watchCreditsPutsTheScreenAwayUntilTheVideoRunsOut() {
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 2_600_000
         model.tick()
         assertNotNull(model.endScreen)
@@ -157,6 +179,7 @@ class UpNextTest {
     fun withoutAutoplayTheButtonSaysPlayNextEpisode() {
         settings["autoplay_next"] = "false"
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 2_600_000
         model.tick()
         assertEquals("Play Next Episode", model.endScreen!!.nextLabel(now))
@@ -174,6 +197,7 @@ class UpNextTest {
     @Test
     fun theEpisodeRunningOutUnderTheScreenPlaysTheNextOneAtOnce() {
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 2_600_000
         model.tick()
         assertNotNull(model.endScreen)
@@ -187,6 +211,7 @@ class UpNextTest {
         // (0.99.122) the card used to go with the player as the file ended under it
         settings["autoplay_next"] = "false"
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 2_600_000
         model.tick()
         assertEquals(true, model.endScreen!!.corner)
@@ -265,10 +290,12 @@ class UpNextTest {
     fun theSkipButtonJumpsOverTheIntroAndTheCreditsBringTheEndScreen() {
         segments = introAndCredits
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 70_000
         model.tick()
         assertEquals("Skip Intro", model.skip!!.label)
         model.onKey(Nav.OK)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         assertNull(model.skip)
         assertEquals(120_000L, video.positionMs)
         // offered once: back into the intro, no button
@@ -290,6 +317,7 @@ class UpNextTest {
         video.chapterStarts = listOf(0L, 1_200_000L, 2_550_000L)
         video.chapterTitles = listOf("Chapter 1", "Chapter 2", "End Credits")
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 2_540_000
         model.tick()
         assertNull(model.endScreen)
@@ -313,6 +341,7 @@ class UpNextTest {
         // its end, not at 95 %
         lines[show.tmdb.toString()] = "1x5=100"
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 2_590_000
         model.tick()
         assertNull(model.endScreen)
@@ -329,6 +358,7 @@ class UpNextTest {
         val stops = mutableListOf<Double>()
         progress.stopped = { _, pct -> stops += pct }
         model.start(episode, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         video.positionMs = 2_300_000
         model.tick()
         assertNotNull(model.endScreen)
@@ -369,6 +399,7 @@ class UpNextTest {
         // two stretches of credits: a scene between them (mid-credits) and one after the last (post-credits)
         segments = mapOf("credits" to listOf(Segments.Span(2400.0, 2460.0), Segments.Span(2500.0, 2620.0)))
         model.start(film, SampleSources.sources(), 0, fallBack = false)
+        now += PlayerModel.CONTROLS_MS     // the controls it brought up are gone (the end screen waits for them)
         // the first stretch of credits: no Skip Credits, the end screen instead
         video.positionMs = 2_401_000
         model.tick()

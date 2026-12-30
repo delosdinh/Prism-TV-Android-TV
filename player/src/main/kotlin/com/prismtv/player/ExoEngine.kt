@@ -1306,7 +1306,8 @@ class ExoEngine(private val context: Context, first: PlayerSetup? = null) : Engi
         subtitlesChecked = true
         val lang = (0 until audio.length).firstOrNull { audio.isTrackSelected(it) }?.let { audio.getTrackFormat(it).language }
             ?.substringBefore('-')?.lowercase()
-        if (lang.isNullOrEmpty() || lang == "und" || lang in current.myLanguages) return
+        // (Kodi 0.99.146) audio tagged with no language of its own ("und", "mul", "zxx"...) is no foreign language
+        if (com.prismtv.core.sources.Languages.noLanguage(lang) || lang in current.myLanguages) return
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
             .setPreferredTextLanguages(*current.myLanguages.toTypedArray())
             .build()

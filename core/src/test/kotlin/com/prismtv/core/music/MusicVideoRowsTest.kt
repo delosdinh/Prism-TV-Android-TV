@@ -162,24 +162,30 @@ class MusicVideoRowsTest {
             listOf("Nova Rae on YouTube", "Recently Watched", "Sol Avenue on YouTube", "Mira Vale on YouTube", "New Music Videos", "Top Music Videos"),
             rows.map { it.title },
         )
-        // the playing artist's: pages read until 24 of their own (four a page, three pages at most), no lyric videos
+        // (Kodi 0.99.145) the playing artist's: the first page only, their own (four), no lyric videos
         val playing = rows[0].items
-        assertEquals(12, playing.size)
+        assertEquals(listOf("novarae-1-1", "novarae-1-2", "novarae-1-3", "novarae-1-4"), playing.map { it.id })
         assertTrue(playing.none { "lyr" in it.id })
-        // the other artists: 12 each (three pages)
-        assertEquals(12, rows[2].items.size)
+        assertEquals(4, rows[2].items.size)
+        // one search a row as the tab opens
+        assertEquals(3, web.posted.count { "/search" in it })
         // Top leaves out what New has
         assertEquals(listOf("top2", "top3"), rows[5].items.map { it.id })
         // YouTube's rows of an artist load more; New, Top and Recently Watched do not
         assertTrue(hub.rowHasMore("Nova Rae on YouTube"))
         assertFalse(hub.rowHasMore("Recently Watched"))
         assertFalse(hub.rowHasMore("New Music Videos"))
+        // more: pages until twelve new ones (three pages at most)
         val more = hub.rowMore("Nova Rae on YouTube", playing)
-        assertEquals(listOf("novarae-4-1", "novarae-4-2", "novarae-4-3", "novarae-4-4", "novarae-5-1"), more.map { it.id }.take(5))
-        assertEquals(8, more.size)
+        assertEquals(12, more.size)
+        assertEquals("novarae-2-1", more.first().id)
+        assertEquals("novarae-4-4", more.last().id)
+        assertTrue(hub.rowHasMore("Nova Rae on YouTube"))
+        val last = hub.rowMore("Nova Rae on YouTube", playing + more)
+        assertEquals(listOf("novarae-5-1", "novarae-5-2", "novarae-5-3", "novarae-5-4"), last.map { it.id })
         // page five was the last
         assertFalse(hub.rowHasMore("Nova Rae on YouTube"))
-        assertTrue(hub.rowMore("Nova Rae on YouTube", playing + more).isEmpty())
+        assertTrue(hub.rowMore("Nova Rae on YouTube", playing + more + last).isEmpty())
     }
 
     @Test

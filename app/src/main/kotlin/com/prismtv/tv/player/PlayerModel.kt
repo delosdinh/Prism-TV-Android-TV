@@ -950,6 +950,9 @@ class PlayerModel(
             percent = setting("upnext_percent").toIntOrNull() ?: 99, countdown = countdown,
         )
         if (!due.now) return
+        // (Kodi 0.99.146: the end screen waits out pop-ups) not over the controls, a menu, Stream info, the sources panel
+        // or the side bar, and not while paused: it comes once they are gone, rather than closing them under his hands
+        if (controls || episodesBar?.open == true) return
         endAsked = true
         askEnd(p, UpNext.seconds(countdown, positionMs / 1000.0, total, due.atCredits), setting("autoplay_next") != "false")
     }

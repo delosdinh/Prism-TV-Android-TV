@@ -217,11 +217,11 @@ class MusicHub(
      * locked at 9 titles. Also can flesh out the music video page a little? Right now it only populates if you're
      * playing something [...] can it show more than that even if nothing is playing?"). Rows, each left out when it has
      * nothing:
-     *  - "<[artist]> on YouTube": the artist playing (or played last), their own videos, YouTube's pages read until
-     *    [VIDEO_ROW] are kept (at most [VIDEO_PAGES] pages);
+     *  - "<[artist]> on YouTube": the artist playing (or played last), their own videos from the first page of
+     *    YouTube's search (Kodi 0.99.145: his box took 15.6 s to open the tab when rows read up to three pages);
      *  - Recently Watched: the music videos played ([MusicLibrary.watchedVideos]; never kept here);
      *  - his own: Jellyfin and Emby;
-     *  - the [VIDEO_ARTISTS] artists he listens to most ([MusicLibrary.topArtists]), [VIDEO_FEW] of their own videos each;
+     *  - the [VIDEO_ARTISTS] artists he listens to most ([MusicLibrary.topArtists]), their own videos (one page each);
      *  - New Music Videos: YouTube Music's New releases page, its music video shelf (Kodi asks the YouTube add-on for
      *    official videos of the last week: Android has no such add-on);
      *  - Top Music Videos: YouTube Music's charts for the box's country, its video chart, none of New's.
@@ -235,7 +235,7 @@ class MusicHub(
         }
         val others = library.topArtists(VIDEO_ARTISTS + 1).map { MusicWords.plainTitle(it).trim() }
             .filter { it.isNotEmpty() && MusicWords.plain(it) != MusicWords.plain(a) }.take(VIDEO_ARTISTS)
-        val playing = { if (a.isEmpty()) null else tubePages(a, "", a, VIDEO_ROW, fresh = fresh) }
+        val playing = { if (a.isEmpty()) null else tubePages(a, "", a, VIDEO_MORE, pages = VIDEO_FIRST, fresh = fresh) }
         val own = {
             rowsOf(keptText("music:videos:own", fresh) {
                 val servers = sources().filter { it.kind == "jellyfin" || it.kind == "emby" }
@@ -243,7 +243,7 @@ class MusicHub(
                     .filterNotNull().filter { it.items.isNotEmpty() })
             })
         }
-        val theirs = others.map { o -> { tubePages(o, "", o, VIDEO_FEW, fresh = fresh) } }
+        val theirs = others.map { o -> { tubePages(o, "", o, VIDEO_MORE, pages = VIDEO_FIRST, fresh = fresh) } }
         val new = { keptFor("music:videos:new", fresh) { youtube.newVideos() } }
         val top = { keptFor("music:videos:top", fresh) { youtube.topVideos() } }
         val got = parallel(listOf(playing, own, new, top) + theirs)
@@ -287,14 +287,16 @@ class MusicHub(
     }
 
     /**
-     * Videos of YouTube's search for [query] from the page [token] on, at most [VIDEO_PAGES] pages until [want] are
-     * found: [artist]'s own ([MusicVideos.ofArtist]), none [have] holds. (videos, the next page's token or "").
+     * Videos of YouTube's search for [query] from the page [token] on, at most [pages] pages until [want] are found:
+     * [artist]'s own ([MusicVideos.ofArtist]), none [have] holds. (videos, the next page's token or "").
      */
-    private fun tubePages(query: String, token: String, artist: String, want: Int, have: Set<String> = emptySet(), fresh: Boolean = false): Pair<List<MusicItem>, String> {
+    private fun tubePages(
+        query: String, token: String, artist: String, want: Int, have: Set<String> = emptySet(), pages: Int = VIDEO_PAGES, fresh: Boolean = false,
+    ): Pair<List<MusicItem>, String> {
         val out = ArrayList<MusicItem>()
         val seen = HashSet(have)
         var t = token
-        for (n in 0 until VIDEO_PAGES) {
+        for (n in 0 until pages) {
             val (found, next) = keptPage(query, t, fresh) ?: return out to ""
             for ((v, official) in found) if (v.id !in seen && MusicVideos.ofArtist(v, official, artist)) {
                 seen += v.id
@@ -589,11 +591,11 @@ class MusicHub(
         /** A server's music videos on the Music Videos tab (music.video_rows: 60). */
         const val VIDEOS = 60
 
-        /** The Music Videos tab (Kodi 0.99.144): the playing artist's row, the other artists' rows, how many artists. */
-        const val VIDEO_ROW = 24
-        const val VIDEO_FEW = 12
+        /** The Music Videos tab (Kodi 0.99.144): the artists played most, a row each. */
         const val VIDEO_ARTISTS = 3
-        /** At most this many of YouTube's pages for one row, or for one "more"; a "more" brings this many. */
+        /** (Kodi 0.99.145) A YouTube row's first fill: one page of its search; the rest as he scrolls. */
+        const val VIDEO_FIRST = 1
+        /** At most this many of YouTube's pages for one "more", until it brings [VIDEO_MORE] new ones. */
         const val VIDEO_PAGES = 3
         const val VIDEO_MORE = 12
         /** A page of YouTube's videos is kept six hours. */

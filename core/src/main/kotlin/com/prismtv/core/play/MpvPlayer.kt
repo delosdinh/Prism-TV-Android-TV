@@ -1,5 +1,6 @@
 package com.prismtv.core.play
 
+import com.prismtv.core.sources.Languages
 import java.io.File
 import java.util.Locale
 
@@ -132,6 +133,7 @@ class MpvPlayer(
             return
         }
         generation++
+        autoChecked = false
         lastUrl = url
         lastHeaders = headers
         now = Now(opened = true)
@@ -446,8 +448,15 @@ class MpvPlayer(
                 albumArt = p("albumart") == "yes",
             )
         }
+        if (!autoChecked && tracks.any { it.type == "audio" && it.selected }) {
+            autoChecked = true
+            if (setup.subtitles == "auto") noLanguageSubs(tracks, setup.myLanguages)?.let { link.setProperty(h, "sid", it) }
+        }
         tellShape()
     }
+
+    /** The Auto subtitles' first choice was looked at, for this video ([noLanguageSubs]). */
+    private var autoChecked = false
 
     private fun readChapters() {
         val count = link.getProperty(h, "chapter-list/count")?.toIntOrNull() ?: 0
@@ -538,6 +547,19 @@ class MpvPlayer(
                 else -> null
             }
             return listOfNotNull(codec, ch).joinToString(" ").ifEmpty { null }
+        }
+
+        /**
+         * (Kodi 0.99.146) Subtitles › Auto: mpv shows full subtitles when the audio isn't in one of your languages, and
+         * audio tagged with no language ("und", "mul"...) counted as such. Its choice put right: a forced track in one of
+         * your languages, else none (null: mpv's choice stands).
+         */
+        fun noLanguageSubs(tracks: List<MpvTrack>, mine: List<String>): String? {
+            val audio = tracks.firstOrNull { it.type == "audio" && it.selected } ?: return null
+            val sub = tracks.firstOrNull { it.type == "sub" && it.selected } ?: return null
+            if (!Languages.noLanguage(audio.lang) || sub.forced) return null
+            val forced = tracks.filter { it.type == "sub" && it.forced }
+            return mine.firstNotNullOfOrNull { m -> forced.firstOrNull { Languages.code(it.lang) == m }?.id } ?: "no"
         }
 
         /** "English · DD+ 5.1", "French · Forced", "English · SDH", as the Audio and Subtitles buttons list them. */

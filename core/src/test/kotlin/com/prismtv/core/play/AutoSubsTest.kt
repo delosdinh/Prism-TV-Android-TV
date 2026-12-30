@@ -127,6 +127,18 @@ class AutoSubsTest {
     }
 
     @Test
+    fun onlyJumpsOfThirtySecondsOrLessTurnThemOn() {
+        // (Kodi 0.99.146) a jump back to find a scene is not a missed line: 30 s at most, not a minute
+        val a = AutoSubs()
+        a.reset("both")
+        a.moved(300_000, 270_000)
+        assertEquals(300_000, a.until)
+        a.reset("both")
+        a.moved(300_000, 255_000)
+        assertEquals(0, a.until)
+    }
+
+    @Test
     fun mutedAndSkippedBackTogetherEndOnlyWhenBothAreOver() {
         val v = Video()
         val a = AutoSubs()
