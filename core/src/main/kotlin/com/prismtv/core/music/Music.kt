@@ -127,7 +127,12 @@ data class Found(
 }
 
 /** An artist's page: their top songs and their albums. */
-data class ArtistPage(val top: List<MusicItem> = emptyList(), val albums: List<MusicItem> = emptyList())
+data class ArtistPage(
+    val top: List<MusicItem> = emptyList(),
+    val albums: List<MusicItem> = emptyList(),
+    /** (Kodi 0.99.143) the artist's music videos: the person's servers' first, then the artist's own on YouTube. */
+    val videos: List<MusicItem> = emptyList(),
+)
 
 /** A row of cards: its title and items. */
 data class MusicRow(val title: String, val items: List<MusicItem>)

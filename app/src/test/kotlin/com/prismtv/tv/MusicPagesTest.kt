@@ -156,18 +156,18 @@ class MusicPagesTest {
         graph.onKey(Nav.DOWN)
         assertEquals(MusicModel.Side.PLAY, page.sideAt)
         graph.onKey(Nav.DOWN)
-        assertEquals(MusicModel.Side.UP_1, page.sideAt)
+        assertEquals(MusicModel.Side.UP, page.sideAt)
+        assertEquals(0, page.sideUp)
         graph.onKey(Nav.DOWN)
-        assertEquals(MusicModel.Side.UP_2, page.sideAt)
-        graph.onKey(Nav.DOWN)
-        assertEquals(MusicModel.Side.UP_2, page.sideAt)
+        assertEquals(1, page.sideUp)
         val second = player.queue.upNext[1]
         graph.onKey(Nav.OK)
         assertEquals(second.key, player.now!!.key)
         assertEquals(Screen.MUSIC, graph.screen)
         // a hold on the first song: its menu, the song's own words (Like, not Add to Library)
         graph.onKey(Nav.UP)
-        assertEquals(MusicModel.Side.UP_1, page.sideAt)
+        assertEquals(MusicModel.Side.UP, page.sideAt)
+        assertEquals(0, page.sideUp)
         assertTrue(graph.canHold())
         val first = player.queue.upNext[0]
         graph.onHold()
@@ -178,13 +178,64 @@ class MusicPagesTest {
         graph.onKey(Nav.DOWN)
         graph.onKey(Nav.OK)
         assertFalse(player.queue.upNext.any { it.key == first.key })
-        assertEquals(MusicModel.Side.UP_1, page.sideAt)
+        assertEquals(MusicModel.Side.UP, page.sideAt)
+        assertEquals(0, page.sideUp)
         // Up to Play, Left from a song back to the cards
         graph.onKey(Nav.UP)
         assertEquals(MusicModel.Side.PLAY, page.sideAt)
         graph.onKey(Nav.DOWN)
         graph.onKey(Nav.LEFT)
         assertEquals(MusicModel.Area.ROWS, page.area)
+    }
+
+    @Test
+    fun theSideBarsUpNextScrollsThroughEverySongToCome() {
+        // the Kodi skin's 0.99.143 (his test of 0.99.142): the side bar's Up Next is one list of every song still to
+        // come, as Now Playing's, two in view; it scrolls a song at a time as the focus moves past them
+        graph.openSampleMusic("home")
+        val page = graph.music.page
+        val player = graph.music.player
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.OK)
+        graph.onKey(Nav.UP)
+        graph.onKey(Nav.RIGHT)
+        graph.onKey(Nav.DOWN)
+        val n = player.queue.upNext.size
+        assertTrue("the made-up queue has more than two songs to come", n > 2)
+        graph.onKey(Nav.DOWN)
+        assertEquals(0, page.sideUp)
+        assertEquals(0, page.sideUpTop)
+        graph.onKey(Nav.DOWN)
+        assertEquals(1, page.sideUp)
+        assertEquals(0, page.sideUpTop)
+        graph.onKey(Nav.DOWN)
+        assertEquals(2, page.sideUp)
+        assertEquals(1, page.sideUpTop)
+        // to the last song and no further
+        repeat(n + 3) { graph.onKey(Nav.DOWN) }
+        assertEquals(n - 1, page.sideUp)
+        assertEquals(n - 2, page.sideUpTop)
+        // back up: the list scrolls back once the focus passes its top; from the first song Up goes to Play
+        graph.onKey(Nav.UP)
+        assertEquals(n - 2, page.sideUp)
+        assertEquals(n - 2, page.sideUpTop)
+        graph.onKey(Nav.UP)
+        assertEquals(n - 3, page.sideUp)
+        assertEquals(n - 3, page.sideUpTop)
+        repeat(n - 3) { graph.onKey(Nav.UP) }
+        assertEquals(0, page.sideUp)
+        assertEquals(0, page.sideUpTop)
+        graph.onKey(Nav.UP)
+        assertEquals(MusicModel.Side.PLAY, page.sideAt)
+        // OK on a song deep in the list plays it; the songs after it stay, the focus kept on a song in view
+        repeat(3) { graph.onKey(Nav.DOWN) }
+        val third = player.queue.upNext[2]
+        assertEquals(2, page.sideUp)
+        graph.onKey(Nav.OK)
+        assertEquals(third.key, player.now!!.key)
+        assertEquals(MusicModel.Side.UP, page.sideAt)
+        assertTrue(page.sideUp < player.queue.upNext.size)
+        assertTrue(page.sideUp - page.sideUpTop in 0..1)
     }
 
     @Test
@@ -328,7 +379,8 @@ class MusicPagesTest {
         graph.onKey(Nav.DOWN)
         graph.onKey(Nav.OK)                              // Go to the artist
         assertEquals("artist", graph.music.page.section)
-        assertEquals(listOf("Top Songs", "Albums"), graph.music.page.rows.map { it.title })
+        // (Kodi 0.99.143) the artist's music videos after its own rows, as the search has them
+        assertEquals(listOf("Top Songs", "Albums", "Music Videos"), graph.music.page.rows.map { it.title })
         // a song's menu: Play Next adds it after the song that plays
         graph.onKey(Nav.OK)
         val player = graph.music.player

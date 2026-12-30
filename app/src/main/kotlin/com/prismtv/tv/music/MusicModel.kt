@@ -67,7 +67,7 @@ class MusicModel(
      * 0.99.140; Trung, 29 Dec 2026: "In the side panel music, currently cannot dismiss or interact with the up next
      * songs": OK plays one now, a hold opens its menu).
      */
-    enum class Side { HIDE, COVER, PREV, PLAY, NEXT, UP_1, UP_2 }
+    enum class Side { HIDE, COVER, PREV, PLAY, NEXT, UP }
 
     data class RailButton(val section: String, val label: String)
 
@@ -113,6 +113,16 @@ class MusicModel(
 
     /** The side bar's button in focus (while [area] is [Area.SIDE]). */
     var sideAt by mutableStateOf(Side.PLAY)
+        private set
+
+    /**
+     * The side bar's Up Next (Kodi 0.99.143, its list 457): one list of every song still to come, as Now Playing's
+     * (the queue, autoplay's songs at its end), two in view, scrolling as the focus moves past one. [sideUp]: the song
+     * in focus while [sideAt] is [Side.UP]; [sideUpTop]: the first in view.
+     */
+    var sideUp by mutableIntStateOf(0)
+        private set
+    var sideUpTop by mutableIntStateOf(0)
         private set
 
     /**
@@ -225,6 +235,8 @@ class MusicModel(
                         shownRows = listOfNotNull(
                             p.top.takeIf { it.isNotEmpty() }?.let { MusicRow("Top Songs", it) },
                             p.albums.takeIf { it.isNotEmpty() }?.let { MusicRow("Albums", it) },
+                            // (Kodi 0.99.143) as the search has one, after the page's own rows
+                            p.videos.takeIf { it.isNotEmpty() }?.let { MusicRow("Music Videos", it) },
                         )
                     }
                     "browse" -> about?.let { shownRows = browse(it) }
@@ -266,8 +278,8 @@ class MusicModel(
     /** The song of the side bar's Up Next in focus: its place in Up Next, or null. */
     private fun sideSong(): Int? {
         if (area != Area.SIDE || !side) return null
-        val i = when (sideAt) { Side.UP_1 -> 0; Side.UP_2 -> 1; else -> return null }
-        return i.takeIf { it < (player?.queue?.upNext?.size ?: 0) }
+        if (sideAt != Side.UP) return null
+        return sideUp.takeIf { it < (player?.queue?.upNext?.size ?: 0) }
     }
 
     /**
@@ -275,11 +287,21 @@ class MusicModel(
      * place that is empty now, for the last song shown, else Play. [to] is where a moved song went in Up Next.
      */
     fun sideSongsChanged(to: Int? = null) {
-        if (sideAt != Side.UP_1 && sideAt != Side.UP_2) return
-        if (to == 0) sideAt = Side.UP_1 else if (to == 1) sideAt = Side.UP_2
         val n = player?.queue?.upNext?.size ?: 0
-        if (sideAt == Side.UP_2 && n < 2) sideAt = Side.UP_1
-        if (sideAt == Side.UP_1 && n < 1) sideAt = Side.PLAY
+        if (sideAt == Side.UP) {
+            if (to != null) sideUp = to
+            if (n < 1) {
+                sideAt = Side.PLAY
+                sideUp = 0
+            } else sideUp = sideUp.coerceIn(0, n - 1)
+        }
+        sideUpInView(n)
+    }
+
+    /** The song in focus kept in view: the list scrolls one song as the focus moves past the two shown. */
+    private fun sideUpInView(n: Int) {
+        if (sideAt == Side.UP) sideUpTop = sideUpTop.coerceIn((sideUp - (SIDE_UP_SHOWN - 1)).coerceAtLeast(0), sideUp)
+        sideUpTop = sideUpTop.coerceIn(0, (n - SIDE_UP_SHOWN).coerceAtLeast(0))
     }
 
     /** Hold OK: the card's own menu (a song of the side bar's Up Next: its own). */
@@ -361,8 +383,9 @@ class MusicModel(
      * Next (Left from Previous, or from the cover, back to the cards); Up from a button to the cover, from the cover to
      * the hide button at the top right (Left from it to Search, Down to the cover); OK on the cover opens Now Playing,
      * on hide folds the side bar into the pill, on a button does what it says. Down from a button to the first song of
-     * Up Next, Down again to the second (Up back); OK on one plays it now, a hold or Menu opens its menu, Left goes
-     * back to the cards (gen_music MS_UP, 0.99.140).
+     * Up Next in view, Down again along the list, which scrolls past the two shown (Up back, from the first to Play);
+     * OK on one plays it now, a hold or Menu opens its menu, Left goes back to the cards (gen_music MS_UP, 0.99.140;
+     * one scrolling list since 0.99.143).
      */
     private fun sideKey(k: Nav) {
         val p = player
@@ -371,7 +394,7 @@ class MusicModel(
         when (k) {
             Nav.LEFT -> when (sideAt) {
                 Side.HIDE -> area = Area.SEARCH
-                Side.COVER, Side.PREV, Side.UP_1, Side.UP_2 -> leaveSide()
+                Side.COVER, Side.PREV, Side.UP -> leaveSide()
                 Side.PLAY -> sideAt = Side.PREV
                 Side.NEXT -> sideAt = Side.PLAY
             }
@@ -380,18 +403,19 @@ class MusicModel(
                 Side.PLAY -> sideAt = Side.NEXT
                 else -> Unit
             }
-            Nav.UP -> sideAt = when (sideAt) {
-                Side.HIDE, Side.COVER -> Side.HIDE
-                Side.UP_1 -> Side.PLAY
-                Side.UP_2 -> Side.UP_1
-                else -> Side.COVER
+            Nav.UP -> when (sideAt) {
+                Side.HIDE, Side.COVER -> sideAt = Side.HIDE
+                Side.UP -> if (sideUp > 0) sideUp -= 1 else sideAt = Side.PLAY
+                else -> sideAt = Side.COVER
             }
-            Nav.DOWN -> sideAt = when (sideAt) {
-                Side.HIDE -> Side.COVER
-                Side.COVER -> Side.PLAY
-                Side.PREV, Side.PLAY, Side.NEXT -> if (ahead > 0) Side.UP_1 else sideAt
-                Side.UP_1 -> if (ahead > 1) Side.UP_2 else sideAt
-                else -> sideAt
+            Nav.DOWN -> when (sideAt) {
+                Side.HIDE -> sideAt = Side.COVER
+                Side.COVER -> sideAt = Side.PLAY
+                Side.PREV, Side.PLAY, Side.NEXT -> if (ahead > 0) {
+                    sideAt = Side.UP
+                    sideUp = sideUpTop
+                }
+                Side.UP -> if (sideUp + 1 < ahead) sideUp += 1
             }
             Nav.OK -> when (sideAt) {
                 Side.HIDE -> fold(true)
@@ -399,7 +423,7 @@ class MusicModel(
                 Side.PREV -> p?.previous()
                 Side.PLAY -> p?.toggle()
                 Side.NEXT -> p?.next()
-                Side.UP_1, Side.UP_2 -> sideSong()?.let { i ->
+                Side.UP -> sideSong()?.let { i ->
                     p?.jump(i)
                     sideSongsChanged()
                 }
@@ -408,6 +432,7 @@ class MusicModel(
             Nav.BACK -> leaveSide()
             else -> Unit
         }
+        sideUpInView(p?.queue?.upNext?.size ?: 0)
     }
 
     private fun intoContent() {
@@ -577,6 +602,9 @@ class MusicModel(
     fun reload() = load(section, query, subject, fresh = true)
 
     companion object {
+        /** The side bar's Up Next: how many songs show at once. */
+        const val SIDE_UP_SHOWN = 2
+
         val RAIL = listOf(
             RailButton("home", "Listen Now"), RailButton("albums", "Albums"), RailButton("artists", "Artists"),
             RailButton("playlists", "Playlists"), RailButton("recent", "Recently Played"),
