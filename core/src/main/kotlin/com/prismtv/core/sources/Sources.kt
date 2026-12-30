@@ -80,11 +80,14 @@ data class Source(
     }
 
     /** Cached, Not cached (the service would download it first) or the service alone (the skin's words). */
-    val status: String get() = if (holdsOther) "Holds $otherEpisode" else when (cached) {
+    val status: String get() = if (holdsOther) "Holds $otherEpisode" else if (silent) "Server not answering" else when (cached) {
         true -> if (service.isNotEmpty()) "Cached · $service" else "Cached"
         false -> if (service.isNotEmpty()) "Not cached · $service" else "Not cached"
         null -> service
     }
+
+    /** Its status is a warning (drawn in orange, not in "Cached"'s green). */
+    val warns: Boolean get() = holdsOther || silent || cached == false
 
     /** Another episode's file: never played by itself. */
     val holdsOther: Boolean get() = otherEpisode.isNotEmpty()
