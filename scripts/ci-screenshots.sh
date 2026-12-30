@@ -705,6 +705,14 @@ shot "music-videos"
 again --es prism.keys right
 sleep 1.5
 shot "music-videos-focus"
+# (Kodi 0.99.144) its rows: the playing artist's, a server's, the artists played most, New and Top Music Videos; rows of
+# wide cards as close to the next row as album rows; the first row's next videos loaded within 8 of its end
+again --es prism.keys down,down,down
+sleep 1.5
+shot "music-videos-rows"
+again --es prism.keys up,up,up,right,right,right,right,right,right,right,right,right,right,right,right,right,right,right,right
+sleep 1.5
+shot "music-videos-more"
 # their Up Next: beside YouTube's player (stepped aside into a window at the left; nothing is played here), then over
 # Prism TV's player (a Jellyfin or Emby video's; the test picture stands in for the video), in Light
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page video-upnext
@@ -1440,8 +1448,9 @@ fresh --es prism.set.app_language ru --es prism.sample on --es prism.action cc
 sleep 1.5
 shot "words-ru-control-centre"
 # a line longer than its box scrolls up by itself (the Kodi skin's 0.99.144; his test of 30 Dec 2026: "Any setting
-# description texts that's cutting off make it scrollable"): Home layout's line in German, still, then 6 s on, moving
-fresh --es prism.set.app_language de --es prism.sample on --es prism.action settings --es prism.tab Appearance --es prism.steps homeview
+# description texts that's cutting off make it scrollable"): Home layout's line in German at the largest text size
+# (four lines: its box holds three), still, then 6 s on, moving
+fresh --es prism.set.app_language de --es prism.set.text_size larger --es prism.sample on --es prism.action settings --es prism.tab Appearance --es prism.steps homeview
 sleep 1.5
 shot "words-de-homeview"
 sleep 9

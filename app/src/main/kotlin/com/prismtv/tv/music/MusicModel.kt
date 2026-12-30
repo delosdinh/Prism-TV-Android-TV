@@ -59,6 +59,12 @@ class MusicModel(
     private val playVideos: (List<MusicItem>, Int) -> Unit = { _, _ -> },
     /** A song of the side bar's Up Next held (or Menu): its menu, as Now Playing's Up Next has (by its place in Up Next). */
     private val sideSongMenu: (Int) -> Unit = {},
+    /**
+     * (Kodi 0.99.144) A row of the Music Videos tab that can load more (a YouTube row with pages left), by its title, and
+     * its next videos (none it has already).
+     */
+    private val rowHasMore: (String) -> Boolean = { false },
+    private val rowMore: suspend (String, List<MusicItem>) -> List<MusicItem> = { _, _ -> emptyList() },
 ) {
     enum class Area { RAIL, SEARCH, ROWS, GRID, SIDE, PILL }
 
@@ -535,6 +541,29 @@ class MusicModel(
             to > first + cardsShown - 1 -> to - cardsShown + 1
             else -> first
         }.coerceIn(0, maxOf(0, count - 1))
+        moreNear(rowAt, to, count)
+    }
+
+    /** The rows whose next videos are being asked for, by title (one ask at a time each). */
+    private val askingMore = HashSet<String>()
+
+    /**
+     * (Kodi 0.99.144, music_window._row_more) Within [MORE_NEAR] cards of a Music Videos row's end, its next videos are
+     * added to it (a YouTube row with pages left); the focus stays on its card.
+     */
+    private fun moreNear(r: Int, at: Int, count: Int) {
+        if (section != "videos" || count - 1 - at > MORE_NEAR) return
+        val title = rows.getOrNull(r)?.title ?: return
+        if (title in askingMore || !rowHasMore(title)) return
+        askingMore += title
+        val mine = token
+        background {
+            val have = rows.firstOrNull { it.title == title }?.items.orEmpty()
+            val more = runCatching { rowMore(title, have) }.getOrDefault(emptyList())
+            askingMore -= title
+            if (mine != token || more.isEmpty()) return@background
+            rows = rows.map { if (it.title == title) it.copy(items = it.items + more.filter { m -> it.items.none { h -> h.key == m.key } }) else it }
+        }
     }
 
     private fun moveRow(to: Int) {
@@ -602,6 +631,46 @@ class MusicModel(
     fun reload() = load(section, query, subject, fresh = true)
 
     companion object {
+        /** A Music Videos row's next videos are asked for this many cards before its end (Kodi: 8). */
+        const val MORE_NEAR = 8
+
+        /** A row of cards: its height and the gap to the next (dp; the skin's 432 px + 8). */
+        const val ROW_H = 216f
+        const val ROW_GAP = 4f
+
+        /**
+         * (Kodi 0.99.144, his "with the spacing between the rows maybe reduce it a little") A row of wide cards only
+         * (music videos, genres, moods: 16:9 at the top of the square) is this much closer to the next row (Kodi 119 px),
+         * as close as an album row; not the last row.
+         */
+        const val WIDE_LESS = 59.5f
+
+        /** The rows' window: two album rows (dp); the scroll never goes past the last row's foot at its bottom. */
+        const val ROWS_VIEW = 2 * ROW_H + ROW_GAP
+
+        private val WIDE = setOf(MusicKind.GENRE, MusicKind.MOOD, MusicKind.VIDEO)
+
+        fun wideRow(row: MusicRow): Boolean = row.items.isNotEmpty() && row.items.all { it.kind in WIDE }
+
+        /** Each row's top (dp under the first row's), then the rows' whole height. */
+        fun rowTops(rows: List<MusicRow>): List<Float> {
+            val out = ArrayList<Float>(rows.size + 1)
+            var y = 0f
+            rows.forEachIndexed { r, row ->
+                out += y
+                y += if (r == rows.lastIndex) ROW_H else ROW_H + ROW_GAP - if (wideRow(row)) WIDE_LESS else 0f
+            }
+            out += y
+            return out
+        }
+
+        /** How far the rows are scrolled with [first] at the top: never past the last row's foot (dp). */
+        fun rowsScroll(tops: List<Float>, first: Int): Float {
+            if (tops.size < 2) return 0f
+            val top = tops[first.coerceIn(0, tops.size - 2)]
+            return minOf(top, maxOf(0f, tops.last() - ROWS_VIEW))
+        }
+
         /** The side bar's Up Next: how many songs show at once. */
         const val SIDE_UP_SHOWN = 2
 

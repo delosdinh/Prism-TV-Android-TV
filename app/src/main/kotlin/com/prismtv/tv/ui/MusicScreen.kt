@@ -88,8 +88,10 @@ import kotlinx.coroutines.delay
 private val LEFT = 82.dp
 private val SEARCH_X = 92.dp
 private val TOP = 88.dp
-private val ROW_H = 216.dp
-private val ROW_GAP = 4.dp
+
+/** How far above the rows' top a row scrolled past it still shows (the focused card's glow stays whole). */
+private val ROWS_CUT_ABOVE = 8.dp
+private val ROW_H = MusicModel.ROW_H.dp
 private val SLOT = 155.dp
 private val CARD = 135.dp
 private val CARD_PAD = 10.dp
@@ -120,12 +122,14 @@ fun MusicScreen(model: MusicModel, home: Backdrop?) {
         Clock(Modifier.offset(750.dp, 26.dp).width(100.dp))
         PText("Music", 15.5.sp, FontWeight.Medium, p.text, Modifier.offset(850.dp, 26.dp).width(80.dp).wrapContentHeightCentre(), align = TextAlign.End)
 
-        // beside Now Playing's side bar the rows and the grid end at its edge (Kodi cuts a list off at its own width)
+        // beside Now Playing's side bar the rows and the grid end at its edge (Kodi cuts a list off at its own width); and
+        // the rows end under the header: a row scrolled up past the top is cut off there (as Kodi's grouplist cuts its own),
+        // not drawn under the search (seen on an artist's page once its Music Videos row made it scroll, 30 Dec 2026)
         val edge = SIDE_EDGE
         Box(
-            Modifier.fillMaxSize().then(
-                if (model.side) Modifier.drawWithContent { clipRect(right = edge.toPx()) { this@drawWithContent.drawContent() } } else Modifier,
-            ),
+            Modifier.fillMaxSize().drawWithContent {
+                clipRect(top = if (model.isGrid) 0f else (TOP - ROWS_CUT_ABOVE).toPx(), right = if (model.side) edge.toPx() else size.width) { this@drawWithContent.drawContent() }
+            },
         ) {
             if (model.isGrid) Grid(model) else Rows(model)
         }
@@ -256,11 +260,15 @@ private fun railIcon(section: String): ImageVector = when (section) {
 private fun Rows(model: MusicModel) {
     val p = LocalPalette.current
     val lit = model.area == MusicModel.Area.ROWS
-    val scroll by animateDpAsState(-(ROW_H + ROW_GAP) * model.firstRow, tween(320, easing = FastOutSlowInEasing), label = "musicRows")
+    // (Kodi 0.99.144) a row of wide cards only stands closer to the next: each row at its own top
+    val tops = remember(model.rows) { MusicModel.rowTops(model.rows) }
+    val at = MusicModel.rowsScroll(tops, model.firstRow)
+    val scroll by animateDpAsState(-at.dp, tween(320, easing = FastOutSlowInEasing), label = "musicRows")
     Box(Modifier.offset { IntOffset(0, (TOP + scroll).roundToPx()) }) {
         model.rows.forEachIndexed { r, row ->
-            if (r < model.firstRow - 1 || r > model.firstRow + MusicModel.ROWS_SHOWN) return@forEachIndexed
-            Box(Modifier.offset(y = (ROW_H + ROW_GAP) * r)) {
+            // the rows in the window, and one each side of it for the scroll
+            if (tops[r + 1] < at - ROW_H.value || tops[r] > at + MusicModel.ROWS_VIEW + ROW_H.value) return@forEachIndexed
+            Box(Modifier.offset(y = tops[r].dp)) {
                 PText(row.title, 15.sp, FontWeight.SemiBold, p.text.copy(alpha = 0.95f), Modifier.offset(x = SEARCH_X))
                 CardRow(model, r, row, lit && model.rowAt == r)
             }

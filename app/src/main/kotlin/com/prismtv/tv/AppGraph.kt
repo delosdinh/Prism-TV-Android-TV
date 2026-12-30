@@ -2454,8 +2454,13 @@ class AppGraph(
         youtube = { v, over -> musicVideoOnYoutube(v, over) },
         server = { v, s -> musicVideoInPlayer(v, s) },
         pauseMusic = {
-            // a song playing in YouTube's player stops (its player is needed); any other pauses, to go back to
-            if (music.player.onYoutube.isNotEmpty()) music.stopForVideo() else if (music.player.playing) music.player.toggle()
+            // a song playing in YouTube's player stops (its player is needed); any other pauses, to go back to; one still
+            // being asked for stops (Kodi 0.99.144: it started behind the video once its link came)
+            when {
+                music.player.onYoutube.isNotEmpty() -> music.stopForVideo()
+                music.player.loading -> music.player.stop()
+                music.player.playing -> music.player.toggle()
+            }
             platform.stopHello()
         },
         done = {
@@ -2466,6 +2471,7 @@ class AppGraph(
         background = background,
         subtitleWords = { youtube.captionsWords },
         nextSubtitles = { youtube.nextCaptions() },
+        watched = { v -> background { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { music.library.videoWatched(v) } } } },
     )
 
     /** A music video in YouTube's own player; the page it was started from stays where Back goes. */
