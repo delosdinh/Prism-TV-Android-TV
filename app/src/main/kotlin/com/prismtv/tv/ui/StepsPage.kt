@@ -34,6 +34,9 @@ import com.prismtv.tv.settings.StepsKind
 // 30 dp down, centred: the title, the page's line, the preview 600 x 232, the slider with every step named under it.
 private val PREVIEW_W = 600.dp
 private val PREVIEW_H = 232.dp
+
+/** The slider's length for a page of six steps (Menu colour): its names 112 dp wide. */
+private val WIDE_TRACK = 600.dp
 val PreviewShape = RoundedCornerShape(24.dp)
 
 /**
@@ -64,7 +67,12 @@ fun StepsPage(kind: StepsKind, step: Int, home: Backdrop?) {
         Spacer(Modifier.height(14.dp))
         val now = colourNow(kind)
         if (now == null) NamedSlider(at, items.map { it.title })
-        else NamedSlider(at, items.map { item -> now[item.stored]?.let { "${ownWords(item.title)}\n(${ownWords(it)})" } ?: ownWords(item.title) }, lines = 3, raw = true)
+        // Menu colour's six steps: a longer slider, each name no wider than its share, so the two long first names
+        // don't run into each other (seen on CI, 30 Dec 2026)
+        else NamedSlider(
+            at, items.map { item -> now[item.stored]?.let { "${ownWords(item.title)}\n(${ownWords(it)})" } ?: ownWords(item.title) },
+            track = if (items.size > 5) WIDE_TRACK else 520.dp, lines = 4, raw = true, nameW = if (items.size > 5) WIDE_TRACK / (items.size - 1) - 8.dp else 120.dp,
+        )
     }
 }
 
