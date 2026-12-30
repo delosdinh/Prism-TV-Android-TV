@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
@@ -39,9 +40,11 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.settings.AndroidCatalogue
 import com.prismtv.core.settings.Glyph
@@ -225,32 +228,50 @@ private fun ListPage(v: ListView, live: Boolean) {
  */
 @Composable
 private fun HelpText(text: String) {
-    val p = LocalPalette.current
+    ScrollingWords(text, 13.sp, 18.sp, lines = 6, LocalPalette.current.textSecondary, Modifier.fillMaxWidth())
+}
+
+/**
+ * Words in a box [lines] high: when they run longer they scroll up by themselves, as the Kodi skin's descriptions do
+ * (0.99.144; his test of 30 Dec 2026: "Any setting description texts that's cutting off make it scrollable"): a rest
+ * of [WORDS_REST_MS], then up at a line every [WORDS_LINE_MS], back to the top [WORDS_END_MS] after the end, and again.
+ * Words that fit stay still. Used by Settings' descriptions and the slider pages' lines.
+ */
+@Composable
+internal fun ScrollingWords(
+    text: String, size: TextUnit, lineHeight: TextUnit, lines: Int, color: Color, modifier: Modifier = Modifier,
+    align: TextAlign = TextAlign.Center,
+) {
     val k = LocalLook.current.textSize.scale
     val density = LocalDensity.current
-    val line = with(density) { (18.sp * k).toDp() }
+    val line = with(density) { (lineHeight * k).toDp() }
     val linePx = with(density) { line.toPx() }.coerceAtLeast(1f)
     val scroll = rememberScrollState()
     LaunchedEffect(text) {
         scroll.scrollTo(0)
         while (true) {
-            delay(HELP_REST_MS)
+            delay(WORDS_REST_MS)
             val far = scroll.maxValue
             if (far <= 0) break
-            scroll.animateScrollTo(far, tween((far / linePx * HELP_LINE_MS).toInt(), easing = LinearEasing))
-            delay(HELP_END_MS)
+            scroll.animateScrollTo(far, tween((far / linePx * WORDS_LINE_MS).toInt(), easing = LinearEasing))
+            delay(WORDS_END_MS)
             scroll.animateScrollTo(0, tween(450))
         }
     }
-    Box(Modifier.fillMaxWidth().height(line * 6 + 2.dp).verticalScroll(scroll, enabled = false)) {
-        PText(text, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth(), maxLines = Int.MAX_VALUE, align = TextAlign.Center, lineHeight = 18.sp)
+    // as tall as the words, at most [lines] (a short line takes no more room than before)
+    Box(modifier.heightIn(max = line * lines + 2.dp).verticalScroll(scroll, enabled = false)) {
+        PText(text, size, FontWeight.Normal, color, Modifier.fillMaxWidth(), maxLines = Int.MAX_VALUE, align = align, lineHeight = lineHeight)
     }
 }
 
-/** How long the words rest before they scroll, how long each line takes going up, and the rest at the end. */
-private const val HELP_REST_MS = 2_500L
-private const val HELP_LINE_MS = 1_400f
-private const val HELP_END_MS = 3_000L
+/**
+ * How long the words rest before they scroll, how long each line takes going up, and the rest at the end before they
+ * go back to the top: the Kodi skin's (0.99.144: textbox autoscroll delay 6000, time 2500, repeat 8000). They were
+ * 2.5 s, 1.4 s and 3 s here before.
+ */
+private const val WORDS_REST_MS = 6_000L
+private const val WORDS_LINE_MS = 2_500f
+private const val WORDS_END_MS = 8_000L
 
 /**
  * The page's large tile, cross-fading when the focused row's tile changes (as on tvOS; the launcher's PageArt). Each

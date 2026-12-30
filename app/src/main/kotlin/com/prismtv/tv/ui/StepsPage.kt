@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.core.looks.TextSize
@@ -44,7 +43,8 @@ fun StepsPage(kind: StepsKind, step: Int, home: Backdrop?) {
     Column(Modifier.fillMaxSize().padding(top = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         PText(kind.title, 30.sp, FontWeight.Bold, p.text)
         Spacer(Modifier.height(6.dp))
-        PText(kind.blurb, 14.sp, FontWeight.Normal, p.textSecondary, Modifier.width(600.dp), maxLines = 3, align = TextAlign.Center, lineHeight = 19.sp)
+        // three lines at most; a longer line (the Home layout's, in German, or at a larger text size) scrolls up by itself
+        ScrollingWords(kind.blurb, 14.sp, 19.sp, lines = 3, p.textSecondary, Modifier.width(600.dp))
         Spacer(Modifier.height(16.dp))
         Box(Modifier.size(PREVIEW_W, PREVIEW_H).clip(PreviewShape)) {
             when (kind) {

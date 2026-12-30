@@ -1430,6 +1430,13 @@ done
 fresh --es prism.set.app_language ru --es prism.sample on --es prism.action cc
 sleep 1.5
 shot "words-ru-control-centre"
+# a line longer than its box scrolls up by itself (the Kodi skin's 0.99.144; his test of 30 Dec 2026: "Any setting
+# description texts that's cutting off make it scrollable"): Home layout's line in German, still, then 6 s on, moving
+fresh --es prism.set.app_language de --es prism.sample on --es prism.action settings --es prism.tab Appearance --es prism.steps homeview
+sleep 1.5
+shot "words-de-homeview"
+sleep 9
+shot "words-de-homeview-scrolled"
 
 # How Home moves under the remote (the debug build with the made-up titles: slower than the release build, so compare
 # runs, not numbers): keys sent one by one through Android's input, as a remote's are. Frame times over the moves, the

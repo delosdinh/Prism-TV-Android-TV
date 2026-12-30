@@ -124,9 +124,9 @@ private fun Cards(model: AccountsModel) {
                     Spacer(Modifier.height(GAP))
                 }
                 Spacer(Modifier.height(4.dp))
-                PText(
+                ScrollingWords(
                     "Every account and key here belongs to this profile. Keys are your own: Prism TV has none built in.",
-                    12.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth(), align = TextAlign.Center, maxLines = 2,
+                    12.sp, 16.sp, lines = 2, p.textSecondary, Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -144,7 +144,7 @@ private fun SyncPage(model: AccountsModel) {
             Spacer(Modifier.height(20.dp))
             PText("Sync", 22.sp, FontWeight.Bold, p.text)
             Spacer(Modifier.height(8.dp))
-            PText(model.syncLine, 13.sp, FontWeight.Normal, p.textSecondary, maxLines = 2, align = TextAlign.Center)
+            ScrollingWords(model.syncLine, 13.sp, 17.5.sp, lines = 2, p.textSecondary, Modifier.fillMaxWidth())
             Spacer(Modifier.height(30.dp))
             val lit = model.menu == null
             SettingsRowView(RowLook("main", "Main source", value = model.mainLabel(), chevron = true), lit && model.syncAt == 0)
@@ -160,9 +160,9 @@ private fun SyncPage(model: AccountsModel) {
                 }
             }
             Spacer(Modifier.height(18.dp))
-            PText(
+            ScrollingWords(
                 "Continue Watching, watched marks and the watchlist are read from the main source. “All accounts, combined” reads every signed-in account and keeps each title once, with its latest position. What you watch here is sent to every account switched on.",
-                11.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth(), maxLines = 4,
+                11.sp, 15.sp, lines = 4, p.textSecondary, Modifier.fillMaxWidth(), align = TextAlign.Start,
             )
         }
     }
@@ -292,7 +292,7 @@ internal fun CardMenu(title: String, note: String, items: List<CardAction>, at: 
         ) {
             PText(title, 17.sp, FontWeight.Bold, p.text, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), align = TextAlign.Center)
             if (note.isNotEmpty()) {
-                PText(note, 12.5.sp, FontWeight.Normal, p.textSecondary, Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 10.dp), maxLines = 6, align = TextAlign.Center)
+                ScrollingWords(note, 12.5.sp, 17.sp, lines = 6, p.textSecondary, Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 10.dp))
             }
             items.drop(first).take(shown).forEachIndexed { j, a ->
                 val on = first + j == at

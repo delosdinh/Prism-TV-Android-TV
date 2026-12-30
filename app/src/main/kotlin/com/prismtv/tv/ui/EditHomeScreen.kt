@@ -109,7 +109,7 @@ fun EditHomeScreen(model: EditHomeModel, home: Backdrop?) {
         }
         PText(if (model.bar) "The bar and the ${model.menuName} menu" else HomeLayout.HUB_NAMES[model.hub].orEmpty(), 18.sp, FontWeight.SemiBold, p.text, Modifier.offset(65.dp, 330.dp).width(330.dp), align = TextAlign.Center)
         PText(model.info, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(65.dp, 358.dp).width(330.dp), align = TextAlign.Center)
-        PText(model.hint, 13.sp, FontWeight.Normal, p.textSecondary, Modifier.offset(75.dp, 395.dp).width(310.dp), maxLines = 4, align = TextAlign.Center)
+        ScrollingWords(model.hint, 13.sp, 17.5.sp, lines = 4, p.textSecondary, Modifier.offset(75.dp, 395.dp).width(310.dp))
         Row(Modifier.offset(65.dp, 486.dp).width(330.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
             model.buttons.forEachIndexed { i, words ->
                 val focused = model.area == EditArea.BUTTONS && model.buttonAt == i

@@ -110,7 +110,7 @@ private fun Preview(model: AddRowModel) {
     }
     PText(model.previewName, 15.5.sp, FontWeight.SemiBold, p.text, Modifier.offset(55.dp, 423.dp).width(350.dp), align = TextAlign.Center)
     PText(model.previewFrom, 13.5.sp, FontWeight.Normal, p.text.copy(alpha = 0.7f), Modifier.offset(55.dp, 451.dp).width(350.dp), align = TextAlign.Center)
-    PText(model.previewNote, 13.5.sp, FontWeight.Normal, p.text.copy(alpha = 0.55f), Modifier.offset(75.dp, 475.dp).width(310.dp), align = TextAlign.Center, maxLines = 3)
+    ScrollingWords(model.previewNote, 13.5.sp, 18.sp, lines = 3, p.text.copy(alpha = 0.55f), Modifier.offset(75.dp, 475.dp).width(310.dp))
 }
 
 @Composable
