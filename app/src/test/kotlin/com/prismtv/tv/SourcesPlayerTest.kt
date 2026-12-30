@@ -11,6 +11,8 @@ import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.sources.SampleSources
 import com.prismtv.tv.sources.SourcesModel
 import com.prismtv.tv.sources.SourcesZone
+import com.prismtv.tv.title.TitlePart
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -162,6 +164,48 @@ class SourcesPlayerTest {
         assertEquals(n, m.shown.size)
         assertEquals(next, m.focused?.stream)
         assertEquals("That source holds S01E09, not this episode. Choose another source.", m.note)
+    }
+
+    @Test
+    fun aTrailerOrExtraEndsOnTheTitlesPage() {
+        val t = SampleFeed.title(0)
+        graph.openTitle(t)
+        runBlocking { graph.title.load(); graph.title.loadExtras() }
+        keys(Nav.DOWN, Nav.DOWN, Nav.RIGHT)
+        fun onItsExtras(how: String) {
+            assertEquals(how, Screen.TITLE, graph.screen)
+            assertEquals(how, t.title, graph.title.title?.title)
+            assertEquals(how, TitlePart.EXTRAS to 1, graph.title.part to graph.title.at(TitlePart.EXTRAS))
+            assertNull(how, graph.player.item)
+        }
+        // in Prism TV's player: Back, the remote's Stop, and its own end
+        val stops = listOf<Pair<String, () -> Unit>>(
+            // the first Back puts the bar away, as in a film
+            "Back" to { keys(Nav.BACK, Nav.BACK) },
+            "Stop" to { graph.onMediaKey(MediaKey.STOP) },
+            "its end" to {
+                engine.positionMs = engine.durationMs
+                engine.isPlaying = false
+                engine.listener?.state(playing = false, buffering = false, ended = true)
+            },
+        )
+        stops.forEach { (how, stop) ->
+            graph.playClip(t, "https://example.invalid/clip.mp4")
+            assertEquals(how, Screen.PLAYER, graph.screen)
+            stop()
+            onItsExtras(how)
+        }
+        // in YouTube's own player
+        listOf<Pair<String, () -> Unit>>(
+            "YouTube, Back" to { keys(Nav.BACK) },
+            "YouTube, Stop" to { graph.onMediaKey(MediaKey.STOP) },
+            "YouTube, its end" to { graph.youtube.onState(0) },
+        ).forEach { (how, stop) ->
+            graph.playYoutube("dQw4w9WgXcQ", t.title)
+            assertEquals(how, Screen.YOUTUBE, graph.screen)
+            stop()
+            onItsExtras(how)
+        }
     }
 
     @Test
