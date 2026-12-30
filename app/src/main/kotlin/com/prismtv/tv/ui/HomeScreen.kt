@@ -199,8 +199,12 @@ private val PEEK_CARDS_FOOT = 450.5.dp
 private val MORE_BAR_DOWN = 83.dp
 private val MORE_BAR_RIGHT = 325.dp
 
-/** The name with no logo beside the words (More rows with the bar kept): up to two lines, from its foot. */
+/**
+ * The name with no logo beside the words (More rows with the bar kept): one line at its size when it fits this width,
+ * else two lines at MORE_BAR_NAME_TWO, from its foot (two lines at 40 sp reached the bar on CI, 30 Dec 2026).
+ */
 private val MORE_BAR_NAME_W = 300.dp
+private val MORE_BAR_NAME_TWO = 30.sp
 
 /** Rows only with its bar hidden: the rows rise this much into the bar's room. */
 private val ROWS_ONLY_UP = 50.dp
@@ -437,10 +441,22 @@ internal fun Hero(
             if (nameW == null) {
                 PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = p.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp, raw = raw)
             } else {
-                // beside the words: a long name takes a second line upwards, its foot where one line's is
-                val one = with(LocalDensity.current) { (p.nameSize * 1.2f * LocalLook.current.textSize.scale).toDp() }
-                Box(Modifier.offset(y = p.nameTop - one).size(nameW, one * 2), contentAlignment = Alignment.BottomStart) {
-                    PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.widthIn(max = nameW), maxLines = 2, shadow = true, letterSpacing = (-0.5).sp, raw = raw)
+                // beside the words: a name that fits stays one line at its size; a longer one takes two smaller lines
+                // upwards (two at the full size would reach the bar), its foot where one line's is
+                val k = LocalLook.current.textSize.scale
+                val density = LocalDensity.current
+                val measurer = rememberTextMeasurer()
+                val fits = remember(t.title, k, density) {
+                    measurer.measure(
+                        t.title, TextStyle(fontFamily = Inter, fontSize = p.nameSize * k, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+                        constraints = Constraints(maxWidth = with(density) { nameW.roundToPx() }), density = density,
+                    ).lineCount <= 1
+                }
+                val size = if (fits) p.nameSize else MORE_BAR_NAME_TWO
+                val foot = p.nameTop + with(density) { (p.nameSize * 1.2f * k).toDp() }
+                val tall = with(density) { (size * 1.2f * k).toDp() } * 2
+                Box(Modifier.offset(y = foot - tall).size(nameW, tall), contentAlignment = Alignment.BottomStart) {
+                    PText(t.title, size, FontWeight.Bold, Color.White, Modifier.widthIn(max = nameW), maxLines = if (fits) 1 else 2, shadow = true, letterSpacing = (-0.5).sp, raw = raw)
                 }
             }
         }
