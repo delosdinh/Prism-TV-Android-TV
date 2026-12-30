@@ -2,11 +2,6 @@ package com.prismtv.design.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -16,13 +11,11 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.lerp
 import com.prismtv.core.looks.Appearance
 import com.prismtv.core.looks.DesignChoice
-import com.prismtv.core.looks.PageTone
 import com.prismtv.core.looks.SettingsBackground
 import com.prismtv.design.glass.Backdrop
 import com.prismtv.design.glass.LocalHomeScene
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.PrismPalette
-import kotlinx.coroutines.delay
 
 /**
  * The page's own colour (Settings background › Plain): the look's colour with large soft clouds of its neighbouring
@@ -84,17 +77,6 @@ fun settingsVeil(p: PrismPalette, level: SettingsBackground, launcher: Boolean =
 fun SettingsBackdrop(p: PrismPalette, level: SettingsBackground, home: Backdrop?, modifier: Modifier) {
     // the launcher's side: the whole Home screen behind, frosted as its Settings (when something records it)
     val scene = if (LocalLook.current.choices.launcher(DesignChoice.SETTINGS_BACKDROP)) LocalHomeScene.current else null
-    // (Kodi 0.99.146) how bright each part of the picture is, for the second veil; looked at again now and then, as
-    // Home's picture behind can change
-    val under = scene ?: home
-    var cells by remember(under) { mutableStateOf<FloatArray?>(null) }
-    LaunchedEffect(under, level, p.appearance) {
-        if (under == null || level == SettingsBackground.PLAIN || p.appearance == Appearance.DARK) return@LaunchedEffect
-        while (true) {
-            if (under.hasPicture && !under.overVideo) under.gridLuma(PageTone.COLS, PageTone.ROWS)?.let { cells = it }
-            delay(TONE_EVERY_MS)
-        }
-    }
     Canvas(modifier) {
         val b = scene ?: home
         // (a film playing under the page can't be read back to frost: the plain background then)
@@ -104,10 +86,6 @@ fun SettingsBackdrop(p: PrismPalette, level: SettingsBackground, home: Backdrop?
         }
         drawLayer(b.frostedBlur)
         drawRect(settingsVeil(p, level, launcher = scene != null))
-        // (Kodi 0.99.146) a second veil where the picture needs it: white in Light over a dark part, the backdrop colour
-        // in Balanced over a bright part
-        val more = PageTone.moreVeil(p.appearance, cells)
-        if (more > 0f) drawRect((if (p.appearance == Appearance.LIGHT) Color.White else p.background).copy(alpha = more))
         // the soft light: centred a quarter in from the left, half-way down, half the width across (BLUR_GLOW)
         val r = size.width * 0.5f
         drawRect(
@@ -119,9 +97,6 @@ fun SettingsBackdrop(p: PrismPalette, level: SettingsBackground, home: Backdrop?
         )
     }
 }
-
-/** How often the picture behind a Settings-type page is looked at again for the second veil. */
-private const val TONE_EVERY_MS = 4_000L
 
 /** A colour between two (for previews that cross-fade looks). */
 fun mix(a: Color, b: Color, t: Float): Color = lerp(a, b, t)

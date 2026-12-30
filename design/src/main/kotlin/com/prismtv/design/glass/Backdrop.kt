@@ -116,40 +116,6 @@ class Backdrop internal constructor(
         }
     }
 
-    /**
-     * (Kodi 0.99.146, pagetone.tone) The mean brightness (0..255) of each part of a [cols] x [rows] grid of the whole
-     * picture, row by row, read from a copy [MEASURE] px wide; null as for [meanLuma].
-     */
-    suspend fun gridLuma(cols: Int, rows: Int): FloatArray? {
-        if (overVideo || !hasPicture || size.width < 1 || size.height < 1) return null
-        val w = MEASURE
-        val h = (MEASURE * size.height / size.width).coerceIn(rows, MEASURE * 4)
-        val layer = context.createGraphicsLayer()
-        return try {
-            layer.record(Density(1f), LayoutDirection.Ltr, IntSize(w, h)) {
-                scale(w / size.width.toFloat(), h / size.height.toFloat(), pivot = Offset.Zero) { drawLayer(sharp) }
-            }
-            val px = GlassPlatform.pixels(layer.toImageBitmap()) ?: return null
-            if (px.size < w * h) return null
-            val sum = DoubleArray(cols * rows)
-            val count = IntArray(cols * rows)
-            for (y in 0 until h) for (x in 0 until w) {
-                val c = px[y * w + x]
-                val a = (c ushr 24 and 0xFF) / 255.0
-                val cell = minOf(rows - 1, y * rows / h) * cols + minOf(cols - 1, x * cols / w)
-                sum[cell] += a * ((c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114) / 1000.0
-                count[cell]++
-            }
-            FloatArray(cols * rows) { (sum[it] / maxOf(1, count[it])).toFloat() }
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
-        } finally {
-            context.releaseGraphicsLayer(layer)
-        }
-    }
-
     companion object {
         /** How many pixels across [meanLuma] reads. */
         const val MEASURE = 48
