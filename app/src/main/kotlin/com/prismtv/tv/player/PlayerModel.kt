@@ -761,6 +761,10 @@ class PlayerModel(
         didNotPlay("$why Choose another source.", inTurn = false)
     }
 
+    /** Why the source sent back to the list didn't play: the list says so too, a banner is gone in seconds. */
+    var whyNot = ""
+        private set
+
     private fun didNotPlay(why: String, inTurn: Boolean = true) {
         val p = item ?: return
         val s = source ?: return
@@ -804,6 +808,7 @@ class PlayerModel(
         item = null
         source = null
         status = ""
+        whyNot = why
         failed(p, list, s)
     }
 

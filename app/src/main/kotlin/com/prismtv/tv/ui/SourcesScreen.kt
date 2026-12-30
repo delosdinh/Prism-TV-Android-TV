@@ -55,6 +55,10 @@ private fun pillColour(pill: String) = Color(
     },
 )
 
+/** Apple's system orange (Kodi's note); in Light the darker one "Not cached" has, which reads on a pale page. */
+private val WARNING = Color(0xFFFF9F0A)
+private val WARNING_LIGHT = Color(0xFFB25000)
+
 /**
  * The source list as the Kodi skin draws it (prismtv-sources.xml, 1080p px / 2 = dp): on the Settings background,
  * the title at the top and the add-on tabs under it in a glass capsule; the poster at the left with the episode or
@@ -149,8 +153,16 @@ private fun Left(model: SourcesModel) {
         s != null -> detailsOf(s)
         else -> ""
     }
-    PText(details, 12.sp, FontWeight.Medium, p.text.copy(alpha = 0.65f), Modifier.offset(x = 75.dp, y = 345.dp).width(310.dp).height(115.dp), maxLines = 7, align = TextAlign.Center, lineHeight = 16.sp)
-    PText(model.summary, 12.sp, FontWeight.Medium, p.text.copy(alpha = 0.55f), Modifier.offset(x = 65.dp, y = 465.dp).width(330.dp), align = TextAlign.Center)
+    // why the last pick didn't play stands in the line of counts' place, up to three lines above the Filters button
+    val note = model.note
+    PText(details, 12.sp, FontWeight.Medium, p.text.copy(alpha = 0.65f), Modifier.offset(x = 75.dp, y = 345.dp).width(310.dp).height(if (note.isEmpty()) 115.dp else 83.dp), maxLines = if (note.isEmpty()) 7 else 5, align = TextAlign.Center, lineHeight = 16.sp)
+    if (note.isEmpty()) {
+        PText(model.summary, 12.sp, FontWeight.Medium, p.text.copy(alpha = 0.55f), Modifier.offset(x = 65.dp, y = 465.dp).width(330.dp), align = TextAlign.Center)
+    } else {
+        Box(Modifier.offset(x = 65.dp, y = 431.dp).size(330.dp, 50.dp), contentAlignment = Alignment.BottomCenter) {
+            PText(note, 12.sp, FontWeight.Medium, if (p.appearance == Appearance.LIGHT) WARNING_LIGHT else WARNING, Modifier.fillMaxWidth(), maxLines = 3, align = TextAlign.Center, lineHeight = 16.sp)
+        }
+    }
     val focused = model.zone == SourcesZone.FILTER
     Box(
         Modifier.offset(x = 165.dp, y = 486.dp).size(130.dp, 28.dp)

@@ -2372,11 +2372,19 @@ class AppGraph(
                 show("No trailer found.")
                 return@background
             }
-            playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
-            screen = Screen.PLAYER
-            quietForVideo()
-            player.startTrailer(PlayItem(title.copy(progress = 0, subtitle = "", hide = null)), url)
+            playClip(title, url)
         }
+    }
+
+    /**
+     * A trailer or an extra in Prism TV's player. Stopped, or over, the page it was started from is back as it was: the
+     * title's page, never Home in its place (his word for Kodi, 30 Dec 2026), or the page a card's menu was opened on.
+     */
+    internal fun playClip(t: Title, url: String) {
+        playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
+        screen = Screen.PLAYER
+        quietForVideo()
+        player.startTrailer(PlayItem(t.copy(progress = 0, subtitle = "", hide = null)), url)
     }
 
     /** A title's Trailers & Extras, from where Settings › Playback › Trailers from says. */
@@ -2408,10 +2416,7 @@ class AppGraph(
                 show("This video can’t be played.")
                 return@background
             }
-            playerFrom = if (screen == Screen.PLAYER) playerFrom else screen
-            screen = Screen.PLAYER
-            quietForVideo()
-            player.startTrailer(PlayItem(t.copy(title = "${t.title} · ${x.name}", progress = 0, subtitle = "", hide = null)), url)
+            playClip(t.copy(title = "${t.title} · ${x.name}"), url)
         }
     }
 
@@ -2886,7 +2891,7 @@ class AppGraph(
         say = ::show,
         failed = { p, list, s ->
             if (sources.item != p) sources.open(p, given = list)
-            sources.reopenAfter(s)
+            sources.reopenAfter(s, player.whyNot)
             screen = Screen.SOURCES
         },
         close = {

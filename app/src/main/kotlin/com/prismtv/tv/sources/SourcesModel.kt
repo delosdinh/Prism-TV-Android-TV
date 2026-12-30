@@ -148,6 +148,13 @@ class SourcesModel(
 
     fun count(tab: String): Int = all.count { inTab(it, tab) && Sources.matches(it, filter) }
 
+    /**
+     * Why the source picked last didn't play, in the line of counts' place until another is picked (as Kodi's 0.99.143:
+     * his box, 30 Dec 2026, where all he got was a banner).
+     */
+    var note by mutableStateOf("")
+        private set
+
     /** "2 add-ons · 34 sources · best first" (the skin's line under the details). */
     val summary: String
         get() {
@@ -172,6 +179,7 @@ class SourcesModel(
         at = 0
         first = 0
         menu = null
+        note = ""
         if (given != null) {
             fill(given)
             return
@@ -271,7 +279,12 @@ class SourcesModel(
             Nav.UP -> if (at > 0) move(at - 1, -1f) else go(SourcesZone.TABS, 0f, -1f)
             Nav.DOWN -> if (at < n - 1) move(at + 1, 1f) else motion.bumped(0f, 1f)
             Nav.LEFT -> go(SourcesZone.FILTER, -1f, 0f)
-            Nav.OK, Nav.PLAY_PAUSE -> item?.let { p -> if (n > 0) play(p, shown, at) }
+            Nav.OK, Nav.PLAY_PAUSE -> item?.let { p ->
+                if (n > 0) {
+                    note = ""
+                    play(p, shown, at)
+                }
+            }
             Nav.BACK -> leave()
             else -> Unit
         }
@@ -342,9 +355,9 @@ class SourcesModel(
         close()
     }
 
-    /** After a source failed to play: the list again, on the next source. */
     /** Back on the list from the player's Streams button, on the source that was playing. */
     fun reopenAt(playing: Source) {
+        note = ""
         val i = shown.indexOf(playing)
         if (i >= 0) move(i, 1f)
         zone = SourcesZone.LIST
@@ -357,10 +370,20 @@ class SourcesModel(
         all = all.filterIndexed { i, _ -> i != at } + s
     }
 
-    fun reopenAfter(failed: Source) {
-        val i = shown.indexOf(failed)
-        if (i >= 0 && i + 1 < shown.size) move(i + 1, 1f)
+    /**
+     * After [failed] didn't play, and [why]: the list again, on the source that came after it. It stays in the list with
+     * its tag; a server that didn't answer, a file not cached after all and another episode's file go last at once.
+     */
+    fun reopenAfter(failed: Source, why: String = "") {
+        val before = shown
+        val i = before.indexOfFirst { it.stream == failed.stream }
+        // the next one down; one put last already ([otherEpisode]) has left its place in focus to it
+        val next = before.drop(i + 1).firstOrNull { !it.holdsOther } ?: before.getOrNull(at)?.takeIf { !it.holdsOther } ?: failed
+        item?.let { all = order(it, all) }
+        val to = shown.indexOfFirst { it.stream == next.stream }
+        if (to >= 0) move(to, 1f)
         zone = SourcesZone.LIST
+        note = why
     }
 
     companion object {

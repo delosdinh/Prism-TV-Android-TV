@@ -948,6 +948,15 @@ shot "sources-tab"
 fresh --es prism.sample on --es prism.set.appearance light --es prism.action sources
 sleep 1.5
 shot "sources-list-light"
+# OK on a made-up source (its address leads nowhere): back on the list, which says why it didn't play
+again --es prism.keys down,ok
+sleep 20
+shot "sources-note-light"
+fresh --es prism.sample on --es prism.set.appearance dark --es prism.action sources
+sleep 1.5
+again --es prism.keys down,ok
+sleep 20
+shot "sources-note"
 # the skin's loading page (Finding sources… / Starting…)
 fresh --es prism.sample on --es prism.action loading
 sleep 2
