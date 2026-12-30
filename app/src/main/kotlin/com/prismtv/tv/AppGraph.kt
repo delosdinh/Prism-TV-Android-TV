@@ -47,6 +47,7 @@ import com.prismtv.core.sync.SyncWrites
 import com.prismtv.core.sync.WriteRef
 import com.prismtv.core.play.AddonSubtitles
 import com.prismtv.core.play.BoxCaps
+import com.prismtv.core.play.CreditsGuess
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
 import com.prismtv.core.play.RateMatch
@@ -2838,6 +2839,16 @@ class AppGraph(
         if (sources.item == p) sources.otherEpisode(s)
     }
 
+    /**
+     * A show's learnt credits lengths ([CreditsGuess]): the show played last goes last, and only the latest
+     * [CreditsGuess.SHOWS] are kept.
+     */
+    private fun keepCreditsLine(show: String, line: String) {
+        val kept = accountsData.keep.json(CreditsGuess.STORE).mapValues { it.value.str }
+        val others = (kept - show).entries.toList().takeLast(CreditsGuess.SHOWS - 1).associate { it.key to it.value }
+        accountsData.keep.putJson(CreditsGuess.STORE, others + (show to line))
+    }
+
     /** The source list, over the title's page. */
     val sources = SourcesModel(
         motion,
@@ -2927,6 +2938,8 @@ class AppGraph(
         },
         hideAfterMs = { (store["osd_hide_secs"].toLongOrNull() ?: 5L) * 1000 },
         setting = { store[it] },
+        creditsLine = { show -> accountsData.keep.json(CreditsGuess.STORE)[show]?.str.orEmpty() },
+        creditsLearnt = ::keepCreditsLine,
         nextEpisode = { p -> if (sampleEngine != null) SampleEngine.next.takeIf { p == SampleEngine.item } else nextEpisode(p) },
         playNext = { next -> play(next, list = false, auto = true) },
         subtitlesFor = { p -> if (sampleEngine != null) emptyList() else subtitlesAhead(p) },

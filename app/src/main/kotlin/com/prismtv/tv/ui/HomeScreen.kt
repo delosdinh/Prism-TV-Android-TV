@@ -11,6 +11,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import com.prismtv.tv.home.RowStack
@@ -164,8 +165,8 @@ private val WIDE_DOWN = 35.5.dp
 private val Drop = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 // More rows (Settings › Home › Home layout; his friend's ask, 21 Dec 2026): while the rows have the focus the hub bar
-// steps away (Hide the bar in the rows, on for More rows from the start; off, the words and the rows stand
-// MORE_UNDER_BAR lower, under the bar) and the title's words move up into its place, smaller (the logo 260 x 54, three lines of synopsis), and
+// steps away (Hide the bar in the rows, on for More rows from the start; off, see MORE_BAR_DOWN) and the title's words
+// move up into its place, smaller (the logo 260 x 54, three lines of synopsis), and
 // the focused row stands under them with the rows after it below, so two rows of posters, or two and a half of wide
 // cards, show at once. Each row takes its name and its cards; the focused one also the room for the names under its
 // cards as the focused card grows (MORE_LIT_GAP), the others a narrow gap (MORE_ROW_GAP: they write no names).
@@ -189,8 +190,17 @@ private val MORE_ROW_GAP = 14.dp
 // Spotlight. Above the rows it is Spotlight's page.
 private val PEEK_CARDS_FOOT = 450.5.dp
 
-/** More rows with its bar kept (Hide the bar in the rows off): its words and rows stand this much lower, under the bar. */
-private val MORE_UNDER_BAR = 56.dp
+// More rows with its bar kept (Hide the bar in the rows off). His pick of 30 Dec 2026 on the Kodi skin's samples ("B but
+// swap it. Synopsis to the right. Title to the left. Have decent amount of space in between but don't have the synopsis
+// too much on the right"; the skin's 0.99.143, gen_skin MORE_BAR): the rows keep their place, the title art (its logo,
+// or its name) stays at the left and comes MORE_BAR_DOWN lower, its foot by the synopsis's last line, and the line, the
+// facts and the synopsis move MORE_BAR_RIGHT right of it (x 380 to 790 dp), 65 dp after the logo's box. Before this the
+// words and the rows stood 56 dp lower, under the bar.
+private val MORE_BAR_DOWN = 83.dp
+private val MORE_BAR_RIGHT = 325.dp
+
+/** The name with no logo beside the words (More rows with the bar kept): up to two lines, from its foot. */
+private val MORE_BAR_NAME_W = 300.dp
 
 /** Rows only with its bar hidden: the rows rise this much into the bar's room. */
 private val ROWS_ONLY_UP = 50.dp
@@ -204,25 +214,32 @@ private val PLOT_W = 410.dp
 private class HeroPlaces(
     val logoTop: Dp, val logoW: Dp, val logoH: Dp, val nameTop: Dp, val nameSize: TextUnit, val lineTop: Dp,
     val factsTop: Dp, val plotTop: Dp, val plotW: Dp = PLOT_W, val plotLines: Int = 3,
+    /** How far right the line, the facts and the synopsis stand of the title art (More rows with the bar kept). */
+    val wordsX: Dp = 0.dp,
+    /** The name with no logo: its widest; set, it takes up to two lines and keeps its foot where one line's is. */
+    val nameW: Dp? = null,
 ) {
-    fun down(by: Dp) = HeroPlaces(logoTop + by, logoW, logoH, nameTop + by, nameSize, lineTop + by, factsTop + by, plotTop + by, plotW, plotLines)
+    /** The title art [by] lower, the line, facts and synopsis [right] of it. */
+    fun beside(by: Dp, right: Dp, nameW: Dp) =
+        HeroPlaces(logoTop + by, logoW, logoH, nameTop + by, nameSize, lineTop, factsTop, plotTop, plotW, plotLines, right, nameW)
 }
 
 private val SPOT_PLACES = HeroPlaces(LOGO_TOP, 320.dp, 67.dp, NAME_TOP, 48.sp, LINE_TOP, FACTS_TOP, PLOT_TOP)
 private val MORE_PLACES = HeroPlaces(30.dp, 260.dp, 54.dp, 36.dp, 40.sp, 90.dp, 109.dp, 133.dp)
+private val MORE_BESIDE = MORE_PLACES.beside(MORE_BAR_DOWN, MORE_BAR_RIGHT, MORE_BAR_NAME_W)
 /**
  * Peek in the rows: Spotlight's words, the logo (or the name) as small as More rows', from its foot, two lines of
  * synopsis; moved down to the row ([peekDown]).
  */
 private val PEEK_PLACES = HeroPlaces(LOGO_TOP + 67.dp - 54.dp, 260.dp, 54.dp, NAME_TOP, 40.sp, LINE_TOP, FACTS_TOP, PLOT_TOP, PLOT_W, 2)
 
-/** Where the title's words stand on Home: Spotlight's, More rows' in the rows (the bar gone, or kept above), Peek's. */
-internal enum class HeroAt { SPOTLIGHT, MORE, MORE_UNDER_BAR, PEEK }
+/** Where the title's words stand on Home: Spotlight's, More rows' in the rows (the bar gone, or kept: beside), Peek's. */
+internal enum class HeroAt { SPOTLIGHT, MORE, MORE_BESIDE, PEEK }
 
 private fun HeroAt.places(): HeroPlaces = when (this) {
     HeroAt.SPOTLIGHT -> SPOT_PLACES
     HeroAt.MORE -> MORE_PLACES
-    HeroAt.MORE_UNDER_BAR -> MORE_PLACES.down(MORE_UNDER_BAR)
+    HeroAt.MORE_BESIDE -> MORE_BESIDE
     HeroAt.PEEK -> PEEK_PLACES
 }
 
@@ -308,15 +325,18 @@ fun HomeScreen(
     // capsule slide away while the rows have the focus, and come back as the focus leaves them (Up from the first row,
     // or Back)
     val barGone = inRows && model.barHides
-    // More rows in the rows: the words go to the top (under the bar when it stays; a row of big posters still sends
-    // them away), and a deeper shade lies over the lower part of the picture, under the rows
+    // More rows in the rows: the words go to the top (with the bar kept, the title art lower at the left and the rest
+    // right of it; a row of big posters still sends them away), and a deeper shade lies over the lower part of the
+    // picture, under the rows
     val compact = more && inRows
     val heroAt = when {
-        compact -> if (barGone) HeroAt.MORE else HeroAt.MORE_UNDER_BAR
+        compact -> if (barGone) HeroAt.MORE else HeroAt.MORE_BESIDE
         peek && inRows -> HeroAt.PEEK
         else -> HeroAt.SPOTLIGHT
     }
     val deep by animateFloatAsState(if (compact) 1f else 0f, tween(360, easing = Drop), label = "rowsShade")
+    // the soft pool under the words moved right of the title art (the skin's halo follows them, MORE_BAR_POOL)
+    val pool by animateFloatAsState(if (heroAt == HeroAt.MORE_BESIDE && !bigRow) 1f else 0f, tween(320, easing = Drop), label = "besidePool")
     // the row guide: up as the focus moves from row to row (not for the moves before Home was drawn), gone 2 s after
     var guideUp by remember { mutableStateOf(false) }
     val movesAtStart = remember { model.rowMoves }
@@ -336,6 +356,7 @@ fun HomeScreen(
             shades = if (rowsOnly) { page -> rowsOnlyShade(page) } else { page ->
                 homeShades(page)
                 rowsShade(page, deep)
+                besidePool(page, pool)
             },
         )
         if (pageShown > 0.01f) CompositionLocalProvider(LocalBackdrop provides backdrop) {
@@ -365,7 +386,7 @@ fun HomeScreen(
                 if (!inRows && model.spotlight.isNotEmpty()) Spotlight(model)
                 when {
                     rowsOnly -> RowsOnly(model, inRows, rise = barGone)
-                    more -> MoreRows(model, inRows, bigRow, if (barGone) MORE_ROWS_TOP else MORE_ROWS_TOP + MORE_UNDER_BAR)
+                    more -> MoreRows(model, inRows, bigRow, MORE_ROWS_TOP)
                     peek -> MoreRows(model, inRows, bigRow, peekTop)
                     else -> Rows(model, inRows, bigRow, wideRow)
                 }
@@ -411,11 +432,21 @@ internal fun Hero(
         if (logo != null) {
             Canvas(Modifier.offset(y = p.logoTop).size(p.logoW, p.logoH).alpha(logoIn.value)) { drawLogo(logo, size) }
         } else if (fetched.done) {
-            PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = p.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp, raw = t.kind != com.prismtv.core.browse.Kind.FOLDER)
+            val raw = t.kind != com.prismtv.core.browse.Kind.FOLDER
+            val nameW = p.nameW
+            if (nameW == null) {
+                PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = p.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp, raw = raw)
+            } else {
+                // beside the words: a long name takes a second line upwards, its foot where one line's is
+                val one = with(LocalDensity.current) { (p.nameSize * 1.2f * LocalLook.current.textSize.scale).toDp() }
+                Box(Modifier.offset(y = p.nameTop - one).size(nameW, one * 2), contentAlignment = Alignment.BottomStart) {
+                    PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.widthIn(max = nameW), maxLines = 2, shadow = true, letterSpacing = (-0.5).sp, raw = raw)
+                }
+            }
         }
         val line = t.subtitle.ifEmpty { if (t.kind == Kind.EPISODE) t.showTitle else "" }
-        if (line.isNotEmpty()) PText(line, 15.5.sp, FontWeight.Medium, Color.White, Modifier.offset(y = p.lineTop), shadow = true)
-        Row(Modifier.offset(y = p.factsTop).height(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (line.isNotEmpty()) PText(line, 15.5.sp, FontWeight.Medium, Color.White, Modifier.offset(p.wordsX, p.lineTop), shadow = true)
+        Row(Modifier.offset(p.wordsX, p.factsTop).height(18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (t.meta.isNotEmpty()) PText(t.meta, 11.sp, FontWeight.Medium, Color(0xE6DCE3EE), shadow = true)
             t.state?.let { Pill(it.label, Color(it.colour), Color.White) }
             // its tag, or when it is still to come the days left or its day (Titles.shownTag)
@@ -427,7 +458,7 @@ internal fun Hero(
         }
         if (plot && t.plot.isNotEmpty()) {
             if (onCut == null) {
-                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(y = p.plotTop).width(p.plotW), maxLines = p.plotLines, lineHeight = 16.sp, shadow = true, raw = true)
+                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(p.wordsX, p.plotTop).width(p.plotW), maxLines = p.plotLines, lineHeight = 16.sp, shadow = true, raw = true)
             } else MorePlot(
                 t.plot, PLOT_TOP, PLOT_W, 3, 11.5.sp, 16.sp, Color(0xCCE1E7F0), plotFocused, onCut,
                 plate = DpRect(-8, -5, 16, 57),
@@ -619,6 +650,24 @@ private fun DrawScope.rowsOnlyShade(page: Size) {
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.3f)), startY = page.height * 0.5f, endY = page.height))
 }
 
+/**
+ * More rows with the bar kept: a soft dark pool under the words right of the title art ([k]: 0 none, 1 all of it), as
+ * Home's left-side shade is faint that far right. An oval round the line, facts and synopsis (x 380 to 790 dp).
+ */
+private fun DrawScope.besidePool(page: Size, k: Float) {
+    if (k <= 0.01f) return
+    val dp = page.width / 960f
+    val centre = Offset((HERO_X.value + MORE_BAR_RIGHT.value + PLOT_W.value / 2f) * dp, 140f * dp)
+    val rx = 330f * dp
+    val ry = 120f * dp
+    withTransform({ scale(1f, ry / rx, centre) }) {
+        drawCircle(
+            Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.32f * k), Color.Black.copy(alpha = 0.16f * k), Color.Transparent), centre, rx),
+            radius = rx, center = centre,
+        )
+    }
+}
+
 /** More rows' deeper shade over the lower part of the picture, under the rows ([k]: 0 none, 1 all of it). */
 private fun DrawScope.rowsShade(page: Size, k: Float) {
     if (k <= 0.01f) return
@@ -633,8 +682,9 @@ private fun DrawScope.rowsShade(page: Size, k: Float) {
 /**
  * The row guide (Settings › Home › Row guide; his friend's ask, 21 Dec 2026: a floating panel with "the name of each
  * row in the hub" and which one is in focus, that doesn't "take over the screen"): the hub's name and its rows on a
- * slim glass plate at the right edge, the focused row lit as the menu tab's rows are (the focused glass's pill, which
- * glides from name to name in 220 ms). It slides in 10 dp from the right and fades in (200 ms) as the focus moves from
+ * slim glass plate at the right edge, the focused row lit as the bar's open page is (his word of 30 Dec 2026, on the
+ * Kodi skin's 0.99.142: "with the row guide, make the focused row blue like the navigation bar": Apple's blue on the
+ * bar's soft pill; it was the focused glass's bright pill), the pill gliding from name to name in 220 ms. It slides in 10 dp from the right and fades in (200 ms) as the focus moves from
  * row to row, and fades away (300 ms) two seconds after the last move. At most nine names show; a longer list scrolls
  * with the focus, a name at a cut end dimmed.
  */
@@ -642,8 +692,8 @@ private fun DrawScope.rowsShade(page: Size, k: Float) {
 private fun RowGuide(model: HomeModel, shown: Boolean) {
     val rows = model.rows
     val look = LocalLook.current
-    val f = glassFocus(look.glassLook)
     val ink = glassText(GlassRole.BAR)
+    val blue = if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
     val slide = with(LocalDensity.current) { 10.dp.roundToPx() }
     Box(Modifier.fillMaxSize().padding(end = CAPSULE_RIGHT), contentAlignment = Alignment.CenterEnd) {
         AnimatedVisibility(
@@ -674,7 +724,7 @@ private fun RowGuide(model: HomeModel, shown: Boolean) {
                             .fillMaxWidth()
                             .height(GUIDE_ROW_H)
                             .clip(RoundedCornerShape(GUIDE_ROW_H / 2))
-                            .background(Brush.verticalGradient(listOf(f.top, f.bottom))),
+                            .background(ink.copy(alpha = 0.14f)),
                     )
                     // the whole list, unbounded by the window it scrolls in (a bounded column squeezes the rows past it to nothing)
                     Column(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).offset { IntOffset(0, -scroll.roundToPx()) }) {
@@ -685,7 +735,7 @@ private fun RowGuide(model: HomeModel, shown: Boolean) {
                             Box(Modifier.height(GUIDE_ROW_H).padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
                                 PText(
                                     r.spec.title, 12.sp, if (on) FontWeight.SemiBold else FontWeight.Medium,
-                                    if (on) f.text else ink.copy(alpha = if (cut) 0.4f else 0.8f), Modifier.widthIn(max = 190.dp),
+                                    if (on) blue else ink.copy(alpha = if (cut) 0.4f else 0.8f), Modifier.widthIn(max = 190.dp),
                                 )
                             }
                         }

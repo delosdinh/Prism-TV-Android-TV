@@ -267,12 +267,41 @@ class MusicHub(
         else keptItems("music:tracks:${item.src}:${item.kind.word}:${item.id}") { source(item.src)?.tracksOf(item).orEmpty() }
 
     fun artistPage(item: MusicItem): ArtistPage {
-        val text = keptText("music:artist:${item.src}:${item.id}", false) {
-            val p = source(item.src)?.artistPage(item) ?: ArtistPage()
-            JsonObject(mapOf("top" to parseJson(itemsText(p.top))!!, "albums" to parseJson(itemsText(p.albums))!!)).toString()
+        val page: () -> String = {
+            keptText("music:artist:${item.src}:${item.id}", false) {
+                val p = source(item.src)?.artistPage(item) ?: ArtistPage()
+                JsonObject(mapOf("top" to parseJson(itemsText(p.top))!!, "albums" to parseJson(itemsText(p.albums))!!)).toString()
+            }
         }
-        val o = parseJson(text) as? JsonObject
-        return ArtistPage(o("top").arr.mapNotNull { MusicItem.of(it) }, o("albums").arr.mapNotNull { MusicItem.of(it) })
+        val videos: () -> List<MusicItem> = { artistVideos(item.title) }
+        val (text, found) = parallel(listOf(page, videos))
+        val o = parseJson(text as? String ?: "") as? JsonObject
+        @Suppress("UNCHECKED_CAST")
+        return ArtistPage(o("top").arr.mapNotNull { MusicItem.of(it) }, o("albums").arr.mapNotNull { MusicItem.of(it) }, (found as? List<MusicItem>).orEmpty())
+    }
+
+    /**
+     * An artist's music videos for its page (Kodi 0.99.143, his test of 30 Dec 2026: "music video appears in search but
+     * still missing in the artist page"; music.artist_videos): his servers' (Jellyfin, Emby) videos whose artist it is
+     * first, then the artist's own official videos on YouTube ([YouTubeUpNext.artistVideos], as the Music Videos tab
+     * takes them); one of each song, at most a row's [MusicVideos.SEARCH_ROW]. Kept as the page is. Network.
+     */
+    fun artistVideos(name: String): List<MusicItem> {
+        val artist = MusicWords.plainTitle(name.split(',')[0]).trim()
+        if (artist.isEmpty()) return emptyList()
+        if (standIns.isNotEmpty()) return SampleMusic.searchVideos(artist)
+        val who = MusicWords.plain(artist)
+        return keptItems("music:artistvideos:$who") {
+            val servers = sources().filter { it.kind == "jellyfin" || it.kind == "emby" }
+            val own: List<() -> List<MusicItem>> = servers.map { s -> { s.search(artist).videos.filter { who in MusicWords.plain(it.artist) } } }
+            val tube: () -> List<MusicItem> = { youtube.artistVideos(artist) }
+            val got = parallel(own + listOf(tube)).map { it.orEmpty() }
+            val seen = HashSet<String>()
+            got.flatten().filter { v ->
+                val song = "${MusicWords.plain(v.artist.split(',')[0])}|${MusicWords.plain(v.title)}"
+                seen.add(v.key) && seen.add(song)
+            }.take(MusicVideos.SEARCH_ROW)
+        }
     }
 
     /** A playable link for a song ([MusicStream.NONE] when there is none). [prefer]: the add-on chosen with "Play from…". */

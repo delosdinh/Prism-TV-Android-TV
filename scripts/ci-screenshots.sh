@@ -692,6 +692,12 @@ sleep 2.5
 again --es prism.keys right,right
 sleep 1.5
 shot "music-artists-focus"
+# (Kodi 0.99.143) the artist's page: its music videos in a row after its own rows, as the search has them
+again --es prism.keys ok
+sleep 2.5
+again --es prism.keys down,down
+sleep 1.5
+shot "music-artist-videos"
 # music videos (Trung, 28 Dec 2026): the Music Videos tab (each video 16:9 at the top of its square), one in focus
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page videos
 sleep 2.5
@@ -736,6 +742,14 @@ shot "music-side-upnext"
 again --es prism.keys hold
 sleep 0.8
 shot "music-side-upnext-menu"
+# (Kodi 0.99.143) the side bar's Up Next is one list that scrolls, two songs in view: Down past the second
+fresh --es prism.set.appearance dark --es prism.action music
+sleep 2.5
+again --es prism.keys right,ok
+sleep 2
+again --es prism.keys up,right,down,down,down,down
+sleep 1
+shot "music-side-upnext-scrolled"
 # Now Playing's Music Video button, left of more (the made-up song has a video), in focus
 fresh --es prism.set.appearance dark --es prism.action music --es prism.page nowplaying
 sleep 6
@@ -1425,6 +1439,13 @@ done
 fresh --es prism.set.app_language ru --es prism.sample on --es prism.action cc
 sleep 1.5
 shot "words-ru-control-centre"
+# a line longer than its box scrolls up by itself (the Kodi skin's 0.99.144; his test of 30 Dec 2026: "Any setting
+# description texts that's cutting off make it scrollable"): Home layout's line in German, still, then 6 s on, moving
+fresh --es prism.set.app_language de --es prism.sample on --es prism.action settings --es prism.tab Appearance --es prism.steps homeview
+sleep 1.5
+shot "words-de-homeview"
+sleep 9
+shot "words-de-homeview-scrolled"
 
 # How Home moves under the remote (the debug build with the made-up titles: slower than the release build, so compare
 # runs, not numbers): keys sent one by one through Android's input, as a remote's are. Frame times over the moves, the

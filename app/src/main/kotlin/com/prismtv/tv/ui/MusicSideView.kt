@@ -2,6 +2,7 @@ package com.prismtv.tv.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -38,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -107,7 +109,9 @@ fun MusicSideView(model: MusicModel) {
             }
         }
         val lit = model.area == MusicModel.Area.SIDE
-        val ahead = remember(player.changes, t?.key) { player.queue.upNext.take(2) }
+        val ahead = remember(player.changes, t?.key) { player.queue.upNext }
+        // (Kodi 0.99.143) one list that scrolls, two songs in view; it glides a song at a time as the focus moves past
+        val scroll by animateDpAsState(UP_PITCH * model.sideUpTop, tween(220, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)), label = "sideUpScroll")
         Box(
             Modifier
                 .size(SIDE_W, SIDE_H)
@@ -130,9 +134,18 @@ fun MusicSideView(model: MusicModel) {
             SideButton(Icons.Rounded.SkipNext, lit && model.sideAt == Side.NEXT, 40.dp, 150.dp, 301.dp)
             if (ahead.isNotEmpty()) {
                 PText("UP NEXT", 10.5.sp, FontWeight.SemiBold, p.textSecondary, Modifier.offset(IN_X, 350.dp), letterSpacing = 0.6.sp)
-                ahead.forEachIndexed { i, m ->
-                    val on = lit && model.sideAt == (if (i == 0) Side.UP_1 else Side.UP_2)
-                    UpNextLine(m, on, Modifier.offset(IN_X, 368.dp + 34.dp * i))
+                // the window the list scrolls in: two songs, with room for the focus box round them
+                val shown = MusicModel.SIDE_UP_SHOWN
+                Box(
+                    Modifier.offset(IN_X - UP_INSET, 368.dp - UP_INSET)
+                        .size(IN_W + UP_INSET * 2, UP_PITCH * (shown - 1) + 28.dp + UP_INSET * 2).clipToBounds(),
+                ) {
+                    // only the songs in or next to the window are drawn (their covers load as they come)
+                    val first = (scroll / UP_PITCH).toInt().coerceAtLeast(0)
+                    for (i in first until minOf(ahead.size, first + shown + 1)) {
+                        val on = lit && model.sideAt == Side.UP && model.sideUp == i
+                        UpNextLine(ahead[i], on, Modifier.offset(UP_INSET, UP_INSET + UP_PITCH * i - scroll))
+                    }
                 }
             }
         }
@@ -227,6 +240,9 @@ private fun UpNextLine(m: MusicItem, focused: Boolean, modifier: Modifier) {
         PText(m.artist, 12.sp, FontWeight.Normal, if (focused) Color(0xFF55585F) else p.textSecondary, Modifier.offset(36.dp, 15.dp).width(w), maxLines = 1, raw = true)
     }
 }
+
+/** The side bar's Up Next: from one song's top to the next's. */
+private val UP_PITCH = 34.dp
 
 /** Up Next's focus box: this far round the cover on every side (gen_music UP_INSET 6 px), its corner (tv_row_focus 13 px). */
 internal val UP_INSET = 3.dp

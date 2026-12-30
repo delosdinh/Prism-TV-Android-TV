@@ -13,6 +13,7 @@ import com.prismtv.core.play.EndScreens
 import com.prismtv.core.play.Chapters
 import com.prismtv.core.play.Engine
 import com.prismtv.core.play.PlayerSetup
+import com.prismtv.core.play.CreditsGuess
 import com.prismtv.core.play.Segments
 import com.prismtv.core.play.UpNext
 import com.prismtv.core.play.Progress
@@ -112,6 +113,9 @@ class PlayerModel(
     private val hideAfterMs: () -> Long = { CONTROLS_MS },
     /** A setting's value (Next episode's: autoplay_next, upnext_when, upnext_percent, upnext_seconds). */
     private val setting: (String) -> String = { "" },
+    /** A show's learnt credits lengths ([CreditsGuess]), by its TMDb id, and keeping a show's new line. */
+    private val creditsLine: (String) -> String = { "" },
+    private val creditsLearnt: (String, String) -> Unit = { _, _ -> },
     /** The episode after [PlayItem]'s, aired by today, or null (off the main thread). */
     private val nextEpisode: suspend (PlayItem) -> PlayItem? = { null },
     /** Plays the next episode (its first source, as Play the first source does). */
@@ -837,13 +841,48 @@ class PlayerModel(
         autoSubs.tick(e, positionMs, soundOff, mine)
     }
 
+    /**
+     * Where the end credits start, in seconds: TheIntroDB's time, else (an episode; the Kodi add-on's 0.99.143) a
+     * chapter named for them in the second half, else the show's own credits length learnt on this box ([CreditsGuess]).
+     * Null: the next-episode card comes at the set share of the episode (99 %), as before.
+     */
+    private fun creditsAt(total: Double): Double? {
+        Segments.creditsStart(segments, total)?.let { return it }
+        val p = item ?: return null
+        if (!p.isEpisode || p.trailer || p.live || p.untracked || total <= 0) return null
+        val names = engine()?.chapterNames.orEmpty()
+        val key = listOf(p, chapters, names, total)
+        if (key != guessFor) {
+            guessFor = key
+            guessedCredits = CreditsGuess.guess(chapters, names, total, if (p.title.tmdb != 0) creditsLine(p.title.tmdb.toString()) else "")
+        }
+        return guessedCredits
+    }
+
+    /** What [guessedCredits] was worked out for (the episode, its chapters and length). */
+    private var guessFor: Any? = null
+    private var guessedCredits: Double? = null
+
+    /** An episode whose credits TheIntroDB knows teaches the show's credits length, for its episodes that have none. */
+    private fun learnCredits(p: PlayItem, found: Map<String, List<Segments.Span>>, total: Double) {
+        val season = p.season ?: return
+        val episode = p.episode ?: return
+        if (p.title.tmdb == 0 || p.untracked) return
+        val at = Segments.creditsStart(found, total) ?: return
+        val show = p.title.tmdb.toString()
+        CreditsGuess.learn(creditsLine(show), CreditsGuess.episodeKey(season, episode), at, total)?.let { creditsLearnt(show, it) }
+    }
+
     /** Once a video plays: its intro and credits times (unless Skip intros is off), and an episode's next one. */
     private fun lookAhead(p: PlayItem) {
         val length = durationMs / 1000.0
         if (setting("skip_mode") != "off") {
             worker.launch {
                 val found = runCatching { segmentsOf(p, length) }.getOrDefault(emptyMap())
-                if (item === p) segments = found
+                if (item === p) {
+                    segments = found
+                    learnCredits(p, found, if (length > 0) length else durationMs / 1000.0)
+                }
             }
         }
         if (p.isEpisode) {
@@ -907,7 +946,7 @@ class PlayerModel(
         val countdown = setting("upnext_seconds").toIntOrNull() ?: 20
         val total = durationMs / 1000.0
         val due = UpNext.due(
-            setting("upnext_when").ifEmpty { "credits" }, positionMs / 1000.0, total, creditsAt = Segments.creditsStart(segments, total),
+            setting("upnext_when").ifEmpty { "credits" }, positionMs / 1000.0, total, creditsAt = creditsAt(total),
             percent = setting("upnext_percent").toIntOrNull() ?: 99, countdown = countdown,
         )
         if (!due.now) return
@@ -1604,7 +1643,7 @@ class PlayerModel(
         if (p.trailer || p.live || p.untracked || durationMs <= 0) return false
         val total = durationMs / 1000.0
         val pos = positionMs / 1000.0
-        val credits = Segments.creditsStart(segments, total)
+        val credits = creditsAt(total)
         if (credits != null && credits < total - UpNext.CREDITS_TAIL && pos >= credits) return true
         return UpNext.due(
             setting("upnext_when").ifEmpty { "credits" }, pos, total, creditsAt = credits,
