@@ -32,7 +32,9 @@ what could not be checked. Plain words, sentence case, British spelling.
   Clear and Thin Liquid Glass always sharp, Liquid Glass blurred (Apple's clear and regular glass); 3 the launcher's deep lens;
   4 the launcher's Liquid rim; 5 since 31 Dec 2026 the launcher's frost for Frosted and Clear Frosted in every colour
   mode (his "looks better on the launcher app, especially in clear. Can we replicate that?": its tint, 34 dp blur with
-  no colour lift; pop-ups and side panels keep the skin's denser frost; was the skin's); 6 the launcher's frosted rim
+  no colour lift; pop-ups and side panels keep the skin's denser frost; was the skin's); since Kodi 0.99.155 one shade,
+  the launcher bar's 55 %, on the bar and every control, and Light's Clear Frosted a see-through grey 8E8E96 at 40 % with
+  white words (his pick there; Settings-type pages keep dark words), a dark layer under it over very bright pictures; 6 the launcher's frosted rim
   (his card; a 1 dp edge, no sheen, as the launcher draws its frost); 7 Opaque fully solid
   (A); 8 the skin's small green switch; 9 the skin's lighter rows; 10 the skin's Settings background, Blurred to
   start ("B medium by default"; 13 Dec 2026 he asked for the launcher's look behind it: `SETTINGS_BACKDROP` A, the

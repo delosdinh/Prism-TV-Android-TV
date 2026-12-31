@@ -48,6 +48,7 @@ import com.prismtv.design.glass.LocalHomeScene
 import com.prismtv.design.glass.backdropSource
 import com.prismtv.design.glass.rememberBackdrop
 import com.prismtv.design.motion.LocalFocusMotion
+import com.prismtv.design.theme.LocalPalePage
 import com.prismtv.design.theme.LocalPalette
 import com.prismtv.design.theme.PrismTheme
 import com.prismtv.tv.AppGraph
@@ -106,7 +107,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                             HomeScreen(graph.home, active = graph.screen == Screen.HOME, backdrop = home, ccOpen = cc, party = graph.party.room?.members?.size ?: 0, trailer = graph.homeTrailer, avatar = graph.profiles.avatar, who = graph.profiles.active.shownName, weather = graph.weatherNow, fahrenheit = graph.fahrenheit, alerts = graph.alertsShown.size, filmBehind = filmBehind)
                         }
                         AnimatedVisibility(graph.screen == Screen.SETTINGS, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
-                            SettingsScreen(graph.settings, home)
+                            PalePage { SettingsScreen(graph.settings, home) }
                         }
                         AnimatedVisibility(graph.screen == Screen.SAMPLES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
                             SamplesScreen(graph.samples)
@@ -128,24 +129,24 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         // a card stage closing: the card's picture goes back into its card
                         if (graph.screen != Screen.TITLE) StageShrink(graph.title)
                         AnimatedVisibility(graph.screen == Screen.ACCOUNTS, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-                            AccountsScreen(graph.accounts, home)
+                            PalePage { AccountsScreen(graph.accounts, home) }
                         }
                         AnimatedVisibility(graph.screen == Screen.SOURCES, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
-                            SourcesScreen(graph.sources, home)
+                            PalePage { SourcesScreen(graph.sources, home) }
                         }
                         AnimatedVisibility(graph.screen == Screen.EDIT_HOME, enter = fadeIn(tween(220)), exit = fadeOut(tween(180))) {
-                            EditHomeScreen(graph.editHome, home)
+                            PalePage { EditHomeScreen(graph.editHome, home) }
                         }
                         AnimatedVisibility(graph.screen == Screen.UPCOMING, enter = fadeIn(tween(180)), exit = fadeOut(tween(140))) {
                             UpcomingScreen(graph.upcoming, home)
                         }
                         // Live TV (the skin's guide page: it fades in 300 ms and out 220 ms)
                         AnimatedVisibility(graph.screen == Screen.LIVE, enter = fadeIn(tween(300)), exit = fadeOut(tween(220))) {
-                            LiveScreen(graph.live, home, graph.livePreview)
+                            PalePage { LiveScreen(graph.live, home, graph.livePreview) }
                         }
                         // the guide's Sport page (the add-on's: it fades in 260 ms and out 200 ms)
                         AnimatedVisibility(graph.screen == Screen.SPORT, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
-                            SportScreen(graph.sport, home)
+                            PalePage { SportScreen(graph.sport, home) }
                         }
                         // Photos (the skin's photos page: it fades in 280 ms and out 200 ms)
                         AnimatedVisibility(graph.screen == Screen.PHOTOS, enter = fadeIn(tween(280)), exit = fadeOut(tween(200))) {
@@ -157,7 +158,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         }
                         // Prism TV on your phone (the add-on's link page: the sign-in page's layout)
                         AnimatedVisibility(graph.screen == Screen.PHONE, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
-                            PhoneScreen(graph.phone, home)
+                            PalePage { PhoneScreen(graph.phone, home) }
                         }
                         AnimatedVisibility(graph.screen == Screen.PARTY && !graph.partyOverPlayer, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                             PartyScreen(graph.party, home)
@@ -194,7 +195,7 @@ fun PrismRoot(graph: AppGraph) = DesignCanvas {
                         }
                         // music's Play from… page (prismtv-musicsources.xml: it fades in 260 ms and out 200 ms)
                         AnimatedVisibility(graph.music.sources.isOpen, enter = fadeIn(tween(260)), exit = fadeOut(tween(200))) {
-                            MusicSourcesScreen(graph.music.sources, home)
+                            PalePage { MusicSourcesScreen(graph.music.sources, home) }
                         }
                         // a card's long-press menu, and the lists it leads to (the skin's: it fades in and out in place)
                         AnimatedVisibility(graph.pop.isOpen, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
@@ -282,7 +283,7 @@ private const val DESIGN_H = 540f
 @Composable
 private fun Notice(text: String?, shown: Boolean, overFilm: Boolean = false) {
     val px = LocalDensity.current
-    val soft = if (com.prismtv.design.theme.LocalLook.current.glassLook == com.prismtv.core.looks.GlassLook.LIGHT) {
+    val soft = if (com.prismtv.design.components.glassPaleNow()) {
         androidx.compose.ui.graphics.Color(0x99161923)
     } else {
         androidx.compose.ui.graphics.Color(0xB3FFFFFF)
@@ -324,3 +325,10 @@ private fun UpdatePopup(offer: UpdateOffer, at: Int) {
     val note = if (notes.isBlank()) closes else notes + "\n" + closes
     SheetPanel("Prism TV ${offer.versionName} is ready", note, UpdateOffer.WORDS, at, noteLines = 9)
 }
+
+/**
+ * A Settings-type page (the skin's settingsify list: Settings, Accounts, the source lists, Edit Home and Add a Row, the
+ * guide, Sport, the phone's link page): its page is pale in Light, so its glass keeps dark words there (Kodi 0.99.155).
+ */
+@Composable
+private fun PalePage(content: @Composable () -> Unit) = CompositionLocalProvider(LocalPalePage provides true, content = content)

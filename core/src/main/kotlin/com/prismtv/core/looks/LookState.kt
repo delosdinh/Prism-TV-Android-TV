@@ -52,8 +52,15 @@ data class LookState(
             MaterialColour.CLEAR -> GlassLook.CLEAR
         }
 
-    /** Light glass carries dark words (pale); every other look, Clear included, white words. */
-    val glassPale: Boolean get() = glassLook == GlassLook.LIGHT
+    /**
+     * Light glass carries dark words (pale); every other look, Clear included, white words; (Kodi 0.99.155) so does
+     * Light's Clear Frosted grey ([GlassRecipes.lightClearGrey]), but on Settings-type pages (the design module's
+     * LocalPalePage).
+     */
+    val glassPale: Boolean get() = glassLook == GlassLook.LIGHT && !lightClearGrey
+
+    /** Light's Clear Frosted is a see-through grey under white words ([GlassRecipes.LIGHT_CLEAR_GREY]). */
+    val lightClearGrey: Boolean get() = GlassRecipes.lightClearGrey(glassLook, material, choices)
 
     /** The glass, given what it is and whether it is over a film (then Light's glass is smoky, under white words). */
     fun glassFill(role: GlassRole, overVideo: Boolean = false): Tint =

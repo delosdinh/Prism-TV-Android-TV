@@ -127,6 +127,9 @@ object GlassRecipes {
             val own = LauncherGlass.fill(look, system, step, role)
             return if (launcher) own else mix(olderLiquid(look, step, role, pale), own, LIQUID_MIX)
         }
+        // (Kodi 0.99.155, his pick "Grey glass 40 %, white words") Light's Clear Frosted as Apple's clear glass: a
+        // see-through grey under white words on the bar and every control, over a film too
+        if (launcher && look == GlassLook.LIGHT && step == MaterialDesign.CLEAR_FROSTED) return LIGHT_CLEAR_GREY
         if (launcher && !smoky) return LauncherGlass.fill(look, system, step, role)
         val tk = FROSTED.getValue(look)
         val base = when {
@@ -155,6 +158,51 @@ object GlassRecipes {
             else -> tk.control
         }
         return if (step == MaterialDesign.LIQUID) base.copy(alpha = minOf(0.92f, base.alpha * LIQUID_FULL)) else base
+    }
+
+    /**
+     * (Kodi 0.99.155, his pick on the card: "Grey glass 40 %, white words") Light's Clear Frosted with the launcher's frost
+     * ([DesignChoice.FROSTED_TINT] A): the grey of Light's Clear Glass long-press menu (0.99.154) at 40 %, white words on
+     * it, the launcher's 1 dp edge; Settings-type pages keep dark words over their pale page. Light's Frosted Glass keeps
+     * its pale glass and dark words.
+     */
+    val LIGHT_CLEAR_GREY = Tint(0x8E8E96, 0.40f)
+
+    /** Light's Clear Frosted is the see-through grey with white words ([LIGHT_CLEAR_GREY]). */
+    fun lightClearGrey(look: GlassLook, step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean =
+        look == GlassLook.LIGHT && step == MaterialDesign.CLEAR_FROSTED && choices.launcher(DesignChoice.FROSTED_TINT)
+
+    /**
+     * (Kodi 0.99.147, his pick of 30 Dec 2026: "Dim it over bright pictures"; 0.99.155) Glass with no tint of its own to
+     * keep white words readable gets a black layer over a bright picture under it: Clear glass (but in Opaque) and
+     * Light's Clear Frosted grey ([lightClearGrey]). Never under the other glass (their tint does that work).
+     */
+    fun brightDim(look: GlassLook, step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean =
+        (look == GlassLook.CLEAR && step != MaterialDesign.OPAQUE) || lightClearGrey(look, step, choices)
+
+    /** Relative luminance (0..1) of the lightest part from which white words read under 3 : 1, then under 2 : 1 (blur.py LIT_LEVELS). */
+    const val LIT = 0.30f
+    const val LIT2 = 0.475f
+
+    /** How much of the picture a bright part keeps: black 30 %, then 25 % more (backglass.LIT_DIMS; 47.5 % in all). */
+    const val LIT_KEEP = 0.70f
+    const val LIT2_KEEP = 0.75f
+
+    /** What the picture under [brightDim] glass keeps, given the relative luminance of its lightest part (null: not read). */
+    fun brightKeep(lightest: Float?): Float = when {
+        lightest == null -> 1f
+        lightest > LIT2 -> LIT_KEEP * LIT2_KEEP
+        lightest > LIT -> LIT_KEEP
+        else -> 1f
+    }
+
+    /** sRGB relative luminance (WCAG) of 0..255 channels, 0..1 (blur.py luminance). */
+    fun relativeLuminance(r: Float, g: Float, b: Float): Float {
+        fun lin(c: Float): Double {
+            val v = c.coerceIn(0f, 255f) / 255.0
+            return if (v <= 0.04045) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4)
+        }
+        return (0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)).toFloat()
     }
 
     /** The skin's LIQUID_MIX: how far each Liquid step's tint goes from its older one toward the launcher's. */
@@ -283,7 +331,9 @@ object MenuGlass {
         (Appearance.BALANCED to Column.CLEAR) to Triple(0x8F8FB5, 0.40f, 0xFFFFFF),
         (Appearance.BALANCED to Column.FROSTED) to Triple(0x5C6192, 0.88f, 0xFFFFFF),
         (Appearance.LIGHT to Column.LIQUID) to Triple(0xFFFFFF, 0.62f, 0x111114),
-        (Appearance.LIGHT to Column.CLEAR) to Triple(0xFFFFFF, 0.42f, 0x111114),
+        // (Kodi 0.99.154, his "The row guide seems better than the context menu here" and his pick on the sample) Clear
+        // Glass in Light as in Dark: the see-through grey with white words (it was white at 42 % with dark words)
+        (Appearance.LIGHT to Column.CLEAR) to Triple(0x8E8E96, 0.40f, 0xFFFFFF),
         (Appearance.LIGHT to Column.FROSTED) to Triple(0xE4E7EF, 0.765f, 0x111114),
     )
 
@@ -326,9 +376,11 @@ object MenuGlass {
         val a = if (blurredUnder) {
             if (ink == 0x111114) maxOf(alpha, DARK_INK_GLASS) else alpha
         } else 1f - (1f - alpha) * FLAT_LIFT
-        // dark words on white glass take Light's darkened focused row: a white one would not show
-        val (focus, focusInk) = FOCUS.getValue(if (ink == 0x111114) Appearance.LIGHT else row)
-        return MenuCell(Tint(rgb, a), ink, focus, focusInk, row, column == Column.CLEAR, alpha)
+        // dark words on white glass take Light's darkened focused row: a white one would not show; (Kodi 0.99.154) white
+        // words on Light's row (Clear Glass) take Dark's see-through white one, and Dark's words (looks.py ink_row)
+        val words = if (ink == 0x111114) Appearance.LIGHT else if (row == Appearance.LIGHT) Appearance.DARK else row
+        val (focus, focusInk) = FOCUS.getValue(words)
+        return MenuCell(Tint(rgb, a), ink, focus, focusInk, if (ink == 0x111114) row else words, column == Column.CLEAR, alpha)
     }
 
     /**
