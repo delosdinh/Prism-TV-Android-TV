@@ -74,7 +74,9 @@ object AppleBlue {
  *    Kodi 0.99.153's E5E5EA / white / 8E8E93 not taken;
  *  - Balanced as it was (only its grey words differed);
  *  - the second words Kodi's in every look (0.99.147 / 0.99.153, his card pick "See-through, darker grey words"):
- *    Light 222226, Balanced E0E1F6, Dark A1A1A6.
+ *    Light 222226, Balanced F2F2FC (Kodi 0.99.154, his "Regarding the balanced text sure make it stronger": E0E1F6
+ *    read 3.2 : 1 over a bright film at Transparency High on his box; F2F2FC 3.7 : 1, a hint of its lilac kept), Dark
+ *    A1A1A6.
  */
 object Palettes {
     val Light = PrismPalette(
@@ -93,7 +95,7 @@ object Palettes {
         appearance = Appearance.BALANCED,
         background = c(0x454B76), accent = c(0x71628E),
         panelTop = c(0x7E82AC), panelBottom = c(0x70749E), panelAlpha = 0.925f, dim = 0.35f,
-        text = c(0xF4F4FA), textSecondary = c(0xE0E1F6), selection = AppleBlue.Dark,
+        text = c(0xF4F4FA), textSecondary = c(0xF2F2FC), selection = AppleBlue.Dark,
         rowIdle = c(0x8A90BC, 0.42f),
         focusTop = c(0xF2F2F7), focusBottom = c(0xDADCF0), focusText = c(0x181B30),
         selected = c(0xDADCF0, 0.34f), selectedText = c(0xF4F4FA),
@@ -124,10 +126,11 @@ object Palettes {
  * (Kodi 0.99.153, looks.light_alpha; his card pick "See-through, darker grey words") Light's faded words on the
  * see-through Settings-type pages: from 50 % up each keeps 30 % of its distance to solid (60 % -> 88 %, 80 % -> 94 %),
  * so the order stays and each reads near the main words over his see-through page; under 50 % (shapes, disabled
- * words) as they are. Balanced and Dark as they are.
+ * words) as they are. (Kodi 0.99.154, looks.bal_alpha, his "Regarding the balanced text sure make it stronger")
+ * Balanced's the same way. Dark as they are.
  */
 fun PrismPalette.wordsAlpha(alpha: Float): Float =
-    if (appearance == Appearance.LIGHT && alpha >= 0x80 / 255f) 1f - (1f - alpha) * 0.3f else alpha
+    if (appearance != Appearance.DARK && alpha >= 0x80 / 255f) 1f - (1f - alpha) * 0.3f else alpha
 
 /** [c] at [alpha] as faded words on a Settings-type page ([wordsAlpha]). */
 fun PrismPalette.words(c: Color, alpha: Float): Color = c.copy(alpha = wordsAlpha(alpha))

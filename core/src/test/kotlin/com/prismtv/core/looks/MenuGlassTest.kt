@@ -18,17 +18,24 @@ class MenuGlassTest {
     }
 
     @Test
-    fun clearMenuInLightKeepsWhiteGlassWithDarkWords() {
+    fun clearMenuInLightIsDarksSeeThroughGreyWithWhiteWords() {
+        // (Kodi 0.99.154, his "The row guide seems better than the context menu here" and his pick on the sample)
         val cell = LookState(appearance = Appearance.LIGHT, menuColour = MenuColour.CLEAR).menuCell()
-        assertEquals(0xFFFFFF, cell.glass.rgb)
-        // over a blurred picture white glass under dark words is never less than 62 % (menus.DARK_INK_GLASS)
-        assertEquals(0.62f, cell.glass.alpha, 0.001f)
-        assertTrue(cell.darkInk)
-        assertEquals(0x38000000L, cell.focus)     // black 22 % over the light glass
-        assertEquals(Appearance.LIGHT, cell.row)
+        assertEquals(0x8E8E96, cell.glass.rgb)
+        assertEquals(0.40f, cell.glass.alpha, 0.001f)
+        assertEquals(0xFFFFFF, cell.ink)
+        assertFalse(cell.darkInk)
+        assertEquals(0x2EFFFFFFL, cell.focus)     // Dark's see-through white focused row
+        assertEquals(0xFFFFFFFFL, cell.focusInk)
+        assertEquals(Appearance.DARK, cell.row)   // Dark's words on it (looks.py ink_row)
         assertTrue(cell.clear)
-        // the flat tint (over a film) keeps the table's 42 % lifted (looks.py menu_cell)
-        assertEquals(1f - 0.58f * 0.6f, MenuGlass.cell(Appearance.LIGHT, MenuGlass.Column.CLEAR, blurredUnder = false).glass.alpha, 0.001f)
+        // the flat tint (over a film) keeps the table's 40 % lifted (looks.py menu_cell)
+        assertEquals(1f - 0.60f * 0.6f, MenuGlass.cell(Appearance.LIGHT, MenuGlass.Column.CLEAR, blurredUnder = false).glass.alpha, 0.001f)
+        // Light's Liquid and Frosted cells keep their pale glass, dark words and Light's darkened focused row
+        val liquid = MenuGlass.cell(Appearance.LIGHT, MenuGlass.Column.LIQUID)
+        assertTrue(liquid.darkInk)
+        assertEquals(0x38000000L, liquid.focus)
+        assertEquals(Appearance.LIGHT, liquid.row)
     }
 
     @Test
@@ -40,7 +47,7 @@ class MenuGlassTest {
         val mean = bright * (1f - MenuGlass.DIM) * 0.6f + MenuGlass.luma(0x8E8E96) * 0.4f
         assertEquals(1f - 96f / mean, cell.readableDim(bright), 0.0001f)
         // dark words, or a cell that is not Clear: never
-        assertEquals(0f, LookState(appearance = Appearance.LIGHT, menuColour = MenuColour.CLEAR).menuCell().readableDim(250f), 0f)
+        assertEquals(0f, MenuGlass.cell(Appearance.LIGHT, MenuGlass.Column.LIQUID).readableDim(250f), 0f)
         assertEquals(0f, LookState(appearance = Appearance.DARK, menuColour = MenuColour.DARK).menuCell().readableDim(250f), 0f)
         assertEquals(142.912f, MenuGlass.luma(0x8E8E96), 0.01f)
     }

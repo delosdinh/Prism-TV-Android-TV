@@ -74,7 +74,7 @@ class DesignChoicesTest {
         assertTint(0x777BA5, 0.55f, GlassRecipes.fill(GlassLook.BALANCED, MaterialDesign.FROSTED, GlassRole.BAR, choices = a))
         assertTint(0x777BA5, 0.385f, GlassRecipes.fill(GlassLook.BALANCED, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR, choices = a))
         assertTint(0x777BA5, 0.2772f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR, choices = a, system = Appearance.BALANCED))
-        assertTint(0xE4E7EF, 0.72f, GlassRecipes.fill(GlassLook.LIGHT, MaterialDesign.FROSTED, GlassRole.CONTROL, choices = a))
+        assertTint(0xE4E7EF, 0.55f, GlassRecipes.fill(GlassLook.LIGHT, MaterialDesign.FROSTED, GlassRole.CONTROL, choices = a))
         assertTint(0x30343D, 1f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.OPAQUE, GlassRole.BAR, choices = a, system = Appearance.DARK))
         // B keeps his pick for Clear Frosted in Clear Glass
         val b = DesignChoices.DEFAULT.with(DesignChoice.FROSTED_TINT, Side.SKIN)
@@ -87,7 +87,7 @@ class DesignChoicesTest {
         val d = DesignChoices.DEFAULT
         assertTint(0x30343D, 0.55f, GlassRecipes.fill(GlassLook.DARK, MaterialDesign.FROSTED, GlassRole.BAR, choices = d))
         assertTint(0x30343D, 0.385f, GlassRecipes.fill(GlassLook.DARK, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR, choices = d))
-        assertTint(0xE4E7EF, 0.504f, GlassRecipes.fill(GlassLook.LIGHT, MaterialDesign.CLEAR_FROSTED, GlassRole.CONTROL, choices = d))
+        assertTint(0x8E8E96, 0.40f, GlassRecipes.fill(GlassLook.LIGHT, MaterialDesign.CLEAR_FROSTED, GlassRole.CONTROL, choices = d))
         assertTint(0x30343D, 0.2772f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR, choices = d, system = Appearance.DARK))
         assertTint(0xE4E7EF, 0.3960f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.FROSTED, GlassRole.BAR, choices = d, system = Appearance.LIGHT))
         // pop-ups and side panels (always frosted) keep the denser frost

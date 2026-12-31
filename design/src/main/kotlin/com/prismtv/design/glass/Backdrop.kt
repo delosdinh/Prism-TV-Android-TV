@@ -117,9 +117,89 @@ class Backdrop internal constructor(
         }
     }
 
+    /** (Kodi 0.99.147 / 0.99.155) The page's picture on a coarse grid, for [lightest]; null until read or with no picture. */
+    private var light by mutableStateOf<LightMap?>(null)
+    private var lightAt = Long.MIN_VALUE / 2
+    private val lightLock = kotlinx.coroutines.sync.Mutex()
+
+    private class LightMap(val w: Int, val h: Int, val px: IntArray, val of: IntSize)
+
+    /**
+     * Reads the page's picture again ([LIGHT_W] px across) when the last reading is older than [LIGHT_MS] ([nowMs]); the
+     * glass that asks for it ([GlassRecipes.brightDim]) shares one reading. Nothing over a film or with no picture.
+     */
+    suspend fun readLight(nowMs: Long) {
+        if (overVideo || !hasPicture) {
+            light = null
+            return
+        }
+        if (nowMs - lightAt < LIGHT_MS) return
+        lightLock.lock()
+        try {
+            if (nowMs - lightAt < LIGHT_MS) return
+            lightAt = nowMs
+            val of = size
+            if (of.width < 1 || of.height < 1) return
+            val w = LIGHT_W
+            val h = (LIGHT_W * of.height / of.width.toFloat()).roundToInt().coerceIn(1, LIGHT_W)
+            val layer = context.createGraphicsLayer()
+            try {
+                layer.record(Density(1f), LayoutDirection.Ltr, IntSize(w, h)) {
+                    scale(w / of.width.toFloat(), h / of.height.toFloat(), pivot = Offset.Zero) { drawLayer(sharp) }
+                }
+                val px = GlassPlatform.pixels(layer.toImageBitmap())
+                if (px != null && px.size >= w * h) light = LightMap(w, h, px, of)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // no reading: the glass stays undimmed
+            } finally {
+                context.releaseGraphicsLayer(layer)
+            }
+        } finally {
+            lightLock.unlock()
+        }
+    }
+
+    /**
+     * The relative luminance (0..1) of the lightest part of [box] (the page's pixels, from its [origin]), its parts a
+     * 4 x 2 grid as the add-on's blur.brightness; null before a reading. A state read: glass redraws when it changes.
+     */
+    fun lightest(box: Rect): Float? {
+        val m = light ?: return null
+        if (box.width < 1f || box.height < 1f) return null
+        val sx = m.w / m.of.width.toFloat()
+        val sy = m.h / m.of.height.toFloat()
+        var most = 0f
+        for (gy in 0 until 2) for (gx in 0 until 4) {
+            val x0 = ((box.left + box.width * gx / 4f) * sx).toInt().coerceIn(0, m.w - 1)
+            val x1 = ((box.left + box.width * (gx + 1) / 4f) * sx).toInt().coerceIn(x0 + 1, m.w)
+            val y0 = ((box.top + box.height * gy / 2f) * sy).toInt().coerceIn(0, m.h - 1)
+            val y1 = ((box.top + box.height * (gy + 1) / 2f) * sy).toInt().coerceIn(y0 + 1, m.h)
+            var r = 0f
+            var g = 0f
+            var b = 0f
+            var n = 0
+            for (y in y0 until y1) for (x in x0 until x1) {
+                val c = m.px[y * m.w + x]
+                val a = (c ushr 24 and 0xFF) / 255f
+                r += (c shr 16 and 0xFF) * a
+                g += (c shr 8 and 0xFF) * a
+                b += (c and 0xFF) * a
+                n++
+            }
+            if (n > 0) most = maxOf(most, GlassRecipes.relativeLuminance(r / n, g / n, b / n))
+        }
+        return most
+    }
+
     companion object {
         /** How many pixels across [meanLuma] reads. */
         const val MEASURE = 48
+
+        /** How many pixels across [readLight] reads the page, and how often (ms) at most. */
+        const val LIGHT_W = 96
+        const val LIGHT_MS = 1_500L
     }
 }
 

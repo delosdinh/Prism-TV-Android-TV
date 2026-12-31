@@ -1,5 +1,11 @@
 package com.prismtv.design.glass
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -113,10 +119,34 @@ fun Modifier.glass(
     val see = step.seeThrough && !over && backdrop != null && backdrop.hasPicture
     val liquid = step.liquid
     val origin = remember { mutableStateOf(Offset.Zero) }
+    val boxSize = remember { mutableStateOf(Size.Zero) }
     val lensLayer = rememberGraphicsLayer()
+    // (Kodi 0.99.147 / 0.99.155) glass with no tint to keep its white words readable (Clear glass, Light's Clear Frosted
+    // grey): a black layer over a bright picture under it, as the add-on's pieces (GlassRecipes.brightDim)
+    val dimHere = tint == null && material == null && backdrop != null && GlassRecipes.brightDim(glassLook, step, choices)
+    if (dimHere && backdrop != null) {
+        LaunchedEffect(backdrop) {
+            while (true) {
+                backdrop.readLight(System.currentTimeMillis())
+                delay(Backdrop.LIGHT_MS)
+            }
+        }
+    }
+    // only the step (1, 70 % or 52.5 %) recomposes, not each move of the glass or each reading
+    val keepNow by remember(dimHere, backdrop, over) {
+        derivedStateOf {
+            if (dimHere && backdrop != null && !over) {
+                GlassRecipes.brightKeep(backdrop.lightest(Rect(origin.value - backdrop.origin, boxSize.value)))
+            } else 1f
+        }
+    }
+    val keep by animateFloatAsState(keepNow, tween(300), label = "brightDim")
 
     this
-        .onGloballyPositioned { origin.value = it.positionInRoot() }
+        .onGloballyPositioned {
+            origin.value = it.positionInRoot()
+            boxSize.value = Size(it.size.width.toFloat(), it.size.height.toFloat())
+        }
         .drawWithCache {
             val outline = shape.createOutline(size, layoutDirection, this)
             val clip = Path().apply { addOutline(outline) }
@@ -241,6 +271,7 @@ fun Modifier.glass(
                 if (filtered) {
                     drawIntoCanvas { it.restore() }
                 } else {
+                    if (see && keep < 0.999f) drawPath(clip, Color.Black.copy(alpha = 1f - keep))
                     if (see && veil != null) drawPath(clip, veil)
                     drawPath(clip, fill)
                 }

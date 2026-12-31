@@ -31,6 +31,7 @@ import com.prismtv.core.looks.GlassRole
 import com.prismtv.design.glass.glass
 import com.prismtv.design.motion.growSpec
 import com.prismtv.design.theme.LocalLook
+import com.prismtv.design.theme.LocalPalePage
 
 /** The bright, neutral surface of a focused glass control and its words, per Material colour (tools/design.py GLASS focus). */
 data class GlassFocus(val top: Color, val bottom: Color, val text: Color)
@@ -43,10 +44,17 @@ fun glassFocus(look: GlassLook): GlassFocus = when (look) {
 
 /** Words on glass at rest: dark on Light's pale glass, else white (the skin's ds_navtext). */
 @Composable
-fun glassText(role: GlassRole = GlassRole.CONTROL): Color {
+fun glassText(role: GlassRole = GlassRole.CONTROL): Color =
+    if (glassPaleNow()) Color(0xFF161923).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.85f)
+
+/**
+ * The look's glass carries dark words here: Light's, but its Clear Frosted grey (white words; Kodi 0.99.155) away from
+ * a Settings-type page ([LocalPalePage]).
+ */
+@Composable
+fun glassPaleNow(): Boolean {
     val look = LocalLook.current
-    val pale = look.glassLook == GlassLook.LIGHT
-    return if (pale) Color(0xFF161923).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.85f)
+    return look.glassLook == GlassLook.LIGHT && (!look.lightClearGrey || LocalPalePage.current)
 }
 
 /**

@@ -56,13 +56,16 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
      */
     FROSTED_TINT(
         "ds_frosted_tint", "Frosted Glass",
-        "The launcher's frost: its glass colour at 55 % on the bar and 72 % on buttons, Clear Frosted 70 % of that " +
-            "(Clear Glass: the System colour's, 72 % again); what is behind blurred 34 dp, its colours as they are.",
+        "The launcher's frost: its glass colour at 55 %, the bar's strength, on the bar and every control alike; Clear " +
+            "Frosted 70 % of that (Clear Glass: the System colour's, 72 % again; Light: a see-through grey, 40 %, with " +
+            "white words); what is behind blurred 34 dp, its colours as they are.",
         "The skin's frost: our colours at 80 %; Clear Frosted at about 60 % (with Clear Glass, a dark 28 %); blurred as " +
             "the Settings background's step says, its colours a little livelier.",
         // Trung, 31 Dec 2026: "The frosted glass and I suppose frosted glass in general looks better on the launcher
         // app, especially in clear. Can we replicate that?", then "Both clear frosted glass and frosted glass in every
-        // colour mode". Was B (Claude on his rule of 9 Dec, his leaning B).
+        // colour mode". Was B (Claude on his rule of 9 Dec, his leaning B). (Kodi 0.99.155, his picks there: one shade,
+        // "B but why can't we match the right capsule and everything else to match?", and Light's Clear Frosted "Grey
+        // glass 40 %, white words".)
         Side.LAUNCHER,
     ),
     /** Trung, 9 Dec 2026, on a card: "Use the launcher's rim". */
@@ -129,7 +132,9 @@ data class DesignChoices(val sides: Map<DesignChoice, Side> = emptyMap()) {
  * the A side of [DesignChoice.LIQUID_TINT], [DesignChoice.FROSTED_TINT] and [DesignChoice.OPAQUE]:
  *
  *  - Liquid: the palette's liquidTint at the dock's (bar) or a pill's (buttons) strength, times keep(0.6, 0.6);
- *  - Frosted: the palette's panelGlass at 55 % (bar) or 72 % (buttons), times keep(0.7, 0.72);
+ *  - Frosted: the palette's panelGlass at 55 %, its bar's strength, on the bar and every control (Kodi 0.99.155, his
+ *    "why can't we match the right capsule and everything else to match?"; the launcher's buttons are 72 %), times
+ *    keep(0.7, 0.72);
  *  - Opaque (its old Reduce Transparency): the frosted tint drawn solid.
  *
  * keep(glass, tint) takes away some of a tint for Material's Clear stops (glass) and for Material colour › Clear
@@ -143,7 +148,6 @@ object LauncherGlass {
     private val TRAY = Triple(0.16f, 0.22f, 0.20f)
     private val PILL = Triple(0.30f, 0.40f, 0.42f)
     private const val FROST_TRAY = 0.55f
-    private const val FROST_PILL = 0.72f
 
     fun palette(look: GlassLook, system: Appearance): Appearance = when (look) {
         GlassLook.LIGHT -> Appearance.LIGHT
@@ -170,7 +174,7 @@ object LauncherGlass {
             return Tint(LIQUID_TINT.getValue(pal), a * keep(0.6f, 0.6f))
         }
         if (step == MaterialDesign.OPAQUE) return Tint(PANEL_GLASS.getValue(pal), 1f)
-        val a = (if (role == GlassRole.BAR) FROST_TRAY else FROST_PILL) * keep(0.7f, 0.72f)
+        val a = FROST_TRAY * keep(0.7f, 0.72f)
         return Tint(PANEL_GLASS.getValue(pal), a)
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import com.prismtv.core.play.Chapters
 import com.prismtv.design.components.GlassButton
+import com.prismtv.design.components.glassPaleNow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.prismtv.core.looks.GlassRole
@@ -84,7 +85,6 @@ import kotlinx.coroutines.delay
 import com.prismtv.tv.sources.PlayItem
 import com.prismtv.core.weather.WeatherWords
 import com.prismtv.core.weather.Weather
-import com.prismtv.core.looks.GlassLook
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.border
@@ -630,7 +630,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.chapterMarks(chapte
 
 /** The skin's DSGInkSoft: the soft words on glass (dark at 60 % on Light's pale glass, else white at 70 %). */
 @Composable
-private fun glassSoftText(): Color = if (LocalLook.current.glassLook == GlassLook.LIGHT) Color(0x99161923) else Color(0xB3FFFFFF)
+private fun glassSoftText(): Color = if (glassPaleNow()) Color(0x99161923) else Color(0xB3FFFFFF)
 
 /** The left shade (the skin's scrim_left.png, 1200 px wide: black 92 % at the edge, 53 % at 56 %, none at its end). */
 private val PausedScrim = Brush.horizontalGradient(

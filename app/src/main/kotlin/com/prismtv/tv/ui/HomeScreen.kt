@@ -91,9 +91,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.prismtv.core.looks.GlassLook
 import com.prismtv.core.looks.GlassRole
 import com.prismtv.design.components.GlassButton
+import com.prismtv.design.components.glassPaleNow
 import com.prismtv.core.weather.Weather
 import com.prismtv.core.weather.WeatherWords
 import com.prismtv.design.components.PIcon
@@ -726,7 +726,7 @@ private fun RowGuide(model: HomeModel, shown: Boolean) {
     val menu = rememberMenuGlass()
     val onMenuGlass = menu.light
     val ink = if (onMenuGlass) menu.ink else glassText(GlassRole.BAR)
-    val blue = if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
+    val blue = openBlue(onMenuGlass || glassPaleNow())
     val slide = with(LocalDensity.current) { 10.dp.roundToPx() }
     Box(Modifier.fillMaxSize().padding(end = CAPSULE_RIGHT), contentAlignment = Alignment.CenterEnd) {
         AnimatedVisibility(
@@ -784,6 +784,17 @@ private fun RowGuide(model: HomeModel, shown: Boolean) {
 
 /** A row of the row guide. */
 private val GUIDE_ROW_H = 26.dp
+
+/**
+ * The open hub's blue words on their soft pill (the bar, the side menu, the row guide): Light's pale glass keeps Apple's
+ * blue; (Kodi 0.99.154, his test of 0.99.153: the row guide's lit row hard to read, its blue looking doubled) where the
+ * words are white, the light blue the skin gives its soft pill (OPEN_BLUE_SOFT): 0091FF read 1.3 to 3.0 : 1 on the
+ * app's 14 % white pill over the bar's glass, A8D6FF 2.1 to 6.6 : 1. The app's pill is soft in every step, so the
+ * skin's deep blue for its solid Frosted pill (0.99.156's #00389A) does not apply here.
+ */
+private fun openBlue(pale: Boolean): Color = if (pale) AppleBlue.Light else OPEN_BLUE_SOFT
+
+private val OPEN_BLUE_SOFT = Color(0xFFA8D6FF)
 
 @Composable
 private fun HubBar(model: HomeModel, ccOpen: Boolean) {
@@ -920,7 +931,7 @@ private fun Tab(
     val ink = when {
         prism -> Color(0xFF1C1C1E)
         focused -> f.text
-        active -> if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
+        active -> openBlue(glassPaleNow())
         else -> glassText(GlassRole.BAR)
     }
     val shape = RoundedCornerShape(TAB_H / 2)
@@ -995,7 +1006,7 @@ private fun SideMenu(model: HomeModel, focused: Boolean, avatar: String, who: St
     }
     val items = model.sideItems
     val ink = glassText(GlassRole.BAR)
-    val blue = if (look.glassLook == GlassLook.LIGHT) AppleBlue.Light else AppleBlue.Dark
+    val blue = openBlue(glassPaleNow())
     Box(Modifier.fillMaxSize().offset { IntOffset(shift.roundToPx(), 0) }.alpha(shown)) {
         Box(Modifier.offset(20.dp, 24.dp).size(210.dp, (76 + items.size * 34).dp).glass(RoundedCornerShape(20.dp), role = GlassRole.BAR, shadow = true))
         Box(Modifier.offset(35.dp, 39.dp)) {

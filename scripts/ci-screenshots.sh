@@ -397,6 +397,14 @@ sleep 1.5
 again --es prism.keys hold
 sleep 0.6
 shot "menu-card-clear"
+# (Kodi 0.99.154) Clear Glass in Light: Dark's see-through grey with white words
+fresh --es prism.sample on --es prism.set.appearance light --es prism.set.menu_colour clear --es prism.action home
+again --es prism.keys down
+again --es prism.keys down,right
+sleep 1.5
+again --es prism.keys hold
+sleep 0.6
+shot "menu-card-light-clear"
 fresh --es prism.sample on --es prism.set.appearance dark --es prism.set.menu_colour clear --es prism.action home
 again --es prism.keys down,right,right,ok
 sleep 1.5
@@ -1395,6 +1403,10 @@ for mc in clear bal; do
     choice "frosted-tint-$step-$mc" ds_frosted_tint --es prism.set.control_style "$step" --es prism.set.nav_classic_bar "$mc"
   done
   choice "opaque-$mc" ds_opaque --es prism.set.control_style solid --es prism.set.nav_classic_bar "$mc"
+done
+# (Kodi 0.99.155) Light's Frosted Glass (pale, dark words) and Clear Frosted (A: the see-through grey with white words)
+for step in classic_clear classic; do
+  choice "frosted-tint-$step-light" ds_frosted_tint --es prism.set.control_style "$step" --es prism.set.nav_classic_bar light
 done
 choice "liquid-inside" ds_liquid_inside --es prism.set.control_style glass
 # the bend shows through sharp glass: both sides with the inside sharp
