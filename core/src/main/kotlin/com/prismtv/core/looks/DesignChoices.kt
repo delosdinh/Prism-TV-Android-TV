@@ -90,9 +90,9 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
         "ds_row_idle", "Settings rows at rest",
         "A fuller fill (62 % in Light, 46 % in Balanced and Dark) with a white rim.",
         "A lighter fill (50 % Light, 42 % Balanced, 50 % Dark), a faint rim in Dark only.",
-        // Trung, 31 Dec 2026: "I think the settings colours [are better in the launcher]". Was B (Claude, on his rule:
-        // the lighter of the two)
-        Side.LAUNCHER,
+        // Claude, on his rule: the lighter of the two (31 Dec 2026 his Settings colours pick was made on pictures of
+        // these rows: B for Dark's greys, the launcher's colours for Light)
+        Side.SKIN,
     ),
     /** Trung, 13 Dec 2026, of the app on his TV: "The settings background is not like the launchers. Make like the launchers (blurriness)." */
     SETTINGS_BACKDROP(

@@ -65,11 +65,14 @@ object AppleBlue {
 }
 
 /**
- * Settings' colours are the launcher's (Trung, 31 Dec 2026: "the blur of settings background is better in the launcher
- * and I think the settings colours ... replicate the font colour from the Kodi project"): its backdrop, glow, rows and
- * switches; the second words Kodi's (0.99.147 / 0.99.153, his card pick "See-through, darker grey words"): Light
- * 222226, Balanced E0E1F6, Dark A1A1A6. Kodi 0.99.153's iPhone greys for the rest (Dark's backdrop black, neutral
- * glows, white / 48484A rows, iOS's switch greys) were built and set back the same day.
+ * Settings' colours (Trung, 31 Dec 2026, shown both side by side: "I think I like b for dark and a for light. Again keep
+ * the front colours that Kodi recently fixed"):
+ *  - Dark: Kodi 0.99.153's iPhone greys: backdrop black (its veil and plain page; was the navy 101319) with a neutral
+ *    glow 2C2C2E, rows 48484A, the switch's off trough iOS's 39393D, 7C7C80 on a focused row;
+ *  - Light: the launcher's: glow B8C5E3, rows F5F6FA, switch off 8E96AC (Kodi's E5E5EA / white / 8E8E93 not taken);
+ *  - Balanced as it was;
+ *  - the second words Kodi's in every look (0.99.147 / 0.99.153, his card pick "See-through, darker grey words"):
+ *    Light 222226, Balanced E0E1F6, Dark A1A1A6.
  */
 object Palettes {
     val Light = PrismPalette(
@@ -98,14 +101,14 @@ object Palettes {
 
     val Dark = PrismPalette(
         appearance = Appearance.DARK,
-        background = c(0x101319), accent = c(0x292E39),
+        background = c(0x000000), accent = c(0x2C2C2E),
         panelTop = c(0x353942), panelBottom = c(0x2B2F38), panelAlpha = 0.925f, dim = 0.45f,
         text = c(0xF5F5F7), textSecondary = c(0xA1A1A6), selection = AppleBlue.Dark,
-        rowIdle = c(0x454951, 0.50f),
+        rowIdle = c(0x48484A, 0.50f),
         focusTop = c(0xF2F2F7), focusBottom = c(0xE4E5E9), focusText = c(0x111318),
         selected = c(0xE4E5E9, 0.26f), selectedText = c(0xF5F5F7),
-        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x3A3D45, 0.85f), switchOffFocused = c(0x7C8296, 0.42f),
-        edge = c(0xA5AEC8), track = c(0xA1A5AF),
+        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x39393D, 0.85f), switchOffFocused = c(0x7C7C80, 0.42f),
+        edge = c(0xA5AEC8),
     )
 
     fun of(a: Appearance): PrismPalette = when (a) {
