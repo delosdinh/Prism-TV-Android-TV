@@ -47,8 +47,17 @@ object BoxCapsReader {
             amlogic = AMLOGIC,
             boxSwitches = AMLOGIC && boxSwitches(),
             videoDecoders = videoDecoders(decoders),
+            tvPeakNits = screen?.let { d -> luminance(d)?.let { BoxCaps.statedPeak(it[0], it[1], it[2]) } },
+            tvBlackNits = screen?.let { d -> luminance(d)?.let { BoxCaps.statedBlack(it[2]) } },
+            shield = android.os.Build.MODEL.contains("SHIELD", ignoreCase = true),
         )
     }
+
+    /** The TV's stated HDR peak, average and black (nits), as Android passes on its EDID; null when Android gives none. */
+    @Suppress("DEPRECATION")
+    private fun luminance(display: Display): FloatArray? = runCatching {
+        display.hdrCapabilities?.let { floatArrayOf(it.desiredMaxLuminance, it.desiredMaxAverageLuminance, it.desiredMinLuminance) }
+    }.getOrNull()
 
     /**
      * The video kinds a hardware decoder takes ([BoxCaps.VIDEO_KINDS]). Android 10 says which decoders are hardware;

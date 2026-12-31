@@ -55,6 +55,16 @@ data class BoxCaps(
      * Check this TV and box suggests hiding AV1 or VVC sources on a box that can't (the Kodi add-on's 0.99.126).
      */
     val videoDecoders: Set<String>? = null,
+    /**
+     * The HDR brightness the TV states over HDMI (its EDID's desired content peak, in nits; [statedPeak]): null when it
+     * states none. Check this TV and box goes by it for Match resolution (Trung, 31 Dec 2026: off for a cheap TV with a
+     * good box, on for a high-end TV). EDIDs are often rough, so it is a hint, never set by itself.
+     */
+    val tvPeakNits: Float? = null,
+    /** The black the TV states over HDMI (its EDID's desired content minimum, in nits): an OLED's is near 0.005; null when it states none. */
+    val tvBlackNits: Float? = null,
+    /** An NVIDIA Shield: the 2019 ones upscale with AI only while the box sends 4K. */
+    val shield: Boolean = false,
 ) {
     enum class Hdr(val title: String) { DOLBY_VISION("Dolby Vision"), HDR10("HDR10"), HDR10_PLUS("HDR10+"), HLG("HLG") }
 
@@ -181,6 +191,19 @@ data class BoxCaps(
         /** The HDMI takes Dolby Digital or Dolby Digital Plus: other surround sound can be converted to it. */
         const val CONVERT = "cap.convert"
         const val RESOLUTION_SWITCHING = "cap.resolution_switching"
+
+        /** What Android answers for a TV that states no HDR brightness (SurfaceFlinger's stand-in: 500 nits peak and average, 0 black). */
+        const val STAND_IN_NITS = 500f
+
+        /**
+         * The peak the TV states ([max], [average], [min] as Android's HdrCapabilities gives them), or null where it is
+         * Android's stand-in ([STAND_IN_NITS]) or nothing.
+         */
+        fun statedPeak(max: Float, average: Float, min: Float): Float? =
+            if (max <= 0f || max.isNaN() || (max == STAND_IN_NITS && average == STAND_IN_NITS && min <= 0f)) null else max
+
+        /** The black the TV states, or null where it states none (0). */
+        fun statedBlack(min: Float): Float? = min.takeIf { it > 0f && !it.isNaN() }
         /** The second player (libmpv) is in the app for this box: Settings › Playback › Video player shows. */
         const val MPV = "cap.mpv"
         /** An Amlogic box ([amlogic]): Settings › Playback › Amlogic sound guard shows. */
