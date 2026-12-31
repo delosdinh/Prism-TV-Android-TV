@@ -2097,6 +2097,8 @@
   "On a 2019 Shield, its AI upscaling is then left out for those videos.": "На Shield 2019 года её ИИ-масштабирование для таких видео тогда не используется.",
   "The TV states up to {0} nits in HDR, as high-end TVs do: it upscales 1080p and smaller videos better than the box.": "Телевизор сообщает до {0} нит в HDR, как модели высокого класса: он масштабирует видео 1080p и ниже лучше приставки.",
   "The TV states only {0} nits in HDR, as cheaper TVs do: a good box upscales better, without the black moment.": "Телевизор сообщает лишь {0} нит в HDR, как недорогие модели: хорошая приставка масштабирует лучше и без чёрного экрана.",
+  "The TV takes 100 or 120 Hz and Dolby Vision or HDR10+, as high-end TVs do: it upscales 1080p and smaller videos better than the box.": "Телевизор поддерживает 100 или 120 Гц и Dolby Vision или HDR10+, как модели высокого класса: он масштабирует видео 1080p и ниже лучше приставки.",
+  "This box and TV offer no 100 or 120 Hz, and the TV shows neither Dolby Vision nor HDR10+, as cheaper TVs: a good box upscales better, without the black moment.": "Приставка и телевизор не дают 100 или 120 Гц, а телевизор не показывает ни Dolby Vision, ни HDR10+, как недорогие модели: хорошая приставка масштабирует лучше и без чёрного экрана.",
   "The hub bar, rows and cards, the featured banner and spoilers.": "Панель страниц, ряды и карточки, баннер и спойлеры.",
   "Move the pages around: which sit in the bar and in which order, which sit in the menu tab at its end (Prism), and which are off.": "Перемещайте страницы: какие стоят на панели и в каком порядке, какие во вкладке меню в конце (Prism), а какие выключены.",
   "Watch Now is always first.": "«Смотреть» всегда первая.",

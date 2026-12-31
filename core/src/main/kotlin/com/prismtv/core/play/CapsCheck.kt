@@ -314,13 +314,16 @@ object CapsCheck {
 
     /** A stated peak from this (nits) counts as a high-end TV's: a first guess, to be set by real TVs' readings (EDIDs are rough). */
     const val HIGH_END_NITS = 600f
-    /** A stated black this deep (nits) counts as an OLED's (an OLED panel's EDID seen: 0.005). */
-    const val OLED_BLACK_NITS = 0.01f
+    /** A stated black under this (nits) counts as an OLED's (an OLED panel's EDID seen: 0.0047); as the Kodi add-on. */
+    const val OLED_BLACK_NITS = 0.005f
+    /** A mode at this rate or more (Hz): 100 or 120 Hz, a high-end TV's (a box lists only what it can send too: the Shield none). */
+    const val HIGH_RATE_HZ = 99f
 
     /**
-     * Whether the TV looks high-end (true) or cheaper (false), with why, for Match resolution: a TV that shows at most
-     * 1080p or no HDR is a cheaper one; else the HDR brightness it states over HDMI (an OLED's black, or [HIGH_END_NITS]
-     * and up). Null when it doesn't state it: no tip then.
+     * Whether the TV looks high-end (true) or cheaper (false), with why, for Match resolution (the same rules as the Kodi
+     * add-on, 31 Dec 2026): a TV that shows at most 1080p or no HDR is a cheaper one; else the HDR brightness it states
+     * over HDMI (an OLED's black, or [HIGH_END_NITS] and up; less: cheaper); a TV that states none: 100 or 120 Hz and
+     * Dolby Vision or HDR10+ is high-end, neither a cheaper one, one of the two no tip (null).
      */
     internal fun tvKind(caps: BoxCaps): Pair<Boolean, String>? {
         val biggest = caps.modes.maxByOrNull { it.width.toLong() * it.height } ?: return null
@@ -330,8 +333,16 @@ object CapsCheck {
         return when {
             biggest.height <= 1080 -> false to "The TV shows at most 1080p: there is little to upscale, and a switch only blanks the screen for a moment."
             caps.tvHdr?.isEmpty() == true -> false to "The TV shows no HDR, as cheaper TVs: a good box upscales better, without the black moment."
-            black != null && black <= OLED_BLACK_NITS -> true to "The TV states an OLED’s deep black: it upscales 1080p and smaller videos better than the box." + shieldNote
-            peak == null -> null
+            black != null && black < OLED_BLACK_NITS -> true to "The TV states an OLED’s deep black: it upscales 1080p and smaller videos better than the box." + shieldNote
+            peak == null -> {
+                val fast = caps.modes.any { it.rate >= HIGH_RATE_HZ }
+                val formats = caps.tvHdr.orEmpty().any { it == BoxCaps.Hdr.DOLBY_VISION || it == BoxCaps.Hdr.HDR10_PLUS }
+                when {
+                    fast && formats -> true to "The TV takes 100 or 120 Hz and Dolby Vision or HDR10+, as high-end TVs do: it upscales 1080p and smaller videos better than the box." + shieldNote
+                    !fast && !formats -> false to "This box and TV offer no 100 or 120 Hz, and the TV shows neither Dolby Vision nor HDR10+, as cheaper TVs: a good box upscales better, without the black moment."
+                    else -> null
+                }
+            }
             peak >= HIGH_END_NITS -> true to "The TV states up to ${peak.roundToInt()} nits in HDR, as high-end TVs do: it upscales 1080p and smaller videos better than the box." + shieldNote
             else -> false to "The TV states only ${peak.roundToInt()} nits in HDR, as cheaper TVs do: a good box upscales better, without the black moment."
         }

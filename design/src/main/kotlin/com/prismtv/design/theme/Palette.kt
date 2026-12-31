@@ -69,8 +69,10 @@ object AppleBlue {
  * the front colours that Kodi recently fixed"):
  *  - Dark: Kodi 0.99.153's iPhone greys: backdrop black (its veil and plain page; was the navy 101319) with a neutral
  *    glow 2C2C2E, rows 48484A, the switch's off trough iOS's 39393D, 7C7C80 on a focused row;
- *  - Light: the launcher's: glow B8C5E3, rows F5F6FA, switch off 8E96AC (Kodi's E5E5EA / white / 8E8E93 not taken);
- *  - Balanced as it was;
+ *  - Light: as before Kodi 0.99.153 (the picture he chose): the launcher's backdrop and glow D6D9E8 / B8C5E3, the skin's
+ *    rows F5F6FA and switch 8E96AC (the skin's switch, his pick of 9 Dec; the launcher's own is 787880 at 24 %);
+ *    Kodi 0.99.153's E5E5EA / white / 8E8E93 not taken;
+ *  - Balanced as it was (only its grey words differed);
  *  - the second words Kodi's in every look (0.99.147 / 0.99.153, his card pick "See-through, darker grey words"):
  *    Light 222226, Balanced E0E1F6, Dark A1A1A6.
  */

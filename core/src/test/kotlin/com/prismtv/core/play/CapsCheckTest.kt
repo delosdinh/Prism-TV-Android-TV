@@ -234,7 +234,7 @@ class CapsCheckTest {
         assertTrue(CapsCheck.report(bright, values(), null, null).lines.contains("HDR brightness the TV states: up to 800 nits."))
         assertEquals(null, tip(bright, ResolutionMatch.ID to "true"))
         // an OLED's black, whatever its peak; the Shield's note
-        val oled = shield.copy(tvPeakNits = null, tvBlackNits = 0.005f, shield = true)
+        val oled = shield.copy(tvPeakNits = null, tvBlackNits = 0.0047f, shield = true)
         assertEquals("true", tip(oled)?.suggested)
         assertTrue(tip(oled)!!.why.endsWith("its AI upscaling is then left out for those videos."))
         // a dim one, a TV with no HDR and a 1080p TV: off, said only when it is on
@@ -244,9 +244,15 @@ class CapsCheckTest {
         assertEquals("false", tip(shield.copy(tvHdr = emptySet()), ResolutionMatch.ID to "true")?.suggested)
         val tv1080 = shield.copy(modes = listOf(ScreenMode(1, 1920, 1080, 60f), ScreenMode(2, 1280, 720, 60f)), tvPeakNits = 900f)
         assertEquals("false", tip(tv1080, ResolutionMatch.ID to "true")?.suggested)
-        // it states nothing: no tip either way
+        assertEquals(null, tip(shield.copy(tvPeakNits = null, tvBlackNits = 0.005f)))
+        // it states nothing (his OLED, 31 Dec 2026): 100 or 120 Hz and Dolby Vision or HDR10+ on, neither off, one no tip
         assertEquals(null, tip(shield))
         assertEquals(null, tip(shield, ResolutionMatch.ID to "true"))
+        val fast = shield.copy(modes = shield.modes + ScreenMode(3, 3840, 2160, 120f))
+        assertEquals("true", tip(fast)?.suggested)
+        assertTrue(tip(fast)!!.why.startsWith("The TV takes 100 or 120 Hz and Dolby Vision or HDR10+"))
+        assertEquals(null, tip(fast.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10))))
+        assertEquals("false", tip(shield.copy(tvHdr = setOf(BoxCaps.Hdr.HDR10, BoxCaps.Hdr.HLG)), ResolutionMatch.ID to "true")?.suggested)
         assertTrue(CapsCheck.report(shield, values(), null, null).lines.contains("HDR brightness: the TV doesn’t state it."))
         assertTrue(ResolutionMatch.ID in CapsCheck.IDS)
         // Android's stand-in for a TV that states nothing

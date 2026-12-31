@@ -78,6 +78,8 @@ class WordsTest {
             "The TV states an OLED’s deep black: it upscales 1080p and smaller videos better than the box.",
             "The TV shows no HDR, as cheaper TVs: a good box upscales better, without the black moment.",
             "The TV shows at most 1080p: there is little to upscale, and a switch only blanks the screen for a moment.",
+            "The TV takes 100 or 120 Hz and Dolby Vision or HDR10+, as high-end TVs do: it upscales 1080p and smaller videos better than the box.",
+            "This box and TV offer no 100 or 120 Hz, and the TV shows neither Dolby Vision nor HDR10+, as cheaper TVs: a good box upscales better, without the black moment.",
         )
         for (l in others) for (t in tips) assertTrue("${l.code}: $t", words(l).of(t) != t)
         assertTrue(german.of(tips[2]).contains("812"))

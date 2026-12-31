@@ -2097,6 +2097,8 @@
   "On a 2019 Shield, its AI upscaling is then left out for those videos.": "Su una Shield del 2019, il suo upscaling con IA non viene allora usato per quei video.",
   "The TV states up to {0} nits in HDR, as high-end TVs do: it upscales 1080p and smaller videos better than the box.": "La TV indica fino a {0} nit in HDR, come quelle di fascia alta: scala i video a 1080p e inferiori meglio del box.",
   "The TV states only {0} nits in HDR, as cheaper TVs do: a good box upscales better, without the black moment.": "La TV indica solo {0} nit in HDR, come quelle più economiche: un buon box scala meglio, senza il momento di nero.",
+  "The TV takes 100 or 120 Hz and Dolby Vision or HDR10+, as high-end TVs do: it upscales 1080p and smaller videos better than the box.": "La TV supporta 100 o 120 Hz e Dolby Vision o HDR10+, come quelle di fascia alta: scala i video a 1080p e inferiori meglio del box.",
+  "This box and TV offer no 100 or 120 Hz, and the TV shows neither Dolby Vision nor HDR10+, as cheaper TVs: a good box upscales better, without the black moment.": "Box e TV non offrono 100 o 120 Hz, e la TV non mostra né Dolby Vision né HDR10+, come quelle più economiche: un buon box scala meglio, senza il momento di nero.",
   "The hub bar, rows and cards, the featured banner and spoilers.": "La barra delle pagine, righe e schede, il banner in evidenza e gli spoiler.",
   "Move the pages around: which sit in the bar and in which order, which sit in the menu tab at its end (Prism), and which are off.": "Sposta le pagine: quali stanno nella barra e in che ordine, quali nella scheda menu in fondo (Prism) e quali sono disattivate.",
   "Watch Now is always first.": "Guarda ora è sempre la prima.",

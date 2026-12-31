@@ -2097,6 +2097,8 @@
   "On a 2019 Shield, its AI upscaling is then left out for those videos.": "在 2019 款 Shield 上，这些视频将不再使用它的 AI 放大。",
   "The TV states up to {0} nits in HDR, as high-end TVs do: it upscales 1080p and smaller videos better than the box.": "电视提供的 HDR 亮度最高 {0} 尼特，与高端电视相当：它放大 1080p 及更低的视频比盒子更好。",
   "The TV states only {0} nits in HDR, as cheaper TVs do: a good box upscales better, without the black moment.": "电视提供的 HDR 亮度只有 {0} 尼特，与较便宜的电视相当：好盒子放大得更好，也不会黑屏。",
+  "The TV takes 100 or 120 Hz and Dolby Vision or HDR10+, as high-end TVs do: it upscales 1080p and smaller videos better than the box.": "电视支持 100 或 120 Hz 以及 Dolby Vision 或 HDR10+，与高端电视相当：它放大 1080p 及更低的视频比盒子更好。",
+  "This box and TV offer no 100 or 120 Hz, and the TV shows neither Dolby Vision nor HDR10+, as cheaper TVs: a good box upscales better, without the black moment.": "这台盒子和电视不提供 100 或 120 Hz，电视也不支持 Dolby Vision 和 HDR10+，与较便宜的电视相当：好盒子放大得更好，也不会黑屏。",
   "The hub bar, rows and cards, the featured banner and spoilers.": "标签栏、行和卡片、精选横幅以及剧透。",
   "Move the pages around: which sit in the bar and in which order, which sit in the menu tab at its end (Prism), and which are off.": "移动页面：哪些在标签栏中及其顺序，哪些在末尾的菜单标签（Prism）中，哪些关闭。",
   "Watch Now is always first.": "“立即观看”始终排在首位。",
