@@ -104,6 +104,11 @@ object GlassRecipes {
         pale: Boolean = true,
         choices: DesignChoices = DesignChoices.DEFAULT,
         system: Appearance = Appearance.BALANCED,
+        /**
+         * A pop-up or side panel that is always frosted, whatever the look's Material design: it keeps the skin's
+         * denser frost ([DesignChoice.FROSTED_TINT] is about the look's own glass; the launcher's pop-ups are as dense).
+         */
+        overlay: Boolean = false,
     ): Tint {
         // design.py veil_fill: in every look and on every control, so it always stands between the other two
         if (step == MaterialDesign.THIN_LIQUID) {
@@ -112,7 +117,7 @@ object GlassRecipes {
         val launcher = when {
             step.liquid -> choices.launcher(DesignChoice.LIQUID_TINT)
             step == MaterialDesign.OPAQUE -> choices.launcher(DesignChoice.OPAQUE)
-            else -> choices.launcher(DesignChoice.FROSTED_TINT)
+            else -> choices.launcher(DesignChoice.FROSTED_TINT) && !overlay
         }
         // Light's smoky glass under white words over a film is the skin's in every case: the launcher has no such
         // glass, and its pale veil would leave white words unreadable there
@@ -182,8 +187,9 @@ object GlassRecipes {
      * Whether [step] draws the launcher's rim ([DesignChoice.LIQUID_RIM], [DesignChoice.FROSTED_RIM]) or the
      * skin's ([trim]). Clear Frosted and Frosted take the launcher's frosted rim by default (Trung, 9 Dec 2026, on a
      * card: "Use the launcher's rim"): a 1 dp white edge fading from 16 % at the top left to 6 % at the bottom
-     * right, and the specular sheen over the top 35 % (white 16 % on pale Light glass, else 8 %), as Prism TV
-     * Launcher's Glass.kt draws them; Liquid steps its Liquid edge light. Opaque keeps the skin's thin white rim.
+     * right, as Prism TV Launcher's Glass.kt draws it on its frost, with no sheen (the sheen over the top 35 % is its
+     * Liquid Glass's; 31 Dec 2026, his "replicate that": the frost had carried it here by mistake); Liquid steps its
+     * Liquid edge light and that sheen. Opaque keeps the skin's thin white rim.
      * The Kodi skin keeps its own rims.
      */
     fun launcherRim(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean = when {
@@ -204,6 +210,19 @@ object GlassRecipes {
     const val LAUNCHER_EDGE_START = 0.16f
     const val LAUNCHER_EDGE_END = 0.06f
     const val LAUNCHER_EDGE_DP = 1f
+
+    /**
+     * How far the launcher blurs what is behind its frosted glass on Home (its glass/Glass.kt blurRadiusFor(false)):
+     * a radius as Android's blur takes it, with no colour lift.
+     */
+    const val LAUNCHER_FROST_RADIUS_DP = 34f
+
+    /**
+     * Whether the look's own frosted glass ([step]: Frosted Glass or Clear Frosted Glass) is the launcher's
+     * ([DesignChoice.FROSTED_TINT]): its tint and its blur ([LAUNCHER_FROST_RADIUS_DP]).
+     */
+    fun launcherFrost(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean =
+        (step == MaterialDesign.FROSTED || step == MaterialDesign.CLEAR_FROSTED) && choices.launcher(DesignChoice.FROSTED_TINT)
 
     /**
      * The skin's trim of a glass surface (design.py glass_trim): for Liquid steps the older Liquid Glass border.

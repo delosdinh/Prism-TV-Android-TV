@@ -2,6 +2,7 @@ package com.prismtv.core.looks
 
 import com.prismtv.core.settings.AndroidCatalogue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,9 +15,9 @@ class DesignChoicesTest {
     @Test
     fun hisAnswerOf9December() {
         // 1 A (B since his pick of 27 Dec 2026, "Match Kodi: three steps"), 2 Liquid blurred (Clear Liquid always
-        // sharp), 3 A, 4 A, 5 B, 6 A, 7 A, 8 B, 9 B
+        // sharp), 3 A, 4 A, 5 B (A since his word of 31 Dec 2026: the launcher's frost), 6 A, 7 A, 8 B, 9 B
         val launcher = setOf(
-            DesignChoice.LIQUID_LENS, DesignChoice.LIQUID_RIM, DesignChoice.FROSTED_RIM,
+            DesignChoice.LIQUID_LENS, DesignChoice.LIQUID_RIM, DesignChoice.FROSTED_TINT, DesignChoice.FROSTED_RIM,
             DesignChoice.OPAQUE,
             // his word of 13 Dec 2026: "Make like the launchers (blurriness)"
             DesignChoice.SETTINGS_BACKDROP,
@@ -76,7 +77,27 @@ class DesignChoicesTest {
         assertTint(0xE4E7EF, 0.72f, GlassRecipes.fill(GlassLook.LIGHT, MaterialDesign.FROSTED, GlassRole.CONTROL, choices = a))
         assertTint(0x30343D, 1f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.OPAQUE, GlassRole.BAR, choices = a, system = Appearance.DARK))
         // B keeps his pick for Clear Frosted in Clear Glass
-        assertTint(0x30343D, 0.28f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR))
+        val b = DesignChoices.DEFAULT.with(DesignChoice.FROSTED_TINT, Side.SKIN)
+        assertTint(0x30343D, 0.28f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR, choices = b))
+    }
+
+    @Test
+    fun theLaunchersFrostIsTheDefaultForTheLooksOwnGlass() {
+        // his word of 31 Dec 2026: "Both clear frosted glass and frosted glass in every colour mode"
+        val d = DesignChoices.DEFAULT
+        assertTint(0x30343D, 0.55f, GlassRecipes.fill(GlassLook.DARK, MaterialDesign.FROSTED, GlassRole.BAR, choices = d))
+        assertTint(0x30343D, 0.385f, GlassRecipes.fill(GlassLook.DARK, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR, choices = d))
+        assertTint(0xE4E7EF, 0.504f, GlassRecipes.fill(GlassLook.LIGHT, MaterialDesign.CLEAR_FROSTED, GlassRole.CONTROL, choices = d))
+        assertTint(0x30343D, 0.2772f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.CLEAR_FROSTED, GlassRole.BAR, choices = d, system = Appearance.DARK))
+        assertTint(0xE4E7EF, 0.3960f, GlassRecipes.fill(GlassLook.CLEAR, MaterialDesign.FROSTED, GlassRole.BAR, choices = d, system = Appearance.LIGHT))
+        // pop-ups and side panels (always frosted) keep the denser frost
+        assertTint(0x30343D, 0.80f, GlassRecipes.fill(GlassLook.DARK, MaterialDesign.FROSTED, GlassRole.BAR, choices = d, overlay = true))
+        // and its blur: the Frosted steps only
+        assertTrue(GlassRecipes.launcherFrost(MaterialDesign.FROSTED, d))
+        assertTrue(GlassRecipes.launcherFrost(MaterialDesign.CLEAR_FROSTED, d))
+        assertFalse(GlassRecipes.launcherFrost(MaterialDesign.OPAQUE, d))
+        assertFalse(GlassRecipes.launcherFrost(MaterialDesign.LIQUID, d))
+        assertFalse(GlassRecipes.launcherFrost(MaterialDesign.FROSTED, d.with(DesignChoice.FROSTED_TINT, Side.SKIN)))
     }
 
     @Test

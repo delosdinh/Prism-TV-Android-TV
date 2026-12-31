@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.prismtv.core.looks.BlurLevel
 import com.prismtv.core.looks.DesignChoice
+import com.prismtv.core.looks.GlassRecipes
 import com.prismtv.core.looks.LookState
 import com.prismtv.core.looks.ShrinkBlur
 import com.prismtv.design.theme.LocalLook
@@ -197,6 +198,14 @@ val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
  */
 val LocalHomeScene = staticCompositionLocalOf<Backdrop?> { null }
 
+/**
+ * How far Prism TV Launcher blurs what is behind its Settings on Android 11 and older (the Shield), as a Gaussian's
+ * spread in dp: a picture of Home 192 px wide box-blurred 3 px three times (its glass/Glass.kt SnapWidth, SnapRadius;
+ * data Blur.blur), sigma sqrt(3 x 48 / 12) = 3.46 px there, 34.6 px at 1920 px. Android 12 and later blur live at the
+ * step's radius ([com.prismtv.core.looks.BlurLevel.launcherRadiusDp]).
+ */
+const val LAUNCHER_SNAP_SIGMA_DP = 17.3f
+
 /** Liquid Glass blurs what is inside it this much: 20 px at 1080p in the Kodi skin (prismtv/lens.py BLUR). */
 const val LIQUID_SIGMA_DP = 10f
 
@@ -252,27 +261,36 @@ fun rememberBackdrop(level: BlurLevel, launcher: Boolean = false): Backdrop {
     val backdrop = remember(sharp, liquid, frosted, context) { Backdrop(sharp, liquid, frosted, context) }
     DisposableEffect(backdrop) { onDispose { backdrop.release() } }
     val density = LocalDensity.current.density
-    val deepLens = LocalLook.current.choices.launcher(DesignChoice.LIQUID_LENS)
+    val look = LocalLook.current
+    val deepLens = look.choices.launcher(DesignChoice.LIQUID_LENS)
+    // (Trung, 31 Dec 2026: the launcher's frost) the look's Frosted glass on a page blurs as the launcher's Home glass:
+    // 34 dp, colours as they are. Pop-ups on the page share that copy. Settings' own backdrop ([launcher]) keeps its step.
+    val homeFrost = !launcher && GlassRecipes.launcherFrost(look.material, look.choices)
     SideEffect {
         val liquidLift = if (deepLens) LauncherLiquidSaturation else pillowSaturation(LIQUID_SATURATION)
         val frostedLift = when {
+            homeFrost -> null
             launcher -> if (level.saturation > 1.01f) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(level.saturation) }) else null
             level.saturation != 1f -> pillowSaturation(level.saturation)
             else -> null
         }
-        val frostedSigmaDp = if (launcher) level.launcherSigmaDp else level.sigmaDp
+        val radiusDp = if (homeFrost) GlassRecipes.LAUNCHER_FROST_RADIUS_DP else level.launcherRadiusDp
+        val frostedSigmaDp = if (launcher || homeFrost) (0.57735f * radiusDp * density + 0.5f) / density else level.sigmaDp
         if (GlassPlatform.liveBlur) {
             val rl = blurRadiusFor(LIQUID_SIGMA_DP * density)
             liquid.renderEffect = BlurEffect(rl, rl, TileMode.Clamp)
             liquid.colorFilter = liquidLift
-            val rf = if (launcher) level.launcherRadiusDp * density else blurRadiusFor(level.sigmaDp * density)
+            val rf = if (launcher || homeFrost) radiusDp * density else blurRadiusFor(level.sigmaDp * density)
             frosted.renderEffect = BlurEffect(rf, rf, TileMode.Clamp)
             frosted.colorFilter = frostedLift
         } else {
             backdrop.liquidSigma = LIQUID_SIGMA_DP * density
-            backdrop.frostedSigma = frostedSigmaDp * density
+            // (Trung, 31 Dec 2026: "the blur of settings background is better in the launcher") Android 11 and older
+            // can't blur live, and there the launcher's Settings stand on one picture of Home blurred the same at every
+            // step, its colours as they are ([LAUNCHER_SNAP_SIGMA_DP]); only the veil follows the step
+            backdrop.frostedSigma = (if (launcher) LAUNCHER_SNAP_SIGMA_DP else frostedSigmaDp) * density
             backdrop.liquidLift = liquidLift
-            backdrop.frostedLift = frostedLift
+            backdrop.frostedLift = if (launcher) null else frostedLift
         }
     }
     return backdrop

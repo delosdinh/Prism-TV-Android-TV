@@ -116,6 +116,18 @@ object Palettes {
     }
 }
 
+/**
+ * (Kodi 0.99.153, looks.light_alpha; his card pick "See-through, darker grey words") Light's faded words on the
+ * see-through Settings-type pages: from 50 % up each keeps 30 % of its distance to solid (60 % -> 88 %, 80 % -> 94 %),
+ * so the order stays and each reads near the main words over his see-through page; under 50 % (shapes, disabled
+ * words) as they are. Balanced and Dark as they are.
+ */
+fun PrismPalette.wordsAlpha(alpha: Float): Float =
+    if (appearance == Appearance.LIGHT && alpha >= 0x80 / 255f) 1f - (1f - alpha) * 0.3f else alpha
+
+/** [c] at [alpha] as faded words on a Settings-type page ([wordsAlpha]). */
+fun PrismPalette.words(c: Color, alpha: Float): Color = c.copy(alpha = wordsAlpha(alpha))
+
 /** A colour from the core's 0xRRGGBB and alpha. */
 fun tint(rgb: Int, alpha: Float): Color = Color(0xFF000000.toInt() or rgb).copy(alpha = alpha.coerceIn(0f, 1f))
 

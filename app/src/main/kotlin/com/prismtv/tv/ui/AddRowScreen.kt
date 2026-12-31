@@ -41,6 +41,7 @@ import com.prismtv.design.glass.Backdrop
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
+import com.prismtv.design.theme.words
 import com.prismtv.tv.edit.AddKind
 import com.prismtv.tv.edit.AddLine
 import com.prismtv.tv.edit.AddRowModel
@@ -58,7 +59,7 @@ fun AddRowScreen(model: AddRowModel, home: Backdrop?) {
     val p = LocalPalette.current
     Box(Modifier.fillMaxSize()) {
         SettingsBackdrop(p, look.settingsBackground, home, Modifier.fillMaxSize())
-        PText(model.heading, 19.sp, FontWeight.SemiBold, p.text.copy(alpha = 0.9f), Modifier.fillMaxWidth().padding(top = 20.dp), align = TextAlign.Center)
+        PText(model.heading, 19.sp, FontWeight.SemiBold, p.words(p.text, 0.9f), Modifier.fillMaxWidth().padding(top = 20.dp), align = TextAlign.Center)
         // the tabs
         Row(Modifier.offset(TABS_X, 56.dp)) {
             model.tabs.forEachIndexed { i, words ->
@@ -109,8 +110,8 @@ private fun Preview(model: AddRowModel) {
         }
     }
     PText(model.previewName, 15.5.sp, FontWeight.SemiBold, p.text, Modifier.offset(55.dp, 423.dp).width(350.dp), align = TextAlign.Center)
-    PText(model.previewFrom, 13.5.sp, FontWeight.Normal, p.text.copy(alpha = 0.7f), Modifier.offset(55.dp, 451.dp).width(350.dp), align = TextAlign.Center)
-    ScrollingWords(model.previewNote, 13.5.sp, 18.sp, lines = 3, p.text.copy(alpha = 0.55f), Modifier.offset(75.dp, 475.dp).width(310.dp))
+    PText(model.previewFrom, 13.5.sp, FontWeight.Normal, p.words(p.text, 0.7f), Modifier.offset(55.dp, 451.dp).width(350.dp), align = TextAlign.Center)
+    ScrollingWords(model.previewNote, 13.5.sp, 18.sp, lines = 3, p.words(p.text, 0.55f), Modifier.offset(75.dp, 475.dp).width(310.dp))
 }
 
 @Composable
@@ -137,8 +138,8 @@ private fun Lines(model: AddRowModel) {
 private fun Line(l: AddLine, focused: Boolean) {
     val p = LocalPalette.current
     val grow by animateFloatAsState(if (focused) 1.03f else 1f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "addLine")
-    val ink = if (focused) DARK else p.text.copy(alpha = 0.95f)
-    val soft = if (focused) GREY_ON_WHITE else p.text.copy(alpha = 0.6f)
+    val ink = if (focused) DARK else p.words(p.text, 0.95f)
+    val soft = if (focused) GREY_ON_WHITE else p.words(p.text, 0.6f)
     Box(
         Modifier
             .size(LINE_W, LINE_H)
@@ -163,7 +164,7 @@ private fun Line(l: AddLine, focused: Boolean) {
         }
         Row(Modifier.align(Alignment.CenterEnd).padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             val right = if (l.added) "✓  Added" else l.value
-            if (right.isNotEmpty()) PText(right, 13.5.sp, FontWeight.Normal, if (l.added && !focused) p.text.copy(alpha = 0.7f) else soft, align = TextAlign.End)
+            if (right.isNotEmpty()) PText(right, 13.5.sp, FontWeight.Normal, if (l.added && !focused) p.words(p.text, 0.7f) else soft, align = TextAlign.End)
             if (l.kind != AddKind.NONE) PIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, soft, 18.dp, Modifier.padding(start = 4.dp))
         }
     }

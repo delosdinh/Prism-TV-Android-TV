@@ -57,9 +57,10 @@ enum class LiquidInside { BLURRED, SHARP }
  *
  *  1. the blurred picture of what lies behind it ([LocalBackdrop]): Liquid steps blur it a little and bend it at
  *     the rim like thick glass (Android 13 and later: the launcher's lens shader; before: a band of the backdrop
- *     drawn larger at the rim); Frosted steps blur it at the blur level, flat;
+ *     drawn larger at the rim); Frosted steps blur it flat, as the launcher (34 dp, [GlassRecipes.launcherFrost])
+ *     or at the blur level;
  *  2. the step's tint ([GlassRecipes.fill]);
- *  3. its rim: the launcher's (Liquid: its edge light and specular; Frosted: its 1 dp edge and specular) or the
+ *  3. its rim: the launcher's (Liquid: its edge light and specular; Frosted: its 1 dp edge alone) or the
  *     skin's ring, sheen and shade ([GlassRecipes.trim]), as the look's design choices say
  *     ([GlassRecipes.launcherRim]).
  *
@@ -102,7 +103,8 @@ fun Modifier.glass(
     val glassLook = look.glassLook
     val pale = !over || role == GlassRole.BAR
     val choices = look.choices
-    val fill = tint ?: GlassRecipes.fill(glassLook, step, role, pale, choices, look.appearance).color()
+    // a [material] given is a pop-up or panel that is always frosted: it keeps its denser frost (GlassRecipes.fill)
+    val fill = tint ?: GlassRecipes.fill(glassLook, step, role, pale, choices, look.appearance, overlay = material != null).color()
     val insideNow = inside ?: GlassRecipes.liquidInside(step, choices).let { if (it) LiquidInside.SHARP else LiquidInside.BLURRED }
     val deepLens = choices.launcher(DesignChoice.LIQUID_LENS)
     val trim = GlassRecipes.trim(glassLook, step, smoky = GlassRecipes.isSmoky(glassLook, role, pale))
@@ -231,7 +233,8 @@ fun Modifier.glass(
                             }
                         }
                     } else {
-                        clipPath(frostClip) { under(0f, blurred = true, forLiquid = false) }
+                        // the launcher's rim: the blur reaches its edge, as the launcher draws it
+                        clipPath(if (launcherRim) clip else frostClip) { under(0f, blurred = true, forLiquid = false) }
                     }
                 }
                 if (first) drawIntoCanvas { it.restore() }
@@ -245,7 +248,7 @@ fun Modifier.glass(
                     clipPath(clip) { drawRect(specular) }
                     drawOutline(outline, liquidEdge, style = Stroke(1.3.dp.toPx()))
                 } else if (launcherRim) {
-                    clipPath(clip) { drawRect(specular) }
+                    // the launcher's frost: its edge alone (no sheen: that is its Liquid Glass's)
                     drawOutline(outline, launcherEdge, style = Stroke(GlassRecipes.LAUNCHER_EDGE_DP.dp.toPx()))
                 } else {
                     clipPath(clip) {

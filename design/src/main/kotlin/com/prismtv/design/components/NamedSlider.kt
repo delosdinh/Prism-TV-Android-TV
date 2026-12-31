@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.design.theme.LocalPalette
+import com.prismtv.design.theme.words
 
 /**
  * Prism TV Launcher's slider (its SettingsScreen.kt SliderTrack and LookSliderPage, main 38e983c), Trung's pick for
@@ -69,7 +70,7 @@ fun NamedSlider(
                 val on = i == step
                 PText(
                     name, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    if (on) p.text else p.textSecondary.copy(alpha = 0.8f),
+                    if (on) p.text else p.words(p.textSecondary, 0.8f),
                     Modifier.offset(track * (i.toFloat() / span), 0.dp).width(nameW),
                     maxLines = lines, align = TextAlign.Center, lineHeight = 16.sp, raw = raw,
                 )
