@@ -46,12 +46,12 @@ fun NamedSlider(
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(track, 56.dp)) {
             val bar = RoundedCornerShape(3.dp)
-            Box(Modifier.offset(0.dp, 25.dp).size(track, 6.dp).background(p.textSecondary.copy(alpha = 0.32f), bar))
+            Box(Modifier.offset(0.dp, 25.dp).size(track, 6.dp).background(p.track.copy(alpha = 0.32f), bar))
             Box(Modifier.offset(0.dp, 25.dp).size((track * knob).coerceAtLeast(6.dp), 6.dp).background(p.text.copy(alpha = 0.85f), bar))
             for (i in 0 until steps) {
                 Box(
                     Modifier.offset(track * (i.toFloat() / span) - 2.dp, 44.dp).size(4.dp)
-                        .background(p.textSecondary.copy(alpha = 0.7f), RoundedCornerShape(2.dp)),
+                        .background(p.track.copy(alpha = 0.7f), RoundedCornerShape(2.dp)),
                 )
             }
             val capsule = RoundedCornerShape(15.dp)

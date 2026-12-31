@@ -58,8 +58,8 @@ const val ROW_GAP_DP = 6f
 val RowShape = RoundedCornerShape(12.dp)
 
 /**
- * How a row at rest looks: the Kodi skin's tokens (Light F5F6FA 50 %, Balanced 8A90BC 42 %, Dark 454951 50 % with
- * a faint rim) or the launcher's (its buttonUnfocused at 62 % in Light, 46 % in Balanced and Dark, with a white
+ * How a row at rest looks: the Kodi skin's tokens (Light FFFFFF 50 %, Balanced 8A90BC 42 %, Dark 48484A 50 % with
+ * a faint rim; Kodi 0.99.153's neutral greys, they were F5F6FA and 454951) or the launcher's (its buttonUnfocused at 62 % in Light, 46 % in Balanced and Dark, with a white
  * rim). Open with Trung (9 Dec 2026): the sample sheet shows both; the skin's is used until he picks.
  */
 enum class RowStyle { SKIN, LAUNCHER }

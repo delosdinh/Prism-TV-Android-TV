@@ -22,6 +22,10 @@ data class PrismPalette(
     /** How much the screen behind a pop-up is dimmed. */
     val dim: Float,
     val text: Color,
+    /**
+     * Second words (help, values, headings: the skin's ds_text2). (Kodi 0.99.147) a step stronger in Light and Balanced
+     * on the see-through pages; (0.99.153, his card pick "See-through, darker grey words") Light's nearly black.
+     */
     val textSecondary: Color,
     /** The open hub and a selection only; never a focus colour. Apple's system blue ([AppleBlue]). */
     val selection: Color,
@@ -41,6 +45,8 @@ data class PrismPalette(
     val switchOffFocused: Color,
     /** The edge light of glass in this look (the launcher's liquidEdge). */
     val edge: Color,
+    /** The sliders' tracks and steps: the launcher's second text colour (the skin's ds_track, ds_step). */
+    val track: Color = textSecondary,
 ) {
     val isDark: Boolean get() = appearance != Appearance.LIGHT
 }
@@ -58,40 +64,48 @@ object AppleBlue {
     val Dark = Color(0xFF0091FF)
 }
 
+/**
+ * (Kodi 0.99.153, his iPhone 27 Settings screenshots of 31 Dec 2026, "try to match as close as possible", and his card
+ * pick "See-through, darker grey words") Apple's neutral greys where these leaned blue, the same alphas (nothing more
+ * over his blur): Dark's backdrop black (its veil and plain page; was the navy 101319) with a neutral glow 2C2C2E,
+ * Dark's second words A1A1A6, rows 48484A; Light's glow E5E5EA (was the blue B8C5E3), rows white, second words
+ * 222226; the switches' off trough iOS's 8E8E93 / 39393D, 7C7C80 on a focused row. Balanced as it was, its second
+ * words (Kodi 0.99.147) E0E1F6.
+ */
 object Palettes {
     val Light = PrismPalette(
         appearance = Appearance.LIGHT,
-        background = c(0xD6D9E8), accent = c(0xB8C5E3),
+        background = c(0xD6D9E8), accent = c(0xE5E5EA),
         panelTop = c(0xE9ECF3), panelBottom = c(0xDFE2EB), panelAlpha = 0.925f, dim = 0.30f,
-        text = c(0x161923), textSecondary = c(0x626879), selection = AppleBlue.Light,
-        rowIdle = c(0xF5F6FA, 0.50f),
+        text = c(0x161923), textSecondary = c(0x222226), selection = AppleBlue.Light,
+        rowIdle = c(0xFFFFFF, 0.50f),
         focusTop = c(0xFFFFFF), focusBottom = c(0xF5F6FA), focusText = c(0x11131A),
         selected = c(0xFFFFFF, 0.62f), selectedText = c(0x161923),
-        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x8E96AC, 0.46f), switchOffFocused = c(0x7C8296, 0.42f),
-        edge = c(0xFFFFFF),
+        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x8E8E93, 0.46f), switchOffFocused = c(0x7C7C80, 0.42f),
+        edge = c(0xFFFFFF), track = c(0x626879),
     )
 
     val Balanced = PrismPalette(
         appearance = Appearance.BALANCED,
         background = c(0x454B76), accent = c(0x71628E),
         panelTop = c(0x7E82AC), panelBottom = c(0x70749E), panelAlpha = 0.925f, dim = 0.35f,
-        text = c(0xF4F4FA), textSecondary = c(0xC4C7DE), selection = AppleBlue.Dark,
+        text = c(0xF4F4FA), textSecondary = c(0xE0E1F6), selection = AppleBlue.Dark,
         rowIdle = c(0x8A90BC, 0.42f),
         focusTop = c(0xF2F2F7), focusBottom = c(0xDADCF0), focusText = c(0x181B30),
         selected = c(0xDADCF0, 0.34f), selectedText = c(0xF4F4FA),
-        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x4E5378, 0.70f), switchOffFocused = c(0x7C8296, 0.42f),
-        edge = c(0xD8D9F5),
+        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x4E5378, 0.70f), switchOffFocused = c(0x7C7C80, 0.42f),
+        edge = c(0xD8D9F5), track = c(0xC4C7DE),
     )
 
     val Dark = PrismPalette(
         appearance = Appearance.DARK,
-        background = c(0x101319), accent = c(0x292E39),
+        background = c(0x000000), accent = c(0x2C2C2E),
         panelTop = c(0x353942), panelBottom = c(0x2B2F38), panelAlpha = 0.925f, dim = 0.45f,
-        text = c(0xF5F5F7), textSecondary = c(0xA1A5AF), selection = AppleBlue.Dark,
-        rowIdle = c(0x454951, 0.50f),
+        text = c(0xF5F5F7), textSecondary = c(0xA1A1A6), selection = AppleBlue.Dark,
+        rowIdle = c(0x48484A, 0.50f),
         focusTop = c(0xF2F2F7), focusBottom = c(0xE4E5E9), focusText = c(0x111318),
         selected = c(0xE4E5E9, 0.26f), selectedText = c(0xF5F5F7),
-        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x3A3D45, 0.85f), switchOffFocused = c(0x7C8296, 0.42f),
+        switchOnTop = c(0x4CD964), switchOnBottom = c(0x34C759), switchOff = c(0x39393D, 0.85f), switchOffFocused = c(0x7C7C80, 0.42f),
         edge = c(0xA5AEC8),
     )
 

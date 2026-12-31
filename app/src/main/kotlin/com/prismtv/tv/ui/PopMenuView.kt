@@ -95,7 +95,7 @@ import com.prismtv.tv.menu.PopMenuModel
 /**
  * Prism TV's own menu (the skin's DialogContextMenu.xml, 1080p px / 2): a glass panel 276 dp wide of the bar's glass,
  * 6 dp of padding, rows 31 dp high with a symbol then the words, the focused row a pill of the menu's focus colour
- * a little larger, a removing row in red, one marking something watched in green: on glass with white words pastel pink FFB8BE and mint A8F3C4 (Kodi 0.99.150, his pick; they were FF453A and 30D158), on Light's pale glass darker ones (Kodi 0.99.146). The screen behind dims by 38 %. Under, over or beside the card that
+ * a little larger, a removing row in red, one marking something watched in green: FF7B7D and 70DF8C on Dark's and Balanced's glass, pastel pink FFB8BE and mint A8F3C4 on Clear Glass, C23D3B and 207C38 on Light's pale glass (Kodi 0.99.152, his picks). The screen behind dims by 38 %. Under, over or beside the card that
  * opened it ([MenuPlace]), else in the middle. It fades in and out in place (160 ms).
  */
 @Composable

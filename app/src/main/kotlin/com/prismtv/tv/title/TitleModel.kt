@@ -107,8 +107,8 @@ class TitleModel(
     /**
      * The card stage (the skin's pt.stage, like the Apple TV app): a title opened from a card in Home's rows first
      * shows as a large rounded card, its neighbours' pictures peeking in at the sides; its words come in a moment
-     * later with Play alone. Down (or OK before the words) opens the full page; Left / Right go to the titles beside
-     * it; Up and Back put it back in its row.
+     * later with Play alone. Down or OK opens the full page; Left / Right go to the titles beside it; Up and Back put
+     * it back in its row.
      */
     var staged by mutableStateOf(false)
         private set
@@ -176,13 +176,10 @@ class TitleModel(
                 textIn = false
                 stageTick++
             }
-            // the card shows its picture alone: OK opens the full page; once its words are on show, OK plays
-            Nav.OK -> if (textIn) activate() else {
-                staged = false
-                textIn = true
-                motion.moved(0f, 1f)
-            }
-            Nav.DOWN -> {
+            // OK opens the full page, its words on show or not (the Kodi skin's 0.99.153, his word of 31 Dec 2026:
+            // "selecting confirm should expand to the full screen info page"); Play is its first button. Pressed
+            // while a card slides along, it is the title slid to: the row has moved already. Play / Pause plays.
+            Nav.OK, Nav.DOWN -> {
                 staged = false
                 textIn = true
                 motion.moved(0f, 1f)

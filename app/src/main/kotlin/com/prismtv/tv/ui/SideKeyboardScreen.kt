@@ -247,7 +247,10 @@ private fun TypedText(text: String, after: Int, hint: String, ink: Color) {
     Box(Modifier.offset(TEXT_X, TEXT_Y).width(TEXT_W).height(bottom - TEXT_Y)) {
         if (text.isEmpty()) {
             Box(Modifier.offset(x = 12.dp).height(34.dp), contentAlignment = Alignment.CenterStart) {
-                PText(hint.ifBlank { "Type here" }, 21.sp, FontWeight.Normal, ink.copy(alpha = 0.4f), maxLines = 2)
+                // (Kodi 0.99.153) 65 % in Light, 60 % in the others (it was 40 %: 2.2 : 1 on his box in Light), still
+                // lighter than typed words
+                val soft = if (LocalPalette.current.appearance == com.prismtv.core.looks.Appearance.LIGHT) 0.65f else 0.6f
+                PText(hint.ifBlank { "Type here" }, 21.sp, FontWeight.Normal, ink.copy(alpha = soft), maxLines = 2)
             }
         }
         BasicText(

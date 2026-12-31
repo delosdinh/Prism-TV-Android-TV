@@ -46,7 +46,7 @@ fun StepSlider(step: Int, steps: Int, first: String, last: String, modifier: Mod
             Box(Modifier.offset(0.dp, 17.5.dp).size(track * at, 5.dp).background(p.text, bar))
             for (i in 0 until steps) {
                 val x = if (steps > 1) track * (i.toFloat() / (steps - 1)) else 0.dp
-                Box(Modifier.offset(x - 2.5.dp, 38.dp).size(5.dp).background(p.textSecondary, RoundedCornerShape(50)))
+                Box(Modifier.offset(x - 2.5.dp, 38.dp).size(5.dp).background(p.track, RoundedCornerShape(50)))
             }
             val pill = RoundedCornerShape(50)
             Box(

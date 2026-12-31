@@ -31,7 +31,9 @@ import kotlinx.coroutines.delay
  * Menu colour's tint over it ([tint]); white words on Clear glass over a bright picture dim it all evenly until they
  * read (menus.readable_under_white, from the picture's brightness under the glass). (Kodi 0.99.148) Under white words
  * a dark picture is brightened first, a very dark one towards neutral grey (MenuGlass.lift), so the menu looks like its
- * Settings preview: all of it drawn through [lift] and [picture]. Over a film, or with no picture,
+ * Settings preview: all of it drawn through [lift] and [picture]; (Kodi 0.99.151, his pick "smoky grey") on Clear Glass
+ * the picture keeps 60 % of its colour and a dark one is raised evenly instead (MenuGlass.clearLiftMatrix). Over a
+ * film, or with no picture,
  * the tint alone, lifted (looks.py MENU_LIFT). The words: the cell's own, and for the side bar the text colours of the
  * cell's appearance (looks.py bar_variables).
  */
@@ -54,11 +56,14 @@ class MenuGlassLook(
      * (MenuGlass.lightMatrix); (Kodi 0.99.148) white words' (MenuGlass.whiteMatrix, after [lift]). Null with no picture.
      */
     val picture: ColorFilter? = null,
-    /** (Kodi 0.99.148) White words' glass: a dark picture brightened first (MenuGlass.gainMatrix); null: not needed. */
+    /**
+     * (Kodi 0.99.148) White words' glass: a dark picture brightened first (MenuGlass.gainMatrix); (0.99.151) Clear
+     * Glass's: greyer and raised evenly (MenuGlass.clearLiftMatrix); null: not needed.
+     */
     val lift: ColorFilter? = null,
     /** Light's glass over a picture (the picture lifted and washed white under dark words). */
     val light: Boolean = false,
-    /** The green and red rows' colours on this glass (darker ones on Light's pale glass, pastel ones on the others). */
+    /** The green and red rows' colours on this glass (darker ones on Light's pale glass, pastel ones on Clear Glass). */
     val green: Color = Color(0xFF30D158),
     val red: Color = Color(0xFFFF453A),
 )
@@ -101,8 +106,15 @@ fun rememberMenuGlass(follow: Boolean = false): MenuGlassLook {
     val read = under
     val start = if (cell.darkInk) MenuGlass.LIGHT_MID else MenuGlass.LIFT_MID
     val mean = animateFloatAsState(read ?: start, tween(if (follow) 400 else 300), label = "menuGlassMean").value
-    val lifted = if (blurred && !cell.darkInk) MenuGlass.lift(mean) else null
-    val k = if (blurred && read != null) cell.readableDim(lifted?.of(mean) ?: mean) else 0f
+    // (Kodi 0.99.151, his pick "smoky grey") Clear Glass with white words: the picture greyer, raised evenly
+    val smoky = blurred && !cell.darkInk && cell.clear
+    val lifted = if (blurred && !cell.darkInk && !smoky) MenuGlass.lift(mean) else null
+    val after = when {
+        smoky -> minOf(255f, mean + MenuGlass.clearAdd(mean))
+        lifted != null -> lifted.of(mean)
+        else -> mean
+    }
+    val k = if (blurred && read != null) cell.readableDim(after) else 0f
     val keep = 1f - k
     val base = tint(cell.glass.rgb, cell.glass.alpha)
     val tinted = Color(base.red * keep, base.green * keep, base.blue * keep, base.alpha)
@@ -114,14 +126,20 @@ fun rememberMenuGlass(follow: Boolean = false): MenuGlassLook {
     val light = blurred && cell.darkInk
     val picture = when {
         light -> ColorFilter.colorMatrix(ColorMatrix(MenuGlass.lightMatrix(cell.glass.rgb, cell.tableAlpha, mean)))
+        smoky -> ColorFilter.colorMatrix(ColorMatrix(MenuGlass.whiteMatrix(cell.glass.rgb, cell.glass.alpha, 0f, keep)))
         lifted != null -> ColorFilter.colorMatrix(ColorMatrix(MenuGlass.whiteMatrix(cell.glass.rgb, cell.glass.alpha, lifted.grey, keep)))
         else -> null
     }
-    val lift = if (lifted != null && lifted.gain > 1.001f) ColorFilter.colorMatrix(ColorMatrix(MenuGlass.gainMatrix(lifted.gain))) else null
+    val lift = when {
+        smoky -> ColorFilter.colorMatrix(ColorMatrix(MenuGlass.clearLiftMatrix(mean)))
+        lifted != null && lifted.gain > 1.001f -> ColorFilter.colorMatrix(ColorMatrix(MenuGlass.gainMatrix(lifted.gain)))
+        else -> null
+    }
     return MenuGlassLook(
         cell, tinted, veil, tint(cell.ink, 1f), words.text, words.textSecondary,
         Color(cell.focus), Color(cell.focusInk), place, picture, lift, light,
-        green = if (cell.darkInk) Color(MenuGlass.GREEN_ON_LIGHT) else Color(MenuGlass.GREEN_ON_GLASS),
-        red = if (cell.darkInk) Color(MenuGlass.RED_ON_LIGHT) else Color(MenuGlass.RED_ON_GLASS),
+        // (Kodi 0.99.152, his picks) Light's darker ones, Clear Glass's pastel ones, Dark's and Balanced's clear ones
+        green = Color(when { cell.darkInk -> MenuGlass.GREEN_ON_LIGHT; cell.clear -> MenuGlass.GREEN_ON_CLEAR; else -> MenuGlass.GREEN_ON_GLASS }),
+        red = Color(when { cell.darkInk -> MenuGlass.RED_ON_LIGHT; cell.clear -> MenuGlass.RED_ON_CLEAR; else -> MenuGlass.RED_ON_GLASS }),
     )
 }
