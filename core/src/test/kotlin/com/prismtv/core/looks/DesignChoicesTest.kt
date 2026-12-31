@@ -15,10 +15,12 @@ class DesignChoicesTest {
     @Test
     fun hisAnswerOf9December() {
         // 1 A (B since his pick of 27 Dec 2026, "Match Kodi: three steps"), 2 Liquid blurred (Clear Liquid always
-        // sharp), 3 A, 4 A, 5 B (A since his word of 31 Dec 2026: the launcher's frost), 6 A, 7 A, 8 B, 9 B
+        // sharp), 3 A, 4 A, 5 B (A since his word of 31 Dec 2026: the launcher's frost), 6 A, 7 A, 8 B, 9 B (A since 31 Dec)
         val launcher = setOf(
             DesignChoice.LIQUID_LENS, DesignChoice.LIQUID_RIM, DesignChoice.FROSTED_TINT, DesignChoice.FROSTED_RIM,
             DesignChoice.OPAQUE,
+            // his word of 31 Dec 2026: "I think the settings colours [are better in the launcher]"
+            DesignChoice.ROW_IDLE,
             // his word of 13 Dec 2026: "Make like the launchers (blurriness)"
             DesignChoice.SETTINGS_BACKDROP,
         )

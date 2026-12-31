@@ -1124,7 +1124,7 @@ private fun RightCapsule(focused: Boolean, clock: () -> String, party: Int = 0, 
                     Modifier
                         .size(23.dp)
                         .clip(CircleShape)
-                        .background(Brush.verticalGradient(listOf(avatarDisc(p).copy(alpha = 0.95f), avatarDisc(p).copy(alpha = 0.7f)))),
+                        .background(Brush.verticalGradient(listOf(p.accent.copy(alpha = 0.95f), p.accent.copy(alpha = 0.7f)))),
                     contentAlignment = Alignment.Center,
                 ) {
                     PIcon(Icons.Rounded.Person, Color.White, 16.dp)
@@ -1171,10 +1171,3 @@ private fun PageDots(count: Int, index: Int, modifier: Modifier) {
         }
     }
 }
-
-/**
- * The plain avatar's disc: the look's accent, but Light's stays the blue B8C5E3 it was (Kodi 0.99.153 made Light's
- * accent, Settings' glow, the near-white E5E5EA, where the white figure on it would not show).
- */
-private fun avatarDisc(p: com.prismtv.design.theme.PrismPalette): Color =
-    if (p.appearance == com.prismtv.core.looks.Appearance.LIGHT) Color(0xFFB8C5E3) else p.accent
