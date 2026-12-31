@@ -104,6 +104,11 @@ object GlassRecipes {
         pale: Boolean = true,
         choices: DesignChoices = DesignChoices.DEFAULT,
         system: Appearance = Appearance.BALANCED,
+        /**
+         * A pop-up or side panel that is always frosted, whatever the look's Material design: it keeps the skin's
+         * denser frost ([DesignChoice.FROSTED_TINT] is about the look's own glass; the launcher's pop-ups are as dense).
+         */
+        overlay: Boolean = false,
     ): Tint {
         // design.py veil_fill: in every look and on every control, so it always stands between the other two
         if (step == MaterialDesign.THIN_LIQUID) {
@@ -112,7 +117,7 @@ object GlassRecipes {
         val launcher = when {
             step.liquid -> choices.launcher(DesignChoice.LIQUID_TINT)
             step == MaterialDesign.OPAQUE -> choices.launcher(DesignChoice.OPAQUE)
-            else -> choices.launcher(DesignChoice.FROSTED_TINT)
+            else -> choices.launcher(DesignChoice.FROSTED_TINT) && !overlay
         }
         // Light's smoky glass under white words over a film is the skin's in every case: the launcher has no such
         // glass, and its pale veil would leave white words unreadable there
@@ -182,8 +187,9 @@ object GlassRecipes {
      * Whether [step] draws the launcher's rim ([DesignChoice.LIQUID_RIM], [DesignChoice.FROSTED_RIM]) or the
      * skin's ([trim]). Clear Frosted and Frosted take the launcher's frosted rim by default (Trung, 9 Dec 2026, on a
      * card: "Use the launcher's rim"): a 1 dp white edge fading from 16 % at the top left to 6 % at the bottom
-     * right, and the specular sheen over the top 35 % (white 16 % on pale Light glass, else 8 %), as Prism TV
-     * Launcher's Glass.kt draws them; Liquid steps its Liquid edge light. Opaque keeps the skin's thin white rim.
+     * right, as Prism TV Launcher's Glass.kt draws it on its frost, with no sheen (the sheen over the top 35 % is its
+     * Liquid Glass's; 31 Dec 2026, his "replicate that": the frost had carried it here by mistake); Liquid steps its
+     * Liquid edge light and that sheen. Opaque keeps the skin's thin white rim.
      * The Kodi skin keeps its own rims.
      */
     fun launcherRim(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean = when {
@@ -204,6 +210,19 @@ object GlassRecipes {
     const val LAUNCHER_EDGE_START = 0.16f
     const val LAUNCHER_EDGE_END = 0.06f
     const val LAUNCHER_EDGE_DP = 1f
+
+    /**
+     * How far the launcher blurs what is behind its frosted glass on Home (its glass/Glass.kt blurRadiusFor(false)):
+     * a radius as Android's blur takes it, with no colour lift.
+     */
+    const val LAUNCHER_FROST_RADIUS_DP = 34f
+
+    /**
+     * Whether the look's own frosted glass ([step]: Frosted Glass or Clear Frosted Glass) is the launcher's
+     * ([DesignChoice.FROSTED_TINT]): its tint and its blur ([LAUNCHER_FROST_RADIUS_DP]).
+     */
+    fun launcherFrost(step: MaterialDesign, choices: DesignChoices = DesignChoices.DEFAULT): Boolean =
+        (step == MaterialDesign.FROSTED || step == MaterialDesign.CLEAR_FROSTED) && choices.launcher(DesignChoice.FROSTED_TINT)
 
     /**
      * The skin's trim of a glass surface (design.py glass_trim): for Liquid steps the older Liquid Glass border.
@@ -394,13 +413,48 @@ object MenuGlass {
     }
 
     /**
-     * The removing row's red and the marking-watched row's green on glass with white words (Clear Glass, Dark,
-     * Balanced). (Kodi 0.99.150, his pick C on its card: "Pinker red I think and maybe a lighter green too like more
-     * towards pastel but still clear?") Pastel pink and mint (menus.RED, GREEN): on his box's Clear Glass 3.4 and 4.3 : 1
-     * where the system red and green read about 2 : 1 once 0.99.148 brightened the glass. Light keeps its darker ones.
+     * The removing row's red and the marking-watched row's green on Dark's and Balanced's glass (white words). (Kodi
+     * 0.99.152, his picks: menus.RED, GREEN) a clear red and green, brighter than the system ones on the brightened glass.
      */
-    const val RED_ON_GLASS = 0xFFFFB8BEL
-    const val GREEN_ON_GLASS = 0xFFA8F3C4L
+    const val RED_ON_GLASS = 0xFFFF7B7DL
+    const val GREEN_ON_GLASS = 0xFF70DF8CL
+
+    /**
+     * The same rows on Clear Glass with white words. (Kodi 0.99.150, his pick C on its card: "Pinker red I think and
+     * maybe a lighter green too like more towards pastel but still clear?"; 0.99.152 keeps them for Clear Glass alone:
+     * menus.RED_ON_CLEAR, GREEN_ON_CLEAR) Pastel pink and mint: on his box's Clear Glass 3.4 and 4.3 : 1.
+     */
+    const val RED_ON_CLEAR = 0xFFFFB8BEL
+    const val GREEN_ON_CLEAR = 0xFFA8F3C4L
+
+    /**
+     * (Kodi 0.99.151, his pick "smoky grey") Clear Glass with white words keeps this much of the picture's colour under
+     * it (menus.CLEAR_COLOUR), as Pillow's ImageEnhance.Color: grey (the luma) plus this much of the colour's distance.
+     */
+    const val CLEAR_COLOUR = 0.6f
+
+    /**
+     * Clear Glass with white words (menus.clear_lift): the picture keeps [CLEAR_COLOUR] of its colour, and when its
+     * mean brightness ([mean], 0..255, Rec. 601 luma: the lessening of colour keeps it) is under [LIFT_MID], it is
+     * brightened up to it by the same amount on red, green and blue, each at most 255 (the layer it is drawn in clips
+     * there). Compose's ColorMatrix: row-major 4 x 5, offsets 0..255. Then the screen's dim and the tint
+     * ([whiteMatrix] with no grey), as before.
+     */
+    fun clearLiftMatrix(mean: Float): FloatArray {
+        val s = CLEAR_COLOUR
+        val w = floatArrayOf(0.299f, 0.587f, 0.114f)
+        val add = clearAdd(mean)
+        val out = FloatArray(20)
+        for (i in 0..2) {
+            for (j in 0..2) out[i * 5 + j] = (if (i == j) s else 0f) + (1f - s) * w[j]
+            out[i * 5 + 4] = add
+        }
+        out[18] = 1f
+        return out
+    }
+
+    /** What [clearLiftMatrix] adds to each colour: the picture's way up to [LIFT_MID], rounded as Kodi's. */
+    fun clearAdd(mean: Float): Float = if (mean >= LIFT_MID) 0f else Math.round(LIFT_MID - mean.coerceAtLeast(0f)).toFloat()
 
     /** (Kodi 0.99.146, menus.py) Light's glass: the picture's colour lift, the brightness it is raised to, the gain at most, the least mean. */
     const val LIGHT_SATURATE = 1.3f
@@ -409,9 +463,10 @@ object MenuGlass {
     const val LIGHT_LEAST = 195f
 
     /**
-     * (Kodi 0.99.146) The green and red rows (mark watched, remove) on Light's pale glass: the system ones read at 1.1:1
-     * and 1.5:1 there on his box; these about 4:1 on the palest Light glass (menus.GREEN_ON_LIGHT / RED_ON_LIGHT).
+     * The green and red rows (mark watched, remove) on Light's pale glass (dark words): the system ones read at 1.1:1
+     * and 1.5:1 there on his box (Kodi 0.99.146). (Kodi 0.99.152, his picks: menus.GREEN_ON_LIGHT / RED_ON_LIGHT) a
+     * softer red and green that still read on the palest Light glass.
      */
-    const val GREEN_ON_LIGHT = 0xFF13652BL
-    const val RED_ON_LIGHT = 0xFFAD111CL
+    const val GREEN_ON_LIGHT = 0xFF207C38L
+    const val RED_ON_LIGHT = 0xFFC23D3BL
 }

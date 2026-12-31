@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prismtv.design.theme.LocalPalette
+import com.prismtv.design.theme.words
 
 /**
  * Prism TV Launcher's slider (its SettingsScreen.kt SliderTrack and LookSliderPage, main 38e983c), Trung's pick for
@@ -46,12 +47,12 @@ fun NamedSlider(
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(track, 56.dp)) {
             val bar = RoundedCornerShape(3.dp)
-            Box(Modifier.offset(0.dp, 25.dp).size(track, 6.dp).background(p.textSecondary.copy(alpha = 0.32f), bar))
+            Box(Modifier.offset(0.dp, 25.dp).size(track, 6.dp).background(p.track.copy(alpha = 0.32f), bar))
             Box(Modifier.offset(0.dp, 25.dp).size((track * knob).coerceAtLeast(6.dp), 6.dp).background(p.text.copy(alpha = 0.85f), bar))
             for (i in 0 until steps) {
                 Box(
                     Modifier.offset(track * (i.toFloat() / span) - 2.dp, 44.dp).size(4.dp)
-                        .background(p.textSecondary.copy(alpha = 0.7f), RoundedCornerShape(2.dp)),
+                        .background(p.track.copy(alpha = 0.7f), RoundedCornerShape(2.dp)),
                 )
             }
             val capsule = RoundedCornerShape(15.dp)
@@ -69,7 +70,7 @@ fun NamedSlider(
                 val on = i == step
                 PText(
                     name, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    if (on) p.text else p.textSecondary.copy(alpha = 0.8f),
+                    if (on) p.text else p.words(p.textSecondary, 0.8f),
                     Modifier.offset(track * (i.toFloat() / span), 0.dp).width(nameW),
                     maxLines = lines, align = TextAlign.Center, lineHeight = 16.sp, raw = raw,
                 )

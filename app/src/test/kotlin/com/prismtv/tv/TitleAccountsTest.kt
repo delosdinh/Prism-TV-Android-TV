@@ -4,6 +4,7 @@ import com.prismtv.core.browse.Kind
 import com.prismtv.core.browse.SampleFeed
 import com.prismtv.core.browse.Title
 import com.prismtv.design.motion.FocusMotion
+import com.prismtv.tv.sources.PlayItem
 import com.prismtv.tv.title.TitleActions
 import com.prismtv.tv.title.TitleButton
 import com.prismtv.tv.title.TitleModel
@@ -45,6 +46,26 @@ class TitleAccountsTest {
         repeat(model.buttons.indexOf(b)) { model.onKey(Nav.RIGHT) }
         model.onKey(Nav.OK)
         then.forEach { model.onKey(it) }
+    }
+
+    @Test
+    fun okOnACardOpensTheFullPageAlsoOnceItsWordsAreOnShow() {
+        // his word in the Kodi project (31 Dec 2026): "selecting confirm should expand to the full screen info page"
+        val played = mutableListOf<PlayItem>()
+        val m = TitleModel(FocusMotion(), say = {}, feed = { SampleFeed }, close = {}, play = { p, _ -> played += p }, actions = actions)
+        for (words in listOf(false, true)) {
+            m.openStaged(film, null to null)
+            m.textIn = words
+            m.onKey(Nav.OK)
+            assertFalse(m.staged)
+            assertTrue(m.textIn)
+            assertEquals(TitleButton.PLAY, m.buttons[m.buttonAt])
+        }
+        assertTrue(played.isEmpty())
+        // Play / Pause on the card still plays
+        m.openStaged(film, null to null)
+        m.onKey(Nav.PLAY_PAUSE)
+        assertEquals(1, played.size)
     }
 
     @Test

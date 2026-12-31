@@ -83,9 +83,10 @@ class MenuGlassTest {
         val blue = dark.on(40f, 60f, 140f)
         assertTrue(blue[2] - blue[0] > (140f - 40f) * 0.38f * 1.6f * 0.99f * 1.2f)
         assertEquals(1f, dark[18], 0f)
-        // the dark words' green and red are darker than the system ones
-        assertTrue(MenuGlass.luma((MenuGlass.GREEN_ON_LIGHT and 0xFFFFFF).toInt()) < 80f)
-        assertTrue(MenuGlass.luma((MenuGlass.RED_ON_LIGHT and 0xFFFFFF).toInt()) < 80f)
+        // the dark words' green and red are clearly darker than the system ones (30D158, FF453A); Kodi 0.99.152's softer
+        // picks (his) still read about 5 : 1 on white glass
+        assertTrue(MenuGlass.luma((MenuGlass.GREEN_ON_LIGHT and 0xFFFFFF).toInt()) < MenuGlass.luma(0x30D158) - 20f)
+        assertTrue(MenuGlass.luma((MenuGlass.RED_ON_LIGHT and 0xFFFFFF).toInt()) < MenuGlass.luma(0xFF453A) - 20f)
     }
 
     @Test
@@ -111,8 +112,34 @@ class MenuGlassTest {
         val plain = MenuGlass.whiteMatrix(cell.glass.rgb, cell.glass.alpha, 0f, 1f).on(200f, 100f, 50f)
         assertEquals(200f * (1f - MenuGlass.DIM) * (1f - cell.glass.alpha) + 0x1C * cell.glass.alpha, plain[0], 0.01f)
         assertEquals(3f, MenuGlass.gainMatrix(3f)[12], 0f)
-        // (Kodi 0.99.150, his pick) pastel rows on glass with white words; Light keeps its darker ones
-        assertEquals(0xFFB8BE, (MenuGlass.RED_ON_GLASS and 0xFFFFFF).toInt())
-        assertEquals(0xA8F3C4, (MenuGlass.GREEN_ON_GLASS and 0xFFFFFF).toInt())
+        // (Kodi 0.99.152, his picks) Dark's and Balanced's rows, Clear Glass's pastel ones, Light's darker ones
+        assertEquals(0xFF7B7D, (MenuGlass.RED_ON_GLASS and 0xFFFFFF).toInt())
+        assertEquals(0x70DF8C, (MenuGlass.GREEN_ON_GLASS and 0xFFFFFF).toInt())
+        assertEquals(0xFFB8BE, (MenuGlass.RED_ON_CLEAR and 0xFFFFFF).toInt())
+        assertEquals(0xA8F3C4, (MenuGlass.GREEN_ON_CLEAR and 0xFFFFFF).toInt())
+        assertEquals(0xC23D3B, (MenuGlass.RED_ON_LIGHT and 0xFFFFFF).toInt())
+        assertEquals(0x207C38, (MenuGlass.GREEN_ON_LIGHT and 0xFFFFFF).toInt())
+    }
+
+    @Test
+    fun clearGlassWithWhiteWordsIsSmokyGrey() {
+        // (Kodi 0.99.151, menus.clear_lift) 60 % of the colour (Pillow's ImageEnhance.Color), the luma kept
+        val m = MenuGlass.clearLiftMatrix(200f)
+        val px = m.on(200f, 100f, 50f)
+        val grey = 200f * 0.299f + 100f * 0.587f + 50f * 0.114f
+        assertEquals(grey + 0.6f * (200f - grey), px[0], 0.01f)
+        assertEquals(grey + 0.6f * (100f - grey), px[1], 0.01f)
+        assertEquals(grey + 0.6f * (50f - grey), px[2], 0.01f)
+        assertEquals(grey, px[0] * 0.299f + px[1] * 0.587f + px[2] * 0.114f, 0.01f)
+        // a dark picture raised to 150 by the same amount on each colour, rounded as Kodi's; a bright one not at all
+        assertEquals(110f, MenuGlass.clearAdd(40f), 0f)
+        assertEquals(103f, MenuGlass.clearAdd(46.6f), 0f)
+        assertEquals(0f, MenuGlass.clearAdd(150f), 0f)
+        val black = MenuGlass.clearLiftMatrix(0f).on(0f, 0f, 0f)
+        assertEquals(150f, black[0], 0f)
+        assertEquals(black[0], black[2], 0f)
+        // Clear Glass is the only white-words cell marked so: its rows take the pastel colours
+        assertTrue(MenuGlass.cell(Appearance.DARK, MenuGlass.Column.CLEAR).clear)
+        assertFalse(MenuGlass.cell(Appearance.DARK, MenuGlass.Column.LIQUID).clear)
     }
 }

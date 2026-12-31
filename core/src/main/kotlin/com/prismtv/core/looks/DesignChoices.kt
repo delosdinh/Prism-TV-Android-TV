@@ -50,17 +50,25 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
         "The skin's older border: a thin light line, brightest along the top, a soft sheen and a slight shade at the foot.",
         Side.LAUNCHER,
     ),
+    /**
+     * Frosted Glass and Clear Frosted Glass as the look's Material design draws them (the bar, buttons, cards); pop-ups
+     * and side panels keep their denser frost either way (the launcher's own are about as dense as the skin's 80 %).
+     */
     FROSTED_TINT(
-        "ds_frosted_tint", "Frosted Glass tint",
-        "The launcher's frost: its glass colour at 55 % on the bar and 72 % on buttons; Clear Frosted keeps 70 % of it.",
-        "The skin's frost: our colours at 80 %; Clear Frosted at about 60 % (with Clear Glass, the dark 28 % you chose).",
-        // Claude, on his rule (his leaning B)
-        Side.SKIN,
+        "ds_frosted_tint", "Frosted Glass",
+        "The launcher's frost: its glass colour at 55 % on the bar and 72 % on buttons, Clear Frosted 70 % of that " +
+            "(Clear Glass: the System colour's, 72 % again); what is behind blurred 34 dp, its colours as they are.",
+        "The skin's frost: our colours at 80 %; Clear Frosted at about 60 % (with Clear Glass, a dark 28 %); blurred as " +
+            "the Settings background's step says, its colours a little livelier.",
+        // Trung, 31 Dec 2026: "The frosted glass and I suppose frosted glass in general looks better on the launcher
+        // app, especially in clear. Can we replicate that?", then "Both clear frosted glass and frosted glass in every
+        // colour mode". Was B (Claude on his rule of 9 Dec, his leaning B).
+        Side.LAUNCHER,
     ),
     /** Trung, 9 Dec 2026, on a card: "Use the launcher's rim". */
     FROSTED_RIM(
         "ds_frosted_rim", "Frosted Glass rim",
-        "A 1 dp white edge, 16 % at the top left fading to 6 %, and a sheen over the top.",
+        "A 1 dp white edge, 16 % at the top left fading to 6 %, as the launcher draws it (no sheen on its frost).",
         "The skin's ring: a firmer edge in the glass's edge colour, brightest along the top, and a soft sheen.",
         Side.LAUNCHER,
     ),
@@ -82,7 +90,8 @@ enum class DesignChoice(val id: String, val title: String, val launcher: String,
         "ds_row_idle", "Settings rows at rest",
         "A fuller fill (62 % in Light, 46 % in Balanced and Dark) with a white rim.",
         "A lighter fill (50 % Light, 42 % Balanced, 50 % Dark), a faint rim in Dark only.",
-        // Claude, on his rule: the lighter of the two
+        // Claude, on his rule: the lighter of the two (31 Dec 2026 his Settings colours pick was made on pictures of
+        // these rows: B for Dark's greys, the launcher's colours for Light)
         Side.SKIN,
     ),
     /** Trung, 13 Dec 2026, of the app on his TV: "The settings background is not like the launchers. Make like the launchers (blurriness)." */

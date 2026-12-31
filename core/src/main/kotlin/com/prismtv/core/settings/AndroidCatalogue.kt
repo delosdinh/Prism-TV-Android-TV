@@ -445,9 +445,10 @@ object AndroidCatalogue {
         RateMatch.START_STOP.stored, RateMatch.entries.map { Choice(it.stored, it.title) }, shownWhen(BoxCaps.RATE_SWITCHING), true,
     )
 
+    /** Trung, 31 Dec 2026: "off if it's a cheap tv using a good box and on if using a high end tv" (CapsCheck.tvKind recommends one). */
     private val RESOLUTION_ROW = Row.Toggle(
         ResolutionMatch.ID, "Match resolution",
-        "For high-end TVs. The TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay. Off by default.",
+        "On for a high-end TV: the TV switches to the video’s own resolution (1080p, 4K) and does the upscaling itself, which a good TV does better than the box. Off for a cheaper TV with a good box: the box does the upscaling. The screen goes black for a moment while it switches. It goes back as the video ends, unless Match frame rate says to stay. Check this TV and box recommends one for your TV. Off by default.",
         false, shownWhen(BoxCaps.RESOLUTION_SWITCHING), true,
     )
 

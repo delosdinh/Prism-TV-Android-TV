@@ -69,6 +69,22 @@ class WordsTest {
         assertTrue(zh, ' ' !in zh.substringAfter("GitHub") && zh.count { it == '。' } == 2)
     }
 
+    @Test fun `the check's Match resolution words, every sentence in every language`() {
+        val help = com.prismtv.core.settings.AndroidCatalogue.rows.getValue(com.prismtv.core.play.ResolutionMatch.ID).help
+        val tips = listOf(
+            help, "HDR brightness: the TV doesn’t state it.", "HDR brightness the TV states: up to 812 nits.",
+            "The TV states up to 812 nits in HDR, as high-end TVs do: it upscales 1080p and smaller videos better than the box. On a 2019 Shield, its AI upscaling is then left out for those videos.",
+            "The TV states only 350 nits in HDR, as cheaper TVs do: a good box upscales better, without the black moment.",
+            "The TV states an OLED’s deep black: it upscales 1080p and smaller videos better than the box.",
+            "The TV shows no HDR, as cheaper TVs: a good box upscales better, without the black moment.",
+            "The TV shows at most 1080p: there is little to upscale, and a switch only blanks the screen for a moment.",
+            "The TV takes 100 or 120 Hz and Dolby Vision or HDR10+, as high-end TVs do: it upscales 1080p and smaller videos better than the box.",
+            "This box and TV offer no 100 or 120 Hz, and the TV shows neither Dolby Vision nor HDR10+, as cheaper TVs: a good box upscales better, without the black moment.",
+        )
+        for (l in others) for (t in tips) assertTrue("${l.code}: $t", words(l).of(t) != t)
+        assertTrue(german.of(tips[2]).contains("812"))
+    }
+
     @Test fun `Russian counts in three forms`() {
         assertEquals("1 серия", russian.of("1 episode"))
         assertEquals("3 серии", russian.of("3 episodes"))

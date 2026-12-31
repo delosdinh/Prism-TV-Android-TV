@@ -47,6 +47,7 @@ import com.prismtv.core.looks.GlassRole
 import com.prismtv.design.glass.glass
 import com.prismtv.design.theme.LocalLook
 import com.prismtv.design.theme.LocalPalette
+import com.prismtv.design.theme.words
 import com.prismtv.tv.edit.EditArea
 import com.prismtv.tv.edit.EditHomeModel
 
@@ -180,7 +181,7 @@ private fun BarList(model: EditHomeModel) {
             )
         }
         empties.forEach { top ->
-            PText("No pages here", 13.sp, FontWeight.Normal, p.textSecondary.copy(alpha = 0.7f), Modifier.offset(EDGE + 6.dp, top - scroll + 4.dp))
+            PText("No pages here", 13.sp, FontWeight.Normal, p.words(p.textSecondary, 0.7f), Modifier.offset(EDGE + 6.dp, top - scroll + 4.dp))
         }
         rowsAt.forEach { (i, top) ->
             val page = model.pages[i]
