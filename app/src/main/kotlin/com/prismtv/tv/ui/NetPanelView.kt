@@ -48,9 +48,10 @@ import com.prismtv.design.components.PIcon
 import com.prismtv.design.components.PText
 import com.prismtv.design.components.glassFocus
 import com.prismtv.design.glass.glass
+import com.prismtv.design.components.glassPaleNow
+import com.prismtv.design.components.glassText
 import com.prismtv.design.theme.AppleBlue
 import com.prismtv.design.theme.LocalLook
-import com.prismtv.design.theme.LocalPalette
 import com.prismtv.tv.cc.NetPanel
 
 /*
@@ -69,8 +70,8 @@ private fun orange(dark: Boolean) = if (dark) Color(0xFFFF9F0A) else Color(0xFFC
  */
 @Composable
 internal fun NetPanelView(panel: NetPanel, button: Int, right: Dp, top: Dp, dim: Color) {
-    val p = LocalPalette.current
-    val fg = p.text
+    // the Control Centre's words on its glass (dark only on pale glass: Light's smoky glass over a picture takes white)
+    val fg = glassText()
     val soft = fg.copy(alpha = 0.66f)
     val grow = remember { Animatable(0f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 380f)) }
@@ -117,7 +118,7 @@ private fun Gap(h: Dp) = Box(Modifier.height(h))
 
 @Composable
 private fun Header(d: NetDetails?, internet: InternetState, fg: Color, soft: Color) {
-    val dark = LocalPalette.current.isDark
+    val dark = !glassPaleNow()
     Row(verticalAlignment = Alignment.CenterVertically) {
         val connected = d?.connected != false
         Box(
@@ -193,7 +194,7 @@ private data class Row4(val label: String, val value: String, val words: Boolean
 
 @Composable
 private fun SpeedSection(panel: NetPanel, d: NetDetails?, internet: InternetState, speed: SpeedState, fg: Color, soft: Color) {
-    val dark = LocalPalette.current.isDark
+    val dark = !glassPaleNow()
     val shown: SpeedResult? = (speed as? SpeedState.Done)?.result ?: panel.last?.takeIf { speed is SpeedState.Idle }
     PText("Download Speed", 11.sp, FontWeight.Medium, soft)
     Gap(2.dp)
@@ -234,7 +235,7 @@ private fun SpeedSection(panel: NetPanel, d: NetDetails?, internet: InternetStat
 }
 
 @Composable
-private fun blue(): Color = if (LocalPalette.current.isDark) AppleBlue.Dark else AppleBlue.Light
+private fun blue(): Color = if (!glassPaleNow()) AppleBlue.Dark else AppleBlue.Light
 
 @Composable
 private fun Divider(fg: Color) {

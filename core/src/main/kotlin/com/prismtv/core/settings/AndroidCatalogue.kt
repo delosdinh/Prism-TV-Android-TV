@@ -811,12 +811,13 @@ object AndroidCatalogue {
 
     /**
      * Settings › Keyboard › Keyboard language (Trung's pick A7 of 1 Jan 2027: the launcher's five): word suggestions,
-     * corrections, accents offered first and the QWERTY keys' letters. "Same as the menus" takes Settings › Appearance ›
-     * Language where the keyboard has it, else English.
+     * corrections, accents offered first, and the letters of Prism TV's own QWERTY keys (drawn only on a box with no
+     * keyboard app: elsewhere QWERTY is Android's keyboard, so the help leaves them out). "Same as the menus" takes
+     * Settings › Appearance › Language where the keyboard has it, else English.
      */
     val KB_LANGUAGE_ROW = Row.Pick(
         com.prismtv.core.keyboard.KeyboardLanguage.SETTING, "Keyboard language",
-        "The language the keyboard suggests and corrects words in. Same as the menus: Prism TV’s own language when the keyboard has it, else English. With QWERTY the letters follow it too: ñ in Spanish, ç in Portuguese, AZERTY in French, QWERTZ in German.",
+        "The language the keyboard suggests and corrects words in. Holding a letter offers its accents first. Same as the menus: Prism TV’s own language when the keyboard has it, else English.",
         com.prismtv.core.keyboard.KeyboardLanguage.AUTO,
         listOf(Choice(com.prismtv.core.keyboard.KeyboardLanguage.AUTO, "Same as the menus")) +
             com.prismtv.core.keyboard.KeyboardLanguage.entries.map { Choice(it.tag, it.label) },

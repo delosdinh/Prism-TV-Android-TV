@@ -2191,7 +2191,7 @@
   "Same as the menus": "メニューと同じ",
   "The language the keyboard suggests and corrects words in.": "キーボードが単語の候補を出し、修正するときの言語です。",
   "Same as the menus: Prism TV’s own language when the keyboard has it, else English.": "メニューと同じ：キーボードが対応していれば Prism TV の言語、なければ英語です。",
-  "With QWERTY the letters follow it too: ñ in Spanish, ç in Portuguese, AZERTY in French, QWERTZ in German.": "QWERTY では文字もそれに合わせます：スペイン語は ñ、ポルトガル語は ç、フランス語は AZERTY、ドイツ語は QWERTZ。",
+  "Holding a letter offers its accents first.": "文字を長押しすると、その言語のアクセント付き文字が先に出ます。",
   "The hub bar, rows and cards, the featured banner and spoilers.": "ページバー、行とカード、注目のバナー、ネタバレ。",
   "Move the pages around: which sit in the bar and in which order, which sit in the menu tab at its end (Prism), and which are off.": "ページを移動します。バーに置くページと順序、末尾のメニュータブ（Prism）に置くページ、オフにするページを決めます。",
   "Watch Now is always first.": "「今すぐ見る」は常に先頭です。",
