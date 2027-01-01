@@ -35,6 +35,56 @@ class ControlCentreModelTest {
     private fun keys(vararg k: Nav) = k.forEach { model.onKey(it) }
 
     @Test
+    fun theNetworkPillOpensTheLaunchersPanelWithItsSpeedTest() {
+        val wifi = com.prismtv.core.net.NetDetails(connected = true, ethernet = false, name = "Home", rssi = -60, band = "5 GHz · Channel 36")
+        var tests = 0
+        val worker = object : com.prismtv.tv.accounts.Worker {
+            override fun launch(block: suspend com.prismtv.tv.accounts.Worker.() -> Unit) = kotlinx.coroutines.runBlocking { block() }
+            override suspend fun <T> io(job: () -> T): T = job()
+            override suspend fun pause(ms: Long) = Unit
+        }
+        val panel = com.prismtv.tv.cc.NetPanel(
+            store, worker, read = { wifi },
+            internetCheck = { com.prismtv.core.net.InternetState.Online(12, 2) },
+            speedTest = { _, progress ->
+                tests++
+                progress(false, 80.0, 0.5f, 10_000_000)
+                com.prismtv.core.net.SpeedResult(95.5, 11, 1, 30_000_000, 1_000L)
+            },
+        )
+        val readable = object : ControlCentreModel.Asks by asks {
+            override fun canReadNetwork() = true
+        }
+        val m = ControlCentreModel(store, FocusMotion(), readable, { said += it }, { closed++ }, { settings++ }, netPanel = panel)
+        m.open(CcItem.NETWORK)
+        m.onKey(Nav.OK)
+        assertTrue(m.netOpen)
+        assertEquals(wifi, panel.details)
+        assertEquals(com.prismtv.core.net.InternetState.Online(12, 2), panel.internet)
+        assertEquals("Test Speed", panel.testLabel)
+        m.onKey(Nav.OK)                 // Test Speed
+        assertEquals(1, tests)
+        assertEquals(95.5, (panel.speed as com.prismtv.core.net.SpeedState.Done).result.mbps, 0.01)
+        assertEquals("Test Again", panel.testLabel)
+        assertTrue(store[com.prismtv.tv.cc.NetPanel.LAST_ID].startsWith("95.5|"))
+        assertTrue(com.prismtv.core.settings.Backup.deviceOnly(com.prismtv.tv.cc.NetPanel.LAST_ID))
+        m.onKey(Nav.DOWN)               // nothing below the buttons
+        assertEquals(0, m.netButton)
+        m.onKey(Nav.RIGHT)
+        m.onKey(Nav.OK)                 // Network Settings: Android's
+        assertEquals(listOf("network"), asked)
+        m.onKey(Nav.BACK)               // folds into the pill, the Control Centre stays
+        assertFalse(m.netOpen)
+        assertEquals(0, closed)
+        assertEquals(CcItem.NETWORK, m.focus)
+        // a box that cannot read its network: Android's network settings as before
+        model.open(CcItem.NETWORK)
+        model.onKey(Nav.OK)
+        assertFalse(model.netOpen)
+        assertEquals(listOf("network", "network"), asked)
+    }
+
+    @Test
     fun opensOnPowerWithTheNetworkLookedAt() {
         model.open()
         assertEquals(CcItem.POWER, model.focus)

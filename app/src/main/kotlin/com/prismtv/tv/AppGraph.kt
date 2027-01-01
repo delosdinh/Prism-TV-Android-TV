@@ -3443,6 +3443,7 @@ class AppGraph(
             clearAlerts(alertsShown)
             show("Notifications cleared")
         },
+        netPanel = com.prismtv.tv.cc.NetPanel(store, worker, read = { platform.netDetails() }, h24 = { platform.h24 }),
     )
 
     /** The Sleep Timer's times (the add-on's sleep_timer): 5 minutes to 2 hours, then Custom… (minutes typed). */
@@ -3891,6 +3892,12 @@ class AppGraph(
 
     fun goHome() {
         screen = Screen.HOME
+    }
+
+    /** CI's pictures: the network panel open over the Control Centre with made-up values ([com.prismtv.tv.cc.NetPanel.demo]). */
+    fun openSampleNetPanel(kind: String) {
+        cc.netPanel?.demo(kind)
+        cc.openNet()
     }
 
     fun openControlCentre(at: com.prismtv.tv.cc.CcItem = com.prismtv.tv.cc.CcItem.POWER) {

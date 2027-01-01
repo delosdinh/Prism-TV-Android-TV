@@ -455,7 +455,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             "home" -> graph.goHome()
-            "cc" -> graph.openControlCentre()
+            // prism.net (debug builds): the network panel open with made-up values (wifi, weak, ethernet, testing,
+            // offline, idle), as the launcher's CI pictures it
+            "cc" -> {
+                graph.openControlCentre()
+                if (BuildConfig.DEBUG) extras.getString("prism.net")?.let { graph.openSampleNetPanel(it) }
+            }
             "weather" -> graph.openWeather()
             // Settings › System › Help and diagnostics: Diagnostics' answer, and Share the log's code
             "diagnostics" -> {
@@ -886,6 +891,11 @@ class MainActivity : ComponentActivity() {
                 false
             }
         }
+
+        /** The network panel (the launcher's): Android tells the details without a permission prompt. */
+        override fun canReadNetwork(): Boolean = true
+
+        override fun netDetails(): com.prismtv.core.net.NetDetails = com.prismtv.tv.cc.NetInfoAndroid.read(this@MainActivity)
 
         override fun openNetworkSettings(): Boolean =
             start(Intent(Settings.ACTION_WIFI_SETTINGS)) || start(Intent(Settings.ACTION_WIRELESS_SETTINGS))
