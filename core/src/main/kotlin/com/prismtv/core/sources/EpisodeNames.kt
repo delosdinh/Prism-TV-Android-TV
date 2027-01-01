@@ -123,7 +123,10 @@ object EpisodeNames {
      * Whether a title's episodes are looked at at all. Not Japanese animation: its files are numbered by broadcast
      * seasons, or straight through, where TMDb has one long season, so a right file often names another number.
      */
-    fun judged(t: Title): Boolean = !(t.language == "ja" && t.genres.any { it.contains("Animation", ignoreCase = true) })
+    fun judged(t: Title): Boolean = !(t.language == "ja" && (ANIMATION in t.genreIds || t.genres.any { it.contains("Animation", ignoreCase = true) }))
+
+    /** TMDb's genre id for Animation, films and shows alike (its name follows the menus' language). */
+    private const val ANIMATION = 16
 
     /** A run of episodes in one file at most (S01E01-E10 is a whole season joined, no more than this). */
     private const val MOST = 40

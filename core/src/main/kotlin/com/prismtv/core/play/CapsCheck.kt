@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
  */
 object CapsCheck {
     /**
-     * The network as measured: [mbps] the downloads' speed, [pingMs] a small answer's time (null: not measured), and
+     * The network as measured: [mbps] the downloads' speed, [pingMs] the ping (null: not measured), and
      * the box's own [link] to the router (null: not known).
      */
     data class Net(val mbps: Double?, val pingMs: Long?, val link: Link? = null)
@@ -392,7 +392,7 @@ object CapsCheck {
     private const val SPEED = "https://speed.cloudflare.com/__down?bytes="
 
     /**
-     * Measures the network: a small answer's time (the best of three), then how fast downloads come in over [streams]
+     * Measures the network: the ping (the best of three), then how fast downloads come in over [streams]
      * connections at once for [maxMs], counted from each one's first byte (a single download, timed from before its
      * connection, read 10 Mbit/s on his SHIELD where 270 was right, 23 Dec 2026). Null fields where nothing answered.
      * Blocking.
@@ -403,15 +403,9 @@ object CapsCheck {
             readTimeout = 8_000
             setRequestProperty("User-Agent", "PrismTV")
         }
-        val ping = (1..3).mapNotNull {
-            runCatching {
-                val c = open(0)
-                c.connect()
-                val t0 = System.nanoTime()
-                c.inputStream.use { it.readBytes() }
-                ((System.nanoTime() - t0) / 1_000_000).also { c.disconnect() }
-            }.getOrNull()
-        }.minOrNull()
+        // the time a connection to the test server takes to open (the network panel's ping): a small answer's time,
+        // as it was until 1 Jan 2027, holds the server's own time too (0.4 to 4 s of it on his box, Kodi measured)
+        val ping = runCatching { com.prismtv.core.net.SpeedTest.ping(null, count = 3).first.toLong() }.getOrNull()
         val got = java.util.concurrent.atomic.AtomicLong()
         val firstByte = java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE)
         val stop = System.nanoTime() + (maxMs + 4_000) * 1_000_000

@@ -52,6 +52,25 @@ class AccountsTest {
     private fun keys(vararg k: Nav) = k.forEach { if (keyboard.isOpen) keyboard.onKey(it) else model.onKey(it) }
 
     @Test
+    fun keysComeFromAFileChosenOnTheBoxOrThePhoneIsSuggested() {
+        var file: String? = "Trakt Client ID: 1111id1111id1111id\nFanart: fanart0123456789abcdef"
+        val picking = AccountsModel(store, motion, { said += it }, { keyboard.open(it) }, { it(answer) }, { closed++ }, accounts, worker,
+            pickTextFile = { answer -> answer(file); true })
+        picking.importKeys()
+        assertEquals("1111id1111id1111id", store["trakt_client_id"])
+        assertEquals("fanart0123456789abcdef", store["fanart_api_key"])
+        assertEquals("Imported: Trakt Client ID, Fanart.tv key. You can delete the file from the box now.", said.last())
+        file = "nothing useful"
+        picking.importKeys()
+        assertEquals("No keys were recognised in that file.", said.last())
+        file = null
+        picking.importKeys()
+        assertEquals(AccountsModel.NO_FILE, said.last())
+        model.importKeys()
+        assertEquals(AccountsModel.NO_PICKER, said.last())
+    }
+
+    @Test
     fun theCardsGoFourToARowUnderSyncAndAllAccounts() {
         model.open()
         keys(Nav.UP)

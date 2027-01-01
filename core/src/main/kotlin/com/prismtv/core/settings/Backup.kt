@@ -69,10 +69,12 @@ object Backup {
         val o = data as? JsonObject ?: return null
         if (o[MARK].long?.toInt() != FORMAT) return null
         val settings = o["settings"] as? JsonObject ?: return null
-        val values = settings.mapNotNull { (k, v) ->
+        val raw = settings.mapNotNull { (k, v) ->
             if (deviceOnly(k)) null else k to (if (v is JsonNull) "" else (v as? JsonPrimitive)?.content ?: return@mapNotNull null)
         }.toMap()
         val kodi = o["app"].str != APP
+        // the add-on keeps Home layout as "home_layout", where the app keeps Edit Home's rows: it goes to the app's key
+        val values = if (!kodi) raw else raw.mapKeys { (k, _) -> if (k == HomeLayout.ID) AndroidCatalogue.HOME_LAYOUT else k }
         val files = o["files"] as? JsonObject
         // the add-on keeps Home's rows in a file of their own, in the shape the app keeps in a setting
         val layout = (files?.get("layout.json") as? JsonObject)?.takeIf { kodi && it.keys.any { k -> k in HomeLayout.HUBS } }?.let {

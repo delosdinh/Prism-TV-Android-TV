@@ -50,6 +50,7 @@ import com.prismtv.tv.update.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -87,6 +88,44 @@ class MainActivity : ComponentActivity() {
 
     /** The side keyboard's microphone (made with the activity, as Android asks of its result callbacks). */
     private val dictation = com.prismtv.tv.keyboard.Dictation(this)
+
+    /** Who waits for the text file being chosen (Accounts › Import keys from a file). */
+    private var textFileAnswer: ((String?) -> Unit)? = null
+
+    /**
+     * Android's file picker for a text file (made with the activity, as Android asks of its result callbacks). The
+     * file is read off the main thread, at most [com.prismtv.core.settings.KeysFile.MAX]; what it holds is never logged.
+     */
+    private val pickText = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val answer = textFileAnswer ?: return@registerForActivityResult
+        textFileAnswer = null
+        if (uri == null) {
+            answer(null)
+            return@registerForActivityResult
+        }
+        lifecycleScope.launch {
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        val bytes = input.readNBytesCompat(com.prismtv.core.settings.KeysFile.MAX)
+                        String(bytes, Charsets.UTF_8)
+                    }
+                }.getOrNull()
+            }
+            answer(text)
+        }
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (out.size() < max) {
+            val n = read(buffer, 0, minOf(buffer.size, max - out.size()))
+            if (n < 0) break
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -416,7 +455,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             "home" -> graph.goHome()
-            "cc" -> graph.openControlCentre()
+            // prism.net (debug builds): the network panel open with made-up values (wifi, weak, ethernet, testing,
+            // offline, idle), as the launcher's CI pictures it
+            "cc" -> {
+                graph.openControlCentre()
+                if (BuildConfig.DEBUG) extras.getString("prism.net")?.let { graph.openSampleNetPanel(it) }
+            }
             "weather" -> graph.openWeather()
             // Settings › System › Help and diagnostics: Diagnostics' answer, and Share the log's code
             "diagnostics" -> {
@@ -832,6 +876,26 @@ class MainActivity : ComponentActivity() {
                 else -> NetState(NetState.Kind.ETHERNET)
             }
         }
+
+        /**
+         * Android's own file picker (the Documents app). Many TV boxes have none, or a stand-in that only says so and
+         * comes back empty: then false, or a null answer, and Accounts points to the phone.
+         */
+        override fun pickTextFile(answer: (String?) -> Unit): Boolean {
+            textFileAnswer = answer
+            return try {
+                pickText.launch(arrayOf("text/plain", "application/json", "application/octet-stream", "text/*"))
+                true
+            } catch (e: ActivityNotFoundException) {
+                textFileAnswer = null
+                false
+            }
+        }
+
+        /** The network panel (the launcher's): Android tells the details without a permission prompt. */
+        override fun canReadNetwork(): Boolean = true
+
+        override fun netDetails(): com.prismtv.core.net.NetDetails = com.prismtv.tv.cc.NetInfoAndroid.read(this@MainActivity)
 
         override fun openNetworkSettings(): Boolean =
             start(Intent(Settings.ACTION_WIFI_SETTINGS)) || start(Intent(Settings.ACTION_WIRELESS_SETTINGS))

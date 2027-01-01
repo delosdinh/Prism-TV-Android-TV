@@ -121,6 +121,9 @@ class KeyboardModel(
     /** Settings › Keyboard › Keyboard suggestions: Google's completions in the chips, for a search or a name. */
     var online: () -> Boolean = { false }
 
+    /** The keyboard's language (Settings › Keyboard › Keyboard language): the QWERTY keys' letters follow it. */
+    var language: () -> com.prismtv.core.keyboard.KeyboardLanguage = { com.prismtv.core.keyboard.KeyboardLanguage.English }
+
     /** The side keyboard: Search's keys, its blue key the ask's (a tick, or the magnifier for a search). */
     val side: SideKeyboardModel = SideKeyboardModel(
         motion, predictor,
@@ -378,7 +381,7 @@ class KeyboardModel(
     fun hold(): Boolean = isSide && side.hold()
 
     val rows: List<List<Key>>
-        get() = if (symbols) SYMBOLS else LETTERS
+        get() = if (symbols) SYMBOLS else lettersOf(language())
 
     val focused: Key get() = rows[row][col]
 
@@ -544,13 +547,28 @@ class KeyboardModel(
         /** Twelve narrower keys across the same width (the skin's row of digits). */
         private val DIGITS = (chars("1234567890") + listOf(Key("-"), Key("."))).map { it.copy(units = 10f / 12f) }
 
-        val LETTERS: List<List<Key>> = listOf(
-            DIGITS,
-            chars("qwertyuiop"),
-            chars("asdfghjkl").mapIndexed { i, k -> if (i == 0) k.copy(inset = 0.5f) else k },
-            listOf(Key("shift", KeyKind.SHIFT, 1.5f)) + chars("zxcvbnm") + Key("delete", KeyKind.DELETE, 1.5f),
-            BOTTOM_LETTERS,
-        )
+        /** A row of letters: up to ten a key wide, more (German's eleven) sharing the width (the launcher's). */
+        private fun letterRow(s: String) = if (s.length > 10) s.map { Key(it.toString(), units = 10f / s.length) } else chars(s)
+
+        private val lettersMade = java.util.concurrent.ConcurrentHashMap<com.prismtv.core.keyboard.KeyboardLanguage, List<List<Key>>>()
+
+        /**
+         * The letters in [language]'s layout, as iOS and the launcher lay them out (QWERTY; Spanish ñ and Portuguese ç at
+         * the end of the middle row, French AZERTY, German QWERTZ with ü ö ä): a middle row shorter than ten is indented.
+         */
+        fun lettersOf(language: com.prismtv.core.keyboard.KeyboardLanguage): List<List<Key>> = lettersMade.getOrPut(language) {
+            val middle = language.rows[1]
+            val indent = ((10 - middle.length) / 2f).coerceAtLeast(0f)
+            listOf(
+                DIGITS,
+                letterRow(language.rows[0]),
+                letterRow(middle).mapIndexed { i, k -> if (i == 0 && indent > 0f) k.copy(inset = indent) else k },
+                listOf(Key("shift", KeyKind.SHIFT, 1.5f)) + chars(language.rows[2]) + Key("delete", KeyKind.DELETE, 1.5f),
+                BOTTOM_LETTERS,
+            )
+        }
+
+        val LETTERS: List<List<Key>> get() = lettersOf(com.prismtv.core.keyboard.KeyboardLanguage.English)
         val SYMBOLS: List<List<Key>> = listOf(
             DIGITS,
             chars("-/:;()$&@\""),

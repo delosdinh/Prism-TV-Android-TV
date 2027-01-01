@@ -20,14 +20,17 @@ class Suggest(private val http: Http, private val now: () -> Long = System::curr
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<String>>>?) = size > KEEP
     }
 
-    /** The service's completions of [text] (at most eight, not the text itself); empty when not allowed or no answer. */
-    fun words(text: String): List<String> {
+    /**
+     * The service's completions of [text] (at most eight, not the text itself), in the keyboard's language [hl] ("en",
+     * "de"); empty when not allowed or no answer.
+     */
+    fun words(text: String, hl: String = "en"): List<String> {
         val t = text.trim()
         if (!allowed(t)) return emptyList()
-        val key = t.lowercase()
+        val key = hl + "\u0000" + t.lowercase()
         synchronized(kept) { kept[key]?.let { (at, list) -> if (now() - at < DAY_MS) return list } }
         val answer = runCatching {
-            http.get(withQuery(URL, mapOf("client" to "firefox", "hl" to "en", "ie" to "utf-8", "oe" to "utf-8", "q" to t)))
+            http.get(withQuery(URL, mapOf("client" to "firefox", "hl" to hl, "ie" to "utf-8", "oe" to "utf-8", "q" to t)))
         }.getOrNull() ?: return emptyList()
         if (!answer.ok) return emptyList()
         val list = parse(answer.body, t)

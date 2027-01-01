@@ -1,7 +1,7 @@
 Word lists of the side keyboard (suggestions, auto-correction, next-word prediction)
 =====================================================================================
 
-Both lists are the ones built for the Prism TV Launcher's keyboard (its tools/keyboard folder has the scripts).
+All the lists are the ones built for the Prism TV Launcher's keyboard (its tools/keyboard folder has the scripts).
 
 en_words.txt
     The 56,000 most common English words, the most frequent first. A leading "!" marks a known word that is never
@@ -17,4 +17,16 @@ en_next.txt
     (https://github.com/orgtre/google-books-ngram-frequency), licensed under the Creative Commons Attribution 3.0
     licence (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). Only words in en_words.txt are kept.
 
-These two files are data read by Prism TV; they are not part of its program code and keep their own licences.
+
+Spanish, French, German and Portuguese (es_, fr_, de_, pt_words.txt and _next.txt)
+    Built for the Prism TV Launcher's keyboard too (its tools/keyboard/build_language.py), in the same formats. A
+    leading "~" marks a capital that is not certain (Leben, also the verb leben).
+    Words: the 60,000 most common words of each language from wordfreq by Robyn Speer (CC BY-SA 4.0, as above); these
+    derived lists are shared under the same licence.
+    Phrases: the Google Books Ngram lists above for Spanish, French and German (CC BY 3.0); Mozilla Common Voice
+    sentences for all four (CC0, https://commonvoice.mozilla.org/); and Universal Dependencies treebanks
+    (https://universaldependencies.org/): Portuguese GSD and Bosque (CC BY-SA 4.0), Porttinari (CC BY 4.0,
+    https://creativecommons.org/licenses/by/4.0/) and German GSD (CC BY-SA 4.0). German capitals come from the Google
+    Books 1-grams since 2005 (CC BY 3.0).
+
+These files are data read by Prism TV; they are not part of its program code and keep their own licences.

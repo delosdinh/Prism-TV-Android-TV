@@ -128,6 +128,12 @@ interface Platform : ControlCentreModel.Asks {
     /** The crash and the trouble got over that were written down last (for the shared log). */
     fun keptNotes(): String = ""
 
+    /**
+     * The box's own file picker for a text file (Accounts › Import keys from a file): [answer] gets its text, or null
+     * when none was chosen or it could not be read. False when the box has no picker (many Android TV boxes don't).
+     */
+    fun pickTextFile(answer: (String?) -> Unit): Boolean = false
+
     /** The version installed (Settings › System › Check for updates shows it). */
     val versionName: String
 
@@ -450,7 +456,8 @@ class AppGraph(
     private fun feed(): Feed = if (sampleTitles) siftedSample else siftedTmdb ?: siftedSample
 
     /** What Home's titles depend on: when it changes, Home loads them again. */
-    private fun feedStamp(): String = (listOf(AndroidCatalogue.TMDB_KEY, AndroidCatalogue.TMDB_TOKEN) + FEED_SETTINGS).joinToString("|") { store[it] }
+    private fun feedStamp(): String =
+        (listOf(AndroidCatalogue.TMDB_KEY, AndroidCatalogue.TMDB_TOKEN) + FEED_SETTINGS).joinToString("|") { store[it] } + "|" + tmdb?.show.orEmpty()
     private var lastFeedStamp = ""
 
     val home = HomeModel(
@@ -484,7 +491,7 @@ class AppGraph(
             folder.openResults(text, found)
             screen = Screen.FOLDER
         },
-        predictor = { wordPredictor },
+        predictor = { predictorNow() },
         dictate = { on -> platform.dictate(on) { h -> background { search.side.heard(h) } } },
         recentSearches = { recentSearches },
     )
@@ -497,18 +504,29 @@ class AppGraph(
         com.prismtv.core.keyboard.RecentSearches(com.prismtv.core.accounts.Keep({ store[it] }, { id, v -> store[id] = v }))
     }
 
-    /** The side keyboard's word lists (the launcher's), read once when Search first opens. */
+    /**
+     * The keyboard's language (Settings › Keyboard › Keyboard language, Trung's pick A7 of 1 Jan 2027: the launcher's
+     * five): the one chosen, or the menus' language where the keyboard has it, else English.
+     */
+    fun keyboardLanguage(): com.prismtv.core.keyboard.KeyboardLanguage =
+        com.prismtv.core.keyboard.KeyboardLanguage.chosen(store[com.prismtv.core.keyboard.KeyboardLanguage.SETTING], wordsIn.code)
+
+    /** The side keyboard's word lists (the launcher's) in the keyboard's language, read when Search first opens. */
     @Volatile private var wordPredictor: com.prismtv.core.keyboard.WordPredictor? = null
-    private var readingWords = false
+    private var readingWords: com.prismtv.core.keyboard.KeyboardLanguage? = null
+
+    /** The lists of the language typed in now; null while they are read (one language is kept, a few MB). */
+    private fun predictorNow(): com.prismtv.core.keyboard.WordPredictor? = wordPredictor?.takeIf { it.language == keyboardLanguage() }
 
     private fun readWords() {
-        if (wordPredictor != null || readingWords) return
-        readingWords = true
+        val language = keyboardLanguage()
+        if (wordPredictor?.language == language || readingWords == language) return
+        readingWords = language
         background {
-            val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.keyboard.WordPredictor.bundled(platform.keyboardStore) }.getOrNull() }
-            wordPredictor = p
-            readingWords = false
-            if (p != null) {
+            val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.keyboard.WordPredictor.bundled(platform.keyboardStore, language) }.getOrNull() }
+            if (readingWords == language) readingWords = null
+            if (p != null && language == keyboardLanguage()) {
+                wordPredictor = p
                 search.side.listsReady()
                 keyboard.side.listsReady()
             }
@@ -1075,7 +1093,7 @@ class AppGraph(
         if (t.imdb.isEmpty() || t.kind !in setOf(Kind.MOVIE, Kind.EPISODE)) return false
         val item = if (t.kind == Kind.EPISODE) {
             PlayItem(
-                t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = ""),
+                t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, titleEn = t.showTitleEn, season = null, episode = null, progress = 0, subtitle = ""),
                 season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = t.progress.toDouble(),
                 episodePlot = t.plot,
             )
@@ -1181,7 +1199,7 @@ class AppGraph(
     private fun pageOf(t: Title): Title? = when {
         t.server != null -> null
         t.kind == Kind.MOVIE || t.kind == Kind.TV -> t
-        t.kind == Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
+        t.kind == Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, titleEn = t.showTitleEn, season = null, episode = null)
         else -> null
     }
 
@@ -1192,7 +1210,7 @@ class AppGraph(
     /** The keyboard, over whichever page asked for text. */
     val keyboard: KeyboardModel = KeyboardModel(
         motion,
-        predictor = { wordPredictor },
+        predictor = { predictorNow() },
         dictate = { on -> platform.dictate(on) { h -> background { keyboard.side.heard(h) } } },
         recentSearches = { recentSearches },
     )
@@ -1333,7 +1351,8 @@ class AppGraph(
         worker.launch {
             pause(250)
             if (n != suggestAsk) return@launch
-            val words = io { suggest.words(text) }
+            val hl = keyboardLanguage().tag
+            val words = io { suggest.words(text, hl) }
             if (n == suggestAsk && words.isNotEmpty()) side.heardOnline(text, words)
         }
     }
@@ -1366,6 +1385,7 @@ class AppGraph(
         accounts = accountsData,
         worker = worker,
         addonLinks = { addonLinksList() },
+        pickTextFile = { answer -> platform.pickTextFile(answer) },
     )
 
     /** The add-ons asked for streams: typed on the Add-ons card, then Nuvio's and Stremio's. */
@@ -1853,7 +1873,23 @@ class AppGraph(
         }
     }
 
-    private fun writeRef(t: Title) = WriteRef(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb, t.imdb, title = t.title)
+    // the English title, whatever the menus' language: what accounts keep is read on other devices too
+    private fun writeRef(t: Title) = WriteRef(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb, t.imdb, title = t.englishTitle)
+
+    /**
+     * The card written to Nuvio or Stremio's library: in English, as the Kodi add-on writes it (TMDb asked without the
+     * menus' wording; its English answer is kept already), else what the page has.
+     */
+    private fun libraryCard(t: Title): LibraryCard {
+        val en = if (tmdb?.show.isNullOrEmpty()) null else runCatching {
+            when (t.kind) {
+                Kind.MOVIE -> tmdb?.movie(t.tmdb, words = false)?.let { com.prismtv.core.browse.Titles.movie(it) }
+                Kind.TV -> tmdb?.tv(t.tmdb, words = false)?.let { com.prismtv.core.browse.Titles.show(it) }
+                else -> null
+            }
+        }.getOrNull()
+        return LibraryCard(en?.title ?: t.englishTitle, t.poster, t.fanart, en?.plot ?: t.plot, t.year, en?.genres ?: t.genres)
+    }
 
     private fun names(ids: List<String>) = ids.sorted().joinToString(", ") { SyncWrites.NAMES[it] ?: it }
 
@@ -1872,7 +1908,7 @@ class AppGraph(
             watchlistKeys = if (on) before + key else before - key
             background {
                 val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    writes.watchlist(writeRef(t), on, LibraryCard(t.title, t.poster, t.fanart, t.plot, t.year, t.genres))
+                    writes.watchlist(writeRef(t), on, libraryCard(t))
                 }
                 if (failed.size == targets.size) {
                     watchlistKeys = before
@@ -2261,7 +2297,7 @@ class AppGraph(
 
     /** The show an episode belongs to, as a title's page and the writes take it. */
     private fun showOf(t: Title): Title =
-        if (t.kind != Kind.EPISODE) t else t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = "", hide = null)
+        if (t.kind != Kind.EPISODE) t else t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, titleEn = t.showTitleEn, season = null, episode = null, progress = 0, subtitle = "", hide = null)
 
     private fun runCardRow(t: Title, r: MenuRow, page: Boolean) {
         when (r.does) {
@@ -2392,8 +2428,8 @@ class AppGraph(
     private suspend fun extrasOf(t: Title): List<com.prismtv.core.play.Extra> {
         if (sampleTitles) return SampleFeed.extras(t)
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (com.prismtv.core.play.Trailers.fromYoutube(store["trailer_from"])) com.prismtv.core.play.Extras.fromTmdb(tmdb?.videos(t.kind, t.tmdb), t.title)
-            else trailers.extras(t.imdb, t.title)
+            if (com.prismtv.core.play.Trailers.fromYoutube(store["trailer_from"])) com.prismtv.core.play.Extras.fromTmdb(tmdb?.videos(t.kind, t.tmdb), t.englishTitle)
+            else trailers.extras(t.imdb, t.englishTitle)
         }
     }
 
@@ -2607,7 +2643,7 @@ class AppGraph(
             return
         }
         val refs = titles.map { t ->
-            if (t.kind == Kind.EPISODE) WriteRef("episode", t.tmdb, t.imdb, t.season, t.episode, t.showTitle.ifEmpty { t.title }) else writeRef(t)
+            if (t.kind == Kind.EPISODE) WriteRef("episode", t.tmdb, t.imdb, t.season, t.episode, t.showTitleEn.ifEmpty { t.showTitle.ifEmpty { t.title } }) else writeRef(t)
         }
         background {
             val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.watched(refs, on) }
@@ -3436,6 +3472,7 @@ class AppGraph(
             clearAlerts(alertsShown)
             show("Notifications cleared")
         },
+        netPanel = com.prismtv.tv.cc.NetPanel(store, worker, read = { platform.netDetails() }, h24 = { platform.h24 }),
     )
 
     /** The Sleep Timer's times (the add-on's sleep_timer): 5 minutes to 2 hours, then Custom… (minutes typed). */
@@ -3855,6 +3892,8 @@ class AppGraph(
         keyboard.sound = ::cue
         // Settings › Keyboard: ABC puts every ask on the side keyboard (its word lists read as it first opens)
         keyboard.sideWanted = { (store[SIDE_KEYBOARD] != "qwerty").also { if (it) readWords() } }
+        keyboard.language = ::keyboardLanguage
+        search.keys.language = ::keyboardLanguage
         keyboard.cardWanted = { store["kb_card"] == "true" }
         keyboard.corrections = { store[AUTO_CORRECT] != "false" }
         keyboard.predictions = { store[PREDICTIVE] != "false" }
@@ -3884,6 +3923,12 @@ class AppGraph(
 
     fun goHome() {
         screen = Screen.HOME
+    }
+
+    /** CI's pictures: the network panel open over the Control Centre with made-up values ([com.prismtv.tv.cc.NetPanel.demo]). */
+    fun openSampleNetPanel(kind: String) {
+        cc.netPanel?.demo(kind)
+        cc.openNet()
     }
 
     fun openControlCentre(at: com.prismtv.tv.cc.CcItem = com.prismtv.tv.cc.CcItem.POWER) {
@@ -4061,6 +4106,13 @@ class AppGraph(
         val want = com.prismtv.core.words.WordLanguage.of(store[com.prismtv.core.words.WordLanguage.ID], platform.deviceLanguage)
         if (want == wordsIn) return
         wordsIn = want
+        // TMDb's titles and synopses in the same language (Trung's pick D2; the Kodi add-on's 0.99.161): what holds
+        // them is made again; Home's rows load again with it ([feedStamp])
+        val wording = com.prismtv.core.browse.TmdbWording.codeFor(want)
+        if (tmdb != null && tmdb.show != wording) {
+            tmdb.show = wording
+            stats.forget()
+        }
         background {
             val read = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.prismtv.core.words.Words.load(want) }
             if (wordsIn == want) words = read

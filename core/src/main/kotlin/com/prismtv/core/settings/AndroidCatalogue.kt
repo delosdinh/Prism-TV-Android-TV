@@ -51,7 +51,25 @@ object AndroidCatalogue {
         "sound_set",                    // other sound sets are Kodi add-ons: the app has Prism TV's own (or none)
         "kodi_playback",                // Kodi's own sound and picture settings: here they are Playback's Sound, Picture, Network and buffer
         "games_folders",                // Kodi's game sources
+        "aerial_cert",                  // CoreELEC's certificate store for the Aerial add-on: the launcher has its own screensaver
+        "homelayout_page",              // Kodi's preview page of the layouts: here Home layout is a row of its own ([HOME_LAYOUT_ROW])
+        RECENT_SEARCHES_CLEAR,          // the app's own, placed by [tabs] with its switch
     )
+
+    /**
+     * Stored settings of Kodi's list that the app keeps as its own rows (its words, its defaults, placed by [tabs]):
+     * Kodi's copy of each is left out everywhere, its default and its checks too. "home_layout" above all: the app
+     * keeps Edit Home's rows under that key ([com.prismtv.core.browse.HomeLayout.ID]); Kodi's Home layout is
+     * [HOME_LAYOUT] here, and a Kodi backup's is moved there ([Backup.unpack]).
+     */
+    private val APP_OWN_SETTINGS = setOf(
+        com.prismtv.core.keyboard.KeyboardLanguage.SETTING,
+        "home_layout", "bar_hide_spotlight", "bar_hide_peek", "bar_hide_more", "bar_hide_rows", ROW_GUIDE,
+        com.prismtv.core.keyboard.RecentSearches.SETTING, LYRICS_TIMING, LyricsTranslation.ID, MUSIC_YOUTUBE,
+    )
+
+    /** [row] is one of Kodi's stored settings that the app takes from its list. */
+    private fun fromKodi(row: Row.Stored): Boolean = row.id !in APP_OWN_SETTINGS
 
     /** Stored settings that only mean something inside Kodi. */
     private val KODI_ONLY_SETTINGS = setOf(
@@ -250,7 +268,7 @@ object AndroidCatalogue {
             row.action == "material_page" -> row.copy(help = stepCount(row.help))
             else -> row
         }
-        is Row.Stored -> if (row.id in LATER_SETTINGS || row.id in KODI_ONLY_SETTINGS) null else ANDROID_ROWS[row.id] ?: ownSteps(hisDefault(row))
+        is Row.Stored -> if (row.id in LATER_SETTINGS || row.id in KODI_ONLY_SETTINGS || !fromKodi(row)) null else ANDROID_ROWS[row.id] ?: ownSteps(hisDefault(row))
         is Row.SwitchMenu -> if (row.menu == SourceFilters.MENU) row.copy(help = FORMATS_HELP) else row
         // a backup is kept on the phone and chosen there: the box has nowhere handy for a file
         is Row.SubMenu -> when (row.menu) {
@@ -791,6 +809,21 @@ object AndroidCatalogue {
         Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
     )
 
+    /**
+     * Settings › Keyboard › Keyboard language (Trung's pick A7 of 1 Jan 2027: the launcher's five): word suggestions,
+     * corrections, accents offered first, and the letters of Prism TV's own QWERTY keys (drawn only on a box with no
+     * keyboard app: elsewhere QWERTY is Android's keyboard, so the help leaves them out). "Same as the menus" takes
+     * Settings › Appearance › Language where the keyboard has it, else English.
+     */
+    val KB_LANGUAGE_ROW = Row.Pick(
+        com.prismtv.core.keyboard.KeyboardLanguage.SETTING, "Keyboard language",
+        "The language the keyboard suggests and corrects words in. Holding a letter offers its accents first. Same as the menus: Prism TV’s own language when the keyboard has it, else English.",
+        com.prismtv.core.keyboard.KeyboardLanguage.AUTO,
+        listOf(Choice(com.prismtv.core.keyboard.KeyboardLanguage.AUTO, "Same as the menus")) +
+            com.prismtv.core.keyboard.KeyboardLanguage.entries.map { Choice(it.tag, it.label) },
+        null, true,
+    )
+
     /** Translate lyrics (the Kodi add-on's lyrics_translate, 0.99.141; [LyricsTranslation]); also in Now Playing's more menu. */
     val LYRICS_TRANSLATE_ROW = Row.Pick(
         LyricsTranslation.ID, "Translate lyrics",
@@ -846,8 +879,8 @@ object AndroidCatalogue {
                     // the phone app's own (the Kodi add-on's runs while Kodi does)
                     it is Row.Stored && it.id == "phone_app" -> listOf(it, PHONE_BEHIND_ROW)
                     it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW) + BAR_HIDE_ROWS + listOf(ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
-                    it is Row.Stored && it.id == "kb_card" && Catalogue.tabs.none { t -> t.groups.any { g -> g.rows.any { r -> r is Row.Stored && r.id == RECENT_SEARCHES_ROW.id } } } ->
-                        listOf(it, RECENT_SEARCHES_ROW, RECENT_SEARCHES_CLEAR_ROW)
+                    it is Row.Stored && it.id == "kb_card" -> listOf(it, RECENT_SEARCHES_ROW, RECENT_SEARCHES_CLEAR_ROW)
+                    it is Row.Stored && it.id == "kb_layout" -> listOf(it, KB_LANGUAGE_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -873,7 +906,7 @@ object AndroidCatalogue {
 
     /** Every stored setting: id -> default, the menus' switches and rows included. */
     val defaults: Map<String, String> = buildMap {
-        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it.defaultText) } } }
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().filter(::fromKodi).forEach { put(it.id, it.defaultText) } } }
         Catalogue.switchMenus.values.forEach { m -> m.switches.forEach { put(it.id, it.default.toString()) } }
         Catalogue.subMenus.values.forEach { m ->
             m.items.forEach {
@@ -896,6 +929,7 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
         put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW.defaultText)
+        put(KB_LANGUAGE_ROW.id, KB_LANGUAGE_ROW.defaultText)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
         BAR_HIDE_ROWS.forEach { put(it.id, it.defaultText) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW.defaultText)
@@ -940,7 +974,7 @@ object AndroidCatalogue {
 
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {
-        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, ownSteps(hisDefault(it))) } } }
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().filter(::fromKodi).forEach { put(it.id, ownSteps(hisDefault(it))) } } }
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(WordLanguage.ID, LANGUAGE_ROW)
@@ -952,6 +986,7 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
         put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW)
+        put(KB_LANGUAGE_ROW.id, KB_LANGUAGE_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
         BAR_HIDE_ROWS.forEach { put(it.id, it) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
@@ -976,6 +1011,7 @@ object AndroidCatalogue {
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
         LyricsTranslation.ID to Glyph("translate", 0x7D7AFF, 0x5856D6),
+        com.prismtv.core.keyboard.KeyboardLanguage.SETTING to Glyph("language", 0x3D9BFF, 0x0A5FE0),
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
         ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),

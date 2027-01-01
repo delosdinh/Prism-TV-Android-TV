@@ -202,8 +202,21 @@ fun ControlCentreScreen(model: ControlCentreModel, clock: () -> String) {
             ) {
                 Grid(model, dim, minute)
             }
+            // the network panel over the column, out of the Network pill (the launcher's Connection panel)
+            val panel = model.netPanel
+            if (model.netOpen && panel != null) {
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(2_000)
+                        panel.refresh()
+                    }
+                }
+                NetPanelView(panel, model.netButton, CC_X + COL + GAP + COL, CC_TOP - scroll, dim)
+            }
         }
     }
+    // the Control Centre gone (a notification opened, the screensaver): the panel folds away, a speed test stops
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (model.netOpen) model.closeNet() } }
 }
 
 /** The line above: the time and the full date, Prism TV's Settings (a small round button), the profile picture. */

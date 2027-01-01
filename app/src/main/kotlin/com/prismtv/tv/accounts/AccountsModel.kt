@@ -15,6 +15,7 @@ import com.prismtv.core.accounts.Sync
 import com.prismtv.core.accounts.Trakt
 import com.prismtv.core.browse.TmdbTrouble
 import com.prismtv.core.settings.AndroidCatalogue
+import com.prismtv.core.settings.KeysFile
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.design.motion.FocusMotion
 import com.prismtv.tv.Nav
@@ -74,6 +75,11 @@ class AccountsModel(
     private val changed: () -> Unit = {},
     /** The Add-ons card's list of add-on links, one by one (the Kodi add-on's 0.99.131); null: its keys as typed rows. */
     private val addonLinks: (() -> Unit)? = null,
+    /**
+     * The box's own file picker for a text file, its text handed back (null: none chosen, or unreadable); false when
+     * the box has none (Import keys from a file then points to the phone).
+     */
+    private val pickTextFile: ((String?) -> Unit) -> Boolean = { false },
 ) {
     var page by mutableStateOf(AccountsPage.CARDS)
         private set
@@ -254,7 +260,7 @@ class AccountsModel(
     private fun activate() {
         when (at) {
             SYNC -> openSync()
-            ALL -> showMenu("All Accounts", listOf(CardAction("Check all connections") { checkAll() }))
+            ALL -> showMenu("All Accounts", listOf(CardAction("Check all connections") { checkAll() }, CardAction("Import keys from a file…") { importKeys() }))
             else -> {
                 val s = SERVICES[at]
                 showMenu(s.name, actions(s))
@@ -339,6 +345,37 @@ class AccountsModel(
             }
         }
         return out
+    }
+
+    /**
+     * All Accounts › Import keys from a file (the Kodi add-on's actions.import_keys): a text or JSON file with the keys
+     * named beside them ([KeysFile]), chosen with the box's file picker; a box with none is pointed to the phone, whose
+     * Accounts take the same file.
+     */
+    fun importKeys() {
+        menu = null
+        val asked = pickTextFile { text ->
+            if (text == null) {
+                say(NO_FILE)
+                return@pickTextFile
+            }
+            val found = importKeysText(text)
+            say(if (found.isEmpty()) "No keys were recognised in that file." else "Imported: ${KeysFile.said(found)}. You can delete the file from the box now.")
+            if (found.keys.any { it == AndroidCatalogue.TMDB_KEY || it == AndroidCatalogue.TMDB_TOKEN }) check()
+        }
+        if (!asked) say(NO_PICKER)
+    }
+
+    /** The keys in a file's [text], kept as if typed (the phone sends the same file): what was found. */
+    fun importKeysText(text: String): Map<String, String> {
+        val found = KeysFile.parse(text)
+        for ((id, value) in found) {
+            val before = store[id]
+            store[id] = value
+            accounts.keySaved(id, before, value)
+        }
+        if (found.isNotEmpty()) bump()
+        return found
     }
 
     private fun saveKey(s: Service, k: Key, typed: String) {
@@ -715,6 +752,12 @@ class AccountsModel(
          * The keys typed at each card (accounts.KEYS). TMDb's short API key comes first here: 32 letters and digits
          * are easy to type with the remote; the Read Access Token is over 200 (a phone can paste either).
          */
+        /** Import keys from a file when no file came back (none chosen, or the box's stand-in picker). */
+        const val NO_FILE = "No file was read. You can also send it from your phone: in the phone app, Settings › Accounts › Import Keys From a File."
+
+        /** Import keys from a file on a box with no file picker. */
+        const val NO_PICKER = "This box has no file picker. Send the file from your phone instead: in the phone app, Settings › Accounts › Import Keys From a File."
+
         val KEYS: Map<String, List<Key>> = mapOf(
             "tmdb" to listOf(
                 apiKey(AndroidCatalogue.TMDB_KEY, "TMDb", "Your own key from themoviedb.org › Settings › API"),

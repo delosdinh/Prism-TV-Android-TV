@@ -236,4 +236,23 @@ class SideKeyboardTest {
         assertTrue(!kb.card)
         kb.sideWanted = { true }
     }
+    @Test
+    fun `QWERTY follows the keyboard's language - ñ, ç, AZERTY, QWERTZ, every row ten keys wide`() {
+        val k = KeyboardModel(FocusMotion()).apply { sideWanted = { false } }
+        fun letters(l: com.prismtv.core.keyboard.KeyboardLanguage): List<String> {
+            k.language = { l }
+            k.open(TextAsk("Search") {})
+            return k.rows.drop(1).take(3).map { row -> row.filter { it.kind == KeyKind.CHAR }.joinToString("") { it.label } }
+        }
+        assertEquals(listOf("qwertyuiop", "asdfghjkl", "zxcvbnm"), letters(com.prismtv.core.keyboard.KeyboardLanguage.English))
+        assertEquals("asdfghjklñ", letters(com.prismtv.core.keyboard.KeyboardLanguage.Spanish)[1])
+        assertEquals("asdfghjklç", letters(com.prismtv.core.keyboard.KeyboardLanguage.Portuguese)[1])
+        assertEquals(listOf("azertyuiop", "qsdfghjklm", "wxcvbn'"), letters(com.prismtv.core.keyboard.KeyboardLanguage.French))
+        assertEquals(listOf("qwertzuiopü", "asdfghjklöä", "yxcvbnm"), letters(com.prismtv.core.keyboard.KeyboardLanguage.German))
+        com.prismtv.core.keyboard.KeyboardLanguage.entries.forEach { l ->
+            // an indented row is indented on both sides
+            KeyboardModel.lettersOf(l).forEach { row -> assertEquals(10f, row.sumOf { (2 * it.inset + it.units).toDouble() }.toFloat(), 0.01f) }
+        }
+        assertEquals(KeyboardModel.LETTERS, KeyboardModel.lettersOf(com.prismtv.core.keyboard.KeyboardLanguage.English))
+    }
 }

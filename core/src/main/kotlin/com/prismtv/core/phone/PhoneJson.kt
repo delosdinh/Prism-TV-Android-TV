@@ -126,10 +126,16 @@ object PhoneJson {
                 obj("type" to "builtin", "id" to id, "title" to com.prismtv.core.browse.Rows.title(id), "from" to "Built in", "source" to "Built in")
             } + extra.filter { it.row.uid !in present }.map { c ->
                 obj("type" to "extra", "k" to c.row.uid, "title" to c.title, "from" to c.addon, "source" to c.source,
-                    "shape" to c.row.shape.name.lowercase(), "name" to c.row.name, "groupable" to false)
+                    "shape" to c.row.shape.name.lowercase(), "name" to c.row.name, "groupable" to groupable(c.row))
             },
         )
     }
+
+    /**
+     * A catalogue that can go into a group of catalogues (phone._addable's groupable): an add-on's catalogue, not a
+     * collection's folders, a row that follows the add-on's changing lists, or a group.
+     */
+    fun groupable(r: RowSpec): Boolean = r.id == RowSpec.ADDON && !r.collection && !r.group && r.live.isEmpty() && r.cats.isNotEmpty()
 
     /** A row added from the phone (phone._add), or null for none; [extra] as for [addable]. */
     fun add(layout: Map<String, List<RowSpec>>, body: JsonObject, extra: () -> List<RowChoice> = { emptyList() }): Map<String, List<RowSpec>>? {
@@ -142,6 +148,16 @@ object PhoneJson {
                 val k = c["k"].str
                 val found = extra().firstOrNull { it.row.uid == k } ?: return null
                 HomeLayout.addRow(layout, hub, found.row)
+            }
+            // Group Catalogues Into One Row on the phone (phone._add 'group'): its catalogues by their rows' keys, in
+            // the order ticked; named from their names when none is typed (Add a Row's _add_group)
+            "group" -> {
+                val choices = extra()
+                val rows = (c["ks"] as? JsonArray).orEmpty().map { it.str }.distinct()
+                    .mapNotNull { k -> choices.firstOrNull { it.row.uid == k }?.row?.takeIf(::groupable) }
+                if (rows.isEmpty()) return null
+                val entries = rows.map { RowSpec.entryOf(it) }
+                HomeLayout.addRow(layout, hub, RowSpec.group(entries, c["title"].str.trim().ifEmpty { RowSpec.groupName(entries.map { it[2] }) }))
             }
             // Make Your Own on the phone (phone._add 'custom'): wide cards or posters
             "custom" -> {

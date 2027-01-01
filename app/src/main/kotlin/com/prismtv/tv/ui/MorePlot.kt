@@ -69,14 +69,14 @@ fun MorePlot(
         fun fits(s: AnnotatedString) = !measurer.measure(s, style, maxLines = lines, constraints = Constraints(maxWidth = px)).hasVisualOverflow
         val whole = AnnotatedString(text)
         if (fits(whole)) whole to false else {
-            val words = text.split(' ').filter { it.isNotEmpty() }
+            val points = PlotCut.points(text)
             var lo = 0
-            var hi = words.size
+            var hi = points.size
             while (lo < hi) {
                 val mid = (lo + hi + 1) / 2
-                if (fits(withMore(words.take(mid), more))) lo = mid else hi = mid - 1
+                if (fits(withMore(PlotCut.upTo(text, points, mid), more))) lo = mid else hi = mid - 1
             }
-            withMore(words.take(lo), more) to true
+            withMore(PlotCut.upTo(text, points, lo), more) to true
         }
     }
     LaunchedEffect(cut) { onCut(cut) }
@@ -92,9 +92,38 @@ fun MorePlot(
     BasicText(shown, Modifier.offset(y = top).width(width), style = style, maxLines = lines)
 }
 
+/**
+ * Where a synopsis may be cut: after each word, and after each letter of a script written without spaces (Japanese and
+ * Chinese: a synopsis in the menus' language, Trung's pick D2, was cut to nothing but "… MORE" when only spaces counted;
+ * the Kodi add-on found the same on its banner, 0.99.161).
+ */
+internal object PlotCut {
+    private val NO_SPACES = setOf(
+        Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA,
+    )
+
+    private fun unspaced(c: Char) = c in '\u3000'..'\u303F' || c in '\uFF00'..'\uFFEF' || runCatching { Character.UnicodeScript.of(c.code) in NO_SPACES }.getOrDefault(false)
+
+    /** The ends of the pieces [text] may be cut after, in order. */
+    fun points(text: String): List<Int> {
+        val out = ArrayList<Int>()
+        for (i in text.indices) {
+            val c = text[i]
+            if (c == ' ') {
+                if (i > 0 && text[i - 1] != ' ' && out.lastOrNull() != i) out += i
+            } else if (unspaced(c)) out += i + 1
+        }
+        if (text.isNotBlank() && out.lastOrNull() != text.length) out += text.length
+        return out
+    }
+
+    /** [text]'s first [count] pieces. */
+    fun upTo(text: String, points: List<Int>, count: Int): String = if (count <= 0) "" else text.substring(0, points[count - 1])
+}
+
 /** The words that fit, then "… MORE" in bold. */
-private fun withMore(words: List<String>, more: String) = buildAnnotatedString {
-    append(words.joinToString(" ").trimEnd(',', ';', ':', '.', ' ', '-'))
+private fun withMore(shown: String, more: String) = buildAnnotatedString {
+    append(shown.trimEnd(',', ';', ':', '.', ' ', '-', '、', '。', '，', '：', '；'))
     append("… ")
     pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
     append(more)

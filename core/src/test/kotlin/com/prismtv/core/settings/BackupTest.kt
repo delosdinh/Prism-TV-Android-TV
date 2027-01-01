@@ -63,6 +63,23 @@ class BackupTest {
     }
 
     @Test
+    fun aKodiBackupsHomeLayoutGoesToTheAppsKeyNeverOverTheRows() {
+        // Kodi keeps Home layout as "home_layout", where the app keeps Edit Home's rows (Kodi 0.99.160's list)
+        val kodi = """{"prismtv-backup": 2, "version": "0.99.160", "settings": {"home_layout": "peek", "bar_hide_peek": "true", "row_guide": "true"}, "files": {}, "skin": {}}"""
+        val p = Backup.unpack(parseJson(kodi))!!
+        val spec = PhoneSettings.spec(all = true)
+        val writes = LinkedHashMap<String, String?>()
+        Backup.apply(p, emptyMap(), accept = { id, v -> PhoneSettings.accept(id, v, spec) }, write = { id, v -> writes[id] = v })
+        assertEquals("peek", writes[AndroidCatalogue.HOME_LAYOUT])
+        assertFalse(HomeLayout.ID in writes)
+        assertEquals("true", writes["bar_hide_peek"])
+        assertEquals("true", writes["row_guide"])
+        // the app's own backup keeps its rows under that key, as they are
+        val own = Backup.unpack(Backup.make(mapOf(HomeLayout.ID to "{}"), "1.0.4", 0L, java.time.ZoneOffset.UTC))!!
+        assertEquals("{}", own.settings[HomeLayout.ID])
+    }
+
+    @Test
     fun otherFilesAreNotBackups() {
         assertNull(Backup.unpack(parseJson("""{"settings": {}}""")))
         assertNull(Backup.unpack(parseJson("""{"prismtv-backup": 3, "settings": {}}""")))

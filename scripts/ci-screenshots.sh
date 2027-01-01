@@ -179,6 +179,24 @@ fresh --es prism.action home --es prism.keys back
 again --es prism.keys right,down,down,ok
 sleep 0.8
 shot "cc-sleep-menu"
+# the network panel (the launcher's, Trung's pick A6 of 1 Jan 2027) out of the Network pill, with made-up values: Wi-Fi
+# with a result in Dark, a test running over Ethernet in Light, a weak 2.4 GHz network (its hint) with Network Settings
+# in focus, and no network, in Balanced
+fresh --es prism.set.appearance dark --es prism.action home --es prism.keys back
+again --es prism.action cc --es prism.net wifi
+sleep 1
+shot "cc-network-wifi-dark"
+fresh --es prism.set.appearance light --es prism.action home --es prism.keys back
+again --es prism.action cc --es prism.net testing
+sleep 1
+shot "cc-network-testing-light"
+fresh --es prism.set.appearance middle --es prism.action home --es prism.keys back
+again --es prism.action cc --es prism.net weak --es prism.keys right
+sleep 1
+shot "cc-network-weak-balanced"
+again --es prism.action cc --es prism.net offline
+sleep 1
+shot "cc-network-offline-balanced"
 # Settings › System › Help and diagnostics: Diagnostics' answer (no keys on CI), then Share the log's code
 fresh --es prism.action diagnostics
 sleep 6
@@ -670,6 +688,15 @@ shot "music-search-recent-bar"
 again --es prism.keys up,up,up,up,up
 sleep 1
 shot "music-search-recent-bar-focus"
+# The side keyboard in German (Keyboard language, the launcher's five; Trung's pick A7 of 1 Jan 2027), the menus still
+# in English: "strasse" typed, its German word offered (Straße). (The bottom QWERTY keys are Android's own keyboard on
+# a box that has one, the emulator too, so Prism TV's QWERTZ keys are not pictured.)
+fresh --es prism.set.appearance dark --es prism.set.kb_language de --es prism.action music
+sleep 2.5
+again --es prism.keys right,up,ok
+again --es prism.type "'ich habe strasse'"
+sleep 1
+shot "keyboard-german-dark"
 # Compact keyboard outside Search (kb_card, the Kodi skin's PTKbCard): a name asked over Home on the launcher's small
 # ABC card at the bottom centre, then typed
 fresh --es prism.set.appearance dark --es prism.set.kb_card true --es prism.action ask

@@ -12,7 +12,7 @@
 /* (0.90.0) every field's text is at least 16 px: an iPhone zooms the whole page into a field with smaller text and
    leaves it zoomed, with the page's edges cut off (his photo, after typing a key) */
 input,textarea,select{font-size:16px}
-:root{--bg:#f2f2f7;--card:#fff;--text:#1c1c1e;--dim:#8e8e93;--line:rgba(60,60,67,.18);--blue:#0a84ff;--red:#ff3b30;
+:root{--bg:#f2f2f7;--card:#fff;--text:#1c1c1e;--dim:#8e8e93;--line:rgba(60,60,67,.18);--blue:#0091ff;--red:#ff3b30;
 --green:#30d158;--glass:rgba(249,249,251,.72);--fill:rgba(120,120,128,.12)}
 @media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--text:#f2f2f7;--dim:#98989f;--line:rgba(84,84,88,.6);
 --glass:rgba(30,30,32,.72);--fill:rgba(120,120,128,.24)}}
@@ -413,7 +413,8 @@ font:500 16px -apple-system,system-ui,sans-serif;padding:13px 16px;border-top:1p
 <div class="sheet" id="kb"><div class="panel"><div class="bar"><b id="kbTitle">Type on the TV</b>
 <span><button onclick="kbHide()">Hide</button> <button onclick="kbDone()">Done</button></span></div>
 <input class="search" id="kbText" placeholder="Type here" oninput="kbType()" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" onkeydown="if(event.key==='Enter')kbDone()">
-<p style="margin:0 16px 18px;opacity:.6;font-size:14px">What you type appears in the box on the TV. Done presses its Done.</p></div></div>
+<p style="margin:0 16px 18px;opacity:.6;font-size:14px">What you type appears in the box on the TV. Done presses its Done.</p>
+<label class="btn grey" id="kbFile" style="display:none;text-align:center">Send a playlist file (M3U, CSV or text)<input type="file" accept=".m3u,.m3u8,.csv,.tsv,.txt,text/plain,text/csv" onchange="kbSendFile(this)" hidden></label></div></div>
 <div class="toast" id="toast"></div>
 <!-- (Android) every request and answer is sealed with this, as the launcher's Phone Companion seals its own -->
 <script>
@@ -486,11 +487,25 @@ async function kbPoll() {
   if (k.open && !kb.open && Date.now() > kb.quiet) {
     kb.open = true; $('#kbText').value = k.text || ''; $('#kbTitle').textContent = k.title || 'Type on the TV';
     $('#kb').classList.add('open');
+    // the TV asks for a playlist's link (Music › Playlists › Import a Playlist): a file from the phone will do too
+    $('#kbFile').style.display = /^(playlist link|import a playlist)/i.test(k.title || '') ? 'block' : 'none';
   } else if (!k.open) { kb.quiet = 0; if (kb.open) { kb.open = false; $('#kb').classList.remove('open'); } }
 }
 function kbType() { clearTimeout(kb.timer); kb.timer = setTimeout(() => api('type', {text: $('#kbText').value}).catch(() => {}), 120); }
 async function kbDone() { clearTimeout(kb.timer); try { await api('type', {text: $('#kbText').value, done: true}); } catch (e) {}
   kb.open = false; $('#kb').classList.remove('open'); }
+// a playlist file for the TV's Import a Playlist: the TV's keyboard is closed (Done with nothing typed) and the file
+// brought in, as Music › Import a Playlist does on the phone
+async function kbSendFile(input) {
+  const f = input.files && input.files[0]; input.value = '';
+  if (!f) return;
+  if (f.size > 3 * 1024 * 1024) { toast('That file is too big for a playlist'); return; }
+  let text; try { text = await f.text(); } catch (e) { toast('That file couldn’t be read'); return; }
+  clearTimeout(kb.timer);
+  try { await api('type', {text: '', done: true}); } catch (e) {}
+  kb.open = false; $('#kb').classList.remove('open');
+  startImport({name: f.name, text});
+}
 function kbHide() { kb.open = false; kb.quiet = Date.now() + 3600000; $('#kb').classList.remove('open'); }
 setInterval(kbPoll, 1500);
 function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.add('show');
@@ -1561,7 +1576,7 @@ async function renderLive(group) {
   hubBar(false);
   $('#main').innerHTML = '<div class="spin"></div>';
   const data = await api('live' + (group ? '?group=' + encodeURIComponent(group) : (state.liveGroup ? '?group=' + encodeURIComponent(state.liveGroup) : '')));
-  if (!data.groups.length) { $('#main').innerHTML = '<p class="empty">No channels. Set up IPTV in Settings › Media on the TV, or add an add-on with live TV.</p>'; return; }
+  if (!data.groups.length) { $('#main').innerHTML = '<p class="empty">No channels. Set up IPTV in Settings › Sources and media on the TV, or add an add-on with live TV.</p>'; return; }
   state.liveGroup = data.group;
   // (0.99.73) each logo as a lazy picture: up to 400 channels, and the phone fetched every logo at once
   const row = c => `<div class="item" data-ch="${esc(c.id)}"><div class="still" style="width:64px;aspect-ratio:1;background-color:var(--fill);display:flex">${c.logo ? `<img src="${esc(c.logo)}" loading="lazy" decoding="async" alt="" style="width:100%;height:100%;object-fit:contain" onerror="this.remove()">` : ''}</div>
@@ -1668,7 +1683,7 @@ function drawSources(it, data, where) {
     <div class="list">${data.sources.map(src => `<div class="item" data-src="${src.id}" style="align-items:flex-start">
       <span class="qual" style="background:${colour[src.quality] || '#8e8e93'}">${esc(src.quality || '?')}</span>
       <div class="grow"><div class="name" style="white-space:normal">${esc(src.size)}${src.status ? ' <span class="sub">· ' + esc(src.status) + '</span>' : ''}</div>
-      <div class="chips">${src.second ? `<span class="chip" style="background:#0a84ff">${esc(data.second.slice(0, 3).toUpperCase())}</span>` : ''}${src.tags.map(t => `<span class="chip ${t.dark ? 'dark' : ''}" style="background:${t.bg}">${esc(t.label)}</span>`).join('')}</div>
+      <div class="chips">${src.second ? `<span class="chip" style="background:#0091ff">${esc(data.second.slice(0, 3).toUpperCase())}</span>` : ''}${src.tags.map(t => `<span class="chip ${t.dark ? 'dark' : ''}" style="background:${t.bg}">${esc(t.label)}</span>`).join('')}</div>
       <div class="sub" style="margin-top:4px;word-break:break-all">${esc(src.release)}</div>
       ${src.second && tv ? `<button class="ic" style="width:auto;padding:0 12px;margin-top:8px;border-radius:999px;color:var(--blue)" data-lang="${src.id}">Play in ${esc(data.second)}</button>` : ''}
       </div></div>`).join('')}</div>`;
@@ -1894,10 +1909,12 @@ function filterAdd() {
   // (0.79.0) a menu per source (Built in, Collections, Nuvio, Stremio, Typed links) instead of one long list;
   // a search looks through all of them
   const q = $('#sheetSearch').value.toLowerCase();
-  // the app adds Prism TV's own rows, the collections', the add-ons' and rows made here (groups of catalogues and
-  // rows from Kodi add-ons are not in the app)
+  // the app adds Prism TV's own rows, the collections', the add-ons', rows made here and groups of catalogues (rows
+  // from Kodi add-ons are not in the app)
   const head = `<button class="btn" id="makeOwn">Make Your Own Row</button>
-    <p class="note" style="margin:0 32px 6px">From filters (genre, streaming service, language, years), a person, a studio, or an MDBList, Trakt or TMDb list link.</p>`;
+    <p class="note" style="margin:0 32px 6px">From filters (genre, streaming service, language, years), a person, a studio, or an MDBList, Trakt or TMDb list link.</p>
+    ${state.addable.filter(c => c.groupable).length > 1 ? `<button class="btn" id="makeGroup">Group Catalogues Into One Row</button>
+    <p class="note" style="margin:0 32px 6px">Several catalogues (MCU Phase 1, 2, 3…) as one row of tiles; each tile opens its catalogue.</p>` : ''}`;
   const sources = [];
   state.addable.forEach(c => { const s = c.source || 'Built in'; if (!sources.includes(s)) sources.push(s); });
   if (!q && sources.length > 1 && !state.addSource) {
@@ -1922,6 +1939,7 @@ function filterAdd() {
   }
   const all = $('#allSources'); if (all) all.onclick = e => { e.stopPropagation(); state.addSource = null; filterAdd(); };
   const own = $('#makeOwn'); if (own) own.onclick = builderSheet;
+  const grp = $('#makeGroup'); if (grp) grp.onclick = e => { e.stopPropagation(); groupSheet(); };
   $('#sheetBody').onclick = async e => {
     const menu = e.target.closest('[data-source]');
     if (menu) { state.addSource = menu.dataset.source; filterAdd(); return; }
@@ -1965,6 +1983,36 @@ function copyText(text) {
   if (!ok && navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text); ok = true; }
   return ok;
 }
+// -- Group catalogues into one row ---------------------------------------------
+// The TV's Add a Row › Group Catalogues Into One Row: tick catalogues in the order of their tiles, then a name (the
+// shared words of their names when left empty). Each catalogue goes back by its row's key: its add-on's link stays on
+// the TV.
+function groupSheet() {
+  const list = state.addable.map((c, i) => [c, i]).filter(([c]) => c.groupable);
+  openSheet('Group Catalogues', `<p class="note" style="margin:6px 32px 10px">Tick the catalogues for the row, in the order you want the tiles.</p>
+    <div class="list">${list.map(([c, i]) => `<div class="item" data-pick="${i}"><div class="grow"><div class="name">${esc(c.title)}</div>
+    <div class="sub">${esc(c.from)}</div></div><span class="tick" style="font-size:20px;visibility:hidden">✓</span></div>`).join('')}</div>
+    <div class="list" style="margin-top:14px"><label class="field"><b>Name</b><input class="plain" id="gName" placeholder="Named from your choices"></label></div>
+    <button class="btn" id="gAdd" disabled>Add Row</button>`);
+  const order = [];
+  $('#sheetBody').onclick = async e => {
+    const it = e.target.closest('[data-pick]');
+    if (it) {
+      const i = +it.dataset.pick, at = order.indexOf(i);
+      if (at >= 0) order.splice(at, 1); else order.push(i);
+      it.querySelector('.tick').style.visibility = order.includes(i) ? 'visible' : 'hidden';
+      $('#gAdd').disabled = !order.length;
+      return;
+    }
+    if (e.target.id === 'gAdd' && order.length) {
+      $('#gAdd').disabled = true; $('#gAdd').textContent = 'Adding…';
+      const r = await api('add', {hub: state.hub, choice: {type: 'group', ks: order.map(i => state.addable[i].k), title: $('#gName').value.trim()}});
+      state.hubs = r.hubs;
+      toast('Added a group row'); closeSheet(); renderRows();
+    }
+  };
+}
+
 // sheets rise from the bottom and drop back (Motion, 22 Dec 2026); a sheet opened while one drops rises again
 let sheetTimer = 0;
 function showSheet() { clearTimeout(sheetTimer); const s = $('#sheet'); s.classList.remove('closing'); s.classList.add('open'); }
@@ -2156,6 +2204,19 @@ async function settingsTab(tab, back) {
     // (0.99.18) backup and restore (backup.py on the box): the file is made on the box and saved by the browser; a
     // chosen file is read here and sent back whole
     if ($('#bkGet')) $('#bkGet').onclick = () => { if (confirm('The backup holds your sign-ins. Anyone who has the file can use those accounts. Save it to this phone?')) ask('GET', 'backup').then(a => a.status === 200 ? saveFile(a, 'prismtv-backup.json') : toast('The TV did not make it')).catch(err => toast(err.message)); };
+    // Import keys from a file (the Kodi add-on's import_keys): the file is read here and sent whole; the TV finds the
+    // keys by the names beside them and answers with what it kept, never the keys
+    if ($('#keysPut')) $('#keysPut').onclick = () => $('#keysFile').click();
+    if ($('#keysFile')) $('#keysFile').onchange = async e => {
+      const file = e.target.files[0]; e.target.value = '';
+      if (!file) return;
+      if (file.size > 64 * 1024) { toast('That file is too big for a list of keys'); return; }
+      try {
+        const r = await api('keys_file', {text: await file.text()});
+        toast(r.saved && r.saved.length ? 'Imported: ' + r.saved.join(', ') : (r.error || 'No keys were recognised in that file.'));
+      } catch (err) { toast('The TV did not take it: ' + err.message); }
+      renderSettings();
+    };
     if ($('#bkPut')) $('#bkPut').onclick = () => $('#bkFile').click();
     if ($('#bkFile')) $('#bkFile').onchange = async e => {
       const file = e.target.files[0]; e.target.value = '';
@@ -2197,6 +2258,9 @@ function tvGroup(g, acc, s) {
 function tvBlock(r, acc, s) {
   if (r.act === 'accounts' && acc) return cardGroups(acc.cards) + `
     <p class="note">Tap a service to sign in, paste its key or choose what it syncs. Keys stay on your box.</p>
+    <button class="btn grey" id="keysPut">Import Keys From a File…</button>
+    <input type="file" id="keysFile" accept=".txt,.json,.md,text/plain,application/json" hidden>
+    <p class="note">A text or JSON file with each key beside its name (TMDb, Fanart.tv, MDBList, Trakt, Simkl), such as “TMDb API key: …”.</p>
     <div class="list" style="margin-top:14px"><div class="item">
       <div class="grow"><div class="name">All accounts, combined</div>
       <div class="sub">Read every signed-in account: each title once, its latest position. Slower: the first time it can take several minutes.</div></div>

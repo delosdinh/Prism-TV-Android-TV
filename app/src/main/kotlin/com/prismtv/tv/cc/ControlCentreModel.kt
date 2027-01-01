@@ -140,6 +140,11 @@ class ControlCentreModel(
      * Custom…); the one picked comes back through [startSleep].
      */
     private val sleepMenu: () -> Unit = {},
+    /**
+     * The network panel (the launcher's, Trung's pick of 1 Jan 2027): OK on the Network pill opens it over the column;
+     * null, or a box that cannot read its network: Android's network settings as before.
+     */
+    val netPanel: NetPanel? = null,
 ) {
     /** Every notification (the bell counts them all); the first [ROWS] stand under Watch Party. */
     val notes: List<CcNote> get() = notesNow()
@@ -167,6 +172,12 @@ class ControlCentreModel(
     interface Asks {
         fun network(): NetState
         fun openNetworkSettings(): Boolean
+
+        /** The network panel's details (signal, band, addresses); false: the box cannot read them, the panel stays shut. */
+        fun canReadNetwork(): Boolean = false
+
+        /** The network as Android tells it (blocking: called away from the main thread). */
+        fun netDetails(): com.prismtv.core.net.NetDetails = com.prismtv.core.net.NetDetails.Offline
         fun openAndroidSettings(): Boolean
 
         /** The launcher's power menu; false when the launcher cannot show it from here. */
@@ -183,6 +194,14 @@ class ControlCentreModel(
         private set
 
     var net by mutableStateOf(NetState(NetState.Kind.NONE))
+        private set
+
+    /** The network panel is open over the column (its two buttons take the keys). */
+    var netOpen by mutableStateOf(false)
+        private set
+
+    /** The panel's button in focus: Test Speed (0) or Network Settings (1). */
+    var netButton by mutableIntStateOf(0)
         private set
 
     /** Sleep Timer: minutes chosen (0: off) and when it ends ([FocusMotion.now] ms; 0: not running). */
@@ -208,6 +227,7 @@ class ControlCentreModel(
      * side menu opens it, the skin's 9241), the network looked at afresh.
      */
     fun open(at: CcItem = CcItem.POWER) {
+        if (netOpen) closeNet()
         focus = at
         noteAt = 0
         lastButton = CcItem.NP_PREV
@@ -246,7 +266,50 @@ class ControlCentreModel(
             else -> null
         }
 
+    /** OK on the Network pill: the panel unfolds out of it, Test Speed in focus, the network read afresh. */
+    fun openNet() {
+        val panel = netPanel ?: return
+        netOpen = true
+        netButton = 0
+        panel.open()
+    }
+
+    /** Back on the panel, or the Control Centre gone: it folds into the pill again, a speed test stops. */
+    fun closeNet() {
+        netOpen = false
+        netPanel?.closed()
+    }
+
+    /**
+     * The panel's keys (the launcher's): Left and Right move between Test Speed and Network Settings, OK presses, Back
+     * folds it away, Menu closes the Control Centre too.
+     */
+    private fun netKey(k: Nav) {
+        val panel = netPanel ?: return
+        when (k) {
+            Nav.BACK -> closeNet()
+            Nav.MENU -> {
+                closeNet()
+                close()
+            }
+            Nav.LEFT, Nav.RIGHT -> {
+                val to = if (k == Nav.LEFT) 0 else 1
+                if (to == netButton) motion.bumped(if (k == Nav.LEFT) -1f else 1f, 0f) else {
+                    netButton = to
+                    motion.moved(if (k == Nav.LEFT) -1f else 1f, 0f)
+                }
+            }
+            Nav.UP, Nav.DOWN -> motion.bumped(0f, if (k == Nav.UP) -1f else 1f)
+            Nav.OK -> if (netButton == 0) panel.toggleSpeedTest() else if (!ask.openNetworkSettings()) say("Android’s network settings didn’t open.")
+            else -> Unit
+        }
+    }
+
     fun onKey(k: Nav): Boolean {
+        if (netOpen) {
+            netKey(k)
+            return true
+        }
         when (k) {
             // Back on a Clear box: back to its card (the skin's onback); elsewhere the Control Centre closes
             Nav.BACK -> if (focus == CcItem.NOTE_CLEAR) focus = CcItem.NOTE else close()
@@ -290,7 +353,10 @@ class ControlCentreModel(
             CcItem.SETTINGS -> openSettings()
             CcItem.PROFILE -> profiles()
             CcItem.POWER -> if (!ask.powerMenu()) say("Power needs the next Prism TV Launcher.")
-            CcItem.NETWORK -> if (!ask.openNetworkSettings()) say("Android’s network settings didn’t open.")
+            CcItem.NETWORK -> when {
+                netPanel != null && ask.canReadNetwork() -> openNet()
+                !ask.openNetworkSettings() -> say("Android’s network settings didn’t open.")
+            }
             CcItem.DND -> store[DND_ID] = (!dnd).toString()
             CcItem.PHONE -> phone()
             // off: the list of times; running: OK cancels it (the pill says Cancel in focus, the skin's PTSleepSub)
