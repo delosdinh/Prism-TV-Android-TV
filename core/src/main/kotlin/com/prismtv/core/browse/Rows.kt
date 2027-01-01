@@ -146,7 +146,12 @@ object Rows {
         "genres_tv" to "TV Genres",
         "providers_movie" to "Streaming Services",
         "providers_tv" to "Streaming Services · Shows",
+        // the channels you watched lately (the add-on's live_recent; Trung's pick E17 of 1 Jan 2027)
+        LIVE_RECENT to "Channels Watched Lately",
     ) + com.prismtv.core.servers.MediaServers.NAMES
+
+    /** The row of channels watched lately (the Live TV page's Recently Watched, newest first). */
+    const val LIVE_RECENT = "live_recent"
 
     fun title(id: String): String = NAMES[id] ?: id
 
@@ -171,13 +176,15 @@ object Rows {
 
     /** His order for each hub (the add-on's DEFAULTS, 0.80.0); a Top 10 row starts as posters. */
     val DEFAULTS: Map<String, List<RowSpec>> = mapOf(
-        "watch" to listOf("continue_movies", "recent_movies", "continue_episodes", "next_up", "recent_shows", "recommended", "collections").map { r(it) },
+        // the channels watched lately beside the other things watched lately (the add-on has them on its IPTV hub's
+        // rows; the app's IPTV tab is the Live TV page itself); empty, as with no IPTV, it is not shown
+        "watch" to listOf("continue_movies", "recent_movies", "continue_episodes", "next_up", "recent_shows", LIVE_RECENT, "recommended", "collections").map { r(it) },
         "movies" to listOf("continue_movies", "recent_movies", "trending_movies", "new_releases", "watchlist_movies",
             "recommended_movies", "popular_movies", "top_rated_movies", "coming_soon", "genres_movie").map { r(it) },
         "tv" to listOf("continue_episodes", "next_up", "recent_shows", "trending_tv", "new_shows", "watchlist_shows",
             "on_the_air", "recommended_shows", "popular_tv", "top_rated_tv", "coming_soon_tv", "genres_tv").map { r(it) },
         // (the add-on's 0.99.126, Trung of the Top 10 rows: "Yeah maybe normal rows by default for discover") normal
-        // rows; each can still be a Top 10 in Edit Home ([DISCOVER_TOP10]: the six that were, [HomeLayout.unTop10])
+        // rows; each can still be a Top 10 in Edit Home ([DISCOVER_TOP10]: the six that were, [HomeLayout.migrate])
         "discover" to listOf("trending_movies", "trending_tv", "new_releases", "new_shows",
             "providers_movie", "popular_movies", "popular_tv", "coming_soon", "coming_soon_tv").map { r(it) },
         // (0.76.0) Jellyfin and Emby beside Plex; a server not signed in to gives empty rows, which are not shown

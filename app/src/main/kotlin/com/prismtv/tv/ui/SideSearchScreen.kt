@@ -361,7 +361,7 @@ private fun Results(model: SearchModel, ink: Color, soft: Color) {
                     val y = RESULT_STEP_Y * (i / 3)
                     Card(t, Shape.LANDSCAPE, 0, focused, model.inResults, Modifier.offset(x, y), caption = false)
                     val drop by animateDpAsState(if (focused) 5.dp else 0.dp, tween(200), label = "resultName")
-                    PText(t.title, 12.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.85f), Modifier.offset { IntOffset(x.roundToPx(), (y + 91.dp + drop).roundToPx()) }.width(150.dp), raw = t.kind != com.prismtv.core.browse.Kind.FOLDER)
+                    PText(t.title, 12.sp, FontWeight.Medium, ink.copy(alpha = if (focused) 1f else 0.85f), Modifier.offset { IntOffset(x.roundToPx(), (y + 91.dp + drop).roundToPx()) }.width(150.dp), raw = !t.ownName)
                     val kind = if (t.kind == Kind.TV) "TV Show" else "Movie"
                     PText(listOfNotNull(t.year?.toString(), kind).joinToString("  ·  "), 9.sp, FontWeight.SemiBold, soft, Modifier.offset { IntOffset(x.roundToPx(), (y + 107.dp + drop).roundToPx()) }.width(150.dp))
                 }

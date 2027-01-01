@@ -242,13 +242,17 @@ internal fun Card(
             if (picture != null) Canvas(Modifier.fillMaxSize()) { drawCover(picture, this.size) }
             if (rank > 0 && shape == Shape.POSTER) {
                 TopTenPoster(t, rank, logo)
+            } else if (t.channel.isNotEmpty() && picture == null && logo != null) {
+                // a channel with no picture of its own: its logo kept whole in the middle of the card (the Live TV
+                // page's tiles), its name under the card
+                Canvas(Modifier.fillMaxSize().padding(horizontal = size.w * 0.2f, vertical = size.h * 0.2f)) { drawFit(logo, this.size) }
             } else if (picture == null || shape == Shape.LANDSCAPE) {
                 // a wide card's logo or name over a shade at its foot (the poster carries its own words)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.33f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.62f))))
                 if (logo != null) {
                     Canvas(Modifier.align(Alignment.BottomStart).padding(start = 9.dp, bottom = 10.dp).size(95.dp, 35.dp)) { drawLogo(logo, this.size) }
                 } else {
-                    PText(t.title, 11.5.sp, FontWeight.SemiBold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), maxLines = 2, shadow = true, raw = t.kind != com.prismtv.core.browse.Kind.FOLDER)
+                    PText(t.title, 11.5.sp, FontWeight.SemiBold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), maxLines = 2, shadow = true, raw = !t.ownName)
                 }
             }
             if (rank > 0 && shape == Shape.LANDSCAPE) {
@@ -259,7 +263,7 @@ internal fun Card(
             if (caption && titles == "on" && shape == Shape.POSTER && rank == 0) {
                 // the title on the poster, over a shade at its foot (the skin's card_titles "on")
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))))
-                PText(t.title, 12.sp, FontWeight.SemiBold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), maxLines = 3, shadow = true, raw = t.kind != com.prismtv.core.browse.Kind.FOLDER)
+                PText(t.title, 12.sp, FontWeight.SemiBold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 8.dp, bottom = 8.dp), maxLines = 3, shadow = true, raw = !t.ownName)
             }
             if (t.progress > 0) WatchedLine(t.progress, poster = shape != Shape.LANDSCAPE)
             if (t.seen) {

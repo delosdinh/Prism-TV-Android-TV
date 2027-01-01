@@ -74,4 +74,26 @@ class HomeLayoutTest {
         assertEquals(listOf("tv", "discover", "music", "upcoming", "servers", "iptv", "movies", "photos"), BarOrder.placed(start, 0, BarOrder.Place.MENU).map { it.id })
         assertEquals("Prism", BarOrder.moreName("Nonsense"))
     }
+
+    @Test
+    fun anEditedWatchNowGainsChannelsWatchedLatelyOnce() {
+        // a layout written before 1 Jan 2027 (version 2): Watch Now edited, Recently Watched · Series moved first
+        val watch = listOf("recent_shows", "continue_movies", "next_up").map { RowSpec(it, Shape.LANDSCAPE) }
+        val v2 = HomeLayout.write(mapOf("watch" to watch)).replace("\"_v\":${HomeLayout.VERSION}", "\"_v\":2")
+        val up = HomeLayout.migrate(v2)!!
+        assertEquals(listOf("recent_shows", Rows.LIVE_RECENT, "continue_movies", "next_up"), HomeLayout.read(up).getValue("watch").map { it.id })
+        // written since: never changed again, so the row taken away stays away
+        assertEquals(null, HomeLayout.migrate(up))
+        val without = HomeLayout.remove(HomeLayout.read(up), "watch", 1)
+        assertEquals(null, HomeLayout.migrate(HomeLayout.write(without)))
+        // no Recently Watched · Series: at the end; already there: not twice; an unedited Watch Now follows the defaults
+        val other = HomeLayout.write(mapOf("watch" to listOf(RowSpec("next_up", Shape.LANDSCAPE)))).replace("\"_v\":${HomeLayout.VERSION}", "\"_v\":2")
+        assertEquals(listOf("next_up", Rows.LIVE_RECENT), HomeLayout.read(HomeLayout.migrate(other)!!).getValue("watch").map { it.id })
+        val twice = HomeLayout.write(mapOf("watch" to listOf(RowSpec(Rows.LIVE_RECENT, Shape.LANDSCAPE)))).replace("\"_v\":${HomeLayout.VERSION}", "\"_v\":2")
+        assertEquals(listOf(Rows.LIVE_RECENT), HomeLayout.read(HomeLayout.migrate(twice)!!).getValue("watch").map { it.id })
+        val movies = HomeLayout.write(mapOf("movies" to Rows.DEFAULTS.getValue("movies"))).replace("\"_v\":${HomeLayout.VERSION}", "\"_v\":2")
+        val movUp = HomeLayout.migrate(movies)!!
+        assertFalse(movUp.contains("\"watch\""))
+        assertTrue(Rows.LIVE_RECENT in HomeLayout.read(movUp).getValue("watch").map { it.id })
+    }
 }

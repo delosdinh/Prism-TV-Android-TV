@@ -56,7 +56,7 @@ object SampleFeed : Feed {
         val specs = HomeLayout.read(layoutText())[id].orEmpty().filter { !it.hidden }
         val rows = specs.mapIndexed { r, spec ->
             val start = r * 5
-            val made = (if (spec.collection) sampleFolders(spec) else if (spec.isGroup && !spec.posters) groupTiles(spec) else tiles(spec.id)) ?: serverCards(spec.id, start)
+            val made = (if (spec.collection) sampleFolders(spec) else if (spec.isGroup && !spec.posters) groupTiles(spec) else tiles(spec.id)) ?: serverCards(spec.id, start) ?: channelCards(spec.id)
                 ?: ((0 until if (spec.top10) 10 else 12).map { title(start + it) } + listOfNotNull(Rows.viewAll(spec.id).takeIf { spec.id in Rows.VIEW_ALL }))
             // Continue Watching: how far each was watched, as the line on the card and the words under it
             FilledRow(spec, if (!spec.id.startsWith("continue_")) made else made.mapIndexed { i, t ->
@@ -65,6 +65,14 @@ object SampleFeed : Feed {
             })
         }
         return HubFeed(if (id == "watch" || id == "discover") (0 until 6).map { title(it) } else (3 until 9).map { title(it) }, rows)
+    }
+
+    /** Channels Watched Lately, made up: six of the made-up channels with what is on them now. */
+    private fun channelCards(row: String): List<Title>? {
+        if (row != Rows.LIVE_RECENT) return null
+        val now = System.currentTimeMillis() / 1000
+        val channels = com.prismtv.core.live.SampleLive.channels()
+        return com.prismtv.core.live.LiveRows.recent(channels, com.prismtv.core.live.SampleLive.guide(now), channels.map { it.id }.take(6), now)
     }
 
     /**

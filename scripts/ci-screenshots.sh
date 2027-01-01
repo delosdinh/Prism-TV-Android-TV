@@ -129,6 +129,11 @@ shot "settings-playback-player"
 again --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 17)"
 shot "settings-playback-buffer"
 
+# Channels Watched Lately (pick E17; made-up channels with what is on them, no pictures): Watch Now's sixth row
+fresh --es prism.action home --es prism.keys down,down,down,down,down,down,down
+sleep 1.5
+shot "home-live-recent"
+
 # The Control Centre over Home (Back on the bar opens it): Power in focus, then a circle, in the three looks
 for look in light:light middle:balanced dark:dark; do
   fresh --es prism.set.appearance "${look%%:*}" --es prism.action home --es prism.keys back
