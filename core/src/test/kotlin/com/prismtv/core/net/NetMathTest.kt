@@ -74,6 +74,26 @@ class NetMathTest {
     }
 
     @Test
+    fun theBestSecondCountsSoAConnectionHeldBackDoesNotPullItDown() {
+        // his box, 1 Jan 2027 (the Kodi add-on's readings): two of four downloads start at once at about 500 Mbit/s
+        // together, the other two are held back for seconds and then trickle; the whole test's average would be far lower
+        val samples = ArrayList<LongArray>()
+        var bytes = 0L
+        for (ms in 100L..7000L step 100L) {
+            bytes += if (ms in 300L..1900L) 6_250_000L else 60_000L
+            samples += longArrayOf(ms, bytes)
+        }
+        assertEquals(500.0, NetMath.mbps(samples)!!, 0.5)
+        val whole = (samples.last()[1] - samples[9][1]) * 8.0 / (samples.last()[0] - samples[9][0]) / 1000.0
+        assertTrue("the old reading, everything after the first second: $whole", whole < 150)
+    }
+
+    @Test
+    fun aConnectionsOpeningTimeIsThePingItsShortest() {
+        assertEquals(17 to 9, NetMath.pingAndJitter(listOf(21.0, 17.0, 30.0, 19.0), best = true))
+    }
+
+    @Test
     fun noBytesMeansNoSpeed() {
         assertNull(NetMath.mbps(emptyList()))
         assertNull(NetMath.mbps(listOf(longArrayOf(7000, 0))))

@@ -3,6 +3,8 @@ package com.prismtv.core.net
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
@@ -155,13 +157,26 @@ object NetMath {
     fun linkText(mbps: Int): String = if (mbps >= 1000 && mbps % 1000 == 0) "${mbps / 1000} Gbps" else "$mbps Mbps"
 
     /**
-     * The download speed from (time ms, bytes) samples of a test: everything after the first second (or the first 30%
-     * of a short test), while connections were still speeding up, is what counts.
+     * The download speed from (time ms, bytes) samples of a test: its best [windowMs] (the Kodi add-on's
+     * netpanel.rate, 0.99.162), so that the start, while the connections speed up, and a connection the server holds
+     * back for seconds don't pull it down (on his box, 1 Jan 2027, an average over the whole test swung between 59
+     * and 510 Mbit/s within a minute on one line). Of a test too short for that: what came after its first 30 %.
      */
-    fun mbps(samples: List<LongArray>): Double? {
+    fun mbps(samples: List<LongArray>, windowMs: Long = WINDOW_MS): Double? {
         val end = samples.lastOrNull() ?: return null
         if (end[0] <= 0 || end[1] <= 0) return null
-        val skip = minOf(1000L, end[0] * 3 / 10)
+        var best: Double? = null
+        var first = 0
+        for (s in samples) {
+            // the latest sample that is a whole window back
+            while (first + 1 < samples.size && samples[first + 1][0] <= s[0] - windowMs) first++
+            val back = samples[first]
+            val ms = s[0] - back[0]
+            val bytes = s[1] - back[1]
+            if (ms >= windowMs && bytes >= MIN_WINDOW_BYTES) best = maxOf(best ?: 0.0, bytes * 8.0 / ms / 1000.0)
+        }
+        if (best != null) return best
+        val skip = end[0] * 3 / 10
         val from = samples.lastOrNull { it[0] <= skip } ?: longArrayOf(0, 0)
         val ms = end[0] - from[0]
         val bytes = end[1] - from[1]
@@ -169,11 +184,18 @@ object NetMath {
         return bytes * 8.0 / ms / 1000.0
     }
 
-    /** Median round trip, and jitter (the average change from one round trip to the next). */
-    fun pingAndJitter(times: List<Double>): Pair<Int, Int>? {
+    /** The stretch of a test that counts as its speed, and the least that must come in it. */
+    const val WINDOW_MS = 1000L
+    private const val MIN_WINDOW_BYTES = 200_000L
+
+    /**
+     * Median round trip ([best]: the shortest, for the time a connection takes to open, as the add-on's ping), and
+     * jitter (the average change from one round trip to the next).
+     */
+    fun pingAndJitter(times: List<Double>, best: Boolean = false): Pair<Int, Int>? {
         if (times.isEmpty()) return null
         val sorted = times.sorted()
-        val median = if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+        val median = if (best) sorted[0] else if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
         val jitter = if (times.size < 2) 0.0 else times.zipWithNext { a, b -> abs(b - a) }.average()
         return Math.round(median).toInt().coerceAtLeast(1) to Math.round(jitter).toInt()
     }
@@ -212,17 +234,26 @@ object InternetCheck {
 
 /**
  * The download speed test, against Cloudflare's free speed test server (speed.cloudflare.com, the one behind its own
- * speed test page: no account or key, and its nearest data centre answers). It downloads [MAX_BYTES] at most and stops
- * after [MAIN_MS] on slower connections, so a test uses no more than about 50 MB, and much less below 50 Mbit/s.
- * Blocking: call off the main thread.
+ * speed test page: no account or key, and its nearest data centre answers). [WORKERS] connections at once, each asking
+ * for [SIZES]' first size again and again (the second only when the server refuses the first), until [MAX_BYTES] came
+ * or [MAIN_MS] passed; the speed is the test's best second ([NetMath.mbps]).
+ *
+ * The Kodi add-on's fix of 1 Jan 2027 (0.99.162, netpanel.py), from what his box showed: the server answers 403 to any
+ * size from 12 to 15 MB, so to the launcher's 12.5 MB share, which this test asked for until then (every download
+ * refused: no speed at all); 25 and 10 MB are given. And of four downloads at once it holds one or two back for
+ * seconds, so the best second counts, not the whole test. Blocking: call off the main thread.
  */
 object SpeedTest {
-    private const val BASE = "https://speed.cloudflare.com/__down?bytes="
-    const val MAX_BYTES = 50_000_000L
+    private const val HOST = "speed.cloudflare.com"
+    private const val BASE = "https://$HOST/__down?bytes="
+    const val MAX_BYTES = 100_000_000L
     private const val MAIN_MS = 7_000L
     private const val WORKERS = 4
 
-    /** Roughly what the ping's six requests and the TLS setup cost, for "Used 48 MB". */
+    /** What one download asks for: 25 MB (the TV check's size, and Cloudflare's own page's), else 10 MB. */
+    val SIZES = listOf(25_000_000L, 10_000_000L)
+
+    /** Roughly what the ping's connections and the TLS setup cost, for "Used 48 MB". */
     private const val PING_BYTES = 12_000L
 
     class NoData : IOException("no data")
@@ -249,10 +280,37 @@ object SpeedTest {
     }
 
     /**
-     * Ping: six tiny requests on one connection. The first sets the connection up (DNS, TCP, TLS) and isn't counted;
-     * the server's own time for each (its Server-Timing header) is taken off the rest.
+     * Ping and jitter: how long a connection to the test server takes to open, one trip there and back (the shortest
+     * of [count]; the name is looked up before the clock starts), as the Kodi add-on's ping since 0.99.162. Timing a
+     * whole HTTPS question instead read 100 to 150 ms on his box where the server is 17 ms away. Where no connection
+     * opens straight to it (a proxy in between), tiny questions on one connection are timed, the server's own time
+     * taken off.
      */
-    fun ping(run: Run?, count: Int = 6): Pair<Int, Int> {
+    fun ping(run: Run?, count: Int = 5): Pair<Int, Int> {
+        runCatching { opens(run, count) }.getOrNull()?.let { NetMath.pingAndJitter(it, best = true) }?.let { return it }
+        return questions(run, count + 1)
+    }
+
+    /** The time each of [count] connections to the test server took to open, in ms. */
+    private fun opens(run: Run?, count: Int): List<Double> {
+        val at = InetAddress.getByName(HOST)
+        val times = ArrayList<Double>()
+        for (i in 0 until count) {
+            if (run?.stop?.get() == true) throw IOException("stopped")
+            Socket().use { s ->
+                val t0 = System.nanoTime()
+                s.connect(InetSocketAddress(at, 443), 4000)
+                times += ((System.nanoTime() - t0) / 1e6).coerceAtLeast(0.5)
+            }
+        }
+        return times
+    }
+
+    /**
+     * Six tiny questions on one connection. The first sets the connection up (DNS, TCP, TLS) and isn't counted; the
+     * server's own time for each (its Server-Timing header) is taken off the rest.
+     */
+    private fun questions(run: Run?, count: Int): Pair<Int, Int> {
         val times = ArrayList<Double>()
         for (i in 0 until count) {
             if (run?.stop?.get() == true) throw IOException("stopped")
@@ -277,8 +335,8 @@ object SpeedTest {
         h?.let { Regex("dur=([0-9.]+)").find(it)?.groupValues?.get(1)?.toDoubleOrNull() } ?: 0.0
 
     /**
-     * Ping, then the download: [WORKERS] downloads at once share [MAX_BYTES], sampled every 100 ms until they finish
-     * or [MAIN_MS] passes. [progress] gets (pinging, Mbit/s over the last second, 0–1, bytes), on this thread.
+     * Ping, then the download: [WORKERS] connections at once, sampled every 100 ms until [MAX_BYTES] came or [MAIN_MS]
+     * passes. [progress] gets (pinging, Mbit/s over the last second, 0–1, bytes), on this thread.
      */
     fun run(run: Run, progress: (Boolean, Double?, Float, Long) -> Unit): SpeedResult {
         progress(true, null, 0f, 0)
@@ -288,13 +346,17 @@ object SpeedTest {
         val lastByte = AtomicLong()
         val failure = AtomicReference<Throwable?>(null)
         val start = System.nanoTime()
-        val each = MAX_BYTES / WORKERS
         val workers = (0 until WORKERS).map {
             Thread({
-                try {
-                    fetch(each, run, total, lastByte)
-                } catch (e: Throwable) {
-                    if (!run.stop.get()) failure.compareAndSet(null, e)
+                // one download after another of the first size the server gives, until the test is over
+                for (size in SIZES) {
+                    try {
+                        while (!run.stop.get() && total.get() < MAX_BYTES) fetch(size, run, total, lastByte)
+                        break
+                    } catch (e: Throwable) {
+                        if (run.stop.get()) break
+                        failure.compareAndSet(null, e)
+                    }
                 }
             }, "prism-speed-$it").apply { isDaemon = true; start() }
         }
@@ -319,7 +381,7 @@ object SpeedTest {
         workers.forEach { it.join(1000) }
         // the last sample, at the moment the last byte came in when the downloads finished before time
         val bytes = total.get()
-        if (bytes >= MAX_BYTES - WORKERS) {
+        if (bytes >= MAX_BYTES) {
             val ms = (lastByte.get() - start) / 1_000_000
             if (ms > 0) {
                 samples.removeAll { it[0] >= ms }
@@ -339,7 +401,7 @@ object SpeedTest {
             if (code !in 200..299) throw IOException("HTTP $code")
             val buf = ByteArray(64 * 1024)
             c.inputStream.use { s ->
-                while (!run.stop.get()) {
+                while (!run.stop.get() && total.get() < MAX_BYTES) {
                     val n = s.read(buf)
                     if (n < 0) break
                     total.addAndGet(n.toLong())
