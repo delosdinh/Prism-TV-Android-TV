@@ -448,7 +448,7 @@ internal fun Hero(
         if (logo != null) {
             Canvas(Modifier.offset(y = p.logoTop).size(p.logoW, p.logoH).alpha(logoIn.value)) { drawLogo(logo, size, right = p.nameW != null) }
         } else if (fetched.done) {
-            val raw = t.kind != com.prismtv.core.browse.Kind.FOLDER
+            val raw = !t.ownName
             val nameW = p.nameW
             if (nameW == null) {
                 PText(t.title, p.nameSize, FontWeight.Bold, Color.White, Modifier.offset(y = p.nameTop).widthIn(max = 650.dp), shadow = true, letterSpacing = (-0.5).sp, raw = raw)
@@ -485,10 +485,13 @@ internal fun Hero(
             }
         }
         if (plot && t.plot.isNotEmpty()) {
+            // a channel's "Now: … · Next: …" is Prism TV's own line (a story is drawn as it is)
+            val ours = t.channel.isNotEmpty() && (t.plot.startsWith("Now: ") || t.plot.startsWith("Next: "))
+            val story = if (ours) ownWords(t.plot) else t.plot
             if (onCut == null) {
-                PText(t.plot, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(p.wordsX, p.plotTop).width(p.plotW), maxLines = p.plotLines, lineHeight = 16.sp, shadow = true, raw = true)
+                PText(story, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(p.wordsX, p.plotTop).width(p.plotW), maxLines = p.plotLines, lineHeight = 16.sp, shadow = true, raw = true)
             } else MorePlot(
-                t.plot, PLOT_TOP, PLOT_W, 3, 11.5.sp, 16.sp, Color(0xCCE1E7F0), plotFocused, onCut,
+                story, PLOT_TOP, PLOT_W, 3, 11.5.sp, 16.sp, Color(0xCCE1E7F0), plotFocused, onCut,
                 plate = DpRect(-8, -5, 16, 57),
             )
         } else if (onCut != null) {

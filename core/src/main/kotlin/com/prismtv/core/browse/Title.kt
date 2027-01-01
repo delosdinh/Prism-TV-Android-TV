@@ -102,6 +102,8 @@ data class Title(
     val showTitleEn: String = "",
     /** TMDb's genre ids (the names in [genres] follow the menus' language; the ids don't). */
     val genreIds: List<Int> = emptyList(),
+    /** A live channel's id on Home's Channels Watched Lately (OK plays it); "" for every other card. */
+    val channel: String = "",
     // the page's extras
     val tagline: String = "",
     val cast: List<Credit> = emptyList(),
@@ -123,6 +125,9 @@ data class Title(
      */
     val englishTitle: String get() = if (kind == Kind.EPISODE) showTitleEn.ifEmpty { showTitle } else titleEn.ifEmpty { title }
 
+    /** Its name is Prism TV's own (a genre's or a service's tile), put into the menus' language; a channel's is not. */
+    val ownName: Boolean get() = kind == Kind.FOLDER && channel.isEmpty()
+
     /** The line under a title: year, two genres, run time, age rating, rating, a show's seasons. */
     val meta: String get() = Titles.metaLine(this)
 
@@ -138,6 +143,6 @@ data class Title(
     }
 
     /** A stable key for lists. */
-    val key: String get() = server?.let { "server:${it.server}:${it.key}" } ?: "${kind.path}:${if (tmdb != 0) tmdb.toString() else folder?.id ?: title}" +
+    val key: String get() = if (channel.isNotEmpty()) "channel:$channel" else server?.let { "server:${it.server}:${it.key}" } ?: "${kind.path}:${if (tmdb != 0) tmdb.toString() else folder?.id ?: title}" +
         (if (kind == Kind.EPISODE) ":$season:$episode" else "")
 }

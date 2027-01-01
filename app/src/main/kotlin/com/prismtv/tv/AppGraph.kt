@@ -816,11 +816,45 @@ class AppGraph(
 
     private var liveAsk = 0
 
+    /** A channel played since Home's rows were last made: Channels Watched Lately is made again as the player closes. */
+    private var liveRowStale = false
+
+    /**
+     * Home's Channels Watched Lately (the add-on's live_recent; Trung's pick E17 of 1 Jan 2027): the Live TV page's
+     * Recently Watched, newest first. What is on now and next only when the Live TV page has read the guides already
+     * (reading every guide again for one row would cost the Shield's memory each time Home loads).
+     */
+    private fun liveRecentRow(id: String): List<Title>? {
+        if (id != com.prismtv.core.browse.Rows.LIVE_RECENT) return null
+        val ids = com.prismtv.core.live.LiveTv.ids(store[com.prismtv.core.live.LiveTv.RECENT])
+        if (ids.isEmpty()) return emptyList()
+        val channels = live.channels.ifEmpty { runCatching { liveTv.channels() }.getOrDefault(emptyList()) }
+        return com.prismtv.core.live.LiveRows.recent(channels, live.guide.takeUnless { it.isEmpty }, ids, clockMs() / 1000)
+    }
+
+    /** OK on a card of Channels Watched Lately: the channel plays, and the player closes back to where it was. */
+    private fun playChannel(t: Title) {
+        val from = screen
+        background {
+            val ch = live.channels.firstOrNull { it.id == t.channel }
+                ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { liveTv.channels() }.getOrDefault(emptyList()) }
+                    .firstOrNull { it.id == t.channel }
+            if (ch == null) {
+                show("${t.title} isn’t in your Live TV sources any more.")
+                return@background
+            }
+            // moved on while the sources were read: nothing starts behind their back
+            if (screen != from) return@background
+            leaving()
+            playLive(ch, t.subtitle.substringBefore("  ·  ").takeIf { it.startsWith("Now: ") }?.removePrefix("Now: ").orEmpty(), from)
+        }
+    }
+
     /**
      * A channel chosen on the Live TV page: played in Prism TV's player as a live channel (nothing kept, nobody told;
      * the add-on's iptv.play). An add-on's channel asks for its streams first, and they are tried in turn.
      */
-    private fun playLive(ch: com.prismtv.core.live.Channel, now: String) {
+    private fun playLive(ch: com.prismtv.core.live.Channel, now: String, from: Screen = Screen.LIVE) {
         // the small preview ends first (one player at a time)
         livePreview.stop()
         val item = PlayItem(
@@ -828,7 +862,7 @@ class AppGraph(
             episodeName = now, still = ch.art, live = true,
         )
         val ask = ++liveAsk
-        playerFrom = Screen.LIVE
+        playerFrom = from
         quietForVideo()
         if (sampleLive) {
             show("Made-up channels have nothing to play.")
@@ -846,7 +880,9 @@ class AppGraph(
                 return@background
             }
             live.remember(ch)
-            startPlaying(item, list, 0, fallBack = true, from = Screen.LIVE)
+            // Home's Channels Watched Lately has it first once the player closes
+            liveRowStale = true
+            startPlaying(item, list, 0, fallBack = true, from = from)
         }
     }
 
@@ -1123,6 +1159,10 @@ class AppGraph(
     }
 
     private fun openTitleNow(t: Title) {
+        if (t.channel.isNotEmpty()) {
+            playChannel(t)
+            return
+        }
         if (t.server != null) {
             // a server's card plays (the add-on's play_plex / play_server): it has no page
             playServer(t, fromStart = false)
@@ -2678,7 +2718,7 @@ class AppGraph(
     private var lastWatchStamp = ""
 
     init {
-        tmdbFeed?.own = { id -> mediaServers.row(id) ?: watchRows?.load(id) }
+        tmdbFeed?.own = { id -> mediaServers.row(id) ?: watchRows?.load(id) ?: liveRecentRow(id) }
         // an account brought news behind a kept copy, or something stopped playing here: the rows load again in place
         watchData.onRefreshed = {
             background { home.refresh() }
@@ -2959,6 +2999,10 @@ class AppGraph(
                 screen = playerFrom
                 // Recently Watched has the channel first now
                 if (playerFrom == Screen.LIVE) live.returned()
+            }
+            if (liveRowStale) {
+                liveRowStale = false
+                background { home.refresh() }
             }
         },
         clock = clockMs,

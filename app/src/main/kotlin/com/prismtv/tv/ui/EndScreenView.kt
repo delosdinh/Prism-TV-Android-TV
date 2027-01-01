@@ -213,7 +213,7 @@ private fun MoreCard(t: Title, focused: Boolean, modifier: Modifier) {
         if (logo != null) {
             Canvas(Modifier.padding(start = 9.dp, bottom = 8.dp).size(95.dp, 32.dp).align(Alignment.BottomStart)) { drawLogo(logo, size) }
         } else {
-            PText(t.title, 12.sp, FontWeight.Bold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 7.dp), shadow = true, raw = t.kind != com.prismtv.core.browse.Kind.FOLDER)
+            PText(t.title, 12.sp, FontWeight.Bold, Color.White, Modifier.align(Alignment.BottomStart).padding(start = 9.dp, end = 9.dp, bottom = 7.dp), shadow = true, raw = !t.ownName)
         }
         if (focused) Box(Modifier.fillMaxSize().border(1.5.dp, Color.White.copy(alpha = 0.85f), shape))
     }

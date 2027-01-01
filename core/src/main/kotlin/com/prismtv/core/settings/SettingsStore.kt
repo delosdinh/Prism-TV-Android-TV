@@ -40,7 +40,8 @@ class SettingsStore(
      * back. Up to 305 Home layout's choice was kept under Edit Home's rows key ([HomeLayout.ID]): a choice found
      * there (not the rows' JSON) moves to [AndroidCatalogue.HOME_LAYOUT], and the rows key goes back to the defaults
      * (the rows it held were overwritten then). Hide Dolby Vision sources › Without HDR10 moves to its switch in Hide
-     * sources by format. Discover's Top 10 rows as they were set up become normal rows, once ([HomeLayout.unTop10]).
+     * sources by format. An older Home layout is brought up to date once ([HomeLayout.migrate]: Discover's Top 10 rows
+     * as they were set up become normal rows; Watch Now gains Channels Watched Lately).
      */
     fun tidy() {
         // Hide Dolby Vision sources › Without HDR10 became Hide sources by format › profile 5 (27 Dec 2026)
@@ -51,7 +52,7 @@ class SettingsStore(
         val old = state.value[HomeLayout.ID] ?: return
         // Discover's rows are normal rows now (27 Dec 2026): a layout set up before changes once (the layout it gives
         // back carries the new version, so a Top 10 made after this stays)
-        if (old.trimStart().startsWith("{")) HomeLayout.unTop10(old)?.let { set(HomeLayout.ID, it) }
+        if (old.trimStart().startsWith("{")) HomeLayout.migrate(old)?.let { set(HomeLayout.ID, it) }
         if (old.trimStart().startsWith("{")) return
         if (old == AndroidCatalogue.HOME_MORE_ROWS && AndroidCatalogue.HOME_LAYOUT !in state.value) set(AndroidCatalogue.HOME_LAYOUT, old)
         backend.write(HomeLayout.ID, null)

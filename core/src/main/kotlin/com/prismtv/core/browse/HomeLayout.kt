@@ -113,28 +113,40 @@ object HomeLayout {
 
     /**
      * The layout's version, kept in it as "_v" (as the add-on's layout.json keeps its own): 2 from 27 Dec 2026, when
-     * Discover's rows became normal rows. A layout without it was set up before.
+     * Discover's rows became normal rows; 3 from 1 Jan 2027, when Watch Now gained Channels Watched Lately. A layout
+     * without it was set up before.
      */
-    const val VERSION = 2
+    const val VERSION = 3
+
+    private fun versionOf(kept: JsonObject): Int = (kept["_v"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 1
 
     /**
-     * A layout set up before [VERSION] 2: Discover's six Top 10 rows as they were set up (Top 10 posters) become
-     * normal rows in their own card style; a row the person changed stays as it is (the add-on's
-     * kodi_env.migrate_layout, 0.99.126). Null: nothing to change (a layout written since is never changed).
+     * A layout written by an older version, brought up to [VERSION] once (Discover's Top 10 rows, then Channels Watched
+     * Lately added to an edited Watch Now after Recently Watched · Series, else at its end: Trung's pick E17). Null:
+     * nothing to change (a layout written since is never changed, so a row taken away stays away).
      */
-    fun unTop10(text: String): String? {
+    fun migrate(text: String): String? {
         val kept = parseJson(text) as? JsonObject ?: return null
-        if (((kept["_v"] as? JsonPrimitive)?.contentOrNull?.toIntOrNull() ?: 1) >= VERSION) return null
-        if (kept["discover"] !is JsonArray) return null
-        val layout = read(text)
-        var changed = false
-        val discover = layout["discover"].orEmpty().map { r ->
-            if (r.id in Rows.DISCOVER_TOP10 && r.top10 && r.shape == Shape.POSTER) {
-                changed = true
-                r.copy(top10 = false, shape = defaultShape(r.id))
-            } else r
-        }
-        return if (changed) write(edited(kept, layout + ("discover" to discover))) else null
+        val v = versionOf(kept)
+        if (v >= VERSION) return null
+        var layout = read(text)
+        if (v < 2 && kept["discover"] is JsonArray) layout = layout + ("discover" to unTop10Rows(layout["discover"].orEmpty()))
+        if (v < 3 && kept["watch"] is JsonArray) layout = layout + ("watch" to withLiveRecent(layout["watch"].orEmpty()))
+        return write(edited(kept, layout))
+    }
+
+    private fun withLiveRecent(rows: List<RowSpec>): List<RowSpec> {
+        if (rows.any { it.id == Rows.LIVE_RECENT }) return rows
+        val at = rows.indexOfFirst { it.id == "recent_shows" }.let { if (it < 0) rows.size else it + 1 }
+        return rows.take(at) + RowSpec(Rows.LIVE_RECENT, defaultShape(Rows.LIVE_RECENT)) + rows.drop(at)
+    }
+
+    /**
+     * Before [VERSION] 2: Discover's six Top 10 rows as they were set up (Top 10 posters) become normal rows in their
+     * own card style; a row the person changed stays as it is (the add-on's kodi_env.migrate_layout, 0.99.126).
+     */
+    private fun unTop10Rows(rows: List<RowSpec>): List<RowSpec> = rows.map { r ->
+        if (r.id in Rows.DISCOVER_TOP10 && r.top10 && r.shape == Shape.POSTER) r.copy(top10 = false, shape = defaultShape(r.id)) else r
     }
 
     /** Only the hubs the person has edited are written back (the others keep following the defaults). */
