@@ -100,11 +100,15 @@ object Accents {
         "$" to "€ £ ¥ ₩ ₽ ¢", "&" to "§", "0" to "°", "%" to "‰", "/" to "\\",
     ).mapValues { it.value.split(' ') }
 
-    /** The variants of [label] (capitals when [upper], except ß), or null when it has none. */
-    fun of(label: String, upper: Boolean): List<String>? {
+    /**
+     * The variants of [label] (capitals when [upper], except ß), or null when it has none. [first]: the keyboard
+     * language's own accents, offered first in its order (é before è in Spanish, à first in French: the launcher's).
+     */
+    fun of(label: String, upper: Boolean, first: String = ""): List<String>? {
         marks[label]?.let { return it }
         val c = label.singleOrNull()?.lowercaseChar() ?: return null
-        val all = letters[c] ?: return null
+        val plain = letters[c] ?: return null
+        val all = if (first.isEmpty()) plain else plain.sortedBy { v -> first.indexOf(v).let { if (it < 0) first.length else it } }
         return if (upper) all.map { if (it == "ß") it else it.uppercase() } else all
     }
 }

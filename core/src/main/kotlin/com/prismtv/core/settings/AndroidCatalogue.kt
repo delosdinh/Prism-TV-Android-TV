@@ -63,6 +63,7 @@ object AndroidCatalogue {
      * [HOME_LAYOUT] here, and a Kodi backup's is moved there ([Backup.unpack]).
      */
     private val APP_OWN_SETTINGS = setOf(
+        com.prismtv.core.keyboard.KeyboardLanguage.SETTING,
         "home_layout", "bar_hide_spotlight", "bar_hide_peek", "bar_hide_more", "bar_hide_rows", ROW_GUIDE,
         com.prismtv.core.keyboard.RecentSearches.SETTING, LYRICS_TIMING, LyricsTranslation.ID, MUSIC_YOUTUBE,
     )
@@ -808,6 +809,20 @@ object AndroidCatalogue {
         Visible.All(listOf(Cond("hub_music", "true", false), Cond("lyrics", "off", true))), true,
     )
 
+    /**
+     * Settings › Keyboard › Keyboard language (Trung's pick A7 of 1 Jan 2027: the launcher's five): word suggestions,
+     * corrections, accents offered first and the QWERTY keys' letters. "Same as the menus" takes Settings › Appearance ›
+     * Language where the keyboard has it, else English.
+     */
+    val KB_LANGUAGE_ROW = Row.Pick(
+        com.prismtv.core.keyboard.KeyboardLanguage.SETTING, "Keyboard language",
+        "The language the keyboard suggests and corrects words in. Same as the menus: Prism TV’s own language when the keyboard has it, else English. With QWERTY the letters follow it too: ñ in Spanish, ç in Portuguese, AZERTY in French, QWERTZ in German.",
+        com.prismtv.core.keyboard.KeyboardLanguage.AUTO,
+        listOf(Choice(com.prismtv.core.keyboard.KeyboardLanguage.AUTO, "Same as the menus")) +
+            com.prismtv.core.keyboard.KeyboardLanguage.entries.map { Choice(it.tag, it.label) },
+        null, true,
+    )
+
     /** Translate lyrics (the Kodi add-on's lyrics_translate, 0.99.141; [LyricsTranslation]); also in Now Playing's more menu. */
     val LYRICS_TRANSLATE_ROW = Row.Pick(
         LyricsTranslation.ID, "Translate lyrics",
@@ -864,6 +879,7 @@ object AndroidCatalogue {
                     it is Row.Stored && it.id == "phone_app" -> listOf(it, PHONE_BEHIND_ROW)
                     it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW) + BAR_HIDE_ROWS + listOf(ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
                     it is Row.Stored && it.id == "kb_card" -> listOf(it, RECENT_SEARCHES_ROW, RECENT_SEARCHES_CLEAR_ROW)
+                    it is Row.Stored && it.id == "kb_layout" -> listOf(it, KB_LANGUAGE_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -912,6 +928,7 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
         put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW.defaultText)
+        put(KB_LANGUAGE_ROW.id, KB_LANGUAGE_ROW.defaultText)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW.defaultText)
         BAR_HIDE_ROWS.forEach { put(it.id, it.defaultText) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW.defaultText)
@@ -968,6 +985,7 @@ object AndroidCatalogue {
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
         put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW)
+        put(KB_LANGUAGE_ROW.id, KB_LANGUAGE_ROW)
         put(HOME_LAYOUT, HOME_LAYOUT_ROW)
         BAR_HIDE_ROWS.forEach { put(it.id, it) }
         put(ROWS_BACKGROUND, ROWS_BACKGROUND_ROW)
@@ -992,6 +1010,7 @@ object AndroidCatalogue {
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
         LyricsTranslation.ID to Glyph("translate", 0x7D7AFF, 0x5856D6),
+        com.prismtv.core.keyboard.KeyboardLanguage.SETTING to Glyph("language", 0x3D9BFF, 0x0A5FE0),
         HOME_LAYOUT to Glyph("view_agenda", 0xFF9F0A, 0xE06A00),
         ROWS_BACKGROUND to Glyph("blur_on", 0xFF9F0A, 0xE06A00),
         ROW_GUIDE to Glyph("toc", 0xFF9F0A, 0xE06A00),

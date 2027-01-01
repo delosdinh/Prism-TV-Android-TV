@@ -261,7 +261,7 @@ class SideKeyboardModel(
         val key = rows[row][col]
         when (key.kind) {
             SideKind.CHAR -> {
-                val variants = Accents.of(key.label, shift || capsLock)
+                val variants = Accents.of(key.label, shift || capsLock, predictor()?.language?.accentsFirst.orEmpty())
                 if (variants != null) {
                     accents = variants
                     accentAt = 0

@@ -688,6 +688,13 @@ shot "music-search-recent-bar"
 again --es prism.keys up,up,up,up,up
 sleep 1
 shot "music-search-recent-bar-focus"
+# The bottom (QWERTY) keyboard in German (Keyboard language, the launcher's five; Trung's pick A7 of 1 Jan 2027):
+# QWERTZ with ü ö ä, the menus still in English
+fresh --es prism.set.appearance dark --es prism.set.kb_layout qwerty --es prism.set.kb_language de --es prism.action music
+sleep 2.5
+again --es prism.keys right,up,ok
+sleep 1.5
+shot "keyboard-qwertz-dark"
 # Compact keyboard outside Search (kb_card, the Kodi skin's PTKbCard): a name asked over Home on the launcher's small
 # ABC card at the bottom centre, then typed
 fresh --es prism.set.appearance dark --es prism.set.kb_card true --es prism.action ask

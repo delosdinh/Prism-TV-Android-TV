@@ -490,7 +490,7 @@ class AppGraph(
             folder.openResults(text, found)
             screen = Screen.FOLDER
         },
-        predictor = { wordPredictor },
+        predictor = { predictorNow() },
         dictate = { on -> platform.dictate(on) { h -> background { search.side.heard(h) } } },
         recentSearches = { recentSearches },
     )
@@ -503,18 +503,29 @@ class AppGraph(
         com.prismtv.core.keyboard.RecentSearches(com.prismtv.core.accounts.Keep({ store[it] }, { id, v -> store[id] = v }))
     }
 
-    /** The side keyboard's word lists (the launcher's), read once when Search first opens. */
+    /**
+     * The keyboard's language (Settings › Keyboard › Keyboard language, Trung's pick A7 of 1 Jan 2027: the launcher's
+     * five): the one chosen, or the menus' language where the keyboard has it, else English.
+     */
+    fun keyboardLanguage(): com.prismtv.core.keyboard.KeyboardLanguage =
+        com.prismtv.core.keyboard.KeyboardLanguage.chosen(store[com.prismtv.core.keyboard.KeyboardLanguage.SETTING], wordsIn.code)
+
+    /** The side keyboard's word lists (the launcher's) in the keyboard's language, read when Search first opens. */
     @Volatile private var wordPredictor: com.prismtv.core.keyboard.WordPredictor? = null
-    private var readingWords = false
+    private var readingWords: com.prismtv.core.keyboard.KeyboardLanguage? = null
+
+    /** The lists of the language typed in now; null while they are read (one language is kept, a few MB). */
+    private fun predictorNow(): com.prismtv.core.keyboard.WordPredictor? = wordPredictor?.takeIf { it.language == keyboardLanguage() }
 
     private fun readWords() {
-        if (wordPredictor != null || readingWords) return
-        readingWords = true
+        val language = keyboardLanguage()
+        if (wordPredictor?.language == language || readingWords == language) return
+        readingWords = language
         background {
-            val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.keyboard.WordPredictor.bundled(platform.keyboardStore) }.getOrNull() }
-            wordPredictor = p
-            readingWords = false
-            if (p != null) {
+            val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.prismtv.core.keyboard.WordPredictor.bundled(platform.keyboardStore, language) }.getOrNull() }
+            if (readingWords == language) readingWords = null
+            if (p != null && language == keyboardLanguage()) {
+                wordPredictor = p
                 search.side.listsReady()
                 keyboard.side.listsReady()
             }
@@ -1198,7 +1209,7 @@ class AppGraph(
     /** The keyboard, over whichever page asked for text. */
     val keyboard: KeyboardModel = KeyboardModel(
         motion,
-        predictor = { wordPredictor },
+        predictor = { predictorNow() },
         dictate = { on -> platform.dictate(on) { h -> background { keyboard.side.heard(h) } } },
         recentSearches = { recentSearches },
     )
@@ -1339,7 +1350,8 @@ class AppGraph(
         worker.launch {
             pause(250)
             if (n != suggestAsk) return@launch
-            val words = io { suggest.words(text) }
+            val hl = keyboardLanguage().tag
+            val words = io { suggest.words(text, hl) }
             if (n == suggestAsk && words.isNotEmpty()) side.heardOnline(text, words)
         }
     }
@@ -3863,6 +3875,8 @@ class AppGraph(
         keyboard.sound = ::cue
         // Settings › Keyboard: ABC puts every ask on the side keyboard (its word lists read as it first opens)
         keyboard.sideWanted = { (store[SIDE_KEYBOARD] != "qwerty").also { if (it) readWords() } }
+        keyboard.language = ::keyboardLanguage
+        search.keys.language = ::keyboardLanguage
         keyboard.cardWanted = { store["kb_card"] == "true" }
         keyboard.corrections = { store[AUTO_CORRECT] != "false" }
         keyboard.predictions = { store[PREDICTIVE] != "false" }
