@@ -3700,7 +3700,7 @@ class AppGraph(
             val source = weatherSource ?: return@TextAsk show("The weather needs the internet.")
             show("Looking for $name…")
             background {
-                val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { source.search(name) }.getOrDefault(emptyList()) }
+                val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { source.search(name, wordsIn.code) }.getOrDefault(emptyList()) }
                 if (found.isEmpty()) {
                     show("No place called $name was found: try another name.")
                     return@background

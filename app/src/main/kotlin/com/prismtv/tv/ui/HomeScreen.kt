@@ -485,9 +485,8 @@ internal fun Hero(
             }
         }
         if (plot && t.plot.isNotEmpty()) {
-            // a channel's "Now: … · Next: …" is Prism TV's own line (a story is drawn as it is)
-            val ours = t.channel.isNotEmpty() && (t.plot.startsWith("Now: ") || t.plot.startsWith("Next: "))
-            val story = if (ours) ownWords(t.plot) else t.plot
+            // a story is drawn as it is (a channel's "Now: … · Next: …" is its line above, worded)
+            val story = t.plot
             if (onCut == null) {
                 PText(story, 11.5.sp, FontWeight.Normal, Color(0xCCE1E7F0), Modifier.offset(p.wordsX, p.plotTop).width(p.plotW), maxLines = p.plotLines, lineHeight = 16.sp, shadow = true, raw = true)
             } else MorePlot(

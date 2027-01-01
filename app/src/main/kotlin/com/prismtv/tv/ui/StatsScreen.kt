@@ -176,7 +176,8 @@ private fun FilmsAndShows(l: StatsLines) {
     l.months.take(12).forEachIndexed { m, month ->
         val x = ax + 58 + m * 58
         VBar(month.level, x, top, 36, h, BLUE)
-        Label(x - 12, top + h + 6, 60, 30, month.label, Font.TINY, white(0x99), TextAlign.Center)
+        // (a month's short name: "May" alone is a whole month's too)
+        Label(x - 12, top + h + 6, 60, 30, month.label, Font.TINY, white(0x99), TextAlign.Center, sense = "month")
     }
     Label(ax + aw - 74, top - 16, 70, 30, l.monthMax, Font.BADGE, white(0x80))
     // genres by kind, side by side
@@ -259,7 +260,7 @@ private fun Card(x: Int, y: Int, w: Int, h: Int) {
 
 /** A Kodi label: one line, centred in its height, cut with "…" when too long. */
 @Composable
-private fun Label(x: Int, y: Int, w: Int, h: Int, text: String, font: Font, colour: Color = Color.White, align: TextAlign = TextAlign.Start) {
+private fun Label(x: Int, y: Int, w: Int, h: Int, text: String, font: Font, colour: Color = Color.White, align: TextAlign = TextAlign.Start, sense: String? = null) {
     if (text.isEmpty()) return
     Box(
         Modifier.offset(px(x), px(y)).size(px(w), px(h)),
@@ -269,7 +270,7 @@ private fun Label(x: Int, y: Int, w: Int, h: Int, text: String, font: Font, colo
             else -> Alignment.CenterStart
         },
     ) {
-        PText(text, font.size, font.weight, colour, Modifier.fillMaxWidth(), align = align)
+        PText(text, font.size, font.weight, colour, Modifier.fillMaxWidth(), align = align, sense = sense)
     }
 }
 

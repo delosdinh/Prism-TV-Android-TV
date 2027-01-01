@@ -121,6 +121,25 @@ class WordsTest {
     }
 
     @Test
+    fun sportsDaysAndTheStatsMonthsAreWorded() {
+        // Kodi's 0.99.163 (the add-on's month_short and its short weekdays)
+        assertEquals("Do. 1", german.of("Thu 1"))
+        assertEquals("Heute 1", german.of("Today 1"))
+        assertEquals("Jan.", german.of("Jan"))
+        assertEquals("Sept.", german.of("Sep"))
+        val vietnamese = words(WordLanguage.VIETNAMESE)
+        assertEquals("Thg 1", vietnamese.of("Jan"))
+        assertEquals("Th 5 1", vietnamese.of("Thu 1"))
+        assertEquals("1月", words(WordLanguage.JAPANESE).of("Jan"))
+        // "May" alone is a whole month's name (Upcoming's headings) unless the stats say it is a short one
+        val spanish = words(WordLanguage.SPANISH)
+        assertEquals("may", spanish.of("May", sense = "month"))
+        assertEquals("ene", spanish.of("Jan", sense = "month"))
+        assertEquals("Thu 1", Words.NONE.of("Thu 1"))
+        assertEquals("May", Words.NONE.of("May", sense = "month"))
+    }
+
+    @Test
     fun daysAreWrittenAsTheKodiAddOnWritesThem() {
         // the Kodi add-on's test_words_in_kodis_language (0.99.162): a day with its year, and a named day
         val want = mapOf(

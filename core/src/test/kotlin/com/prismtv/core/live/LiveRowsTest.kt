@@ -26,7 +26,7 @@ class LiveRowsTest {
         assertFalse("a channel's name is not Prism TV's own words", card.ownName)
         val (on, next) = guide.nowNext(news.tvgId, now)
         assertEquals("Now: ${on!!.title}  ·  Next: ${next!!.title}", card.subtitle)
-        assertEquals(card.subtitle, card.plot)
+        assertEquals("the line is not the story again", news.description, card.plot)
         assertEquals(listOf("News"), card.genres)
         // no guide: its own description over the rows, nothing under the card
         assertEquals("", cards[0].subtitle)
