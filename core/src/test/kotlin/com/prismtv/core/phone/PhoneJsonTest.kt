@@ -92,6 +92,19 @@ class PhoneJsonTest {
         val added = PhoneJson.add(l, o("""{"hub":"movies","choice":{"type":"extra","k":"${one.uid}"}}""")) { extra }!!
         assertEquals(one.uid, added.getValue("movies").last().uid)
         assertNull(PhoneJson.add(l, o("""{"hub":"movies","choice":{"type":"extra","k":"addon:nope"}}""")) { extra })
+        // Group Catalogues Into One Row from the phone (Kodi's phone page): by the rows' keys, links kept on the TV
+        val two = com.prismtv.core.browse.RowSpec.addon("https://one.example/secret-key/manifest.json", listOf(listOf("movie", "mcu2")), "MCU Phase 2", srcName = "Add-on One")
+        val three = com.prismtv.core.browse.RowSpec.addon("https://one.example/secret-key/manifest.json", listOf(listOf("movie", "mcu3")), "MCU Phase 3", srcName = "Add-on One")
+        val live = com.prismtv.core.browse.RowSpec.addon("https://one.example/secret-key/manifest.json", listOf(listOf("movie", "byw")), "Because You Watched", live = "true")
+        val cats = extra + listOf(two, three, live).map { com.prismtv.core.browse.RowChoice(it.name, "Add-on One", "Nuvio", it) }
+        val choices = (PhoneJson.addable(l, "movies", cats)["choices"] as JsonArray).map { it as kotlinx.serialization.json.JsonObject }
+        assertEquals(listOf(true, true, true, false), choices.filter { it["type"].str == "extra" }.map { it["groupable"].str == "true" })
+        val grouped = PhoneJson.add(l, o("""{"hub":"movies","choice":{"type":"group","ks":["${three.uid}","${two.uid}","${live.uid}"],"title":""}}""")) { cats }!!
+        val g = grouped.getValue("movies").last()
+        assertTrue(g.isGroup)
+        assertEquals("MCU", g.name)
+        assertEquals(listOf("mcu3", "mcu2"), g.cats.map { it[1] })     // in the order ticked, the changing list left out
+        assertNull(PhoneJson.add(l, o("""{"hub":"movies","choice":{"type":"group","ks":["addon:nope"],"title":"X"}}""")) { cats })
         // Make Your Own from the phone, then renamed there
         val made = PhoneJson.add(l, o("""{"hub":"movies","choice":{"type":"custom","q":{"type":"filters","media":"movie","genre":18,"genre_name":"Drama"},"title":"","shape":"landscape"}}"""))!!
         val row = made.getValue("movies").last()

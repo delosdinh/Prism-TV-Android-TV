@@ -28,6 +28,7 @@ import com.prismtv.core.phone.PhoneRequest
 import com.prismtv.core.phone.PhoneSettings
 import com.prismtv.core.phone.obj
 import com.prismtv.core.settings.Backup
+import com.prismtv.core.settings.KeysFile
 import com.prismtv.core.settings.SettingsStore
 import com.prismtv.core.sources.Source
 import com.prismtv.core.sync.MediaRef
@@ -45,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.CoroutineContext
@@ -259,6 +261,7 @@ class PhoneApi(
             "api/server" -> ok(server(b))
             "api/signin" -> ok(startSignIn(b["service"].str))
             "api/keys" -> ok(keys(b))
+            "api/keys_file" -> ok(keysFile(b["text"].str))
             "api/check" -> ok(obj())
             "api/restore" -> ok(restore(b))
             "api/fonts_clear" -> ok(fontsClear())
@@ -820,6 +823,18 @@ class PhoneApi(
             if (saved.isNotEmpty()) tv.accountsChanged()
         }
         return obj("saved" to saved)
+    }
+
+    /**
+     * Accounts › Import keys from a file ({text}; the Kodi add-on's import_keys): the keys named in the file
+     * ([KeysFile]), kept as if typed on the phone. What the file holds is never logged or sent back.
+     */
+    private suspend fun keysFile(text: String): JsonObject {
+        val found = KeysFile.parse(text)
+        if (found.isEmpty()) return obj("saved" to emptyList<String>(), "error" to "No keys were recognised in that file.")
+        // every setting the file can name is one of the Accounts page's typed keys, saved as keys() saves them
+        keys(JsonObject(found.mapValues { JsonPrimitive(it.value) }))
+        return obj("saved" to found.keys.map { KeysFile.NAMES[it] ?: it })
     }
 
     /**

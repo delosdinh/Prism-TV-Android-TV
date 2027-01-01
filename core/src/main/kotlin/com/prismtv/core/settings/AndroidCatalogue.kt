@@ -51,7 +51,24 @@ object AndroidCatalogue {
         "sound_set",                    // other sound sets are Kodi add-ons: the app has Prism TV's own (or none)
         "kodi_playback",                // Kodi's own sound and picture settings: here they are Playback's Sound, Picture, Network and buffer
         "games_folders",                // Kodi's game sources
+        "aerial_cert",                  // CoreELEC's certificate store for the Aerial add-on: the launcher has its own screensaver
+        "homelayout_page",              // Kodi's preview page of the layouts: here Home layout is a row of its own ([HOME_LAYOUT_ROW])
+        RECENT_SEARCHES_CLEAR,          // the app's own, placed by [tabs] with its switch
     )
+
+    /**
+     * Stored settings of Kodi's list that the app keeps as its own rows (its words, its defaults, placed by [tabs]):
+     * Kodi's copy of each is left out everywhere, its default and its checks too. "home_layout" above all: the app
+     * keeps Edit Home's rows under that key ([com.prismtv.core.browse.HomeLayout.ID]); Kodi's Home layout is
+     * [HOME_LAYOUT] here, and a Kodi backup's is moved there ([Backup.unpack]).
+     */
+    private val APP_OWN_SETTINGS = setOf(
+        "home_layout", "bar_hide_spotlight", "bar_hide_peek", "bar_hide_more", "bar_hide_rows", ROW_GUIDE,
+        com.prismtv.core.keyboard.RecentSearches.SETTING, LYRICS_TIMING, LyricsTranslation.ID, MUSIC_YOUTUBE,
+    )
+
+    /** [row] is one of Kodi's stored settings that the app takes from its list. */
+    private fun fromKodi(row: Row.Stored): Boolean = row.id !in APP_OWN_SETTINGS
 
     /** Stored settings that only mean something inside Kodi. */
     private val KODI_ONLY_SETTINGS = setOf(
@@ -250,7 +267,7 @@ object AndroidCatalogue {
             row.action == "material_page" -> row.copy(help = stepCount(row.help))
             else -> row
         }
-        is Row.Stored -> if (row.id in LATER_SETTINGS || row.id in KODI_ONLY_SETTINGS) null else ANDROID_ROWS[row.id] ?: ownSteps(hisDefault(row))
+        is Row.Stored -> if (row.id in LATER_SETTINGS || row.id in KODI_ONLY_SETTINGS || !fromKodi(row)) null else ANDROID_ROWS[row.id] ?: ownSteps(hisDefault(row))
         is Row.SwitchMenu -> if (row.menu == SourceFilters.MENU) row.copy(help = FORMATS_HELP) else row
         // a backup is kept on the phone and chosen there: the box has nowhere handy for a file
         is Row.SubMenu -> when (row.menu) {
@@ -846,8 +863,7 @@ object AndroidCatalogue {
                     // the phone app's own (the Kodi add-on's runs while Kodi does)
                     it is Row.Stored && it.id == "phone_app" -> listOf(it, PHONE_BEHIND_ROW)
                     it is Row.Action && it.action == "edit_home" -> listOf(it, HOME_LAYOUT_ROW) + BAR_HIDE_ROWS + listOf(ROWS_BACKGROUND_ROW, ROW_GUIDE_ROW)
-                    it is Row.Stored && it.id == "kb_card" && Catalogue.tabs.none { t -> t.groups.any { g -> g.rows.any { r -> r is Row.Stored && r.id == RECENT_SEARCHES_ROW.id } } } ->
-                        listOf(it, RECENT_SEARCHES_ROW, RECENT_SEARCHES_CLEAR_ROW)
+                    it is Row.Stored && it.id == "kb_card" -> listOf(it, RECENT_SEARCHES_ROW, RECENT_SEARCHES_CLEAR_ROW)
                     else -> listOf(it)
                 }
             } + if (tab.name == "Playback" && g.label == "Player") listOf(BACK_ROW) else emptyList()
@@ -873,7 +889,7 @@ object AndroidCatalogue {
 
     /** Every stored setting: id -> default, the menus' switches and rows included. */
     val defaults: Map<String, String> = buildMap {
-        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, it.defaultText) } } }
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().filter(::fromKodi).forEach { put(it.id, it.defaultText) } } }
         Catalogue.switchMenus.values.forEach { m -> m.switches.forEach { put(it.id, it.default.toString()) } }
         Catalogue.subMenus.values.forEach { m ->
             m.items.forEach {
@@ -940,7 +956,7 @@ object AndroidCatalogue {
 
     /** Every stored setting's row (for its choices and range), by id. */
     val rows: Map<String, Row.Stored> = buildMap {
-        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().forEach { put(it.id, ownSteps(hisDefault(it))) } } }
+        Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().filter(::fromKodi).forEach { put(it.id, ownSteps(hisDefault(it))) } } }
         putAll(ANDROID_ROWS)
         put(TEXT_SIZE.id, TEXT_SIZE)
         put(WordLanguage.ID, LANGUAGE_ROW)

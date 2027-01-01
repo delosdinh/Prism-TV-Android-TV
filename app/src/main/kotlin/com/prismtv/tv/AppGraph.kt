@@ -128,6 +128,12 @@ interface Platform : ControlCentreModel.Asks {
     /** The crash and the trouble got over that were written down last (for the shared log). */
     fun keptNotes(): String = ""
 
+    /**
+     * The box's own file picker for a text file (Accounts › Import keys from a file): [answer] gets its text, or null
+     * when none was chosen or it could not be read. False when the box has no picker (many Android TV boxes don't).
+     */
+    fun pickTextFile(answer: (String?) -> Unit): Boolean = false
+
     /** The version installed (Settings › System › Check for updates shows it). */
     val versionName: String
 
@@ -1366,6 +1372,7 @@ class AppGraph(
         accounts = accountsData,
         worker = worker,
         addonLinks = { addonLinksList() },
+        pickTextFile = { answer -> platform.pickTextFile(answer) },
     )
 
     /** The add-ons asked for streams: typed on the Add-ons card, then Nuvio's and Stremio's. */
