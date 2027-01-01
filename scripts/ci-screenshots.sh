@@ -130,7 +130,9 @@ again --es prism.action settings --es prism.tab Playback --es prism.keys "$(down
 shot "settings-playback-buffer"
 
 # Channels Watched Lately (pick E17; made-up channels with what is on them, no pictures): Watch Now's sixth row
-fresh --es prism.action home --es prism.keys down,down,down,down,down,down,down
+fresh --es prism.action home
+sleep 1.5
+again --es prism.keys down,down,down,down,down,down,down
 sleep 1.5
 shot "home-live-recent"
 
