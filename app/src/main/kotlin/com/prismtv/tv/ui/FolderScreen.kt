@@ -209,7 +209,7 @@ private fun PersonCard(p: Title, focused: Boolean, modifier: Modifier) {
             }
         }
         PText(p.title, 13.5.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.7f), Modifier.padding(top = 11.dp), align = TextAlign.Center, maxLines = 1, shadow = true, raw = true)
-        PText(p.role, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), align = TextAlign.Center, maxLines = 1, shadow = true)
+        PText(p.role, 12.sp, FontWeight.Medium, Color.White.copy(alpha = 0.5f), align = TextAlign.Center, maxLines = 1, shadow = true, raw = !com.prismtv.core.browse.Titles.isJob(p.role))
     }
 }
 

@@ -8,19 +8,31 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** A language Prism TV's own words can be in: its code, its name in itself, and how it writes a day. */
-enum class WordLanguage(val code: String, val own: String, internal val full: String, internal val short: String, internal val named: String) {
-    ENGLISH("en", "English", "d MMM yyyy", "d MMM", "EEE d MMM"),
-    VIETNAMESE("vi", "Tiếng Việt", "d 'thg' M, yyyy", "d 'thg' M", "EEE, d 'thg' M"),
-    GERMAN("de", "Deutsch", "d. MMM yyyy", "d. MMM", "EEE, d. MMM"),
-    SPANISH("es", "Español", "d MMM yyyy", "d MMM", "EEE d MMM"),
-    FRENCH("fr", "Français", "d MMM yyyy", "d MMM", "EEE d MMM"),
-    ITALIAN("it", "Italiano", "d MMM yyyy", "d MMM", "EEE d MMM"),
-    PORTUGUESE("pt", "Português (Brasil)", "d MMM yyyy", "d MMM", "EEE, d MMM"),
-    RUSSIAN("ru", "Русский", "d MMM yyyy", "d MMM", "EEE, d MMM"),
-    CHINESE("zh", "简体中文", "yyyy年M月d日", "M月d日", "M月d日 EEE"),
-    JAPANESE("ja", "日本語", "yyyy年M月d日", "M月d日", "M月d日(EEE)"),
-    KOREAN("ko", "한국어", "yyyy년 M월 d일", "M월 d일", "M월 d일 (EEE)"),
+/**
+ * A language Prism TV's own words can be in: its code, its name in itself, and how it writes a day (the same forms as
+ * the Kodi add-on's dates.py since 0.99.162: "Mi. 25. Nov.", "30 de mai. de 1984").
+ */
+enum class WordLanguage(
+    val code: String,
+    val own: String,
+    internal val full: String,
+    internal val short: String,
+    internal val named: String,
+    // "16 December 2026" and "February 2027" (the Information box's days, Photos' months)
+    internal val long: String,
+    internal val monthYear: String,
+) {
+    ENGLISH("en", "English", "d MMM yyyy", "d MMM", "EEE d MMM", "d MMMM yyyy", "LLLL yyyy"),
+    VIETNAMESE("vi", "Tiếng Việt", "d 'thg' M, yyyy", "d 'thg' M", "EEE, d 'thg' M", "d 'tháng' M, yyyy", "'Tháng' M, yyyy"),
+    GERMAN("de", "Deutsch", "d. MMM yyyy", "d. MMM", "EEE d. MMM", "d. MMMM yyyy", "LLLL yyyy"),
+    SPANISH("es", "Español", "d MMM yyyy", "d MMM", "EEE d MMM", "d 'de' MMMM 'de' yyyy", "LLLL 'de' yyyy"),
+    FRENCH("fr", "Français", "d MMM yyyy", "d MMM", "EEE d MMM", "d MMMM yyyy", "LLLL yyyy"),
+    ITALIAN("it", "Italiano", "d MMM yyyy", "d MMM", "EEE d MMM", "d MMMM yyyy", "LLLL yyyy"),
+    PORTUGUESE("pt", "Português (Brasil)", "d 'de' MMM 'de' yyyy", "d 'de' MMM", "EEE, d 'de' MMM", "d 'de' MMMM 'de' yyyy", "LLLL 'de' yyyy"),
+    RUSSIAN("ru", "Русский", "d MMM yyyy", "d MMM", "EEE, d MMM", "d MMMM yyyy", "LLLL yyyy"),
+    CHINESE("zh", "简体中文", "yyyy年M月d日", "M月d日", "M月d日 EEE", "yyyy年M月d日", "yyyy年M月"),
+    JAPANESE("ja", "日本語", "yyyy年M月d日", "M月d日", "M月d日(EEE)", "yyyy年M月d日", "yyyy年M月"),
+    KOREAN("ko", "한국어", "yyyy년 M월 d일", "M월 d일", "M월 d일 (EEE)", "yyyy년 M월 d일", "yyyy년 M월"),
     ;
 
     val locale: Locale get() = if (this == PORTUGUESE) Locale("pt", "BR") else if (this == CHINESE) Locale.SIMPLIFIED_CHINESE else Locale(code)
@@ -173,6 +185,19 @@ class Words(val language: WordLanguage, table: Map<String, String>, numbers: Set
 
     /** "30 Sep 1984", "30 Sep", "Sat 19 Dec" or "Saturday 19 December" as this language writes it. */
     private fun day(text: String): String? {
+        // "16 December 2026" and "February 2027": the month written out
+        LONG_DATE.matchEntire(text)?.let { m ->
+            val (d, month, year) = m.destructured
+            return runCatching {
+                DateTimeFormatter.ofPattern(language.long, language.locale).format(LocalDate.of(year.toInt(), LONG_MONTHS.indexOf(month) + 1, d.toInt()))
+            }.getOrNull()
+        }
+        MONTH_YEAR.matchEntire(text)?.let { m ->
+            val (month, year) = m.destructured
+            return runCatching {
+                DateTimeFormatter.ofPattern(language.monthYear, language.locale).format(LocalDate.of(year.toInt(), LONG_MONTHS.indexOf(month) + 1, 1))
+            }.getOrNull()
+        }
         val long = LONG_DAY.matchEntire(text)
         val m = long ?: DAY.matchEntire(text) ?: return null
         val (weekday, d, month, year) = m.destructured
@@ -184,7 +209,8 @@ class Words(val language: WordLanguage, table: Map<String, String>, numbers: Set
                 (2020..2048).asSequence().mapNotNull { runCatching { LocalDate.of(it, mon, d.toInt()) }.getOrNull() }
                     .first { it.dayOfWeek.ordinal == WEEK.indexOf(weekday.take(3)) }
             }
-            val form = if (y != null) language.full else if (weekday.isEmpty()) language.short else if (long != null) language.named.replace("EEE", "EEEE").replace("MMM", "MMMM") else language.named
+            // (a whole day's name keeps German's comma: "Dienstag, 5. Januar", the short one has none: "Mi. 25. Nov.")
+            val form = if (y != null) language.full else if (weekday.isEmpty()) language.short else if (long != null) language.named.replace("EEE", "EEEE").replace("MMM", "MMMM").replace("EEEE d.", "EEEE, d.") else language.named
             DateTimeFormatter.ofPattern(form, language.locale).format(date)
         }.getOrNull()
     }
@@ -204,6 +230,13 @@ class Words(val language: WordLanguage, table: Map<String, String>, numbers: Set
         private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
         private val WEEK = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         private val DAY = Regex("""(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun),? )?(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: (\d{4}))?""")
+
+        private val LONG_MONTHS = listOf(
+            "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",
+        )
+        // (May is short and long at once: "30 May 1984" is a short day, as most of the app writes days)
+        private val LONG_DATE = Regex("""(\d{1,2}) (${(LONG_MONTHS - "May").joinToString("|")}) (\d{4})""")
+        private val MONTH_YEAR = Regex("""(${LONG_MONTHS.joinToString("|")}) (\d{4})""")
 
         private val LONG_DAY = Regex(
             "(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) (\\d{1,2}) " +

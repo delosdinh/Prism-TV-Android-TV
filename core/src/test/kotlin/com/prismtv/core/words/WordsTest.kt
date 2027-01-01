@@ -119,4 +119,53 @@ class WordsTest {
         assertEquals("Einstellungen", german.of("Settings", "weather"))
         assertEquals("Clear", Words.NONE.of("Clear", "weather"))
     }
+
+    @Test
+    fun daysAreWrittenAsTheKodiAddOnWritesThem() {
+        // the Kodi add-on's test_words_in_kodis_language (0.99.162): a day with its year, and a named day
+        val want = mapOf(
+            WordLanguage.GERMAN to ("30. Mai 1984" to "Mi. 25. Nov."),
+            WordLanguage.SPANISH to ("30 may 1984" to "mié 25 nov"),
+            WordLanguage.FRENCH to ("30 mai 1984" to "mer. 25 nov."),
+            WordLanguage.ITALIAN to ("30 mag 1984" to "mer 25 nov"),
+            WordLanguage.PORTUGUESE to ("30 de mai. de 1984" to "qua., 25 de nov."),
+            WordLanguage.RUSSIAN to ("30 мая 1984" to "ср, 25 нояб."),
+            WordLanguage.VIETNAMESE to ("30 thg 5, 1984" to "Th 4, 25 thg 11"),
+            WordLanguage.CHINESE to ("1984年5月30日" to "11月25日 周三"),
+            WordLanguage.JAPANESE to ("1984年5月30日" to "11月25日(水)"),
+            WordLanguage.KOREAN to ("1984년 5월 30일" to "11월 25일 (수)"),
+        )
+        for ((language, days) in want) {
+            val w = words(language)
+            assertEquals(language.name, days.first, w.of("30 May 1984"))
+            assertEquals(language.name, days.second, w.of("Wed 25 Nov"))
+        }
+        // the month written out: the Information box's "16 December 2026", Photos' "February 2027"
+        val long = mapOf(
+            WordLanguage.GERMAN to ("16. Dezember 2026" to "Februar 2027"),
+            WordLanguage.SPANISH to ("16 de diciembre de 2026" to "febrero de 2027"),
+            WordLanguage.FRENCH to ("16 décembre 2026" to "février 2027"),
+            WordLanguage.ITALIAN to ("16 dicembre 2026" to "febbraio 2027"),
+            WordLanguage.PORTUGUESE to ("16 de dezembro de 2026" to "fevereiro de 2027"),
+            WordLanguage.RUSSIAN to ("16 декабря 2026" to "февраль 2027"),
+            WordLanguage.VIETNAMESE to ("16 tháng 12, 2026" to "Tháng 2, 2027"),
+            WordLanguage.CHINESE to ("2026年12月16日" to "2027年2月"),
+            WordLanguage.JAPANESE to ("2026年12月16日" to "2027年2月"),
+            WordLanguage.KOREAN to ("2026년 12월 16일" to "2027년 2월"),
+        )
+        for ((language, days) in long) {
+            val w = words(language)
+            assertEquals(language.name, days.first, w.of("16 December 2026"))
+            assertEquals(language.name, days.second, w.of("February 2027"))
+        }
+        assertEquals("15 July 2010", Words.NONE.of("15 July 2010"))
+    }
+
+    @Test
+    fun aStatusIsWordedApartFromTheReleasedLabel() {
+        val french = words(WordLanguage.FRENCH)
+        assertEquals("Sorti", french.of("Released", "status"))
+        assertEquals("Läuft heute", german.of("Airs today"))
+        assertEquals("Miniserie", german.of("Miniseries"))
+    }
 }

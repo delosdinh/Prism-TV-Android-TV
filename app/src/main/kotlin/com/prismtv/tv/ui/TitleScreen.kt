@@ -836,7 +836,7 @@ private fun People(people: List<Credit>, at: Int, first: Int, lit: Boolean) {
                         }
                     }
                     PText(c.name, 12.sp, FontWeight.Medium, Color.White.copy(alpha = if (focused) 1f else 0.85f), Modifier.padding(top = 8.dp), align = TextAlign.Center, shadow = true, raw = true)
-                    PText(c.role, 11.sp, FontWeight.Normal, Color.White.copy(alpha = 0.6f), align = TextAlign.Center, shadow = true)
+                    PText(c.role, 11.sp, FontWeight.Normal, Color.White.copy(alpha = 0.6f), align = TextAlign.Center, shadow = true, raw = !com.prismtv.core.browse.Titles.isJob(c.role))
                 }
             }
         }
@@ -858,7 +858,14 @@ private fun Facts(facts: List<Pair<String, String>>, lit: Boolean) {
         facts.take(8).forEachIndexed { i, (what, value) ->
             Column(Modifier.offset(x = 5.dp + 215.dp * (i % 4), y = 41.dp + 46.dp * (i / 4)).width(200.dp)) {
                 PText(what, 11.sp, FontWeight.SemiBold, Color.White.copy(alpha = 0.6f), maxLines = 1, shadow = true)
-                PText(value, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 1, shadow = true)
+                // a studio's or a network's name is drawn as it is; countries one by one; the status word apart from
+                // the Released label, which a language may word otherwise ("Sortie" / "Sorti": the Kodi add-on's 0.99.162)
+                val shownValue = when (what) {
+                    "Studio", "Network" -> value
+                    "Country" -> value.split(", ").let { parts -> val w = com.prismtv.design.theme.LocalWords.current; parts.joinToString(", ") { w.of(it) } }
+                    else -> ownWords(value, sense = if (what == "Status") "status" else null)
+                }
+                PText(shownValue, 12.5.sp, FontWeight.Medium, Color.White.copy(alpha = 0.9f), maxLines = 1, shadow = true, raw = true)
             }
         }
     }
