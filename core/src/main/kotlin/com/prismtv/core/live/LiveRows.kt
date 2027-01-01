@@ -19,8 +19,9 @@ object LiveRows {
         val parts = ch.group.split(" \u00b7 ")
         val group = if (parts.size > 1) parts.dropLast(1).joinToString(" \u00b7 ") else ch.group
         return Title(
-            // now and next under the card (the add-on's subtitle) and over the rows
-            Kind.FOLDER, title = ch.name, plot = line.ifEmpty { ch.description }, subtitle = line,
+            // now and next under the card (the add-on's subtitle) and under the name over the rows; the channel's own
+            // description as its story (the line again there read twice on Home)
+            Kind.FOLDER, title = ch.name, plot = ch.description, subtitle = line,
             landscape = ch.art, fanart = ch.art, logo = ch.logo, genres = listOfNotNull(group.ifBlank { null }), channel = ch.id,
         )
     }
