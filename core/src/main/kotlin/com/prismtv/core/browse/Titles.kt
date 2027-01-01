@@ -306,6 +306,9 @@ object Titles {
         return out.filter { it.second.isNotEmpty() }
     }
 
+    private fun genreIdsOf(data: JsonObject): List<Int> =
+        data["genres"].objs.mapNotNull { it["id"].int }.ifEmpty { data["genre_ids"].arr.mapNotNull { it.int } }
+
     private fun genresOf(data: JsonObject, genreMap: Map<Int, String>?): List<String> =
         data["genres"].objs.map { it["name"].str }.ifEmpty { data["genre_ids"].arr.mapNotNull { id -> id.int?.let { genreMap?.get(it) } } }
 
@@ -316,8 +319,9 @@ object Titles {
         val credits = data["credits"].obj
         val base = Title(
             kind = Kind.MOVIE, tmdb = data["id"].int ?: 0, title = data["title"].str.ifEmpty { data["name"].str },
+            titleEn = data["title_en"].str.ifEmpty { data["name_en"].str },
             year = year(data["release_date"].str), premiered = data["release_date"].str, plot = data["overview"].str,
-            genres = genresOf(data, genreMap),
+            genres = genresOf(data, genreMap), genreIds = genreIdsOf(data),
             poster = TmdbImages.url(data["poster_path"].str, "w500"),
             fanart = TmdbImages.url(data["backdrop_path"].str, backdrop),
             landscape = TmdbImages.url(data["backdrop_path"].str, "w780"),
@@ -342,8 +346,9 @@ object Titles {
         val ids = data["external_ids"].obj
         val base = Title(
             kind = Kind.TV, tmdb = data["id"].int ?: 0, title = data["name"].str.ifEmpty { data["title"].str },
+            titleEn = data["name_en"].str.ifEmpty { data["title_en"].str },
             year = year(data["first_air_date"].str), premiered = data["first_air_date"].str, plot = data["overview"].str,
-            genres = genresOf(data, genreMap),
+            genres = genresOf(data, genreMap), genreIds = genreIdsOf(data),
             poster = TmdbImages.url(data["poster_path"].str, "w500"),
             fanart = TmdbImages.url(data["backdrop_path"].str, backdrop),
             landscape = TmdbImages.url(data["backdrop_path"].str, "w780"),
@@ -375,11 +380,13 @@ object Titles {
         val still = TmdbImages.url(ep["still_path"].str, "w780")
         return Title(
             kind = Kind.EPISODE, tmdb = show.tmdb, showTitle = show.title, title = ep["name"].str,
+            showTitleEn = show.titleEn, titleEn = ep["name_en"].str,
             season = ep["season_number"].int, episode = ep["episode_number"].int,
             plot = ep["overview"].str.ifEmpty { show.plot }, airDate = ep["air_date"].str, still = still,
             runtime = ep["runtime"].int ?: show.runtime, rating = round1(ep["vote_average"].double ?: 0.0),
             poster = show.poster, fanart = show.fanart, landscape = still.ifEmpty { show.landscape },
-            logo = show.logo, imdb = show.imdb, genres = show.genres, cert = show.cert, year = year(ep["air_date"].str),
+            logo = show.logo, imdb = show.imdb, genres = show.genres, genreIds = show.genreIds, cert = show.cert,
+            year = year(ep["air_date"].str),
         )
     }
 

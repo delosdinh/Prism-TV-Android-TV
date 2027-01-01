@@ -39,11 +39,13 @@ class Omdb(
     /** (the key its answer is kept under, OMDb's question without the key), or null. */
     private fun ident(t: Title): Pair<String, String>? {
         if (t.imdb.isNotEmpty()) return t.imdb to "i=${enc(t.imdb)}"
-        if (t.title.isEmpty() || (t.kind != Kind.MOVIE && t.kind != Kind.TV)) return null
+        // OMDb knows titles by their English name only
+        val name = t.englishTitle
+        if (name.isEmpty() || (t.kind != Kind.MOVIE && t.kind != Kind.TV)) return null
         val type = if (t.kind == Kind.TV) "series" else "movie"
         val year = t.year?.toString().orEmpty()
-        val q = "t=${enc(t.title)}&type=$type" + (if (year.isNotEmpty()) "&y=$year" else "")
-        return "${if (t.kind == Kind.TV) "tv" else "movie"}|${t.title.lowercase()}|$year" to q
+        val q = "t=${enc(name)}&type=$type" + (if (year.isNotEmpty()) "&y=$year" else "")
+        return "${if (t.kind == Kind.TV) "tv" else "movie"}|${name.lowercase()}|$year" to q
     }
 
     /** The Awards line when it is kept ("" for none), null when OMDb hasn't been asked yet. No network. */

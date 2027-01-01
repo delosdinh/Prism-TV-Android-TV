@@ -229,7 +229,8 @@ class SearchModel(
         val got = withContext(Dispatchers.IO) { runCatching { source.search(text) }.getOrNull() } ?: Found.NONE
         if (this.text.trim() != text.trim()) return
         found = got
-        knownWords = WORD.findAll((got.titles.map { it.title } + got.people.map { it.title }).joinToString(" ").lowercase())
+        // both names of a title in another language (TMDb's wording and the English one) are words left alone
+        knownWords = WORD.findAll((got.titles.flatMap { listOf(it.title, it.titleEn) } + got.people.map { it.title }).joinToString(" ").lowercase())
             .map { it.value }.toSet()
         side.knows { it.lowercase() in knownWords }
         // the titles and people found, offered whole in the side keyboard's chips before the words

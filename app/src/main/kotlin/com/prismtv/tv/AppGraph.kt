@@ -456,7 +456,8 @@ class AppGraph(
     private fun feed(): Feed = if (sampleTitles) siftedSample else siftedTmdb ?: siftedSample
 
     /** What Home's titles depend on: when it changes, Home loads them again. */
-    private fun feedStamp(): String = (listOf(AndroidCatalogue.TMDB_KEY, AndroidCatalogue.TMDB_TOKEN) + FEED_SETTINGS).joinToString("|") { store[it] }
+    private fun feedStamp(): String =
+        (listOf(AndroidCatalogue.TMDB_KEY, AndroidCatalogue.TMDB_TOKEN) + FEED_SETTINGS).joinToString("|") { store[it] } + "|" + tmdb?.show.orEmpty()
     private var lastFeedStamp = ""
 
     val home = HomeModel(
@@ -1092,7 +1093,7 @@ class AppGraph(
         if (t.imdb.isEmpty() || t.kind !in setOf(Kind.MOVIE, Kind.EPISODE)) return false
         val item = if (t.kind == Kind.EPISODE) {
             PlayItem(
-                t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = ""),
+                t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, titleEn = t.showTitleEn, season = null, episode = null, progress = 0, subtitle = ""),
                 season = t.season, episode = t.episode, episodeName = t.title, still = t.still, resumePercent = t.progress.toDouble(),
                 episodePlot = t.plot,
             )
@@ -1198,7 +1199,7 @@ class AppGraph(
     private fun pageOf(t: Title): Title? = when {
         t.server != null -> null
         t.kind == Kind.MOVIE || t.kind == Kind.TV -> t
-        t.kind == Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null)
+        t.kind == Kind.EPISODE -> t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, titleEn = t.showTitleEn, season = null, episode = null)
         else -> null
     }
 
@@ -1872,7 +1873,23 @@ class AppGraph(
         }
     }
 
-    private fun writeRef(t: Title) = WriteRef(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb, t.imdb, title = t.title)
+    // the English title, whatever the menus' language: what accounts keep is read on other devices too
+    private fun writeRef(t: Title) = WriteRef(if (t.kind == Kind.MOVIE) "movie" else "tv", t.tmdb, t.imdb, title = t.englishTitle)
+
+    /**
+     * The card written to Nuvio or Stremio's library: in English, as the Kodi add-on writes it (TMDb asked without the
+     * menus' wording; its English answer is kept already), else what the page has.
+     */
+    private fun libraryCard(t: Title): LibraryCard {
+        val en = if (tmdb?.show.isNullOrEmpty()) null else runCatching {
+            when (t.kind) {
+                Kind.MOVIE -> tmdb?.movie(t.tmdb, words = false)?.let { com.prismtv.core.browse.Titles.movie(it) }
+                Kind.TV -> tmdb?.tv(t.tmdb, words = false)?.let { com.prismtv.core.browse.Titles.show(it) }
+                else -> null
+            }
+        }.getOrNull()
+        return LibraryCard(en?.title ?: t.englishTitle, t.poster, t.fanart, en?.plot ?: t.plot, t.year, en?.genres ?: t.genres)
+    }
 
     private fun names(ids: List<String>) = ids.sorted().joinToString(", ") { SyncWrites.NAMES[it] ?: it }
 
@@ -1891,7 +1908,7 @@ class AppGraph(
             watchlistKeys = if (on) before + key else before - key
             background {
                 val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    writes.watchlist(writeRef(t), on, LibraryCard(t.title, t.poster, t.fanart, t.plot, t.year, t.genres))
+                    writes.watchlist(writeRef(t), on, libraryCard(t))
                 }
                 if (failed.size == targets.size) {
                     watchlistKeys = before
@@ -2280,7 +2297,7 @@ class AppGraph(
 
     /** The show an episode belongs to, as a title's page and the writes take it. */
     private fun showOf(t: Title): Title =
-        if (t.kind != Kind.EPISODE) t else t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, season = null, episode = null, progress = 0, subtitle = "", hide = null)
+        if (t.kind != Kind.EPISODE) t else t.copy(kind = Kind.TV, title = t.showTitle.ifEmpty { t.title }, titleEn = t.showTitleEn, season = null, episode = null, progress = 0, subtitle = "", hide = null)
 
     private fun runCardRow(t: Title, r: MenuRow, page: Boolean) {
         when (r.does) {
@@ -2411,8 +2428,8 @@ class AppGraph(
     private suspend fun extrasOf(t: Title): List<com.prismtv.core.play.Extra> {
         if (sampleTitles) return SampleFeed.extras(t)
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (com.prismtv.core.play.Trailers.fromYoutube(store["trailer_from"])) com.prismtv.core.play.Extras.fromTmdb(tmdb?.videos(t.kind, t.tmdb), t.title)
-            else trailers.extras(t.imdb, t.title)
+            if (com.prismtv.core.play.Trailers.fromYoutube(store["trailer_from"])) com.prismtv.core.play.Extras.fromTmdb(tmdb?.videos(t.kind, t.tmdb), t.englishTitle)
+            else trailers.extras(t.imdb, t.englishTitle)
         }
     }
 
@@ -2626,7 +2643,7 @@ class AppGraph(
             return
         }
         val refs = titles.map { t ->
-            if (t.kind == Kind.EPISODE) WriteRef("episode", t.tmdb, t.imdb, t.season, t.episode, t.showTitle.ifEmpty { t.title }) else writeRef(t)
+            if (t.kind == Kind.EPISODE) WriteRef("episode", t.tmdb, t.imdb, t.season, t.episode, t.showTitleEn.ifEmpty { t.showTitle.ifEmpty { t.title } }) else writeRef(t)
         }
         background {
             val failed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { writes.watched(refs, on) }
@@ -4089,6 +4106,13 @@ class AppGraph(
         val want = com.prismtv.core.words.WordLanguage.of(store[com.prismtv.core.words.WordLanguage.ID], platform.deviceLanguage)
         if (want == wordsIn) return
         wordsIn = want
+        // TMDb's titles and synopses in the same language (Trung's pick D2; the Kodi add-on's 0.99.161): what holds
+        // them is made again; Home's rows load again with it ([feedStamp])
+        val wording = com.prismtv.core.browse.TmdbWording.codeFor(want)
+        if (tmdb != null && tmdb.show != wording) {
+            tmdb.show = wording
+            stats.forget()
+        }
         background {
             val read = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.prismtv.core.words.Words.load(want) }
             if (wordsIn == want) words = read

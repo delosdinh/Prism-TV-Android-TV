@@ -70,19 +70,43 @@ class Tmdb(
 
     val ready: Boolean get() = key().normal().ready
 
-    fun get(path: String, params: Map<String, Any?> = emptyMap(), ttlMs: Long = DAY): JsonObject? {
+    /**
+     * TMDb's code for the language its wording is laid over the English answers in ([TmdbWording]; the menus'
+     * language, Trung's pick D2); "" for English: one request, as before.
+     */
+    @Volatile var show: String = ""
+        set(value) {
+            field = if (value == language) "" else value
+        }
+
+    /**
+     * TMDb's answer to [path], asked in English; with [words] and a [show] language, with that language's wording laid
+     * over it where the answer holds wording. When the second request fails the English answer stands.
+     */
+    fun get(path: String, params: Map<String, Any?> = emptyMap(), ttlMs: Long = DAY, words: Boolean = true): JsonObject? {
         val k = key().normal()
         if (!k.ready) {
             trouble = TmdbTrouble.NO_KEY
             return null
         }
-        val q = linkedMapOf<String, Any?>("language" to language)
+        val data = fetch(k, path, params, ttlMs, language, true) ?: return null
+        val lang = show
+        if (!words || lang.isEmpty() || !TmdbWording.worded(path)) return data
+        // the English answer is an answer; the words come the next time
+        val local = runCatching { fetch(k, path, TmdbWording.light(params), ttlMs, lang, false) }.getOrNull() ?: return data
+        return if (path.startsWith("/search/")) TmdbWording.found(data, local, lang) else TmdbWording.overlay(data, local, lang)
+    }
+
+    /** One answer in [lang], kept under a name that holds the language (so each language has its own copies). */
+    private fun fetch(k: TmdbKey, path: String, params: Map<String, Any?>, ttlMs: Long, lang: String, first: Boolean): JsonObject? {
+        val q = linkedMapOf<String, Any?>("language" to lang)
         q.putAll(params)
         // the key is never part of what is kept, nor of its name
         val name = "tmdb:$path?" + q.entries.sortedBy { it.key }.joinToString("&") { "${it.key}=${it.value}" }
         val body = cache.fetch(name, ttlMs, now()) {
             val answer = ask(k, path, q)
-            trouble = troubleOf(answer.status)
+            // only the English request says whether TMDb can be reached (the second one's failure changes nothing)
+            if (first) trouble = troubleOf(answer.status)
             if (answer.ok) answer.body else null
         }
         return parseJson(body).obj
@@ -110,9 +134,12 @@ class Tmdb(
 
     // ------------------------------------------------------------------------------------------- details
 
-    fun movie(id: Int): JsonObject? = get("/movie/$id", mapOf("append_to_response" to MOVIE_APPEND, "include_image_language" to "en,null"), 3 * DAY)
+    /** A film's details; [words] false: in English whatever the menus' language (what is written where others read it). */
+    fun movie(id: Int, words: Boolean = true): JsonObject? =
+        get("/movie/$id", mapOf("append_to_response" to MOVIE_APPEND, "include_image_language" to "en,null"), 3 * DAY, words)
 
-    fun tv(id: Int): JsonObject? = get("/tv/$id", mapOf("append_to_response" to TV_APPEND, "include_image_language" to "en,null"), DAY)
+    fun tv(id: Int, words: Boolean = true): JsonObject? =
+        get("/tv/$id", mapOf("append_to_response" to TV_APPEND, "include_image_language" to "en,null"), DAY, words)
 
     fun collection(id: Int): JsonObject? = get("/collection/$id", ttlMs = 7 * DAY)
 

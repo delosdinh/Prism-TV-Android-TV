@@ -94,6 +94,14 @@ data class Title(
     val progress: Int = 0,
     /** The language it was made in (TMDb's original_language, ISO 639-1: "en", "ko"); "" when not known. */
     val language: String = "",
+    /**
+     * The English title when [title] is TMDb's wording in the menus' language ([TmdbWording]); "" when it is English
+     * already. [showTitleEn] the same for an episode's show. Use [englishTitle] for what is looked up or sent out.
+     */
+    val titleEn: String = "",
+    val showTitleEn: String = "",
+    /** TMDb's genre ids (the names in [genres] follow the menus' language; the ids don't). */
+    val genreIds: List<Int> = emptyList(),
     // the page's extras
     val tagline: String = "",
     val cast: List<Credit> = emptyList(),
@@ -109,6 +117,12 @@ data class Title(
     /** A film watched already, on Home with Watched movies set to Faded: the card is dimmed and ticked. */
     val seen: Boolean = false,
 ) {
+    /**
+     * The title awards, clips and accounts are looked up by and what is written where other devices read it: English,
+     * whatever the menus' language (an episode's is its show's).
+     */
+    val englishTitle: String get() = if (kind == Kind.EPISODE) showTitleEn.ifEmpty { showTitle } else titleEn.ifEmpty { title }
+
     /** The line under a title: year, two genres, run time, age rating, rating, a show's seasons. */
     val meta: String get() = Titles.metaLine(this)
 

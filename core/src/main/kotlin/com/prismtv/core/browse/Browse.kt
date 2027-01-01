@@ -38,12 +38,13 @@ data class Collection(val id: String, val name: String, val kind: Kind, val para
  * Home's wide cards and the Spotlight; a grid of posters leaves it out.
  */
 class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now) {
-    private val maps = ConcurrentHashMap<Kind, Map<Int, String>>()
+    /** Genre names by id, per kind and per language of TMDb's wording ([Tmdb.show]: they follow the menus). */
+    private val maps = ConcurrentHashMap<Pair<Kind, String>, Map<Int, String>>()
 
     /** Awards as card tags (Settings › Accounts › OMDb API key), added with the logos; null: none. */
     var omdb: Omdb? = null
 
-    fun genreMap(kind: Kind): Map<Int, String> = maps.getOrPut(kind) {
+    fun genreMap(kind: Kind): Map<Int, String> = maps.getOrPut(kind to tmdb.show) {
         tmdb.genres(kind).mapNotNull { g -> g["id"].int?.let { it to g["name"].str } }.toMap()
     }
 
