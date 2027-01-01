@@ -211,6 +211,17 @@ object Titles {
     private val CREW_JOBS = listOf("Director", "Creator", "Showrunner", "Screenplay", "Writer", "Novel", "Story", "Producer",
         "Executive Producer", "Original Music Composer", "Director of Photography")
 
+    /**
+     * A person's second line is the part they play (a name: drawn as it is) or their job or field: only these go into
+     * the menus' language (the Kodi add-on's ROLE_WORDS, 0.99.162). A part called "Light" or "Music" must not come out
+     * as the table's word for it.
+     */
+    private val ROLE_WORDS = (CREW_JOBS + listOf("Acting", "Directing", "Writing", "Production", "Sound", "Camera", "Editing",
+        "Art", "Crew", "Visual Effects", "Costume & Make-Up", "Lighting")).toSet()
+
+    /** [role] is a job or a field (worded), not the name of a part someone plays (drawn as it is). */
+    fun isJob(role: String): Boolean = role in ROLE_WORDS
+
     /** Key crew for the Cast & Crew row: creators and directors, writers, producers, composer, cinematographer. */
     fun crewPeople(credits: JsonObject?, createdBy: List<JsonObject> = emptyList(), limit: Int = 8): List<Credit> {
         val out = mutableListOf<Credit>()

@@ -4,6 +4,7 @@ import com.prismtv.core.net.obj
 import com.prismtv.core.net.parseJson
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -128,5 +129,12 @@ class TitlesTest {
         assertEquals(2022, t.year)
         assertEquals("tv:5", t.key)
         assertTrue(Titles.pictured(t))
+    }
+
+    @Test
+    fun onlyAJobIsWordedNeverAPartSomeonePlays() {
+        // the Kodi add-on's said_role (0.99.162): a part called Light or Music stays as it is
+        assertTrue(Titles.isJob("Director") && Titles.isJob("Executive Producer") && Titles.isJob("Acting"))
+        assertFalse(Titles.isJob("Light") || Titles.isJob("Music") || Titles.isJob("Cobb") || Titles.isJob(""))
     }
 }
