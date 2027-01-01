@@ -255,10 +255,13 @@ class WeatherSource(private val http: Http, private val cache: Cache, private va
         return WeatherWords.parse(body, place.name)?.copy(at = at, country = place.country)
     }
 
-    /** Places called [name] (Open-Meteo's geocoding), the likeliest first. */
-    fun search(name: String): List<WeatherPlace> {
+    /**
+     * Places called [name] (Open-Meteo's geocoding), the likeliest first, named in [language] (the menus' language, as
+     * the Kodi add-on's 0.99.163 asks; Open-Meteo falls back to English or the place's own name where it has none).
+     */
+    fun search(name: String, language: String = "en"): List<WeatherPlace> {
         if (name.isBlank()) return emptyList()
-        val url = withQuery(GEOCODE, mapOf("name" to name.trim(), "count" to 8, "language" to "en", "format" to "json"))
+        val url = withQuery(GEOCODE, mapOf("name" to name.trim(), "count" to 8, "language" to language.lowercase(Locale.ROOT), "format" to "json"))
         return WeatherWords.places(http.get(url).takeIf { it.ok }?.body)
     }
 

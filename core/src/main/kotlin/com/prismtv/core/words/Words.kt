@@ -21,18 +21,20 @@ enum class WordLanguage(
     // "16 December 2026" and "February 2027" (the Information box's days, Photos' months)
     internal val long: String,
     internal val monthYear: String,
+    // "Jan" standing alone (the viewing stats' months; the add-on's month_short since 0.99.163)
+    internal val monthShort: String = "MMM",
 ) {
     ENGLISH("en", "English", "d MMM yyyy", "d MMM", "EEE d MMM", "d MMMM yyyy", "LLLL yyyy"),
-    VIETNAMESE("vi", "Tiếng Việt", "d 'thg' M, yyyy", "d 'thg' M", "EEE, d 'thg' M", "d 'tháng' M, yyyy", "'Tháng' M, yyyy"),
+    VIETNAMESE("vi", "Tiếng Việt", "d 'thg' M, yyyy", "d 'thg' M", "EEE, d 'thg' M", "d 'tháng' M, yyyy", "'Tháng' M, yyyy", "'Thg' M"),
     GERMAN("de", "Deutsch", "d. MMM yyyy", "d. MMM", "EEE d. MMM", "d. MMMM yyyy", "LLLL yyyy"),
     SPANISH("es", "Español", "d MMM yyyy", "d MMM", "EEE d MMM", "d 'de' MMMM 'de' yyyy", "LLLL 'de' yyyy"),
     FRENCH("fr", "Français", "d MMM yyyy", "d MMM", "EEE d MMM", "d MMMM yyyy", "LLLL yyyy"),
     ITALIAN("it", "Italiano", "d MMM yyyy", "d MMM", "EEE d MMM", "d MMMM yyyy", "LLLL yyyy"),
     PORTUGUESE("pt", "Português (Brasil)", "d 'de' MMM 'de' yyyy", "d 'de' MMM", "EEE, d 'de' MMM", "d 'de' MMMM 'de' yyyy", "LLLL 'de' yyyy"),
     RUSSIAN("ru", "Русский", "d MMM yyyy", "d MMM", "EEE, d MMM", "d MMMM yyyy", "LLLL yyyy"),
-    CHINESE("zh", "简体中文", "yyyy年M月d日", "M月d日", "M月d日 EEE", "yyyy年M月d日", "yyyy年M月"),
-    JAPANESE("ja", "日本語", "yyyy年M月d日", "M月d日", "M月d日(EEE)", "yyyy年M月d日", "yyyy年M月"),
-    KOREAN("ko", "한국어", "yyyy년 M월 d일", "M월 d일", "M월 d일 (EEE)", "yyyy년 M월 d일", "yyyy년 M월"),
+    CHINESE("zh", "简体中文", "yyyy年M月d日", "M月d日", "M月d日 EEE", "yyyy年M月d日", "yyyy年M月", "M月"),
+    JAPANESE("ja", "日本語", "yyyy年M月d日", "M月d日", "M月d日(EEE)", "yyyy年M月d日", "yyyy年M月", "M月"),
+    KOREAN("ko", "한국어", "yyyy년 M월 d일", "M월 d일", "M월 d일 (EEE)", "yyyy년 M월 d일", "yyyy년 M월", "M월"),
     ;
 
     val locale: Locale get() = if (this == PORTUGUESE) Locale("pt", "BR") else if (this == CHINESE) Locale.SIMPLIFIED_CHINESE else Locale(code)
@@ -103,6 +105,8 @@ class Words(val language: WordLanguage, table: Map<String, String>, numbers: Set
      */
     fun of(text: String, sense: String? = null): String {
         if (exact.isEmpty() || text.length > LONGEST || text.none { it.isLetter() }) return text
+        // "May" is a whole month's name too (Upcoming's headings): the viewing stats' months say which they mean
+        if (sense == "month") MONTH_ALONE.matchEntire(text)?.let { m -> return shortMonth(m.value) ?: text }
         if (sense != null) exact[plain("$text ($sense)")]?.let { return it }
         synchronized(seen) { seen[text] }?.let { return it }
         val out = look(text, 0) ?: text
@@ -183,8 +187,25 @@ class Words(val language: WordLanguage, table: Map<String, String>, numbers: Set
         return PLACE.replace(to) { m -> shown[m.groupValues[1].toInt()].orEmpty() }
     }
 
-    /** "30 Sep 1984", "30 Sep", "Sat 19 Dec" or "Saturday 19 December" as this language writes it. */
+    /** "Jan" as this language shortens a month standing alone. */
+    private fun shortMonth(name: String): String? = runCatching {
+        DateTimeFormatter.ofPattern(language.monthShort, language.locale).format(LocalDate.of(2024, MONTHS.indexOf(name) + 1, 1))
+    }.getOrNull()
+
+    /**
+     * "30 Sep 1984", "30 Sep", "Sat 19 Dec" or "Saturday 19 December" as this language writes it; also a month's
+     * short name alone ("Jan") and a weekday with its day of the month ("Thu 1", "Today 1": Sport's days).
+     */
     private fun day(text: String): String? {
+        MONTH_ALONE.matchEntire(text)?.let { m -> return shortMonth(m.value) }
+        WEEKDAY_NUMBER.matchEntire(text)?.let { m ->
+            val (weekday, d) = m.destructured
+            val name = if (weekday == "Today") exact["Today"] ?: return null else runCatching {
+                // a week in which the 1st is a Monday: the weekday's name as this language shortens it
+                DateTimeFormatter.ofPattern("EEE", language.locale).format(LocalDate.of(2024, 1, 1 + WEEK.indexOf(weekday)))
+            }.getOrNull() ?: return null
+            return "$name $d"
+        }
         // "16 December 2026" and "February 2027": the month written out
         LONG_DATE.matchEntire(text)?.let { m ->
             val (d, month, year) = m.destructured
@@ -230,6 +251,8 @@ class Words(val language: WordLanguage, table: Map<String, String>, numbers: Set
         private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
         private val WEEK = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         private val DAY = Regex("""(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun),? )?(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)(?: (\d{4}))?""")
+        private val MONTH_ALONE = Regex("Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec")
+        private val WEEKDAY_NUMBER = Regex("""(Today|Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{1,2})""")
 
         private val LONG_MONTHS = listOf(
             "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December",

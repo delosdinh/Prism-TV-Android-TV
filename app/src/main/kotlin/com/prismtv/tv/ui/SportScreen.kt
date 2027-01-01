@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,6 +34,7 @@ import com.prismtv.core.live.GuideRow
 import com.prismtv.core.live.Side
 import com.prismtv.core.live.Sport
 import com.prismtv.design.components.PText
+import com.prismtv.design.components.ownWords
 import com.prismtv.design.components.SettingsBackdrop
 import com.prismtv.design.glass.Backdrop
 import com.prismtv.design.glass.glass
@@ -161,7 +163,18 @@ private fun Segment(words: String, size: TextUnit, width: Dp, chosen: Boolean, f
             chosen -> p.text
             else -> p.text.copy(alpha = 0.8f)
         }
-        PText(words, size, FontWeight.Medium, ink, Modifier.width(width), align = TextAlign.Center)
+        // in the menus' language a day can be longer than the pill ("Aujourd’hui 1"): it is made smaller to fit
+        val shown = ownWords(words)
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val k = LocalLook.current.textSize.scale
+        val fit = remember(shown, size, k, width, density) {
+            val style = androidx.compose.ui.text.TextStyle(fontFamily = com.prismtv.design.theme.Inter, fontSize = size * k, fontWeight = FontWeight.Medium)
+            val wide = measurer.measure(shown, style, softWrap = false, maxLines = 1).size.width
+            val room = with(density) { (width - 8.dp).toPx() }
+            if (wide > room && wide > 0) size * (room / wide) else size
+        }
+        PText(shown, fit, FontWeight.Medium, ink, Modifier.width(width), align = TextAlign.Center, raw = true)
     }
 }
 

@@ -106,4 +106,14 @@ class WeatherTest {
         assertNull(source.forChoice(WeatherWords.OFF))
         assertEquals(before, http.urls.size)
     }
+
+    @Test
+    fun aPlaceIsLookedForInTheMenusLanguage() {
+        val http = Asked { HttpAnswer(200, """{"results":[{"name":"München","latitude":48.14,"longitude":11.58,"country_code":"DE","admin1":"Bayern"}]}""") }
+        val source = WeatherSource(http, MemoryCache())
+        assertEquals("München", source.search("Munich", "de").single().name)
+        assertTrue(http.urls.last().contains("language=de"))
+        source.search("Munich")
+        assertTrue(http.urls.last().contains("language=en"))
+    }
 }

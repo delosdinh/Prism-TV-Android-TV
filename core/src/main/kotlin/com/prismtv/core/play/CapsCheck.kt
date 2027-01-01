@@ -2,8 +2,6 @@ package com.prismtv.core.play
 
 import com.prismtv.core.sources.SourceFilters
 import com.prismtv.core.sources.SourceFit
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -388,65 +386,17 @@ object CapsCheck {
 
     private fun gb(mb: Long): String = if (mb >= 1024) String.format(Locale.ROOT, "%.0f GB", mb / 1024.0) else "$mb MB"
 
-    /** The speed test's address: Cloudflare's public one (nothing of the box or its owner is sent). */
-    private const val SPEED = "https://speed.cloudflare.com/__down?bytes="
-
     /**
-     * Measures the network: the ping (the best of three), then how fast downloads come in over [streams]
-     * connections at once for [maxMs], counted from each one's first byte (a single download, timed from before its
-     * connection, read 10 Mbit/s on his SHIELD where 270 was right, 23 Dec 2026). Null fields where nothing answered.
-     * Blocking.
+     * Measures the network as the Control Centre's network panel does (the Kodi add-on's 0.99.163 made its box check
+     * the panel's measure too): the time a connection to Cloudflare's test server takes to open, then downloads over
+     * four connections, at most 100 MB or seven seconds, the speed their best second. Until 1 Jan 2027 this counted
+     * everything over six seconds with no limit (hundreds of MB on a fast line), so it and the panel could read
+     * the same network two ways. The test name has two addresses whose pings differ a little, so two readings can
+     * both be right. Null fields where nothing answered. Blocking.
      */
-    fun measure(streams: Int = 4, maxMs: Long = 6_000L): Net {
-        fun open(n: Long): HttpURLConnection = (URL(SPEED + n).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8_000
-            readTimeout = 8_000
-            setRequestProperty("User-Agent", "PrismTV")
-        }
-        // the time a connection to the test server takes to open (the network panel's ping): a small answer's time,
-        // as it was until 1 Jan 2027, holds the server's own time too (0.4 to 4 s of it on his box, Kodi measured)
-        val ping = runCatching { com.prismtv.core.net.SpeedTest.ping(null, count = 3).first.toLong() }.getOrNull()
-        val got = java.util.concurrent.atomic.AtomicLong()
-        val firstByte = java.util.concurrent.atomic.AtomicLong(Long.MAX_VALUE)
-        val stop = System.nanoTime() + (maxMs + 4_000) * 1_000_000
-        val workers = (1..streams).map {
-            Thread {
-                val buf = ByteArray(64 * 1024)
-                while (System.nanoTime() < stop) {
-                    val ok = runCatching {
-                        val c = open(CHUNK)
-                        try {
-                            c.inputStream.use { input ->
-                                while (System.nanoTime() < stop) {
-                                    val n = input.read(buf)
-                                    if (n < 0) break
-                                    firstByte.accumulateAndGet(System.nanoTime()) { a, b -> minOf(a, b) }
-                                    got.addAndGet(n.toLong())
-                                }
-                            }
-                        } finally {
-                            c.disconnect()
-                        }
-                    }.isSuccess
-                    if (!ok) break
-                }
-            }.apply { isDaemon = true; start() }
-        }
-        // counted for maxMs from the first byte (connections take their time to open first)
-        while (System.nanoTime() < stop) {
-            val first = firstByte.get()
-            if (first != Long.MAX_VALUE && System.nanoTime() - first >= maxMs * 1_000_000) break
-            if (workers.none { it.isAlive }) break
-            Thread.sleep(50)
-        }
-        val bytes = got.get()
-        val first = firstByte.get()
-        val secs = if (first == Long.MAX_VALUE) 0.0 else (System.nanoTime() - first) / 1e9
-        val mbps = if (bytes < MIN_BYTES || secs <= 0.5) null else bytes * 8 / secs / 1e6
-        return Net(mbps, ping)
+    fun measure(): Net {
+        val done = runCatching { com.prismtv.core.net.SpeedTest.run(com.prismtv.core.net.SpeedTest.Run()) { _, _, _, _ -> } }.getOrNull()
+        if (done != null) return Net(done.mbps, done.pingMs?.toLong())
+        return Net(null, runCatching { com.prismtv.core.net.SpeedTest.ping(null, count = 3).first.toLong() }.getOrNull())
     }
-
-    /** One download's size (the test asks again while there's time) and the least that counts as a measure. */
-    private const val CHUNK = 25_000_000L
-    private const val MIN_BYTES = 2_000_000L
 }

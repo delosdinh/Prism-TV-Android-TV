@@ -231,7 +231,9 @@ private fun Banner(model: ControlCentreModel, clock: () -> String, dim: Color) {
             delay(5_000)
         }
     }
-    val date = remember(time) { SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date()) }
+    // in English, which the words tables put in the menus' language ("Do. 1. Jan."); the box's own language could
+    // differ from the menus'
+    val date = remember(time) { SimpleDateFormat("EEE d MMM", Locale.ENGLISH).format(Date()) }
     val faceX = CC_X + CC_W - FACE
     val setX = faceX - 6.dp - 24.dp
     // the words end beside the button; a long date grows to the left
