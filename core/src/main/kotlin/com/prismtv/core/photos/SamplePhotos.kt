@@ -17,7 +17,12 @@ object SamplePhotos {
         )
     }
 
-    fun albums(): List<Photo> = ALBUMS.mapIndexed { i, name -> Photo("sample", true, "a$i", "sample:${(i * 61 + 20) % 360}", "", "", name) }
+    /** The made-up albums, then the made-up folders of the box's own files ([com.prismtv.core.files.SampleBoxFiles]). */
+    fun albums(): List<Photo> =
+        ALBUMS.mapIndexed { i, name -> Photo("sample", true, "a$i", "sample:${(i * 61 + 20) % 360}", "", "", name) } +
+            Photos.folders(com.prismtv.core.files.SampleBoxFiles.pictures())
 
-    fun album(a: Photo): List<Photo> = library().filterIndexed { i, _ -> i % ALBUMS.size == a.id.removePrefix("a").toIntOrNull() }
+    fun album(a: Photo): List<Photo> =
+        if (a.folder) Photos.inFolder(com.prismtv.core.files.SampleBoxFiles.pictures(), a)
+        else library().filterIndexed { i, _ -> i % ALBUMS.size == a.id.removePrefix("a").toIntOrNull() }
 }

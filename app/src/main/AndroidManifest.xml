@@ -18,6 +18,11 @@
          for at its first press. A box with no microphone still installs Prism TV. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Music and Photos from the box and its USB drives (Android's own list of them, read only); asked for the first
+         time the Music or Photos page opens with them ticked. Android 13 and later ask for music and photos apart. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
     <!-- What only Prism TV Launcher can do (its power menu, the TV to sleep), asked by broadcast: the receiver is
          open only to apps signed with Prism TV's key. Both apps declare the permission, so the order they are

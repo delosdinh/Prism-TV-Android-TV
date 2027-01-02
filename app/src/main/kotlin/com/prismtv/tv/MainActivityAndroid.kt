@@ -116,6 +116,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Who waits for Android's answer about reading the box's music or photos (pick E4). */
+    private var filesAnswer: ((Boolean) -> Unit)? = null
+
+    /** Android's own question for leave to read the box's music or photos (made with the activity, as Android asks). */
+    private val askMedia = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { given ->
+        val answer = filesAnswer ?: return@registerForActivityResult
+        filesAnswer = null
+        answer(given)
+    }
+
     private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream()
         val buffer = ByteArray(8192)
@@ -889,6 +899,20 @@ class MainActivity : ComponentActivity() {
             } catch (e: ActivityNotFoundException) {
                 textFileAnswer = null
                 false
+            }
+        }
+
+        /** The music and photos on the box and its USB drives, as Android lists them (pick E4). */
+        override val boxFiles: com.prismtv.core.files.BoxFiles by lazy { com.prismtv.tv.files.BoxFilesAndroid(applicationContext) }
+
+        override fun askFiles(music: Boolean, done: (Boolean) -> Unit) {
+            val permission = com.prismtv.tv.files.BoxFilesAndroid.permission(music)
+            filesAnswer = done
+            try {
+                askMedia.launch(permission)
+            } catch (e: ActivityNotFoundException) {
+                filesAnswer = null
+                done(false)
             }
         }
 

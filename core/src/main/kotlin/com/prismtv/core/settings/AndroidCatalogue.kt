@@ -847,7 +847,7 @@ object AndroidCatalogue {
     /** The language of the app's own words (his ask of 29 Dec 2026), before Text size. */
     val LANGUAGE_ROW = Row.Pick(
         WordLanguage.ID, "Language",
-        "The language of Prism TV’s own words: menus, buttons, settings and messages. Automatic: this box’s language when Prism TV has it, else English. Titles and descriptions of films and shows come from TMDb in English.",
+        "The language of Prism TV’s own words: menus, buttons, settings and messages. Automatic: this box’s language when Prism TV has it, else English. Titles and descriptions of films and shows come from TMDb in the same language where TMDb has them, else in English.",
         WordLanguage.AUTO, listOf(Choice(WordLanguage.AUTO, "Automatic")) + WordLanguage.entries.map { Choice(it.code, it.own) }, null, true,
     )
 
@@ -896,9 +896,27 @@ object AndroidCatalogue {
         tab.copy(groups = placed)
     }
 
+    /**
+     * The box's own files and its USB drives as a music and a photo source (pick E4, 2 Jan 2027; network shares come
+     * later), in the place of Kodi's own library and picture folders.
+     */
+    const val FILES_MUSIC = "music_files"
+    const val FILES_PHOTOS = "photos_files"
+    private val FILES_SWITCHES = mapOf(
+        "music_sources" to ("music_catalog" to MenuSwitch(FILES_MUSIC, "Music on this box and USB drives", true, null)),
+        "photo_sources" to (null to MenuSwitch(FILES_PHOTOS, "Photos on this box and USB drives", true, null)),
+    )
+
+    /** [switches] with the box's files switch of [menu] after the one it follows (null: first). */
+    private fun withFiles(menu: String, switches: List<MenuSwitch>): List<MenuSwitch> {
+        val (after, sw) = FILES_SWITCHES[menu] ?: return switches
+        val at = if (after == null) 0 else switches.indexOfFirst { it.id == after } + 1
+        return switches.take(at) + sw + switches.drop(at)
+    }
+
     /** The menus of switches (the hubs' menu without the hubs left out). */
-    val switchMenus: Map<String, SwitchMenu> = Catalogue.switchMenus.mapValues { (_, m) ->
-        m.copy(switches = m.switches.filter { it.id !in LEFT_OUT_SWITCHES }.map { sw -> HIS_DEFAULTS[sw.id]?.let { sw.copy(default = it == "true") } ?: sw })
+    val switchMenus: Map<String, SwitchMenu> = Catalogue.switchMenus.mapValues { (id, m) ->
+        m.copy(switches = withFiles(id, m.switches.filter { it.id !in LEFT_OUT_SWITCHES }.map { sw -> HIS_DEFAULTS[sw.id]?.let { sw.copy(default = it == "true") } ?: sw }))
     } + (Surround.MENU to SURROUND_MENU)
 
     /** The menus of rows. */
@@ -908,6 +926,7 @@ object AndroidCatalogue {
     val defaults: Map<String, String> = buildMap {
         Catalogue.tabs.forEach { t -> t.groups.forEach { g -> g.rows.filterIsInstance<Row.Stored>().filter(::fromKodi).forEach { put(it.id, it.defaultText) } } }
         Catalogue.switchMenus.values.forEach { m -> m.switches.forEach { put(it.id, it.default.toString()) } }
+        FILES_SWITCHES.values.forEach { (_, sw) -> put(sw.id, sw.default.toString()) }
         Catalogue.subMenus.values.forEach { m ->
             m.items.forEach {
                 when (it) {

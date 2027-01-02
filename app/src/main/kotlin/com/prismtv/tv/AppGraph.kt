@@ -110,6 +110,15 @@ interface Platform : ControlCentreModel.Asks {
     /** The box shows the time in 24 hours (its own setting). */
     val h24: Boolean get() = false
 
+    /** Android's list of the music and photos on the box and its USB drives (pick E4); null where there is none. */
+    val boxFiles: com.prismtv.core.files.BoxFiles? get() = null
+
+    /**
+     * Asks Android for leave to read the box's music ([music]) or its photos (its own question on the screen, once);
+     * [done] hears, on the main thread, whether it was given.
+     */
+    fun askFiles(music: Boolean, done: (Boolean) -> Unit) = done(false)
+
     /** Something Prism TV got over, written down for Settings › Help › Share the log (the last one kept). */
     fun noteTrouble(e: Throwable) = Unit
 
@@ -549,6 +558,7 @@ class AppGraph(
         }
         "music" -> {
             music.open()
+            if (!sampleMusic) askFilesOnce(music = true) { if (screen == Screen.MUSIC) music.page.reload() }
             true
         }
         "servers" -> {
@@ -1284,9 +1294,55 @@ class AppGraph(
     /** The Servers hub's rows and playing from Plex, Jellyfin and Emby (the profile's own sign-ins). */
     val mediaServers = MediaServers(web?.http ?: NoWeb, accountsData.plex, accountsData.jellyfin, accountsData.emby)
 
-    /** The Photos page's pictures: Plex, Jellyfin and Emby (Settings › Media › Photo sources). */
+    /** The music and photos on the box and its USB drives, read at most once a minute (pick E4). */
+    private val boxFiles = platform.boxFiles?.let { com.prismtv.core.files.KeptBoxFiles(it, clockMs) }
+
+    private fun filesOn(music: Boolean) =
+        store[if (music) com.prismtv.core.settings.AndroidCatalogue.FILES_MUSIC else com.prismtv.core.settings.AndroidCatalogue.FILES_PHOTOS] != "false"
+
+    /** The two switches of the box's files as last seen, to see one turned on. */
+    private var filesWere: Pair<Boolean, Boolean> = filesOn(true) to filesOn(false)
+
+    /**
+     * The Music or Photos page opened with the box's files ticked: Android is asked once for leave to read them (its own
+     * question), not every time. Said no: asked again only when the switch is turned off and on in Settings
+     * ([filesSwitched]); Android itself stops asking after two noes (its settings give the leave then).
+     */
+    private fun askFilesOnce(music: Boolean, then: () -> Unit) {
+        val files = boxFiles ?: return
+        val asked = if (music) FILES_ASKED_MUSIC else FILES_ASKED_PHOTOS
+        if (!filesOn(music) || store[asked] == "true") return
+        background {
+            val allowed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { files.allowed(music) }
+            if (allowed || store[asked] == "true") return@background
+            store[asked] = "true"
+            platform.askFiles(music) { given ->
+                if (!given) return@askFiles
+                files.forget()
+                then()
+            }
+        }
+    }
+
+    /** A box's files switch just turned on in Settings: Android is asked at once (its question over Settings). */
+    private fun filesSwitched() {
+        if (boxFiles == null || samplePhotos) return
+        val now = filesOn(true) to filesOn(false)
+        val were = filesWere
+        filesWere = now
+        if (now.first && !were.first) {
+            store[FILES_ASKED_MUSIC] = ""
+            askFilesOnce(music = true) { runCatching { musicHub.forget() } }
+        }
+        if (now.second && !were.second) {
+            store[FILES_ASKED_PHOTOS] = ""
+            askFilesOnce(music = false) { photos.forget() }
+        }
+    }
+
+    /** The Photos page's pictures: the box's own, Plex, Jellyfin and Emby (Settings › Media › Photo sources). */
     private val photos = com.prismtv.core.photos.Photos(
-        web?.http ?: NoWeb, accountsData.plex, accountsData.jellyfin, accountsData.emby, { store[it] }, clockMs,
+        web?.http ?: NoWeb, accountsData.plex, accountsData.jellyfin, accountsData.emby, { store[it] }, clockMs, boxFiles,
     )
 
     /** Debug builds (CI's pictures, `prism.action photos`): made-up photos instead of your servers'. */
@@ -1307,6 +1363,7 @@ class AppGraph(
         trail.clear()
         photosPage.open()
         screen = Screen.PHOTOS
+        if (!samplePhotos) askFilesOnce(music = false) { if (screen == Screen.PHOTOS) photosPage.open() }
     }
 
     /** Debug builds (CI's pictures): the Photos page with made-up photos. */
@@ -2073,15 +2130,20 @@ class AppGraph(
         web?.http ?: NoWeb, web?.cache ?: com.prismtv.core.net.MemoryCache(), { store[it] }, { accountsData },
         com.prismtv.core.music.MusicLibrary({ store[com.prismtv.core.music.MusicLibrary.ID] }, { store[com.prismtv.core.music.MusicLibrary.ID] = it }),
         log = { platform.logLine(it) },
+        files = boxFiles,
     )
 
     private var sampleLibrary = ""
     private val sampleHub by lazy {
         com.prismtv.core.music.MusicHub(
             NoWeb, com.prismtv.core.net.MemoryCache(),
-            { id -> if (id.startsWith("music_") && id != "music_catalog") "false" else store[id] }, { null },
+            { id -> if (id.startsWith("music_") && id != "music_catalog" && id != com.prismtv.core.settings.AndroidCatalogue.FILES_MUSIC) "false" else store[id] }, { null },
             com.prismtv.core.music.MusicLibrary({ sampleLibrary }, { sampleLibrary = it }),
-            standIns = mapOf("catalog" to com.prismtv.core.music.SampleMusic),
+            // the made-up music, and made-up files "on the box" (Recently Added, a second source's albums)
+            standIns = mapOf(
+                "catalog" to com.prismtv.core.music.SampleMusic,
+                com.prismtv.core.music.FilesMusic.KIND to com.prismtv.core.music.FilesMusic(com.prismtv.core.files.SampleBoxFiles),
+            ),
         )
     }
     private val silentEngine by lazy { com.prismtv.core.music.SilentEngine(clockMs) }
@@ -4172,6 +4234,7 @@ class AppGraph(
         looks.changed()
         applyLanguage()
         applyFont()
+        filesSwitched()
         // the welcome says what has been saved, from the phone or the remote
         if (screen == Screen.PHONE && phone.welcome) phone.refresh()
         home.settingsChanged()
@@ -4702,6 +4765,10 @@ class AppGraph(
     }
 
     private companion object {
+        /** Android was asked once for leave to read the box's music / photos (this box only, never backed up). */
+        const val FILES_ASKED_MUSIC = "status_files_asked_music"
+        const val FILES_ASKED_PHOTOS = "status_files_asked_photos"
+
         /** Files whose server sent another episode ([otherFiles]): where they are kept, and how many. */
         const val OTHER_FILES_KEY = "other_episode_files"
         const val OTHER_PACKS_KEY = "other_episode_packs"

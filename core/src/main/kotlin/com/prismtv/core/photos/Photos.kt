@@ -15,9 +15,10 @@ import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * A photo or an album of the Photos page: where it comes from ("plex", "jellyfin", "emby"), its id there, a small
- * picture, the whole picture, its date ("2026-11-22", "" when unknown) and its name. A Plex picture's link carries
- * the token, as the add-on's do (pictures are fetched, never logged).
+ * A photo or an album of the Photos page: where it comes from ("plex", "jellyfin", "emby", "files"), its id there, a
+ * small picture, the whole picture, its date ("2026-11-22", "" when unknown) and its name. A Plex picture's link
+ * carries the token, as the add-on's do (pictures are fetched, never logged). [place]: where a folder of the box's
+ * own files is ("USB drive"), shown under its name.
  */
 data class Photo(
     val src: String,
@@ -27,13 +28,18 @@ data class Photo(
     val full: String,
     val date: String,
     val title: String,
-)
+    val place: String = "",
+) {
+    /** A folder of the box's own files (the Albums tab marks it with a folder sign). */
+    val folder: Boolean get() = album && src == Photos.FILES
+}
 
 /**
  * The Photos page's pictures (the add-on's photos.py, "similar to the photo app on iOS"): every photo of the photo
- * sources ticked in Settings › Media › Photo sources, newest first, and their albums. Plex photo libraries,
- * Jellyfin and Emby photos; Kodi's picture folders are Kodi's own (not on Android). What was found is kept half an
- * hour (nothing found: two minutes). Every call blocks.
+ * sources ticked in Settings › Media › Photo sources, newest first, and their albums. The box's own files and its USB
+ * drives ([files]: each folder an album, after the servers' albums; the add-on has Kodi's picture folders), Plex photo libraries, Jellyfin
+ * and Emby photos. What a server gave is kept half an hour (nothing found: two minutes); the box's own files are read
+ * afresh (Android keeps their list). Every call blocks.
  */
 class Photos(
     private val http: Http,
@@ -42,12 +48,14 @@ class Photos(
     private val emby: MediaServer,
     private val setting: (String) -> String,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val files: com.prismtv.core.files.BoxFiles? = null,
 ) {
     private val kept = ConcurrentHashMap<String, Pair<Long, List<Photo>>>()
 
     private fun enabled(kind: String) = setting("photos_$kind") != "false"
 
     private fun ready(kind: String) = when (kind) {
+        FILES -> files?.allowed(false) == true
         PLEX -> plex.ready()
         MediaServer.EMBY -> emby.ready()
         else -> jellyfin.ready()
@@ -65,22 +73,33 @@ class Photos(
     }
 
     /** Read every source afresh next time. */
-    fun forget() = kept.clear()
+    fun forget() {
+        kept.clear()
+        (files as? com.prismtv.core.files.KeptBoxFiles)?.forget()
+    }
 
     /** Every photo, newest first. */
     fun library(): List<Photo> = sources().flatMap { kind ->
-        runCatching { keep("library:$kind") { if (kind == PLEX) plexLibrary() else serverLibrary(server(kind)) } }.getOrDefault(emptyList())
+        runCatching { if (kind == FILES) filesLibrary() else keep("library:$kind") { if (kind == PLEX) plexLibrary() else serverLibrary(server(kind)) } }.getOrDefault(emptyList())
     }.sortedByDescending { it.date }
 
-    /** Every album of every source. */
+    /** Every album of every source: the box's folders last. */
     fun albums(): List<Photo> = sources().flatMap { kind ->
-        runCatching { keep("albums:$kind") { if (kind == PLEX) plexAlbums() else serverAlbums(server(kind)) } }.getOrDefault(emptyList())
+        runCatching { if (kind == FILES) filesAlbums() else keep("albums:$kind") { if (kind == PLEX) plexAlbums() else serverAlbums(server(kind)) } }.getOrDefault(emptyList())
     }
 
     /** An album's photos. */
     fun album(a: Photo): List<Photo> = runCatching {
-        keep("album:${a.src}:${a.id}") { if (a.src == PLEX) plexAlbum(a) else serverAlbum(server(a.src), a) }
+        if (a.src == FILES) filesAlbum(a) else keep("album:${a.src}:${a.id}") { if (a.src == PLEX) plexAlbum(a) else serverAlbum(server(a.src), a) }
     }.getOrDefault(emptyList())
+
+    // -- the box's own files -----------------------------------------------------------------------------------------
+
+    private fun filesLibrary(): List<Photo> = files?.pictures().orEmpty().map(::filePhoto)
+
+    private fun filesAlbums(): List<Photo> = folders(files?.pictures().orEmpty())
+
+    private fun filesAlbum(a: Photo): List<Photo> = inFolder(files?.pictures().orEmpty(), a)
 
     private fun server(kind: String) = if (kind == MediaServer.EMBY) emby else jellyfin
 
@@ -167,7 +186,32 @@ class Photos(
 
     companion object {
         const val PLEX = "plex"
-        val KINDS = listOf(PLEX, MediaServer.JELLYFIN, MediaServer.EMBY)
+        const val FILES = "files"
+
+        /** The servers' albums first, then the box's folders (as in the E4 proposal's sample, 1 Jan 2027). */
+        val KINDS = listOf(PLEX, MediaServer.JELLYFIN, MediaServer.EMBY, FILES)
+
+        /** One of the box's photos. */
+        fun filePhoto(p: com.prismtv.core.files.BoxPicture) = Photo(FILES, false, p.id.toString(), p.uri, p.uri, dateOf(p), p.name, p.place)
+
+        private fun whenOf(p: com.prismtv.core.files.BoxPicture) = p.takenMs.takeIf { it > 0 } ?: (p.addedS * 1000)
+
+        /** Each folder with photos is an album, newest first: its newest photo its picture, where it is under its name. */
+        fun folders(pictures: List<com.prismtv.core.files.BoxPicture>): List<Photo> = pictures.groupBy { it.folderId }.values
+            .map { ps -> ps.maxBy(::whenOf) }
+            .sortedByDescending(::whenOf)
+            .map { p -> Photo(FILES, true, p.folderId, p.uri, "", dateOf(p), p.folder.ifBlank { "Photos" }, p.place) }
+
+        /** The photos of folder [a], newest first. */
+        fun inFolder(pictures: List<com.prismtv.core.files.BoxPicture>, a: Photo): List<Photo> =
+            pictures.filter { it.folderId == a.id }.sortedByDescending(::whenOf).map(::filePhoto)
+
+        /** A photo's day ("2026-11-22"): when it was taken, else when the box first listed it. */
+        fun dateOf(p: com.prismtv.core.files.BoxPicture): String {
+            val ms = p.takenMs.takeIf { it > 0 } ?: (p.addedS * 1000)
+            if (ms <= 0) return ""
+            return java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+        }
 
         /** Photos from one source at most. */
         const val MOST = 3000

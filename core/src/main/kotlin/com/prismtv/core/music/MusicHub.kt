@@ -32,6 +32,8 @@ class MusicHub(
     private val standIns: Map<String, MusicSource> = emptyMap(),
     /** Why Listen Now came back empty, for the box's log (sources by kind, hosts and codes; never a link or a name). */
     private val log: (String) -> Unit = {},
+    /** The music among the box's own files and its USB drives ([FilesMusic]); null where there is none to read. */
+    private val files: com.prismtv.core.files.BoxFiles? = null,
 ) {
     private var eclipseLinks = ""
     private var eclipseKept: EclipseMusic? = null
@@ -62,9 +64,16 @@ class MusicHub(
             "jellyfin" -> a?.let { ServerMusic(it.jellyfin) }
             "emby" -> a?.let { ServerMusic(it.emby) }
             "eclipse" -> eclipse()
+            FilesMusic.KIND -> files?.let { FilesMusic(it) }
             else -> null
         }
     }
+
+    /**
+     * The box's own files are read afresh each time (Android keeps their list; a minute's copy in [files]): a USB drive
+     * put in shows at the next look, not after the half hour the other sources' answers are kept.
+     */
+    private fun local(kind: String) = kind == FilesMusic.KIND
 
     /** The ticked sources that have something to read (signed in, links typed), in [KINDS] order. */
     fun sources(): List<MusicSource> = KINDS.filter(::on).mapNotNull { k -> source(k)?.takeIf { runCatching { it.ready() }.getOrDefault(false) } }
@@ -132,7 +141,7 @@ class MusicHub(
         val asks: List<() -> List<MusicRow>> = listOf<() -> List<MusicRow>>({ yourRows(fresh) }) + srcs.map { s ->
             {
                 try {
-                    rowsOf(keptText("music:rows:${s.kind}", fresh) { rowsText(s.rows()) })
+                    if (local(s.kind)) s.rows() else rowsOf(keptText("music:rows:${s.kind}", fresh) { rowsText(s.rows()) })
                 } catch (e: Exception) {
                     log("Listen Now: ${s.kind} failed (${e.javaClass.simpleName})")
                     throw e
@@ -187,13 +196,14 @@ class MusicHub(
         val mine = library.shelf(what)
         val found = parallel(sources().map { s ->
             {
-                keptItems("music:$what:${s.kind}", fresh) {
+                val read: () -> List<MusicItem> = {
                     when (what) {
                         "albums" -> s.albums()
                         "artists" -> s.artists()
                         else -> s.playlists()
                     }
                 }
+                if (local(s.kind)) read() else keptItems("music:$what:${s.kind}", fresh, read)
             }
         }).flatMap { it.orEmpty() }.sortedBy(MusicWords::sortName)
         return if (what == "playlists") mine + found else (mine + found).sortedBy(MusicWords::sortName)
@@ -372,11 +382,12 @@ class MusicHub(
 
     fun tracksOf(item: MusicItem): List<MusicItem> =
         if (item.src == "library") library.tracksOf(item)
+        else if (local(item.src)) source(item.src)?.tracksOf(item).orEmpty()
         else keptItems("music:tracks:${item.src}:${item.kind.word}:${item.id}") { source(item.src)?.tracksOf(item).orEmpty() }
 
     fun artistPage(item: MusicItem): ArtistPage {
         val page: () -> String = {
-            keptText("music:artist:${item.src}:${item.id}", false) {
+            keptText("music:artist:${item.src}:${item.id}", local(item.src)) {
                 val p = source(item.src)?.artistPage(item) ?: ArtistPage()
                 JsonObject(mapOf("top" to parseJson(itemsText(p.top))!!, "albums" to parseJson(itemsText(p.albums))!!)).toString()
             }
@@ -577,12 +588,16 @@ class MusicHub(
     /** Rows and lists of every source dropped (the Eclipse links changed, Refresh). */
     fun forget() {
         eclipseKept = null
+        (files as? com.prismtv.core.files.KeptBoxFiles)?.forget()
     }
 
     companion object {
-        /** The catalogue's rows first, as the add-on (Kodi's own library is Kodi's alone). */
-        val KINDS = listOf("catalog", "plex", "jellyfin", "emby", "eclipse")
-        val NAMES = mapOf("plex" to "Plex", "jellyfin" to "Jellyfin", "emby" to "Emby", "eclipse" to "Eclipse", "catalog" to "Catalogue", "library" to "Your Library")
+        /** The catalogue's rows first, then the box's own files (where the add-on has Kodi's own library), as the add-on. */
+        val KINDS = listOf("catalog", FilesMusic.KIND, "plex", "jellyfin", "emby", "eclipse")
+        val NAMES = mapOf(
+            "plex" to "Plex", "jellyfin" to "Jellyfin", "emby" to "Emby", "eclipse" to "Eclipse", "catalog" to "Catalogue",
+            "library" to "Your Library", FilesMusic.KIND to "Your Files",
+        )
         const val ECLIPSE_LINKS = "eclipse_links"
         /** Settings › Music › YouTube suggestions: off, originals, covers (the default, as the add-on). */
         const val YT_SUGGEST = "yt_suggest"
