@@ -118,6 +118,8 @@ class SourcesPlayerTest {
 
     @Test
     fun theListSaysWhyTheSourcePickedDidNotPlayAndKeepsIt() {
+        // one source at a time (on, the next ones are tried: SwitchSourcesTest)
+        graph.store[com.prismtv.core.settings.AndroidCatalogue.SWITCH_SOURCES] = "false"
         graph.openSampleSources()
         val m = graph.sources
         val picked = m.shown[1].stream
@@ -268,6 +270,8 @@ class SourcesPlayerTest {
 
     @Test
     fun aSourceThatDoesNotPlayGoesBackToTheListOnTheNextOne() {
+        // one source at a time (on, the next ones are tried: SwitchSourcesTest)
+        graph.store[com.prismtv.core.settings.AndroidCatalogue.SWITCH_SOURCES] = "false"
         graph.openSampleSources()
         engine.refuse = true
         keys(Nav.OK)
