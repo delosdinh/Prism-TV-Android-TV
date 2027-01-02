@@ -122,12 +122,15 @@ for look in light:light middle:balanced dark:dark; do
 done
 
 # Settings › Playback's own player rows (Nuvio's set), as the emulator's box and TV allow them: This TV and box
-# (13 rows down), then the Buffer group (17: a section opens on its first row)
+# (14 rows down), then the Buffer group (18: a section opens on its first row)
 downs() { printf 'down%.0s,' $(seq 1 "$1") | sed 's/,$//'; }
-fresh --es prism.set.appearance middle --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 13)"
+fresh --es prism.set.appearance middle --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 14)"
 shot "settings-playback-player"
-again --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 17)"
+again --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 18)"
 shot "settings-playback-buffer"
+# Switch sources automatically, under When you press Play
+again --es prism.action settings --es prism.tab Playback --es prism.keys "$(downs 2)"
+shot "settings-playback-switch"
 
 # Channels Watched Lately (pick E17; made-up channels with what is on them, no pictures): Watch Now's sixth row, in
 # the made-up rows (without them Home has no rows to go down to)

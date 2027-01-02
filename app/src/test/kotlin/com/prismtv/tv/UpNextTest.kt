@@ -672,7 +672,7 @@ class UpNextTest {
     }
 
     @Test
-    fun withPlayTheFirstSourceTheNextOneIsTried() {
+    fun withSwitchSourcesOnEveryOtherOneIsTriedInTurn() {
         val silent = Silent()
         var gaveUp = false
         val m = PlayerModel(
@@ -680,8 +680,8 @@ class UpNextTest {
             failed = { _, _, _ -> gaveUp = true }, close = {}, clock = { now },
         )
         m.start(episode, SampleSources.sources(), 0, fallBack = true)
-        // the first and two more (the add-on's rule), then the list
-        assertEquals(3, silent.opened.size)
+        // all of them but the one that isn't cached (Trung, 2 Jan 2027: until one works; it was two more), then the list
+        assertEquals(SampleSources.sources().count { it.cached != false }, silent.opened.size)
         assertTrue(gaveUp)
     }
 

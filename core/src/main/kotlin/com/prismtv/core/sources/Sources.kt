@@ -388,6 +388,30 @@ object Sources {
     }
 
     /**
+     * Which of [list] (as shown, or as Play has it) are tried by themselves after the one at [at] didn't play, in turn
+     * (Settings › Playback › Switch sources automatically; Trung, 2 Jan 2027: "it will go down the list of sources until
+     * one works (except the secondary language priority unless they’re genuinely the next recommended)"): those below it,
+     * best first as Recommended has them. [second]: the language whose sources [arrange] moved up to straight after the
+     * top one (null: none were); here they wait for the place they would have without that. Someone who chose a source in
+     * that language alone, not the one at the top, is watching in it: its others come first.
+     *
+     * Left out: a file the debrid service hasn't got (asking for it only starts a download there), another episode's, and
+     * a cinema recording after anything better.
+     */
+    fun inTurn(list: List<Source>, at: Int, sort: String = "recommended", main: String = "en", second: String? = null): List<Int> {
+        val from = list.getOrNull(at) ?: return emptyList()
+        val below = list.drop(at + 1)
+        val order = when {
+            second == null || sort in setOf("size", "quality", "addon") -> below
+            second in from.langs && main !in from.langs && (at > 0 || from.remembered) -> below.sortedBy { if (second in it.langs) 0 else 1 }
+            else -> arrange(below)
+        }
+        val places = java.util.IdentityHashMap<Source, Int>()
+        list.forEachIndexed { i, s -> places[s] = i }
+        return order.filter { it.cached != false && !it.holdsOther && (!it.cam || from.cam) }.mapNotNull { places[it] }
+    }
+
+    /**
      * Settings-level filters (always applied: no cams unless asked, no Dolby Vision when hidden, nothing under the
      * lowest resolution), then the recommended order (sources.apply_filters).
      */

@@ -291,13 +291,17 @@ class SourcesModel(
     }
 
     private fun move(to: Int, dy: Float) {
+        place(to)
+        motion.moved(0f, dy)
+    }
+
+    private fun place(to: Int) {
         at = to
         first = when {
             to < first -> to
             to > first + ROWS - 1 -> to - ROWS + 1
             else -> first
         }
-        motion.moved(0f, dy)
     }
 
     private fun tabsKey(k: Nav) {
@@ -353,6 +357,12 @@ class SourcesModel(
         searching = false
         menu = null
         close()
+    }
+
+    /** [s] plays: the list, behind the player, waits on it (another one was chosen if that one didn't play). */
+    fun playingNow(s: Source) {
+        val i = shown.indexOfFirst { it.stream == s.stream }
+        if (i >= 0) place(i)
     }
 
     /** Back on the list from the player's Streams button, on the source that was playing. */

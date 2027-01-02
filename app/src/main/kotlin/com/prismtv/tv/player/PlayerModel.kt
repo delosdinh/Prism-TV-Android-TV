@@ -178,6 +178,10 @@ class PlayerModel(
     private val musicList: () -> Unit = {},
     /** The box's sound is muted, or its volume at nothing (subtitles then come on by themselves: [AutoSubs]). */
     private val soundOff: () -> Boolean = { false },
+    /** The sources to try by themselves, in turn, after the one at a place in the list didn't play ([Sources.inTurn]). */
+    private val inTurn: (List<Source>, Int) -> List<Int> = { l, at -> Sources.inTurn(l, at) },
+    /** The box has a network: without one no source plays, so none is tried after another. */
+    private val online: () -> Boolean = { true },
 ) {
     /** Settings › Playback › True black bars for the video playing: the screen leaves the bars undrawn. */
     var trueBlack by mutableStateOf(false)
@@ -220,17 +224,29 @@ class PlayerModel(
     var poke by mutableIntStateOf(0)
         private set
 
-    /** The sources to fall back on (Play the first source: the next is tried when one fails). */
+    /** The title's sources, which one plays, and whether the next is tried when one fails (Switch sources automatically). */
     private var list: List<Source> = emptyList()
     private var index = 0
     private var tryNext = false
+
+    /** The source chosen (by hand, or by Play): the others are tried from there down; and those that didn't play. */
+    private var chosenAt = 0
+    private val triedAt = mutableSetOf<Int>()
+
+    /** Servers that didn't answer since this title was started: their other sources are tried after everyone else's. */
+    private val noAnswer = mutableSetOf<String>()
+
+    /** Where the video was last opened (ms): a source that never played hands this on, whatever its player said since. */
+    private var openedFrom = 0L
+
+    /** The source that failed was paused by the viewer: the one that takes over stays paused too. */
+    private var stayPaused = false
 
     /**
      * A source switched to while the film played: the one before it and the second it was at, so the film goes on
      * from there with it if the new one does not play (the add-on's 0.99.115). Null once the new one plays.
      */
     private var switchedFrom: Pair<Int, Long>? = null
-    private var tried = 0
 
     /** How many sources were passed over for sending another episode ([notThisEpisode]). */
     private var passed = 0
@@ -413,13 +429,14 @@ class PlayerModel(
         status = words
     }
 
-    /** Plays [list] from [at]; [fallBack]: on failure the next source is tried (Play the first source). */
+    /** Plays [list] from [at]; [fallBack]: on failure the next source is tried (Switch sources automatically). */
     fun start(p: PlayItem, list: List<Source>, at: Int, fallBack: Boolean) {
         item = p
         this.list = list
         index = at
         tryNext = fallBack
-        tried = 0
+        chosen(at)
+        noAnswer.clear()
         passed = 0
         switchedFrom = null
         endScreen = null
@@ -442,6 +459,12 @@ class PlayerModel(
         openCurrent(here)
     }
 
+    private fun chosen(at: Int) {
+        chosenAt = at
+        triedAt.clear()
+        stayPaused = false
+    }
+
     /** Where to go once the length is known (an account's place, in per cent); 0 for none. */
     private var resumePercent = 0.0
 
@@ -455,6 +478,7 @@ class PlayerModel(
         playing = false
         buffering = true
         positionMs = startMs
+        openedFrom = startMs
         durationMs = 0
         about = ""
         chapters = emptyList()
@@ -468,7 +492,10 @@ class PlayerModel(
         e.listener = object : Engine.Listener {
             override fun state(playing: Boolean, buffering: Boolean, ended: Boolean) = changed(playing, buffering, ended)
             override fun failed(why: String, unreachable: Boolean) {
-                if (unreachable) source?.let(silent)
+                if (unreachable) source?.let {
+                    silent(it)
+                    noAnswer += Sources.hostOf(it.stream.url)
+                }
                 didNotPlay(why)
             }
             override fun videoShape(shape: Engine.Shape) {
@@ -532,6 +559,7 @@ class PlayerModel(
                 at = (length * resumePercent / 100).toLong()
                 // kept for the next source too, should this one not play
                 positionMs = at
+                openedFrom = at
                 resumePercent = 0.0
             }
             // the server has answered: another episode's file is not opened at all
@@ -585,6 +613,7 @@ class PlayerModel(
                 loaded = now
                 if (waited >= SLOW_START_MS) status = "Still starting… the server is slow to send the video"
                 if ((waited >= START_LIMIT_MS && !moving) || waited >= START_MOST_MS) {
+                    noAnswer += Sources.hostOf(s.stream.url)
                     didNotPlay("That source didn’t start: its server sent nothing for ${waited / 1000} s. Choose another source.")
                     return@launch
                 }
@@ -605,6 +634,7 @@ class PlayerModel(
             // far too short to be the title: the debrid service's "not cached yet, downloading" clip (0.51.0)
             if (p != null && s != null && p.tracked && Sources.isPlaceholder(durationMs / 1000.0, p.title.runtime)) {
                 notReady(s)
+                notCached(s)
                 didNotPlay("Not cached on your debrid service yet: it’s downloading. Choose another source.")
                 return
             }
@@ -627,6 +657,10 @@ class PlayerModel(
             tell("start")
             if (p != null && p.tracked) lookAhead(p)
             tellParty("started")
+            if (stayPaused) {
+                stayPaused = false
+                e.pause()
+            }
         } else if (was && !isPlaying && !ended && !isBuffering) {
             tell("pause")
             keep(force = true)
@@ -743,7 +777,15 @@ class PlayerModel(
     private fun notReadyYet(p: PlayItem, s: Source) {
         if (item !== p) return
         notReady(s)
+        notCached(s)
         passOver(s, s.copy(cached = false), "That source isn’t ready on your debrid service.")
+    }
+
+    /** The debrid service hasn't got [s]'s file: the same file listed by another add-on isn't asked of it either. */
+    private fun notCached(s: Source) {
+        val file = Sources.fileMark(s)
+        if (file.isEmpty()) return
+        list = list.map { if (it.stream != s.stream && it.service == s.service && it.cached != false && Sources.fileMark(it) == file) it.copy(cached = false) else it }
     }
 
     /** [s], now [marked], isn't played: on to the next source where they are tried in turn, else back to the list. */
@@ -751,19 +793,47 @@ class PlayerModel(
         list = list.map { if (it.stream == s.stream) marked else it }
         source = marked
         val pack = if (marked.holdsOther) Sources.packMark(s) else ""
-        passed++
-        if (tryNext && passed < MOST_PASSED) {
-            // not another file of the pack that just sent the wrong one
-            val next = (index + 1 until list.size).firstOrNull { !list[it].holdsOther && (pack.isEmpty() || Sources.packMark(list[it]) != pack) }
-            if (next != null) {
-                index = next
-                say("$why Trying the next one…")
-                openCurrent(positionMs)
-                return
-            }
-        }
+        if (marked.holdsOther) passed++
+        // several wrong episodes in a row: the show is most likely numbered another way, not the sources wrong
+        val more = !marked.holdsOther || passed < MOST_PASSED
+        // not another file of the pack that just sent the wrong one
+        if (more && tryAnother(why) { pack.isNotEmpty() && Sources.packMark(it) == pack }) return
         didNotPlay("$why Choose another source.", inTurn = false)
     }
+
+    /**
+     * The source playing failed ([why], in words): the next one in turn plays from the same place, without those left out
+     * by [skip]. False when none is tried: the setting is off, all have been, or the box has no network.
+     */
+    private fun tryAnother(why: String, skip: (Source) -> Boolean = { false }): Boolean {
+        val p = item ?: return false
+        triedAt += index
+        if (!tryNext || afterEnd || unproven() != null || !online()) return false
+        val next = if (p.live) {
+            // a channel's feeds: two more at the start, as ever; one that stops is the channel's own end
+            (index + 1).takeIf { !started && triedAt.size <= LIVE_MORE && it < list.size }
+        } else {
+            val left = inTurn(list, chosenAt).filter { it !in triedAt && !skip(list[it]) }
+            left.firstOrNull { Sources.hostOf(list[it].stream.url) !in noAnswer } ?: left.firstOrNull()
+        } ?: return false
+        val place = if (started) positionMs else openedFrom
+        if (started) {
+            stayPaused = held
+            keep(force = true)
+            menu = null
+            info = null
+            sourcePanel = null
+            this.skip = null
+            closeButtons()
+        }
+        index = next
+        say("$why Trying the next one…")
+        openCurrent(place)
+        return true
+    }
+
+    /** A source switched to by hand that hasn't played yet: the one before it, and the second the film was at. */
+    private fun unproven(): Pair<Int, Long>? = switchedFrom?.takeIf { !started && it.first in list.indices && it.first != index }
 
     /** Why the source sent back to the list didn't play: the list says so too, a banner is gone in seconds. */
     var whyNot = ""
@@ -785,34 +855,33 @@ class PlayerModel(
             return
         }
         // a source switched to mid-film that does not play: the one before comes back at the same second
-        val back = switchedFrom
-        if (!started && back != null && back.first in list.indices && back.first != index) {
+        val back = unproven()
+        if (back != null) {
+            val failedAt = index
             switchedFrom = null
             index = back.first
+            chosen(index)
+            triedAt += failedAt
             openCurrent(back.second)
             say(if (inTurn) "That source didn’t play: back to the one before." else why.substringBefore(" Choose") + " Back to the one before.")
             return
         }
-        if (inTurn && !started && tryNext && tried < 2 && index + 1 < list.size) {
-            tried++
-            index++
-            say("That source didn’t play. Trying the next one…")
-            openCurrent(positionMs)
-            return
-        }
+        if (inTurn && tryAnother(if (started) "That source stopped playing." else "That source didn’t play.")) return
         if (p.live) {
             // a live channel has no source list to go back to
             say(if (started) "The channel stopped playing." else "The channel didn’t play.")
             stopAndClose(keepPlace = false)
             return
         }
-        say(why)
+        // after several: how many, and in the list the last one's reason too
+        val many = if (triedAt.size > 1 && passed < MOST_PASSED) "${triedAt.size} sources tried, none played." else ""
+        say(if (many.isEmpty()) why else "$many Choose another source.")
         engine()?.stop()
         screen(null)
         item = null
         source = null
         status = ""
-        whyNot = why
+        whyNot = if (many.isEmpty()) why else "$many\n$why"
         failed(p, list, s)
     }
 
@@ -1520,8 +1589,7 @@ class PlayerModel(
         closeButtons()
         if (started) switchedFrom = index to here
         index = at
-        tryNext = false
-        tried = 0
+        chosen(at)
         resumePercent = 0.0
         openCurrent(here)
     }
@@ -1815,6 +1883,9 @@ class PlayerModel(
 
         /** Sources that sent another episode before the list is shown instead of trying one more (Kodi's three). */
         const val MOST_PASSED = 3
+
+        /** A live channel's other feeds tried when the first doesn't play. */
+        const val LIVE_MORE = 2
 
         /** The Subtitles list's "Off". */
         const val OFF = "off"

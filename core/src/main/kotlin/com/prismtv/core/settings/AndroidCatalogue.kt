@@ -625,6 +625,19 @@ object AndroidCatalogue {
         true, null, true,
     )
 
+    /**
+     * A source that doesn't play hands over to the next one (Trung, 2 Jan 2027: "one feature to add as a toggle is auto
+     * rotate sources so say you play a source and throws back a playback error, it will go down the list of sources until
+     * one works"; the order: [com.prismtv.core.sources.Sources.inTurn]). On by default, after When you press Play.
+     */
+    const val SWITCH_SOURCES = "source_switch"
+
+    val SWITCH_SOURCES_ROW = Row.Toggle(
+        SWITCH_SOURCES, "Switch sources automatically",
+        "When a source doesn’t play, or stops with an error, the next ones down the list are tried until one plays, from the same place. Sources that are near the top only for your second language wait their turn. Off: the source list comes back for you to choose.",
+        true, null, true,
+    )
+
     /** The player's own rows, after "Languages and subtitles" on the Playback page. */
     private val PLAYER_ROWS: List<Row.Stored> = PLAYER_GROUPS.flatMap { g -> g.rows.filterIsInstance<Row.Stored>() }
 
@@ -868,6 +881,7 @@ object AndroidCatalogue {
             val rows = g.rows.mapNotNull(::adapt).flatMap {
                 when {
                     it is Row.Stored && it.id == "focus_sway" -> listOf(it, LEAN_SIZE_ROW)
+                    it is Row.Stored && it.id == "playback_method" -> listOf(it, SWITCH_SOURCES_ROW)
                     it is Row.Stored && it.id == "lyrics" -> listOf(it, LYRICS_TIMING_ROW, LYRICS_TRANSLATE_ROW)
                     it is Row.Stored && it.id == "yt_suggest" -> listOf(it, MUSIC_YOUTUBE_ROW)
                     // the app's own (the Kodi add-on took them from here)
@@ -945,6 +959,7 @@ object AndroidCatalogue {
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW.default)
         PLAYER_ROWS.forEach { put(it.id, it.defaultText) }
         put(BACK_BROWSE, BACK_ROW.defaultText)
+        put(SWITCH_SOURCES, SWITCH_SOURCES_ROW.defaultText)
         put(LEAN_SIZE, LEAN_SIZE_ROW.defaultText)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW.defaultText)
         put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW.defaultText)
@@ -1002,6 +1017,7 @@ object AndroidCatalogue {
         put(WeatherWords.UNIT, WEATHER_UNIT_ROW)
         PLAYER_ROWS.forEach { put(it.id, it) }
         put(BACK_BROWSE, BACK_ROW)
+        put(SWITCH_SOURCES, SWITCH_SOURCES_ROW)
         put(LEAN_SIZE, LEAN_SIZE_ROW)
         put(LYRICS_TIMING, LYRICS_TIMING_ROW)
         put(LYRICS_TRANSLATE_ROW.id, LYRICS_TRANSLATE_ROW)
@@ -1027,6 +1043,7 @@ object AndroidCatalogue {
         UPDATE_AUTO to Glyph("sync", 0x9C9CA3, 0x5E5E64),
         UPDATE_PREVIEWS to Glyph("bug_report", 0xFF9F0A, 0xE06A00),
         BACK_BROWSE to Glyph("picture_in_picture", 0x5AC8FA, 0x0A84FF),
+        SWITCH_SOURCES to Glyph("sync", 0x4CD964, 0x239B3E),
         LEAN_SIZE to Glyph("animation", 0x8E8BFF, 0x5E5BDA),
         LYRICS_TIMING to Glyph("timer", 0x7D7AFF, 0x5856D6),
         LyricsTranslation.ID to Glyph("translate", 0x7D7AFF, 0x5856D6),

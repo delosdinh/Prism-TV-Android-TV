@@ -947,7 +947,7 @@ class AppGraph(
                 show("No stream for this episode")
                 return@background
             }
-            startPlaying(item, list, 0, fallBack = true, from = Screen.LIVE)
+            startPlaying(item, list, 0, fallBack = switchesSources(), from = Screen.LIVE)
         }
     }
 
@@ -1612,7 +1612,7 @@ class AppGraph(
             closeForPhone()
             audioOnce = language.trim().takeIf { it.isNotEmpty() }?.let { p to it }
             sourcesFrom = screen
-            startPlaying(p, list, at, fallBack = false, from = screen)
+            startPlaying(p, list, at, fallBack = switchesSources(), from = screen)
         }
 
         override fun playChannel(ch: com.prismtv.core.live.Channel) {
@@ -2924,6 +2924,9 @@ class AppGraph(
         return if (second.isEmpty() || second == "none" || store["lang_second_first"] == "false") null else second
     }
 
+    /** Settings › Playback › Switch sources automatically: a source that doesn't play hands over to the next one. */
+    private fun switchesSources() = store[AndroidCatalogue.SWITCH_SOURCES] != "false"
+
     /** The add-on's order (player._play): failed servers and not-ready files marked, the last version first, sorted. */
     private fun orderSources(p: PlayItem, list: List<Source>): List<Source> {
         val now = clockMs()
@@ -2999,7 +3002,7 @@ class AppGraph(
         worker,
         links = { addonLinks.forStreams() },
         find = ::findSources,
-        play = { p, list, at -> startPlaying(p, list, at, fallBack = false, from = Screen.SOURCES) },
+        play = { p, list, at -> startPlaying(p, list, at, fallBack = switchesSources(), from = Screen.SOURCES) },
         close = { screen = sourcesFrom },
         order = ::orderSources,
         sort = { store["source_sort"].ifEmpty { "recommended" } },
@@ -3068,7 +3071,11 @@ class AppGraph(
             }
         },
         clock = clockMs,
-        played = ::rememberSource,
+        played = { p, s ->
+            rememberSource(p, s)
+            // Back goes to the list: on the source that plays, not on the one chosen that didn't
+            if (sources.item == p) sources.playingNow(s)
+        },
         notReady = ::sourceNotReady,
         setup = { p -> playerSetup(p) },
         screen = { shape -> sampleEngine == null && platform.screenFor(shape, RateMatch.of(store[RateMatch.ID]), store[ResolutionMatch.ID] == "true") },
@@ -3147,6 +3154,8 @@ class AppGraph(
         musicVideoEnded = { musicVideos.serverEnded() },
         musicList = { musicVideos.openList() },
         soundOff = platform::soundOff,
+        inTurn = { l, at -> Sources.inTurn(l, at, store["source_sort"].ifEmpty { "recommended" }, store["lang_main"].ifEmpty { "en" }, secondFirst()) },
+        online = { platform.network().connected },
         toServer = { ref, what, at, length, paused ->
             val took = mediaServers.report(ref, what, at, length, paused)
             if (what == "stop") {
@@ -3363,7 +3372,7 @@ class AppGraph(
 
     /**
      * Play on a title's page or an episode: the source list, or (Settings › Playback › When you press Play: Play the
-     * first source) the best source straight away, the next one tried if it does not play.
+     * first source) the best source straight away. One that does not play: [switchesSources].
      */
     fun play(p: PlayItem, list: Boolean, auto: Boolean = false) {
         if (screen != Screen.SOURCES && screen != Screen.PLAYER) sourcesFrom = screen
@@ -3395,7 +3404,7 @@ class AppGraph(
                 sources.open(p, given = emptyList())
                 screen = Screen.SOURCES
             } else {
-                startPlaying(p, found, 0, fallBack = true, from = from)
+                startPlaying(p, found, 0, fallBack = switchesSources(), from = from)
             }
         }
     }
