@@ -144,7 +144,7 @@ class Upcoming(
             }
         }
         val size = browse.tmdb.backdropSize
-        val eps = parallel(shows.toList()) { id -> browse.tmdb.tv(id)?.let { UpcomingCalendar.episodeCard(it, day, last, size) } }
+        val eps = parallel(shows.toList()) { id -> browse.tmdb.tvCard(id)?.let { UpcomingCalendar.episodeCard(it, day, last, size) } }
         val outs = parallel(films.toList()) { id ->
             browse.tmdb.movie(id)?.let { UpcomingCalendar.filmCard(Titles.movie(it, null, size), day) }
         }

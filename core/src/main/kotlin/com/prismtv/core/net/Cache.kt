@@ -19,19 +19,43 @@ interface Cache {
     fun clear() {}
 }
 
-/** In memory only, at most [limit] answers (the oldest written go first). */
-class MemoryCache(private val limit: Int = 400) : Cache {
-    private val map = object : LinkedHashMap<String, Kept>(64, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Kept>?): Boolean = size > limit
-    }
+/**
+ * In memory only, at most [limit] answers and [maxChars] letters in all (the least recently used go first). An answer
+ * longer than [maxBody] is not kept here at all (over a disk, [LayeredCache]: it is read from the disk each time). Until
+ * 2 Jan 2027 only the number of answers was counted: 400 of TMDb's show answers, some near a megabyte each, could hold
+ * most of the Shield's 512 MB (the box test of preview 509).
+ */
+class MemoryCache(
+    private val limit: Int = 400,
+    private val maxChars: Long = Long.MAX_VALUE,
+    private val maxBody: Int = Int.MAX_VALUE,
+) : Cache {
+    private val map = LinkedHashMap<String, Kept>(64, 0.75f, true)
+    private var chars = 0L
 
     @Synchronized override fun read(key: String): Kept? = map[key]
 
     @Synchronized override fun write(key: String, kept: Kept) {
+        map.remove(key)?.let { chars -= it.body.length }
+        if (kept.body.length > maxBody) return
         map[key] = kept
+        chars += kept.body.length
+        val it = map.entries.iterator()
+        while ((map.size > limit || chars > maxChars) && it.hasNext()) {
+            val e = it.next()
+            if (e.key == key) continue
+            chars -= e.value.body.length
+            it.remove()
+        }
     }
 
-    @Synchronized override fun clear() = map.clear()
+    /** Letters held now (for tests and the log). */
+    @Synchronized fun size(): Long = chars
+
+    @Synchronized override fun clear() {
+        map.clear()
+        chars = 0
+    }
 }
 
 /** On disk, one file per answer under [dir], named by the key's hash (a key can hold a search's words). */

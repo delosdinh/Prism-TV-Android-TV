@@ -68,7 +68,8 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
         val found = parallel(head) { t ->
             when {
                 t.tmdb == 0 -> null
-                t.kind == Kind.TV -> tmdb.tv(t.tmdb)?.let { data ->
+                // the card copies: a show's full answer holds every actor of every season
+                t.kind == Kind.TV -> tmdb.tvCard(t.tmdb)?.let { data ->
                     t.copy(
                         logo = t.logo.ifEmpty { Titles.logo(data["images"].obj) },
                         state = Titles.showState(data, today()), tag = Titles.eventTag(t, data, today()), nextAir = Titles.nextAir(data),
@@ -77,7 +78,7 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
                     )
                 }
                 t.kind == Kind.MOVIE -> t.copy(
-                    logo = t.logo.ifEmpty { Titles.logo(tmdb.images(Kind.MOVIE, t.tmdb)) },
+                    logo = t.logo.ifEmpty { Titles.logo(tmdb.imagesCard(Kind.MOVIE, t.tmdb)) },
                     tag = t.tag.ifEmpty { Titles.eventTag(t, today = today()) },
                 )
                 else -> null
@@ -93,8 +94,8 @@ class Browse(val tmdb: Tmdb, private val today: () -> LocalDate = LocalDate::now
     suspend fun cleanPosters(items: List<Title>): List<Title> {
         val found = parallel(items) { t ->
             when (t.kind) {
-                Kind.TV -> Titles.cleanPoster(tmdb.tv(t.tmdb)?.get("images").obj)
-                Kind.MOVIE -> Titles.cleanPoster(tmdb.images(Kind.MOVIE, t.tmdb))
+                Kind.TV -> Titles.cleanPoster(tmdb.tvCard(t.tmdb)?.get("images").obj)
+                Kind.MOVIE -> Titles.cleanPoster(tmdb.imagesCard(Kind.MOVIE, t.tmdb))
                 else -> ""
             }
         }

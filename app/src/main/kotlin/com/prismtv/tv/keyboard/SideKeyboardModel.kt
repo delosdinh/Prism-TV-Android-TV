@@ -376,6 +376,21 @@ class SideKeyboardModel(
         return (out + own).take(MAX_CHIPS)
     }
 
+    /**
+     * What a chip shows: a whole name without the words already typed in front of it ("…bts live" while "spring day b"
+     * is typed), so three completions of one text differ where they differ (box test of preview 509: all three read
+     * "spring day bt…"). OK still puts the whole name in.
+     */
+    fun shown(c: Chip): String {
+        if (c.kind != Chip.Kind.WHOLE) return c.shown
+        val done = typing.text.dropLast(typing.currentWord().length).trimEnd()
+        if (done.isEmpty() || !c.text.startsWith(done, ignoreCase = true)) return c.text
+        val rest = c.text.drop(done.length)
+        // only at a word's end ("spring days" is not "spring" and more)
+        if (rest.isNotEmpty() && !rest.first().isWhitespace()) return c.text
+        return rest.trim().ifEmpty { return c.text }.let { "…$it" }
+    }
+
     /** OK on a chip: the keyboard's own as [Typing.pick]; a completion puts its whole text in (as the add-on's pick). */
     private fun pickChip(slot: Int) {
         val c = chips.getOrNull(slot) ?: return

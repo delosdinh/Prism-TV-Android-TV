@@ -35,16 +35,16 @@ class WatchRows(
         return found.second.takeIf { found.first == kind }
     }
 
-    /** A film's card from its details (kept by TMDb's cache). Blocking. */
+    /** A film's card from its details' card copy ([com.prismtv.core.browse.Tmdb.movieCard]). Blocking. */
     private fun film(ids: Map<String, String>): Title? =
-        tmdbId(Kind.MOVIE, ids)?.let { id -> browse.tmdb.movie(id)?.let { Titles.movie(it, null, browse.tmdb.backdropSize) } }
+        tmdbId(Kind.MOVIE, ids)?.let { id -> browse.tmdb.movieCard(id)?.let { Titles.movie(it, null, browse.tmdb.backdropSize) } }
 
     private fun show(ids: Map<String, String>): Title? =
-        tmdbId(Kind.TV, ids)?.let { id -> browse.tmdb.tv(id)?.let { Titles.show(it, null, browse.tmdb.backdropSize, today()) } }
+        tmdbId(Kind.TV, ids)?.let { id -> browse.tmdb.tvCard(id)?.let { Titles.show(it, null, browse.tmdb.backdropSize, today()) } }
 
     private fun episode(showIds: Map<String, String>, season: Int, number: Int): Title? {
         val s = show(showIds) ?: return null
-        val ep = browse.tmdb.season(s.tmdb, season)?.get("episodes").objs.firstOrNull { it["episode_number"].int == number } ?: return null
+        val ep = browse.tmdb.seasonCard(s.tmdb, season)?.get("episodes").objs.firstOrNull { it["episode_number"].int == number } ?: return null
         return Titles.episode(s, ep)
     }
 
@@ -144,7 +144,7 @@ class WatchRows(
         val seen = seen ?: watched.episodes[key].orEmpty().keys
         for ((season, after) in listOf(last.first to last.second, last.first + 1 to 0)) {
             if (s.seasonList.none { it.number == season }) continue
-            val eps = browse.tmdb.season(s.tmdb, season)?.get("episodes").objs
+            val eps = browse.tmdb.seasonCard(s.tmdb, season)?.get("episodes").objs
             for (ep in eps) {
                 val n = ep["episode_number"].int ?: 0
                 if (n <= after || (season to n) in seen) continue

@@ -129,7 +129,8 @@ class PrismTvApp : Application() {
         store = SettingsStore(PrefsBackend(this, Profiles.settingsFile(id)), AndroidCatalogue.defaultsFor(maker))
             .also { it.once(AndroidCatalogue.onceFor(maker)) }
         val answers = DiskCache(File(cacheDir, Profiles.answersFolder(id)))
-        val inMemory = MemoryCache().also { answersInMemory = it }
+        // at most about 8 MB of answers in memory; one over 200 000 letters (a show's full details) only on disk
+        val inMemory = MemoryCache(limit = 400, maxChars = 4_000_000, maxBody = 200_000).also { answersInMemory = it }
         web = Web(UrlHttp(), LayeredCache(inMemory, answers))
         // answers gone stale over a week ago go, and the whole stays under 40 MB
         thread(name = "tidy", isDaemon = true) { runCatching { answers.tidy(System.currentTimeMillis(), 7L * 24 * 3_600_000, 40L * 1024 * 1024) } }

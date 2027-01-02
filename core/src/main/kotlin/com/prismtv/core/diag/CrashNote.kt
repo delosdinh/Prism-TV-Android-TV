@@ -32,6 +32,7 @@ object CrashNote {
         val all = heads.flatMap { h -> lines.drop(h + 1).takeWhile { it.startsWith(" ") }.map { it.trim().removePrefix("at ") } }
         val place = (frames.firstOrNull { it.startsWith("com.prismtv.") } ?: all.firstOrNull { it.startsWith("com.prismtv.") } ?: frames.firstOrNull())
             ?.let { Regex("\\(([^()]+)\\)\\s*$").find(it)?.groupValues?.get(1) }
-        return if (place != null) "$kind ($place)" else kind
+        // said in brackets ("stopped last time (…)."): no brackets of its own (box test of preview 509: "(…509))")
+        return if (place != null) "$kind, $place" else kind
     }
 }

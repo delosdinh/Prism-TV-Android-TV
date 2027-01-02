@@ -211,13 +211,14 @@ internal fun Chips(kb: SideKeyboardModel, c: KeyColours, lit: Boolean, x: Dp = X
                     val grow by animateFloatAsState(if (focused) 1.08f else 1f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "chip")
                     Box(
                         Modifier.padding(end = 8.dp).height(CHIP_H - 2.dp)
-                            .then(if (focused) Modifier.widthIn(max = width) else Modifier.widthIn(max = 130.dp))
+                            // three to a row: each its third of the row (was 130 dp, about 12 letters)
+                            .then(if (focused) Modifier.widthIn(max = width) else Modifier.widthIn(max = maxOf(130.dp, (width - 24.dp) / 3)))
                             .graphicsLayer { scaleX = grow; scaleY = grow }
                             .background(if (focused) c.focus else if (fix) c.key else c.function.copy(alpha = 0.55f), RoundedCornerShape(50))
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PText(s.shown, 14.sp, if (fix) FontWeight.SemiBold else FontWeight.Medium, if (focused) c.focusInk else c.ink, maxLines = 1, scaled = false)
+                        PText(kb.shown(s), 14.sp, if (fix) FontWeight.SemiBold else FontWeight.Medium, if (focused) c.focusInk else c.ink, maxLines = 1, scaled = false)
                     }
                 }
             }

@@ -62,6 +62,12 @@ class MusicPlayer(
     private val log: (String) -> Unit = {},
     /** Milliseconds, for the log's timings. */
     private val clockMs: () -> Long = System::currentTimeMillis,
+    /**
+     * The music ended by itself: the last song played to its end or Next went past it, or nothing could be played
+     * (not after [stop], whose page closes itself). Now Playing closes then (box test of preview 509: it stayed open
+     * with no title, the old cover and lyrics, and Play did nothing).
+     */
+    private val over: () -> Unit = {},
 ) {
     val queue = MusicQueue()
 
@@ -491,10 +497,11 @@ class MusicPlayer(
     /** The music ends (Now Playing's Stop, a film starting). */
     fun stop() {
         if (now == null) return
-        finish()
+        finish(byItself = false)
     }
 
-    private fun finish() {
+    private fun finish(byItself: Boolean = true) {
+        val was = now != null
         ask++
         engine()?.stop()
         leftYoutube()
@@ -507,6 +514,7 @@ class MusicPlayer(
         dropped.clear()
         grownFor = ""
         changed()
+        if (byItself && was) over()
     }
 
     /** Dolby Atmos / Lossless for the song: what its source said, else what the player reports. */

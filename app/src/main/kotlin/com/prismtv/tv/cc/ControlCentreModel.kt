@@ -88,6 +88,9 @@ interface CcNowPlaying {
 
     /** A film or an episode plays behind the pages (not a song): the side buttons go back and forward 10 seconds. */
     val film: Boolean get() = false
+
+    /** A live channel plays behind the pages: no bar or length (it has none), a TV for its picture. */
+    val live: Boolean get() = false
 }
 
 /**
