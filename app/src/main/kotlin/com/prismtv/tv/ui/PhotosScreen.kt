@@ -188,8 +188,27 @@ private fun Square(p: Photo, focused: Boolean, modifier: Modifier) {
         }
         if (p.album) {
             Box(Modifier.offset(y = 58.dp).size(SQUARE, 45.dp).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.8f)))))
-            PText(p.title, 11.sp, FontWeight.Medium, Color.White, Modifier.offset(7.dp, 82.dp).width(89.dp), raw = true)
+            if (p.folder) {
+                // a folder on the box or a USB drive (pick E4): a folder sign, and where it is under its name
+                FolderSign(Modifier.offset(7.dp, 7.dp))
+                PText(p.title, 11.sp, FontWeight.Medium, Color.White, Modifier.offset(7.dp, 75.dp).width(89.dp), raw = true)
+                PText(p.place, 9.sp, FontWeight.Normal, Color.White.copy(alpha = 0.85f), Modifier.offset(7.dp, 89.dp).width(89.dp))
+            } else {
+                PText(p.title, 11.sp, FontWeight.Medium, Color.White, Modifier.offset(7.dp, 82.dp).width(89.dp), raw = true)
+            }
         }
+    }
+}
+
+/** A white folder on a dark rounded plate: an album that is a folder of the box's own photos. */
+@Composable
+private fun FolderSign(modifier: Modifier) {
+    Canvas(modifier.size(22.dp, 16.dp)) {
+        val u = size.width / 22f
+        drawRoundRect(Color.Black.copy(alpha = 0.78f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(4 * u))
+        // the tab, then the folder's body over it
+        drawRoundRect(Color.White, Offset(5 * u, 3.6f * u), Size(5.5f * u, 3 * u), androidx.compose.ui.geometry.CornerRadius(0.8f * u))
+        drawRoundRect(Color.White, Offset(5 * u, 5 * u), Size(12 * u, 7.5f * u), androidx.compose.ui.geometry.CornerRadius(1 * u))
     }
 }
 

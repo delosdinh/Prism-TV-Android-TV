@@ -30,10 +30,12 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * Pictures from the web (TMDb's), kept in memory (an eighth of the app's memory) and on disk (the app's cache,
  * trimmed to [DISK_BYTES]), decoded no larger than they are drawn. Six at a time; a picture asked for twice while it
- * loads is fetched once. `sample:SHAPE/N` pictures are drawn here for the made-up titles.
+ * loads is fetched once. `sample:SHAPE/N` pictures are drawn here for the made-up titles; `content://` ones are the
+ * box's own photos and covers ([boxPicture]).
  */
 class WebPictures(context: Context) : PictureSource {
     private val dir = File(context.cacheDir, "pictures").apply { mkdirs() }
+    private val resolver = context.applicationContext.contentResolver
     private val held = HashMap<String, WeakReference<Bitmap>>()
     private val memory = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
@@ -113,10 +115,15 @@ class WebPictures(context: Context) : PictureSource {
         }
         var made: Bitmap? = null
         try {
-            val file = if (url.startsWith(SAMPLE)) null else (onDisk(url) ?: return null)
+            val own = url.startsWith(OWN)
+            val file = if (url.startsWith(SAMPLE) || own) null else (onDisk(url) ?: return null)
             val wanted = synchronized(waiting) { me.askers > 0 || run { letGo(); false } }
             if (!wanted) return null
-            made = if (file == null) sample(url.removePrefix(SAMPLE), width) else decode(file, width)
+            made = when {
+                own -> boxPicture(url, width)
+                file == null -> sample(url.removePrefix(SAMPLE), width)
+                else -> decode(file, width)
+            }
         } catch (e: OutOfMemoryError) {
             memory.evictAll()
             synchronized(held) { held.clear() }
@@ -186,6 +193,26 @@ class WebPictures(context: Context) : PictureSource {
         // logos keep their transparency; the rest could be RGB_565, but posters and backdrops show banding there
         bitmap.prepareToDraw()
         return bitmap
+    }
+
+    /**
+     * One of the box's own pictures (a photo or an album's cover in Android's list, pick E4): never copied to the disk
+     * cache. Small ones are Android's own thumbnails (quick, and the only way to an album's cover); a photo shown large
+     * is decoded from its file, no larger than drawn. Both turn the photo the way its camera noted.
+     */
+    private fun boxPicture(url: String, width: Int): Bitmap? {
+        val uri = android.net.Uri.parse(url)
+        fun thumbnail(): Bitmap? = runCatching { resolver.loadThumbnail(uri, android.util.Size(width, width), null) }.getOrNull()
+        if (width <= THUMB_MAX || url.contains("/audio/")) return thumbnail()?.also { it.prepareToDraw() }
+        val full = runCatching {
+            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(resolver, uri)) { decoder, info, _ ->
+                // software copies: the glass reads the pictures it stands on
+                decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                val w = info.size.width
+                if (w > width) decoder.setTargetSize(width, maxOf(1, info.size.height * width / w))
+            }
+        }.getOrNull()
+        return (full ?: thumbnail())?.also { it.prepareToDraw() }
     }
 
     private val trimming = AtomicBoolean(false)
@@ -269,6 +296,10 @@ class WebPictures(context: Context) : PictureSource {
 
     private companion object {
         const val SAMPLE = "sample:"
+        const val OWN = "content://"
+
+        /** The box's own pictures up to this width come from Android's thumbnails. */
+        const val THUMB_MAX = 400
         const val DISK_BYTES = 160L * 1024 * 1024
         const val TRIM_EVERY_MS = 20_000L
         val WIDTHS = intArrayOf(240, 400, 640, 960, 1280, 1920)

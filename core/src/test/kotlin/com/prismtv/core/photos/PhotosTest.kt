@@ -80,7 +80,11 @@ class PhotosTest {
         val lib = SamplePhotos.library()
         assertEquals(44, lib.size)
         assertEquals(lib.sortedByDescending { it.date }, lib)
-        assertEquals(6, SamplePhotos.albums().size)
+        // six albums, then the box's three made-up folders
+        assertEquals(9, SamplePhotos.albums().size)
         assertTrue(SamplePhotos.album(SamplePhotos.albums()[0]).isNotEmpty())
+        val folder = SamplePhotos.albums().last()
+        assertTrue(folder.folder)
+        assertTrue(SamplePhotos.album(folder).all { it.src == Photos.FILES })
     }
 }

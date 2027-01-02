@@ -657,6 +657,13 @@ shot "music-card"
 again --es prism.keys hold
 sleep 0.8
 shot "music-card-menu"
+# the box's own music (made-up files "on the box" and "on a USB drive", pick E4): Recently Added after the made-up
+# catalogue's seven rows
+again --es prism.keys back
+sleep 0.5
+again --es prism.keys down,down,down,down,down,down,down
+sleep 1.5
+shot "music-files-row"
 # Search Music on the side keyboard (Keyboard: ABC, the default; Trung, 15 Dec 2026): what it is for over the keys,
 # the text large on the right, then typed with the word chips under it; then Light
 fresh --es prism.set.appearance dark --es prism.action music

@@ -289,6 +289,6 @@ class PhotosModel(
         const val COLUMNS = 8
         const val ROWS = 4
 
-        const val NO_PHOTOS = "No photos yet. Sign in to Plex, Jellyfin or Emby in Settings › Accounts, and choose which of them in Settings › Media › Photo sources."
+        const val NO_PHOTOS = "No photos yet. Put photos on the box or a USB drive, or sign in to Plex, Jellyfin or Emby in Settings › Accounts, and choose which of them in Settings › Media › Photo sources."
     }
 }

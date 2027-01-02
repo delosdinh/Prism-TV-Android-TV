@@ -59,7 +59,8 @@ class PhotosModelTest {
         assertEquals(PhotosModel.Area.TABS, m.area)
         m.onKey(Nav.RIGHT)
         assertEquals(PhotosModel.Section.ALBUMS, m.section)
-        assertEquals("6 albums", m.sub)
+        // six made-up albums, then the box's three made-up folders
+        assertEquals("9 albums", m.sub)
         m.onKey(Nav.DOWN)
         m.onKey(Nav.OK)
         assertEquals(PhotosModel.Section.ALBUM, m.section)
