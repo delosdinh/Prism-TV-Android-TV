@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.browse.CustomRowsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-30T04:32:07.027Z" hostname="ip-10-0-133-224" time="0.186">
+  <properties/>
+  <testcase name="listLinksAreReadAsTheAddOnReadsThem" classname="com.prismtv.core.browse.CustomRowsTest" time="0.009"/>
+  <testcase name="aListRowNeedsItsKeyAndATraktListReadsItsTitles" classname="com.prismtv.core.browse.CustomRowsTest" time="0.137"/>
+  <testcase name="aMadeRowIsKeptInTheLayoutAsTheAddOnKeepsIt" classname="com.prismtv.core.browse.CustomRowsTest" time="0.035"/>
+  <testcase name="keysNamesAndDiscoverWordsAreTheAddOns" classname="com.prismtv.core.browse.CustomRowsTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

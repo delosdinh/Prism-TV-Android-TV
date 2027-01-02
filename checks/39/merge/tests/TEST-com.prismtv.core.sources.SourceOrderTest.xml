@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sources.SourceOrderTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-01T11:34:53.140Z" hostname="runnervmtxfie" time="0.054">
+  <properties/>
+  <testcase name="audioLanguagesAsTheAddOnReadsThem" classname="com.prismtv.core.sources.SourceOrderTest" time="0.021"/>
+  <testcase name="nextEpisodePrefersTheSameKindOfSource" classname="com.prismtv.core.sources.SourceOrderTest" time="0.011"/>
+  <testcase name="suggestedOrderAndTheSecondLanguage" classname="com.prismtv.core.sources.SourceOrderTest" time="0.015"/>
+  <testcase name="failedServersAndDownloadingClips" classname="com.prismtv.core.sources.SourceOrderTest" time="0.004"/>
+  <testcase name="sortByAndVagueEntries" classname="com.prismtv.core.sources.SourceOrderTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

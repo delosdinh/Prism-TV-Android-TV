@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.MusicVideosTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-30T18:02:55.406Z" hostname="runnervmee2he" time="0.036">
+  <properties/>
+  <testcase name="a video kept and read back stays a video" classname="com.prismtv.core.music.MusicVideosTest" time="0.0"/>
+  <testcase name="a search finds official music videos by the artist or the song, live ones only when asked for" classname="com.prismtv.core.music.MusicVideosTest" time="0.016"/>
+  <testcase name="a song's own music video is the official one that names it, not a live, lyric or fan's video" classname="com.prismtv.core.music.MusicVideosTest" time="0.007"/>
+  <testcase name="YouTube's picks after a video are each pick's official video, in order, none twice" classname="com.prismtv.core.music.MusicVideosTest" time="0.001"/>
+  <testcase name="no music video when YouTube has none that is the song's" classname="com.prismtv.core.music.MusicVideosTest" time="0.005"/>
+  <testcase name="Up Next leaves out what played, what is queued and the same song's other videos" classname="com.prismtv.core.music.MusicVideosTest" time="0.002"/>
+  <testcase name="Up Next takes only official videos of a song, ten at a time" classname="com.prismtv.core.music.MusicVideosTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.PlayerSubtitlesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-21T20:02:58.336Z" hostname="runnervmee2he" time="0.046">
+  <properties/>
+  <testcase name="noOffersOrAFailedDownloadSaySo" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.023"/>
+  <testcase name="theListPutsMyLanguagesFirstThenTheRestByName" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.001"/>
+  <testcase name="moreListsTheOffersAndOkAddsOneWhileItPlays" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.013"/>
+  <testcase name="untrackedPlaysAndTitlesWithoutAnImdbIdHaveNoMore" classname="com.prismtv.tv.PlayerSubtitlesTest" time="0.009"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

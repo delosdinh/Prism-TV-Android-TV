@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.accounts.AccountsTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-30T04:32:06.826Z" hostname="ip-10-0-133-224" time="0.166">
+  <properties/>
+  <testcase name="traktSignsInWithTheirOwnAppIdAndAWaitingCode" classname="com.prismtv.core.accounts.AccountsTest" time="0.079"/>
+  <testcase name="aQrCodeHoldsTheLink" classname="com.prismtv.core.accounts.AccountsTest" time="0.022"/>
+  <testcase name="theSyncLineSaysWhereProgressComesFromAndGoes" classname="com.prismtv.core.accounts.AccountsTest" time="0.011"/>
+  <testcase name="aJellyfinServerSignsInByQuickConnectAndKeepsNoPassword" classname="com.prismtv.core.accounts.AccountsTest" time="0.01"/>
+  <testcase name="nuvioWaitsForAKeyAndReadsItsTokensClaims" classname="com.prismtv.core.accounts.AccountsTest" time="0.001"/>
+  <testcase name="sendingStartsOffAndTurnsOnWithASignInOrTheMdblistKey" classname="com.prismtv.core.accounts.AccountsTest" time="0.028"/>
+  <testcase name="simklsDeviceSignInAsksToWriteAndReadsItsErrors" classname="com.prismtv.core.accounts.AccountsTest" time="0.007"/>
+  <testcase name="simklFallsBackToThePinForAnOlderApp" classname="com.prismtv.core.accounts.AccountsTest" time="0.001"/>
+  <testcase name="plexKeepsOneDeviceIdAndStremioMakesASessionOfItsOwn" classname="com.prismtv.core.accounts.AccountsTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

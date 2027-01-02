@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.MusicPagesTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-28T13:23:55.123Z" hostname="runnervmee2he" time="0.21">
+  <properties/>
+  <testcase name="cardMenusAndTheLibrary" classname="com.prismtv.tv.MusicPagesTest" time="0.051"/>
+  <testcase name="listenNowAlbumNowPlayingAndBack" classname="com.prismtv.tv.MusicPagesTest" time="0.038"/>
+  <testcase name="theSideBarFoldsIntoAPillBesideSearchAndBack" classname="com.prismtv.tv.MusicPagesTest" time="0.008"/>
+  <testcase name="playlistsStartWithImportAPlaylist" classname="com.prismtv.tv.MusicPagesTest" time="0.081"/>
+  <testcase name="songsFromThePhoneOpenNowPlayingWithoutTheSideBarFlashing" classname="com.prismtv.tv.MusicPagesTest" time="0.013"/>
+  <testcase name="aSongPressedOnTheMusicPagePlaysInItsSideBar" classname="com.prismtv.tv.MusicPagesTest" time="0.019"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

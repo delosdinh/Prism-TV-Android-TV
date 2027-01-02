@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.net.ParallelReaderTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:20:03.646Z" hostname="runnervmtxfie" time="1.842">
+  <properties/>
+  <testcase name="theNetworkSettings" classname="com.prismtv.core.net.ParallelReaderTest" time="0.052"/>
+  <testcase name="aChunkThatBreaksIsAskedForAgainFromWhereItStopped" classname="com.prismtv.core.net.ParallelReaderTest" time="0.335"/>
+  <testcase name="aStretchInTheMiddleAndAFirstRequestAlreadyOpen" classname="com.prismtv.core.net.ParallelReaderTest" time="0.009"/>
+  <testcase name="theWholeStretchComesOutInOrder" classname="com.prismtv.core.net.ParallelReaderTest" time="0.017"/>
+  <testcase name="aRangeIsReadOnlyWhenTheServerAnswersThatRange" classname="com.prismtv.core.net.ParallelReaderTest" time="0.198"/>
+  <testcase name="aChunkThatKeepsFailingFailsTheRead" classname="com.prismtv.core.net.ParallelReaderTest" time="0.906"/>
+  <testcase name="theOtherConnectionsWaitUntilTheReadHasEarnedThem" classname="com.prismtv.core.net.ParallelReaderTest" time="0.118"/>
+  <testcase name="oneChunkMoreThanTheConnectionsIsAskedForAhead" classname="com.prismtv.core.net.ParallelReaderTest" time="0.207"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

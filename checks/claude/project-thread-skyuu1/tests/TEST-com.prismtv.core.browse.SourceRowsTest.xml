@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.browse.SourceRowsTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:08:30.843Z" hostname="ip-10-0-139-156" time="0.096">
+  <properties/>
+  <testcase name="anAddOnOfManyListsIsAlsoOfferedAsOneRowOfThemAllInThreeKinds" classname="com.prismtv.core.browse.SourceRowsTest" time="0.036"/>
+  <testcase name="anAddOnRowMergesItsCataloguesAndShowsEachTitleOnce" classname="com.prismtv.core.browse.SourceRowsTest" time="0.009"/>
+  <testcase name="anAddonsCataloguesAreOfferedAsTheAddOnOffersThem" classname="com.prismtv.core.browse.SourceRowsTest" time="0.004"/>
+  <testcase name="deadPictureLinksOfAnAddOnAreDroppedForTmdbsAndKeptAsDeadForHalfAnHour" classname="com.prismtv.core.browse.SourceRowsTest" time="0.015"/>
+  <testcase name="catalogueTitlesTakeTurns" classname="com.prismtv.core.browse.SourceRowsTest" time="0.0"/>
+  <testcase name="aFoldersFiltersBecomeTmdbsDiscoverWords" classname="com.prismtv.core.browse.SourceRowsTest" time="0.001"/>
+  <testcase name="addOnAndCollectionRowsAreKeptInTheLayout" classname="com.prismtv.core.browse.SourceRowsTest" time="0.004"/>
+  <testcase name="aCollectionIsARowOfItsFoldersAndAFolderHasATabPerSource" classname="com.prismtv.core.browse.SourceRowsTest" time="0.009"/>
+  <testcase name="becauseYouWatchedAndRandomListsAreOfferedForFilmsAndShowsAndEachApart" classname="com.prismtv.core.browse.SourceRowsTest" time="0.014"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

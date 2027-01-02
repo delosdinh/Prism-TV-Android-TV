@@ -1,0 +1,16 @@
+ASS ALIVE
+--------- beginning of main
+12-30 03:44:44.208 21168 21168 I ExoPlayerImpl: Init a077be8 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-30 03:44:44.550 21168 21168 I AssHandler: onSurfaceSizeChanged: width = 0, height = 0
+12-30 03:44:44.629 21168 21168 I AssHandler: onMediaItemTransition: item = androidx.media3.common.MediaItem@29c867d3, reason = 3
+12-30 03:44:44.656 21168 21168 I AssHandler: onSurfaceSizeChanged: width = 1920, height = 1080
+12-30 03:44:44.670 21168 21348 I AssHandler: setVideoSize: width = 1280, height = 720
+12-30 03:44:44.735 21168 21348 I AssHandler: createTrack: format = Format(3, English (ASS), video/x-matroska, text/x-ssa, null, -1, en, [-1, -1, -1.0, null], [-1, -1, -1])
+12-30 03:44:44.735 21168 21348 I AssHandler: createRender
+12-30 03:44:45.950 21168 21348 I AssHandler: Ass cacheSize: 128MB
+12-30 03:44:45.950 21168 21348 I AssHandler: Ass glyphSize: 10000
+12-30 03:44:46.351 21168 21168 I AssHandler: onTracksChanged androidx.media3.common.Tracks@e75b6204
+12-30 03:44:46.352 21168 21168 I AssHandler: setVideoSize: width = 1280, height = 720
+12-30 03:44:46.352 21168 21168 I AssHandler: subtitle track changed to Format(3, English (ASS), video/x-matroska, application/x-media3-cues, text/x-ssa, -1, en, [-1, -1, -1.0, null], [-1, -1, -1])
+12-30 03:44:51.342 21168 21168 I AssHandler: onVideoSizeChanged: width = 1280, height = 720
+12-30 03:44:54.856 21168 21168 I PrismTV : caps check: Not reported, net 196 Mbit/s, wired (Ethernet)

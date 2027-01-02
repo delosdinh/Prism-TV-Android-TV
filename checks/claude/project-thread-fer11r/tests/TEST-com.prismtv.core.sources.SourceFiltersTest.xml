@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sources.SourceFiltersTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-27T17:46:35.783Z" hostname="runnervmee2he" time="0.039">
+  <properties/>
+  <testcase name="theFiltersKeepWhatTheSettingsAllow" classname="com.prismtv.core.sources.SourceFiltersTest" time="0.015"/>
+  <testcase name="eachFormatSwitchLeavesOutItsOwnFormat" classname="com.prismtv.core.sources.SourceFiltersTest" time="0.012"/>
+  <testcase name="dolbyVisionWithNoHdr10UnderneathIsToldApartByItsName" classname="com.prismtv.core.sources.SourceFiltersTest" time="0.012"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

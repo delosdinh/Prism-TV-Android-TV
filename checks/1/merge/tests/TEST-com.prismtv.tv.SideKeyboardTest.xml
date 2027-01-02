@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.SideKeyboardTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-21T20:03:04.282Z" hostname="runnervmee2he" time="0.047">
+  <properties/>
+  <testcase name="a search offers whole names first - what it found, then the service's - and one of the keyboard's own words" classname="com.prismtv.tv.SideKeyboardTest" time="0.037"/>
+  <testcase name="Compact keyboard outside Search - every ask but a search on the card, only with ABC" classname="com.prismtv.tv.SideKeyboardTest" time="0.003"/>
+  <testcase name="with Android's keyboard chosen the ask stays off the side keys" classname="com.prismtv.tv.SideKeyboardTest" time="0.0"/>
+  <testcase name="an ask opens on the side keys, types with them and hands the text over with the tick" classname="com.prismtv.tv.SideKeyboardTest" time="0.0"/>
+  <testcase name="Keyboard suggestions - completions in the chips for a search or a name, never for a link or a password" classname="com.prismtv.tv.SideKeyboardTest" time="0.001"/>
+  <testcase name="what each ask wants - searches corrected, links letter for letter, passwords never said" classname="com.prismtv.tv.SideKeyboardTest" time="0.001"/>
+  <testcase name="a search's results as typed sit beside the keys - Right from the last column, OK picks with the keyboard closed" classname="com.prismtv.tv.SideKeyboardTest" time="0.004"/>
+  <testcase name="Back leaves without the text, and the phone types into it" classname="com.prismtv.tv.SideKeyboardTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

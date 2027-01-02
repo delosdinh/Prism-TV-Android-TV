@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.diag.BusyTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:20:24.098Z" hostname="runnervmtxfie" time="0.016">
+  <properties/>
+  <testcase name="memoryWatchSpeaksOnAJumpOrAHighHeapOnlyNowAndThen" classname="com.prismtv.core.diag.BusyTest" time="0.007"/>
+  <testcase name="busySaysWhatRunsAndWhatWasSlow" classname="com.prismtv.core.diag.BusyTest" time="0.004"/>
+  <testcase name="aJobThatMadeALotSaysSoSlowOrNot" classname="com.prismtv.core.diag.BusyTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

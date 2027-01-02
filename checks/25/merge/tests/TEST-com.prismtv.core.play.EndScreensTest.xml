@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.EndScreensTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-29T13:39:34.196Z" hostname="ip-10-0-135-242" time="0.009">
+  <properties/>
+  <testcase name="theEndScreenComesAtTheFirstStretchOfCreditsInTheSecondHalf" classname="com.prismtv.core.play.EndScreensTest" time="0.001"/>
+  <testcase name="watchCreditsHasTheTopRowAndTheScenesFillRowsNoWiderThanTheCorner" classname="com.prismtv.core.play.EndScreensTest" time="0.007"/>
+  <testcase name="aGapBetweenStretchesIsAMidCreditsSceneAndWhatFollowsTheLastIsPostCredits" classname="com.prismtv.core.play.EndScreensTest" time="0.001"/>
+  <testcase name="theNextEpisodesWordsFollowSpoilers" classname="com.prismtv.core.play.EndScreensTest" time="0.0"/>
+  <testcase name="aShortGapAPreviewCreditsToTheEndOrNoLengthAreNoScene" classname="com.prismtv.core.play.EndScreensTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

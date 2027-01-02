@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.browse.HomeLayoutTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2027-01-01T10:09:32.015Z" hostname="runnervmtxfie" time="0.036">
+  <properties/>
+  <testcase name="theBarsPagesMoveAlongTheBarIntoTheMenuTabAndToOff" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.017"/>
+  <testcase name="anEditedWatchNowGainsChannelsWatchedLatelyOnce" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.007"/>
+  <testcase name="editsAreKeptAndReadBack" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.006"/>
+  <testcase name="newInstallsHaveFourPagesInTheBarAndFourInTheMenu" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

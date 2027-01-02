@@ -1,0 +1,86 @@
+NDK: /usr/local/lib/android/sdk/ndk/30.0.16248370
+Reading package lists...
+NOTICE: 'ffmpeg' packaging is maintained in the 'Git' version control system at:
+https://salsa.debian.org/multimedia-team/ffmpeg.git
+Please use:
+git clone https://salsa.debian.org/multimedia-team/ffmpeg.git
+to retrieve the latest (possibly unreleased) updates to the package.
+Need to get 11.5 MB of source archives.
+Get:1 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2 (tar) [11.4 MB]
+Get:2 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2 (asc) [520 B]
+Get:3 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2 (diff) [58.1 kB]
+Get:4 http://archive.ubuntu.com/ubuntu resolute/universe ffmpeg 7:8.0.1-3ubuntu2 (dsc) [6104 B]
+dpkg-source: info: extracting ffmpeg in ffmpeg-8.0.1
+dpkg-source: info: unpacking ffmpeg_8.0.1.orig.tar.xz
+dpkg-source: info: unpacking ffmpeg_8.0.1-3ubuntu2.debian.tar.xz
+Fetched 11.5 MB in 1s (12.1 MB/s)
+FFmpeg source: ffmpeg-8.0.1 (/home/runner/work/_temp/prism-ffmpeg/ffmpeg_8.0.1-3ubuntu2.dsc)
+License: LGPL version 2.1 or later
+arm64-v8a libprismac3.so:
+  0x0000000000000001 (NEEDED)          Shared library: [libavcodec.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libavutil.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libdl.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libc.so]
+arm64-v8a libprismff.so:
+  0x0000000000000001 (NEEDED)          Shared library: [libavcodec.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libswresample.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libavutil.so]
+  0x0000000000000001 (NEEDED)          Shared library: [liblog.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libdl.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libc.so]
+arm64-v8a libswresample.so:
+  0x0000000000000001 (NEEDED)          Shared library: [libavutil.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libm.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libc.so]
+License: LGPL version 2.1 or later
+armeabi-v7a libprismac3.so:
+  0x00000001 (NEEDED)          Shared library: [libavcodec.so]
+  0x00000001 (NEEDED)          Shared library: [libavutil.so]
+  0x00000001 (NEEDED)          Shared library: [libdl.so]
+  0x00000001 (NEEDED)          Shared library: [libc.so]
+armeabi-v7a libprismff.so:
+  0x00000001 (NEEDED)          Shared library: [libavcodec.so]
+  0x00000001 (NEEDED)          Shared library: [libswresample.so]
+  0x00000001 (NEEDED)          Shared library: [libavutil.so]
+  0x00000001 (NEEDED)          Shared library: [liblog.so]
+  0x00000001 (NEEDED)          Shared library: [libdl.so]
+  0x00000001 (NEEDED)          Shared library: [libc.so]
+armeabi-v7a libswresample.so:
+  0x00000001 (NEEDED)          Shared library: [libavutil.so]
+  0x00000001 (NEEDED)          Shared library: [libm.so]
+  0x00000001 (NEEDED)          Shared library: [libc.so]
+License: LGPL version 2.1 or later
+x86_64 libprismac3.so:
+  0x0000000000000001 (NEEDED)          Shared library: [libavcodec.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libavutil.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libdl.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libc.so]
+x86_64 libprismff.so:
+  0x0000000000000001 (NEEDED)          Shared library: [libavcodec.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libswresample.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libavutil.so]
+  0x0000000000000001 (NEEDED)          Shared library: [liblog.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libdl.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libc.so]
+x86_64 libswresample.so:
+  0x0000000000000001 (NEEDED)          Shared library: [libavutil.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libm.so]
+  0x0000000000000001 (NEEDED)          Shared library: [libc.so]
+-rwxr-xr-x 1 runner runner 840392 Dec 25 03:17 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libavcodec.so
+-rwxr-xr-x 1 runner runner 683664 Dec 25 03:17 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libavutil.so
+-rwxr-xr-x 1 runner runner   7184 Dec 25 03:17 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismac3.so
+-rwxr-xr-x 1 runner runner 602312 Dec 25 03:03 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismdovi.so
+-rwxr-xr-x 1 runner runner   9848 Dec 25 03:17 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismff.so
+-rwxr-xr-x 1 runner runner  91040 Dec 25 03:17 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libswresample.so
+-rwxr-xr-x 1 runner runner 807092 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libavcodec.so
+-rwxr-xr-x 1 runner runner 623548 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libavutil.so
+-rwxr-xr-x 1 runner runner   5364 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismac3.so
+-rwxr-xr-x 1 runner runner 427108 Dec 25 03:03 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismdovi.so
+-rwxr-xr-x 1 runner runner   7572 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismff.so
+-rwxr-xr-x 1 runner runner  86736 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libswresample.so
+-rwxr-xr-x 1 runner runner 916000 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libavcodec.so
+-rwxr-xr-x 1 runner runner 690616 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libavutil.so
+-rwxr-xr-x 1 runner runner   7048 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismac3.so
+-rwxr-xr-x 1 runner runner 647992 Dec 25 03:03 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismdovi.so
+-rwxr-xr-x 1 runner runner   9776 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismff.so
+-rwxr-xr-x 1 runner runner 104584 Dec 25 03:18 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libswresample.so

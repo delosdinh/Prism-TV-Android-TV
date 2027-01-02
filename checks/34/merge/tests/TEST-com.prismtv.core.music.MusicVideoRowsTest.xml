@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.MusicVideoRowsTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-30T18:02:55.180Z" hostname="runnervmee2he" time="0.221">
+  <properties/>
+  <testcase name="YouTube's pages are kept six hours, Recently Watched never" classname="com.prismtv.core.music.MusicVideoRowsTest" time="0.06"/>
+  <testcase name="with nothing playing and nothing played the tab still has new and top videos" classname="com.prismtv.core.music.MusicVideoRowsTest" time="0.015"/>
+  <testcase name="new music videos come from the New releases shelf, top ones from the video chart" classname="com.prismtv.core.music.MusicVideoRowsTest" time="0.002"/>
+  <testcase name="the artists listened to most count plays once, liked songs twice and library artists three times" classname="com.prismtv.core.music.MusicVideoRowsTest" time="0.007"/>
+  <testcase name="a music video that starts goes to the top of Recently Watched, once" classname="com.prismtv.core.music.MusicVideoRowsTest" time="0.088"/>
+  <testcase name="the Music Videos tab has the playing artist, Recently Watched, the artists played most, new and top videos" classname="com.prismtv.core.music.MusicVideoRowsTest" time="0.028"/>
+  <testcase name="the made-up music's tab loads more of its first row, then stops" classname="com.prismtv.core.music.MusicVideoRowsTest" time="0.015"/>
+  <testcase name="a page of YouTube's videos gives its next page, asked as its web player asks it" classname="com.prismtv.core.music.MusicVideoRowsTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

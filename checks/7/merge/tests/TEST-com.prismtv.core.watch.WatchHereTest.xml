@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.watch.WatchHereTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-23T08:40:18.520Z" hostname="runnervmee2he" time="0.217">
+  <properties/>
+  <testcase name="anHevcFilmWithDtsKeepsItsOtherSoundAndSaysWhatIsLeftOut" classname="com.prismtv.core.watch.WatchHereTest" time="0.069"/>
+  <testcase name="thePhonesPlayerErrorIsLoggedWithoutLinks" classname="com.prismtv.core.watch.WatchHereTest" time="0.004"/>
+  <testcase name="theBoxServesTheFilmUnderItsTokenAndPassesOnOrRefusesTheRest" classname="com.prismtv.core.watch.WatchHereTest" time="0.042"/>
+  <testcase name="anHlsFilmsSubtitlesAreNamedInItsPlaylistAndTimedToItsPieces" classname="com.prismtv.core.watch.WatchHereTest" time="0.013"/>
+  <testcase name="aFilmWithOnlyDtsOrTrueHdIsRefusedInPlainWords" classname="com.prismtv.core.watch.WatchHereTest" time="0.0"/>
+  <testcase name="aFilmTheIphoneCantPlayGoesToAnotherAppWholeAndASignedOneThroughTheBox" classname="com.prismtv.core.watch.WatchHereTest" time="0.003"/>
+  <testcase name="aSongForThePhoneGoesAsItIsOrThroughTheBox" classname="com.prismtv.core.watch.WatchHereTest" time="0.004"/>
+  <testcase name="anH264FilmIsCutIntoPiecesThatJoinExactly" classname="com.prismtv.core.watch.WatchHereTest" time="0.027"/>
+  <testcase name="anHdrFilmSaysSoInItsPlaylistAndTheViewersLanguagePlaysFirst" classname="com.prismtv.core.watch.WatchHereTest" time="0.015"/>
+  <testcase name="subtitlesAreKeptForThePhonesPlayerAsWebVtt" classname="com.prismtv.core.watch.WatchHereTest" time="0.0"/>
+  <testcase name="thePhoneServerHandsWatchPathsToTheFilmsAndChecksTheHost" classname="com.prismtv.core.watch.WatchHereTest" time="0.022"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

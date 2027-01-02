@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.looks.OwnFontsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-21T19:54:43.844Z" hostname="runnervmee2he" time="0.02">
+  <properties/>
+  <testcase name="theSettingDrawsYourOwnSetOnlyWhenItIsHere" classname="com.prismtv.core.looks.OwnFontsTest" time="0.002"/>
+  <testcase name="namesFindTheirSlotAsTheFontPackAndTheFamiliesNameThem" classname="com.prismtv.core.looks.OwnFontsTest" time="0.001"/>
+  <testcase name="filesAreKeptBySlotOnlyWhenTheyAreFonts" classname="com.prismtv.core.looks.OwnFontsTest" time="0.016"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.browse.TitlesTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2027-01-02T01:09:26.300Z" hostname="runnervmtxfie" time="0.044">
+  <properties/>
+  <testcase name="aFilmIsDirectedByAndAShowIsCreatedBy" classname="com.prismtv.core.browse.TitlesTest" time="0.0"/>
+  <testcase name="onlyAJobIsWordedNeverAPartSomeonePlays" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="theDirectorOrShowrunnerLeadsTheCastAndCrewRow" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="theTitlePagesFacts" classname="com.prismtv.core.browse.TitlesTest" time="0.022"/>
+  <testcase name="aFilmFromItsDetails" classname="com.prismtv.core.browse.TitlesTest" time="0.007"/>
+  <testcase name="aShowFromAListResultUsesTheGenreMap" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="aShowsStateAndLine" classname="com.prismtv.core.browse.TitlesTest" time="0.0"/>
+  <testcase name="aTitleSaysWhatIsHappeningWithIt" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="smallHelpers" classname="com.prismtv.core.browse.TitlesTest" time="0.001"/>
+  <testcase name="topTenTakesThePosterWithoutLetteringAndLogosArePng" classname="com.prismtv.core.browse.TitlesTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

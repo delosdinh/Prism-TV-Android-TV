@@ -1,0 +1,54 @@
+MUSIC ALIVE
+  Media button session is com.prismtv.tv/androidx.media3.session.id. (userId=0)
+  Sessions Stack - have 3 sessions:
+    androidx.media3.session.id. com.prismtv.tv/androidx.media3.session.id. (userId=0)
+      ownerPid=23072, ownerUid=10122, userId=0
+      package=com.prismtv.tv
+      launchIntent=PendingIntent{1fe30ef: PendingIntentRecord{c20ef0e com.prismtv.tv startActivity (allowlist: 32f3d25:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+      mediaButtonReceiver=null
+      active=true
+      flags=7
+      rating type=0
+      controllers: 6
+      state=PlaybackState {state=PLAYING(3), position=13896, buffered position=59271, speed=1.0, updated=1834941, actions=7340027, custom actions=[], active item id=0, error=null}
+--
+  uid=10122 packages=com.prismtv.tv 
+Media session config:
+  media_button_receiver_fgs_allowlist_duration_ms: [cur: 10000, def: 10000]
+  media_session_calback_fgs_allowlist_duration_ms: [cur: 10000, def: 10000]
+  media_session_callback_fgs_while_in_use_temp_allow_duration_ms: [cur: 10000, def: 10000]
+--------- beginning of main
+01-02 03:00:19.505 10936 10936 I ExoPlayerImpl: Init 77ec58e [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+01-02 03:15:00.777 20176 20176 I PrismTV : Music: playing from Sample (file, Dolby Atmos); stream found in 3 ms
+01-02 03:15:00.778 20176 20176 I PrismTV : Music: started in 1 ms from Sample
+01-02 03:15:23.392 20378 20378 I PrismTV : Music: playing from Sample (file, Dolby Atmos); stream found in 92 ms
+01-02 03:15:23.395 20378 20378 I PrismTV : Music: started in 3 ms from Sample
+01-02 03:15:44.760 20588 20588 I PrismTV : Music: playing from Sample (file, Dolby Atmos); stream found in 88 ms
+01-02 03:15:44.762 20588 20588 I PrismTV : Music: started in 2 ms from Sample
+01-02 03:15:57.287 20795 20795 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2486 ms
+01-02 03:15:57.293 20795 20795 I PrismTV : Music: started in 6 ms from Sample
+01-02 03:16:50.255 21358 21358 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2592 ms
+01-02 03:16:50.256 21358 21358 I PrismTV : Music: started in 1 ms from Sample
+01-02 03:17:08.224 21565 21565 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2643 ms
+01-02 03:17:08.232 21565 21565 I PrismTV : Music: started in 8 ms from Sample
+01-02 03:17:19.274 21731 21731 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 178 ms
+01-02 03:17:19.277 21731 21731 I PrismTV : Music: started in 3 ms from Sample
+01-02 03:17:36.219 21899 21899 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2903 ms
+01-02 03:17:36.220 21899 21899 I PrismTV : Music: started in 1 ms from Sample
+01-02 03:17:49.450 22065 22065 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2523 ms
+01-02 03:17:49.455 22065 22065 I PrismTV : Music: started in 5 ms from Sample
+01-02 03:18:12.367 22255 22255 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 3009 ms
+01-02 03:18:12.368 22255 22255 I PrismTV : Music: started in 1 ms from Sample
+01-02 03:18:14.851 22255 22290 I PrismTV : Lyrics translation: en-vi-3.0 fetched in 5401 ms
+01-02 03:18:15.494 22255 22290 I PrismTV : Lyrics translation: 7 lines, en-vi-3.0, 643 ms
+01-02 03:18:28.013 22458 22458 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2340 ms
+01-02 03:18:28.014 22458 22458 I PrismTV : Music: started in 1 ms from Sample
+01-02 03:19:05.566 22703 22703 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 1717 ms
+01-02 03:19:05.567 22703 22703 I PrismTV : Music: started in 1 ms from Sample
+01-02 03:19:17.481 22882 22882 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2089 ms
+01-02 03:19:17.482 22882 22882 I PrismTV : Music: started in 1 ms from Sample
+01-02 03:19:28.581 23072 23072 I ExoPlayerImpl: Init 482c1e4 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+01-02 03:19:28.648 23072 23072 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 4 ms
+01-02 03:19:31.576   472  1331 D MediaSessionService: Media button session is changed to com.prismtv.tv/androidx.media3.session.id. (userId=0)
+01-02 03:19:31.594   472  1620 I MediaSessionService: tempAllowlistTargetPkgIfPossible callingPackage:com.google.android.bluetooth targetPackage:com.prismtv.tv reason:MediaSessionRecord:android.support.v4.media.session.command.GET_EXTRA_BINDER [WIU] [FGS]
+01-02 03:19:31.717 23072 23072 I PrismTV : Music: started in 3069 ms from Sample

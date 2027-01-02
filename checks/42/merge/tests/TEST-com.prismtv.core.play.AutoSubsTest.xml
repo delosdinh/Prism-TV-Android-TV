@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.AutoSubsTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:08:38.053Z" hostname="runnervmtxfie" time="0.019">
+  <properties/>
+  <testcase name="theAudiosLanguageFirstWhenItIsYoursAndNeverForced" classname="com.prismtv.core.play.AutoSubsTest" time="0.001"/>
+  <testcase name="subtitlesAlreadyOnAndOnesChosenMeanwhileStay" classname="com.prismtv.core.play.AutoSubsTest" time="0.004"/>
+  <testcase name="onWhileMutedAndBackAsTheyWere" classname="com.prismtv.core.play.AutoSubsTest" time="0.011"/>
+  <testcase name="offAsksNothing" classname="com.prismtv.core.play.AutoSubsTest" time="0.0"/>
+  <testcase name="onlyJumpsOfThirtySecondsOrLessTurnThemOn" classname="com.prismtv.core.play.AutoSubsTest" time="0.0"/>
+  <testcase name="whichJumpsCount" classname="com.prismtv.core.play.AutoSubsTest" time="0.0"/>
+  <testcase name="mutedAndSkippedBackTogetherEndOnlyWhenBothAreOver" classname="com.prismtv.core.play.AutoSubsTest" time="0.001"/>
+  <testcase name="afterSkippingBackUntilPastThePlaceJumpedFrom" classname="com.prismtv.core.play.AutoSubsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

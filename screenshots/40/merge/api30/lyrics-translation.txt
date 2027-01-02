@@ -1,0 +1,2 @@
+01-01 15:19:15.469 21952 21984 I PrismTV : Lyrics translation: en-vi-3.0 fetched in 3303 ms
+01-01 15:19:16.796 21952 21984 I PrismTV : Lyrics translation: 7 lines, en-vi-3.0, 1327 ms

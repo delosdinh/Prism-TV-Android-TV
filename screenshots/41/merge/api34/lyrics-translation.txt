@@ -1,0 +1,2 @@
+01-02 01:54:02.908 23293 23324 I PrismTV : Lyrics translation: en-vi-3.0 fetched in 8042 ms
+01-02 01:54:03.814 23293 23324 I PrismTV : Lyrics translation: 7 lines, en-vi-3.0, 903 ms

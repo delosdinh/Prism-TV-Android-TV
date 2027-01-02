@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.browse.TmdbCardsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:08:32.095Z" hostname="runnervmtxfie" time="0.017">
+  <properties/>
+  <testcase name="theMemoryCacheCountsLettersAndLeavesLongAnswersToTheDisk" classname="com.prismtv.core.browse.TmdbCardsTest" time="0.0"/>
+  <testcase name="aShowsCardLeavesOutCastRecommendationsAndOtherLanguagesPictures" classname="com.prismtv.core.browse.TmdbCardsTest" time="0.016"/>
+  <testcase name="aCardIsKeptSmallOnDiskAndInMemorySoTheFullAnswerIsReadOnce" classname="com.prismtv.core.browse.TmdbCardsTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.CreditsGuessTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:43:54.997Z" hostname="runnervmtxfie" time="0.002">
+  <properties/>
+  <testcase name="aChapterNamedForTheCreditsInTheSecondHalf" classname="com.prismtv.core.play.CreditsGuessTest" time="0.001"/>
+  <testcase name="aChapterFirstThenTheLearntLengthThenNothing" classname="com.prismtv.core.play.CreditsGuessTest" time="0.0"/>
+  <testcase name="theShowsOwnLengthIsTheMedianOfItsLastSix" classname="com.prismtv.core.play.CreditsGuessTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

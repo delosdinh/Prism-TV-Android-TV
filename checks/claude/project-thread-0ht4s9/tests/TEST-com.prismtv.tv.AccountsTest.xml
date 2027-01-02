@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.AccountsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-21T19:55:41.158Z" hostname="runnervmee2he" time="0.155">
+  <properties/>
+  <testcase name="theKeyboardGoesToTheNearestKeyAndShiftsOnce" classname="com.prismtv.tv.AccountsTest" time="0.078"/>
+  <testcase name="aTmdbKeyIsTypedSavedAndCheckedAndCanBeRemoved" classname="com.prismtv.tv.AccountsTest" time="0.013"/>
+  <testcase name="theCardsGoFourToARowUnderSyncAndAllAccounts" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
+  <testcase name="backOnTheKeyboardKeepsNothing" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
+  <testcase name="traktAsksForTheirOwnAppIdThenSignsInWithACodeAndBecomesTheMainSource" classname="com.prismtv.tv.AccountsTest" time="0.062"/>
+  <testcase name="textTypedFromAPhoneGoesIntoTheOpenKeyboardAndDoneHandsItOver" classname="com.prismtv.tv.AccountsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.MusicSourcesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-21T13:22:30.855Z" hostname="runnervmee2he" time="0.003">
+  <properties/>
+  <testcase name="a long list scrolls a row at a time and starts with the playing one in view" classname="com.prismtv.tv.MusicSourcesTest" time="0.002"/>
+  <testcase name="opens on the source that plays, OK picks the focused one, Back none" classname="com.prismtv.tv.MusicSourcesTest" time="0.001"/>
+  <testcase name="tags, lines and the count read as the add-on's" classname="com.prismtv.tv.MusicSourcesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+   9.92 s  whole 200  open=1  most=1  requests=1
+   9.97 s  range 8388608-12582911 206  open=2  most=2  requests=2
+  10.02 s  closed by Prism TV  open=2  most=2  requests=2
+  10.03 s  closed by Prism TV  open=1  most=2  requests=2
+  10.14 s  range 23579803-23579871 206  open=1  most=2  requests=3
+  10.21 s  range 757-23579802 206  open=1  most=2  requests=4
+  10.26 s  range 8389365-12583668 206  open=2  most=2  requests=5
+  10.27 s  range 4195061-8389364 206  open=3  most=3  requests=6
+  14.42 s  range 12583669-16777972 206  open=2  most=3  requests=7
+  14.95 s  closed by Prism TV  open=2  most=3  requests=7
+  15.49 s  range 16777973-20972276 206  open=2  most=3  requests=8
+  17.16 s  range 20972277-23579802 206  open=2  most=3  requests=9

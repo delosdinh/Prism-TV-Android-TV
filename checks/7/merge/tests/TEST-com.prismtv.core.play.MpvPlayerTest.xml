@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.MpvPlayerTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-23T08:40:16.093Z" hostname="runnervmee2he" time="0.182">
+  <properties/>
+  <testcase name="a video mpv can't open is told as failed, and its log lines lose their links" classname="com.prismtv.core.play.MpvPlayerTest" time="0.017"/>
+  <testcase name="Settings › Playback as mpv's options" classname="com.prismtv.core.play.MpvPlayerTest" time="0.001"/>
+  <testcase name="Play after the end opens the video again from the start" classname="com.prismtv.core.play.MpvPlayerTest" time="0.008"/>
+  <testcase name="track names as the Audio and Subtitles buttons list them" classname="com.prismtv.core.play.MpvPlayerTest" time="0.036"/>
+  <testcase name="open hands mpv the box's options, the headers one by one and the start" classname="com.prismtv.core.play.MpvPlayerTest" time="0.007"/>
+  <testcase name="a debug trace passes on only the decoder and picture lines, and each video says its decoder once" classname="com.prismtv.core.play.MpvPlayerTest" time="0.112"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.NextEpisodeSourceTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:21:19.674Z" hostname="runnervmtxfie" time="0.09">
+  <properties/>
+  <testcase name="thePackThatSentAnotherEpisodeIsNotAskedTwice" classname="com.prismtv.tv.NextEpisodeSourceTest" time="0.069"/>
+  <testcase name="theRightFileANamelessOneAndAnimePlayAsBefore" classname="com.prismtv.tv.NextEpisodeSourceTest" time="0.007"/>
+  <testcase name="theNextSourceIsTriedUntilOneSendsTheEpisode" classname="com.prismtv.tv.NextEpisodeSourceTest" time="0.004"/>
+  <testcase name="aStandInClipIsNeverPlayed" classname="com.prismtv.tv.NextEpisodeSourceTest" time="0.004"/>
+  <testcase name="oneChosenInTheListComesBackThereTaggedAndPlaysWhenChosenAgain" classname="com.prismtv.tv.NextEpisodeSourceTest" time="0.002"/>
+  <testcase name="threeWrongOnesBringTheList" classname="com.prismtv.tv.NextEpisodeSourceTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

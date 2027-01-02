@@ -1,0 +1,146 @@
+MPV ALIVE
+--------- beginning of main
+01-02 12:58:25.160 24472 24472 W PrismMpv: decoder OMX.google.h264.decoder video/avc software-only=false hardware=false vendor=false
+01-02 12:58:25.161 24472 24472 W PrismMpv: decoder OMX.google.h263.decoder video/3gpp software-only=false hardware=false vendor=false
+01-02 12:58:25.162 24472 24472 W PrismMpv: decoder OMX.google.hevc.decoder video/hevc software-only=false hardware=false vendor=false
+01-02 12:58:25.163 24472 24472 W PrismMpv: decoder OMX.google.mpeg4.decoder video/mp4v-es software-only=false hardware=false vendor=false
+01-02 12:58:25.164 24472 24472 W PrismMpv: decoder OMX.google.vp8.decoder video/x-vnd.on2.vp8 software-only=false hardware=false vendor=false
+01-02 12:58:25.165 24472 24472 W PrismMpv: decoder OMX.google.vp9.decoder video/x-vnd.on2.vp9 software-only=false hardware=false vendor=false
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Container reported FPS: 24.000000
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Codec list:
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: h264_mediacodec (h264) - H.264 Android MediaCodec decoder
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Opening decoder h264
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec...
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Could not create device.
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec-copy...
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Trying hardware decoding via h264_mediacodec-mediacodec-copy.
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Using underlying hw-decoder 'h264_mediacodec'
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Requesting 4 threads for decoding.
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Pixel formats supported by decoder: mediacodec
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Codec profile: High (0x64)
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv vd: Requesting pixfmt 'mediacodec' from decoder.
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Using surface 0x0
+01-02 12:58:25.464 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec 0x0 failed to start
+01-02 12:58:25.465 24472 24789 W PrismMpv: mpv vd: Could not open codec.
+01-02 12:58:25.465 24472 24789 W PrismMpv: mpv vd: Attempting next decoding method after failure of h264_mediacodec-mediacodec-copy.
+01-02 12:58:25.465 24472 24789 W PrismMpv: mpv vd: Using software decoding.
+01-02 12:58:25.465 24472 24789 W PrismMpv: mpv vd: Detected 2 logical cores.
+01-02 12:58:25.465 24472 24789 W PrismMpv: mpv vd: Requesting 3 threads for decoding.
+01-02 12:58:25.469 24472 24789 W PrismMpv: mpv vd: DR failed - disabling.
+01-02 12:58:25.475 24472 24789 W PrismMpv: mpv vd: Selected decoder: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+01-02 12:58:25.559 24472 24789 W PrismMpv: mpv vd: Using software decoding.
+01-02 12:58:25.561 24472 24789 W PrismMpv: mpv vd: Decoder format: 1280x720 yuv420p auto/auto/auto/auto/auto CL=mpeg2/4/h264 crop=1280x720+0+0 A=none
+01-02 12:58:25.561 24472 24789 W PrismMpv: mpv vd: Using container aspect ratio.
+01-02 12:58:26.114 24472 24789 W PrismMpv: mpv vd: Container reported FPS: 24.000000
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: Codec list:
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: h264_mediacodec (h264) - H.264 Android MediaCodec decoder
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: Opening decoder h264
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec...
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: Could not create device.
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec-copy...
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: Trying hardware decoding via h264_mediacodec-mediacodec-copy.
+01-02 12:58:26.115 24472 24789 W PrismMpv: mpv vd: Using underlying hw-decoder 'h264_mediacodec'
+01-02 12:58:26.125 24472 24789 W PrismMpv: mpv vd: Requesting 4 threads for decoding.
+01-02 12:58:26.125 24472 24789 W PrismMpv: mpv vd: Pixel formats supported by decoder: mediacodec
+01-02 12:58:26.125 24472 24789 W PrismMpv: mpv vd: Codec profile: High (0x64)
+01-02 12:58:26.125 24472 24789 W PrismMpv: mpv vd: Requesting pixfmt 'mediacodec' from decoder.
+01-02 12:58:26.129 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+01-02 12:58:26.130 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Using surface 0x0
+01-02 12:58:26.130 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec 0x0 failed to start
+01-02 12:58:26.130 24472 24789 W PrismMpv: mpv vd: Could not open codec.
+01-02 12:58:26.131 24472 24789 W PrismMpv: mpv vd: Attempting next decoding method after failure of h264_mediacodec-mediacodec-copy.
+01-02 12:58:26.131 24472 24789 W PrismMpv: mpv vd: Using software decoding.
+01-02 12:58:26.131 24472 24789 W PrismMpv: mpv vd: Detected 2 logical cores.
+01-02 12:58:26.131 24472 24789 W PrismMpv: mpv vd: Requesting 3 threads for decoding.
+01-02 12:58:26.142 24472 24789 W PrismMpv: mpv vd: DR failed - disabling.
+01-02 12:58:26.145 24472 24789 W PrismMpv: mpv vd: Selected decoder: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+01-02 12:58:26.156 24472 24789 W PrismMpv: mpv vo/gpu/opengl: Initializing GPU context 'android'
+01-02 12:58:26.157 24472 24789 W PrismMpv: mpv vo/gpu/opengl: EGL_VERSION=1.4 Android META-EGL
+01-02 12:58:26.159 24472 24789 W PrismMpv: mpv vo/gpu/opengl: EGL_VENDOR=Android
+01-02 12:58:26.159 24472 24789 W PrismMpv: mpv vo/gpu/opengl: EGL_CLIENT_APIS=OpenGL_ES
+01-02 12:58:26.159 24472 24789 W PrismMpv: mpv vo/gpu/opengl: Trying to create GLES 2.x + context.
+01-02 12:58:26.187 24472 24789 W PrismMpv: mpv vo/gpu/opengl: GL_VERSION='OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)'
+01-02 12:58:26.190 24472 24789 W PrismMpv: mpv vo/gpu/opengl: Detected GLES 3.0.
+01-02 12:58:26.191 24472 24789 W PrismMpv: mpv vo/gpu/opengl: GL_VENDOR='Google (Google Inc.)'
+01-02 12:58:26.191 24472 24789 W PrismMpv: mpv vo/gpu/opengl: GL_RENDERER='Android Emulator OpenGL ES Translator (Google SwiftShader)'
+01-02 12:58:26.191 24472 24789 W PrismMpv: mpv vo/gpu/opengl: GL_SHADING_LANGUAGE_VERSION='OpenGL ES GLSL ES 3.00'
+01-02 12:58:26.192 24472 24789 W PrismMpv: mpv vo/gpu/opengl: Loaded extension GL_EXT_color_buffer_half_float.
+01-02 12:58:26.192 24472 24789 W PrismMpv: mpv vo/gpu/opengl: 16 bit UNORM textures not available.
+01-02 12:58:26.192 24472 24789 W PrismMpv: mpv vo/gpu: Testing FBO format rgba16f
+01-02 12:58:26.193 24472 24789 W PrismMpv: mpv vo/gpu: Using FBO format rgba16f.
+01-02 12:58:26.193 24472 24789 W PrismMpv: mpv vo/gpu: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=0).
+01-02 12:58:26.193 24472 24789 W PrismMpv: mpv vo/gpu: reconfig to 960x540 rgba rgb/bt.709/srgb/full/display CL=mpeg1/jpeg
+01-02 12:58:26.194 24472 24789 W PrismMpv: mpv vo/gpu: Resize: 1920x1080
+01-02 12:58:26.195 24472 24789 W PrismMpv: mpv vo/gpu: Window size: 1920x1080 (Borders: l=0 t=0 r=0 b=0)
+01-02 12:58:26.195 24472 24789 W PrismMpv: mpv vo/gpu: Video source: 960x540 (1:1)
+01-02 12:58:26.195 24472 24789 W PrismMpv: mpv vo/gpu: Video display: (0, 0) 960x540 -> (0, 0) 1920x1080
+01-02 12:58:26.195 24472 24789 W PrismMpv: mpv vo/gpu: Video scale: 2.000000/2.000000
+01-02 12:58:26.195 24472 24789 W PrismMpv: mpv vo/gpu: OSD borders: l=0 t=0 r=0 b=0
+01-02 12:58:26.196 24472 24789 W PrismMpv: mpv vo/gpu: Video borders: l=0 t=0 r=0 b=0
+01-02 12:58:26.196 24472 24789 W PrismMpv: mpv vo/gpu: Reported display depth: 8
+01-02 12:58:26.196 24472 24789 W PrismMpv: mpv vo/gpu: Texture for plane 0: 960x540
+01-02 12:58:26.196 24472 24789 W PrismMpv: mpv vo/gpu: Testing FBO format rgba16f
+01-02 12:58:26.196 24472 24789 W PrismMpv: mpv vo/gpu: Using FBO format rgba16f.
+01-02 12:58:26.264 24472 24789 W PrismMpv: mpv vd: Container reported FPS: 24.000000
+01-02 12:58:26.264 24472 24789 W PrismMpv: mpv vd: Codec list:
+01-02 12:58:26.264 24472 24789 W PrismMpv: mpv vd: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+01-02 12:58:26.264 24472 24789 W PrismMpv: mpv vd: h264_mediacodec (h264) - H.264 Android MediaCodec decoder
+01-02 12:58:26.264 24472 24789 W PrismMpv: mpv vd: Opening decoder h264
+01-02 12:58:26.264 24472 24789 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec...
+01-02 12:58:26.264 24472 24789 W PrismMpv: mpv vo/gpu: Loading hwdec drivers for format: 'mediacodec'
+01-02 12:58:26.266 24472 24789 W PrismMpv: mpv vo/gpu: Loading hwdec driver 'aimagereader'
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv vd: Trying hardware decoding via h264_mediacodec-mediacodec.
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv vd: Using underlying hw-decoder 'h264_mediacodec'
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv vd: Requesting 4 threads for decoding.
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv vd: Pixel formats supported by decoder: mediacodec
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv vd: Codec profile: High (0x64)
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv vd: Requesting pixfmt 'mediacodec' from decoder.
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Using surface 0xb6e9f630
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec 0x0 failed to start
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv vd: Could not open codec.
+01-02 12:58:26.275 24472 24789 W PrismMpv: mpv vd: Attempting next decoding method after failure of h264_mediacodec-mediacodec.
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec-copy...
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Trying hardware decoding via h264_mediacodec-mediacodec-copy.
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Using underlying hw-decoder 'h264_mediacodec'
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Requesting 4 threads for decoding.
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Pixel formats supported by decoder: mediacodec
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Codec profile: High (0x64)
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Requesting pixfmt 'mediacodec' from decoder.
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Using surface 0x0
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec 0x0 failed to start
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Could not open codec.
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Attempting next decoding method after failure of h264_mediacodec-mediacodec-copy.
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Using software decoding.
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Detected 2 logical cores.
+01-02 12:58:26.277 24472 24789 W PrismMpv: mpv vd: Requesting 3 threads for decoding.
+01-02 12:58:26.280 24472 24789 W PrismMpv: mpv vo/gpu: DR path suspected slow/uncached, disabling.
+01-02 12:58:26.282 24472 24789 W PrismMpv: mpv vd: DR failed - disabling.
+01-02 12:58:26.290 24472 24789 W PrismMpv: mpv vd: Selected decoder: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+01-02 12:58:26.483 24472 24789 W PrismMpv: mpv vd: Using software decoding.
+01-02 12:58:26.485 24472 24789 W PrismMpv: mpv vd: Decoder format: 1280x720 yuv420p auto/auto/auto/auto/auto CL=mpeg2/4/h264 crop=1280x720+0+0 A=none
+01-02 12:58:26.485 24472 24789 W PrismMpv: mpv vd: Using container aspect ratio.
+01-02 12:58:26.490 24472 24789 W PrismMpv: mpv vo/gpu: reconfig to 1280x720 yuv420p bt.709/bt.709/bt.1886/limited/display CL=mpeg2/4/h264 crop=1280x720+0+0 A=none
+01-02 12:58:26.491 24472 24789 W PrismMpv: mpv vo/gpu: Resize: 1920x1080
+01-02 12:58:26.491 24472 24789 W PrismMpv: mpv vo/gpu: Window size: 1920x1080 (Borders: l=0 t=0 r=0 b=0)
+01-02 12:58:26.491 24472 24789 W PrismMpv: mpv vo/gpu: Video source: 1280x720 (1:1)
+01-02 12:58:26.492 24472 24789 W PrismMpv: mpv vo/gpu: Video display: (0, 0) 1280x720 -> (0, 0) 1920x1080
+01-02 12:58:26.492 24472 24789 W PrismMpv: mpv vo/gpu: Video scale: 1.500000/1.500000
+01-02 12:58:26.492 24472 24789 W PrismMpv: mpv vo/gpu: OSD borders: l=0 t=0 r=0 b=0
+01-02 12:58:26.492 24472 24789 W PrismMpv: mpv vo/gpu: Video borders: l=0 t=0 r=0 b=0
+01-02 12:58:26.492 24472 24789 W PrismMpv: mpv vo/gpu: Reported display depth: 8
+01-02 12:58:26.492 24472 24789 W PrismMpv: mpv vo/gpu: Texture for plane 0: 1280x720
+01-02 12:58:26.495 24472 24789 W PrismMpv: mpv vo/gpu: Texture for plane 1: 640x360
+01-02 12:58:26.495 24472 24789 W PrismMpv: mpv vo/gpu: Texture for plane 2: 640x360
+01-02 12:58:26.496 24472 24789 W PrismMpv: mpv vo/gpu: Testing FBO format rgba16f
+01-02 12:58:26.496 24472 24789 W PrismMpv: mpv vo/gpu: Using FBO format rgba16f.
+01-02 12:58:27.138 24472 24789 W PrismMpv: mpv vo/gpu: Dither to 8.
+01-02 12:58:27.646 24472 24789 W PrismMpv: mpv video decoder: software (h264)
+01-02 12:58:29.143 24472 24472 I PrismTV : caps check: Not reported, net 146 Mbit/s, Wi-Fi 2.4 GHz, link 1 Mbit/s, signal -50 dBm (good)
+01-02 12:58:29.808 24472 24789 W PrismMpv: mpv vo/gpu: Reallocating OSD texture to 1024x1024.
+--- Android's codec lines
+--------- beginning of main
+01-02 12:58:23.342 24472 24521 W MediaCodec: mapFormat: no mediaType information

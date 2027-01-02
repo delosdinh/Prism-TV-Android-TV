@@ -1,0 +1,203 @@
+== 12:22:47 tools
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+== 12:22:54 sources
+mbedtls: mbedtls-3.6.5
+ffmpeg: ffmpeg-8.0.1
+freetype: freetype-2.14.2+dfsg
+fribidi: fribidi-1.0.16
+harfbuzz: harfbuzz-12.3.2
+libass: libass-0.17.4
+fast-float: fast-float-8.1.0
+libplacebo: libplacebo-7.360.0
+mpv: mpv-0.41.0
+NDK: /usr/local/lib/android/sdk/ndk/30.0.16248370
+== 12:23:08 mbedtls
+/home/runner/work/_temp/prism-mpv/prefix-arm64-v8a/lib/libmbedcrypto.a
+/home/runner/work/_temp/prism-mpv/prefix-arm64-v8a/lib/libmbedtls.a
+/home/runner/work/_temp/prism-mpv/prefix-arm64-v8a/lib/libmbedx509.a
+== 12:23:19 freetype
+== 12:23:25 harfbuzz
+== 12:24:43 fribidi
+== 12:24:46 libass
+== 12:24:50 libplacebo
+== 12:24:58 ffmpeg
+License: LGPL version 3 or later
+External libraries:
+iconv                   mbedtls                 zlib
+jni                     mediacodec
+
+External libraries providing hardware acceleration:
+
+Libraries:
+avcodec                 avformat                swresample
+== 12:26:46 mpv
+== 12:26:59 out
+libavcodec.so: libswresample.so libavutil.so libm.so libz.so libandroid.so libmediandk.so libdl.so libc.so libavcodec.so 
+libavfilter.so: libswscale.so libswresample.so libavutil.so libm.so libc.so libavfilter.so 
+libavformat.so: libavcodec.so libavutil.so libm.so libz.so libc.so libavformat.so 
+libavutil.so: libm.so libandroid.so libdl.so libc.so libavutil.so 
+libmpv.so: libm.so libavcodec.so libavfilter.so libavformat.so libavutil.so libdl.so libswresample.so libswscale.so libandroid.so libz.so libOpenSLES.so libEGL.so libc.so libmpv.so 
+libswresample.so: libavutil.so libm.so libc.so libswresample.so 
+libswscale.so: libavutil.so libm.so libc.so libswscale.so 
+total 16316
+-rwxr-xr-x 1 runner runner 7368344 Jan  2 12:26 libavcodec.so
+-rwxr-xr-x 1 runner runner  277296 Jan  2 12:26 libavfilter.so
+-rwxr-xr-x 1 runner runner 2370864 Jan  2 12:26 libavformat.so
+-rwxr-xr-x 1 runner runner  688424 Jan  2 12:26 libavutil.so
+-rwxr-xr-x 1 runner runner 4990696 Jan  2 12:26 libmpv.so
+-rwxr-xr-x 1 runner runner   93584 Jan  2 12:26 libswresample.so
+-rwxr-xr-x 1 runner runner  906816 Jan  2 12:26 libswscale.so
+== 12:26:59 done
+mbedtls: mbedtls-3.6.5
+ffmpeg: ffmpeg-8.0.1
+freetype: freetype-2.14.2+dfsg
+fribidi: fribidi-1.0.16
+harfbuzz: harfbuzz-12.3.2
+libass: libass-0.17.4
+fast-float: fast-float-8.1.0
+libplacebo: libplacebo-7.360.0
+mpv: mpv-0.41.0
+NDK: /usr/local/lib/android/sdk/ndk/30.0.16248370
+== 12:26:59 mbedtls
+/home/runner/work/_temp/prism-mpv/prefix-armeabi-v7a/lib/libmbedcrypto.a
+/home/runner/work/_temp/prism-mpv/prefix-armeabi-v7a/lib/libmbedtls.a
+/home/runner/work/_temp/prism-mpv/prefix-armeabi-v7a/lib/libmbedx509.a
+== 12:27:07 freetype
+== 12:27:13 harfbuzz
+== 12:28:31 fribidi
+== 12:28:34 libass
+== 12:28:38 libplacebo
+== 12:28:45 ffmpeg
+License: LGPL version 3 or later
+External libraries:
+iconv                   mbedtls                 zlib
+jni                     mediacodec
+
+External libraries providing hardware acceleration:
+
+Libraries:
+avcodec                 avformat                swresample
+== 12:29:56 mpv
+== 12:30:08 out
+libavcodec.so: libswresample.so libavutil.so libm.so libz.so libandroid.so libmediandk.so libdl.so libc.so libavcodec.so 
+libavfilter.so: libswscale.so libswresample.so libavutil.so libm.so libc.so libavfilter.so 
+libavformat.so: libavcodec.so libavutil.so libm.so libz.so libc.so libavformat.so 
+libavutil.so: libm.so libandroid.so libdl.so libc.so libavutil.so 
+libmpv.so: libm.so libavcodec.so libavfilter.so libavformat.so libavutil.so libdl.so libswresample.so libswscale.so libandroid.so libz.so libOpenSLES.so libEGL.so libc.so libmpv.so 
+libswresample.so: libavutil.so libm.so libc.so libswresample.so 
+libswscale.so: libavutil.so libm.so libc.so libswscale.so 
+total 15168
+-rwxr-xr-x 1 runner runner 7202776 Jan  2 12:30 libavcodec.so
+-rwxr-xr-x 1 runner runner  247484 Jan  2 12:30 libavfilter.so
+-rwxr-xr-x 1 runner runner 2119908 Jan  2 12:30 libavformat.so
+-rwxr-xr-x 1 runner runner  631300 Jan  2 12:30 libavutil.so
+-rwxr-xr-x 1 runner runner 4635760 Jan  2 12:30 libmpv.so
+-rwxr-xr-x 1 runner runner   90452 Jan  2 12:30 libswresample.so
+-rwxr-xr-x 1 runner runner  587208 Jan  2 12:30 libswscale.so
+== 12:30:09 done
+mbedtls: mbedtls-3.6.5
+ffmpeg: ffmpeg-8.0.1
+freetype: freetype-2.14.2+dfsg
+fribidi: fribidi-1.0.16
+harfbuzz: harfbuzz-12.3.2
+libass: libass-0.17.4
+fast-float: fast-float-8.1.0
+libplacebo: libplacebo-7.360.0
+mpv: mpv-0.41.0
+NDK: /usr/local/lib/android/sdk/ndk/30.0.16248370
+== 12:30:09 mbedtls
+/home/runner/work/_temp/prism-mpv/prefix-x86_64/lib/libmbedcrypto.a
+/home/runner/work/_temp/prism-mpv/prefix-x86_64/lib/libmbedtls.a
+/home/runner/work/_temp/prism-mpv/prefix-x86_64/lib/libmbedx509.a
+== 12:30:14 freetype
+== 12:30:20 harfbuzz
+== 12:31:37 fribidi
+== 12:31:40 libass
+== 12:31:44 libplacebo
+== 12:31:51 ffmpeg
+License: LGPL version 3 or later
+External libraries:
+iconv                   mbedtls                 zlib
+jni                     mediacodec
+
+External libraries providing hardware acceleration:
+
+Libraries:
+avcodec                 avformat                swresample
+== 12:33:08 mpv
+== 12:33:20 out
+libavcodec.so: libswresample.so libavutil.so libm.so libz.so libandroid.so libmediandk.so libdl.so libc.so libavcodec.so 
+libavfilter.so: libswscale.so libswresample.so libavutil.so libm.so libc.so libavfilter.so 
+libavformat.so: libavcodec.so libavutil.so libm.so libz.so libc.so libavformat.so 
+libavutil.so: libm.so libandroid.so libdl.so libc.so libavutil.so 
+libmpv.so: libm.so libavcodec.so libavfilter.so libavformat.so libavutil.so libdl.so libswresample.so libswscale.so libandroid.so libz.so libOpenSLES.so libEGL.so libc.so libmpv.so 
+libswresample.so: libavutil.so libm.so libc.so libswresample.so 
+libswscale.so: libavutil.so libm.so libc.so libswscale.so 
+total 17848
+-rwxr-xr-x 1 runner runner 8458904 Jan  2 12:33 libavcodec.so
+-rwxr-xr-x 1 runner runner  315440 Jan  2 12:33 libavfilter.so
+-rwxr-xr-x 1 runner runner 2448392 Jan  2 12:33 libavformat.so
+-rwxr-xr-x 1 runner runner  695408 Jan  2 12:33 libavutil.so
+-rwxr-xr-x 1 runner runner 5136856 Jan  2 12:33 libmpv.so
+-rwxr-xr-x 1 runner runner  107112 Jan  2 12:33 libswresample.so
+-rwxr-xr-x 1 runner runner 1095160 Jan  2 12:33 libswscale.so
+== 12:33:20 done
+mbedtls: mbedtls-3.6.5
+ffmpeg: ffmpeg-8.0.1
+freetype: freetype-2.14.2+dfsg
+fribidi: fribidi-1.0.16
+harfbuzz: harfbuzz-12.3.2
+libass: libass-0.17.4
+fast-float: fast-float-8.1.0
+libplacebo: libplacebo-7.360.0
+mpv: mpv-0.41.0
+NDK: /usr/local/lib/android/sdk/ndk/30.0.16248370
+== 12:33:21 mbedtls
+/home/runner/work/_temp/prism-mpv/prefix-x86/lib/libmbedcrypto.a
+/home/runner/work/_temp/prism-mpv/prefix-x86/lib/libmbedtls.a
+/home/runner/work/_temp/prism-mpv/prefix-x86/lib/libmbedx509.a
+== 12:33:26 freetype
+== 12:33:32 harfbuzz
+== 12:34:49 fribidi
+== 12:34:52 libass
+== 12:34:55 libplacebo
+== 12:35:02 ffmpeg
+License: LGPL version 3 or later
+External libraries:
+iconv                   mbedtls                 zlib
+jni                     mediacodec
+
+External libraries providing hardware acceleration:
+
+Libraries:
+avcodec                 avformat                swresample
+== 12:36:15 mpv
+== 12:36:27 out
+libavcodec.so: libswresample.so libavutil.so libm.so libz.so libandroid.so libmediandk.so libdl.so libc.so libavcodec.so 
+libavfilter.so: libswscale.so libswresample.so libavutil.so libm.so libc.so libavfilter.so 
+libavformat.so: libavcodec.so libavutil.so libm.so libz.so libc.so libavformat.so 
+libavutil.so: libm.so libandroid.so libdl.so libc.so libavutil.so 
+libmpv.so: libm.so libavcodec.so libavfilter.so libavformat.so libavutil.so libdl.so libswresample.so libswscale.so libandroid.so libz.so libOpenSLES.so libEGL.so libc.so libmpv.so 
+libswresample.so: libavutil.so libm.so libc.so libswresample.so 
+libswscale.so: libavutil.so libm.so libc.so libswscale.so 
+total 19028
+-rwxr-xr-x 1 runner runner 9240196 Jan  2 12:36 libavcodec.so
+-rwxr-xr-x 1 runner runner  316892 Jan  2 12:36 libavfilter.so
+-rwxr-xr-x 1 runner runner 2793216 Jan  2 12:36 libavformat.so
+-rwxr-xr-x 1 runner runner  761584 Jan  2 12:36 libavutil.so
+-rwxr-xr-x 1 runner runner 5142404 Jan  2 12:36 libmpv.so
+-rwxr-xr-x 1 runner runner  117196 Jan  2 12:36 libswresample.so
+-rwxr-xr-x 1 runner runner 1102256 Jan  2 12:36 libswscale.so
+== 12:36:27 done

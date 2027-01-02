@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.MusicPagesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-21T13:15:45.615Z" hostname="runnervmee2he" time="225.146">
+  <properties/>
+  <testcase name="cardMenusAndTheLibrary" classname="com.prismtv.tv.MusicPagesTest" time="45.049"/>
+  <testcase name="listenNowAlbumNowPlayingAndBack" classname="com.prismtv.tv.MusicPagesTest" time="135.074"/>
+  <testcase name="sideBarWaitsForNowPlayingToClose" classname="com.prismtv.tv.MusicPagesTest" time="45.023"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

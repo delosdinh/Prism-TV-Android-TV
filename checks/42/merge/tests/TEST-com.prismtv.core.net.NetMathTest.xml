@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.net.NetMathTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:08:35.693Z" hostname="runnervmtxfie" time="0.013">
+  <properties/>
+  <testcase name="speedLeavesOutTheFirstSecond" classname="com.prismtv.core.net.NetMathTest" time="0.002"/>
+  <testcase name="pingIsTheMedianAndJitterTheAverageChange" classname="com.prismtv.core.net.NetMathTest" time="0.001"/>
+  <testcase name="aShortTestLeavesOutItsFirst30Percent" classname="com.prismtv.core.net.NetMathTest" time="0.0"/>
+  <testcase name="verdictsAndHintsSayWhatTheSpeedIsGoodFor" classname="com.prismtv.core.net.NetMathTest" time="0.001"/>
+  <testcase name="speedsUnderTenKeepADecimalAndTheLastTestIsKept" classname="com.prismtv.core.net.NetMathTest" time="0.0"/>
+  <testcase name="theBestSecondCountsSoAConnectionHeldBackDoesNotPullItDown" classname="com.prismtv.core.net.NetMathTest" time="0.004"/>
+  <testcase name="noBytesMeansNoSpeed" classname="com.prismtv.core.net.NetMathTest" time="0.0"/>
+  <testcase name="signalWordsFollowTheLaunchersThresholds" classname="com.prismtv.core.net.NetMathTest" time="0.0"/>
+  <testcase name="wifiFrequenciesBecomeBandAndChannel" classname="com.prismtv.core.net.NetMathTest" time="0.001"/>
+  <testcase name="aConnectionsOpeningTimeIsThePingItsShortest" classname="com.prismtv.core.net.NetMathTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

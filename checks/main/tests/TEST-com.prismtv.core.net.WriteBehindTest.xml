@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.net.WriteBehindTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-27T17:23:54.134Z" hostname="runnervmee2he" time="0.218">
+  <properties/>
+  <testcase name="aFailedWriteDropsTheRestQuietly" classname="com.prismtv.core.net.WriteBehindTest" time="0.004"/>
+  <testcase name="theReaderDoesNotWaitForASlowDiskUntilTheRingIsFull" classname="com.prismtv.core.net.WriteBehindTest" time="0.203"/>
+  <testcase name="everyByteIsWrittenInOrderRoundTheRing" classname="com.prismtv.core.net.WriteBehindTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

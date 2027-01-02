@@ -1,0 +1,12 @@
+NET ALIVE
+disk cache (KB):
+23112	cache/video
+--------- beginning of system
+--------- beginning of main
+12-25 16:05:42.699 20232 20232 I ExoPlayerImpl: Release c0c5b3d [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30] [media3.common, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
+12-25 16:05:42.809 20232 20232 I PrismTV : caps check: Not reported, net -1 Mbit/s, Wi-Fi 2.4 GHz, link 58 Mbit/s, signal -30 dBm (good)
+12-25 16:05:42.860 20232 20232 I ExoPlayerImpl: Init ed7a62d [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30]
+server:
+   9.51 s  range 0-262143 206  open=1  most=1  requests=1
+   9.64 s  range 23581824-23581892 206  open=1  most=1  requests=2
+  10.31 s  range 262144-23581823 206  open=1  most=1  requests=3

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.looks.CardGlowTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-30T09:35:35.943Z" hostname="runnervmee2he" time="0.205">
+  <properties/>
+  <testcase name="anEmptyPictureGivesTheCardsOwnColour" classname="com.prismtv.core.looks.CardGlowTest" time="0.006"/>
+  <testcase name="theMaskLiesUnderTheCard" classname="com.prismtv.core.looks.CardGlowTest" time="0.068"/>
+  <testcase name="theGlowIsThePictureThroughTheMask" classname="com.prismtv.core.looks.CardGlowTest" time="0.01"/>
+  <testcase name="thePictureKeepsItsColoursAndStrengthensThem" classname="com.prismtv.core.looks.CardGlowTest" time="0.015"/>
+  <testcase name="anotherCardsGlowIsMadeAtABaseSizeInItsShape" classname="com.prismtv.core.looks.CardGlowTest" time="0.099"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

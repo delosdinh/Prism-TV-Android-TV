@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.settings.BackupTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-01T14:39:28.962Z" hostname="runnervmtxfie" time="0.035">
+  <properties/>
+  <testcase name="otherFilesAreNotBackups" classname="com.prismtv.core.settings.BackupTest" time="0.004"/>
+  <testcase name="puttingBackThisAppsBackupReplacesEverythingButTheBoxsOwn" classname="com.prismtv.core.settings.BackupTest" time="0.01"/>
+  <testcase name="aKodiBackupsHomeLayoutGoesToTheAppsKeyNeverOverTheRows" classname="com.prismtv.core.settings.BackupTest" time="0.009"/>
+  <testcase name="theKodiAddOnsBackupGivesItsCheckedSettingsAndRowsButNotItsSignIns" classname="com.prismtv.core.settings.BackupTest" time="0.009"/>
+  <testcase name="aBackupHoldsTheSettingsButNotTheBoxsOwn" classname="com.prismtv.core.settings.BackupTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

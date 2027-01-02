@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.net.ParallelReaderTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-21T19:54:44.222Z" hostname="runnervmee2he" time="1.642">
+  <properties/>
+  <testcase name="theNetworkSettings" classname="com.prismtv.core.net.ParallelReaderTest" time="0.02"/>
+  <testcase name="aChunkThatBreaksIsAskedForAgainFromWhereItStopped" classname="com.prismtv.core.net.ParallelReaderTest" time="0.309"/>
+  <testcase name="aStretchInTheMiddleAndAFirstRequestAlreadyOpen" classname="com.prismtv.core.net.ParallelReaderTest" time="0.007"/>
+  <testcase name="theWholeStretchComesOutInOrder" classname="com.prismtv.core.net.ParallelReaderTest" time="0.021"/>
+  <testcase name="aRangeIsReadOnlyWhenTheServerAnswersThatRange" classname="com.prismtv.core.net.ParallelReaderTest" time="0.175"/>
+  <testcase name="onlyAsManyChunksAsConnectionsAreAskedForAhead" classname="com.prismtv.core.net.ParallelReaderTest" time="0.206"/>
+  <testcase name="aChunkThatKeepsFailingFailsTheRead" classname="com.prismtv.core.net.ParallelReaderTest" time="0.903"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

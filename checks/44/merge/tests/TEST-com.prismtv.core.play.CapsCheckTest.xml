@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.CapsCheckTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:43:54.921Z" hostname="runnervmtxfie" time="0.065">
+  <properties/>
+  <testcase name="theConnectionIsNamedAndWeakWiFiIsWarnedOf" classname="com.prismtv.core.play.CapsCheckTest" time="0.029"/>
+  <testcase name="theSummaryFitsOverTheButtonsAndTheReportComesInPages" classname="com.prismtv.core.play.CapsCheckTest" time="0.0"/>
+  <testcase name="matchResolutionIsRecommendedByTheKindOfTv" classname="com.prismtv.core.play.CapsCheckTest" time="0.009"/>
+  <testcase name="anAmlogicBoxIsToldToCheckItsOwnDolbyVisionOutput" classname="com.prismtv.core.play.CapsCheckTest" time="0.003"/>
+  <testcase name="aTvThatHidesDolbyVisionIsExplainedAndHdrSettingsFollowWhatItTakes" classname="com.prismtv.core.play.CapsCheckTest" time="0.003"/>
+  <testcase name="theTvsDolbyVisionCanBeSaidByHandAndTheRowsForADolbyVisionTvHideWithout" classname="com.prismtv.core.play.CapsCheckTest" time="0.004"/>
+  <testcase name="androidsStandInScreenWithNoTvIsNotTakenForTheTv" classname="com.prismtv.core.play.CapsCheckTest" time="0.0"/>
+  <testcase name="theReportSaysWhatTheBoxAndTvCanDoAndTheNetworksSpeed" classname="com.prismtv.core.play.CapsCheckTest" time="0.007"/>
+  <testcase name="aTvWithoutDolbyVisionA1080pTvASlowLinkAndPlainSurroundGetTheirSuggestions" classname="com.prismtv.core.play.CapsCheckTest" time="0.008"/>
+  <testcase name="withNoTvOnlyTheBoxAndNetworkAreSuggestedFor" classname="com.prismtv.core.play.CapsCheckTest" time="0.0"/>
+  <testcase name="aBoxThatSwitchesTheTvItselfIsLeftToIt" classname="com.prismtv.core.play.CapsCheckTest" time="0.001"/>
+  <testcase name="whatTheCheckChangedIsKeptToPutBack" classname="com.prismtv.core.play.CapsCheckTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.words.WordsTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2027-01-01T14:39:31.600Z" hostname="runnervmtxfie" time="2.221">
+  <properties/>
+  <testcase name="words, places and what stands in them" classname="com.prismtv.core.words.WordsTest" time="0.088"/>
+  <testcase name="a day as the language writes it" classname="com.prismtv.core.words.WordsTest" time="0.136"/>
+  <testcase name="the setting, or the box's own language, else English" classname="com.prismtv.core.words.WordsTest" time="0.039"/>
+  <testcase name="aStatusIsWordedApartFromTheReleasedLabel" classname="com.prismtv.core.words.WordsTest" time="0.044"/>
+  <testcase name="every table holds the same words with the same places" classname="com.prismtv.core.words.WordsTest" time="0.344"/>
+  <testcase name="a word with two meanings" classname="com.prismtv.core.words.WordsTest" time="0.066"/>
+  <testcase name="Russian counts in three forms" classname="com.prismtv.core.words.WordsTest" time="0.034"/>
+  <testcase name="the check's Match resolution words, every sentence in every language" classname="com.prismtv.core.words.WordsTest" time="0.989"/>
+  <testcase name="a line of parts, and what is not Prism TV's stays" classname="com.prismtv.core.words.WordsTest" time="0.018"/>
+  <testcase name="sportsDaysAndTheStatsMonthsAreWorded" classname="com.prismtv.core.words.WordsTest" time="0.098"/>
+  <testcase name="daysAreWrittenAsTheKodiAddOnWritesThem" classname="com.prismtv.core.words.WordsTest" time="0.333"/>
+  <testcase name="a paragraph, sentence by sentence" classname="com.prismtv.core.words.WordsTest" time="0.021"/>
+  <testcase name="a named day, and a count in capitals" classname="com.prismtv.core.words.WordsTest" time="0.011"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,21 @@
+MUSIC ALIVE
+  Last MediaButtonReceiver: MBR {pi=PendingIntent{8398eb7: PendingIntentRecord{287b624 com.prismtv.tv startForegroundService}}, type=3}
+  Media button session is com.prismtv.tv/androidx.media3.session.id. (userId=0)
+  Sessions Stack - have 1 sessions:
+    androidx.media3.session.id. com.prismtv.tv/androidx.media3.session.id. (userId=0)
+      ownerPid=17997, ownerUid=10076, userId=0
+      package=com.prismtv.tv
+      launchIntent=PendingIntent{11fb58d: PendingIntentRecord{91dec0e com.prismtv.tv startActivity (whitelist: 685be98:+30s0ms)}}
+      mediaButtonReceiver=MBR {pi=PendingIntent{8398eb7: PendingIntentRecord{287b624 com.prismtv.tv startForegroundService}}, type=3}
+      active=true
+      flags=7
+      rating type=0
+      controllers: 5
+      state=PlaybackState {state=3, position=12457, buffered position=59271, speed=1.0, updated=1310465, actions=7340027, custom actions=[], active item id=0, error=null}
+      audioAttrs=AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_MUSIC flags=0x800 tags= bundle=null
+--
+  uid=10076 packages=com.prismtv.tv 
+--------- beginning of system
+--------- beginning of main
+12-21 04:18:54.904 17997 17997 I ExoPlayerImpl: Init 353c048 [AndroidXMedia3/1.11.1] [generic_x86, AOSP TV on x86, Google, 30]
+12-21 04:18:55.917   467   495 D MediaSessionService: Media button session is changed to com.prismtv.tv/androidx.media3.session.id. (userId=0)

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.UpNextTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:19:23.955Z" hostname="runnervmee2he" time="0.067">
+  <properties/>
+  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
+  <testcase name="aStreamBrokenOffEarlyOrALastEpisodeJustCloses" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="keepWatchingPutsTheCardAwayAndPlayNowPlaysAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="aDolbyVisionVideoTakesTheTvModeBeforeItOpens" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="theEpisodeRunningOutUnderTheCardPlaysTheNextOneAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="theSkipButtonJumpsOverTheIntroAndTheCreditsBringUpNext" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="theGlassPanelHasItsOwnRowWithTheBarAbove" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="withoutAutoplayTheCardSaysUpNextAndGoes" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="withoutAutoplayTheCardStaysAfterTheEndSayingNotNow" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="theCardComesUpNearTheEndAndCountsDownToTheNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="notNowAfterTheEndLeavesAndPlayNowPlays" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
+  <testcase name="theVideoWaitsWhileTheTvSwitchesItsMode" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="theTvTakesTheModeFromTheHeaderBeforeTheVideoOpens" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="anEpisodeThatEndsBeforeItsCardGetsOneAfterTheEnd" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

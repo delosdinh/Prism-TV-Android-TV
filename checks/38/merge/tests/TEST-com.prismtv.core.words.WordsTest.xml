@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.words.WordsTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2027-01-01T10:09:40.903Z" hostname="runnervmtxfie" time="1.188">
+  <properties/>
+  <testcase name="words, places and what stands in them" classname="com.prismtv.core.words.WordsTest" time="0.08"/>
+  <testcase name="a day as the language writes it" classname="com.prismtv.core.words.WordsTest" time="0.145"/>
+  <testcase name="the setting, or the box's own language, else English" classname="com.prismtv.core.words.WordsTest" time="0.028"/>
+  <testcase name="every table holds the same words with the same places" classname="com.prismtv.core.words.WordsTest" time="0.303"/>
+  <testcase name="a word with two meanings" classname="com.prismtv.core.words.WordsTest" time="0.06"/>
+  <testcase name="Russian counts in three forms" classname="com.prismtv.core.words.WordsTest" time="0.028"/>
+  <testcase name="the check's Match resolution words, every sentence in every language" classname="com.prismtv.core.words.WordsTest" time="0.511"/>
+  <testcase name="a line of parts, and what is not Prism TV's stays" classname="com.prismtv.core.words.WordsTest" time="0.01"/>
+  <testcase name="a paragraph, sentence by sentence" classname="com.prismtv.core.words.WordsTest" time="0.012"/>
+  <testcase name="a named day, and a count in capitals" classname="com.prismtv.core.words.WordsTest" time="0.01"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

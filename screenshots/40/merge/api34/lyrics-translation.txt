@@ -1,0 +1,2 @@
+01-01 15:28:30.642 22632 22660 I PrismTV : Lyrics translation: en-vi-3.0 fetched in 10974 ms
+01-01 15:28:33.238 22632 22660 I PrismTV : Lyrics translation: 7 lines, en-vi-3.0, 2595 ms

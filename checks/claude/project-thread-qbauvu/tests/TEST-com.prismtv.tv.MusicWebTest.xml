@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.MusicWebTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T02:36:24.705Z" hostname="ip-10-0-143-207" time="0.0">
+  <properties/>
+  <testcase name="playPauseAndAnotherSongAreTold" classname="com.prismtv.tv.MusicWebTest" time="0.0"/>
+  <testcase name="theSongComingOrGoingIsTold" classname="com.prismtv.tv.MusicWebTest" time="0.0"/>
+  <testcase name="thePlaceRunningOnIsNotToldButAJumpIs" classname="com.prismtv.tv.MusicWebTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

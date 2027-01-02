@@ -1,0 +1,383 @@
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Get:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease [3964 B]
+Hit:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
+Get:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates InRelease [137 kB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-backports InRelease [137 kB]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
+Get:7 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main amd64 Packages [257 kB]
+Get:8 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main armhf Packages [1191 B]
+Get:9 https://packages.microsoft.com/ubuntu/26.04/prod resolute/main arm64 Packages [239 kB]
+Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 Packages [1095 kB]
+Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main Translation-en [239 kB]
+Get:12 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 Packages [823 kB]
+Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe Translation-en [188 kB]
+Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted amd64v3 Packages [793 kB]
+Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/restricted Translation-en [167 kB]
+Get:16 http://azure.archive.ubuntu.com/ubuntu resolute-updates/multiverse amd64v3 Packages [34.5 kB]
+Get:17 http://azure.archive.ubuntu.com/ubuntu resolute-security/main amd64v3 Packages [924 kB]
+Get:18 http://azure.archive.ubuntu.com/ubuntu resolute-security/main Translation-en [198 kB]
+Get:19 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe amd64v3 Packages [631 kB]
+Get:20 http://azure.archive.ubuntu.com/ubuntu resolute-security/universe Translation-en [129 kB]
+Get:21 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted amd64v3 Packages [754 kB]
+Get:22 http://azure.archive.ubuntu.com/ubuntu resolute-security/restricted Translation-en [159 kB]
+Get:23 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse amd64v3 Packages [33.9 kB]
+Get:24 http://azure.archive.ubuntu.com/ubuntu resolute-security/multiverse Translation-en [6368 B]
+Fetched 7086 kB in 1s (11.7 MB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+zstd is already the newest version (1.5.7+dfsg-3ubuntu0.1).
+zstd set to manually installed.
+unzip is already the newest version (6.0-29ubuntu1).
+Solving dependencies...
+The following additional packages will be installed:
+  binutils-aarch64-linux-gnu cpp-15-aarch64-linux-gnu cpp-aarch64-linux-gnu
+  g++-15-aarch64-linux-gnu gcc-15-aarch64-linux-gnu
+  gcc-15-aarch64-linux-gnu-base gcc-15-cross-base gcc-16-cross-base
+  gcc-aarch64-linux-gnu libasan8-arm64-cross libatomic1-arm64-cross
+  libc6-arm64-cross libc6-dev-arm64-cross libgcc-15-dev-arm64-cross
+  libgcc-s1-arm64-cross libgomp1-arm64-cross libhwasan0-arm64-cross
+  libitm1-arm64-cross liblsan0-arm64-cross libstdc++-15-dev-arm64-cross
+  libstdc++6-arm64-cross libtsan2-arm64-cross libubsan1-arm64-cross
+  linux-libc-dev-arm64-cross
+Suggested packages:
+  binutils-doc gcc-15-locales cpp-15-doc cpp-doc gcc-15-doc manpages-dev
+  gdb-aarch64-linux-gnu gcc-doc
+The following NEW packages will be installed:
+  binutils-aarch64-linux-gnu cpp-15-aarch64-linux-gnu cpp-aarch64-linux-gnu
+  g++-15-aarch64-linux-gnu g++-aarch64-linux-gnu gcc-15-aarch64-linux-gnu
+  gcc-15-aarch64-linux-gnu-base gcc-15-cross-base gcc-16-cross-base
+  gcc-aarch64-linux-gnu libasan8-arm64-cross libatomic1-arm64-cross
+  libc6-arm64-cross libc6-dev-arm64-cross libgcc-15-dev-arm64-cross
+  libgcc-s1-arm64-cross libgomp1-arm64-cross libhwasan0-arm64-cross
+  libitm1-arm64-cross liblsan0-arm64-cross libstdc++-15-dev-arm64-cross
+  libstdc++6-arm64-cross libtsan2-arm64-cross libubsan1-arm64-cross
+  linux-libc-dev-arm64-cross
+0 upgraded, 25 newly installed, 0 to remove and 68 not upgraded.
+Need to get 70.3 MB of archives.
+After this operation, 276 MB of additional disk space will be used.
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Get:2 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 gcc-15-aarch64-linux-gnu-base amd64 15.2.0-16ubuntu1cross1 [39.3 kB]
+Get:3 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 cpp-15-aarch64-linux-gnu amd64 15.2.0-16ubuntu1cross1 [13.4 MB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 cpp-aarch64-linux-gnu amd64 4:15.2.0-5ubuntu1 [5856 B]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 binutils-aarch64-linux-gnu amd64 2.46-3ubuntu2.2 [1862 kB]
+Get:6 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 gcc-15-cross-base all 15.2.0-16ubuntu1cross1 [34.4 kB]
+Get:7 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 gcc-16-cross-base all 16-20260322-1ubuntu1.1cross1 [34.0 kB]
+Get:8 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libc6-arm64-cross all 2.43-2ubuntu2cross1 [1399 kB]
+Get:9 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgcc-s1-arm64-cross all 16-20260322-1ubuntu1.1cross1 [61.1 kB]
+Get:10 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libgomp1-arm64-cross all 16-20260322-1ubuntu1.1cross1 [119 kB]
+Get:11 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libitm1-arm64-cross all 16-20260322-1ubuntu1.1cross1 [31.0 kB]
+Get:12 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libatomic1-arm64-cross all 16-20260322-1ubuntu1.1cross1 [11.6 kB]
+Get:13 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libasan8-arm64-cross all 16-20260322-1ubuntu1.1cross1 [543 kB]
+Get:14 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 liblsan0-arm64-cross all 16-20260322-1ubuntu1.1cross1 [251 kB]
+Get:15 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libtsan2-arm64-cross all 16-20260322-1ubuntu1.1cross1 [518 kB]
+Get:16 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libstdc++6-arm64-cross all 16-20260322-1ubuntu1.1cross1 [699 kB]
+Get:17 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libubsan1-arm64-cross all 16-20260322-1ubuntu1.1cross1 [230 kB]
+Get:18 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 libhwasan0-arm64-cross all 16-20260322-1ubuntu1.1cross1 [318 kB]
+Get:19 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libgcc-15-dev-arm64-cross all 15.2.0-16ubuntu1cross1 [2742 kB]
+Get:20 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 gcc-15-aarch64-linux-gnu amd64 15.2.0-16ubuntu1cross1 [26.3 MB]
+Get:21 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 linux-libc-dev-arm64-cross all 7.0.0-13.13cross1 [1516 kB]
+Get:22 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libc6-dev-arm64-cross all 2.43-2ubuntu2cross1 [1861 kB]
+Get:23 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 libstdc++-15-dev-arm64-cross all 15.2.0-16ubuntu1cross1 [3337 kB]
+Get:24 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 g++-15-aarch64-linux-gnu amd64 15.2.0-16ubuntu1cross1 [14.9 MB]
+Get:25 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 gcc-aarch64-linux-gnu amd64 4:15.2.0-5ubuntu1 [1222 B]
+Get:26 http://azure.archive.ubuntu.com/ubuntu resolute/main amd64v3 g++-aarch64-linux-gnu amd64 4:15.2.0-5ubuntu1 [970 B]
+Fetched 70.3 MB in 1s (72.0 MB/s)
+Selecting previously unselected package gcc-15-aarch64-linux-gnu-base:amd64.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 214915 files and directories currently installed.)
+Preparing to unpack .../00-gcc-15-aarch64-linux-gnu-base_15.2.0-16ubuntu1cross1_amd64v3.deb ...
+Unpacking gcc-15-aarch64-linux-gnu-base:amd64 (15.2.0-16ubuntu1cross1) ...
+Selecting previously unselected package cpp-15-aarch64-linux-gnu.
+Preparing to unpack .../01-cpp-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64v3.deb ...
+Unpacking cpp-15-aarch64-linux-gnu (15.2.0-16ubuntu1cross1) ...
+Selecting previously unselected package cpp-aarch64-linux-gnu.
+Preparing to unpack .../02-cpp-aarch64-linux-gnu_4%3a15.2.0-5ubuntu1_amd64v3.deb ...
+Unpacking cpp-aarch64-linux-gnu (4:15.2.0-5ubuntu1) ...
+Selecting previously unselected package binutils-aarch64-linux-gnu.
+Preparing to unpack .../03-binutils-aarch64-linux-gnu_2.46-3ubuntu2.2_amd64v3.deb ...
+Unpacking binutils-aarch64-linux-gnu (2.46-3ubuntu2.2) ...
+Selecting previously unselected package gcc-15-cross-base.
+Preparing to unpack .../04-gcc-15-cross-base_15.2.0-16ubuntu1cross1_all.deb ...
+Unpacking gcc-15-cross-base (15.2.0-16ubuntu1cross1) ...
+Selecting previously unselected package gcc-16-cross-base.
+Preparing to unpack .../05-gcc-16-cross-base_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking gcc-16-cross-base (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libc6-arm64-cross.
+Preparing to unpack .../06-libc6-arm64-cross_2.43-2ubuntu2cross1_all.deb ...
+Unpacking libc6-arm64-cross (2.43-2ubuntu2cross1) ...
+Selecting previously unselected package libgcc-s1-arm64-cross.
+Preparing to unpack .../07-libgcc-s1-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libgcc-s1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libgomp1-arm64-cross.
+Preparing to unpack .../08-libgomp1-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libgomp1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libitm1-arm64-cross.
+Preparing to unpack .../09-libitm1-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libitm1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libatomic1-arm64-cross.
+Preparing to unpack .../10-libatomic1-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libatomic1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libasan8-arm64-cross.
+Preparing to unpack .../11-libasan8-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libasan8-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package liblsan0-arm64-cross.
+Preparing to unpack .../12-liblsan0-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking liblsan0-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libtsan2-arm64-cross.
+Preparing to unpack .../13-libtsan2-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libtsan2-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libstdc++6-arm64-cross.
+Preparing to unpack .../14-libstdc++6-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libstdc++6-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libubsan1-arm64-cross.
+Preparing to unpack .../15-libubsan1-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libubsan1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libhwasan0-arm64-cross.
+Preparing to unpack .../16-libhwasan0-arm64-cross_16-20260322-1ubuntu1.1cross1_all.deb ...
+Unpacking libhwasan0-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Selecting previously unselected package libgcc-15-dev-arm64-cross.
+Preparing to unpack .../17-libgcc-15-dev-arm64-cross_15.2.0-16ubuntu1cross1_all.deb ...
+Unpacking libgcc-15-dev-arm64-cross (15.2.0-16ubuntu1cross1) ...
+Selecting previously unselected package gcc-15-aarch64-linux-gnu.
+Preparing to unpack .../18-gcc-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64v3.deb ...
+Unpacking gcc-15-aarch64-linux-gnu (15.2.0-16ubuntu1cross1) ...
+Selecting previously unselected package linux-libc-dev-arm64-cross.
+Preparing to unpack .../19-linux-libc-dev-arm64-cross_7.0.0-13.13cross1_all.deb ...
+Unpacking linux-libc-dev-arm64-cross (7.0.0-13.13cross1) ...
+Selecting previously unselected package libc6-dev-arm64-cross.
+Preparing to unpack .../20-libc6-dev-arm64-cross_2.43-2ubuntu2cross1_all.deb ...
+Unpacking libc6-dev-arm64-cross (2.43-2ubuntu2cross1) ...
+Selecting previously unselected package libstdc++-15-dev-arm64-cross.
+Preparing to unpack .../21-libstdc++-15-dev-arm64-cross_15.2.0-16ubuntu1cross1_all.deb ...
+Unpacking libstdc++-15-dev-arm64-cross (15.2.0-16ubuntu1cross1) ...
+Selecting previously unselected package g++-15-aarch64-linux-gnu.
+Preparing to unpack .../22-g++-15-aarch64-linux-gnu_15.2.0-16ubuntu1cross1_amd64v3.deb ...
+Unpacking g++-15-aarch64-linux-gnu (15.2.0-16ubuntu1cross1) ...
+Selecting previously unselected package gcc-aarch64-linux-gnu.
+Preparing to unpack .../23-gcc-aarch64-linux-gnu_4%3a15.2.0-5ubuntu1_amd64v3.deb ...
+Unpacking gcc-aarch64-linux-gnu (4:15.2.0-5ubuntu1) ...
+Selecting previously unselected package g++-aarch64-linux-gnu.
+Preparing to unpack .../24-g++-aarch64-linux-gnu_4%3a15.2.0-5ubuntu1_amd64v3.deb ...
+Unpacking g++-aarch64-linux-gnu (4:15.2.0-5ubuntu1) ...
+Setting up gcc-15-aarch64-linux-gnu-base:amd64 (15.2.0-16ubuntu1cross1) ...
+Setting up binutils-aarch64-linux-gnu (2.46-3ubuntu2.2) ...
+Setting up gcc-16-cross-base (16-20260322-1ubuntu1.1cross1) ...
+Setting up libc6-arm64-cross (2.43-2ubuntu2cross1) ...
+Setting up libitm1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up linux-libc-dev-arm64-cross (7.0.0-13.13cross1) ...
+Setting up gcc-15-cross-base (15.2.0-16ubuntu1cross1) ...
+Setting up libgcc-s1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up libatomic1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up liblsan0-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up cpp-15-aarch64-linux-gnu (15.2.0-16ubuntu1cross1) ...
+Setting up libgomp1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up libhwasan0-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up libc6-dev-arm64-cross (2.43-2ubuntu2cross1) ...
+Setting up libstdc++6-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up cpp-aarch64-linux-gnu (4:15.2.0-5ubuntu1) ...
+Setting up libasan8-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up libtsan2-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up libubsan1-arm64-cross (16-20260322-1ubuntu1.1cross1) ...
+Setting up libgcc-15-dev-arm64-cross (15.2.0-16ubuntu1cross1) ...
+Setting up libstdc++-15-dev-arm64-cross (15.2.0-16ubuntu1cross1) ...
+Setting up gcc-15-aarch64-linux-gnu (15.2.0-16ubuntu1cross1) ...
+Setting up g++-15-aarch64-linux-gnu (15.2.0-16ubuntu1cross1) ...
+Setting up gcc-aarch64-linux-gnu (4:15.2.0-5ubuntu1) ...
+Setting up g++-aarch64-linux-gnu (4:15.2.0-5ubuntu1) ...
+Processing triggers for man-db (2.13.1-1build1) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for libc-bin (2.43-2ubuntu2.8) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Package qemu-user-static is a virtual package provided by:
+  qemu-user-binfmt-hwe 1:10.2.1+ds-1ubuntu4.4
+  qemu-user-binfmt 1:10.2.1+ds-1ubuntu3.4
+
+E: Package 'qemu-user-static' has no installation candidate
+Reading package lists...
+Building dependency tree...
+Reading state information...
+Solving dependencies...
+The following additional packages will be installed:
+  qemu-user-binfmt ubuntu-helper-virt-hwe ubuntu-virt
+The following NEW packages will be installed:
+  qemu-user qemu-user-binfmt ubuntu-helper-virt-hwe ubuntu-virt
+0 upgraded, 4 newly installed, 0 to remove and 68 not upgraded.
+Need to get 14.9 MB of archives.
+After this operation, 136 MB of additional disk space will be used.
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+Get:2 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 ubuntu-helper-virt-hwe all 1:10.2.1+ds-1ubuntu4.4 [46.6 kB]
+Get:3 http://azure.archive.ubuntu.com/ubuntu resolute-updates/main amd64v3 ubuntu-virt amd64 1:10.2.1+ds-1ubuntu3.4 [41.2 kB]
+Get:4 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 qemu-user amd64 1:10.2.1+ds-1ubuntu3.4 [14.8 MB]
+Get:5 http://azure.archive.ubuntu.com/ubuntu resolute-updates/universe amd64v3 qemu-user-binfmt amd64 1:10.2.1+ds-1ubuntu3.4 [1686 B]
+Fetched 14.9 MB in 0s (31.3 MB/s)
+Selecting previously unselected package ubuntu-helper-virt-hwe.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 218084 files and directories currently installed.)
+Preparing to unpack .../ubuntu-helper-virt-hwe_1%3a10.2.1+ds-1ubuntu4.4_all.deb ...
+Unpacking ubuntu-helper-virt-hwe (1:10.2.1+ds-1ubuntu4.4) ...
+Selecting previously unselected package ubuntu-virt.
+Preparing to unpack .../ubuntu-virt_1%3a10.2.1+ds-1ubuntu3.4_amd64v3.deb ...
+Unpacking ubuntu-virt (1:10.2.1+ds-1ubuntu3.4) ...
+Selecting previously unselected package qemu-user.
+Preparing to unpack .../qemu-user_1%3a10.2.1+ds-1ubuntu3.4_amd64v3.deb ...
+Unpacking qemu-user (1:10.2.1+ds-1ubuntu3.4) ...
+Selecting previously unselected package qemu-user-binfmt.
+Preparing to unpack .../qemu-user-binfmt_1%3a10.2.1+ds-1ubuntu3.4_amd64v3.deb ...
+Unpacking qemu-user-binfmt (1:10.2.1+ds-1ubuntu3.4) ...
+Setting up ubuntu-helper-virt-hwe (1:10.2.1+ds-1ubuntu4.4) ...
+Setting up ubuntu-virt (1:10.2.1+ds-1ubuntu3.4) ...
+Setting up qemu-user (1:10.2.1+ds-1ubuntu3.4) ...
+Setting up qemu-user-binfmt (1:10.2.1+ds-1ubuntu3.4) ...
+Processing triggers for man-db (2.13.1-1build1) ...
+Not building database; man-db/auto-update is not 'true'.
+Processing triggers for systemd (259.9-0ubuntu0.1) ...
+
+Running kernel seems to be up-to-date.
+
+Restarting services...
+
+Service restarts being deferred:
+ systemctl restart hosted-compute-agent.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+fxtranslate 0.5.1 ready
+info: downloading 2 components
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded cfg-if v1.0.5
+  Downloaded jni-sys-macros v0.4.1
+  Downloaded same-file v1.0.6
+  Downloaded version_check v0.9.5
+  Downloaded cesu8 v1.1.0
+  Downloaded thiserror-impl v1.0.69
+  Downloaded jni-sys v0.3.1
+  Downloaded allocator-api2 v0.2.22
+  Downloaded jni-sys v0.4.1
+  Downloaded quote v1.0.47
+  Downloaded thiserror v1.0.69
+  Downloaded proc-macro2 v1.0.113
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded log v0.4.35
+  Downloaded memmap2 v0.9.12
+  Downloaded once_cell v1.21.4
+  Downloaded shlex v2.0.1
+  Downloaded unicode-ident v1.0.27
+  Downloaded walkdir v2.5.1
+  Downloaded ahash v0.8.17
+  Downloaded bytes v1.12.2
+  Downloaded jni v0.21.1
+  Downloaded combine v4.6.10
+  Downloaded cc v1.16.0
+  Downloaded whatlang v0.16.4
+  Downloaded memchr v2.8.4
+  Downloaded hashbrown v0.14.5
+  Downloaded syn v2.0.119
+  Downloaded zerocopy v0.8.66
+  Downloaded libc v0.2.192
+   Compiling proc-macro2 v1.0.113
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling version_check v0.9.5
+   Compiling zerocopy v0.8.66
+   Compiling ahash v0.8.17
+   Compiling find-msvc-tools v0.1.18
+   Compiling shlex v2.0.1
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.192
+   Compiling cc v1.16.0
+   Compiling once_cell v1.21.4
+   Compiling syn v2.0.119
+   Compiling thiserror v1.0.69
+   Compiling jni-sys v0.3.1
+   Compiling fxtranslate v0.5.1 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate)
+   Compiling allocator-api2 v0.2.22
+   Compiling bytes v1.12.2
+   Compiling memchr v2.8.4
+   Compiling memmap2 v0.9.12
+   Compiling combine v4.6.10
+   Compiling jni-sys-macros v0.4.1
+   Compiling jni-sys v0.4.1
+   Compiling thiserror-impl v1.0.69
+   Compiling hashbrown v0.14.5
+   Compiling prismtranslate v0.1.1 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate)
+   Compiling log v0.4.35
+   Compiling cesu8 v1.1.0
+   Compiling whatlang v0.16.4
+   Compiling jni v0.21.1
+warning: fxtranslate@0.5.1: In file included from /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate/vendor/xsimd/include/xsimd/xsimd.hpp:18,
+warning: fxtranslate@0.5.1:                  from /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate/vendor/gemmology/gemmology_fwd.h:20,
+warning: fxtranslate@0.5.1:                  from /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate/vendor/gemmology/gemmology.h:4,
+warning: fxtranslate@0.5.1:                  from src/gemmology_shim.cpp:41:
+warning: fxtranslate@0.5.1: /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate/vendor/xsimd/include/xsimd/arch/xsimd_scalar.hpp: In function 'std::pair<float, float> xsimd::sincos(float)':
+warning: fxtranslate@0.5.1: /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate/vendor/xsimd/include/xsimd/arch/xsimd_scalar.hpp:1155:60: note: parameter passing for argument of type 'std::pair<float, float>' when C++17 is enabled changed to match C++14 in GCC 10.1
+warning: fxtranslate@0.5.1:  1155 |     XSIMD_INLINE std::pair<float, float> sincos(float val) noexcept
+warning: fxtranslate@0.5.1:       |                                                            ^~~~~~~~
+warning: fxtranslate@0.5.1: /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate/vendor/xsimd/include/xsimd/arch/xsimd_scalar.hpp: In function 'std::pair<double, double> xsimd::sincos(double)':
+warning: fxtranslate@0.5.1: /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate/vendor/xsimd/include/xsimd/arch/xsimd_scalar.hpp:1162:63: note: parameter passing for argument of type 'std::pair<double, double>' when C++17 is enabled changed to match C++14 in GCC 10.1
+warning: fxtranslate@0.5.1:  1162 |     XSIMD_INLINE std::pair<double, double> sincos(double val) noexcept
+warning: fxtranslate@0.5.1:       |                                                               ^~~~~~~~
+warning: dropping unsupported crate type `cdylib` for target `aarch64-unknown-linux-musl`
+
+warning: `prismtranslate` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 32.31s
+   Compiling zerocopy v0.8.66
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.192
+   Compiling ahash v0.8.17
+   Compiling once_cell v1.21.4
+   Compiling thiserror v1.0.69
+   Compiling jni-sys v0.3.1
+   Compiling fxtranslate v0.5.1 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate)
+   Compiling jni-sys v0.4.1
+   Compiling bytes v1.12.2
+   Compiling allocator-api2 v0.2.22
+   Compiling memchr v2.8.4
+   Compiling log v0.4.35
+   Compiling memmap2 v0.9.12
+   Compiling combine v4.6.10
+   Compiling cesu8 v1.1.0
+   Compiling prismtranslate v0.1.1 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate)
+   Compiling hashbrown v0.14.5
+   Compiling whatlang v0.16.4
+   Compiling jni v0.21.1
+warning: dropping unsupported crate type `cdylib` for target `x86_64-unknown-linux-musl`
+
+warning: `prismtranslate` (lib) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 17.07s
+c0c371958022ac19225f67c094d02f092dcd264220b9d19596e428e688c0e1e0  prism-translate-aarch64
+079270fa2b36c229bac594b42a8964a23fcdd9ccd5b9a99b8cdaa0e6ff12110c  prism-translate-x86_64
+ok, 2 models in 73 ms
+     1	Chúng tôi lái xe đến sáng
+     2	
+     3	♪
+     4	Chúng tôi lái xe đến sáng
+Tối nay đừng buông tay tôi ra
+Em bé giữ chặt
+all good
+ok, 2 models in 418 ms
+     1	Chúng tôi lái xe đến sáng
+     2	
+     3	♪
+     4	Chúng tôi lái xe đến sáng
+Tối nay đừng buông tay tôi ra
+Em bé giữ chặt
+all good

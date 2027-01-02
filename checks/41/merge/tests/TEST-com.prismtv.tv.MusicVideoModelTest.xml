@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.MusicVideoModelTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2027-01-02T01:10:42.346Z" hostname="runnervmtxfie" time="0.011">
+  <properties/>
+  <testcase name="backOnYoutubesPlayerStopsTheVideos" classname="com.prismtv.tv.MusicVideoModelTest" time="0.004"/>
+  <testcase name="upNextBesideYoutubesPlayerHasASubtitlesButtonAboveTheVideos" classname="com.prismtv.tv.MusicVideoModelTest" time="0.002"/>
+  <testcase name="aVideoWithNoLinkIsSkipped" classname="com.prismtv.tv.MusicVideoModelTest" time="0.002"/>
+  <testcase name="aRowsVideosPlayOneAfterAnotherThenYoutubesPicks" classname="com.prismtv.tv.MusicVideoModelTest" time="0.002"/>
+  <testcase name="aServersVideoPlaysInPrismTvsPlayerAndTheNextFollowsItsEnd" classname="com.prismtv.tv.MusicVideoModelTest" time="0.0"/>
+  <testcase name="downOpensUpNextBesideYoutubesPlayerAndOkPlaysTheOneInFocus" classname="com.prismtv.tv.MusicVideoModelTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.InterfaceSoundsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-21T19:56:16.365Z" hostname="runnervmee2he" time="1.067">
+  <properties/>
+  <testcase name="interfaceSoundsOffAndOneKindOff" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.286"/>
+  <testcase name="aNoticeChimesAndTheStartUpPieceFollowsItsSetting" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.001"/>
+  <testcase name="theSideKeyboardTypesWithItsOwnSounds" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.405"/>
+  <testcase name="theBarTicksAsAppsAndTheControlCentreUnfoldsAndFolds" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.248"/>
+  <testcase name="settingsOpenClickAndAToggleIsHeard" classname="com.prismtv.tv.InterfaceSoundsTest" time="0.126"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

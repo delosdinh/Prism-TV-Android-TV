@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.LiveModelTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:09:36.599Z" hostname="ip-10-0-139-156" time="0.021">
+  <properties/>
+  <testcase name="opensOnTheChannelsWithAGuide" classname="com.prismtv.tv.LiveModelTest" time="0.007"/>
+  <testcase name="walkingTheTimeline" classname="com.prismtv.tv.LiveModelTest" time="0.002"/>
+  <testcase name="theSeriesPageListsTheAddonsSeriesAndTheirEpisodes" classname="com.prismtv.tv.LiveModelTest" time="0.01"/>
+  <testcase name="favouritesRecentlyWatchedAndWhatsOn" classname="com.prismtv.tv.LiveModelTest" time="0.002"/>
+  <testcase name="noChannelsPointsToAddSources" classname="com.prismtv.tv.LiveModelTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

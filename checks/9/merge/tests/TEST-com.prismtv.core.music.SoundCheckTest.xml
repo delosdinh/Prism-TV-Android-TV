@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.SoundCheckTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-25T03:02:58.461Z" hostname="runnervmee2he" time="0.001">
+  <properties/>
+  <testcase name="levelsAreTheAddonsLevels" classname="com.prismtv.core.music.SoundCheckTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

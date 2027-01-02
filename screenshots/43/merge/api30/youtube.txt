@@ -1,0 +1,5 @@
+--------- beginning of system
+--------- beginning of main
+01-02 13:22:10.589 12373 12602 I PrismYT : ready
+01-02 13:22:11.122 12373 12602 I PrismYT : error 150
+01-02 13:22:11.123 12373 12602 I PrismYT : state -1

@@ -1,0 +1,173 @@
+MPV ALIVE
+--------- beginning of main
+12-29 17:46:00.427 22090 22090 W PrismMpv: decoder c2.goldfish.h264.decoder video/avc software-only=false hardware=true vendor=true
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder c2.goldfish.hevc.decoder video/hevc software-only=false hardware=true vendor=true
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder c2.goldfish.vp8.decoder video/x-vnd.on2.vp8 software-only=false hardware=true vendor=true
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder c2.goldfish.vp9.decoder video/x-vnd.on2.vp9 software-only=false hardware=true vendor=true
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder c2.android.av1.decoder video/av01 software-only=true hardware=false vendor=false
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder c2.android.avc.decoder video/avc software-only=true hardware=false vendor=false
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder OMX.google.h264.decoder video/avc software-only=true hardware=false vendor=false
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder c2.android.h263.decoder video/3gpp software-only=true hardware=false vendor=false
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder OMX.google.h263.decoder video/3gpp software-only=true hardware=false vendor=false
+12-29 17:46:00.428 22090 22090 W PrismMpv: decoder c2.android.hevc.decoder video/hevc software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder OMX.google.hevc.decoder video/hevc software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder c2.android.mpeg2.decoder video/mpeg2 software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder OMX.google.mpeg2.decoder video/mpeg2 software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder c2.android.mpeg4.decoder video/mp4v-es software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder OMX.google.mpeg4.decoder video/mp4v-es software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder c2.android.vp8.decoder video/x-vnd.on2.vp8 software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder OMX.google.vp8.decoder video/x-vnd.on2.vp8 software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder c2.android.vp9.decoder video/x-vnd.on2.vp9 software-only=true hardware=false vendor=false
+12-29 17:46:00.429 22090 22090 W PrismMpv: decoder OMX.google.vp9.decoder video/x-vnd.on2.vp9 software-only=true hardware=false vendor=false
+12-29 17:46:01.659 22090 22286 W PrismMpv: mpv vd: Container reported FPS: 24.000000
+12-29 17:46:01.660 22090 22286 W PrismMpv: mpv vd: Codec list:
+12-29 17:46:01.660 22090 22286 W PrismMpv: mpv vd: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+12-29 17:46:01.660 22090 22286 W PrismMpv: mpv vd: h264_mediacodec (h264) - H.264 Android MediaCodec decoder
+12-29 17:46:01.660 22090 22286 W PrismMpv: mpv vd: Opening decoder h264
+12-29 17:46:01.660 22090 22286 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec...
+12-29 17:46:01.661 22090 22286 W PrismMpv: mpv vd: Could not create device.
+12-29 17:46:01.661 22090 22286 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec-copy...
+12-29 17:46:01.661 22090 22286 W PrismMpv: mpv vd: Trying hardware decoding via h264_mediacodec-mediacodec-copy.
+12-29 17:46:01.661 22090 22286 W PrismMpv: mpv vd: Using underlying hw-decoder 'h264_mediacodec'
+12-29 17:46:01.661 22090 22286 W PrismMpv: mpv vd: Requesting 4 threads for decoding.
+12-29 17:46:01.662 22090 22286 W PrismMpv: mpv vd: Pixel formats supported by decoder: mediacodec
+12-29 17:46:01.663 22090 22286 W PrismMpv: mpv vd: Codec profile: High (0x64)
+12-29 17:46:01.671 22090 22286 W PrismMpv: mpv vd: Requesting pixfmt 'mediacodec' from decoder.
+12-29 17:46:01.677 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+12-29 17:46:01.678 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Using surface 0x0
+12-29 17:46:01.734 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Output crop parameters top=0 bottom=719 left=0 right=1279, resulting dimensions width=1280 height=720
+12-29 17:46:01.745 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec started successfully: codec = c2.goldfish.h264.decoder, ret = 0
+12-29 17:46:01.802 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Input packet is missing PTS
+12-29 17:46:01.861 22090 22286 W PrismMpv: mpv vd: Selected decoder: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+12-29 17:46:01.863 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Output MediaFormat changed to {crop-right=1279, max-height=720, sar-width=1, color-format=19, slice-height=720, image-data=java.nio.HeapByteBuffer[pos=0 lim=104 cap=104], mime=video/raw, stride=1280, color-standard=0, color-transfer=0, sar-height=1, crop-bottom=719, max-width=1280, crop-left=0, width=1280, color-range=2, crop-top=0, rotation-degrees=0, height=720}
+12-29 17:46:01.867 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Output crop parameters top=0 bottom=719 left=0 right=1279, resulting dimensions width=1280 height=720
+12-29 17:46:01.868 22090 22286 W PrismMpv: mpv vd: Using hardware decoding (mediacodec-copy).
+12-29 17:46:01.870 22090 22286 W PrismMpv: mpv vd: Decoder format: 1280x720 [0:1] yuv420p auto/auto/auto/limited/auto CL=unknown crop=1280x720+0+0 A=none
+12-29 17:46:01.870 22090 22286 W PrismMpv: mpv vd: Using container aspect ratio.
+12-29 17:46:01.964 22090 22286 W PrismMpv: mpv vd: Container reported FPS: 24.000000
+12-29 17:46:01.965 22090 22286 W PrismMpv: mpv vd: Codec list:
+12-29 17:46:01.965 22090 22286 W PrismMpv: mpv vd: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+12-29 17:46:01.966 22090 22286 W PrismMpv: mpv vd: h264_mediacodec (h264) - H.264 Android MediaCodec decoder
+12-29 17:46:01.966 22090 22286 W PrismMpv: mpv vd: Opening decoder h264
+12-29 17:46:01.966 22090 22286 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec...
+12-29 17:46:01.966 22090 22286 W PrismMpv: mpv vd: Could not create device.
+12-29 17:46:01.967 22090 22286 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec-copy...
+12-29 17:46:01.967 22090 22286 W PrismMpv: mpv vd: Trying hardware decoding via h264_mediacodec-mediacodec-copy.
+12-29 17:46:01.967 22090 22286 W PrismMpv: mpv vd: Using underlying hw-decoder 'h264_mediacodec'
+12-29 17:46:01.968 22090 22286 W PrismMpv: mpv vd: Requesting 4 threads for decoding.
+12-29 17:46:01.968 22090 22286 W PrismMpv: mpv vd: Pixel formats supported by decoder: mediacodec
+12-29 17:46:01.968 22090 22286 W PrismMpv: mpv vd: Codec profile: High (0x64)
+12-29 17:46:01.968 22090 22286 W PrismMpv: mpv vd: Requesting pixfmt 'mediacodec' from decoder.
+12-29 17:46:01.968 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Both surface and native_window are NULL
+12-29 17:46:01.969 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Using surface 0x0
+12-29 17:46:01.987 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Output crop parameters top=0 bottom=719 left=0 right=1279, resulting dimensions width=1280 height=720
+12-29 17:46:01.987 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec started successfully: codec = c2.goldfish.h264.decoder, ret = 0
+12-29 17:46:01.991 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Input packet is missing PTS
+12-29 17:46:01.994 22090 22286 W PrismMpv: mpv vd: Selected decoder: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+12-29 17:46:02.010 22090 22286 W PrismMpv: mpv vo/gpu/opengl: Initializing GPU context 'android'
+12-29 17:46:02.010 22090 22286 W PrismMpv: mpv vo/gpu/opengl: EGL_VERSION=1.4 Android META-EGL
+12-29 17:46:02.316 22090 22286 W PrismMpv: mpv vo/gpu/opengl: EGL_VENDOR=Android
+12-29 17:46:02.317 22090 22286 W PrismMpv: mpv vo/gpu/opengl: EGL_CLIENT_APIS=OpenGL_ES
+12-29 17:46:02.317 22090 22286 W PrismMpv: mpv vo/gpu/opengl: Trying to create GLES 2.x + context.
+12-29 17:46:02.384 22090 22286 W PrismMpv: mpv vo/gpu/opengl: GL_VERSION='OpenGL ES 3.1 (OpenGL ES 3.1.0 (ANGLE 2.1.17841 git hash: 5fa2e61da947))'
+12-29 17:46:02.385 22090 22286 W PrismMpv: mpv vo/gpu/opengl: Detected GLES 3.1.
+12-29 17:46:02.392 22090 22286 W PrismMpv: mpv vo/gpu/opengl: GL_VENDOR='Google (Google Inc. (Google))'
+12-29 17:46:02.400 22090 22286 W PrismMpv: mpv vo/gpu/opengl: GL_RENDERER='Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.2.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver-5.0.0))'
+12-29 17:46:02.402 22090 22286 W PrismMpv: mpv vo/gpu/opengl: GL_SHADING_LANGUAGE_VERSION='OpenGL ES GLSL ES 3.10'
+12-29 17:46:02.411 22090 22286 W PrismMpv: mpv vo/gpu/opengl: Loaded extension GL_EXT_color_buffer_half_float.
+12-29 17:46:02.428 22090 22286 W PrismMpv: mpv vo/gpu/opengl: 16 bit UNORM textures not available.
+12-29 17:46:02.429 22090 22286 W PrismMpv: mpv vo/gpu: Testing FBO format rgba16f
+12-29 17:46:02.431 22090 22286 W PrismMpv: mpv vo/gpu: Using FBO format rgba16f.
+12-29 17:46:02.432 22090 22286 W PrismMpv: mpv vo/gpu: Disabling HDR peak computation (one or more of the following is not supported: compute shaders=0, SSBO=1).
+12-29 17:46:02.432 22090 22286 W PrismMpv: mpv vo/gpu: reconfig to 960x540 rgba rgb/bt.709/srgb/full/display CL=mpeg1/jpeg
+12-29 17:46:02.433 22090 22286 W PrismMpv: mpv vo/gpu: Resize: 1920x1080
+12-29 17:46:02.433 22090 22286 W PrismMpv: mpv vo/gpu: Window size: 1920x1080 (Borders: l=0 t=0 r=0 b=0)
+12-29 17:46:02.434 22090 22286 W PrismMpv: mpv vo/gpu: Video source: 960x540 (1:1)
+12-29 17:46:02.434 22090 22286 W PrismMpv: mpv vo/gpu: Video display: (0, 0) 960x540 -> (0, 0) 1920x1080
+12-29 17:46:02.435 22090 22286 W PrismMpv: mpv vo/gpu: Video scale: 2.000000/2.000000
+12-29 17:46:02.435 22090 22286 W PrismMpv: mpv vo/gpu: OSD borders: l=0 t=0 r=0 b=0
+12-29 17:46:02.436 22090 22286 W PrismMpv: mpv vo/gpu: Video borders: l=0 t=0 r=0 b=0
+12-29 17:46:02.437 22090 22286 W PrismMpv: mpv vo/gpu: Reported display depth: 8
+12-29 17:46:02.438 22090 22286 W PrismMpv: mpv vo/gpu: Texture for plane 0: 960x540
+12-29 17:46:02.439 22090 22286 W PrismMpv: mpv vo/gpu: Testing FBO format rgba16f
+12-29 17:46:02.439 22090 22286 W PrismMpv: mpv vo/gpu: Using FBO format rgba16f.
+12-29 17:46:02.473 22090 22286 W PrismMpv: mpv vd: Container reported FPS: 24.000000
+12-29 17:46:02.475 22090 22286 W PrismMpv: mpv vd: Codec list:
+12-29 17:46:02.476 22090 22286 W PrismMpv: mpv vd: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+12-29 17:46:02.477 22090 22286 W PrismMpv: mpv vd: h264_mediacodec (h264) - H.264 Android MediaCodec decoder
+12-29 17:46:02.477 22090 22286 W PrismMpv: mpv vd: Opening decoder h264
+12-29 17:46:02.477 22090 22286 W PrismMpv: mpv vd: Looking at hwdec h264_mediacodec-mediacodec...
+12-29 17:46:02.478 22090 22286 W PrismMpv: mpv vo/gpu: Loading hwdec drivers for format: 'mediacodec'
+12-29 17:46:02.482 22090 22286 W PrismMpv: mpv vo/gpu: Loading hwdec driver 'aimagereader'
+12-29 17:46:02.483 22090 22286 W PrismMpv: mpv vd: Trying hardware decoding via h264_mediacodec-mediacodec.
+12-29 17:46:02.490 22090 22286 W PrismMpv: mpv vd: Using underlying hw-decoder 'h264_mediacodec'
+12-29 17:46:02.499 22090 22286 W PrismMpv: mpv vd: Requesting 4 threads for decoding.
+12-29 17:46:02.500 22090 22286 W PrismMpv: mpv vd: Pixel formats supported by decoder: mediacodec
+12-29 17:46:02.500 22090 22286 W PrismMpv: mpv vd: Codec profile: High (0x64)
+12-29 17:46:02.500 22090 22286 W PrismMpv: mpv vd: Requesting pixfmt 'mediacodec' from decoder.
+12-29 17:46:02.500 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Using surface 0xb51639f0
+12-29 17:46:02.586 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Output crop parameters top=0 bottom=719 left=0 right=1279, resulting dimensions width=1280 height=720
+12-29 17:46:02.598 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: MediaCodec started successfully: codec = c2.goldfish.h264.decoder, ret = 0
+12-29 17:46:02.599 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Input packet is missing PTS
+12-29 17:46:02.602 22090 22286 W PrismMpv: mpv vd: Selected decoder: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+12-29 17:46:03.466 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Output MediaFormat changed to {crop-right=1279, max-height=720, sar-width=1, color-format=2130708361, mime=video/raw, color-standard=1, color-transfer=3, sar-height=1, crop-bottom=719, max-width=1280, crop-left=0, width=1280, color-range=2, crop-top=0, rotation-degrees=0, height=720}
+12-29 17:46:03.469 22090 22286 W PrismMpv: mpv ffmpeg/video: h264_mediacodec: Output crop parameters top=0 bottom=719 left=0 right=1279, resulting dimensions width=1280 height=720
+12-29 17:46:03.470 22090 22286 W PrismMpv: mpv vd: Using hardware decoding (mediacodec).
+12-29 17:46:03.470 22090 22286 W PrismMpv: mpv vd: Decoder format: 1280x720 [0:1] mediacodec bt.709/bt.709/bt.1886/limited/auto CL=unknown crop=1280x720+0+0 A=none
+12-29 17:46:03.470 22090 22286 W PrismMpv: mpv vd: Using container aspect ratio.
+12-29 17:46:03.599 22090 22286 W PrismMpv: mpv vo/gpu: reconfig to 1280x720 mediacodec bt.709/bt.709/bt.1886/limited/display CL=mpeg1/jpeg crop=1280x720+0+0 A=none
+12-29 17:46:03.604 22090 22286 W PrismMpv: mpv vo/gpu: Resize: 1920x1080
+12-29 17:46:03.604 22090 22286 W PrismMpv: mpv vo/gpu: Window size: 1920x1080 (Borders: l=0 t=0 r=0 b=0)
+12-29 17:46:03.605 22090 22286 W PrismMpv: mpv vo/gpu: Video source: 1280x720 (1:1)
+12-29 17:46:03.707 22090 22286 W PrismMpv: mpv vo/gpu: Video display: (0, 0) 1280x720 -> (0, 0) 1920x1080
+12-29 17:46:03.717 22090 22286 W PrismMpv: mpv vo/gpu: Video scale: 1.500000/1.500000
+12-29 17:46:03.718 22090 22286 W PrismMpv: mpv vo/gpu: OSD borders: l=0 t=0 r=0 b=0
+12-29 17:46:03.722 22090 22286 W PrismMpv: mpv vo/gpu: Video borders: l=0 t=0 r=0 b=0
+12-29 17:46:03.728 22090 22286 W PrismMpv: mpv vo/gpu: Reported display depth: 8
+12-29 17:46:03.730 22090 22286 W PrismMpv: mpv vo/gpu: Testing FBO format rgba16f
+12-29 17:46:03.734 22090 22286 W PrismMpv: mpv vo/gpu: Using FBO format rgba16f.
+12-29 17:46:03.781 22090 22090 I PrismTV : caps check: Not reported, net 156 Mbit/s, wired (Ethernet)
+12-29 17:46:04.520 22090 22286 W PrismMpv: mpv vo/gpu: Dither to 8.
+12-29 17:46:04.596 22090 22286 W PrismMpv: mpv vo/gpu: Reallocating OSD texture to 1024x1024.
+12-29 17:46:06.145 22090 22286 W PrismMpv: mpv video decoder: mediacodec (h264)
+--- Android's codec lines
+12-29 17:45:59.449 22090 22172 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:45:59.620 22090 22172 W MediaCodec: no metrics handle found
+12-29 17:46:01.691 22090 22292 W Codec2Client: query -- param skipped: index = 1107298332.
+12-29 17:46:01.695 22090 22292 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:01.695 22090 22292 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:01.695 22090 22292 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:01.696 22090 22292 W Codec2Client: query -- param skipped: index = 2684356609.
+12-29 17:46:01.731 22090 22291 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:01.731 22090 22291 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:01.731 22090 22291 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:01.934 22090 22291 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:01.934 22090 22291 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:01.934 22090 22291 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:01.961 22090 22291 W MediaCodec: no metrics handle found
+12-29 17:46:01.982 22090 22299 W Codec2Client: query -- param skipped: index = 1107298332.
+12-29 17:46:01.983 22090 22299 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:01.983 22090 22299 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:01.983 22090 22299 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:01.983 22090 22299 W Codec2Client: query -- param skipped: index = 2684356609.
+12-29 17:46:01.993 22090 22298 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:01.993 22090 22298 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:01.993 22090 22298 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:01.997 22090 22298 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:01.997 22090 22298 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:01.997 22090 22298 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:02.008 22090 22298 W MediaCodec: no metrics handle found
+12-29 17:46:02.577 22090 22305 W Codec2Client: query -- param skipped: index = 1107298332.
+12-29 17:46:02.578 22090 22305 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:02.578 22090 22305 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:02.578 22090 22305 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:02.578 22090 22305 W Codec2Client: query -- param skipped: index = 2684356609.
+12-29 17:46:02.601 22090 22304 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:02.601 22090 22304 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:02.601 22090 22304 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:03.040 22090 22304 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:03.041 22090 22304 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:03.041 22090 22304 W Codec2Client: query -- param skipped: index = 1610614798.
+12-29 17:46:03.047 22090 22304 W Codec2Client: query -- param skipped: index = 1342179345.
+12-29 17:46:03.047 22090 22304 W Codec2Client: query -- param skipped: index = 2415921170.
+12-29 17:46:03.047 22090 22304 W Codec2Client: query -- param skipped: index = 1610614798.

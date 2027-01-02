@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.RecentSearchesAppTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:22:09.470Z" hostname="runnervmtxfie" time="0.021">
+  <properties/>
+  <testcase name="searchsBottomPageShowsThemAsTheSuggestionsOverTheText" classname="com.prismtv.tv.RecentSearchesAppTest" time="0.005"/>
+  <testcase name="theBottomCapsuleHoldsEightAndClearFourLinesAtATime" classname="com.prismtv.tv.RecentSearchesAppTest" time="0.001"/>
+  <testcase name="searchsSidePageKeepsWhatRanAndRunsItAgainFromTheList" classname="com.prismtv.tv.RecentSearchesAppTest" time="0.009"/>
+  <testcase name="everyOtherSearchOnTheSideKeyboardHasItsOwnList" classname="com.prismtv.tv.RecentSearchesAppTest" time="0.003"/>
+  <testcase name="theBottomKeyboardShowsThemInABarOverTheKeys" classname="com.prismtv.tv.RecentSearchesAppTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,128 @@
+NDK: /usr/local/lib/android/sdk/ndk/30.0.16248370
+fxtranslate 0.5.1 ready
+info: component rust-std for target aarch64-linux-android is up to date
+info: component rust-std for target armv7-linux-androideabi is up to date
+info: component rust-std for target x86_64-linux-android is up to date
+info: downloading component rust-std
+warning: Environment variable `ANDROID_NDK_HOME = "/usr/local/lib/android/sdk/ndk/30.0.16248370"` doesn't match `ANDROID_NDK_ROOT = "/usr/local/lib/android/sdk/ndk/27.3.13750724"`
+    Building arm64-v8a (aarch64-linux-android)
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded allocator-api2 v0.2.22
+  Downloaded shlex v2.0.1
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded once_cell v1.21.4
+  Downloaded memmap2 v0.9.12
+  Downloaded proc-macro2 v1.0.113
+  Downloaded ahash v0.8.17
+  Downloaded cc v1.16.0
+  Downloaded whatlang v0.16.4
+  Downloaded hashbrown v0.14.5
+  Downloaded zerocopy v0.8.66
+  Downloaded libc v0.2.192
+   Compiling proc-macro2 v1.0.113
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling version_check v0.9.5
+   Compiling zerocopy v0.8.66
+   Compiling cfg-if v1.0.5
+   Compiling find-msvc-tools v0.1.18
+   Compiling ahash v0.8.17
+   Compiling libc v0.2.192
+   Compiling shlex v2.0.1
+   Compiling cc v1.16.0
+   Compiling jni-sys v0.3.1
+   Compiling once_cell v1.21.4
+   Compiling syn v2.0.119
+   Compiling thiserror v1.0.69
+   Compiling bytes v1.12.2
+   Compiling fxtranslate v0.5.1 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate)
+   Compiling memchr v2.8.4
+   Compiling allocator-api2 v0.2.22
+   Compiling combine v4.6.10
+   Compiling jni-sys-macros v0.4.1
+   Compiling thiserror-impl v1.0.69
+   Compiling jni-sys v0.4.1
+   Compiling hashbrown v0.14.5
+   Compiling memmap2 v0.9.12
+   Compiling prismtranslate v0.1.0 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate)
+   Compiling log v0.4.35
+   Compiling cesu8 v1.1.0
+   Compiling whatlang v0.16.4
+   Compiling jni v0.21.1
+    Finished `release` profile [optimized] target(s) in 17.44s
+    Building armeabi-v7a (armv7-linux-androideabi)
+   Compiling zerocopy v0.8.66
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.192
+   Compiling ahash v0.8.17
+   Compiling once_cell v1.21.4
+   Compiling thiserror v1.0.69
+   Compiling jni-sys v0.3.1
+   Compiling jni-sys v0.4.1
+   Compiling bytes v1.12.2
+   Compiling allocator-api2 v0.2.22
+   Compiling memchr v2.8.4
+   Compiling memmap2 v0.9.12
+   Compiling fxtranslate v0.5.1 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate)
+   Compiling log v0.4.35
+   Compiling combine v4.6.10
+   Compiling cesu8 v1.1.0
+   Compiling prismtranslate v0.1.0 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate)
+   Compiling hashbrown v0.14.5
+   Compiling whatlang v0.16.4
+   Compiling jni v0.21.1
+    Finished `release` profile [optimized] target(s) in 7.50s
+     Copying libraries to /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs
+warning: Environment variable `ANDROID_NDK_HOME = "/usr/local/lib/android/sdk/ndk/30.0.16248370"` doesn't match `ANDROID_NDK_ROOT = "/usr/local/lib/android/sdk/ndk/27.3.13750724"`
+    Building x86_64 (x86_64-linux-android)
+   Compiling zerocopy v0.8.66
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.192
+   Compiling ahash v0.8.17
+   Compiling once_cell v1.21.4
+   Compiling thiserror v1.0.69
+   Compiling jni-sys v0.3.1
+   Compiling fxtranslate v0.5.1 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate)
+   Compiling jni-sys v0.4.1
+   Compiling allocator-api2 v0.2.22
+   Compiling memchr v2.8.4
+   Compiling bytes v1.12.2
+   Compiling memmap2 v0.9.12
+   Compiling cesu8 v1.1.0
+   Compiling combine v4.6.10
+   Compiling log v0.4.35
+   Compiling prismtranslate v0.1.0 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate)
+   Compiling hashbrown v0.14.5
+   Compiling whatlang v0.16.4
+   Compiling jni v0.21.1
+    Finished `release` profile [optimized] target(s) in 8.08s
+     Copying libraries to /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs
+warning: Environment variable `ANDROID_NDK_HOME = "/usr/local/lib/android/sdk/ndk/30.0.16248370"` doesn't match `ANDROID_NDK_ROOT = "/usr/local/lib/android/sdk/ndk/27.3.13750724"`
+    Building x86 (i686-linux-android)
+   Compiling zerocopy v0.8.66
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.192
+   Compiling ahash v0.8.17
+   Compiling once_cell v1.21.4
+   Compiling thiserror v1.0.69
+   Compiling jni-sys v0.3.1
+   Compiling jni-sys v0.4.1
+   Compiling memchr v2.8.4
+   Compiling bytes v1.12.2
+   Compiling allocator-api2 v0.2.22
+   Compiling memmap2 v0.9.12
+   Compiling combine v4.6.10
+   Compiling fxtranslate v0.5.1 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate/fxtranslate)
+   Compiling cesu8 v1.1.0
+   Compiling log v0.4.35
+   Compiling prismtranslate v0.1.0 (/home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/native/translate)
+   Compiling hashbrown v0.14.5
+   Compiling whatlang v0.16.4
+   Compiling jni v0.21.1
+    Finished `release` profile [optimized] target(s) in 8.31s
+     Copying libraries to /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/debug/jniLibs
+-rwxr-xr-x 1 runner runner 914588 Jan  2 12:45 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/debug/jniLibs/x86/libprismtranslate.so
+-rwxr-xr-x 1 runner runner 813136 Jan  2 12:45 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/arm64-v8a/libprismtranslate.so
+-rwxr-xr-x 1 runner runner 622848 Jan  2 12:45 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/armeabi-v7a/libprismtranslate.so
+-rwxr-xr-x 1 runner runner 860376 Jan  2 12:45 /home/runner/work/Prism-TV-Android-TV/Prism-TV-Android-TV/player/src/main/jniLibs/x86_64/libprismtranslate.so

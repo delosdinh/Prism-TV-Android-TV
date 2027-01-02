@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.settings.SettingsStoreTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:20:29.592Z" hostname="runnervmtxfie" time="0.01">
+  <properties/>
+  <testcase name="hideDolbyVisionWithoutHdr10MovesToItsSwitchOnce" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.0"/>
+  <testcase name="aXiaomiBoxThatNeverHadItOnStaysOff" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.001"/>
+  <testcase name="theShieldAndTheAm9ProKeepWhatTheyHave" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.0"/>
+  <testcase name="theLayoutChoiceAndTheRowsHaveKeysOfTheirOwn" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.0"/>
+  <testcase name="choosingALayoutThenEditingTheRowsKeepsBoth" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.001"/>
+  <testcase name="editingTheRowsThenChoosingALayoutKeepsBoth" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.002"/>
+  <testcase name="aChoiceThat305KeptUnderTheRowsKeyMovesToItsOwn" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.0"/>
+  <testcase name="discoversTop10RowsAsTheyWereSetUpBecomeNormalRowsOnce" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.002"/>
+  <testcase name="aBackupFrom305IsMendedOnceItIsPutBack" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.0"/>
+  <testcase name="aXiaomiBoxWithTunnellingTurnedOnHasItTurnedOffOnce" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.003"/>
+  <testcase name="linksAddedMovedAndRemovedAreThereAfterARestart" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.001"/>
+  <testcase name="rowsThat305KeptStayAndTheLayoutStartsOnSpotlight" classname="com.prismtv.core.settings.SettingsStoreTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.YouTubeUpNextTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-21T13:14:35.818Z" hostname="runnervmee2he" time="0.053">
+  <properties/>
+  <testcase name="suggestions read as songs - video words out, karaoke never, covers only when wanted" classname="com.prismtv.core.music.YouTubeUpNextTest" time="0.008"/>
+  <testcase name="the song's video is YouTube Music's own song by the same artist, then its Up Next" classname="com.prismtv.core.music.YouTubeUpNextTest" time="0.018"/>
+  <testcase name="Up Next's autoplay is YouTube's songs found in the catalogue, else Deezer's radio" classname="com.prismtv.core.music.YouTubeUpNextTest" time="0.026"/>
+  <testcase name="an artist given as runs of its own is the first artist whole, a band's name kept" classname="com.prismtv.core.music.YouTubeUpNextTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,5 @@
+sdk: 30
+abi: x86
+device: AOSP TV on x86
+Physical size: 1920x1080
+Physical density: 320

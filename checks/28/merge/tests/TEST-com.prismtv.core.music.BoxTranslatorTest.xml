@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.music.BoxTranslatorTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-29T22:47:32.181Z" hostname="runnervmee2he" time="0.087">
+  <properties/>
+  <testcase name="oneModelFromEnglishFetchedOnce" classname="com.prismtv.core.music.BoxTranslatorTest" time="0.031"/>
+  <testcase name="aLanguageItCannotDoFetchesNothing" classname="com.prismtv.core.music.BoxTranslatorTest" time="0.009"/>
+  <testcase name="theListHasEveryLanguageOfTheSetting" classname="com.prismtv.core.music.BoxTranslatorTest" time="0.007"/>
+  <testcase name="throughEnglishAndTheEnglishLinesOfAKoreanSongStraight" classname="com.prismtv.core.music.BoxTranslatorTest" time="0.012"/>
+  <testcase name="aWrongFileIsNotKept" classname="com.prismtv.core.music.BoxTranslatorTest" time="0.009"/>
+  <testcase name="theModelsUsedLastStay" classname="com.prismtv.core.music.BoxTranslatorTest" time="0.018"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+NET ALIVE
+disk cache (KB):
+19588	cache/video
+--------- beginning of main
+12-27 16:53:33.132 19921 19921 I ExoPlayerImpl: Init 38db18 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-27 16:53:33.520 19921 19921 I ExoPlayerImpl: Init 98db58e [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-27 16:53:37.157 19921 19921 I ExoPlayerImpl: Release 98db58e [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34] [media3.common, media3.database, media3.exoplayer, media3.decoder, media3.datasource, media3.extractor]
+server:
+  96.06 s  range 0-262143 206  open=1  most=1  requests=1
+  96.19 s  range 23573433-23573501 206  open=1  most=1  requests=2
+  98.61 s  range 262144-23573432 206  open=1  most=1  requests=3

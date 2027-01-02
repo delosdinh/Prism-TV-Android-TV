@@ -1,0 +1,10 @@
+NET ALIVE
+disk cache (KB):
+22852	cache/video
+--------- beginning of main
+12-31 13:09:39.249 23542 23542 I ExoPlayerImpl: Init df8b8de [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-31 13:09:46.369 23542 23542 I PrismTV : caps check: Not reported, net 89 Mbit/s, wired (Ethernet)
+server:
+   9.98 s  range 0-262143 206  open=1  most=1  requests=1
+  10.14 s  range 23574749-23574817 206  open=1  most=1  requests=2
+  10.80 s  range 262144-23574748 206  open=1  most=1  requests=3

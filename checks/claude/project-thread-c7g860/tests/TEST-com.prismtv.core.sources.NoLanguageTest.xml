@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sources.NoLanguageTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:20:29.783Z" hostname="runnervmtxfie" time="0.0">
+  <properties/>
+  <testcase name="tagsThatNameNoLanguage" classname="com.prismtv.core.sources.NoLanguageTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

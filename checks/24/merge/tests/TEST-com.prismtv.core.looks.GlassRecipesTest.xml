@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.looks.GlassRecipesTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-29T12:38:01.229Z" hostname="runnervmee2he" time="0.019">
+  <properties/>
+  <testcase name="theSkinsOlderClearLiquidTint" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.001"/>
+  <testcase name="clearLiquidIsSharpInsideLiquidBlurredUnlessChosen" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
+  <testcase name="lightGlassIsPaleExceptOverAFilm" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.005"/>
+  <testcase name="trims" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.003"/>
+  <testcase name="theSkinsOlderLiquidGlassIsOneAndAHalfTimesFullerNeverOver92" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
+  <testcase name="clearFrostedFrostedAndOpaque" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
+  <testcase name="materialColourClear" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
+  <testcase name="theSkinsLiquidStepsAreHalfwayToTheLaunchersAndThinStandsBetween" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.008"/>
+  <testcase name="theFrostedStepsTakeTheLaunchersRim" classname="com.prismtv.core.looks.GlassRecipesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

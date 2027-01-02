@@ -1,0 +1,4 @@
+Dreams at the listed 257 s: 40 timed lines, first at 15.65 "Now here you go again, you say you want your freedom"; words only: false
+Dreams at 257 s: 40 timed lines, first at 15.65 "Now here you go again, you say you want your freedom"; words only: false
+Dreams at 270 s: 0 timed lines, first at null "null"; words only: true
+Dreams at 400 s: 0 timed lines, first at null "null"; words only: true

@@ -1,0 +1,2 @@
+01-02 12:47:47.328 21734 21763 I PrismTV : Lyrics translation: en-vi-3.0 fetched in 4078 ms
+01-02 12:47:47.858 21734 21763 I PrismTV : Lyrics translation: 7 lines, en-vi-3.0, 530 ms

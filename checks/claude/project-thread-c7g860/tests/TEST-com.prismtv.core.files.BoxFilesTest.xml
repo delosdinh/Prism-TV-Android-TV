@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.files.BoxFilesTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:20:24.158Z" hostname="runnervmtxfie" time="0.034">
+  <properties/>
+  <testcase name="eachFolderIsAnAlbumAndEveryPhotoIsInTheLibrary" classname="com.prismtv.core.files.BoxFilesTest" time="0.007"/>
+  <testcase name="theBoxsSongsAreASourceWithAlbumsArtistsAndRecentlyAdded" classname="com.prismtv.core.files.BoxFilesTest" time="0.01"/>
+  <testcase name="settingsHaveASwitchForTheBoxsFilesWhereKodisLibraryIs" classname="com.prismtv.core.files.BoxFilesTest" time="0.0"/>
+  <testcase name="theHubAsksTheBoxsFilesAfterTheCatalogueAndKeepsNothingOfThem" classname="com.prismtv.core.files.BoxFilesTest" time="0.014"/>
+  <testcase name="androidsListIsReadOnceAMinuteAndNotAtAllWithoutLeave" classname="com.prismtv.core.files.BoxFilesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

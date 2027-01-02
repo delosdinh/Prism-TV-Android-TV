@@ -1,0 +1,2 @@
+01-01 10:49:44.864 22317 22347 I PrismTV : Lyrics translation: en-vi-3.0 fetched in 4414 ms
+01-01 10:49:46.468 22317 22347 I PrismTV : Lyrics translation: 7 lines, en-vi-3.0, 1604 ms

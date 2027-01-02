@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sources.EpisodeNamesTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-30T01:41:36.931Z" hostname="runnervmee2he" time="0.137">
+  <properties/>
+  <testcase name="otherEpisodesGoLastAndSaySo" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.034"/>
+  <testcase name="episodesAreReadFromFileNames" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.005"/>
+  <testcase name="theNameTheServerGivesTheFile" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.0"/>
+  <testcase name="aDebridServicesStandInClip" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.001"/>
+  <testcase name="aPacksOwnNameWhereNoTorrentIsNamed" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.061"/>
+  <testcase name="aFileAgainstTheEpisodeAskedFor" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.001"/>
+  <testcase name="aPackThatSentAnotherEpisodeGoesLastForTheWholeShow" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.018"/>
+  <testcase name="animeIsNotJudged" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.0"/>
+  <testcase name="theNextEpisodeCarriesOnFromTheSameSeasonPack" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.009"/>
+  <testcase name="theSameReleaseWithoutAPack" classname="com.prismtv.core.sources.EpisodeNamesTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,2 @@
+01-02 12:46:56.573 22020 22050 I PrismTV : Lyrics translation: en-vi-3.0 fetched in 2365 ms
+01-02 12:46:57.161 22020 22050 I PrismTV : Lyrics translation: 7 lines, en-vi-3.0, 588 ms

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.ExtrasTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2027-01-02T02:35:21.491Z" hostname="ip-10-0-143-207" time="0.015">
+  <properties/>
+  <testcase name="words" classname="com.prismtv.core.play.ExtrasTest" time="0.001"/>
+  <testcase name="theSameVideoUnderTwoNamesOnce" classname="com.prismtv.core.play.ExtrasTest" time="0.01"/>
+  <testcase name="imdbsStripWithoutItsOwnPiecesAdvertsAndOtherMarketsCopies" classname="com.prismtv.core.play.ExtrasTest" time="0.001"/>
+  <testcase name="tmdbsListOnYoutube" classname="com.prismtv.core.play.ExtrasTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

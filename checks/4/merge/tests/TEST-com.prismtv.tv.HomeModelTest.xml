@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.HomeModelTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-23T04:44:49.022Z" hostname="runnervmee2he" time="0.038">
+  <properties/>
+  <testcase name="homeLayoutAndRowGuideFollowTheirSettings" classname="com.prismtv.tv.HomeModelTest" time="0.003"/>
+  <testcase name="theMenuTabHoldsThePagesKeptInItAndItsHubsShowAsTheirRowsTakeTheFocus" classname="com.prismtv.tv.HomeModelTest" time="0.011"/>
+  <testcase name="aRowScrollsOnlyWhenTheFocusWouldLeaveTheScreenAndRemembersItsPlace" classname="com.prismtv.tv.HomeModelTest" time="0.003"/>
+  <testcase name="downGoesFromTheBarToTheSpotlightThenTheRowsOneAtATime" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
+  <testcase name="leftOnPlayAndRightOnMoreInfoTurnTheSpotlightRoundItsEnds" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
+  <testcase name="theRowGuideCountsMovesFromRowToRowAndIntoTheRowsOnly" classname="com.prismtv.tv.HomeModelTest" time="0.001"/>
+  <testcase name="viewAllEndsATmdbRowTheHeroGoesQuietAndThePictureStays" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
+  <testcase name="aCutSynopsisTakesTheFocusAboveTheButtonsAndOpensInFull" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
+  <testcase name="watchedFilmsAreFadedOrLeftOutOfTheRowsAndCardTitlesFollowTheSetting" classname="com.prismtv.tv.HomeModelTest" time="0.004"/>
+  <testcase name="theSideMenuHoldsSearchTheHubsAndTheMenuTabAndTucksAwayBesideTheContent" classname="com.prismtv.tv.HomeModelTest" time="0.006"/>
+  <testcase name="withoutAKeyTheSpotlightShowsTheMadeUpTitlesAndTheRowsStayEmpty" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
+  <testcase name="eachTabShowsItsHubAndSearchKeepsTheOneBefore" classname="com.prismtv.tv.HomeModelTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

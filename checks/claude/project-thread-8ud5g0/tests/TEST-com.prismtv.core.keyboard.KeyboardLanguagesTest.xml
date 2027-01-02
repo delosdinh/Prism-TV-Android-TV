@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.keyboard.KeyboardLanguagesTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:44:29.338Z" hostname="ip-10-0-131-50" time="1.024">
+  <properties/>
+  <testcase name="englishWordsAreKnownButNeverACorrection" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.249"/>
+  <testcase name="bothSpellingsStayWhenBothAreWords" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.121"/>
+  <testcase name="germanNounsGetTheirCapital" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.07"/>
+  <testcase name="englishStaysAsItWas" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.044"/>
+  <testcase name="frenchElisionsWithoutTheApostrophe" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.176"/>
+  <testcase name="whatIsTaughtToOneLanguageStaysThere" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.35"/>
+  <testcase name="neighboursFollowEachLayout" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.0"/>
+  <testcase name="eachLanguagePredictsItsNextWords" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.001"/>
+  <testcase name="heldLettersOfferTheLanguagesAccentsFirst" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.001"/>
+  <testcase name="theLanguageFollowsTheMenusUnlessOneIsChosen" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.0"/>
+  <testcase name="accentsLeftOutArePutBack" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.004"/>
+  <testcase name="slipsAreFixedInEveryLanguage" classname="com.prismtv.core.keyboard.KeyboardLanguagesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

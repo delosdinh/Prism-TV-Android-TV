@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.play.TwoEnginesTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:20:29.482Z" hostname="runnervmtxfie" time="0.009">
+  <properties/>
+  <testcase name="mpvForEveryVideoAndBackToMedia3" classname="com.prismtv.core.play.TwoEnginesTest" time="0.001"/>
+  <testcase name="theSettingIsReadOnlyWhereMpvIsIn" classname="com.prismtv.core.play.TwoEnginesTest" time="0.001"/>
+  <testcase name="eachVideoGetsOneTryWithMpv" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <testcase name="media3OnlyOrNoMpvTellsTheFailure" classname="com.prismtv.core.play.TwoEnginesTest" time="0.001"/>
+  <testcase name="aVideoMedia3CantPlayGoesToMpvFromTheSamePlace" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <testcase name="aDeadLinkIsNotTriedAgain" classname="com.prismtv.core.play.TwoEnginesTest" time="0.006"/>
+  <testcase name="theAppLeavingTheScreenPutsThePlayingEngineToSleepAndBackNotTheOther" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <testcase name="theLengthTheHeaderGaveComesFromTheFirstPlayer" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <testcase name="aFailureAtTheStartTriesMpvFromTheAskedPlace" classname="com.prismtv.core.play.TwoEnginesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

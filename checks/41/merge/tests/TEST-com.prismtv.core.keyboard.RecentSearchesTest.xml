@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.keyboard.RecentSearchesTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T01:09:28.143Z" hostname="runnervmtxfie" time="0.04">
+  <properties/>
+  <testcase name="offHidesThemAndKeepsNothingNew" classname="com.prismtv.core.keyboard.RecentSearchesTest" time="0.008"/>
+  <testcase name="twentyKeptLongOnesCutAndRemoveAndClear" classname="com.prismtv.core.keyboard.RecentSearchesTest" time="0.031"/>
+  <testcase name="newestFirstEachSearchItsOwnAndTheSameTextMovesUp" classname="com.prismtv.core.keyboard.RecentSearchesTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

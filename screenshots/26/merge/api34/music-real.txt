@@ -1,0 +1,48 @@
+MUSIC ALIVE
+  Media button session is com.prismtv.tv/androidx.media3.session.id. (userId=0)
+  Sessions Stack - have 3 sessions:
+    androidx.media3.session.id. com.prismtv.tv/androidx.media3.session.id. (userId=0)
+      ownerPid=21365, ownerUid=10122, userId=0
+      package=com.prismtv.tv
+      launchIntent=PendingIntent{c69ea6c: PendingIntentRecord{813b4ae com.prismtv.tv startActivity (allowlist: 1e8cf92:+30s0ms/0/NOTIFICATION_SERVICE/NotificationManagerService)}}
+      mediaButtonReceiver=null
+      active=true
+      flags=7
+      rating type=0
+      controllers: 6
+      state=PlaybackState {state=PLAYING(3), position=12921, buffered position=59271, speed=1.0, updated=1751420, actions=7340027, custom actions=[], active item id=0, error=null}
+--
+  uid=10122 packages=com.prismtv.tv 
+Media session config:
+  media_button_receiver_fgs_allowlist_duration_ms: [cur: 10000, def: 10000]
+  media_session_calback_fgs_allowlist_duration_ms: [cur: 10000, def: 10000]
+  media_session_callback_fgs_while_in_use_temp_allow_duration_ms: [cur: 10000, def: 10000]
+--------- beginning of main
+12-29 15:30:33.776 10033 10033 I ExoPlayerImpl: Init 7e83de [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-29 15:44:56.823 18993 18993 I PrismTV : Music: playing from Sample (file, Dolby Atmos); stream found in 15 ms
+12-29 15:44:56.823 18993 18993 I PrismTV : Music: started in 0 ms from Sample
+12-29 15:45:19.841 19188 19188 I PrismTV : Music: playing from Sample (file, Dolby Atmos); stream found in 15 ms
+12-29 15:45:19.842 19188 19188 I PrismTV : Music: started in 1 ms from Sample
+12-29 15:45:38.218 19394 19394 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2620 ms
+12-29 15:45:38.219 19394 19394 I PrismTV : Music: started in 1 ms from Sample
+12-29 15:46:31.802 19950 19950 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2785 ms
+12-29 15:46:31.802 19950 19950 I PrismTV : Music: started in 0 ms from Sample
+12-29 15:46:50.233 20118 20118 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2634 ms
+12-29 15:46:50.234 20118 20118 I PrismTV : Music: started in 1 ms from Sample
+12-29 15:47:03.881 20291 20291 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2660 ms
+12-29 15:47:03.934 20291 20291 I PrismTV : Music: started in 53 ms from Sample
+12-29 15:47:16.498 20473 20473 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 261 ms
+12-29 15:47:16.525 20473 20473 I PrismTV : Music: started in 27 ms from Sample
+12-29 15:47:32.725 20629 20629 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2694 ms
+12-29 15:47:32.726 20629 20629 I PrismTV : Music: started in 1 ms from Sample
+12-29 15:47:55.189 20808 20808 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 2533 ms
+12-29 15:47:55.189 20808 20808 I PrismTV : Music: started in 1 ms from Sample
+12-29 15:48:33.915 21025 21025 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 1645 ms
+12-29 15:48:33.917 21025 21025 I PrismTV : Music: started in 3 ms from Sample
+12-29 15:48:46.033 21206 21206 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 1774 ms
+12-29 15:48:46.034 21206 21206 I PrismTV : Music: started in 1 ms from Sample
+12-29 15:48:57.452 21365 21365 I ExoPlayerImpl: Init febf1 [AndroidXMedia3/1.11.1] [emulator_x86_arm, AOSP TV on x86, Google, 34]
+12-29 15:48:57.868 21365 21365 I PrismTV : Music: playing from Sample (file, Lossless); stream found in 370 ms
+12-29 15:49:00.428   459  1234 D MediaSessionService: Media button session is changed to com.prismtv.tv/androidx.media3.session.id. (userId=0)
+12-29 15:49:00.441   459  1234 I MediaSessionService: tempAllowlistTargetPkgIfPossible callingPackage:com.google.android.bluetooth targetPackage:com.prismtv.tv reason:MediaSessionRecord:android.support.v4.media.session.command.GET_EXTRA_BINDER [WIU] [FGS]
+12-29 15:49:00.622 21365 21365 I PrismTV : Music: started in 2754 ms from Sample

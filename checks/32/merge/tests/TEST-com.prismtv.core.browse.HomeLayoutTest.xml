@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.browse.HomeLayoutTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-30T04:32:07.430Z" hostname="ip-10-0-133-224" time="0.026">
+  <properties/>
+  <testcase name="theBarsPagesMoveAlongTheBarIntoTheMenuTabAndToOff" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.016"/>
+  <testcase name="editsAreKeptAndReadBack" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.009"/>
+  <testcase name="newInstallsHaveFourPagesInTheBarAndFourInTheMenu" classname="com.prismtv.core.browse.HomeLayoutTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

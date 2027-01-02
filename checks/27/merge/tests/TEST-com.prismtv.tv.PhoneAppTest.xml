@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.PhoneAppTest" tests="12" skipped="0" failures="0" errors="0" timestamp="2026-12-29T16:55:05.987Z" hostname="runnervmee2he" time="15.785">
+  <properties/>
+  <testcase name="theControlCentresPillTurnsItOnAndOff" classname="com.prismtv.tv.PhoneAppTest" time="0.028"/>
+  <testcase name="shareTheLogShowsTheMaskedLogsCodeAndThePhoneGetsItMasked" classname="com.prismtv.tv.PhoneAppTest" time="5.054"/>
+  <testcase name="theFirstStartsCheckLeadsOnWithBackToo" classname="com.prismtv.tv.PhoneAppTest" time="0.008"/>
+  <testcase name="thePhonesMusicTabPlaysOnTheTvAndChangesUpNext" classname="com.prismtv.tv.PhoneAppTest" time="0.022"/>
+  <testcase name="thePhoneIsTheRemoteAndSaysWhatThePlayerPlays" classname="com.prismtv.tv.PhoneAppTest" time="0.016"/>
+  <testcase name="theWelcomeComesOnceAStartWithoutATmdbKeyAndSaysWhatWasSaved" classname="com.prismtv.tv.PhoneAppTest" time="5.084"/>
+  <testcase name="itRunsWhileShownAndTheCodePageTurnsToAccounts" classname="com.prismtv.tv.PhoneAppTest" time="0.326"/>
+  <testcase name="yourOwnFontsComeFromThePhoneAndTheFontFollows" classname="com.prismtv.tv.PhoneAppTest" time="0.01"/>
+  <testcase name="theFirstStartChecksTheTvAndBoxThenWelcomes" classname="com.prismtv.tv.PhoneAppTest" time="5.051"/>
+  <testcase name="behindTheScreensaverWhatChangesTheScreenBringsPrismTvForwardFirst" classname="com.prismtv.tv.PhoneAppTest" time="0.104"/>
+  <testcase name="thePhoneTypesIntoTheKeyboardButNeverReadsAPassword" classname="com.prismtv.tv.PhoneAppTest" time="0.061"/>
+  <testcase name="aBackupSavedOnThePhoneComesBackWhole" classname="com.prismtv.tv.PhoneAppTest" time="0.019"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

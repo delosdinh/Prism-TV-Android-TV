@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.MusicPagesTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-30T18:04:11.308Z" hostname="runnervmee2he" time="0.277">
+  <properties/>
+  <testcase name="cardMenusAndTheLibrary" classname="com.prismtv.tv.MusicPagesTest" time="0.066"/>
+  <testcase name="listenNowAlbumNowPlayingAndBack" classname="com.prismtv.tv.MusicPagesTest" time="0.041"/>
+  <testcase name="theSideBarFoldsIntoAPillBesideSearchAndBack" classname="com.prismtv.tv.MusicPagesTest" time="0.01"/>
+  <testcase name="aSongIsLikedAndTheRestAddedToTheLibrary" classname="com.prismtv.tv.MusicPagesTest" time="0.006"/>
+  <testcase name="theSideBarsUpNextSongsPlayAndHaveTheirMenu" classname="com.prismtv.tv.MusicPagesTest" time="0.015"/>
+  <testcase name="playlistsStartWithImportAPlaylist" classname="com.prismtv.tv.MusicPagesTest" time="0.074"/>
+  <testcase name="lyricsWithNoTimesShowEachLineAndItsTranslationUnderIt" classname="com.prismtv.tv.MusicPagesTest" time="0.014"/>
+  <testcase name="theSideBarsUpNextScrollsThroughEverySongToCome" classname="com.prismtv.tv.MusicPagesTest" time="0.017"/>
+  <testcase name="songsFromThePhoneOpenNowPlayingWithoutTheSideBarFlashing" classname="com.prismtv.tv.MusicPagesTest" time="0.009"/>
+  <testcase name="theLyricsAreTranslatedInTheLanguagePickedInNowPlayingsMore" classname="com.prismtv.tv.MusicPagesTest" time="0.013"/>
+  <testcase name="aSongPressedOnTheMusicPagePlaysInItsSideBar" classname="com.prismtv.tv.MusicPagesTest" time="0.009"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

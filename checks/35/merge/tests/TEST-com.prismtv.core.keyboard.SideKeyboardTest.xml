@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.keyboard.SideKeyboardTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-31T07:01:15.838Z" hostname="runnervmee2he" time="1.071">
+  <properties/>
+  <testcase name="theGridHasTheSkinsShape" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.237"/>
+  <testcase name="theCursorKeysMoveThroughTheTextAndTypingGoesInWhereItStands" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.243"/>
+  <testcase name="chipsOfferTheWordTheFixAndCompletions" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.115"/>
+  <testcase name="clearThenDeleteGivesTheTextBack" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.094"/>
+  <testcase name="aTitleWordIsNotCorrectedUnlessTheFixIsCommon" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.056"/>
+  <testcase name="aSlipIsFixedAtASpaceAndDeletePutsItBack" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.122"/>
+  <testcase name="anEmojiIsOneStepForTheCursor" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.053"/>
+  <testcase name="theLauncherListsAreBundled" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.05"/>
+  <testcase name="doubleSpaceIsAFullStopAndVoiceIsTyped" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.052"/>
+  <testcase name="clearAndANewTextPutTheCursorBackAtTheEnd" classname="com.prismtv.core.keyboard.SideKeyboardTest" time="0.046"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

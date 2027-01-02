@@ -1,0 +1,2 @@
+12-30 18:40:53.456 19872 19902 I PrismTV : Lyrics translation: en-vi-3.0 fetched in 4003 ms
+12-30 18:40:54.506 19872 19902 I PrismTV : Lyrics translation: 7 lines, en-vi-3.0, 1050 ms

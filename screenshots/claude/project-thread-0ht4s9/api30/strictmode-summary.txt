@@ -1,0 +1,27 @@
+kinds:
+   2872 android.os.strictmode.DiskReadViolation
+    684 android.os.strictmode.DiskWriteViolation
+      1 android.os.strictmode.UnbufferedIoViolation
+      1 android.os.strictmode.LeakedClosableViolation
+first app frames:
+    899 com.prismtv.core.looks.OwnFonts.fileOf(OwnFonts.kt:22)
+    855 com.prismtv.tv.MainActivity$AndroidPlatform.getFontsDir(MainActivityAndroid.kt:707)
+    684 com.prismtv.tv.profiles.PrefsShelf.<init>(ProfileHostAndroid.kt:12)
+    342 com.prismtv.tv.PrismTvApp.load(PrismTvAppAndroid.kt:118)
+    255 com.prismtv.tv.pictures.WebPictures.<init>(WebPicturesAndroid.kt:36)
+    171 com.prismtv.tv.PrefsBackend.<init>(PrismTvAppAndroid.kt:135)
+    170 com.prismtv.tv.profiles.PrefsShelf.get(ProfileHostAndroid.kt:13)
+     88 com.prismtv.tv.PrefsBackend.readAll(PrismTvAppAndroid.kt:137)
+     34 com.prismtv.player.Dovi.<clinit>(Dovi.kt:10)
+     13 com.prismtv.player.ExoEngine.<init>(ExoEngine.kt:181)
+      8 com.prismtv.tv.PrismTvApp.takeCrash(PrismTvAppAndroid.kt:70)
+      7 com.prismtv.player.FfNative.<clinit>(FfAudio.kt:47)
+      6 com.prismtv.player.FfNative.<clinit>(FfAudio.kt:50)
+      6 com.prismtv.player.FfNative.<clinit>(FfAudio.kt:49)
+      6 com.prismtv.player.FfNative.<clinit>(FfAudio.kt:48)
+      4 com.prismtv.tv.PrismTvApp.takeCrash(PrismTvAppAndroid.kt:71)
+      3 com.prismtv.tv.profiles.PrefsShelf.set(ProfileHostAndroid.kt:16)
+      2 com.prismtv.player.MpvEngine$Companion.boxOptions(MpvEngine.kt:232)
+      1 com.prismtv.player.VideoCache.use(NetworkSources.kt:173)
+      1 com.prismtv.player.VideoCache.use(NetworkSources.kt:164)
+      1 com.prismtv.core.net.DiskCache.read(Cache.kt:49)

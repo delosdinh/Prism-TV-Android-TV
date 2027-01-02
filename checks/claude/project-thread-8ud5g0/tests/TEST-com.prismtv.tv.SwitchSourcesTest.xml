@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.SwitchSourcesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:46:10.230Z" hostname="ip-10-0-131-50" time="0.024">
+  <properties/>
+  <testcase name="oneThatStopsPartWayGoesOnFromTheSameSecond" classname="com.prismtv.tv.SwitchSourcesTest" time="0.004"/>
+  <testcase name="aServerThatDoesNotAnswerIsAskedLastAndNoNetworkStopsIt" classname="com.prismtv.tv.SwitchSourcesTest" time="0.001"/>
+  <testcase name="noneThatPlaysBringsTheListAndSaysHowMany" classname="com.prismtv.tv.SwitchSourcesTest" time="0.001"/>
+  <testcase name="fromTheListBackGoesToTheOneThatPlays" classname="com.prismtv.tv.SwitchSourcesTest" time="0.012"/>
+  <testcase name="theSecondLanguageIsNotNextOnlyForBeingNearTheTop" classname="com.prismtv.tv.SwitchSourcesTest" time="0.002"/>
+  <testcase name="itGoesDownTheListUntilOnePlays" classname="com.prismtv.tv.SwitchSourcesTest" time="0.002"/>
+  <testcase name="turnedOffTheListComesBackAtOnce" classname="com.prismtv.tv.SwitchSourcesTest" time="0.001"/>
+  <testcase name="onePausedStaysPausedWithTheNext" classname="com.prismtv.tv.SwitchSourcesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

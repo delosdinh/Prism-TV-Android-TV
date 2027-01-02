@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.MusicFocusTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-29T13:40:37.418Z" hostname="ip-10-0-135-242" time="0.006">
+  <properties/>
+  <testcase name="anArtistPickedFromTheKeyboardsResultsOpensOnItsFirstSong" classname="com.prismtv.tv.MusicFocusTest" time="0.006"/>
+  <testcase name="anArtistOpenedFromTheResultsOpensOnItsFirstSong" classname="com.prismtv.tv.MusicFocusTest" time="0.0"/>
+  <testcase name="aSearchsResultsTakeTheFocus" classname="com.prismtv.tv.MusicFocusTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

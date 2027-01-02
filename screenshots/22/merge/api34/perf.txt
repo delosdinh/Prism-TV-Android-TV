@@ -1,0 +1,14 @@
+apk bytes: 43811954
+cold start ms:  666 695 586 660 557  (median 660)
+memory in settings:  Java Heap: 6996 21724; Native Heap: 38056 38996; Graphics: 0 0; TOTAL PSS: 69196 TOTAL RSS: 170740 TOTAL SWAP PSS: 384
+settings: Total frames rendered: 140
+settings: Janky frames: 140 (100.00%)
+settings: 50th percentile: 500ms
+settings: 90th percentile: 750ms
+settings: 95th percentile: 950ms
+settings: 99th percentile: 1050ms
+settings: Number Slow UI thread: 98
+settings: Number Slow bitmap uploads: 24
+settings: Number Frame deadline missed: 140
+settings: Number Frame deadline missed (legacy): 138
+memory after settings:  Java Heap: 7504 27608; Native Heap: 39624 40560; Graphics: 0 0; TOTAL PSS: 76735 TOTAL RSS: 180076 TOTAL SWAP PSS: 212

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.tv.UpNextTest" tests="29" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:45:19.155Z" hostname="runnervmtxfie" time="0.13">
+  <properties/>
+  <testcase name="theNextButtonPlaysTheNextEpisodeOnceItIsKnown" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
+  <testcase name="theEpisodeRunningOutUnderTheScreenPlaysTheNextOneAtOnce" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="playOnTheEndScreenPlaysTheTitleAndBackWatchesTheCredits" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="theSkipButtonJumpsOverTheIntroAndTheCreditsBringTheEndScreen" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="withNoCreditsTimeAChapterNamedForThemBringsTheEndScreen" classname="com.prismtv.tv.UpNextTest" time="0.002"/>
+  <testcase name="withSwitchSourcesOnEveryOtherOneIsTriedInTurn" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="theEndScreenComesNearTheEndAndCountsDownToTheNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="nextEpisodeInTheCreditsMarksTheEpisodeWatched" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="aDolbyVisionVideoTakesTheTvModeBeforeItOpens" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="anEpisodeThatEndsBeforeItsScreenGetsOneAfterTheEnd" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="aFilmEndsOnMoreLikeThisWithItsScenesAboveTheCorner" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="skipAutomaticallyJumpsWithoutAButton" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="withoutAutoplayTheScreenStaysAfterTheEndUntilBack" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="theGlassPanelHasItsOwnRowWithTheBarAbove" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="withNoCreditsTimeTheShowsOwnLengthBringsTheEndScreen" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="backAfterTheEndLeavesAndNextEpisodePlays" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
+  <testcase name="aFilmsPanelHasItsCastAndCarriesOnWithAnotherTitle" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="anEpisodeWithACreditsTimeTeachesTheShowsCreditsLength" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="anAccountsPlaceOpensAtOnceWhenTheHeaderSaysTheLength" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="aStreamBrokenOffEarlyOrALastEpisodeWithNothingLikeItJustCloses" classname="com.prismtv.tv.UpNextTest" time="0.007"/>
+  <testcase name="theEndScreenWaitsForTheControlsAndThePauseToGo" classname="com.prismtv.tv.UpNextTest" time="0.004"/>
+  <testcase name="aSlowServerThatKeepsSendingIsGivenLonger" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="theVideoWaitsWhileTheTvSwitchesItsMode" classname="com.prismtv.tv.UpNextTest" time="0.006"/>
+  <testcase name="theTvTakesTheModeFromTheHeaderBeforeTheVideoOpens" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="aSourceWhoseServerSendsNothingIsNotLeftOnStarting" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <testcase name="stoppedInTheCreditsIsWatchedButBackInTheMiddleIsNot" classname="com.prismtv.tv.UpNextTest" time="0.008"/>
+  <testcase name="withMoreLikeThisAtTheEndOffAFilmKeepsItsSkipCredits" classname="com.prismtv.tv.UpNextTest" time="0.003"/>
+  <testcase name="withoutAutoplayTheButtonSaysPlayNextEpisode" classname="com.prismtv.tv.UpNextTest" time="0.002"/>
+  <testcase name="watchCreditsPutsTheScreenAwayUntilTheVideoRunsOut" classname="com.prismtv.tv.UpNextTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.sources.SourcesInTurnTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:44:35.453Z" hostname="ip-10-0-131-50" time="0.223">
+  <properties/>
+  <testcase name="someoneWatchingInTheSecondLanguageStaysInIt" classname="com.prismtv.core.sources.SourcesInTurnTest" time="0.012"/>
+  <testcase name="oneThatCannotPlayIsLeftOut" classname="com.prismtv.core.sources.SourcesInTurnTest" time="0.011"/>
+  <testcase name="aSourceMovedUpForTheSecondLanguageWaitsForItsOwnPlace" classname="com.prismtv.core.sources.SourcesInTurnTest" time="0.009"/>
+  <testcase name="noSecondLanguageOrAnotherOrderGoesStraightDown" classname="com.prismtv.core.sources.SourcesInTurnTest" time="0.012"/>
+  <testcase name="theSettingIsOnAndSitsUnderPlayInEveryLanguage" classname="com.prismtv.core.sources.SourcesInTurnTest" time="0.179"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

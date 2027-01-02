@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.prismtv.core.looks.Kodi155Test" tests="3" skipped="0" failures="0" errors="0" timestamp="2027-01-02T12:08:34.745Z" hostname="runnervmtxfie" time="0.001">
+  <properties/>
+  <testcase name="aBrightPictureIsDimmedUnderClearGlassAndLightsGrey" classname="com.prismtv.core.looks.Kodi155Test" time="0.0"/>
+  <testcase name="lightsClearFrostedIsASeeThroughGreyUnderWhiteWords" classname="com.prismtv.core.looks.Kodi155Test" time="0.001"/>
+  <testcase name="theLaunchersFrostIsOneShadeForTheBarAndEveryControl" classname="com.prismtv.core.looks.Kodi155Test" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
