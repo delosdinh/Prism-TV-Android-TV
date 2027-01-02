@@ -229,7 +229,7 @@ class MusicPages(
             }
         }
         pop.show(
-            rows, heading = "Translate Lyrics", note = "Choose the language you want to read. The song’s own language is found by itself.",
+            rows, heading = "Translate Lyrics", note = "Choose the language you want to read. The song’s own language is found by itself. A song whose language isn’t certain, such as Japanese in Roman letters, isn’t translated.",
             at = LyricsTranslation.CHOICES.indexOfFirst { it.value == now }.coerceAtLeast(0),
         )
     }

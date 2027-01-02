@@ -8,8 +8,11 @@ import java.util.zip.ZipInputStream
 
 /** What translates on the box itself: Prism TV's own small library (native/translate). Blocking. */
 interface LyricsEngine {
-    /** The language [text] is in, by the models' names ("en", "vi", "zh-Hans"); "" when it can't be told. */
+    /** The language [text] is in, by the models' names ("en", "vi", "zh-Hans"); "" when it can't be told for certain. */
     fun languageOf(text: String): String
+
+    /** Whether [text], the lines in the Latin alphabet of a song in another script, is English, as it nearly always is. */
+    fun isEnglish(text: String): Boolean
 
     /** Each of [lines] by the model in the folder [model], as many as were asked; null when that failed. */
     fun translate(model: File, lines: List<String>): List<String>?
@@ -53,8 +56,15 @@ class BoxTranslator(
         // Korean, Japanese or Chinese sign says as much as two or three letters)
         val mostPlain = letters(plain) >= letters(other) * 2
         val from = engine.languageOf((if (mostPlain) plain else other).joinToString("\n"))
+        // not certain of the language: no translation is better than nonsense (Japanese in Roman letters was Slovenian)
+        if (from.isEmpty()) log("Lyrics translation: ${lines.size} lines, language not certain, left as they are")
         if (from.isEmpty() || from == target || from.startsWith("zh") && target.startsWith("zh")) return Translator.Said(lines, codeOf(from))
-        val otherwise = if (mostPlain) (if (other.isEmpty()) "" else engine.languageOf(other.joinToString("\n"))) else "en"
+        val otherwise = when {
+            mostPlain -> if (other.isEmpty()) "" else engine.languageOf(other.joinToString("\n"))
+            engine.isEnglish(plain.joinToString("\n")) -> "en"
+            // the romaji some lyrics have under each Japanese line
+            else -> ""
+        }
         val ofEach = lines.map { if (latin(it) == mostPlain) from else otherwise }
 
         val ways = ofEach.toSet().associateWith { way(it, target) }

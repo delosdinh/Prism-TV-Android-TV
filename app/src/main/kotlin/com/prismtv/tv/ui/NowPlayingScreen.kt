@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.LongState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -200,19 +201,23 @@ private fun Lyrics(model: NowPlayingModel, pos: LongState) {
         val row = if (said.isEmpty()) LYRIC_ROW else SAID_ROW
         val scroll by animateDpAsState(-row * (now - 1), tween(450, easing = FastOutSlowInEasing), label = "npLyrics")
         Box(Modifier.offset(X0, 175.dp).size(W, 290.dp).clipToBounds()) {
-            lines.forEachIndexed { i, line ->
-                if (i < now - 2 || i > now + 4) return@forEachIndexed
+            // Each line in its own key, and no return@ out of the loop: with one way out before anything was drawn and
+            // another after the dots, Compose lost count of the lines once they had a translation under them, and the app
+            // closed as the song moved on a line (both his boxes, 2 Jan 2027; tools/composecheck/render plays songs through)
+            for (i in (now - 2).coerceAtLeast(0)..(now + 4).coerceAtMost(lines.size - 1)) key(i) {
+                val line = lines[i]
                 val at = Modifier.offset { IntOffset(0, (row * i + scroll).roundToPx()) }.width(W)
-                if (line.words.isEmpty()) {
-                    if (i == now) PauseDots(at) { pauseGone(lines, i, sec()) }
-                    return@forEachIndexed
-                }
-                Column(at) {
-                    if (i == now) SungLine(line.words, Modifier.width(W)) { Lrc.sung(lines, i, sec()).toFloat() }
-                    else PText(line.words, LYRIC_SIZE, FontWeight.Bold, Color.White.copy(alpha = UNSUNG), Modifier.width(W), maxLines = 2, raw = true)
-                    said.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let {
-                        PText(it, SAID_SIZE, FontWeight.Normal, Color.White.copy(alpha = if (i == now) SAID_SUNG else SAID_DIM), Modifier.width(W), maxLines = 2, raw = true)
+                if (line.words.isNotEmpty()) {
+                    val under = said.getOrNull(i).orEmpty()
+                    Column(at) {
+                        if (i == now) SungLine(line.words, Modifier.width(W)) { Lrc.sung(lines, i, sec()).toFloat() }
+                        else PText(line.words, LYRIC_SIZE, FontWeight.Bold, Color.White.copy(alpha = UNSUNG), Modifier.width(W), maxLines = 2, raw = true)
+                        if (under.isNotEmpty()) {
+                            PText(under, SAID_SIZE, FontWeight.Normal, Color.White.copy(alpha = if (i == now) SAID_SUNG else SAID_DIM), Modifier.width(W), maxLines = 2, raw = true)
+                        }
                     }
+                } else if (i == now) {
+                    PauseDots(at) { pauseGone(lines, i, sec()) }
                 }
             }
         }

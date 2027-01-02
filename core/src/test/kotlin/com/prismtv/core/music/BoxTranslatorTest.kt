@@ -2,6 +2,7 @@ package com.prismtv.core.music
 
 import com.prismtv.core.net.Http
 import com.prismtv.core.net.HttpAnswer
+import com.prismtv.core.net.MemoryCache
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -33,9 +34,11 @@ class BoxTranslatorTest {
             "Hola" in text -> "es"
             "Chào" in text -> "vi"
             "Salve" in text -> "la"
+            "Konya" in text -> ""
             text.any { it.isLetter() } -> "en"
             else -> ""
         }
+        override fun isEnglish(text: String) = "Konya" !in text
         override fun translate(model: File, lines: List<String>): List<String>? {
             ran += model.name
             assertTrue(File(model, "model").isFile)
@@ -105,6 +108,21 @@ class BoxTranslatorTest {
         // to Korean: a Korean song is one already
         assertEquals(Translator.Said(listOf("안녕 내 사랑", "Hi"), "ko"), t.translate(listOf("안녕 내 사랑", "Hi"), "ko"))
         assertEquals(1, told.size)
+    }
+
+    /** Japanese in Roman letters was taken for Slovenian, and nonsense stood under each line (both his boxes, 2 Jan 2027). */
+    @Test
+    fun aSongWhoseLanguageIsNotCertainIsLeftAlone() {
+        val shelf = Shelf()
+        val engine = Pretend()
+        val t = translator(shelf, engine)
+        val song = listOf("Konya wa hanasanaide", "", "Asa made hashirou")
+        assertEquals(Translator.Said(song, ""), t.translate(song, "vi"))
+        assertEquals(emptyList<String>(), LyricsTranslation(t, MemoryCache()).of(song, "vi"))
+        assertEquals(0, shelf.asked.size)
+        // the same words under each line of its own script: only those of the script are translated
+        assertEquals(listOf("en-vi:ko-en:안녕 내 사랑", "Konya wa"), t.translate(listOf("안녕 내 사랑", "Konya wa"), "vi")!!.lines)
+        assertEquals(listOf("ko-en-3.0", "en-vi-3.0"), engine.ran)
     }
 
     @Test

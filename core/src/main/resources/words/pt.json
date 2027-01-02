@@ -2224,6 +2224,7 @@
   "Put music on the box or a USB drive, or choose where your music comes from in Settings › Media › Music sources (Plex, Jellyfin, Emby, Eclipse add-ons).": "Coloque música no aparelho ou numa unidade USB, ou escolha de onde vem sua música em Ajustes › Mídia › Fontes de música (Plex, Jellyfin, Emby, complementos Eclipse).",
   "Put photos on the box or a USB drive, or sign in to Plex, Jellyfin or Emby in Settings › Accounts, and choose which of them in Settings › Media › Photo sources.": "Coloque fotos no aparelho ou numa unidade USB, ou entre no Plex, Jellyfin ou Emby em Ajustes › Contas e escolha quais em Ajustes › Mídia › Fontes de fotos.",
   "Titles and descriptions of films and shows come from TMDb in the same language where TMDb has them, else in English.": "Títulos e descrições de filmes e séries vêm do TMDb no mesmo idioma quando o TMDb os tem; senão, em inglês.",
+  "A song whose language isn’t certain, such as Japanese in Roman letters, isn’t translated.": "Se o idioma não for certo, como japonês em letras latinas, nenhuma tradução aparece.",
   "The hub bar, rows and cards, the featured banner and spoilers.": "A barra de páginas, fileiras e cartões, o banner em destaque e os spoilers.",
   "Move the pages around: which sit in the bar and in which order, which sit in the menu tab at its end (Prism), and which are off.": "Mova as páginas: quais ficam na barra e em que ordem, quais ficam na aba do menu no fim (Prism) e quais estão desativadas.",
   "Watch Now is always first.": "Assistir é sempre a primeira.",

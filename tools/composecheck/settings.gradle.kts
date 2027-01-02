@@ -8,7 +8,11 @@ pluginManagement {
     }
 }
 dependencyResolutionManagement {
-    repositories { mavenCentral() }
+    repositories {
+        mavenCentral()
+        // the tests in render/ only (build.gradle.kts)
+        if (providers.gradleProperty("render").isPresent) google()
+    }
     versionCatalogs { create("libs") { from(files("../../gradle/libs.versions.toml")) } }
 }
 rootProject.name = "composecheck"

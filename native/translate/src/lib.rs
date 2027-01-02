@@ -3,7 +3,7 @@
 //! pages with (Mozilla, MPL-2.0), the engine is Greg Tatum's fxtranslate (MPL-2.0; neon.patch adds the processors TV
 //! boxes have). Each model goes to or from English, so the app asks twice for a Korean song in Vietnamese.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use fxtranslate::engine::Engine;
@@ -27,15 +27,72 @@ const LANGUAGES: &[(Lang, &str)] = &[
 const TOGETHER: usize = 8;
 const LONG: usize = 240;
 
-/// Which language `text` is in, by the models' names ("en", "zh-Hans"); "" when it can't be told.
+/// The commonest words of the languages that could be taken for one another.
+const WORDS: &str = include_str!("words.txt");
+
+/// Which language `text` is in, by the models' names ("en", "zh-Hans"); "" when it can't be told for certain: a song in
+/// the wrong language's model comes out as nonsense, so none is better.
 pub fn language(text: &str) -> &'static str {
     let known = LANGUAGES.iter().map(|(l, _)| *l).collect();
-    let Some(found) = Detector::with_allowlist(known).detect_lang(text) else { return "" };
-    match LANGUAGES.iter().find(|(l, _)| *l == found) {
+    let Some(found) = Detector::with_allowlist(known).detect(text) else { return "" };
+    match LANGUAGES.iter().find(|(l, _)| *l == found.lang()) {
         Some((_, "zh")) => chinese(text),
-        Some((_, code)) => code,
-        None => "",
+        Some((_, code)) if sure(code, text, found.confidence() > 0.9) => code,
+        _ => "",
     }
+}
+
+/// The detector always names the likeliest of its languages, so Japanese in Roman letters was Slovenian to it ("Crystal
+/// Snow" on both boxes, 2 Jan 2027). A song really in a language is full of that language's commonest words. Where the
+/// detector was in two minds (`clear` false) it takes more of them. A language with a script of its own needs no proof.
+fn sure(code: &str, text: &str, clear: bool) -> bool {
+    match share(code, text) {
+        Some(s) => s.telling > 1 && s.among * 100 >= s.all * if clear { s.least } else { s.least * 7 / 5 },
+        None => true,
+    }
+}
+
+/// A song's words held against a language's commonest. A repeated line counts once, and so does "la la la".
+#[derive(Debug, PartialEq)]
+struct Share {
+    among: usize,
+    all: usize,
+    /// The different ones among them that say something: "no", "te" and "e" are words in half the world.
+    telling: usize,
+    /// The least share of a song in the language, in a hundred.
+    least: usize,
+}
+
+/// None for a language with no list.
+fn share(code: &str, text: &str) -> Option<Share> {
+    let row = WORDS.lines().find_map(|l| l.strip_prefix(code)?.strip_prefix(' '))?;
+    let mut row = row.split(' ');
+    let least = row.next()?.parse().ok()?;
+    let common: HashSet<&str> = row.collect();
+    let text = text.to_lowercase();
+    let (mut among, mut all) = (0, 0);
+    let (mut lines, mut found) = (HashSet::new(), HashSet::new());
+    for line in text.lines().filter(|l| lines.insert(*l)) {
+        let mut before = "";
+        for w in line.split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()) {
+            if w != before {
+                all += 1;
+                if common.contains(w) {
+                    among += 1;
+                    found.insert(w);
+                }
+            }
+            before = w;
+        }
+    }
+    let telling = found.iter().filter(|w| !(w.len() < 3 && w.is_ascii() && w.ends_with(['a', 'e', 'i', 'o', 'u']))).count();
+    Some(Share { among, all, telling, least })
+}
+
+/// Whether `text`, the lines in the Latin alphabet of a song in another script, is English, as such lines nearly always
+/// are: a few words are taken to be, more must look it (the romaji that some lyrics have under each Japanese line doesn't).
+pub fn english(text: &str) -> bool {
+    !matches!(share("en", text), Some(s) if s.all >= 12 && s.among * 100 < s.all * 16)
 }
 
 /// Traditional or Simplified Chinese, by common characters only one of the two writes.
@@ -125,7 +182,13 @@ pub fn song_language(lines: &[String]) -> &'static str {
 /// The language of each line of a song in `song`: English lines in a Korean song are English; "" where it can't be told.
 pub fn languages(lines: &[String], song: &str) -> Vec<String> {
     let plain = !OTHER_SCRIPTS.contains(&song);
-    let aside = if plain { language(&written(lines, false)) } else { "en" };
+    let aside = if plain {
+        language(&written(lines, false))
+    } else if english(&written(lines, true)) {
+        "en"
+    } else {
+        ""
+    };
     lines.iter().map(|l| if latin(l) == plain { song } else { aside }.to_string()).collect()
 }
 
@@ -163,7 +226,7 @@ fn tidy(line: &str, said: &str) -> String {
 /// The app's side: `com.prismtv.player.LyricsNative`.
 mod android {
     use jni::objects::{JClass, JObjectArray, JString};
-    use jni::sys::{jobjectArray, jstring};
+    use jni::sys::{jboolean, jobjectArray, jstring};
     use jni::JNIEnv;
     use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -175,6 +238,12 @@ mod android {
         let Ok(text) = env.get_string(&text).map(String::from) else { return std::ptr::null_mut() };
         let code = catch_unwind(|| super::language(&text)).unwrap_or("");
         env.new_string(code).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+    }
+
+    #[no_mangle]
+    pub extern "system" fn Java_com_prismtv_player_LyricsNative_english(mut env: JNIEnv, _class: JClass, text: JString) -> jboolean {
+        let Ok(text) = env.get_string(&text).map(String::from) else { return 0 };
+        catch_unwind(|| super::english(&text)).unwrap_or(false) as jboolean
     }
 
     /// The lines translated by the model in the folder `dir`; null when that failed.
@@ -229,6 +298,48 @@ mod tests {
         assert_eq!("zh-Hans", language("今晚不要放开我的手，我们开车到天亮"));
         assert_eq!("zh-Hant", language("今晚不要放開我的手，我們開車到天亮"));
         assert_eq!("", language("♪ 1234"));
+        assert_eq!("sl", language("Nocoj ne spusti moje roke, voziva se do jutra in radio še vedno igra zame in zate"));
+        assert_eq!("hr", language("Večeras ne puštaj moju ruku, vozimo se do jutra i radio još uvijek svira za nas"));
+        assert_eq!("tl", language("Huwag mong bitawan ang kamay ko ngayong gabi, magmamaneho tayo hanggang umaga"));
+        assert_eq!("id", language("Jangan lepaskan tanganku malam ini, kita akan pergi sampai pagi dan radio masih bernyanyi"));
+        assert_eq!("tr", language("Bu gece elimi bırakma, sabaha kadar gidiyoruz ve radyo hâlâ bizim için çalıyor"));
+        assert_eq!("fi", language("Älä päästä kädestäni irti tänä yönä, sillä minä haluan olla sinun kanssasi aamuun asti, kun radio vielä soittaa"));
+    }
+
+    /// Words the detector has to give some language's name to: none is better than a wrong one.
+    #[test]
+    fn not_certain() {
+        // Japanese and Korean in Roman letters, Hindi too
+        assert_eq!("", language("Konya wa watashi no te wo hanasanaide\nAsa made hashirou\nRajio wa mada utatte iru\nKimi to futari de umi no hou e"));
+        assert_eq!("", language("oneul bam nae soneul nohji ma\nurineun achimkkaji dallyeo\nradioneun gyesok noraehago\nneowa na duriseo badaro"));
+        assert_eq!("", language("Aaj raat mera haath mat chhodo\nHum subah tak chalenge\nRadio ab bhi gaa raha hai\nTum aur main samundar ki or"));
+        // Kazakh isn't Russian, nor Basque Indonesian
+        assert_eq!("", language("Бүгін түнде қолымды жіберме\nБіз таңға дейін жүреміз\nРадио әлі ән айтып тұр"));
+        assert_eq!("", language("Ez askatu nire eskua gaur gauean\nGoizera arte gidatuko dugu\nIrratiak oraindik abesten du"));
+        assert_eq!("", language("Oh oh oh\nLa la la\nOoh"));
+    }
+
+    #[test]
+    fn the_words_listed() {
+        let listed: Vec<Vec<&str>> = WORDS.lines().filter(|l| !l.starts_with('#')).map(|l| l.split(' ').collect()).collect();
+        assert_eq!(32, listed.len());
+        for row in listed {
+            assert!(LANGUAGES.iter().any(|(_, code)| *code == row[0]), "{}", row[0]);
+            assert!((5..=25).contains(&row[1].parse::<u32>().unwrap()), "{}", row[0]);
+            assert!(row.len() >= 60 && row[2..].iter().all(|w| w.chars().all(char::is_alphabetic)), "{}", row[0]);
+        }
+        // a repeated line counts once, and so does a word sung over and over
+        assert_eq!(Some(Share { among: 3, all: 5, telling: 2, least: 25 }), share("en", "You and me, baby\nLa la la\nyou and me, baby"));
+        assert_eq!(None, share("ja", "今夜"));
+    }
+
+    /// Lyrics with romaji under each line of Japanese: that isn't English.
+    #[test]
+    fn romaji_under_japanese() {
+        let song = ["今夜は私の手を離さないで", "Konya wa watashi no te wo hanasanaide", "朝まで二人で海の方へ走ろう", "Asa made futari de umi no hou e hashirou"].map(String::from);
+        assert_eq!("ja", languages(&song, "ja")[0]);
+        assert_eq!("", languages(&song, "ja")[1]);
+        assert!(english("Baby, hold on") && english("Oh my my my") && english(""));
     }
 
     #[test]
@@ -250,9 +361,9 @@ mod tests {
         let song = ["오늘 밤 내 손을 놓지 마", "Baby hold on", "", "우리는 아침까지 달려"].map(String::from);
         assert_eq!("ko", song_language(&song));
         assert_eq!(["ko", "en", "en", "ko"].map(String::from).to_vec(), languages(&song, "ko"));
-        let song = ["Em yêu, đừng buông tay anh ra tối nay", "Ồ"].map(String::from);
+        let song = ["Em yêu, đừng buông tay anh ra tối nay", "Chúng ta lái xe đến sáng", "Ồ"].map(String::from);
         assert_eq!("vi", song_language(&song));
-        assert_eq!(["fr", "fr"].map(String::from).to_vec(), languages(&song, "fr"));
+        assert_eq!(["fr", "fr", "fr"].map(String::from).to_vec(), languages(&song, "fr"));
         assert!(latin("Mỗi con đường") && latin("♪") && !latin("Не отпускай"));
     }
 

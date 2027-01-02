@@ -29,7 +29,7 @@ interface Translator {
 /**
  * A translation under each line of the lyrics on Now Playing, as Apple Music shows it (Trung, 29 Dec 2026: "Lyrics
  * translation ... Handy with Vietnamese as your second language"; the Kodi add-on's lyrics.translate, 0.99.141). A song
- * already in the language asked for shows none, nor does a line that comes back as it was ("Oh, oh", a name). Every
+ * already in the language asked for shows none, nor one whose language isn't certain, nor does a line that comes back as it was ("Oh, oh", a name). Every
  * answer is kept for a month under the song's words and the language, so a song is asked for once.
  */
 class LyricsTranslation(private val by: Translator, private val cache: Cache, private val clock: () -> Long = System::currentTimeMillis) {
@@ -38,7 +38,8 @@ class LyricsTranslation(private val by: Translator, private val cache: Cache, pr
         if (to.isEmpty() || to == OFF) return emptyList()
         val asked = lines.withIndex().filter { (_, l) -> l.any { it.isLetter() } }.map { (i, l) -> i to l.trim() }
         if (asked.isEmpty()) return emptyList()
-        val key = "lyrtr:$to:" + sha1(asked.joinToString("\n") { it.second })
+        // "lyrtr2": the answers kept before 2 Jan 2027 hold songs taken for the wrong language
+        val key = "lyrtr2:$to:" + sha1(asked.joinToString("\n") { it.second })
         cache.read(key)?.takeIf { it.until > clock() }?.let { k ->
             val kept = runCatching { parseJson(k.body).arr.map { it.str } }.getOrNull().orEmpty()
             return kept.takeIf { it.size == lines.size }.orEmpty()
