@@ -66,5 +66,9 @@ Control session there); a cloud session cannot reach his network.
   the `ci-results` branch (`build/`, `checks/`, `screenshots/<branch>/api<N>/`).
 - Debug builds take intent extras for pictures: `prism.action` (`home`, `settings`, `samples`), `prism.tab`,
   `prism.steps`, `prism.page`, `prism.set.<setting id>`, `prism.keys` (`MainActivity.handle`).
+- Never leave a loop early inside a composable (`return@forEach`, `continue`) once something was drawn in it: two such
+  ways out in one loop closed the app in Compose itself (the lyrics page, 2 Jan 2027). Choose the lines first, then plain
+  `if` / `else` in `key(i)`. Pages drawn for real on this computer (Linux, needs Google's Maven):
+  `gradle -p tools/composecheck :test -Prender` (`tools/composecheck/render`).
 - One model per screen (`AppGraph`), not one giant ViewModel. Keys go `MainActivity.dispatchKeyEvent` →
   `AppGraph.onKey` → the screen's model; no Android focus system.

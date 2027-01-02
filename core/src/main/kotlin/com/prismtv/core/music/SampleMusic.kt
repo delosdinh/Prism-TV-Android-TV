@@ -90,10 +90,10 @@ object SampleMusic : MusicSource {
     /** Debug builds (CI): the made-up lyrics translated by the box's own translator instead of [said]. */
     @Volatile var realTranslation = false
 
-    /** Made-up timed lyrics: a line every four seconds. */
+    /** Made-up timed lyrics: a line every four seconds ("": nobody sings, which the page shows as dots). */
     fun lyrics(t: MusicItem): LyricsFound = LyricsFound(
         listOf(
-            "Out where the city lights fade", "We drove until the morning came", "♪", "Every road was ours to take",
+            "Out where the city lights fade", "We drove until the morning came", "", "Every road was ours to take",
             "Golden hour on the water", "Holding on a little longer", "♪", "And the radio kept playing", "All the words we weren’t saying",
         ).mapIndexed { i, w -> LyricLine(i * 4.0, w) },
     )

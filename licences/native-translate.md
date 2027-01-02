@@ -13,6 +13,9 @@ Settings › Music › Translate lyrics works on the box itself. `libprismtransl
   jni-sys, log, memmap2, once_cell, thiserror (MIT or Apache-2.0); memchr (Unlicense or MIT); zerocopy (BSD, Apache-2.0
   or MIT).
 
+`native/translate/src/words.txt` lists the 70 commonest words of each language (Prism TV's own count), counted in the
+sentences of **Tatoeba** (https://tatoeba.org), CC BY 2.0 FR; no sentence of it is included.
+
 The **translation models** are the ones Firefox translates pages with, made by Mozilla
 (https://github.com/mozilla/translations), **Mozilla Public License 2.0**. They are not in the APK: the app fetches one
 when a song first needs it, from this repository's `lyrics-models` release, where CI puts Mozilla's own files unchanged

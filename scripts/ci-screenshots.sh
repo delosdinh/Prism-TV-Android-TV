@@ -856,6 +856,11 @@ sleep 0.8
 again --es prism.keys down,down,down,ok
 sleep 0.8
 shot "music-lyrics-languages"
+# the song to its end, over its pause: the page closed the app as a song moved on a line with translations under them
+# (both boxes, 2 Jan 2027); the crash log at the end tells
+again --es prism.keys back
+sleep 26
+shot "music-lyrics-vi-end"
 # the same words translated for real by the box's own translator (native/translate): its library, the model fetched
 # from the lyrics-models release, and what the log says of it
 fresh --es prism.set.appearance dark --es prism.translate real --es prism.set.lyrics_translate vi --es prism.action music --es prism.page lyrics

@@ -13,6 +13,8 @@ internal object LyricsNative {
 
     @JvmStatic external fun language(text: String): String?
 
+    @JvmStatic external fun english(text: String): Boolean
+
     /** Each of [lines] by the model in the folder [model]; null when that failed. */
     @JvmStatic external fun translate(model: String, lines: Array<String>): Array<String>?
 }
@@ -26,6 +28,8 @@ object BoxLyrics : LyricsEngine {
     fun orNull(): LyricsEngine? = takeIf { LyricsNative.ready }
 
     override fun languageOf(text: String): String = quietly { LyricsNative.language(text) }.orEmpty()
+
+    override fun isEnglish(text: String): Boolean = quietly { LyricsNative.english(text) }
 
     override fun translate(model: File, lines: List<String>): List<String>? =
         quietly { LyricsNative.translate(model.path, lines.toTypedArray())?.toList() }
