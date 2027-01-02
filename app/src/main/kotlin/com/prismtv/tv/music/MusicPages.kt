@@ -96,6 +96,8 @@ class MusicPages(
         leaveYoutube = { closeYoutube() },
         later = { ms, job -> background { pause(ms); job() } },
         log = log,
+        // the music ended by itself: Now Playing goes back to the page it came from
+        over = { if (screenNow() == Screen.NOW_PLAYING) back() },
     )
 
     /**

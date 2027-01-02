@@ -22,9 +22,15 @@ object LiveRows {
             // now and next under the card (the add-on's subtitle) and under the name over the rows; the channel's own
             // description as its story (the line again there read twice on Home)
             Kind.FOLDER, title = ch.name, plot = ch.description, subtitle = line,
-            landscape = ch.art, fanart = ch.art, logo = ch.logo, genres = listOfNotNull(group.ifBlank { null }), channel = ch.id,
+            landscape = ch.art, fanart = ch.art, logo = logoOf(ch), genres = listOfNotNull(group.ifBlank { null }), channel = ch.id,
         )
     }
+
+    /**
+     * The logo drawn over a channel's picture: none when the picture is the logo itself (an add-on's channel with only
+     * a poster gives it as both; box test of preview 509: the logo showed twice, on the card and on the loading page).
+     */
+    fun logoOf(ch: Channel): String = ch.logo.takeIf { it != ch.art }.orEmpty()
 
     /** The cards of the channels with [ids] (newest first) that the sources still have. */
     fun recent(channels: List<Channel>, guide: Guide?, ids: List<String>, nowS: Long): List<Title> {

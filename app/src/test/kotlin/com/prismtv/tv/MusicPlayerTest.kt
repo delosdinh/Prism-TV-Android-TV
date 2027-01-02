@@ -27,6 +27,7 @@ class MusicPlayerTest {
         another: suspend (com.prismtv.core.music.MusicItem, MusicStream) -> MusicStream = { _, _ -> MusicStream.NONE },
         later: (Long, () -> Unit) -> Unit = { _, _ -> },
         streamWaitMs: Long = MusicPlayer.STREAM_WAIT_MS,
+        over: () -> Unit = {},
         stream: suspend (com.prismtv.core.music.MusicItem) -> MusicStream,
     ) = MusicPlayer(
         engine = { engine },
@@ -41,7 +42,30 @@ class MusicPlayerTest {
         later = later,
         streamWaitMs = streamWaitMs,
         log = { logged += it },
+        over = over,
     )
+
+    @Test
+    fun nextOnTheLastSongEndsTheMusicAndSaysSoButStopDoesNot() {
+        // the box test of preview 509 (2 Jan 2027): Next on the last song left Now Playing open with nothing playing
+        var ended = 0
+        val engine = Answering { _, _ -> MusicEvent.Started }
+        val p = player(engine, over = { ended++ }) { t -> MusicStream("https://example.invalid/${t.key}") }
+        p.play(songs.take(1))
+        assertEquals(songs[0].key, p.now?.key)
+        p.next()
+        assertNull(p.now)
+        assertEquals(1, ended)
+        // the last song playing to its end is the same
+        p.play(songs.take(1))
+        engine.listener?.invoke(MusicEvent.Ended)
+        assertNull(p.now)
+        assertEquals(2, ended)
+        // Stop (Now Playing closes itself) and a film starting are not
+        p.play(songs.take(1))
+        p.stop()
+        assertEquals(2, ended)
+    }
 
     /** An engine that answers each link as [answer] says: an event, or nothing (a server that never answers). */
     private class Answering(val answer: (String, Int) -> MusicEvent?) : MusicEngine {

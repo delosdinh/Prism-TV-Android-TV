@@ -705,7 +705,11 @@ class MusicModel(
 
         /** Playlists' first card: bring a playlist in from Spotify, YouTube or Deezer. */
         val IMPORT = MusicItem(ACTION, MusicKind.PLAYLIST, "import", title = "Import a Playlist", creator = "Spotify, YouTube, Deezer")
-        const val MAX_ROWS = 10
+        /**
+         * The most rows a page shows (only those in view are drawn). Was 10 until 2 Jan 2027: on his Shield Listen Now has
+         * more, and the box's own songs' Recently Added, Popular Playlists and what follows never showed.
+         */
+        const val MAX_ROWS = 30
         const val CARDS_SHOWN = 5
         const val ROWS_SHOWN = 2
         const val GRID_COLS = 5

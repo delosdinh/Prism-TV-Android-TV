@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.layout.ContentScale
@@ -193,12 +194,18 @@ fun ControlCentreScreen(model: ControlCentreModel, clock: () -> String) {
             Banner(model, clock, dim)
             val playing = model.nowPlaying != null
             val scroll by animateDpAsState(ccScroll(model.focus, model.noteAt, playing, model.weatherCard, model.weather != null), tween(320, easing = CUBIC_OUT), label = "ccScroll")
+            // the tiles go while the network panel stands over them: its round corners showed the white Network pill
+            // behind them (box test of preview 509)
+            val tiles by animateFloatAsState(if (model.netOpen && model.netPanel != null) 0f else 1f, tween(160), label = "ccTiles")
             // what scrolls goes under the line above, as the skin's list ends at its top
             Box(
                 Modifier
                     .fillMaxSize()
                     .clip(BelowCut(CC_TOP - 10.dp))
-                    .graphicsLayer { translationY = -scroll.toPx() },
+                    .graphicsLayer {
+                        translationY = -scroll.toPx()
+                        alpha = tiles
+                    },
             ) {
                 Grid(model, dim, minute)
             }
@@ -531,20 +538,25 @@ private fun NowPlayingCard(model: ControlCentreModel, music: CcNowPlaying, dim: 
             Box(Modifier.offset(6.dp, 19.dp).size(57.dp), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(51.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF262A35)), contentAlignment = Alignment.Center) {
                     if (cover != null) Image(cover, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                    else PIcon(if (music.film) Icons.Rounded.Movie else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
+                    else PIcon(if (music.live) Icons.Rounded.LiveTv else if (music.film) Icons.Rounded.Movie else Icons.Rounded.MusicNote, Color.White.copy(alpha = 0.4f), 18.dp)
                 }
             }
             PText("NOW PLAYING", 12.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 8.dp).width(NP_W).height(14.dp))
             PText(song?.title.orEmpty(), 15.5.sp, FontWeight.SemiBold, ink, Modifier.offset(NP_TEXT, 22.dp).width(NP_W).height(18.dp), raw = true)
             PText(song?.artist.orEmpty(), 13.5.sp, FontWeight.Medium, soft, Modifier.offset(NP_TEXT, 40.dp).width(NP_W).height(15.dp), raw = true)
-            val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
-            val bar = RoundedCornerShape(50)
-            Box(Modifier.offset(NP_TEXT, 59.dp).size(NP_W, 3.dp).clip(bar).background(ink.copy(alpha = 0.25f))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(bar).background(ink))
+            if (music.live) {
+                // a channel has no length: "Live" where the bar and time stand (box test of preview 509: a 1:00 bar)
+                PText("Live", 11.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 60.dp).width(NP_W).height(16.dp))
+            } else {
+                val part = if (length > 0) (pos.toFloat() / length).coerceIn(0f, 1f) else 0f
+                val bar = RoundedCornerShape(50)
+                Box(Modifier.offset(NP_TEXT, 59.dp).size(NP_W, 3.dp).clip(bar).background(ink.copy(alpha = 0.25f))) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(part).clip(bar).background(ink))
+                }
+                val time = MusicWords.length((pos / 1000).toInt()).ifEmpty { "0:00" } +
+                    (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
+                PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
             }
-            val time = MusicWords.length((pos / 1000).toInt()).ifEmpty { "0:00" } +
-                (if (length > 0) " / " + MusicWords.length((length / 1000).toInt()) else "")
-            PText(time, 9.sp, FontWeight.SemiBold, soft, Modifier.offset(NP_TEXT, 65.dp).width(NP_W).height(14.dp))
             Row(Modifier.offset(NP_TEXT, 83.dp).height(24.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 CardButton(if (music.film) PlayerGlyphs.Back10 else PlayerGlyphs.Previous, model.focus == CcItem.NP_PREV, ink, if (music.film) 16.dp else 13.dp)
                 CardButton(if (music.playing) PlayerGlyphs.Pause else PlayerGlyphs.Play, model.focus == CcItem.NP_PLAY, ink)

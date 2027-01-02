@@ -110,6 +110,41 @@ class HomeModelTest {
     }
 
     @Test
+    fun downFromSearchOrTheClockLightsTheOpenHubsTab() {
+        // box test of preview 509 (2 Jan 2027): the bar lit Search over the hub's rows, and Back went to Search
+        repeat(model.hubs.size - 1) { keys(Nav.RIGHT) }
+        assertEquals(HomeModel.SEARCH, model.hubs[model.barAt].id)
+        // the hub before Search shows, its titles loaded
+        load()
+        val open = model.shownHub
+        keys(Nav.DOWN)
+        assertEquals(HomeArea.SPOTLIGHT, model.area)
+        assertEquals(open, model.hubs[model.barAt].id)
+        keys(Nav.BACK)
+        assertEquals(HomeArea.BAR, model.area)
+        assertEquals(open, model.hubs[model.barAt].id)
+        // the same from the clock past Search
+        repeat(model.hubs.size - model.barAt) { keys(Nav.RIGHT) }
+        assertEquals(HomeArea.CAPSULE, model.area)
+        keys(Nav.DOWN)
+        assertEquals(open, model.hubs[model.barAt].id)
+    }
+
+    @Test
+    fun aTitleWithNoPictureLetsThePictureBeforeItGo() {
+        // box test of preview 509: a channel with no picture kept the show's picture before it
+        val bare = SampleFeed.title(1).copy(fanart = "", landscape = "")
+        source = object : Feed by SampleFeed {
+            override suspend fun hub(id: String) = SampleFeed.hub(id).let { f -> f.copy(spotlight = emptyList(), rows = listOf(f.rows[0].copy(titles = listOf(f.rows[0].titles[0], bare)))) }
+        }
+        load()
+        keys(Nav.DOWN)
+        assertTrue(model.backdrop!!.isNotEmpty())
+        keys(Nav.RIGHT)
+        assertNull(model.backdrop)
+    }
+
+    @Test
     fun theMenuTabHoldsThePagesKeptInItAndItsHubsShowAsTheirRowsTakeTheFocus() {
         val pages = mutableListOf<String>()
         val m = HomeModel(store, FocusMotion(), openSettings = {}, back = {}, capsule = {}, say = {}, openPage = { id -> (id in setOf("upcoming", "iptv", "music")).also { if (it) pages += id } })

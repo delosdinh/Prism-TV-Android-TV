@@ -352,10 +352,11 @@ class HomeModel(
 
     /**
      * Home's picture: the focused title's backdrop. "View All" at a row's end is not a title: the picture stays the
-     * card's before it (the skin's hero goes quiet there).
+     * card's before it (the skin's hero goes quiet there). A title with no picture (a channel with no logo) is null, not
+     * "": Home then lets the picture before it go (box test of preview 509: a channel kept the show's picture before it).
      */
     val backdrop: String?
-        get() = pinnedPicture?.let { "local:$it" } ?: pictured?.let { it.fanart.ifEmpty { it.landscape } }
+        get() = pinnedPicture?.let { "local:$it" } ?: pictured?.let { it.fanart.ifEmpty { it.landscape } }?.takeIf { it.isNotEmpty() }
 
     /**
      * The pictures Home may show next, to load ahead (the Kodi skin's 0.99.140, his "There's a delay in the blur effect
@@ -632,7 +633,19 @@ class HomeModel(
     }
 
     /** Down from the bar or the capsule: the Spotlight's buttons, else the rows. */
+    /**
+     * Off the bar, the tab lit is the open hub's (or the menu tab's, for a hub in its menu): not Search, the clock or a
+     * page's tab the focus only passed over (box test of preview 509: the bar lit Search over Watch Now's rows, and
+     * Back went to Search).
+     */
+    private fun barToShown() {
+        val i = hubs.indexOfFirst { it.id == shownHub }.takeIf { it >= 0 }
+            ?: hubs.indexOfFirst { it.id == MORE }.takeIf { it >= 0 && menuHubOpen } ?: return
+        barAtRaw = i
+    }
+
     private fun down() {
+        barToShown()
         when {
             spotlight.isNotEmpty() -> {
                 area = HomeArea.SPOTLIGHT

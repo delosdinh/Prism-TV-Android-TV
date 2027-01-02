@@ -36,8 +36,8 @@ class CrashNoteTest {
                 at androidx.media3.session.MediaSession.<init>(MediaSession.java:200)
                 at com.prismtv.tv.music.MusicService.onCreate(MusicPlaybackAndroid.kt:121)
         """.trimIndent()
-        assertEquals("IllegalStateException (MusicPlaybackAndroid.kt:121)", CrashNote.headline(note))
+        assertEquals("IllegalStateException, MusicPlaybackAndroid.kt:121", CrashNote.headline(note))
         assertEquals("", CrashNote.headline(""))
-        assertEquals("NullPointerException (View.java:5)", CrashNote.headline("java.lang.NullPointerException\n    at android.view.View.draw(View.java:5)\n"))
+        assertEquals("NullPointerException, View.java:5", CrashNote.headline("java.lang.NullPointerException\n    at android.view.View.draw(View.java:5)\n"))
     }
 }

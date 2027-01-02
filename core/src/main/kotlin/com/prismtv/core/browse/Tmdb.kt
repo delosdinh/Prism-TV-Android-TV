@@ -9,6 +9,8 @@ import com.prismtv.core.net.objs
 import com.prismtv.core.net.parseJson
 import com.prismtv.core.net.str
 import com.prismtv.core.net.withQuery
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -155,6 +157,66 @@ class Tmdb(
 
     fun person(id: Int): JsonObject? = get("/person/$id", mapOf("append_to_response" to "combined_credits"), 7 * DAY)
 
+    // ------------------------------------------------------------------------------------------- cards
+
+    /**
+     * Cards' own copies of [movie], [tv], [images] and [season]: the answer without what a card never shows (cast and
+     * crew, recommendations, trailers, backdrops, other languages' pictures, the episodes' guests). Rows, logos and
+     * Next Episodes read these. A show's full answer can be a megabyte (every actor of every season), and each hub
+     * read dozens of them again for their logos: the box test of preview 509 (2 Jan 2027) saw 650 to 750 MB made
+     * while a hub loaded, the Shield's heap at 508 of its 512 MB. A card copy is kept on disk beside the full answer
+     * (a fresh start reads the small one) and in memory for [CARD_MEMORY_MS].
+     */
+    fun movieCard(id: Int): JsonObject? = card("/movie/$id", 3 * DAY, { movie(id) }, ::cutMovie)
+
+    fun tvCard(id: Int): JsonObject? = card("/tv/$id", DAY, { tv(id) }, ::cutTv)
+
+    fun imagesCard(kind: Kind, id: Int): JsonObject? = card("/${kind.path}/$id/images", 30 * DAY, { images(kind, id) }) { cutImages(it) }
+
+    fun seasonCard(id: Int, number: Int): JsonObject? = card("/tv/$id/season/$number", DAY, { season(id, number) }, ::cutSeason)
+
+    private class Carded(val data: JsonObject, val until: Long)
+
+    private val cards = object : LinkedHashMap<String, Carded>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Carded>?): Boolean = size > CARDS_KEPT
+    }
+
+    private fun card(path: String, ttlMs: Long, full: () -> JsonObject?, cut: (JsonObject) -> JsonObject): JsonObject? {
+        val name = "tmdb-card:$path|$language|$show"
+        val t = now()
+        synchronized(cards) { cards[name] }?.takeIf { it.until > t }?.let { return it.data }
+        // at most a few hours on disk: a full answer kept past its time (offline) makes a card that is as old
+        val text = cache.fetch(name, minOf(ttlMs, CARD_DISK_MS), t) { full()?.let { cut(it).toString() } } ?: return null
+        val data = parseJson(text).obj ?: return null
+        synchronized(cards) { cards[name] = Carded(data, t + CARD_MEMORY_MS) }
+        return data
+    }
+
+    /** Pictures a card can use: logos in English or without words, posters without words (Top 10 cards). */
+    private fun cutImages(images: JsonObject?): JsonObject {
+        val logos = images?.get("logos").objs.filter { val l = it["iso_639_1"].str; l == "en" || l.isEmpty() }
+        val posters = images?.get("posters").objs.filter { it["iso_639_1"].str.isEmpty() }
+        return JsonObject(mapOf("logos" to JsonArray(logos), "posters" to JsonArray(posters)))
+    }
+
+    /** The countries a card's age rating is read from ([Titles.certMovie], [Titles.certTv]). */
+    private fun ratingsOf(block: JsonElement?): JsonElement? {
+        val o = block as? JsonObject ?: return block
+        return JsonObject(o + ("results" to JsonArray(o["results"].objs.filter { it["iso_3166_1"].str in Titles.CERT_COUNTRIES })))
+    }
+
+    private fun cutMovie(d: JsonObject): JsonObject = JsonObject(
+        d.filterKeys { it !in MOVIE_HEAVY } + ("images" to cutImages(d["images"].obj)) + ("release_dates" to (ratingsOf(d["release_dates"]) ?: JsonObject(emptyMap()))),
+    )
+
+    private fun cutTv(d: JsonObject): JsonObject = JsonObject(
+        d.filterKeys { it !in TV_HEAVY } + ("images" to cutImages(d["images"].obj)) + ("content_ratings" to (ratingsOf(d["content_ratings"]) ?: JsonObject(emptyMap()))),
+    )
+
+    private fun cutSeason(d: JsonObject): JsonObject = JsonObject(
+        d + ("episodes" to JsonArray(d["episodes"].objs.map { ep -> JsonObject(ep.filterKeys { it !in EPISODE_HEAVY }) })),
+    )
+
     /** (kind, TMDb id) for an IMDb id, or null. */
     fun findImdb(imdb: String): Pair<Kind, Int>? {
         val data = get("/find/$imdb", mapOf("external_source" to "imdb_id"), 30 * DAY) ?: return null
@@ -201,5 +263,15 @@ class Tmdb(
     companion object {
         const val MOVIE_APPEND = "credits,external_ids,videos,release_dates,images,recommendations"
         const val TV_APPEND = "aggregate_credits,external_ids,content_ratings,images,recommendations"
+
+        /** What a card copy leaves out ([movieCard], [tvCard], [seasonCard]). */
+        private val MOVIE_HEAVY = setOf("credits", "videos", "recommendations", "images", "release_dates")
+        private val TV_HEAVY = setOf("aggregate_credits", "credits", "recommendations", "images", "content_ratings")
+        private val EPISODE_HEAVY = setOf("crew", "guest_stars")
+
+        /** Card copies kept in memory, at most, and for how long; on disk at most [CARD_DISK_MS]. */
+        const val CARDS_KEPT = 800
+        const val CARD_MEMORY_MS = 30 * 60_000L
+        const val CARD_DISK_MS = 6 * HOUR
     }
 }

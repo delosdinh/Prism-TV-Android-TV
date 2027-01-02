@@ -868,7 +868,7 @@ class AppGraph(
         // the small preview ends first (one player at a time)
         livePreview.stop()
         val item = PlayItem(
-            Title(Kind.MOVIE, title = ch.name, plot = ch.description, landscape = ch.art, fanart = ch.art, logo = ch.logo),
+            Title(Kind.MOVIE, title = ch.name, plot = ch.description, landscape = ch.art, fanart = ch.art, logo = com.prismtv.core.live.LiveRows.logoOf(ch)),
             episodeName = now, still = ch.art, live = true,
         )
         val ask = ++liveAsk
@@ -3541,6 +3541,7 @@ class AppGraph(
         // Back 10 / Play / Stop / Forward 10; OK on the picture = the player full screen)
         music = object : com.prismtv.tv.cc.CcNowPlaying {
             override val film get() = filmBehind
+            override val live get() = filmBehind && player.live
             override val song get() = if (filmBehind) player.item?.let { p ->
                 com.prismtv.core.music.MusicItem("film", com.prismtv.core.music.MusicKind.TRACK, "${p.title.tmdb}:${p.season}:${p.episode}", title = p.heading, artist = p.line, art = p.title.poster)
             } else music.player.now

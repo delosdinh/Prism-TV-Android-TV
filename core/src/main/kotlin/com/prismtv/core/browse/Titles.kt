@@ -12,7 +12,8 @@ import java.time.temporal.ChronoUnit
 
 /** TMDb's answers made into [Title]s (the add-on's items.py, ported line by line; its tests came along too). */
 object Titles {
-    private val CERT_COUNTRIES = listOf("AU", "US", "GB")
+    /** The countries an age rating is read from, in order. */
+    val CERT_COUNTRIES = listOf("AU", "US", "GB")
 
     fun year(date: String): Int? = date.take(4).takeIf { it.length == 4 && it.all(Char::isDigit) }?.toInt()
 
